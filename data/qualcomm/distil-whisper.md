@@ -2,96 +2,104 @@
 
 ## Resumen
 
-Distil-Whisper Small English es una versión destilada del modelo Whisper Small de OpenAI, optimizada por Qualcomm para ejecutarse de forma eficiente en dispositivos con hardware Snapdragon. El modelo está diseñado para reconocimiento automático del habla (ASR) en inglés, ofreciendo una alternativa más ligera y rápida que el Whisper original sin sacrificar una precisión significativa. Su relevancia actual radica en la creciente demanda de ASR en tiempo real en dispositivos móviles y edge, donde el consumo de recursos y la latencia son críticos.
+Distil-Whisper es una versión destilada de Whisper Small, un modelo de reconocimiento automático del habla (ASR) desarrollado originalmente por OpenAI y destilado por el equipo de Hugging Face. Esta ficha concreta corresponde a la variante publicada por Qualcomm en su Hugging Face, que no es un modelo nuevo entrenado desde cero, sino un paquete de artefactos pre-exportados y optimizados para ejecutarse sobre la NPU de dispositivos con chipset Qualcomm Snapdragon y Dragonwing. El checkpoint base es `distil-whisper/distil-small.en`, es decir, la variante en inglés de 166M parámetros en el encoder y 211M en el decoder (377M en total).
 
-La arquitectura es un transformer encoder-decoder, con un encoder de 166 millones de parámetros y un decoder de 211 millones, totalizando 377 millones de parámetros. El modelo acepta entradas de audio de hasta 30 segundos (80x3000 features) y genera secuencias de hasta 200 tokens. Qualcomm proporciona pesos pre-exportados en formatos ONNX, QNN_DLC y TFLITE, listos para desplegar en sus plataformas, así como herramientas para exportar configuraciones personalizadas mediante Qualcomm AI Hub.
+El modelo resuelve el problema de la transcripción de voz en tiempo real en el borde (edge), donde no hay GPU dedicada ni conectividad garantizada. Frente a Whisper Small completo, la destilación reduce el número de capas del decoder y mantiene una calidad de transcripción cercana, lo que permite inferencias de decodificación en el rango de 5 a 14 ms por paso según el chipset. Qualcomm distribuye los pesos en formatos ONNX, QNN_DLC y TFLITE, todos en precisión float, listos para desplegar con QAIRT 2.51.
 
-## Especificaciones tecnicas
+La relevancia de esta publicación es práctica: es un ejemplo de cómo un modelo de ASR open source (licencia MIT) se empaqueta para aceleración por hardware específico, con métricas de latencia y memoria medidas por dispositivo. Es útil para desarrolladores que quieran integrar ASR local en aplicaciones Android, sistemas de automoción o dispositivos IoT con Snapdragon, sin tener que realizar el proceso de exportación y compilación por su cuenta.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | Transformer encoder-decoder (Whisper destilado) |
-| Parametros totales | 377M (encoder: 166M, decoder: 211M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 30 segundos de audio (80x3000 features), max 200 tokens de salida |
-| Tipos de cuantizacion | float (no se mencionan cuantizaciones int8 o int4 en la informacion disponible) |
-| Idiomas soportados | Ingles (modelo "Small English") |
+| Parámetros totales | 377M (166M encoder + 211M decoder) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Entrada de audio de 30 s (80x3000); secuencia de decodificación máxima de 200 tokens |
+| Tipos de cuantización | Float (los artefactos publicados son float; no se listan variantes cuantizadas) |
+| Idiomas soportados | Inglés (checkpoint `distil-small.en`) |
 | Licencia | MIT |
-| Formato de pesos | ONNX, QNN_DLC, TFLITE (pre-exportados); safetensors no mencionado |
+| Formato de pesos | ONNX, QNN_DLC, TFLITE (pre-exportados); checkpoint base PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Whisper original: un encoder que procesa espectrogramas Mel de 80 canales y un decoder autoregresivo que genera los tokens de transcripcion. La destilacion se realizo a partir del checkpoint `distil-whisper/distil-small.en`, que es una version destilada de Whisper Small. El proceso de destilacion tipicamente implica entrenar al modelo estudiante para imitar las salidas del modelo profesor, reduciendo el numero de capas y parametros. No se dispone de detalles sobre el dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas como RLHF o DPO. La innovacion principal de esta version es la optimizacion especifica para hardware Qualcomm, con pesos pre-exportados y perfiles de rendimiento para diferentes chipsets.
+La arquitectura es la de Whisper: un encoder que procesa espectrogramas log-Mel de 80 canales y 3000 frames (30 segundos de audio), y un decoder autorregresivo que genera tokens de transcripción hasta un máximo de 200. La variante destilada reduce el número de capas del decoder respecto a Whisper Small, lo que disminuye el coste computacional manteniendo el encoder intacto. La destilación se realizó sobre el modelo original de Whisper Small, siguiendo la implementación del repositorio `huggingface/distil-whisper`.
+
+Qualcomm no detalla en esta model card el volumen de datos de entrenamiento ni la composición del dataset de destilación; esa información pertenece al modelo base publicado por Hugging Face. Tampoco se documenta el uso de RLHF o DPO, algo esperable en un modelo de ASR. La innovación destacable de esta publicación no está en el entrenamiento, sino en el pipeline de exportación: los pesos se compilan a formatos que ejecutan la inferencia íntegramente en la NPU del chipset, con el decoder como unidad medida en la tabla de rendimiento.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) en ingles, transcribiendo audio de hasta 30 segundos por pasada.
-- Generacion de transcripciones con puntuacion y normalizacion basica (heredado de Whisper).
-- Soporte para decodificacion autoregresiva con beam search o sampling (segun la implementacion de Distil-Whisper).
-- No se menciona soporte para tool calling, agentes, vision, audio multilingue ni modos de razonamiento especiales.
-- Capacidad de ejecucion en dispositivos moviles y edge gracias a la optimizacion de Qualcomm (NPU, CPU).
+- Transcripción de voz a texto en inglés a partir de audio de hasta 30 segundos por ventana.
+- Reconocimiento automático del habla con salida de tokens de texto (pipeline `automatic-speech-recognition`).
+- Ejecución en NPU de dispositivos Qualcomm con latencias de decodificación de milisegundos de un solo dígito en los chipsets más recientes.
+- Exportación personalizable: la librería Qualcomm AI Hub Models permite recompilar con pesos ajustados, formas de entrada propias y configuraciones de dispositivo.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR.
+- No soporta visión, audio de entrada más allá de la transcripción ni modo de pensamiento.
+- Capacidad multilingüe limitada al inglés en este checkpoint.
 
 ## Casos de uso
 
-- Transcripcion de voz en tiempo real en aplicaciones moviles: el modelo puede ejecutarse en un Snapdragon 8 Gen 3 con una latencia de decoder de ~8.6 ms, permitiendo dictado continuo o subtitulado en vivo sin depender de la nube.
-- Asistentes de voz en dispositivos IoT: gracias a su tamano reducido (332 MB encoder + 450 MB decoder en float) y soporte para TFLITE, puede integrarse en altavoces inteligentes o dispositivos de automocion (SA8295P, SA8650P) para comandos de voz locales.
-- Accesibilidad en aplicaciones de escritorio y web: al ser un modelo MIT, puede integrarse en herramientas de transcripcion para reuniones, entrevistas o contenido multimedia, ejecutandose en portatiles con Snapdragon X Elite (latencia de decoder ~11 ms).
-- Procesamiento de audio en vehiculos: los chipsets SA8255P y SA8295P estan soportados, permitiendo transcripcion de comandos del conductor o dictado de mensajes sin conexion.
-- Automatizacion de subtitulos en produccion de video: el modelo puede procesar clips de hasta 30 segundos, ideal para generar subtitulos en ingles de forma local en estaciones de trabajo con hardware Qualcomm.
-- Investigacion en ASR eficiente: al ser una version destilada y open source, sirve como punto de partida para experimentos de compresion, cuantizacion o fine-tuning en tareas especificas de habla inglesa.
+- Subtitulado en tiempo real en aplicaciones Android: el modelo se integra en el pipeline de captura de audio y genera transcripciones con latencia de decodificación inferior a 15 ms en Snapdragon 8 Gen 1 y por debajo de 6 ms en Snapdragon 8 Elite Gen 5, suficiente para subtítulos sincronizados.
+- Asistentes de voz sin conexión: al ejecutarse en la NPU del dispositivo, permite dictado y comandos de voz en inglés sin enviar audio a la nube, lo que reduce costes y mejora la privacidad.
+- Transcripción de reuniones en portátiles con Snapdragon X Elite: con 11,4 ms por paso de decodificación y un consumo de memoria de hasta 180 MB, es viable procesar audio en segundo plano sin penalizar la batería.
+- Sistemas de automoción: el chipset SA8295P aparece en la tabla de rendimiento con 13,7 ms de decodificación, lo que habilita comandos de voz y transcripción de notas en el vehículo.
+- Dispositivos IoT y wearables con Dragonwing: los chipsets IQ-8275, IQ-9075 e IQ-X7181 muestran latencias de 11 a 12,5 ms con huellas de memoria de 10 a 54 MB, adecuadas para hardware con recursos muy limitados.
+- Procesamiento por lotes en el borde para actas y notas de voz: el modelo puede transcribir grabaciones de hasta 30 segundos por fragmento y encadenarse para audio más largo, todo localmente.
+- Evaluación y prototipado de ASR en hardware Qualcomm: el paquete pre-exportado permite medir latencia y memoria reales antes de comprometerse con una integración en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de rendimiento proporcionada es la latencia de inferencia del decoder en diferentes chipsets Qualcomm, que se resume a continuacion (tiempos en ms, runtime ONNX float):
+No se han publicado resultados de benchmarks de calidad (WER, MMLU, etc.) en la información disponible. La model card sí incluye métricas de inferencia por dispositivo, de las que se recoge una selección:
 
-| Chipset | Latencia decoder (ms) |
-|---|---|
-| Snapdragon X2 Elite | 5.245 |
-| Snapdragon X Elite | 11.182 |
-| Snapdragon 8 Gen 3 Mobile | 8.846 |
-| Snapdragon 8 Gen 1 Mobile | 18.335 |
-| Snapdragon 8 Elite Mobile | 7.24 |
-| Snapdragon 8 Elite Gen 5 Mobile | 5.748 |
-| Qualcomm Dragonwing IQ-8275 | 13.271 |
-| Qualcomm Dragonwing QCS8550 (Proxy) | 11.87 |
-| Qualcomm QCS8450 | 18.335 |
-| Qualcomm Dragonwing IQ-9075 | 15.634 |
-| Qualcomm Dragonwing IQ-X7181 | 11.182 |
-| Qualcomm Dragonwing Q-8750 | 7.24 |
+| Chipset | Runtime | Tiempo de inferencia (decoder) | Memoria pico |
+|---|---|---|---|
+| Snapdragon 8 Elite Gen 5 for Galaxy | ONNX | 5,534 ms | 16-361 MB |
+| Snapdragon 8 Elite Gen 6 | ONNX | 6,591 ms | 48-382 MB |
+| Snapdragon X2 Elite | ONNX | 4,996 ms | 39 MB |
+| Snapdragon X Elite | ONNX | 11,388 ms | 180 MB |
+| Snapdragon 8 Gen 3 | ONNX | 8,847 ms | 23-497 MB |
+| Snapdragon 8 Gen 1 | ONNX | 13,789 ms | 50-391 MB |
+| Dragonwing IQ-8275 | ONNX | 12,572 ms | 10-54 MB |
+| Dragonwing IQ-X7181 | ONNX | 11,388 ms | 180 MB |
+| SA8295P | QNN_DLC | 13,696 ms | 0-196 MB |
 
-No se proporcionan metricas de WER, MMLU, HumanEval ni otros benchmarks estandar de ASR.
+Todas las mediciones corresponden a precisión float y ejecución en NPU. No se aportan cifras de throughput agregado ni de calidad de transcripción.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo en float ocupa aproximadamente 782 MB (332 MB encoder + 450 MB decoder). Con overhead de runtime, se recomienda al menos 1 GB de memoria disponible.
-- GPU recomendadas: no aplica directamente, ya que el modelo esta optimizado para NPU de Qualcomm. En GPU convencionales (NVIDIA, AMD) se puede ejecutar via ONNX Runtime, pero no hay datos de rendimiento.
-- Compatibilidad con consumer GPU: no se ha validado en GPUs de escritorio; el modelo esta pensado para dispositivos con NPU Qualcomm.
-- Opciones de despliegue: Qualcomm AI Hub Workbench, ONNX Runtime, TFLite, y el paquete Python `qai_hub_models` para exportacion personalizada.
-- Latencia y throughput: el decoder tarda entre 5.2 ms y 18.3 ms segun el chipset (ver tabla de rendimiento). El encoder no tiene datos de latencia publicados.
+- VRAM estimada: no aplica en el sentido de GPU; el modelo está pensado para NPU. En float, el decoder ocupa 450 MB y el encoder 332 MB, unos 782 MB en total de pesos.
+- GPU recomendadas: no se documentan requisitos de GPU; el despliegue objetivo es la NPU de Qualcomm.
+- ¿Cabe en GPU de consumo? Los 782 MB de pesos permiten ejecución en cualquier GPU consumer, pero esta publicación no incluye artefactos para CUDA.
+- Opciones de despliegue: ONNX Runtime 1.30.0 con QAIRT 2.51, QNN_DLC con QAIRT 2.51 y TFLITE. La librería Qualcomm AI Hub Models permite recompilar para otros dispositivos.
+- Latencia y throughput: decodificación de 5 a 14 ms por paso según chipset; memoria pico entre 0 y 497 MB según configuración y runtime. No se publica throughput de audio por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parámetros | Contexto de audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Distil-Whisper Small (este) | 377M | 30 s audio | Ingles | MIT | ONNX, QNN_DLC, TFLITE |
-| Whisper Small (original) | 244M | 30 s audio | Multilingue (99 idiomas) | MIT | PyTorch, safetensors |
-| Distil-Whisper distil-large-v3 | 756M | 30 s audio | Ingles | MIT | PyTorch, safetensors |
+| Distil-Whisper (Qualcomm) | 377M | 30 s | Inglés | MIT | ONNX, QNN_DLC, TFLITE |
+| Whisper Small | 244M | 30 s | Multilingüe | MIT | PyTorch, GGUF, ONNX |
+| Distil-Whisper Small (Hugging Face) | 377M | 30 s | Inglés | MIT | PyTorch, safetensors |
 
-La comparativa se basa en datos publicos de los modelos originales. Distil-Whisper Small es mas pequeno que distil-large-v3 y esta especificamente optimizado para hardware Qualcomm, mientras que Whisper Small es multilingue pero no esta optimizado para NPU de Qualcomm.
+La comparativa de calidad (WER) entre estas variantes no está disponible en la información proporcionada. La diferencia principal de la versión de Qualcomm es el empaquetado para NPU y las métricas por chipset, no el modelo en sí.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no es util para transcripcion en otros idiomas.
-- La ventana de audio esta limitada a 30 segundos; audios mas largos requieren segmentacion previa.
-- No se han publicado metricas de calidad (WER) en la informacion disponible, por lo que no se puede verificar su precision frente a Whisper Small.
-- Los pesos pre-exportados estan optimizados para chipsets Qualcomm; en otras plataformas (GPU NVIDIA, CPU x86) el rendimiento puede ser inferior o requerir conversion adicional.
-- La licencia MIT permite uso comercial, pero el nombre "Distil-Whisper" puede estar sujeto a marcas de OpenAI o Hugging Face; se recomienda verificar.
-- No se mencionan sesgos especificos, pero al ser un modelo de ASR entrenado en ingles, puede tener un rendimiento inferior con acentos no nativos o ruido de fondo.
+- Solo inglés: el checkpoint `distil-small.en` no transcribe otros idiomas.
+- Ventana de audio limitada a 30 segundos por inferencia y 200 tokens de decodificación; audio más largo requiere segmentación y concatenación.
+- No se han publicado métricas de calidad (WER) en esta model card, por lo que el rendimiento de transcripción debe validarse con datos propios.
+- Riesgo de alucinación inherente a los modelos Whisper: en segmentos con ruido o silencio puede generar texto plausible no presente en el audio.
+- Sesgos de Whisper Small heredados del dataset de entrenamiento original (dominio de acentos y variedades del inglés presentes en los datos).
+- La licencia MIT permite uso comercial, pero conviene revisar las condiciones de los artefactos precompilados y del SDK de Qualcomm (QAIRT) para producción.
+- Dependencia de hardware Qualcomm para las rutas optimizadas; en otras plataformas habría que usar el modelo base de Hugging Face.
+- La model card no documenta el proceso de destilación ni los datos empleados; la trazabilidad completa remite al modelo base.
 
 ## Enlaces
 
 - [Modelo en Hugging Face](https://huggingface.co/qualcomm/Distil-Whisper)
-- [Pagina del modelo en Qualcomm AI Hub](https://aihub.qualcomm.com/models/distil_whisper)
-- [Repositorio de Qualcomm AI Hub Models (GitHub)](https://github.com/qualcomm/ai-hub-models)
-- [Implementacion original de Distil-Whisper (GitHub)](https://github.com/huggingface/distil-whisper)
-- [Arxiv del paper de Distil-Whisper (2311.00430)](https://arxiv.org/abs/2311.00430)
+- [Distil-Whisper en Qualcomm AI Hub](https://aihub.qualcomm.com/models/distil_whisper)
+- [Repositorio Qualcomm AI Hub Models](https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/distil_whisper)
+- [Implementación de Distil-Whisper en Hugging Face](https://github.com/huggingface/distil-whisper)
+- [Qualcomm AI Hub Workbench](https://workbench.aihub.qualcomm.com)
+- [Paper de referencia (arXiv:2311.00430)](https://arxiv.org/abs/2311.00430)
+- [Sitio corporativo de Qualcomm](https://www.qualcomm.com/)

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mradermacher/llama-3.3-merged-GGUF",
+  "slug": "mradermacher-llama-3-3-merged-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/llama-3.3-merged-GGUF",
+  "created_at": "2024-12-28T14:35:38.000Z",
+  "updated_at": "2026-12-13T06:18:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:Ereeeeef3/llama-3.3-merged",
+    "base_model:quantized:Ereeeeef3/llama-3.3-merged",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 142,
+  "trending_score": 0,
+  "parameters": 56863236160,
+  "parameters_human": "56.86B",
+  "storage_bytes": 388012184448,
+  "storage_human": "388.0 GB",
+  "context_length": 131072,
+  "base_model": "Ereeeeef3/llama-3.3-merged",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

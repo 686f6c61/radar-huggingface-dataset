@@ -2,77 +2,106 @@
 
 ## Resumen
 
-SYTHS-1.0 es un modelo publicado en Hugging Face por el usuario sovythoslab bajo licencia Apache 2.0. La model card asociada al repositorio no contiene más información que la declaración de licencia, por lo que no se dispone de datos sobre arquitectura, tamaño, contexto o proceso de entrenamiento. El repositorio no registra descargas ni interacciones en el momento de la consulta.
+SYTHS-1.0 es un modelo de lenguaje de aproximadamente 2.213 millones de parámetros (2,2B) desarrollado por sovythoslab (proyecto Sovythos, atribuido a Mahmoud Yasser). Se trata de un ajuste fino supervisado mediante LoRA sobre el modelo base Qwen/Qwen3.5-2B, con los pesos LoRA fusionados en los pesos base y publicados como safetensors completos. El objetivo es dotar a un modelo pequeño de capacidad conversacional en árabe egipcio e inglés, un idioma y dialecto escasamente cubiertos por los modelos abiertos de gran tamaño.
 
-La relevancia de esta ficha es, por tanto, limitada: se trata de un artefacto con metadatos mínimos y sin documentación técnica publicada. Cualquier evaluación rigurosa del modelo requiere inspeccionar directamente los archivos de pesos del repositorio, algo que no se ha podido realizar con la información disponible.
+El modelo hereda la arquitectura híbrida de Qwen3.5-2B (Gated DeltaNet combinado con Gated Attention) y su torre de visión, aunque el ajuste fino solo modificó las capas del modelo de lenguaje; los pesos de visión se copiaron sin cambios y no se entrenaron ni evaluaron. La ventana de contexto nativa es de 262.144 tokens, si bien el ajuste se realizó únicamente con conversaciones cortas y el comportamiento en contexto largo no se ha probado tras el fine-tuning.
 
-Se recomienda precaución antes de integrar este modelo en cualquier flujo de producción, dado que no hay evidencia pública sobre su comportamiento, calidad o seguridad.
+Su relevancia actual radica en ser una muestra de especialización lingüística de bajo coste sobre un modelo compacto con licencia Apache-2.0, lo que permite desplegarlo en hardware de consumo. El autor lo marca explícitamente como versión preview, validada solo con un benchmark de muestra pequeña y pruebas internas informales, por lo que no debe emplearse en decisiones importantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Causal LM con encoder de visión (`Qwen3_5ForConditionalGeneration`), híbrida Gated DeltaNet + Gated Attention |
+| Parametros totales | 2.213.241.664 (~2,2B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens nativos (heredados del base; no probados tras el fine-tuning) |
+| Tipos de cuantizacion | no disponible en la información proporcionada (pesos publicados en bf16 safetensors) |
+| Idiomas soportados | Árabe (egipcio) e inglés entrenados; el base declara 201 idiomas y dialectos |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (sharded, bf16) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM u otra), el número de parámetros, la composición del dataset de entrenamiento ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card únicamente declara la licencia Apache 2.0.
+SYTHS-1.0 no modifica la arquitectura del base. Qwen3.5-2B emplea un diseño híbrido de 24 capas con dimensión oculta 2048, organizado en 6 bloques de la forma 3 × (Gated DeltaNet → FFN) seguido de 1 × (Gated Attention → FFN). La atención con compuertas usa 8 cabezas de consulta y 2 de clave-valor, con dimensión de cabeza 256 y RoPE de 64. Gated DeltaNet usa 16 cabezas para V y 16 para QK con dimensión 128. La FFN tiene tamaño intermedio 6144 y el vocabulario es de 248.320 entradas con embeddings atados a la capa de salida.
 
-Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido.
+El entrenamiento consistió en un SFT con LoRA (herramientas Unsloth / TRL) con la pérdida calculada solo sobre las respuestas del asistente. Los datos son conversaciones escritas a mano en árabe egipcio e inglés, incluyendo casos de tool calling y de system prompt; no se usaron datasets raspados ni de terceros, y el conjunto de entrenamiento no está publicado. El modo thinking se mantuvo desactivado (`enable_thinking=False`) tanto en entrenamiento como en pruebas. Posteriormente el LoRA se fusionó en los pesos base bf16 mediante `merge_and_unload` y se guardó en safetensors fragmentados.
 
 ## Capacidades
 
-- No se dispone de información publicada sobre las capacidades del modelo.
-- No hay evidencia de soporte de tool calling o function calling.
-- No hay evidencia de capacidades de agente o razonamiento multi-paso.
-- No se documentan capacidades multilingües.
-- No se documentan capacidades especiales (visión, audio, modo thinking).
+- Generación de texto conversacional en árabe egipcio e inglés.
+- Asistencia de escritura y explicaciones de código sencillas.
+- Soporte de formato de tool calling / function calling (entrenado con casos de este tipo).
+- Manejo de system prompts.
+- Capacidad de razonamiento en modo thinking disponible en el base (`enable_thinking=True`), aunque el fine-tune se entrenó y probó con thinking desactivado.
+- Capacidades multilingües heredadas del base (201 idiomas declarados), sin garantía de calidad fuera de árabe egipcio e inglés.
+- Torre de visión presente en la arquitectura pero sin entrenar ni evaluar en este release.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin información verificable sobre las capacidades del modelo. Los siguientes escenarios son hipotéticos y requerirían validación previa:
-
-- Evaluación experimental en laboratorio: cargar los pesos y ejecutar una batería de pruebas de generación de texto para caracterizar el modelo antes de cualquier uso real.
-- Investigación sobre artefactos publicados: analizar el repositorio como caso de estudio de publicación de modelos sin documentación técnica.
-- Pruebas de integración en pipelines de inferencia: verificar compatibilidad con vLLM o llama.cpp una vez identificado el formato de pesos real.
-- Comparación de calidad frente a modelos documentados: usar el modelo como referencia en experimentos controlados de evaluación.
-- Prototipado interno no crítico: únicamente tras confirmar que el modelo produce salidas coherentes en las pruebas preliminares.
-- Auditoría de licencia: el modelo puede reutilizarse bajo Apache 2.0, pero conviene verificar la procedencia de los pesos antes de redistribuirlos.
+- Chat conversacional en árabe egipcio: el modelo puede mantener diálogos multi-turno en dialecto egipcio, un caso poco cubierto por modelos abiertos, apoyándose en el vocabulario amplio del base.
+- Asistencia de redacción bilingüe árabe-inglés: útil para traducir o adaptar textos entre ambos idiomas en contextos informales.
+- Explicación de código para principiantes: puede generar explicaciones sencillas de fragmentos de código, adecuado por su tamaño compacto y su entrenamiento en inglés.
+- Prototipado de agentes con tool calling: el formato de function calling entrenado permite integrarlo en flujos de llamada a herramientas en fase de experimentación.
+- Investigación sobre modelos pequeños especializados: sirve como caso de estudio de fine-tuning LoRA sobre Qwen3.5-2B con datos propios y fusión de pesos.
+- Despliegue en hardware de consumo: con ~2,2B parámetros puede ejecutarse en GPUs de gama media para demos y pruebas locales.
+- Evaluación de formatos de system prompt: útil para comparar el comportamiento de distintos prompts de sistema en un modelo pequeño.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks propios de SYTHS-1.0 en la información disponible. La model card reproduce las cifras oficiales de Qwen para el modelo base, que no deben atribuirse al fine-tune:
+
+| Benchmark | Qwen3.5-2B Instruct (non-thinking) | Qwen3.5-2B Thinking |
+|---|---|---|
+| MMLU-Pro | 55,3 | 66,5 |
+| MMLU-Redux | 69,2 | 79,6 |
+| C-Eval | 65,2 | 73,2 |
+| SuperGPQA | 30,4 | 37,5 |
+| IFEval | 61,2 | 78,6 |
+| MMMLU | 56,9 | 63,1 |
+| MMLU-ProX | n/a | 52,3 |
+| BFCL-V4 (tool calling) | n/a | 43,6 |
+| TAU2-Bench (agente) | n/a | 48,8 |
+| LongBench v2 (contexto largo) | n/a | 38,7 |
+
+El autor indica que SYTHS-1.0 solo se comprobó con un benchmark de muestra pequeña y una prueba interna informal, sin publicar los resultados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamaño del modelo.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: no confirmadas; dependerá del formato de pesos que contenga el repositorio (safetensors, GGUF u otro).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: en bf16 los pesos ocupan aproximadamente 4,4 GB, por lo que se necesitan en torno a 6-8 GB de VRAM para inferencia con overhead de activaciones y KV cache.
+- En cuantización de 8 bits se reduce a unos 2,5-3 GB; en 4 bits, a unos 1,5-2 GB (estimaciones, no confirmadas en la información disponible).
+- GPUs recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090, A100 o H100 para mayor throughput.
+- Cabe en GPUs de consumo con 8 GB o más en bf16; con cuantización puede caber en 4-6 GB.
+- Opciones de despliegue: transformers (librería declarada), vLLM y SGLang (compatibles con endpoints OpenAI, con soporte de `presence_penalty`), llama.cpp/Ollama si se generan cuantizaciones GGUF (no publicadas en el repo).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse el tamaño, la arquitectura ni el rendimiento del modelo, no es posible establecer una comparación fundamentada con alternativas de la misma categoría.
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| SYTHS-1.0 | ~2,2B | 262.144 | Apache-2.0 | Fine-tune LoRA de Qwen3.5-2B, árabe egipcio e inglés, preview |
+| Qwen/Qwen3.5-2B | ~2B | 262.144 | Apache-2.0 | Modelo base; benchmarks oficiales publicados; sin especialización en árabe egipcio |
+| Modelos pequeños de árabe (p. ej. variantes de ~2-3B) | ~2-3B | variable | variable | No disponible en la información proporcionada; comparación no verificada |
+
+La comparación más directa es con su propio modelo base, del que hereda arquitectura, contexto y licencia, pero del que difiere en el ajuste lingüístico y en la falta de evaluación publicada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay model card sustantiva, ficha de entrenamiento ni datos de evaluación.
-- Riesgo elevado de comportamiento impredecible: sin benchmarks ni descripción de alineación, no puede garantizarse la calidad de las salidas.
-- Riesgo de alucinación: desconocido, pero no verificable sin pruebas.
-- Sesgos: no documentados; no puede descartarse la presencia de sesgos en los datos de entrenamiento.
-- Idiomas: no confirmados; el soporte del castellano no está garantizado.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero la procedencia de los pesos no está documentada, lo que puede plantear dudas sobre la cadena de derechos.
-- Sin tracción en la comunidad (0 descargas, 0 likes): no hay retroalimentación de terceros que permita inferir su calidad.
-- No recomendado para producción sin una evaluación interna exhaustiva previa.
+- Versión preview: validada solo con un benchmark de muestra pequeña y pruebas internas informales; no apta para decisiones importantes.
+- Riesgo de alucinación inherente a un modelo de 2B, acentuado en dominios especializados.
+- El ajuste se hizo con conversaciones cortas; el comportamiento en contexto largo (decenas de miles de tokens) no está probado y se espera degradación.
+- Puede entrar en bucles con decodificación greedy; se recomienda muestreo con penalización (`presence_penalty` o `repetition_penalty` de 1,05 a 1,15).
+- La torre de visión no se entrenó ni evaluó; no debe usarse para tareas de imagen.
+- El conjunto de entrenamiento no está publicado, lo que dificulta auditar sesgos y composición de datos.
+- No afiliado ni respaldado por el equipo de Qwen ni por Alibaba Cloud.
+- Sin acceso a internet, sin datos en vivo y sin memoria entre conversaciones.
+- No sustituye asesoramiento médico, legal o financiero profesional.
+- Licencia Apache-2.0 permite uso comercial, pero el estado preview y la falta de evaluación desaconsejan producción sin validación propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sovythoslab/SYTHS-1.0
+- Modelo en Hugging Face: https://huggingface.co/sovythoslab/SYTHS-1.0
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Model card del base (referencia de especificaciones y benchmarks): https://huggingface.co/Qwen/Qwen3.5-2B
+- Repositorio de Unsloth (herramienta de entrenamiento citada): no disponible en la información proporcionada
+- Repositorio de TRL (herramienta de entrenamiento citada): no disponible en la información proporcionada

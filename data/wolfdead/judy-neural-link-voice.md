@@ -2,90 +2,87 @@
 
 ## Resumen
 
-`wolfdead/judy-neural-link-voice` es un paquete de voz (voice bundle) publicado en Hugging Face por el usuario `wolfdead`, etiquetado con el pipeline `text-to-speech`. No se trata de un modelo entrenado desde cero ni de un checkpoint con arquitectura propia, sino de un conjunto de artefactos para clonación y conversión de voz: un clip de referencia para XTTSv2, latentes de hablante en caché y pesos de RVC v2 a 40 kHz, acompañados de un pequeño runtime en Python (`colab_server.py`). El autor lo describe como un "fan-mod voice runtime" para un compañero personal del videojuego Cyberpunk 2077.
+Judy Neural-Link voice bundle es un paquete de recursos de síntesis de voz publicado por el usuario wolfdead en Hugging Face. No se trata de un modelo entrenado desde cero, sino de un runtime de voz orientado a un proyecto fan personal basado en Cyberpunk 2077: incluye latentes de hablante precalculados para XTTS v2, pesos de RVC v2 a 40 kHz y un pequeño servidor en Python (`colab_server.py`) pensado para descargarse con `snapshot_download` desde Google Colab.
 
-El interés del repositorio es, por tanto, logístico más que algorítmico: empaqueta en un único snapshot de 0,5 GB todo lo necesario para que un cuaderno de Colab descargue el bundle mediante `snapshot_download` y levante un servidor de voz sin gestionar claves de API. La model card es explícita al indicar que no contiene credenciales.
+El repositorio ocupa 0,5 GB y declara la etiqueta `text-to-speech` con licencia `other`. La model card es explícita sobre su naturaleza: proyecto fan no oficial, sin afiliación con CD PROJEKT RED, con voz generada por IA y sin aval del actor o actriz de doblaje original. No se incluye ninguna grabación de audio en el paquete.
 
-La información publicada es mínima: no se declaran parámetros, longitud de contexto, idiomas soportados ni resultados de evaluación. Cualquier cifra de rendimiento o requisito de hardware debe obtenerse por medición propia, ya que ni el autor ni la card los proporcionan.
+Por su alcance, el interés es limitado para evaluación técnica general: no hay información sobre arquitectura propia, datos de entrenamiento, idiomas soportados ni benchmarks. Su relevancia radica en ser un ejemplo de empaquetado reproducible de un pipeline TTS clonador de voz (XTTS v2 + RVC v2) para entornos Colab, y en las advertencias legales y éticas que acompañan a este tipo de publicaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Bundle de inferencia de voz: referencia y latentes de hablante para XTTSv2 + pesos RVC v2 a 40 kHz (no se especifica la topología interna de cada componente) |
+| Arquitectura | Pipeline TTS basado en XTTS v2 (latentes de hablante cacheados) y RVC v2 a 40 kHz; no se detalla la arquitectura interna |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica en el sentido de ventana de tokens; la card no indica límite de duración de audio) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la model card no declara idiomas) |
-| Licencia | other (sin detalle de términos en la card; requiere revisión antes de cualquier uso comercial) |
-| Formato de pesos | no disponible en detalle; el repositorio contiene pesos RVC v2, un clip de referencia, latentes de hablante en caché y código Python (`colab_server.py`); tamano del repo: 0,5 GB |
+| Idiomas soportados | no disponible |
+| Licencia | other |
+| Formato de pesos | latentes de hablante XTTS v2 y pesos RVC v2; no se especifica el contenedor exacto (safetensors, GGUF, etc.) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta un proceso de entrenamiento. Lo que describe la model card es la composición de un pipeline de síntesis y conversión de voz en dos etapas: por un lado, un clip de referencia junto con latentes de hablante cacheados, pensados para alimentar XTTSv2 (sistema TTS de Coqui con clonación de voz a partir de audio de referencia); por otro, pesos de RVC v2 (Retrieval-based Voice Conversion) muestreados a 40 kHz, que actúan como etapa de conversión de timbre sobre una señal de voz. El repositorio no incluye, según la card, los pesos base de XTTSv2, solo la referencia y los latentes.
+El paquete no documenta un entrenamiento propio. Se compone de artefactos de dos sistemas existentes: por un lado, latentes de hablante cacheados para XTTS v2, el modelo de síntesis de voz multilingüe de Coqui que permite clonación de voz a partir de embeddings de hablante; por otro, pesos de RVC v2 (Retrieval-based Voice Conversion) configurados a 40 kHz, técnica de conversión de voz que transforma el timbre de una señal de entrada hacia el de un hablante objetivo.
 
-No hay información sobre volumen de datos, composición del dataset, idiomas de entrenamiento ni técnicas de alineación o ajuste fino (RLHF, DPO u otras), que en cualquier caso no aplican de forma directa a un sistema de voz. Tampoco se documentan innovaciones técnicas propias: el valor añadido es la integración preconfigurada y el runtime mínimo para Colab.
+El runtime incluido (`colab_server.py`) sugiere un flujo de despliegue en Google Colab: descarga del repo mediante `snapshot_download`, carga de los latentes y pesos, y exposición de un servicio de inferencia. No se aportan datos sobre número de tokens, composición del dataset, ni procesos de RLHF o DPO, porque no se trata de un modelo de lenguaje. Tampoco se detalla si los pesos RVC fueron entrenados por el autor o derivados de terceros.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) mediante el componente XTTSv2 referenciado en la card.
-- Clonación de voz a partir de un clip de referencia y latentes de hablante precalculados (evita recalcular el embedding del hablante en cada arranque).
-- Conversión de voz (voice conversion) con RVC v2 a 40 kHz, orientada a transferir el timbre del hablante objetivo sobre una locución existente.
-- Descarga reproducible del bundle completo con `snapshot_download` desde Hugging Face.
-- Servicio de inferencia ligero en Python (`colab_server.py`), pensado para ejecutarse en un cuaderno de Colab.
-- Sin gestión de secretos: la card afirma que el repositorio no contiene claves de API.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada más allá del audio de referencia.
+- Síntesis de voz (text-to-speech) con timbre orientado a un personaje concreto, mediante XTTS v2 y latentes de hablante cacheados.
+- Conversión de voz (voice conversion) a 40 kHz mediante RVC v2.
+- Empaquetado reproducible para descarga automatizada con `snapshot_download` desde Colab.
+- Servicio de inferencia ligero en Python (`colab_server.py`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento multimodal.
+- Capacidades multilingües: no disponibles (no se declaran idiomas).
+- No se declara modo thinking ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Mods de doblaje para Cyberpunk 2077: sustituir o ampliar las líneas de voz de un personaje en una modificación fan-made usando los pesos RVC v2 a 40 kHz para conservar el timbre del personaje sobre las locuciones originales.
-- Prototipado rápido de asistentes con voz personalizada: descargar el bundle en Colab con `snapshot_download`, arrancar `colab_server.py` y disponer de un endpoint de voz sin invertir en infraestructura ni en curación de datos.
-- Pruebas de concepto de conversión de voz en investigación: usar los latentes cacheados como referencia fija para comparar calidad de conversión entre distintas configuraciones de decodificación sin que varíe el embedding del hablante.
-- Generación de voces para NPCs en prototipos de videojuegos: producir líneas de diálogo de marcador de posición con una identidad vocal consistente durante el desarrollo, antes de contratar locución real.
-- Doblaje de contenido de archivo: aplicar la etapa RVC sobre locuciones ya grabadas para unificar el timbre de distintas tomas o hablantes en una misma pieza.
-- Demostraciones técnicas y evaluación de similitud de hablante: al ser un bundle pequeño (0,5 GB) y descargable por script, sirve para montar comparativas reproducibles de métricas de similitud y naturalidad.
-- Integración en cuadernos docentes: ejemplo práctico de empaquetado de artefactos de voz y de separación entre pesos, referencias y código de servicio.
+- Prototipado de un asistente de voz para un proyecto fan: el paquete permite levantar un servidor TTS en Colab y generar locuciones con el timbre del personaje sin entrenar desde cero.
+- Pruebas de integración de pipelines XTTS v2 + RVC v2: sirve como referencia de cómo cachear latentes de hablante y encadenar conversión de voz a 40 kHz en un flujo reproducible.
+- Demostraciones educativas de clonación de voz: útil para ilustrar el funcionamiento de embeddings de hablante y modelos de conversión en entornos con GPU limitada.
+- Experimentación con conversión de voz sobre grabaciones propias: el componente RVC permite transformar el timbre de una señal de entrada, siempre que se cuente con derechos sobre el audio fuente.
+- Evaluación de requisitos de despliegue en Colab: el tamaño de 0,5 GB y el runtime incluido permiten medir tiempos de carga y latencia en GPU gratuita o de gama media.
+- Base para investigación sobre detección de audio sintético: al ser un ejemplo público de voz generada por IA, puede emplearse como muestra en estudios de deepfake audio, respetando las restricciones legales.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card no incluye métricas objetivas (MOS, similitud de hablante, WER sobre audio sintetizado) ni comparaciones cuantitativas con otros sistemas. Tampoco se aportan medidas de latencia o throughput.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. La card no publica requisitos de memoria ni de GPU.
-- GPU recomendadas: no disponible. El diseño apunta a ejecución en Colab (entorno con GPU opcional), pero no se especifica modelo mínimo.
-- Ajuste en GPU de consumo: no confirmado. El peso del repositorio es de 0,5 GB, pero ello no determina por sí solo el consumo en inferencia, que depende de XTTSv2 y de RVC v2.
-- Opciones de despliegue: el propio runtime incluido (`colab_server.py`); para los componentes subyacentes, las vías habituales son la API de Coqui TTS para XTTSv2 y el entorno de inferencia de RVC v2. vLLM, llama.cpp, Ollama y TGI no aplican, al no tratarse de un modelo de lenguaje.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el stack XTTS v2 + RVC v2 se sitúa habitualmente en el rango de 4 a 8 GB, aunque el autor no lo confirma.
+- GPU recomendadas: no disponibles; el diseño para Colab sugiere GPUs T4 o similares.
+- Compatibilidad con GPU de consumo: probable en tarjetas con 8 GB o más, sin confirmación del autor.
+- Opciones de despliegue: el propio `colab_server.py` y descarga vía `snapshot_download`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS en este formato).
 - Latencia y throughput: no disponibles.
-- Nota operativa: la card indica que el repositorio no contiene los pesos base de XTTSv2, solo la referencia y los latentes; el despliegue requiere obtener ese componente por separado.
 
 ## Comparativa con modelos similares
 
-| Sistema | Tipo | Parametros | Idiomas | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `wolfdead/judy-neural-link-voice` | Bundle TTS + voice conversion (XTTSv2 + RVC v2) | no disponible | no disponible | other (sin detalle) | Repo Hugging Face, 0 descargas, 0 likes |
-| XTTSv2 (componente referenciado) | TTS con clonación por referencia | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | Proyecto Coqui TTS |
-| RVC v2 (componente referenciado) | Conversión de voz | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | Proyecto RVC |
-| Alternativas de TTS/VC de código abierto (p. ej. Bark, OpenVoice) | TTS / clonación de voz | no disponible | no disponible | no disponible | no disponible |
+| Judy Neural-Link voice bundle | Paquete TTS/voice conversion (XTTS v2 + RVC v2) | no disponible | no aplica | other | Hugging Face, 0 descargas |
+| XTTS v2 (Coqui) | Modelo TTS multilingüe con clonación | no disponible en esta ficha | no aplica | Coqui Public Model License (no comercial) | Público |
+| RVC v2 | Conversión de voz | no disponible en esta ficha | no aplica | MIT (implementación de referencia) | Público en repos comunitarios |
 
-No se dispone de datos verificables en la informacion proporcionada para establecer una comparación cuantitativa de parámetros, contexto o rendimiento con alternativas. Las filas de XTTSv2 y RVC v2 se incluyen únicamente porque la model card los menciona como componentes, no porque se hayan publicado sus especificaciones en este repositorio.
+No se dispone de datos de rendimiento comparativo para este paquete concreto.
 
 ## Limitaciones y advertencias
 
-- Información documental mínima: sin parámetros, idiomas, requisitos ni métricas; la evaluación previa a producción exige pruebas propias.
-- Licencia `other` sin texto de términos en la card: no se puede asumir uso comercial. Es imprescindible contactar con el autor o localizar la licencia completa antes de desplegar.
-- Naturaleza de fan-mod: el bundle se describe como runtime para un compañero personal de Cyberpunk 2077, lo que sitúa el proyecto en el ámbito de uso personal y aficionado, con posibles implicaciones de derechos sobre la voz y sobre la propiedad intelectual del videojuego.
-- Riesgo de suplantación de identidad: la clonación y conversión de voz permiten imitar a una persona concreta; su uso requiere consentimiento explícito y puede estar regulado.
-- El repositorio no incluye los pesos base de XTTSv2 según la card: un despliegue que solo descargue este repo quedará incompleto.
-- Sin garantía de mantenimiento: 0 descargas y 0 likes, creado y actualizado el mismo día (2026-10-20), sin historial de versiones ni issues.
-- Riesgo de alucinación en el sentido de artefactos de audio (prosodia anómala, ruido, derivas de timbre) no cuantificado; no hay evaluación publicada de naturalidad.
-- No se declaran sesgos, cobertura lingüística ni límites de duración del audio de entrada; ambos aspectos deben validarse empíricamente.
+- Proyecto fan no oficial: sin afiliación con CD PROJEKT RED y sin aval del actor o actriz de doblaje original.
+- Voz generada por IA: riesgo de suplantación y de uso fraudulento; requiere consentimiento y cumplimiento normativo en la UE y otras jurisdicciones.
+- Licencia `other`: no se especifican términos de uso comercial; debe consultarse al autor antes de cualquier despliegue en producción.
+- No se declaran idiomas soportados, lo que impide garantizar calidad en castellano u otras lenguas.
+- Sin benchmarks ni métricas de calidad (MOS, similitud de hablante), por lo que no es posible evaluar su fidelidad objetivamente.
+- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni mantenimiento demostrado.
+- No se incluye audio de referencia ni grabaciones, lo que limita la reproducibilidad de la clonación.
+- Riesgo de alucinación no aplica en el sentido de LLM, pero sí de artefactos acústicos y prosodia incorrecta.
+- El runtime depende de Colab y de las dependencias de XTTS v2 y RVC v2, con posible rotura por cambios en el entorno.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/wolfdead/judy-neural-link-voice
-
-No se han encontrado otros enlaces (paper, blog, repositorio de código o demo) en la información proporcionada. La model card menciona el fichero `colab_server.py` dentro del propio repositorio, pero no enlaza a recursos externos.
+- XTTS v2 (Coqui): no disponible en la información proporcionada
+- RVC v2 (repositorio comunitario): no disponible en la información proporcionada
+- Paper o blog del autor: no disponible en la información proporcionada

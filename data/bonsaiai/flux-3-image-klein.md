@@ -2,47 +2,49 @@
 
 ## Resumen
 
-bonsaiai/flux-3-image-klein es una adaptación del modelo de generación de imágenes black-forest-labs/flux-3-image-klein, publicada por el usuario bonsaiai bajo el identificador de librería propia "bonsaiai" y con el pipeline text-to-image de Hugging Face. El repositorio se presenta como una conversión o cuantización del modelo base de Black Forest Labs orientada a su ejecución en aceleradores no convencionales: los tags incluyen coreai, npu, amd-xdna2, ryzen-ai y apple-neural-engine, además de diffusers y safetensors, lo que sugiere un empaquetado para NPUs y silicio de AMD y Apple más que para GPU CUDA convencionales.
+flux-3-image-klein es un modelo de generación de imágenes texto-a-imagen derivado del modelo base black-forest-labs/flux-3-image-klein, publicado por el usuario bonsaiai en Hugging Face. Se trata de una conversión o cuantización orientada a la inferencia en hardware de borde (edge), como lo indican sus etiquetas: npu, amd-xdna2, ryzen-ai, apple-neural-engine, qnn y qualcomm-hexagon. El objetivo es permitir ejecutar el modelo en aceleradores neuronales integrados en PC y dispositivos móviles, no solo en GPU dedicadas.
 
-El modelo resuelve la necesidad de desplegar generación de imágenes de la familia FLUX 3 en hardware de borde o en plataformas con NPU integrada, donde las herramientas habituales de difusión no tienen soporte directo. El repositorio ocupa 23,3 GB, un tamaño coherente con pesos en safetensors de un modelo de difusión de gran formato, aunque la información disponible no detalla el número exacto de parámetros ni la longitud de contexto (los modelos de imagen no manejan contexto de texto en el sentido de los LLM).
+El repositorio tiene un tamano de 45,6 GB y utiliza la librería `bonsaiai`, con pesos en formato safetensors compatibles con el ecosistema diffusers. El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face para descargarlo. La licencia es flux-kommunity, la licencia comunitaria de Black Forest Labs.
 
-La relevancia de esta ficha es doble: por un lado, documenta una variante de FLUX 3 "klein" (la gama ligera de Black Forest Labs) y, por otro, advierte de sus restricciones prácticas, ya que el acceso está restringido (gated), la licencia es flux-kommunity y el autor no ha publicado benchmarks ni especificaciones técnicas en la información disponible.
+La relevancia de este modelo radica en su enfoque de despliegue: convierte un modelo de difusión de gran tamano en artefactos ejecutables sobre NPUs de AMD (XDNA2, presente en las APU Ryzen AI), Apple Neural Engine y Qualcomm Hexagon, lo que abre la generación de imágenes local en portátiles y dispositivos sin GPU dedicada. No obstante, la información pública disponible es muy limitada: no se detallan parámetros, contexto ni benchmarks.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusión text-to-image de la familia FLUX 3; detalles no publicados en la información disponible) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (modelo de imagen, no aplica contexto de texto de LLM) |
-| Tipos de cuantización | no disponible (el tag "base_model:quantized" sugiere que es una conversión/cuantización del modelo base, sin especificar el esquema) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Modelo de difusión texto-a-imagen (derivado de FLUX; detalles de la arquitectura base no disponibles en la información proporcionada) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (modelo de imagen; no aplica contexto de texto en el sentido de LLM) |
+| Tipos de cuantizacion | no disponible (el repositorio incluye artefactos para NPU; cuantizaciones concretas no especificadas) |
+| Idiomas soportados | no disponible (prompts de texto; idiomas no declarados) |
 | Licencia | flux-kommunity (licencia comunitaria de FLUX) |
-| Formato de pesos | safetensors (tag), empaquetado para diffusers y para runtime propio "bonsaiai" |
+| Formato de pesos | safetensors (compatible con diffusers); además artefactos para NPU (qnn, coreai, amd-xdna2) según etiquetas |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base flux-3-image-klein más allá de su pertenencia a la familia FLUX 3 de Black Forest Labs y de su pipeline text-to-image. No se han publicado en esta ficha datos sobre número de parámetros, composición del dataset de entrenamiento, número de tokens de imagen, ni sobre si hubo etapas de ajuste fino con preferencias humanas (RLHF/DPO). Tampoco se especifica qué innovaciones técnicas (por ejemplo, mecanismos de atención o destilación) incorpora la variante "klein".
+No se dispone de información detallada sobre la arquitectura interna ni sobre el proceso de entrenamiento en la información proporcionada. El modelo base es black-forest-labs/flux-3-image-klein, un modelo de difusión texto-a-imagen de la familia FLUX, pero los detalles de su arquitectura (número de parámetros, variantes de transformer de difusión, mecanismos de atención) no se especifican en la ficha del repositorio.
 
-Lo que sí se deduce de los metadatos es el propósito de la conversión: los tags coreai, npu, amd-xdna2, ryzen-ai y apple-neural-engine apuntan a un empaquetado para ejecutar inferencia en NPUs y en plataformas AMD XDNA2 (Ryzen AI) y Apple Neural Engine, probablemente mediante el runtime "bonsaiai" y con compatibilidad diffusers. El tag "base_model:quantized" indica que los pesos publicados son una versión cuantizada del modelo original, aunque no se indica el número de bits ni el método de cuantización empleado.
+Lo que sí se puede afirmar es que este repositorio es una adaptación de despliegue: incorpora conversiones a formatos de aceleradores neuronales (AMD XDNA2 para Ryzen AI, Apple Neural Engine, Qualcomm Hexagon vía QNN) y mantiene pesos safetensors para el pipeline diffusers. No hay información sobre el dataset de entrenamiento, número de tokens o imágenes, ni sobre técnicas de alineación (RLHF/DPO), que en modelos de imagen no aplican del mismo modo.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (text-to-image), según el pipeline declarado en Hugging Face.
-- Ejecución orientada a NPUs y aceleradores de borde: AMD XDNA2 (Ryzen AI) y Apple Neural Engine, además de compatibilidad con diffusers.
-- Empaquetado en safetensors para su uso con el runtime propio "bonsaiai".
-- No se documentan capacidades de edición de imagen, inpainting, controlnet, tool calling, agentes ni razonamiento multi-paso en la información disponible.
-- Capacidades multilingües: no disponibles (no se especifican idiomas de los prompts).
+- Generación de imágenes a partir de descripciones textuales (pipeline text-to-image).
+- Ejecución en aceleradores neuronales de borde: NPU AMD XDNA2 (Ryzen AI), Apple Neural Engine y Qualcomm Hexagon.
+- Compatibilidad con el ecosistema diffusers mediante pesos safetensors.
+- Soporte de cuantización para despliegue en hardware de baja potencia (según etiquetas del repositorio).
+- No se documentan capacidades de tool calling, agentes, visión inversa ni modo de razonamiento; es un modelo de generación de imágenes.
+- Capacidades multilingües de prompt: no declaradas en la información disponible.
 
 ## Casos de uso
 
-- Generación de imágenes en portátiles con Ryzen AI: la conversión a XDNA2 permite ejecutar el modelo en la NPU integrada de portátiles AMD, liberando la GPU y reduciendo el consumo energético en tareas de creación de ilustraciones.
-- Prototipado en Mac con Apple Neural Engine: el empaquetado para apple-neural-engine facilita generar imágenes en equipos Apple Silicon sin depender de CUDA, útil para diseñadores que trabajan en macOS.
-- Generación de imágenes en dispositivos de borde sin GPU dedicada: al estar orientado a NPU, encaja en entornos donde no hay una GPU NVIDIA disponible y se busca inferencia local.
-- Creación de contenido para blogs y documentación técnica: el pipeline text-to-image permite generar ilustraciones de apoyo a partir de descripciones textuales dentro de un flujo de publicación.
-- Evaluación comparativa de runtimes de difusión: sirve para medir el rendimiento de la pila "bonsaiai" frente a diffusers estándar en el mismo hardware.
-- Investigación sobre cuantización de modelos de difusión: al ser una variante cuantizada del base, permite estudiar la pérdida de calidad frente al modelo original en distintas plataformas.
+- Generación de imágenes local en portátiles con APU Ryzen AI: el modelo puede desplegarse sobre la NPU XDNA2 integrada, permitiendo crear ilustraciones o assets sin GPU dedicada y con bajo consumo energético.
+- Aplicaciones creativas en dispositivos Apple: gracias a los artefactos para Apple Neural Engine, se puede integrar la generación de imágenes en apps de macOS/iOS que requieran inferencia local y privacidad de datos.
+- Prototipado en dispositivos con Qualcomm Hexagon: útil para demos de generación de imágenes en smartphones o equipos con SoC Snapdragon, usando el backend QNN.
+- Generación de assets para diseño y marketing en entornos sin conectividad: al ejecutarse localmente, permite crear bocetos o variaciones de imágenes sin enviar prompts a la nube.
+- Investigación en eficiencia de modelos de difusión: el repositorio sirve como referencia para estudiar conversiones de FLUX a NPUs y comparar latencia/calidad frente a ejecución en GPU.
+- Integración en pipelines de creación de contenido con diffusers: los pesos safetensors permiten usar el modelo en flujos existentes de Python (por ejemplo, scripts de generación por lotes) cuando se disponga de hardware compatible.
+- Evaluación de cuantizaciones en hardware de borde: útil para equipos que necesiten medir el impacto de distintas conversiones (QNN, CoreAI) en la calidad de imagen final.
 
 ## Benchmarks y rendimiento
 
@@ -50,35 +52,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repositorio ocupa 23,3 GB en safetensors; se requiere al menos ese espacio de almacenamiento y una cantidad de memoria comparable para cargar los pesos, aunque la información disponible no desglosa el consumo por etapa.
-- GPU recomendadas: no disponibles; el modelo está orientado a NPU (AMD XDNA2, Apple Neural Engine) más que a GPU CUDA.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: runtime "bonsaiai" y diffusers; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLM, no a difusión).
+- VRAM estimada: no disponible. El repositorio está orientado a NPUs, no a VRAM de GPU; el tamano del repo (45,6 GB) incluye múltiples artefactos y no equivale al peso de inferencia de una sola variante.
+- GPU recomendadas: no especificadas. El enfoque principal son aceleradores integrados (AMD XDNA2, Apple Neural Engine, Qualcomm Hexagon), por lo que la GPU no es el requisito central.
+- ¿Cabe en GPU de consumo? No hay datos que lo confirmen; el modelo base FLUX es habitualmente grande, pero las variantes cuantizadas para NPU podrían reducir requisitos. No disponible.
+- Opciones de despliegue: librería `bonsaiai`, diffusers (pesos safetensors), backends QNN (Qualcomm), CoreAI (Apple) y AMD XDNA2 según las etiquetas.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque de despliegue |
 |---|---|---|---|---|
-| bonsaiai/flux-3-image-klein | no disponible | no aplica | flux-kommunity | gated en Hugging Face |
-| black-forest-labs/flux-3-image-klein (base) | no disponible | no aplica | flux-kommunity | según condiciones del autor original |
-| Otras variantes FLUX de la comunidad | no disponible | no aplica | variable | no disponible |
+| bonsaiai/flux-3-image-klein | no disponible | no aplica | flux-kommunity | NPU de borde (AMD, Apple, Qualcomm) y diffusers |
+| black-forest-labs/flux-3-image-klein (base) | no disponible | no aplica | flux-kommunity | GPU (referencia original) |
+| Otros modelos texto-a-imagen de borde | no disponible | no aplica | variable | NPU/CPU |
 
-No se dispone de datos suficientes para comparar rendimiento con alternativas de la misma categoría.
+No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas concretas. La comparación más directa es con el modelo base del que deriva, del que este repositorio es una adaptación para hardware de borde.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y exige aceptar condiciones en Hugging Face antes de descargarlo.
-- Licencia flux-kommunity: impone restricciones específicas al uso comercial; es necesario revisar sus términos antes de desplegar en producción.
-- Ausencia de benchmarks: no hay métricas publicadas que permitan estimar la calidad de la cuantización frente al modelo base.
-- Riesgo de alucinación visual y de artefactos propios de los modelos de difusión, agravado por la cuantización.
-- Idiomas de los prompts no documentados; el rendimiento multilingüe es incierto.
-- Dependencia del runtime "bonsaiai": la integración con herramientas estándar (diffusers) no está verificada y puede requerir adaptaciones.
-- Sesgos: no documentados en la información disponible; los modelos de difusión suelen heredar sesgos de sus datos de entrenamiento.
-- Fecha de creación futura (2026-12-08) en los metadatos, lo que conviene verificar antes de confiar en la ficha como referencia estable.
+- Acceso restringido: requiere aceptar las condiciones en Hugging Face; no es descargable de forma anónima.
+- Licencia flux-kommunity: impone condiciones específicas para uso comercial; es necesario revisar sus términos antes de desplegar en producción.
+- Información técnica muy escasa: no se publican parámetros, benchmarks, composición del dataset ni detalles de las cuantizaciones, lo que dificulta evaluar la calidad frente al modelo base.
+- Riesgo de degradación por cuantización: al estar orientado a NPUs, es probable que algunas variantes pierdan fidelidad respecto al modelo original; no hay métricas que lo cuantifiquen.
+- Sesgos: no documentados; los modelos de difusión heredan sesgos de sus datos de entrenamiento, pero no se aporta información específica.
+- Alucinación visual: como todo modelo generativo de imágenes, puede producir contenido incoherente o no solicitado; no hay evaluaciones publicadas.
+- Idiomas: no se declaran idiomas soportados para los prompts.
+- Madurez: el repositorio tiene muy pocas descargas y likes, y fue creado recientemente; no hay evidencia de uso en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/bonsaiai/flux-3-image-klein
 - Modelo base: https://huggingface.co/black-forest-labs/flux-3-image-klein
-- No se han encontrado en la información disponible otros enlaces a papers, blogs, repositorios o demos.
+- Licencia flux-kommunity: no disponible en la información proporcionada (referenciada en la ficha del repositorio)

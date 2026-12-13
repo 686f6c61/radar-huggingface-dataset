@@ -5,7 +5,7 @@
   "author": "ZETIC-ai",
   "url": "https://huggingface.co/ZETIC-ai/Qwen4-35B-A3B-Korean",
   "created_at": "2026-12-11T02:31:30.000Z",
-  "updated_at": "2026-12-11T03:16:30.000Z",
+  "updated_at": "2026-12-13T05:56:48.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 31,
+  "downloads_30d": 47,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",

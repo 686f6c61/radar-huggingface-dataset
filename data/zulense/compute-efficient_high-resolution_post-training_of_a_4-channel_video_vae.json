@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "zulense/Compute-Efficient_High-Resolution_Post-Training_of_a_4-Channel_Video_VAE",
+  "slug": "zulense-compute-efficient_high-resolution_post-training_of_a_4-channel_video_vae",
+  "author": "zulense",
+  "url": "https://huggingface.co/zulense/Compute-Efficient_High-Resolution_Post-Training_of_a_4-Channel_Video_VAE",
+  "created_at": "2026-12-08T10:49:59.000Z",
+  "updated_at": "2026-12-13T10:18:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "video-vae",
+    "vae",
+    "leanvae",
+    "video-generation",
+    "latent-diffusion",
+    "dit",
+    "pytorch",
+    "dataset:OpenVid-1M",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1139052766,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "TikTok",
+      "url": "https://www.tiktok.com/discover/how-to-make-a-collaboration-post-on-tiktok",
+      "snippet": "Nous voudrions effectuer une description ici mais le site que vous consultez ne nous en laisse pas la possibilité."
+    },
+    {
+      "title": "How to collab on TikTok? - California Learning Resource Network",
+      "url": "https://www.clrn.org/how-to-collab-on-tiktok/",
+      "snippet": "Jul 2, 2025 · TikTok, the globally ubiquitous short-form video platform, has transcended its initial categorization as a simple social …"
+    },
+    {
+      "title": "How to Collaborate on TikTok: Insider Strategies That Work",
+      "url": "https://postiz.com/blog/how-to-collaborate-on-tiktok",
+      "snippet": "Jun 23, 2025 · To effectively collaborate on TikTok with multiple partners, you need solid systems. Juggling different creators’ …"
+    }
+  ]
+}

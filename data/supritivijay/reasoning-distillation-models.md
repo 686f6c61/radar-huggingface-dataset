@@ -2,92 +2,97 @@
 
 ## Resumen
 
-Este repositorio contiene una colección de modelos de lenguaje pequeños (de 1B a 7B de parámetros) afinados mediante destilación de trazas de razonamiento generadas por diez modelos maestros de gran tamaño, entre ellos DeepSeek-V3, Qwen3-235B, GPT-OSS-120B, QwQ y EXAONE-4 32B. El objetivo es transferir capacidades de razonamiento complejo (matemáticas, ciencia, código e instrucciones) a modelos compactos que puedan ejecutarse en entornos con recursos limitados.
+Reasoning Distilled Models es una coleccion de modelos de lenguaje pequenos obtenidos por destilacion supervisada (SFT) sobre trazas de razonamiento generadas por diez modelos profesor de gran tamano. La desarrolla la usuaria SupritiVijay y se publica en Hugging Face bajo licencia Apache 2.0. El objetivo no es desplegar un modelo unico de proposito general, sino proporcionar un banco experimental controlado para estudiar como se transfiere la "senal de linaje" (lineage signal) de un profesor a un alumno segun el dominio, el volumen de datos y la mezcla de profesores.
 
-La colección se organiza en subcarpetas según el modelo base (Qwen2.5-1.5B, Qwen2.5-3B, Qwen2.5-7B y Llama-3.2-1B), el dominio de entrenamiento (math, science, if_chat, code), el número de trazas (1.5k, 4.5k, 9k, 18k, 54k, 72k, 90k) y la combinación de maestros (un solo padre o mezcla de varios). Todos los modelos comparten una ventana de contexto de 32.768 tokens y se entrenaron con pérdida solo sobre los tokens de asistente, en precisión bf16, durante 3 épocas.
+El repositorio agrupa 946,3 GB de checkpoints organizados por modelo base: Qwen2.5-1.5B-Instruct, Llama-3.2-1B-Instruct, Qwen2.5-3B-Instruct, Qwen2.5-7B-Instruct y Qwen2.5-Coder-1.5B-Instruct. Sobre cada base se entrena con trazas de cuatro dominios (matematicas, ciencia, if_chat y codigo) procedentes de profesores como DeepSeek-R1-Distill-Llama-70B, DeepSeek-R1-Distill-Qwen-32B, Qwen3-235B-A22B, QwQ-32B, gpt-oss-120b, gpt-oss-20b, EXAONE-4.0-32B, GLM-4.7-Flash, Olmo-3.1-32B-Think y DeepSeek-V3.2.
 
-La relevancia de este trabajo radica en que permite estudiar cómo la destilación de razonamiento afecta a la representación interna de los modelos pequeños, un tema abordado en el artículo asociado "Towards Understanding Distilled Reasoning Models: A Representational Approach" (arXiv:2503.03730). Además, ofrece una batería de variantes que aíslan el efecto del volumen de datos y de la mezcla de maestros, lo que resulta útil para investigación y para seleccionar configuraciones óptimas en producción.
+Su relevancia es metodologica: las variantes de cardinalidad (1,5k, 4,5k, 9k, 18k trazas) y las de mezcla de profesores (54k y 90k trazas) permiten aislar variables de forma limpia. Todos los modelos estan en ingles, con recetas de entrenamiento identicas salvo la variable estudiada, lo que facilita comparaciones reproducibles en investigacion sobre destilacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5 y Llama-3.2) |
-| Parametros totales | 1B, 1.5B, 3B y 7B segun submodelo |
-| Parametros activos | no aplica (modelos densos, no MoE) |
-| Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | no disponible (pesos en bf16; no se publican cuantizaciones) |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache-2.0 |
+| Arquitectura | Transformer decoder-only (heredada de los modelos base: Qwen2.5 y Llama-3.2) |
+| Parametros totales | 1B (Llama-3.2-1B), 1.5B (Qwen2.5-1.5B y Qwen2.5-Coder-1.5B), 3B (Qwen2.5-3B), 7B (Qwen2.5-7B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; el entrenamiento usa max length de 32.768 tokens |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente bf16) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Los modelos se construyen a partir de las arquitecturas base Qwen2.5 (1.5B, 3B, 7B) y Llama-3.2 (1B), todas ellas transformers decoder-only densos. No se introduce ninguna innovacion arquitectonica nueva; el valor del repositorio reside en el proceso de destilacion: se generan trazas de razonamiento (cadenas de pensamiento) con diez modelos maestros distintos y se usan como datos de entrenamiento para los modelos pequeños, con una funcion de perdida que solo considera los tokens de asistente (completion-only loss).
+Cada checkpoint es un ajuste fino completo (no adaptadores) de un modelo base instruct mediante SFT. La receta es uniforme: 3 epocas, learning rate de 1e-4 con 10 % de warmup, longitud maxima de 32.768 tokens, precision bf16 y loss calculada solo sobre los tokens del asistente (completion-only loss). El entrenamiento se ejecuto en 8 GPU H100 con torchrun, usando DeepSpeed ZeRO-2 para los modelos de 1,5B y ZeRO-3 con offload a CPU para los de 7B.
 
-El entrenamiento se realizo con 3 epocas, tasa de aprendizaje de 1e-4 con un 10% de warmup, longitud maxima de 32.768 tokens y precision bf16. Se emplearon 8 GPUs H100, con DeepSpeed ZeRO-2 para los modelos de 1.5B y ZeRO-3 con CPU offload para los de 7B. Los datos cubren cuatro dominios: matematicas, ciencia, instrucciones conversacionales (if_chat) y codigo. Se incluyen variantes que varian el numero de trazas (1.5k, 4.5k, 9k, 18k, 54k, 72k, 90k) y variantes que mezclan trazas de varios maestros en un mismo conjunto de entrenamiento, lo que permite aislar el efecto de la cantidad de datos y de la diversidad de maestros.
+Las trazas de los profesores se generaron con vLLM en modo thinking, manteniendo el razonamiento dentro de etiquetas think. Los conjuntos de datos abarcan cuatro dominios (math, science, if_chat y code), con aproximadamente 18.000 muestras por dominio y profesor en la configuracion estandar. El diseno experimental incluye dos ejes: la cardinalidad de datos (1,5k, 4,5k, 9k y 18k trazas de codigo) y la mezcla de profesores (54k trazas de 3 profesores y 90k de 5 profesores), lo que permite medir por separado el efecto del volumen de datos y el de la diversidad de linaje.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento paso a paso en ingles, con especial enfasis en tareas de matematicas, ciencia y codigo.
-- Razonamiento encadenado (chain-of-thought) transferido desde los modelos maestros, incluyendo patrones de auto-reflexion y verificacion de calculos, segun el estudio representacional asociado.
-- Generacion de codigo en multiples lenguajes, entrenada con trazas de codigo de hasta 90k ejemplos.
-- Seguimiento de instrucciones conversacionales (dominio if_chat), orientado a tareas de dialogo y asistencia.
-- No se indica soporte explicito de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- Generacion de texto y razonamiento paso a paso en los dominios de matematicas, ciencia e instrucciones generales (if_chat).
+- Generacion de codigo, con variantes especificas entrenadas sobre trazas de codigo de cada profesor.
+- Razonamiento explicito: los modelos aprenden a producir cadenas de razonamiento delimitadas por etiquetas think, heredadas de las trazas de los profesores.
+- Capacidades multilingues limitadas al ingles, segun la model card.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada; el formato de trazas de razonamiento es compatible con ese uso, pero no se documenta.
+- Capacidades especiales (vision, audio): no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre destilacion de razonamiento: el repositorio ofrece una matriz de variantes (dominio, cardinalidad, mezcla de maestros) ideal para estudiar como la destilacion afecta a las representaciones internas y a la capacidad de razonamiento de modelos pequeños.
-- Generacion de codigo asistida en entornos con recursos limitados: los modelos de 1.5B y 3B pueden integrarse en editores o pipelines de autocompletado donde no se dispone de GPUs de gran tamano.
-- Razonamiento matematico en aplicaciones educativas: los modelos afinados en el dominio math pueden resolver problemas paso a paso, utiles para tutoria o generacion de ejercicios.
-- Clasificacion o extraccion de informacion cientifica: los modelos del dominio science pueden procesar textos cientificos y generar explicaciones, aunque su tamano limita la profundidad.
-- Prototipado rapido de asistentes conversacionales: los modelos if_chat permiten construir demos de chatbots con razonamiento basico sin necesidad de APIs externas.
-- Analisis comparativo de tecnicas de destilacion: al existir variantes con un solo maestro y con mezcla de maestros, se puede evaluar que estrategia produce mejores resultados para una tarea concreta.
+- Investigacion sobre destilacion: comparar los checkpoints de 1,5k, 4,5k, 9k y 18k trazas de codigo para medir como escala la transferencia de conocimiento con el volumen de datos, manteniendo fija la base y el dominio.
+- Estudio de linaje de modelos: entrenar o evaluar clasificadores que detecten que profesor genero una traza, usando los pares alumno-profesor como conjunto etiquetado controlado.
+- Analisis de mezcla de profesores: utilizar los modelos mixed_parent de 54k (3 profesores) y 90k (5 profesores) para estudiar si la diversidad de profesores diluye o refuerza la senal de cada linaje.
+- Evaluacion de bases especializadas frente a generales: comparar Qwen2.5-1.5B-Instruct con Qwen2.5-Coder-1.5B-Instruct bajo la misma receta de 18k trazas de codigo y aislar el efecto del preentrenamiento en codigo.
+- Generacion de codigo en entornos con recursos limitados: los modelos de 1B y 1,5B caben en GPU de consumo y pueden servir para autocompletado o generacion de scripts en prototipos, aceptando la perdida de calidad frente a modelos mayores.
+- Razonamiento matematico y cientifico de baja latencia: las variantes math y science de 1,5B permiten experimentar con cadenas de razonamiento en tareas acotadas donde el coste por inferencia es critico.
+- Docencia y experimentacion reproducible: la receta publicada (epocas, learning rate, warmup, max length, hardware) permite replicar el pipeline con presupuesto modesto en 8 H100 o equivalente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas como MMLU, HumanEval o GSM8K para ninguna de las variantes. El articulo asociado (arXiv:2503.03730) se centra en el analisis representacional mediante crosscoders, no en benchmarks de tareas. Por tanto, no es posible comparar numericamente el rendimiento de estos modelos con alternativas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (valores orientativos en bf16, sin cuantizacion):
-  - Modelos de 1B: ~2 GB
-  - Modelos de 1.5B: ~3 GB
-  - Modelos de 3B: ~6 GB
-  - Modelos de 7B: ~14 GB
-- GPUs recomendadas: cualquier GPU consumer con al menos 4 GB para los modelos de 1.5B, 8 GB para los de 3B y 16 GB para los de 7B (por ejemplo, RTX 3060, RTX 4060, RTX 4090). Para entrenamiento se usaron 8x H100, pero para inferencia no se requiere ese nivel.
-- Los modelos de 1B y 1.5B caben en GPUs consumer de gama baja e incluso en CPU con cuantizacion (aunque no se proporcionan pesos cuantizados).
-- Opciones de despliegue: al ser modelos estandar de Hugging Face, se pueden servir con vLLM, TGI, llama.cpp (si se convierten a GGUF) u Ollama (tras conversion). No se incluyen archivos GGUF en el repositorio.
-- Latencia y throughput: no disponible; dependen del hardware y del backend de inferencia.
+- VRAM estimada para inferencia en bf16: aproximadamente 2 GB para los modelos de 1B, 3 GB para los de 1,5B, 6 GB para los de 3B y 14-15 GB para los de 7B (pesos mas overhead de KV cache).
+- En cuantizacion de 8 bits, los modelos de 1B y 1,5B quedan por debajo de 2 GB; los de 7B, en torno a 8 GB. En 4 bits, los de 7B caben en unos 4-5 GB. Estos valores son estimaciones a partir del numero de parametros, no datos publicados.
+- GPU recomendadas: los modelos de 1B, 1,5B y 3B caben en GPU de consumo como RTX 3060 12 GB, RTX 4070 o RTX 4090. Los de 7B requieren al menos 16 GB en bf16 (RTX 4080/4090, A10, L4) o cuantizacion para tarjetas de 8-12 GB. Para entrenamiento, la receta original uso 8 H100.
+- Opciones de despliegue: al ser pesos safetensors de arquitecturas estandar (Qwen2.5 y Llama-3.2), son compatibles con vLLM, TGI, llama.cpp (previa conversion a GGUF), Ollama y transformers.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento para comparar directamente con otros modelos destilados como DeepSeek-R1-Distill-Qwen-1.5B o Llama-3.1-8B-Instruct. Como referencia estructural, se puede comparar con los modelos base sin destilar:
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Reasoning Distilled Models (Qwen2.5-1.5B) | 1,5B | no disponible (entrenado a 32.768) | Apache 2.0 | Hugging Face | Destilado de 10 profesores, 4 dominios |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens (modelo base) | Apache 2.0 | Hugging Face | Base general sin destilacion de razonamiento |
+| Qwen2.5-Coder-1.5B-Instruct | 1,5B | 32.768 tokens (modelo base) | Apache 2.0 | Hugging Face | Base especializada en codigo; incluida en el repositorio como punto de comparacion |
+| Llama-3.2-1B-Instruct | 1B | 128.000 tokens (modelo base) | Llama 3.2 Community License | Hugging Face | Base general; en el repositorio solo con variantes de codigo y mixtas |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen2.5-1.5B-Instruct (base) | 1.5B | 32k | Apache-2.0 | Hugging Face |
-| Qwen2.5-3B-Instruct (base) | 3B | 32k | Apache-2.0 | Hugging Face |
-| Qwen2.5-7B-Instruct (base) | 7B | 32k | Apache-2.0 | Hugging Face |
-| Llama-3.2-1B-Instruct (base) | 1B | 128k | Llama 3.2 Community | Hugging Face |
-| Este repositorio (variantes) | 1B-7B | 32k | Apache-2.0 | Hugging Face |
-
-La diferencia principal es que los modelos de este repositorio han sido afinados con trazas de razonamiento de maestros potentes, lo que deberia mejorar su capacidad de razonamiento respecto a los base, aunque no hay benchmarks que lo confirmen.
+La comparacion de rendimiento entre estos modelos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se publican resultados de benchmarks, por lo que el rendimiento real en tareas estandar es desconocido.
-- Los modelos solo soportan ingles; no hay capacidad multilingue declarada.
-- Al ser modelos pequeños (1B-7B), su capacidad de razonamiento profundo y de manejo de contextos largos es limitada en comparacion con los maestros.
-- Riesgo de alucinacion y de errores en razonamiento complejo, especialmente en dominios no cubiertos por los datos de entrenamiento.
-- La licencia Apache-2.0 permite uso comercial, pero los modelos base (Qwen2.5 y Llama-3.2) tienen sus propias licencias; Llama-3.2 requiere aceptar los terminos de la licencia de Meta, que pueden imponer restricciones adicionales para uso comercial.
-- El repositorio es una coleccion de cientos de submodelos; es necesario seleccionar la variante adecuada segun el dominio y el tamano, lo que puede resultar confuso.
-- No se proporcionan pesos cuantizados ni guias de despliegue especificas.
+- Solo ingles: la model card declara exclusivamente el idioma en, sin datos sobre calidad en otros idiomas.
+- Riesgo de alucinacion: al ser modelos de 1B a 7B destilados de profesores mucho mayores, pueden reproducir razonamientos plausibles pero incorrectos, especialmente en matematicas y ciencia.
+- Sesgos: no se documenta ninguna evaluacion de sesgos; los sesgos de los profesores (DeepSeek, Qwen, GPT-OSS, GLM, Olmo, EXAONE) pueden propagarse a los alumnos.
+- Contexto efectivo incierto: aunque el entrenamiento usa secuencias de hasta 32.768 tokens, la model card no declara la ventana de contexto final de cada checkpoint; conviene validarla antes de usos con contexto largo.
+- Trazas con etiquetas think: los modelos pueden generar etiquetas think en las respuestas; los pipelines de produccion deben filtrarlas o parsearlas explicitamente.
+- Licencia Apache 2.0 en el repositorio, pero los modelos base (Llama-3.2) arrastran su propia licencia comunitaria, lo que puede imponer restricciones adicionales a las variantes Llama.
+- Orientacion a investigacion: el repositorio esta disenado como banco experimental (multiples checkpoints por variable), no como un unico modelo listo para produccion; no hay pipeline declarado ni evaluaciones publicadas.
+- Sin datos de benchmarks: no es posible estimar la calidad absoluta ni comparar con alternativas sin evaluar los checkpoints.
+- Repositorio de 946,3 GB: la descarga completa es costosa; conviene seleccionar solo los subdirectorios necesarios.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SupritiVijay/reasoning-distillation-models
-- Articulo asociado (arXiv): https://arxiv.org/abs/2503.03730
-- Version HTML del articulo: https://arxiv.org/html/2503.03730v1
-- PDF del articulo: https://arxiv.org/pdf/2503.03730v1
-- OpenReview del articulo: https://openreview.net/pdf?id=UYZCcnwgc4
+- Repositorio en Hugging Face: https://huggingface.co/SupritiVijay/reasoning-distillation-models
+- Modelo base Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Modelo base Qwen2.5-Coder-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
+- Profesor DeepSeek-R1-Distill-Llama-70B: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-70B
+- Profesor DeepSeek-R1-Distill-Qwen-32B: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-32B
+- Profesor EXAONE-4.0-32B: https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-32B
+- Profesor GLM-4.7-Flash: https://huggingface.co/zai-org/GLM-4.7-Flash
+- Profesor gpt-oss-120b: https://huggingface.co/openai/gpt-oss-120b
+- Profesor gpt-oss-20b: https://huggingface.co/openai/gpt-oss-20b
+- Profesor Olmo-3.1-32B-Think: https://huggingface.co/allenai/Olmo-3.1-32B-Think
+- Profesor Qwen3-235B-A22B: https://huggingface.co/Qwen/Qwen3-235B-A22B
+- Profesor QwQ-32B: https://huggingface.co/Qwen/QwQ-32B

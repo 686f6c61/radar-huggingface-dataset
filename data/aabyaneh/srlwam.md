@@ -2,92 +2,78 @@
 
 ## Resumen
 
-Srlwam es un artefacto de robótica publicado en Hugging Face por Amin Abyaneh, doctorando en IA y robótica en McGill y Mila, centrado en la manipulación robótica con transferencia sim2real. El modelo se acompaña de un dataset homónimo descrito como un conjunto de datos sim-to-real para la tarea de apilado de dos cubos con el brazo robótico Franka Panda, con datos de simulación generados en Isaac Lab y datos reales capturados en una celda robótica física. El entrenamiento se enmarca en el aprendizaje por imitación (imitation learning).
+srlwam es un modelo de robótica orientado a manipulación, publicado por el usuario aabyaneh en Hugging Face. Por sus etiquetas (robotics, manipulation, franka, sim2real, isaac-lab, imitation-learning) se trata de una política de control entrenada mediante aprendizaje por imitación para un brazo robótico Franka, con un enfoque explícito de transferencia de simulación a realidad (sim2real) sobre el simulador Isaac Lab. El pipeline declarado es robotics, y los pesos se distribuyen en formato safetensors.
 
-Su relevancia radica en que aborda uno de los cuellos de botella clásicos del robot learning: la brecha entre simulación y mundo real. Publicar de forma conjunta el modelo y el dataset emparejado facilita la reproducibilidad de experimentos en manipulación de precisión. Según los metadatos, el repositorio pesa 726,4 GB, está distribuido en formato safetensors y el acceso es restringido (gated): hay que aceptar condiciones en Hugging Face antes de descargarlo.
+El repositorio es de gran tamaño (1356,4 GB) y el acceso está restringido: requiere aceptar condiciones en Hugging Face antes de poder descargarlo. No se dispone de información pública sobre arquitectura interna, número de parámetros, longitud de contexto ni composición del dataset de entrenamiento, por lo que esta ficha se limita a lo verificable en los metadatos y marca explícitamente como no disponible todo lo demás.
+
+La relevancia del modelo reside en su categoría: políticas de manipulación entrenadas en simulación y transferidas a hardware real son un componente central de los pipelines de robótica aprendida, y el uso de Isaac Lab como entorno de entrenamiento sitúa el trabajo en el ecosistema de NVIDIA para sim2real. No obstante, la ausencia de model card detallada y de benchmarks publicados limita seriamente su evaluación objetiva.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (política de imitación para manipulación; el autor investiga políticas basadas en difusión y world models, pero la arquitectura concreta no está publicada en la información disponible) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No aplica (modelo de robótica, no procesa lenguaje natural) |
-| Licencia | Component-specific (específica por componente); una vista del repositorio muestra bsd-3-clause, pero la etiqueta general es license:other. Conviene verificar los términos por componente |
-| Formato de pesos | Safetensors |
-| Tarea | Manipulación: apilado de dos cubos (two-cube stacking) |
-| Robot | Franka Panda |
-| Simulador | Isaac Lab |
-| Tamaño del repositorio | 726,4 GB |
-| Acceso | Restringido (gated) |
+| Arquitectura | no disponible (política de robótica para manipulación; no se detalla la arquitectura interna) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (modelo de robótica, no lingüístico) |
+| Licencia | component-specific (licencia específica por componente; acceso restringido con aceptación de condiciones) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que se trata de una política entrenada por aprendizaje por imitación para manipulación, con un enfoque sim2real: los datos de entrenamiento proceden de dos fuentes, simulación generada en Isaac Lab (el framework de NVIDIA para robot learning construido sobre Isaac Sim) y datos reales capturados en una celda robótica con el brazo Franka Panda. Esta combinación es el patrón habitual para reducir la brecha sim2real en tareas de manipulación de contacto y precisión como el apilado de cubos.
+No se dispone de información pública sobre la arquitectura del modelo. Las etiquetas del repositorio indican que se trata de un modelo de robótica para manipulación sobre un brazo Franka, entrenado con aprendizaje por imitación (imitation-learning) y con un componente de sim2real apoyado en Isaac Lab. No se especifica si la política es una red transformer, una CNN, un modelo de difusión de acciones o una arquitectura híbrida, ni se detallan el número de parámetros, la composición del dataset de demostraciones, el número de episodios de entrenamiento ni si se aplicaron técnicas de refinamiento como RLHF o DPO (conceptos, por otra parte, propios de modelos de lenguaje y no necesariamente aplicables aquí).
 
-No se ha publicado una model card detallada con la arquitectura concreta de la política, las modalidades de observación (cámaras, estado articular, fuerza), el espacio de acciones, el número de demostraciones ni los procedimientos de validación. Como contexto, el autor declara en su página personal líneas de trabajo en robot learning, aprendizaje por refuerzo, world modeling y políticas basadas en difusión, pero esto no confirma la arquitectura específica de este artefacto.
+Tampoco se documentan innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.), que en cualquier caso no resultan pertinentes para una política de control robótico. Toda esta sección debe considerarse no disponible a partir de la información proporcionada.
 
 ## Capacidades
 
-- Política de manipulación para la tarea de apilado de dos cubos con el brazo Franka Panda, según la descripción del dataset asociado.
-- Transferencia sim2real: entrenamiento con datos sintéticos de Isaac Lab y validación/datos reales de una celda física.
-- Pesos en formato safetensors, integrables en el ecosistema PyTorch.
-- No aplica: tool calling, function calling, capacidades de agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No aplica: capacidades multilingües ni modalidades de audio.
-- Detalles no disponibles: modalidades sensoriales de entrada, frecuencia de control, espacio de acciones y soporte de otras tareas distintas al apilado de dos cubos.
+- Control de manipulación robótica: el pipeline declarado es robotics y las etiquetas apuntan a tareas de manipulación con un brazo Franka.
+- Aprendizaje por imitación: el modelo está etiquetado como imitation-learning, lo que sugiere que reproduce comportamientos a partir de demostraciones.
+- Transferencia sim2real: etiquetado como sim2real, orientado a ejecutar en hardware real políticas entrenadas en simulación.
+- Entrenamiento en Isaac Lab: el entorno de simulación asociado es Isaac Lab, del ecosistema NVIDIA.
+- Generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes multi-paso y capacidades multilingües: no disponibles; no hay indicios de que el modelo ofrezca estas capacidades, al ser un modelo de robótica.
+- Modo de razonamiento explícito, visión, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Investigación en sim2real: sirve como caso de estudio completo (simulación con Isaac Lab más datos reales) para estudiar y cuantificar la brecha simulación-mundo real en manipulación de contacto, un problema abierto del área.
-- Benchmark de políticas de imitación: la tarea de apilado de dos cubos es un escenario estandarizado y suficientemente exigente para comparar arquitecturas de política (difusión, transformers de acción, etc.) bajo las mismas condiciones de simulación.
-- Baseline para laboratorios con brazos Franka: grupos que dispongan de un Franka Panda pueden usar la política como punto de referencia para sus propios métodos de imitación o refuerzo en la misma celda experimental.
-- Construcción de pipelines de datos sintéticos: el flujo Isaac Lab → política → validación en robot real es una plantilla reutilizable para equipos que generan datos de entrenamiento en simulación y los trasladan a hardware físico.
-- Punto de partida para fine-tuning hacia tareas adyacentes: con datos adicionales, la política puede adaptarse a variantes como pick-and-place, apilado con más objetos o inserciones, evitando entrenar desde cero.
-- Docencia en robot learning: al emparejar modelo, dataset, simulador y robot real en un solo artefacto, es un caso práctico compacto para cursos de aprendizaje por imitación y transferencia sim2real.
-- Investigación en world modeling y modelos de acción: dada la línea del autor, el artefacto puede funcionar como baseline en trabajos que evalúan world models aplicados a manipulación.
+- Manipulación con brazo Franka en laboratorio: el modelo puede emplearse como política de control para tareas de pick-and-place o ensamblaje sobre un Franka, aprovechando su etiquetado específico para ese hardware.
+- Validación de pipelines sim2real: sirve como punto de partida para comparar el rendimiento en simulación (Isaac Lab) frente al despliegue en hardware real, un flujo habitual en investigación de robótica aprendida.
+- Reproducción de demostraciones: al estar entrenado con aprendizaje por imitación, es adecuado para reproducir trayectorias y habilidades capturadas de operadores humanos en entornos controlados.
+- Investigación académica en robótica: útil como referencia o baseline en estudios sobre imitación y transferencia, siempre que se acepten las condiciones de acceso del repositorio.
+- Prototipado de tareas de manipulación: permite iterar sobre una política preentrenada antes de invertir en entrenamiento desde cero, aunque la falta de documentación obliga a validar su comportamiento empíricamente.
+- Integración en entornos de simulación Isaac Lab: puede incorporarse a flujos de evaluación automatizada dentro de Isaac Lab para medir tasas de éxito en tareas definidas por el usuario.
+- Despliegue en producción: no recomendable sin documentación adicional, benchmarks publicados y una revisión de la licencia específica por componente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Tampoco se han hecho públicas tasas de éxito de la tarea, métricas de transferencia sim2real ni comparaciones con otras políticas. Dado que el repositorio registra 0 descargas y 0 likes en el momento de la consulta, no existen evaluaciones de terceros que consultar.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No hay requisitos oficiales de hardware publicados para ejecutar la política (no disponible).
-- Almacenamiento: el repositorio completo ocupa 726,4 GB, por lo que se necesita al menos ese espacio en disco más margen para la descarga.
-- Simulación: para reproducir el entorno de Isaac Lab se requiere GPU NVIDIA de la serie RTX (requisito conocido de Isaac Sim/Isaac Lab); una GPU de consumo moderna tipo RTX 4090 es adecuada para desarrollo, y tarjetas de datacenter (A100, H100) solo serían necesarias si se escalan experimentos masivos en paralelo.
-- Inferencia de la política: al tratarse de una política neuronal para control de robot, probablemente cabe en GPUs de consumo, pero el consumo exacto de VRAM no está disponible.
-- Despliegue en robot real: requiere una celda con Franka Panda y un PC de control en tiempo real compatible con el software de Franka; la integración concreta no está documentada públicamente.
-- Opciones de despliegue software: PyTorch con safetensors es la vía directa; no constan adaptaciones a vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; depende de la arquitectura y del número de parámetros, que no se documentan.
+- GPU recomendadas: no disponible. El uso de Isaac Lab sugiere un entorno con GPU NVIDIA para simulación, pero no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI; al tratarse de una política de robótica, el despliegue habitual sería mediante un runtime de inferencia propio integrado en el bucle de control del robot.
+- Latencia y throughput: no disponibles. En control robótico la latencia del bucle de control es crítica, pero no se aportan cifras.
+- Almacenamiento: el repositorio ocupa 1356,4 GB, lo que exige espacio en disco considerable y descarga sujeta a aprobación previa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Parámetros | Tarea / robot | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| aabyaneh/srlwam | Imitación sim2real (Isaac Lab + datos reales) | No disponible | Apilado de dos cubos, Franka Panda | Component-specific (gated) | Pesos en safetensors, 726,4 GB, acceso restringido |
-| OpenVLA | Modelo visión-lenguaje-acción generalista | 7B | Manipulación multi-robot (Open X-Embodiment) | MIT | Pesos abiertos, sin gating |
-| Diffusion Policy | Política de difusión para manipulación | No disponible (varias variantes) | Múltiples tareas de manipulación | Código abierto (MIT) | Código y pesos abiertos |
-| ACT (Action Chunking with Transformers) | Transformer CVAE para imitación | No disponible (modelo ligero) | Manipulación bimanual (ALOHA) | Código abierto (MIT) | Código y pesos abiertos |
-
-Srlwam se diferencia de los anteriores en su alcance: no es un modelo generalista sino una política específica para una tarea y un robot concretos, con la ventaja de publicar datos sim2real emparejados. A cambio, ofrece menos transparencia (sin model card detallada) y más fricción de acceso (gated y licencia por componentes).
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (políticas de manipulación para Franka con sim2real), ni datos de parámetros, contexto o rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Alcance muy estrecho: la política está asociada a una única tarea (apilado de dos cubos) y un único robot (Franka Panda); no hay evidencia pública de generalización a otras tareas u objetos.
-- Artefacto de investigación temprano: 0 descargas, 0 likes y ausencia de model card detallada; la documentación pública es mínima y puede cambiar.
-- Acceso restringido: hay que aceptar condiciones en Hugging Face, lo que añade fricción para equipos y pipelines automatizados.
-- Licencia por componentes: la etiqueta general es license:other con licencia component-specific (una vista menciona bsd-3-clause); antes de cualquier uso comercial hay que revisar los términos de cada componente, incluido el dataset.
-- Brecha sim2real residual: aunque el enfoque sim2real mitiga el problema, no se han publicado tasas de éxito reales, por lo que el rendimiento en hardware físico debe verificarse de forma independiente.
-- No es un modelo de lenguaje: carece de capacidades de NLP, tool calling o agentes; no es sustituto de un LLM ni de un VLA generalista.
-- Coste de almacenamiento y transferencia: con 726,4 GB, la descarga y el almacenamiento tienen un coste no despreciable en disco y ancho de banda.
-- Dependencia de hardware específico: reproducir los resultados exige acceso a un Franka Panda y a Isaac Lab con GPU NVIDIA RTX, lo que limita quién puede validar el artefacto.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face; no es de descarga libre inmediata.
+- Licencia component-specific: la licencia varía por componente, lo que exige revisar cada uno antes de cualquier uso comercial.
+- Documentación inexistente en la información disponible: sin arquitectura, parámetros, dataset ni benchmarks, la evaluación previa al uso es prácticamente imposible.
+- Tamaño del repositorio: 1356,4 GB dificultan la descarga, el almacenamiento y la reproducibilidad en entornos con recursos limitados.
+- Especificidad de hardware: etiquetado para Franka, por lo que su uso con otros brazos requeriría adaptación y no está garantizado.
+- Riesgo de fallo en sim2real: la brecha entre simulación y realidad puede degradar el rendimiento; no se aportan métricas de transferencia.
+- Sesgos y alucinación: no aplicables en el sentido habitual de modelos de lenguaje, pero sí existe riesgo de comportamientos no seguros en el robot ante situaciones fuera de la distribución de entrenamiento.
+- Sin garantías de producción: no se documentan pruebas de robustez, seguridad ni cumplimiento normativo para despliegue real.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aabyaneh/srlwam
-- Dataset asociado en Hugging Face: https://huggingface.co/datasets/aabyaneh/srlwam
-- Ficha del dataset en Claru (Physical AI Dataset): https://claru.ai/datasets/aabyaneh-srlwam
-- Página personal del autor (Amin Abyaneh, McGill/Mila): https://aminabyaneh.github.io/
+- Hugging Face: https://huggingface.co/aabyaneh/srlwam

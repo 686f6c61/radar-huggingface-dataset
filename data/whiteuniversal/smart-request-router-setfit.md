@@ -2,96 +2,101 @@
 
 ## Resumen
 
-Smart Request Router - SetFit System 1 (B1) es un sistema de clasificación de texto desarrollado por WhiteUniversal para el enrutamiento de peticiones de soporte bancario. Se compone de dos modelos SetFit entrenados sobre el encoder multilingüe `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`: uno de intención (12 rutas) y otro de urgencia (etiquetas 0-3). Actúa como "System 1" de un pipeline de enrutamiento con escalado: responde cuando tiene confianza suficiente y deriva al sistema superior cuando no la tiene, según una política definida en el repositorio del proyecto.
+Smart Request Router - SetFit System 1 (B1) es un sistema de clasificación de texto en dos cabezas desarrollado por WhiteUniversal para el enrutamiento de solicitudes de soporte bancario. No es un modelo generativo: combina una cabeza SetFit de intención (12 rutas de enrutamiento) con una cabeza de urgencia implementada como regresión logística sobre embeddings congelados de `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`. El sistema predice la intención Banking77 del mensaje y la mapea a una regla de urgencia en escala 0-3.
 
-El modelo no es un LLM generativo, sino un clasificador de frases basado en embeddings con cabezas de clasificación SetFit. Su relevancia práctica reside en que ofrece una primera capa de triaje rápida y barata para tickets de soporte, con métricas publicadas de accuracy (0,778 en test sin escalado; 0,920 de accuracy selectiva al 50% de cobertura con la política de escalado) y un recall de urgencia de 0,879 sin escalado y 0,956 con escalado.
+El modelo se posiciona como el "System 1" del proyecto smart-request-router: responde cuando tiene confianza suficiente y escala a un sistema superior cuando no la tiene, según una política de escalado definida en el repositorio. Está entrenado sobre `WhiteUniversal/smart-request-router-dataset` y soporta inglés y español.
 
-El repositorio ocupa 1,0 GB, soporta inglés y español, y se distribuye bajo licencia Apache 2.0. Está pensado para integrarse en pipelines de atención al cliente donde la latencia y el coste por inferencia importan más que la generación libre de texto.
+Su relevancia práctica reside en la latencia: el p95 del System 1 es de unos 50 ms en CPU, lo que lo hace apto para preclasificación en línea antes de invocar modelos mayores. En el split de test sin escalado alcanza accuracy 0,767 y macro-F1 0,694; con la política de escalado sube a accuracy selectiva 0,874 con 66% de cobertura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SetFit (encoder de frases + cabeza de clasificación) sobre sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 |
-| Parametros totales | no disponible (el modelo base MiniLM-L12 tiene 12 capas; el número exacto de parámetros no se indica en la información) |
+| Arquitectura | SetFit (encoder de frases congelado + cabeza de clasificación) y regresión logística para urgencia |
+| Parametros totales | no disponible (repo de 1,4 GB, incluye pesos y artefactos) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base es un encoder de frases con límite típico de 128-512 tokens; el valor exacto no se especifica) |
-| Tipos de cuantizacion | no disponible (los pesos se publican en safetensors; no se documentan cuantizaciones) |
-| Idiomas soportados | en, es |
+| Longitud de contexto | no disponible (encoder MiniLM-L12 con límite típico de 128-512 tokens, no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (formato joblib y safetensors; sin variantes GGUF) |
+| Idiomas soportados | inglés (en) y español (es) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors y joblib (cabeza de urgencia con scikit-learn) |
 
 ## Arquitectura y entrenamiento
 
-El sistema combina dos clasificadores SetFit independientes: uno para intención (12 rutas de soporte bancario) y otro para urgencia (niveles 0 a 3). Ambos se construyen sobre el encoder `paraphrase-multilingual-MiniLM-L12-v2`, un transformer de 12 capas orientado a embeddings de frases multilingües. SetFit entrena la cabeza de clasificación con pares de frases contrastivos, lo que permite obtener clasificadores eficientes con pocos datos etiquetados.
+El sistema tiene dos cabezas independientes. La cabeza de intención es un clasificador SetFit sobre el encoder multilingüe congelado `paraphrase-multilingual-MiniLM-L12-v2`, con 12 clases de ruta. La cabeza de urgencia es una regresión logística entrenada sobre los mismos embeddings congelados que predice la intención Banking77 y la traduce a una regla de urgencia en escala 0-3; para mensajes de varias frases se puntúa frase por frase y prevalece la parte más urgente.
 
-El entrenamiento se realizó sobre el dataset `WhiteUniversal/smart-request-router-dataset`, con 3.080 filas en el split de test. El autor advierte de que los datos de entrenamiento en español son traducciones automáticas y que las etiquetas de urgencia se derivan de reglas a partir de la intención, no de anotación humana. La política de escalado se define en `config/policy.setfit.yaml` del repositorio `Leito2/smart-request-router` y no forma parte de los pesos del modelo.
+El entrenamiento se realizó sobre el dataset `WhiteUniversal/smart-request-router-dataset`. La model card advierte de que los datos de entrenamiento en español son traducciones automáticas y que las etiquetas de urgencia son basadas en reglas derivadas de la intención, no anotadas por humanos. No se especifican en la información disponible el número de tokens de entrenamiento ni si hubo RLHF o DPO (no aplica a un clasificador de este tipo).
 
 ## Capacidades
 
 - Clasificación de intención en 12 rutas de soporte bancario.
-- Clasificación de urgencia en 4 niveles (0-3).
-- Soporte de escalado selectivo: el sistema puede abstenerse y derivar a un sistema superior cuando la confianza es baja.
-- Multilingüe limitado a inglés y español.
-- Inferencia ligera basada en embeddings, adecuada para entornos de bajo coste.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso; es exclusivamente un clasificador.
+- Predicción de urgencia en escala 0-3 con reglas derivadas de la intención.
+- Procesamiento de mensajes multi-frase con puntuación por frase y selección de la parte más urgente.
+- Soporte bilingüe inglés y español.
+- Política de escalado: responde cuando la confianza supera el umbral y deriva al sistema superior en caso contrario.
+- Inferencia en CPU con p95 de aproximadamente 50 ms.
+- No soporta tool calling, function calling, agentes ni generación de texto: es un clasificador, no un LLM.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte bancario: el clasificador de intención asigna cada petición a una de las 12 rutas, permitiendo enrutar automáticamente al equipo adecuado sin intervención humana en los casos de alta confianza.
-- Priorización por urgencia: el clasificador de urgencia (0-3) permite ordenar la cola de atención y garantizar que los casos urgentes se atiendan primero, con un recall de urgencia de 0,879 sin escalado.
-- Primera capa de un pipeline híbrido: el modelo actúa como System 1 y solo escala a un LLM o a un agente humano cuando la confianza cae por debajo del umbral definido en la política, reduciendo coste y latencia.
-- Filtrado previo en atención al cliente automatizada: al clasificar la intención antes de invocar un modelo generativo, se evita enviar consultas triviales a sistemas más caros.
-- Enrutamiento en centros de contacto con volumen alto: la inferencia basada en embeddings permite procesar lotes grandes de tickets con requisitos de hardware modestos.
-- Análisis de tendencias de soporte: las etiquetas de intención y urgencia generadas a escala permiten agregar métricas de demanda por tipo de consulta y prioridad.
-- Despliegue en entornos con recursos limitados: al ser un clasificador SetFit sobre MiniLM, puede ejecutarse en CPU o en GPUs consumer, a diferencia de un LLM generativo.
+- Triaje de tickets de soporte bancario: el modelo asigna cada mensaje entrante a una de las 12 rutas antes de que un agente humano o un LLM lo procese, reduciendo el coste de enrutamiento manual.
+- Detección de urgencia en colas de atención: la cabeza de urgencia prioriza los mensajes con escala 0-3, de modo que las solicitudes críticas se atienden antes; el recall de urgencia es 0,923 sin escalado y 1,0 con la política aplicada.
+- Prefiltro en pipelines con LLM: al ejecutarse en CPU en unos 50 ms, actúa como primera etapa que descarta o deriva consultas antes de invocar un modelo generativo más caro.
+- Enrutamiento en centros de contacto con volumen alto: la latencia en CPU permite desplegarlo en servidores sin GPU junto al sistema de ticketing.
+- Clasificación de correos y formularios web bilingües: cubre clientes en inglés y español con un único modelo, útil en entidades con base de clientes mixta.
+- Sistema de escalado selectivo: integrado con la política `policy.yaml`, permite fijar el umbral de cobertura (66% en test, 60% en el golden set) y derivar el resto a un modelo de mayor capacidad.
+- Etiquetado asistido de nuevos tickets: las predicciones con alta confianza pueden usarse para preanotar datos de entrenamiento de iteraciones futuras.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Accuracy (test, 3.080 filas, sin escalado) | 0,778 |
-| Macro-F1 (test, sin escalado) | 0,704 |
-| Recall de urgencia (test, sin escalado) | 0,879 |
-| Accuracy selectiva (muestra de 600 filas, con política de escalado) | 0,920 |
-| Cobertura con política de escalado | 50% |
-| Recall de urgencia (con política de escalado) | 0,956 |
+| Conjunto | Metrica | Valor |
+|---|---|---|
+| Test (3.311 filas, sin escalado) | Accuracy | 0,767 |
+| Test (3.311 filas, sin escalado) | Macro-F1 | 0,694 |
+| Test (3.311 filas, sin escalado) | Recall de urgencia | 0,923 |
+| Test con política (600 filas) | Accuracy selectiva | 0,874 |
+| Test con política (600 filas) | Cobertura | 66% |
+| Test con política (600 filas) | Recall de urgencia | 1,0 |
+| Golden set (497 filas) | Accuracy selectiva | 0,883 |
+| Golden set (497 filas) | Cobertura | 60% |
+| Golden set (497 filas) | Recall de urgencia | 1,0 |
+| Inferencia System 1 | Latencia p95 en CPU | ~50 ms |
 
-No se han publicado comparaciones con otros modelos en la información disponible.
+No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible, ya que el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un encoder MiniLM-L12 con cabezas SetFit, el uso de memoria es bajo (del orden de cientos de MB en FP32, menos en FP16), aunque el autor no publica cifras.
-- GPU recomendadas: no especificadas; cualquier GPU con suficiente memoria para un encoder MiniLM es adecuada.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU consumer moderna, aunque no se documenta oficialmente.
-- Opciones de despliegue: la model card indica el uso mediante `snapshot_download` de `huggingface_hub` y la clase `SetFitRouter` del repositorio `training/baselines/setfit_model.py`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM: no requiere GPU; el encoder MiniLM-L12 y las cabezas caben holgadamente en memoria de sistema (el repo ocupa 1,4 GB, principalmente artefactos y pesos).
+- GPU recomendadas: no aplica; cualquier GPU consumer (RTX 3060 o superior) aceleraría la inferencia pero no es necesaria.
+- Cabe en cualquier equipo consumer: sí, incluso en CPU sin GPU dedicada.
+- Opciones de despliegue: carga mediante `snapshot_download` de `huggingface_hub` y `SetFitRouter.load(path)` del repositorio; la cabeza de urgencia requiere scikit-learn, joblib y sentence-transformers (grupo `ml`).
+- Latencia y throughput: p95 de aproximadamente 50 ms por petición en CPU según la model card; el throughput no se especifica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Idiomas | Licencia | Rendimiento publicado |
-|---|---|---|---|---|---|---|
-| WhiteUniversal/smart-request-router-setfit | SetFit sobre MiniLM-L12 | no disponible | no disponible | en, es | Apache 2.0 | Accuracy 0,778; accuracy selectiva 0,920 al 50% de cobertura |
-| sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 | Encoder de frases | no disponible | no disponible | multilingüe | Apache 2.0 | No comparable directamente (modelo base, sin cabeza de clasificación) |
-| Clasificadores SetFit genéricos | SetFit | depende del encoder | depende del encoder | depende del encoder | depende del encoder | No disponible |
+| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Smart Request Router SetFit (este) | Clasificador SetFit + regresión logística | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 | Encoder de frases | ~118 M | no disponible | Apache 2.0 | Hugging Face |
+| Clasificadores SetFit genéricos sobre MiniLM | Clasificador SetFit | ~118 M de encoder | no disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de alternativas comparables en la información proporcionada.
+La comparación con alternativas de la misma categoría es limitada porque la información proporcionada no incluye otros modelos de enrutamiento bancario específicos. El modelo base MiniLM-L12 es el componente compartido con la mayoría de alternativas SetFit, por lo que las diferencias residen en las cabezas y en el dataset de entrenamiento, no en el encoder.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés y español; no cubre otros idiomas.
-- Limitado a 12 rutas de soporte bancario; no es un clasificador general.
-- Los datos de entrenamiento en español son traducciones automáticas, lo que puede introducir sesgos y errores de traducción.
-- Las etiquetas de urgencia son generadas por reglas a partir de la intención, no anotadas por humanos, lo que puede limitar su fiabilidad.
-- El accuracy sin escalado es 0,778, por lo que el uso sin política de escalado puede producir errores de enrutamiento en una fracción significativa de casos.
-- No es un modelo generativo: no puede responder preguntas ni mantener conversaciones; solo clasifica.
-- No se documentan sesgos específicos ni evaluaciones de robustez más allá de las métricas del split de test.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios distintos del bancario.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación externa.
+- Solo soporta inglés y español; otros idiomas no están cubiertos.
+- El dominio es exclusivamente soporte bancario con 12 rutas; fuera de ese ámbito las predicciones no son fiables.
+- Los datos de entrenamiento en español son traducciones automáticas, lo que puede introducir sesgos y degradar el rendimiento en español real.
+- Las etiquetas de urgencia son basadas en reglas derivadas de la intención, no anotadas por humanos; pueden no reflejar la urgencia percibida por el cliente.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificación errónea: accuracy sin escalado de 0,767 implica un 23,3% de errores en el test.
+- La política de escalado es imprescindible para alcanzar accuracy selectiva de 0,874; sin ella el rendimiento cae.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
+- El repo ocupa 1,4 GB, lo que puede ser excesivo para despliegues con restricciones de almacenamiento.
+- No hay métricas publicadas de calibración ni de rendimiento por clase, lo que dificulta evaluar el comportamiento en rutas minoritarias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/WhiteUniversal/smart-request-router-setfit
-- Repositorio del proyecto: https://github.com/Leito2/smart-request-router
-- Dataset: https://huggingface.co/datasets/WhiteUniversal/smart-request-router-dataset
+- Dataset de entrenamiento: https://huggingface.co/datasets/WhiteUniversal/smart-request-router-dataset
+- Repositorio del sistema: https://github.com/Leito2/smart-request-router
 - Modelo base: https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2

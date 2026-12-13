@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "mradermacher/TinyDolphin-2.8-1.1b-jagr-GGUF",
+  "slug": "mradermacher-tinydolphin-2-8-1-1b-jagr-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/TinyDolphin-2.8-1.1b-jagr-GGUF",
+  "created_at": "2024-12-20T12:05:27.000Z",
+  "updated_at": "2026-12-13T06:19:43.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:jagr-ai/TinyDolphin-2.8.1b-jagr",
+    "base_model:quantized:jagr-ai/TinyDolphin-2.8.1b-jagr",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 77,
+  "trending_score": 0,
+  "parameters": 1100056576,
+  "parameters_human": "1.10B",
+  "storage_bytes": 9811299392,
+  "storage_human": "9.8 GB",
+  "context_length": 4096,
+  "base_model": "jagr-ai/TinyDolphin-2.8.1b-jagr",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

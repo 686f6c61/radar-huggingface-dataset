@@ -2,89 +2,94 @@
 
 ## Resumen
 
-emilia-Lora es un repositorio publicado en Hugging Face por el usuario abbuibuibui bajo licencia Apache 2.0. Por el nombre y la ausencia de pesos completos, todo apunta a que se trata de un adaptador LoRA (Low-Rank Adaptation), es decir, un conjunto de matrices de bajo rango pensado para ajustar un modelo base ya existente en lugar de un modelo entrenado desde cero. Sin embargo, esta interpretacion no puede confirmarse: el repositorio no incluye informacion sobre el modelo base, la arquitectura, el tamano ni el proceso de entrenamiento.
+Emilia (Re:Zero) es un LoRA de personaje no oficial para modelos de difusion de la familia SDXL / Illustrious, entrenado por el usuario abbuibuibui sobre la base waiIllustriousSDXL v17. Reproduce la identidad visual de Emilia, personaje de *Re:Zero − Starting Life in Another World*: pelo largo plateado, ojos morados, flor blanca y cinta morada a la izquierda, horquilla en forma de X a la derecha y orejas puntiagudas. El repositorio incluye los siete checkpoints de entrenamiento (E1–E7) y una evaluacion comparativa publica que recomienda E5 como opcion por defecto a fuerza 0.8.
 
-La model card publica es practicamente vacia: unicamente contiene la declaracion de licencia. El repositorio registra 0 descargas y 0 likes, fue creado y actualizado el 13 de septiembre de 2026 y no declara pipeline, idiomas soportados ni etiquetas de tarea mas alla de la region (region:us).
+El modelo resuelve un problema acotado pero frecuente en generacion de imagenes anime: mantener la identidad de un personaje concreto de forma estable a traves de poses, angulos y escenas distintas, sin que el LoRA contamine el resto del prompt. La model card documenta explicitamente el proceso de seleccion de epoch (cribado inicial de 14 imagenes y segunda ronda de 108 salidas en 9 escenas fijas y 4 fuerzas), lo que lo hace util como referencia metodologica ademas de como artefacto.
 
-La relevancia practica de esta ficha es, por tanto, limitada y de caracter cautelar: sirve para documentar que el artefacto existe, que su licencia es permisiva (Apache 2.0) y que carece de la documentacion minima exigible para evaluar su uso en produccion. Cualquier equipo que considere integrarlo deberia solicitar al autor el modelo base, el dataset de entrenamiento y una evaluacion reproducible antes de adoptarlo.
+Es relevante ahora por dos motivos: la familia Illustrious/NoobAI se ha consolidado como base para LoRAs de personaje anime, y el repositorio incorpora una segunda linea de pesos bajo `moss/` para **MOSS-Image**, una base distinta que no debe mezclarse con la principal. El tamano del repositorio es de 3,1 GB y acumula 428 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no especifica modelo base ni tipo de adaptador; el nombre sugiere un adaptador LoRA) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se publican pesos en formatos cuantizados) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se listan archivos safetensors, GGUF ni binarios en la informacion proporcionada) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre UNet de SDXL / Illustrious |
+| Parametros totales | no disponible (adaptador LoRA; el repositorio contiene 7 checkpoints E1–E7 mas la variante `moss/`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de difusion texto-a-imagen; contexto limitado por el text encoder CLIP del pipeline SDXL) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh (segun metadatos de la model card) |
+| Licencia | creativeml-openrail-m |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura del modelo base ni sobre la configuracion del adaptador. No se especifican el rango (rank) ni el parametro alpha de la descomposicion de bajo rango, ni las capas objetivo del ajuste, ni si se aplico a atencion, a proyecciones MLP o a ambos.
+Se trata de un LoRA de personaje, no de un modelo completo: un conjunto de matrices de bajo rango inyectadas en las capas de atencion del UNet de SDXL. El modelo base declarado es waiIllustriousSDXL v17 (guardado habitualmente como `waiIllustriousSDXL_v170`), de la familia Illustrious, y la model card indica compatibilidad con modelos Illustrious y NoobAI. El repositorio contiene los siete epochs completos con nombres `Emilia_Rezero_Q-000001.safetensors` a `Emilia_Rezero_Q-000006.safetensors` mas `Emilia_Rezero_Q.safetensors` (epoch final, sin sufijo numerico). El dataset de entrenamiento e imagenes de caption estan publicados en `abbuibuibui/emilia-Dataset`; no se especifican en la informacion disponible el numero de imagenes, el numero de pasos ni la tasa de aprendizaje.
 
-Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste por preferencias (RLHF, DPO) ni tecnicas de optimizacion como decodificacion especulativa o atencion lineal. La unica innovacion tecnica implicita es el propio uso de LoRA, que reduce el numero de parametros entrenables y el coste de memoria en comparacion con un ajuste completo, pero no se aportan detalles verificables.
+La innovacion destacable no esta en la arquitectura sino en el protocolo de evaluacion documentado. Primera ronda: los siete checkpoints a fuerza 0.8 con receta y semillas fijas sobre un retrato frontal y un cuerpo completo con vestido ceremonial (14 imagenes), descartando E1 (rigidez), E2 (identidad menos refinada) y E4 (perdida de thighhighs). Segunda ronda: E3, E5 y E7, una imagen por candidato en 9 escenas fijas a 4 fuerzas (0.4 / 0.6 / 0.8 / 1.0), 108 salidas directas, evaluando pelo plateado, ojos morados, flor, cinta, horquilla en X, orejas puntiagudas, proporcion en perfil y cuerpo completo, seguimiento del prompt de capa, identidad en escenas sentadas y nocturnas, fuga del atuendo por defecto sin palabras de ropa y aislamiento del trigger sin `emilia_rezero`. No se menciona RLHF ni DPO, lo cual es esperable en un adaptador de difusion.
 
 ## Capacidades
 
-No es posible enumerar capacidades concretas a partir de la informacion disponible. El repositorio no declara pipeline, tarea, idiomas ni ejemplos de uso. A continuacion se indican las capacidades que estarian sujetas a confirmacion:
-
-- Generacion de texto: no disponible (depende del modelo base, no declarado).
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision o multimodalidad: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas esta vacio).
-- Modo de razonamiento explicito (thinking mode): no disponible.
-- Audio o sintesis de voz: no disponible (el nombre "emilia" coincide con el de un corpus de voz, pero no hay ninguna evidencia en el repositorio que permita vincularlo).
+- Generacion de imagenes anime del personaje Emilia condicionada por prompt de texto, sobre bases SDXL / Illustrious.
+- Identidad de personaje mediante un unico token de activacion, `emilia_rezero`; no existe token de atuendo, por lo que la ropa debe describirse en el prompt.
+- Reproduccion de rasgos concretos: pelo largo plateado, ojos morados, flor blanca y cinta morada a la izquierda, horquilla en X a la derecha, orejas puntiagudas.
+- Atuendo por defecto (vestido ceremonial blanco y morado con cuello alto) activado por el trigger; atuendos alternativos (capa de viaje) mediante descripcion textual.
+- Estabilidad de identidad en retrato frontal, perfil, cuerpo completo, poses sentadas y escenas nocturnas a fuerzas de 0.6–0.8.
+- Aislamiento del trigger: la model card reporta que sin `emilia_rezero` no se produce filtracion del personaje.
+- Compatibilidad con Hires fix y ADetailer, con la advertencia de repetir los rasgos clave en el prompt de cara si se activa ADetailer.
+- Segunda linea de pesos para MOSS-Image bajo `moss/`, con base y prompts propios que no deben mezclarse con la principal.
+- No soporta tool calling, agentes, razonamiento multi-paso ni texto libre: es exclusivamente un adaptador de generacion de imagen.
 
 ## Casos de uso
 
-Los siguientes escenarios son aplicaciones tipicas de un adaptador LoRA y solo serian validos si se confirma previamente el modelo base, la tarea y el dominio de ajuste:
-
-- Ajuste ligero de un modelo generativo en dominio cerrado: un adaptador LoRA permite especializar un modelo base en un registro o terminologia concreta sin reentrenar todos los pesos, con un coste de almacenamiento de decenas o cientos de megabytes en lugar de gigabytes.
-- Despliegue multi-tenant con adaptadores intercambiables: si el adaptador es compatible con servidores como vLLM o TGI que soportan LoRA dinamico, se pueden servir varios ajustes sobre una misma copia del modelo base, reduciendo el coste de VRAM por cliente.
-- Personalizacion de estilo en asistentes conversacionales: el adaptador podria modificar el tono o las convenciones de formato de las respuestas manteniendo las capacidades del modelo original, siempre que el ajuste se haya hecho sobre instrucciones y no sobre conocimiento factual.
-- Prototipado rapido en investigacion: sirve para validar hipotesis de ajuste con presupuesto reducido, comparando variantes del adaptador sin necesidad de infraestructura de entrenamiento completa.
-- Evaluacion de tecnicas de ajuste eficiente: como artefacto de estudio para analizar el efecto del rango, la tasa de aprendizaje o el dataset en el comportamiento final del modelo.
-- Integracion en pipelines de generacion aumentada por recuperacion (RAG): si el adaptador mejora la adherencia al contexto proporcionado, podria reducir el porcentaje de respuestas que ignoran los documentos recuperados.
-- Filtrado o clasificacion de contenido especifico: un adaptador entrenado para una taxonomia concreta puede emplearse como clasificador de bajo coste sobre el modelo base congelado.
-
-En todos los casos, la viabilidad depende de datos que este repositorio no proporciona.
+- Ilustracion de fan art de personaje: generar a Emilia en escenas nocturnas o con vestido ceremonial usando E5 a 0.8 con la receta documentada (Euler a, 28 pasos, CFG 4.5, CLIP skip 2, 832×1216); el ajuste de fuerza permite controlar cuanto pesa la identidad frente al estilo de la base.
+- Produccion de variaciones de atuendo: al no existir token de ropa, el modelo sirve para explorar outfits alternativos (capa de viaje, ropa casual) describiendolos en el prompt, manteniendo la identidad fija mediante el trigger.
+- Series de imagenes consistentes para proyectos narrativos: la estabilidad de identidad en perfil, cuerpo completo y poses sentadas a 0.6–0.8 lo hace adecuado para ilustrar escenas multiples de un mismo personaje en un comic o ficcion visual.
+- Comparacion metodologica de checkpoints: el repositorio conserva E1–E7 y las rejillas de evaluacion, de modo que un desarrollador puede replicar el protocolo o elegir un compromiso distinto (E3 para poses mas animadas) en lugar de aceptar el valor por defecto.
+- Integracion en pipelines de generacion por lotes: al ser un safetensors compatible con diffusers, puede cargarse en ComfyUI o en scripts con la libreria diffusers para producir sets de imagenes con semillas y recetas fijas.
+- Pruebas de aislamiento de trigger: util para estudiar como un LoRA de personaje se comporta sin su token de activacion y para calibrar la fuerza optima frente a la fuga de atuendo por defecto.
+- Referencia para entrenamiento de LoRAs de personaje: el dataset publicado y las rejillas comparativas sirven como caso de estudio de seleccion de epoch y de evaluacion por escenas fijas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card aporta unicamente evaluaciones cualitativas internas (cribado de 14 imagenes en la primera ronda y 108 salidas en la segunda) sin metricas numericas como FID, CLIP score o similitud de identidad.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible. Depende por completo del modelo base, que no se declara.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible. Un adaptador LoRA es ligero por si mismo, pero requiere cargar el modelo base completo en memoria, cuyo tamano se desconoce.
-- Opciones de despliegue: no disponible. Los adaptadores LoRA son compatibles de forma habitual con vLLM, Hugging Face Transformers con PEFT, llama.cpp (tras conversion a GGUF) y TGI, pero no hay confirmacion de que este adaptador siga el formato estandar de PEFT.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible en la informacion proporcionada. Como referencia general de la familia SDXL, la inferencia en fp16 requiere del orden de 8–12 GB, pero este dato no procede de la model card y debe tratarse como orientativo.
+- GPU recomendadas: no disponibles. La model card no menciona hardware de entrenamiento ni de inferencia.
+- Cabe en GPU de consumo: no confirmado por la informacion disponible; el unico dato objetivo es el tamano del repositorio (3,1 GB), que incluye siete checkpoints mas la variante `moss/`, no el peso de un unico adaptador.
+- Opciones de despliegue: la libreria declarada es diffusers; la model card usa sintaxis de prompt tipo `<lora:Emilia_Rezero_Q-000005:0.8>`, propia de interfaces como ComfyUI o WebUI. No se confirman vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
+- Latencia y throughput: no disponibles. La receta documentada es de 28 pasos con Euler a, CFG 4.5 y CLIP skip 2 a 832×1216, sin Hires ni ADetailer, pero no se publican tiempos.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar alternativas comparables sin conocer el modelo base, el dominio de ajuste y la tarea objetivo. Un adaptador LoRA solo es comparable con otro adaptador que comparta modelo base y conjunto de evaluacion, y ninguno de esos datos figura en el repositorio.
+No disponible. La informacion proporcionada no incluye otros LoRAs de personaje comparables ni datos de rendimiento que permitan una comparacion cuantitativa. Como referencia estructural, la unica comparacion posible es interna al propio repositorio:
+
+| Variante | Base | Rol | Fuerza recomendada |
+|---|---|---|---|
+| E5 (`Emilia_Rezero_Q-000005.safetensors`) | waiIllustriousSDXL v17 | Opcion por defecto | 0.8 |
+| E3 (`Emilia_Rezero_Q-000003.safetensors`) | waiIllustriousSDXL v17 | Alternativa con poses mas animadas | 0.6–0.8 (pierde cuello alto en retratos a fuerza media) |
+| E7 (`Emilia_Rezero_Q.safetensors`) | waiIllustriousSDXL v17 | Alternativa archivada, practicamente igual a E5 | 0.8 |
+| `moss/` | MOSS-Image | Segunda linea de pesos, no mezclar con la principal | no disponible |
 
 ## Limitaciones y advertencias
 
-- Documentacion inexistente: la model card solo contiene la licencia, sin descripcion, sin ejemplos de uso y sin ficha de datos. Esto impide reproducir el entrenamiento y auditar el comportamiento.
-- Modelo base no declarado: sin saber sobre que modelo se aplica, no se puede determinar el contexto maximo, los idiomas, los sesgos heredados ni las restricciones de licencia del modelo subyacente. Un adaptador Apache 2.0 sobre un modelo base con licencia restrictiva hereda esas restricciones en la practica.
-- Riesgo de alucinacion: no evaluable, al no existir benchmarks ni evaluaciones publicadas.
-- Sesgos conocidos: no disponibles. Cualquier sesgo del modelo base y del dataset de ajuste se traslada al adaptador.
-- Limitaciones de contexto e idioma: no disponibles.
-- Ausencia de validacion externa: 0 descargas y 0 likes en el momento de la consulta implican que el artefacto no ha sido probado por terceros ni citado en ninguna evaluacion.
-- Riesgo de seguridad de la cadena de suministro: cargar adaptadores de autores no verificados implica ejecutar pesos de origen desconocido. Se recomienda auditar los archivos antes de cargarlos en entornos de produccion.
-- Soporte nulo: no hay garantia de mantenimiento, respuesta a incidencias ni correccion de errores.
-- Trazabilidad de la busqueda web: las consultas realizadas no devolvieron ningun resultado relacionado con el modelo. Los unicos resultados obtenidos fueron paginas en arabe sobre practicas religiosas, sin ninguna conexion con este repositorio, por lo que se descartan como fuentes.
+- Es un derivado hecho por fans, no un producto oficial; los derechos del personaje y de la obra original pertenecen a sus titulares.
+- Licencia creativeml-openrail-m: permite uso comercial con restricciones, pero conviene revisar sus clausulas antes de desplegar en produccion, especialmente por la naturaleza derivada del personaje.
+- Riesgo de fuga del atuendo por defecto: el trigger activa el vestido ceremonial blanco y morado; para otras ropas hay que describirlas explicitamente en el prompt.
+- Sensibilidad a la fuerza del LoRA: por debajo de 0.6 la identificacion se debilita; a 1.0 no aporta mejoras claras y puede rigidizar resultados o perder elementos (botas en E3, cuello alto en retratos de E3).
+- Con ADetailer en la cara hay que repetir `emilia_rezero` y los rasgos clave en el prompt facial o la cara puede derivar.
+- No mezclar los pesos de la raiz con los de `moss/`: usan bases y prompts distintos.
+- No hay datos publicados sobre sesgos, tasas de alucinacion visual ni robustez fuera de las escenas evaluadas; la evaluacion es cualitativa y limitada a 9 escenas fijas.
+- Idiomas declarados en y zh; no hay informacion sobre el comportamiento de los prompts en otros idiomas.
+- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes.
+- El repositorio incluye los siete epochs completos, lo que eleva el tamano a 3,1 GB; descargar solo E5 reduce el consumo de disco.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/abbuibuibui/emilia-Lora
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados a este modelo en la busqueda web realizada.
-- La busqueda web no devolvio resultados relevantes; los unicos enlaces recuperados (islamqa.info) son ajenos al modelo y no se incluyen.
+- Modelo en Hugging Face: https://huggingface.co/abbuibuibui/emilia-Lora
+- Dataset de entrenamiento: https://huggingface.co/datasets/abbuibuibui/emilia-Dataset
+- README en chino: https://huggingface.co/abbuibuibui/emilia-Lora/blob/main/README_zh.md
+- Registro de evaluacion horizontal (chino): https://huggingface.co/abbuibuibui/emilia-Lora/blob/main/evaluation/%E6%A8%AA%E5%90%91%E6%B5%8B%E8%AF%84%E8%AE%B0%E5%BD%95.md
+- Modelo base: waiIllustriousSDXL v17 (no se proporciona enlace directo en la informacion disponible)
+- Repositorio de MOSS-Image: no disponible en la informacion proporcionada

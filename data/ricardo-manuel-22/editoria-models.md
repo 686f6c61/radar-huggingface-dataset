@@ -2,112 +2,94 @@
 
 ## Resumen
 
-EditorIA on-device models es un repositorio de modelos ONNX publicado por el usuario ricardo-manuel-22 en Hugging Face, orientado a ejecutar inferencia de edición de imagen completamente en local sobre Android. No es un modelo de lenguaje ni un artefacto único: empaqueta tres ficheros ONNX ya exportados —Big-LaMa en FP16 para inpainting y dos variantes de Real-ESRGAN (`realesr-general-x4v3` y `realesr-general-wdn-x4v3`) para superresolución x4— con un tamaño total de repositorio de 0,1 GB.
+EditorIA on-device models es una colección de modelos ONNX publicada por el usuario ricardo-manuel-22 bajo el identificador `ricardo-manuel-22/editoria-models`, pensada para ejecutar tareas de edición de imagen directamente en dispositivos Android sin enviar las fotografías a ningún servicio remoto. No se trata de un modelo único, sino de un paquete de artefactos de inferencia que cubre tres funciones: borrado de objetos (inpainting con Big-LaMa), superresolución (Real-ESRGAN x4 v3) y generación/edición texto-a-imagen (Stable Diffusion 1.5 con LoRA LCM de 4 pasos ya fusionado en el UNet).
 
-El objetivo declarado es que las fotografías no salgan del dispositivo: no se envían al repositorio ni a ningún servicio remoto. Esto lo sitúa en la categoría de herramientas on-device para edición fotográfica interactiva o por lotes en móvil, donde la privacidad del usuario y el coste de GPU en la nube son los factores decisivos.
+El repositorio (1,5 GB) incluye los archivos ONNX junto con el tokenizador CLIP y el codificador de texto de Stable Diffusion 1.5, de modo que la aplicación cliente puede realizar el pipeline completo de difusión en local. La propuesta encaja en la tendencia de inferencia on-device, donde la privacidad y la latencia sin red son prioritarias, a costa de renunciar a los modelos de difusión de mayor calidad disponibles en servidor.
 
-Su relevancia práctica es la de ofrecer un empaquetado listo para desplegar de dos arquitecturas conocidas: LaMa (inpainting robusto a máscaras grandes mediante convoluciones de Fourier) y Real-ESRGAN (superresolución con modelado de degradaciones reales). El repositorio no publica datos de entrenamiento propios ni métricas de calidad de imagen; el único dato de validación disponible es la comparación numérica de la exportación FP16 de Big-LaMa contra su equivalente FP32.
+La relevancia de esta ficha es acotada: no hay benchmarks publicados, ni parámetros declarados del transformer de difusión, ni idiomas documentados. Los datos disponibles se limitan a la procedencia de los pesos, los tamaños de archivo, los hashes SHA-256 y las licencias de cada componente, que conviene revisar por separado porque no son homogéneas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Big-LaMa: red de inpainting basada en convoluciones de Fourier (familia LaMa). Real-ESRGAN: red generativa con bloques residuales densos (familia ESRGAN) |
-| Parámetros totales | no disponible (no se publica el conteo). Tamaños de fichero: `big-lama-512-fp16.onnx` 109.398.440 bytes; `realesr-general-x4v3.onnx` 4.866.417 bytes; `realesr-general-wdn-x4v3.onnx` 4.868.759 bytes |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de visión). Big-LaMa trabaja con entradas de 512 píxeles según el nombre del artefacto |
-| Tipos de cuantización | `big-lama-512-fp16.onnx`: pesos y convoluciones en FP16, interfaz y capa de Fourier en FP32. Las dos variantes de Real-ESRGAN no declaran cuantización en la model card |
-| Idiomas soportados | no disponible (modelo de imagen; el repositorio no declara idiomas) |
-| Licencia | mixta: el repositorio está etiquetado como `other`; `big-lama` es Apache-2.0; `realesr-general-x4v3` y `realesr-general-wdn-x4v3` son BSD-3-Clause |
-| Formato de pesos | ONNX |
-| Tamaño del repositorio | 0,1 GB |
-| Pipeline declarado | image-to-image |
-| Integridad (SHA-256) | big-lama: `188770e3c5296a3c95b5d97903d4cf61b1229f77cc9e9a81af27b8bc80352376`; realesr-general-x4v3: `1940a93ee08283a0a7286183186357b1688fe9fa8ede74604b424586aaddf112`; realesr-general-wdn-x4v3: `5073c57599850fe59320473ab5e07a91ac7de3af916ef44d5eef2218c7d0b33a` |
-| Fecha de publicación declarada | creación y última actualización: 2026-09-28 |
+| Arquitectura | Pipeline híbrido: U-Net de difusión (SD 1.5 + LoRA LCM), VAE decoder, codificador de texto CLIP, red de inpainting Big-LaMa y red de superresolución Real-ESRGAN |
+| Parametros totales | no disponible (no se declaran recuentos; el UNet INT8 ocupa 864.392.265 bytes y el codificador de texto FP16 246.305.776 bytes) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 77 tokens de texto (entrada `input_ids` int64 `[1, 77]` del codificador CLIP) |
+| Tipos de cuantizacion | FP32 (LaMa completo), FP16 (Big-LaMa, codificador de texto, VAE decoder), INT8 con `DequantizeLinear` (UNet) |
+| Idiomas soportados | no disponible (el prompt de texto se procesa con el tokenizador CLIP de SD 1.5, orientado principalmente a inglés) |
+| Licencia | other (agregada); por componente: Apache-2.0 (Big-LaMa), BSD-3-Clause (Real-ESRGAN), MIT (CLIP), CreativeML OpenRAIL-M (VAE y UNet) |
+| Formato de pesos | ONNX (`.onnx`), más vocabulario y merges del tokenizador CLIP en JSON y TXT |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no aporta información sobre datos de entrenamiento: no se indica número de imágenes, composición del dataset, resolución de entrenamiento, proceso de alineación ni fine-tuning posterior. La model card se limita a documentar los ficheros, sus licencias y su procedencia. Big-LaMa se describe como una exportación con convoluciones y pesos en FP16, mientras que la interfaz y la capa de Fourier permanecen en FP32; esa mezcla de precisiones es habitual para preservar la estabilidad numérica de las transformadas de Fourier sin sacrificar el ahorro de memoria del resto de la red. Las dos variantes de Real-ESRGAN se exportan como ficheros de menos de 5 MB cada uno, lo que corresponde a la versión compacta `x4v3` de la familia. La diferencia funcional entre `realesr-general-x4v3` y `realesr-general-wdn-x4v3` no se documenta en la model card.
+El paquete no entrena nada nuevo: reempaqueta y exporta a ONNX pesos de terceros. El componente generativo es Stable Diffusion 1.5, con un U-Net al que se ha fusionado el LoRA de consistencia latente (LCM) de 4 pasos, lo que reduce el número de pasos de muestreo respecto al scheduler original. El U-Net se exporta con pesos INT8 y nodos `DequantizeLinear`, mientras que activaciones, entradas y salida permanecen en FP32; las dimensiones del latente son dinámicas (48 o 64), lo que permite resolver 384x384 y 512x512. El decodificador VAE se distribuye por separado en FP16 con conversión a FP32 antes de cada convolución, y no incluye el factor de escala 0.18215, que debe aplicar la aplicación.
 
-Como única validación técnica, el autor declara que Big-LaMa FP16 se comparó numéricamente contra el ONNX FP32, obteniendo un error absoluto medio de 0,013547 y un error medio relativo de 0,000098. No se publican métricas perceptuales (PSNR, SSIM, LPIPS, FID) ni comparaciones cualitativas. La procedencia se atribuye explícitamente a tres fuentes: el repositorio LaMa de advimman, la exportación Big-LaMa ONNX de referencia de `Carve/LaMa-ONNX` y el repositorio Real-ESRGAN de xinntao.
+El resto de componentes son redes convolucionales independientes. Big-LaMa se ofrece en dos variantes: FP32 completa (208.044.816 bytes) y una versión mixta con convoluciones y pesos en FP16 pero interfaz y transformada de Fourier en FP32 (109.398.440 bytes); el autor declara una validación numérica de la variante FP16 contra el ONNX FP32 con error absoluto medio de 0.013547 y error relativo medio de 0.000098. Real-ESRGAN se incluye en dos variantes x4 v3 (con y sin eliminación de ruido) de unos 4,86 MB cada una. No se documentan datos de entrenamiento, número de tokens, ni procesos de RLHF o DPO, porque el autor no ha entrenado estos modelos.
 
 ## Capacidades
 
-- Inpainting de imágenes mediante Big-LaMa: eliminación o sustitución de regiones definidas por una máscara, con entrada declarada de 512 píxeles.
-- Superresolución x4 de imágenes reales mediante `realesr-general-x4v3`, orientada a fotografías con degradaciones no ideales.
-- Superresolución x4 con variante adicional `realesr-general-wdn-x4v3`; la model card no detalla en qué se diferencia funcionalmente de la anterior.
-- Pipeline declarado `image-to-image`: la entrada y la salida son imágenes.
-- Inferencia local en Android dentro de una aplicación: las fotografías no se envían al repositorio ni a servicios remotos, según declara el autor.
-- Exportación ONNX, lo que permite ejecución con runtimes compatibles con este formato y aceleración por delegados del sistema operativo.
-- No dispone de generación de texto, razonamiento, código ni matemáticas: no es un modelo de lenguaje.
-- No declara soporte de tool calling, function calling ni flujos de agentes.
-- No declara capacidades multilingües, de audio, de vídeo ni de visión-lenguaje.
-- No declara modo de razonamiento extendido ni decodificación especulativa.
+- Borrado de objetos e inpainting: Big-LaMa rellena regiones enmascaradas de una fotografía con contenido coherente con el entorno.
+- Superresolución x4: Real-ESRGAN general x4 v3 reescala imágenes y la variante `wdn` añade reducción de ruido.
+- Generación texto-a-imagen: pipeline SD 1.5 con muestreo LCM de 4 pasos a partir de un prompt codificado por CLIP.
+- Edición imagen-a-imagen: el mismo U-Net permite partir de un latente inicial y aplicar fuerza de denoising.
+- Inferencia totalmente local en Android mediante ONNX Runtime, sin llamadas a servicios remotos.
+- Control de integridad de artefactos: cada archivo incluye hash SHA-256 en la model card.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo thinking.
 
 ## Casos de uso
 
-- Retoque fotográfico en aplicaciones Android: el usuario dibuja una máscara sobre un objeto no deseado y Big-LaMa rellena la región con el contexto circundante, todo dentro del dispositivo y sin conexión de red.
-- Restauración y ampliación de fotografías antiguas: `realesr-general-x4v3` multiplica por cuatro la resolución de imágenes de baja calidad, lo que resulta adecuado para digitalizaciones de álbumes familiares en un teléfono.
-- Escaneo de documentos con OCR: aplicar primero una superresolución x4 sobre la captura y enviar después la imagen ampliada al motor de OCR mejora la legibilidad de texto pequeño sin coste de servidor.
-- Edición por lotes en la galería del teléfono: al ser modelos de 4,6 MB y 104 MiB, se pueden encadenar inpainting y superresolución sobre múltiples imágenes en una tarea en segundo plano sin agotar la memoria del dispositivo.
-- Aplicaciones con requisitos estrictos de privacidad: documentos de identidad, fotografías médicas o material sujeto a normativa de protección de datos pueden procesarse íntegramente en el terminal, evitando cualquier transferencia a terceros.
-- Fotografía de producto para comercio electrónico: eliminación del fondo o de elementos no deseados con inpainting y posterior ampliación x4 para cumplir los requisitos mínimos de resolución de una ficha de catálogo.
-- Reducción de costes de infraestructura: sustituir llamadas a APIs en la nube de inpainting y superresolución por inferencia local elimina el coste por petición y la dependencia de red, a cambio de consumir CPU o GPU del propio dispositivo.
-- Prototipado y experimentación con ONNX: el empaquetado permite probar los modelos en escritorio con cualquier runtime ONNX antes de integrarlos en la aplicación móvil.
+- Borrado de objetos en apps de retoque fotográfico: la app dibuja una máscara sobre el objeto y ejecuta `lama_fp32.onnx` o la variante FP16 para rellenar la zona; la segunda reduce a la mitad el peso en disco con error numérico despreciable según el autor.
+- Restauración de fotos antiguas o de baja resolución: `realesr-general-x4v3.onnx` cuadruplica la resolución; la variante `wdn` es preferible en imágenes con grano o ruido de compresión.
+- Edición de imágenes sin conexión en dispositivos móviles: el pipeline SD 1.5 + LCM permite generar o modificar imágenes en 4 pasos, lo que encaja con presupuestos de cómputo móvil y con requisitos de privacidad estrictos.
+- Aplicaciones de privacidad por diseño: al no enviar fotografías a ningún servidor, el paquete sirve para sectores con obligaciones de protección de datos (salud, menores, documentación personal).
+- Prototipado de funciones de edición en Android: los ONNX con dimensiones de latente dinámicas (48 o 64) permiten integrar dos resoluciones de salida sin reexportar el modelo.
+- Verificación de integridad en pipelines de distribución: los SHA-256 publicados permiten validar la descarga de cada artefacto antes de cargarlo en la app.
+- Experimentación con cuantización INT8 en difusión: el UNet INT8 con `DequantizeLinear` sirve como referencia para medir el impacto de la cuantización post-entrenamiento en calidad y latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad de imagen en la información disponible. El único dato numérico aportado por el autor es la validación de la exportación FP16 frente a la FP32.
-
-| Prueba | Resultado | Fuente |
-|---|---|---|
-| Error absoluto medio (Big-LaMa FP16 frente a ONNX FP32) | 0,013547 | model card |
-| Error medio relativo (Big-LaMa FP16 frente a ONNX FP32) | 0,000098 | model card |
-| MMLU, HumanEval, GSM8K u otros benchmarks de texto | no aplica (modelo de imagen) | — |
-| PSNR, SSIM, LPIPS o FID de inpainting | no disponible | — |
-| PSNR o SSIM de superresolución | no disponible | — |
-| Comparación con LaMa FP32 o con otros modelos de inpainting | no disponible | — |
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato cuantitativo es la validación numérica de Big-LaMa FP16 frente al ONNX FP32 (error absoluto medio 0.013547, error relativo medio 0.000098). No hay cifras de MMLU, HumanEval, GSM8K, FID, CLIP score ni latencias medidas.
 
 ## Requisitos de hardware
 
-- Pesos de Big-LaMa en FP16: 109.398.440 bytes, aproximadamente 104 MiB. La memoria total durante la inferencia depende de la resolución de entrada y de las activaciones intermedias, dato no publicado.
-- Pesos de Real-ESRGAN: 4.866.417 y 4.868.759 bytes, aproximadamente 4,6 MiB cada variante.
-- No se requieren GPU de centro de datos. El conjunto está pensado para ejecutarse en un teléfono Android actual; el modelo de superresolución es especialmente ligero.
-- GPU recomendadas: no aplica para el objetivo declarado de despliegue móvil. Para pruebas en escritorio basta cualquier GPU de consumo reciente con un runtime ONNX; no se publican cifras de rendimiento por modelo de GPU.
-- Cabe en GPU de consumo: sí, en cualquiera con memoria suficiente para las activaciones. No se especifican requisitos mínimos de VRAM en la model card.
-- Opciones de despliegue: ONNX Runtime, incluida la variante móvil para Android, con posibilidad de delegados de aceleración (NNAPI y GPU) según el soporte del dispositivo. Los formatos GGUF y llama.cpp no aplican, porque no son modelos de lenguaje. vLLM y TGI no aplican por el mismo motivo.
-- Latencia y throughput: no disponible. No se publican medidas de tiempo de inferencia ni de imágenes por segundo en ningún dispositivo de referencia.
+- VRAM estimada: no disponible; el paquete está orientado a Android y no se publican requisitos de memoria en GPU.
+- Peso en disco del conjunto: 1,5 GB de repositorio; el mayor artefacto individual es el UNet INT8 (864 MB), seguido del codificador de texto FP16 (246 MB) y Big-LaMa FP32 (208 MB).
+- GPU recomendadas: no disponible. Para servidor, los componentes de difusión son compatibles con GPUs convencionales, pero no hay cifras publicadas.
+- GPU de consumo: no hay datos de que quepa o no en tarjetas como RTX 4090; el diseño apunta a aceleradores móviles (NNAPI, GPU integradas en SoC) más que a GPUs de escritorio.
+- Opciones de despliegue: ONNX Runtime en Android (principal), y en servidor cualquier runtime compatible con ONNX (ONNX Runtime, TensorRT con conversión previa). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La información disponible no incluye métricas que permitan comparar la calidad de estos artefactos frente a alternativas. La comparación se limita a formato, licencia y tamaño.
+| Modelo | Tipo | Contexto / resolución | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| EditorIA on-device models | Paquete ONNX (inpainting + SR + SD 1.5 LCM) | 77 tokens de prompt; latente 48 o 64 | Agregada "other"; componentes Apache-2.0, BSD-3-Clause, MIT y OpenRAIL-M | Hugging Face, 0 descargas |
+| Carve/LaMa-ONNX | Exportación ONNX de Big-LaMa | No aplica (inpainting por máscara) | Según el repo original (Apache-2.0 en LaMa) | Hugging Face |
+| Stable Diffusion 1.5 (original) | Difusión texto-a-imagen | 77 tokens; 512x512 | CreativeML OpenRAIL-M | Hugging Face, ampliamente usado |
+| Real-ESRGAN (original) | Superresolución | No aplica | BSD-3-Clause | GitHub y Hugging Face |
 
-| Modelo | Tarea | Formato | Licencia | Tamaño de pesos | Calidad comparada |
-|---|---|---|---|---|---|
-| editoria-models / `big-lama-512-fp16.onnx` | Inpainting | ONNX, FP16 en pesos y convoluciones, FP32 en interfaz y Fourier | Apache-2.0 | 109.398.440 bytes | no disponible |
-| editoria-models / `realesr-general-x4v3.onnx` | Superresolución x4 | ONNX, cuantización no declarada | BSD-3-Clause | 4.866.417 bytes | no disponible |
-| editoria-models / `realesr-general-wdn-x4v3.onnx` | Superresolución x4 (variante wdn) | ONNX, cuantización no declarada | BSD-3-Clause | 4.868.759 bytes | no disponible |
-| `Carve/LaMa-ONNX` (exportación de referencia citada por el autor) | Inpainting | ONNX, FP32 | Apache-2.0 (LaMa original) | no disponible | Es la referencia contra la que se midió el error numérico |
-| Otras alternativas de inpainting o superresolución | — | — | — | — | no disponible en la información proporcionada |
+La comparativa es limitada porque EditorIA no es un modelo propio sino una redistribución empaquetada; su valor diferencial está en la integración de los tres pipelines en ONNX para Android y en la cuantización INT8 del UNet, no en mejoras de calidad sobre los originales.
 
 ## Limitaciones y advertencias
 
-- El repositorio no tiene descargas ni valoraciones registradas en el momento de la consulta, por lo que no existe validación independiente por parte de la comunidad.
-- La model card no documenta el dataset de entrenamiento, el número de parámetros de cada red, la resolución nativa de las variantes de Real-ESRGAN ni el procedimiento de exportación a ONNX.
-- La diferencia funcional entre `realesr-general-x4v3` y `realesr-general-wdn-x4v3` no se explica en la documentación disponible.
-- Licencias mixtas: el repositorio está etiquetado como `other`, mientras que los pesos conservan Apache-2.0 (Big-LaMa) y BSD-3-Clause (Real-ESRGAN). Antes de un uso comercial hay que revisar los textos completos en los repositorios de origen y cumplir las obligaciones de atribución.
-- La exportación FP16 de Big-LaMa introduce un error numérico medible respecto a FP32 (error absoluto medio de 0,013547). En aplicaciones donde la fidelidad exacta sea crítica, conviene usar la variante FP32.
-- La resolución de trabajo de Big-LaMa está fijada en 512 píxeles según el propio nombre del fichero; no se documenta el comportamiento con entradas mayores sin remuestreo previo.
-- Los modelos de inpainting de la familia LaMa pueden producir artefactos o contenido incoherente en máscaras muy grandes o en texturas repetitivas, aunque la model card no aporta ninguna evaluación al respecto.
-- Los modelos de superresolución generativos tienden a reconstruir detalle que no existe en la imagen original. No hay datos en este repositorio sobre la magnitud de ese efecto.
-- No hay soporte de texto, multilingüismo, tool calling, agentes ni razonamiento; cualquier expectativa en ese sentido es inaplicable.
-- No se declara ningún compromiso de mantenimiento, versionado ni soporte por parte del autor.
-- Las fechas de creación y actualización declaradas (2026-09-28) son posteriores a la fecha habitual de consulta de este tipo de repositorios; conviene verificarlas directamente en la página del modelo.
+- Licencias heterogéneas: el campo `license: other` del repositorio no refleja que el VAE y el UNet están bajo CreativeML OpenRAIL-M, con restricciones de uso (incluida la prohibición de usos dañinos y la obligación de compartir restricciones en derivados). Revisar `LICENSE-OPENRAIL-M.txt` antes de uso comercial.
+- El UNet incorpora el LoRA LCM como derivado de SD 1.5 y conserva las restricciones de OpenRAIL-M.
+- El decodificador VAE no incluye la escala 0.18215; si la aplicación no la aplica, la imagen de salida será incorrecta.
+- El prompt está limitado a 77 tokens por el tokenizador CLIP; no hay soporte de prompts largos.
+- Idiomas no documentados; el tokenizador CLIP de SD 1.5 rinde peor en castellano que en inglés.
+- Sin benchmarks ni evaluación de calidad publicada; el único dato numérico es la validación de Big-LaMa FP16.
+- Riesgo de alucinación visual inherente a la difusión: el inpainting puede generar contenido no presente en la escena original.
+- Sesgos de los datasets de entrenamiento de SD 1.5, LaMa y Real-ESRGAN, no evaluados por el autor del paquete.
+- Repositorio con 0 descargas y 0 likes: sin validación por parte de la comunidad.
+- No se documentan requisitos mínimos de Android, versión de ONNX Runtime ni aceleradores soportados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ricardo-manuel-22/editoria-models
-- Repositorio LaMa (advimman): https://github.com/advimman/lama
-- Exportación Big-LaMa ONNX de referencia (Carve): https://huggingface.co/Carve/LaMa-ONNX
-- Repositorio Real-ESRGAN (xinntao): https://github.com/xinntao/Real-ESRGAN
-- Resultados de la búsqueda web: no se ha encontrado ningún enlace relevante sobre este modelo. Los resultados devueltos corresponden a sitios sin relación con el repositorio (plataforma de anuncios clasificados Ricardo.ch, el portal de recetas Ricardo Cuisine y la página biográfica de David Ricardo), por lo que se descartan como fuentes.
+- LaMa (código original): https://github.com/advimman/lama
+- Exportación ONNX de referencia de Big-LaMa: https://huggingface.co/Carve/LaMa-ONNX
+- Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN
+- Stable Diffusion 1.5: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
+- LoRA LCM para SD 1.5: https://huggingface.co/latent-consistency/lcm-lora-sdv1-5
+- Texto de la licencia CreativeML OpenRAIL-M: https://github.com/CompVis/stable-diffusion/blob/main/LICENSE

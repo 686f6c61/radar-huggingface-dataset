@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "mertefesensoy/SolGraph-85M-AqSolDB",
+  "slug": "mertefesensoy-solgraph-85m-aqsoldb",
+  "author": "mertefesensoy",
+  "url": "https://huggingface.co/mertefesensoy/SolGraph-85M-AqSolDB",
+  "created_at": "2026-12-13T07:38:18.000Z",
+  "updated_at": "2026-12-13T07:42:01.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "graph-ml",
+  "library": "pytorch",
+  "languages": [
+    "zxx"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "solgraph",
+    "chemistry",
+    "cheminformatics",
+    "molecular-property-prediction",
+    "aqueous-solubility",
+    "solubility",
+    "smiles",
+    "rdkit",
+    "graph-transformer",
+    "graph-neural-network",
+    "regression",
+    "self-supervised-learning",
+    "aqsoldb",
+    "multi-task-learning",
+    "scaffold-cross-validation",
+    "graph-ml",
+    "zxx",
+    "dataset:maomlab/AqSolDB",
+    "dataset:katielink/moses",
+    "dataset:openadmet/openadmet-expansionrx-challenge-train-data",
+    "dataset:sagawa/pubchem-10m-canonicalized",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 85307763,
+  "parameters_human": "85.3M",
+  "storage_bytes": 346418002,
+  "storage_human": "346 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Aqueous solubility regression from molecular graphs",
+      "dataset": "AqSolDB · SolGraph scaffold split (1,452 molecules)",
+      "metric": "MAE (logS)",
+      "value": 0.748517
+    },
+    {
+      "task": "Aqueous solubility regression from molecular graphs",
+      "dataset": "AqSolDB · SolGraph scaffold split (1,452 molecules)",
+      "metric": "RMSE (logS)",
+      "value": 1.028037
+    },
+    {
+      "task": "Aqueous solubility regression from molecular graphs",
+      "dataset": "AqSolDB · SolGraph scaffold split (1,452 molecules)",
+      "metric": "R²",
+      "value": 0.838575
+    }
+  ],
+  "sources": []
+}

@@ -2,116 +2,89 @@
 
 ## Resumen
 
-kip-hash es un artefacto de deduplicación y verificación de calidad de datos desarrollado por IO-AIR, distribuido bajo licencia MIT. No es un modelo generativo ni un transformer: es un hash aprendido ("learned hash") que comprime cada fila de un corpus en un único entero de 28 bits que codifica simultáneamente una firma de similitud para detección de cuasi-duplicados y una puntuación de calidad destilada de modelos docentes. Su función es la curación de datasets a escala, un paso previo habitual al entrenamiento de modelos de lenguaje.
+kip-hash-v9 es un componente de preprocesamiento semantico, no un modelo generativo. Desarrollado por IO-AIR, codifica cada documento en un unico bloque aprendido de 128 bits (16 bytes) del que se derivan tres lecturas sin campos auxiliares: deduplicacion por banding de Hamming con confirmacion popcount, una puntuacion de calidad continua decodificada de los bits y un sketch de tokens top-k para destilacion de conocimiento. La version v9.1 (29 de noviembre de 2026) es la release de produccion "settled" de la campana v8->v9.
 
-La arquitectura se basa en seis proyecciones escalares aprendidas sobre una vista de características hasheada (unigramas y bigramas de palabra, 4-gramas de carácter, log-tf, normalización L2). Cada dimensión se cuantiza con bordes de masa igual aprendidos del corpus, de modo que la cuantización absorbe perturbaciones pequeñas en lugar de apostar bit a bit como SimHash o shingle a shingle como MinHash. Las 24 bits de bucket resultantes se empaquetan con 4 bits de puntuación de calidad en la misma palabra de 28 bits.
+El cambio estructural respecto a v8.x es la vista de entrada aumentada del trunk: `[features proyectadas (4096) | sem-bag (96)]`, donde el sem-bag es un mapa PPMI-SVD de vectores de token interno al corpus (vocabulario de 7.906, rango 96) entrenado solo con textos del split TRAIN, sin modelo externo ni fuga de etiquetas. Este cambio eleva el techo de puntuacion continua del bloque de 0.7845 a 0.8209.
 
-Es relevante por su huella extremadamente reducida: 3,5 bytes por fila, un artefacto de 610 KB y una velocidad de unas 210 filas por segundo en un solo núcleo con solo la biblioteca estándar de Python. Esto permite triaje y deduplicación en línea con coste O(1) por lectura, sin volver a leer el texto original, algo poco habitual en pipelines de curación de datos.
+Es relevante para equipos que construyen pipelines de curacion de datos a gran escala: ofrece deduplicacion, scoring de calidad y sketch semantico en una sola pasada de 16 bytes por documento, a un coste de ~46,7 documentos por segundo en el motor de codificacion. No es un LLM: no genera texto libre ni responde instrucciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hash aprendido: 6 proyecciones escalares cuantizadas sobre vista de características hasheada (uni/bigramas de palabra + 4-gramas de carácter) y cabeza lineal de verificación |
-| Parametros totales | Matriz W de 32.768 x 10 en int8 más cabezas y cuantizadores (610 KB de artefacto); recuento exacto de parámetros no disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (procesa filas individuales, no secuencias) |
-| Tipos de cuantizacion | Pesos en int8; firma cuantizada a 24 bits de bucket (18 bits en modo compacto) y puntuación a 4 bits (16 niveles de masa igual) |
-| Idiomas soportados | Entrenado sobre 44+ idiomas; lista explícita no disponible |
+| Arquitectura | Codificador de bloque aprendido (trunk sobre vista aumentada `[4096 features | 96 sem-bag]`), con lectores de dedup, score y KD |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesa documentos completos como unidad) |
+| Tipos de cuantizacion | no disponible (pesos en `v9_state.npz`) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | JSON (artefacto `kip-hash.json`); no usa safetensors ni GGUF |
+| Formato de pesos | NPZ (`v9_state.npz`) + codigo Python (`kip_code_v9.py`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es un transformer ni un SSM, sino un hashing aprendido supervisado. La firma de deduplicación se construye con seis proyecciones escalares z_k = (w_k · x - mu_k) / sigma_k sobre la vista de características hasheada, cada una cuantizada con bordes de masa igual derivados del corpus de entrenamiento. Los cuasi-duplicados difieren menos de un ancho de bin, por lo que la cuantización absorbe la perturbación; una sonda de ±1 bin recupera pares que caen en un borde, y una confirmación barata por dimensión (|dz|) restaura precisión sin re-hashear el texto. La vertiente de verificación es una cabeza lineal sobre las seis dimensiones aprendidas más una batería de 16 características superficiales que destila el veredicto 0-100 de los docentes, cuantizado a 4 bits y empaquetado en los bits bajos de la misma palabra.
+El modelo aprende un unico bloque de 128 bits por documento. La entrada del trunk es la concatenacion de 4096 features proyectadas y un sem-bag de 96 dimensiones derivado de un mapa PPMI-SVD de tokens (vocabulario 7.906, rango 96) entrenado exclusivamente sobre textos del split TRAIN. Sobre ese bloque operan tres lectores independientes: deduplicacion (multi-probe Hamming banding + confirmacion popcount de bloque completo), score de calidad continuo (ensemble congelado de 5 semillas, receta round-9) y sketch KD (decodificador top-k de tokens).
 
-El entrenamiento se realizó por destilación sobre 4.839 filas etiquetadas (794 + 1.913 + 2.132) en más de 44 idiomas y 10 dominios, usando como docentes DeepSeek-V4.1-Flash-1017 (canal principal vía webapp, lotes multiturno y ancla de calidad), kimi-k3.1-pro (vía NVIDIA NIM, etiquetado masivo en paquetes de 64 filas) y MiniMax M3.1 Flash (vía NVIDIA NIM, fallback designado). La supervisión combina pares duplicados adjudicados por docente, negativos duros del mismo chat, adjudicaciones en banda ambigua, positivos sintéticos de paráfrasis con verdad conocida y negativos sintéticos de similitud segura (48.106 pares de entrenamiento / 6.524 de evaluación). El split es 80/20 a nivel de lote, sin que ningún lote cruce, con entrenador determinista (SEED=20261119). El artefacto contiene solo pesos y metadatos, sin texto del corpus.
+El sidecar "real-KD" (v9.1, opt-in) se entrena sobre los propios codigos del bloque v9 con receta pre-registrada r13b (Adam 1e-3, batch 32, 60 epocas, hard-sign; banco de 24 shards con 2.784 documentos objetivo reales de DeepSeek-V3 mas 545 pseudo). Las anotaciones del lado de entrenamiento usan kimi-k3.1-pro (adj_hard 2.5). Se documenta un evento de restauracion (numero 5): el primer entrenamiento v9v1 se perdio por un bug de desalojo interno y se reentreno con receta identica desde la semilla pristina, reproduciendo la trayectoria RNG paso a paso.
 
 ## Capacidades
 
-- Detección de cuasi-duplicados fuzzy mediante colisión de buckets con sonda de ±1 bin y confirmación por dimensión.
-- Verificación de calidad empaquetada: puntuación 0-100 cuantizada a 4 bits (16 niveles) destilada de docentes, legible en O(1) desde la palabra almacenada.
-- Triaje de filas basura o boilerplate mediante `junk_prob` y puerta de calidad configurable (`gate`).
-- Política de colisión integrada: al fusionar, el superviviente del clúster es la fila con mayor (score4, quality_fine, length, -arrival), calculable en O(1).
-- Guarda léxica de 5-gramas como contrato de precisión: candidatos confirmados con J >= 0,5 se fusionan, con J < 0,25 se rechazan, y la zona gris 0,25-0,5 se registra para adjudicación del docente.
-- Modo compacto (`with_compact()`) con palabra de 22 bits (buckets de 18 bits) orientado a recall para corpus de hasta 1 millón de filas.
-- Ajuste de geometría de sonda mediante `config.fuzzy_radii` (radios asimétricos por dimensión) sin cambios de código.
-- Compatibilidad retroactiva con `legacy=True` para reproducir la mecánica previa a la guarda.
-- Inferencia en Python puro con solo la biblioteca estándar; CLI de autotest con `python3 kip_hash.py`.
-- Ganchos de integración de pipeline: `kip.fullscale.learned_hash.load_kip_hash`, `nano_dedup` y `nano_triage`.
+- Deduplicacion de documentos: banding multi-probe de Hamming con confirmacion popcount de bloque completo; recall_post_guard 0.9053, f1_post_guard 0.9442.
+- Scoring de calidad continuo: decodificacion del score desde los bits del bloque; rho 0.7827 con ensemble de 5 semillas sobre 3.605 filas de evaluacion, MAE 0.099.
+- Sketch KD de tokens top-k: `decode_kd(b, k=8)` para lane pseudo (bigram-PMI) y `decode_kd_real(b, k=8)` para lane real (top-k de DeepSeek-V3).
+- Codificacion de 16 bytes por documento con throughput medido de 46,7 documentos por segundo.
+- Sin dependencia de modelo externo en el front-end semantico (sem-bag entrenado solo con TRAIN).
+- No soporta generacion de texto, tool calling, agentes ni vision.
 
 ## Casos de uso
 
-- Curación de corpus previa al entrenamiento: firmar cada fila del dataset con `sign_text` y deduplicar por colisión de buckets antes de tokenizar, reduciendo el coste de almacenamiento a 3,5 bytes por fila y evitando duplicados que inflan épocas de entrenamiento.
-- Filtrado de calidad en streaming: usar la puerta `gate` sobre `score4` para descartar filas de baja calidad antes de que entren al índice de buckets, con triaje O(1) sin releer el texto.
-- Deduplicación de conjuntos de instrucciones y conversaciones: el entrenamiento incluye pares multiturno y negativos duros del mismo chat, lo que lo hace adecuado para detectar paráfrasis cercanas en datasets de diálogo.
-- Limpieza de corpus multilingües: al haberse entrenado sobre 44+ idiomas, puede aplicarse a mezclas lingüísticas sin reentrenamiento, aunque la lista explícita de idiomas no está disponible.
-- Triaje de boilerplate y basura web: la señal `junk_prob` y la cabeza de verificación permiten separar plantillas, navegación y texto repetitivo en crawls a gran escala.
-- Indexación de bajo coste para búsqueda de duplicados: el artefacto de 610 KB y las 210 filas/s por núcleo permiten desplegar el indexado en entornos con recursos mínimos, incluso en un solo proceso Python.
-- Enrutado a adjudicación humana o por docente: la zona gris léxica (J entre 0,25 y 0,5) se registra en lugar de fusionarse, lo que permite construir colas de revisión acotadas.
-- Prefiltrado en pipelines de anotación: usar el modo compacto para corpus de hasta 1 millón de filas cuando prima el recall (0,9172 fuzzy / 0,8790 confirmado) sobre la tasa de candidatos.
+- Curacion de datasets a gran escala: codificar cada documento en 16 bytes y aplicar deduplicacion por banding Hamming antes de entrenar, reduciendo el coste de almacenamiento frente a embeddings densos.
+- Filtrado por calidad en pipelines de preentrenamiento: usar `decode_score_ens` para puntuar documentos y descartar los de baja calidad sin invocar un modelo grande.
+- Deduplicacion near-duplicate en ingesta web: el esquema 4x16/L=64/tau=16/bp=2 permite detectar duplicados con confirmacion popcount, con 11 fusiones falsas post-guard en la configuracion de produccion.
+- Destilacion de conocimiento ligera: `decode_kd` genera sketches top-k de tokens para lane pseudo, utiles para preetiquetado barato de documentos.
+- Auditoria de corpus: el registro de gates y el `eval/report.json` permiten reproducir las mediciones y verificar la procedencia de cada decision.
+- Indexacion semantica de bajo coste: el sem-bag de 96 dimensiones sirve como firma semantica compacta para busqueda o clustering aproximado.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en lotes reservados (946 documentos / 157 pares duplicados / 9.367 negativos), en el punto de operación enviado (tau óptimo en F1 incluido en el artefacto):
-
 | Metrica | Valor |
 |---|---|
-| Recall de duplicados confirmados | 0,8153 |
-| Tasa de falsas fusiones previa a la guarda | 0,00149 |
-| Falsas fusiones tras la guarda léxica | 0 |
-| Retención verdadera / rechazo falso de la guarda | 1,0 / 1,0 |
-| MAE de score4 decodificado (0-100) | 12,11 |
-| AUC de basura (junk) | 0,6631 |
-| Throughput | 210 documentos/s, un núcleo, stdlib |
-
-Modo compacto (palabra de 22 bits), misma evaluación:
-
-| Metrica | Valor |
-|---|---|
-| Recall fuzzy | 0,9172 |
-| Recall de duplicados confirmados | 0,8790 |
-| Tasa de candidatos | 4,19 % |
-
-Ajuste de geometría de sonda: ampliar a ±2 en las dos dimensiones más anchas sube el recall +2,5 puntos pero eleva las falsas fusiones previas a la guarda de 26 a 44 sobre negativos duros del mismo lote; las falsas fusiones posteriores a la guarda son 0 en todas las especificaciones. No se han publicado resultados de benchmarks en la información disponible para tareas comparables a MMLU, HumanEval o GSM8K, ya que el artefacto no es un modelo generativo.
+| Score readout (n=3.605, ensemble 5 semillas) | rho 0.7827 / same-rows 0.7833 (single 0.7768), MAE 0.099 |
+| recall_post_guard (config tier) | 0.9053 (empate exacto con v8.8/v8.9) |
+| f1_post_guard | 0.9442 (empate exacto) |
+| Fusiones falsas post-guard | 11 (empate exacto) |
+| Fusiones verified-neg pre-guard | 1.197 (v8.9: 378; regresion divulgada) |
+| KD readout val pmi-recall64 | 0.2715 (v8.9: 0.2656) |
+| Real-KD recall64 (sidecar, ext lane) | 0.8178 (n 844, prior 0.8429) |
+| Real-KD recall64 (sidecar, old lane) | 0.8224 (n 412, prior 0.8386) |
+| Decoder v9 shipped, real lane | 0.6284 / 0.6323 |
+| Techo H2 continuo (same-rows) | 0.8242 vs barra NV 0.8642 |
+| Throughput de codificacion | 46,7 dps (v8.9: 64,9 dps; coste del sem row ~28,1%) |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el artefacto es un JSON de 610 KB que se carga en memoria del proceso.
-- GPU: no necesaria; la inferencia es en Python puro con la biblioteca estándar.
-- CPU: un solo núcleo basta para ~210 documentos/s; el coste escala linealmente con núcleos si se paraleliza el firmado.
-- Memoria RAM: despreciable para el artefacto; el consumo dominante es el índice de buckets, proporcional al número de filas indexadas.
-- Despliegue: importación directa del módulo `kip_hash` o uso de los ganchos `kip.fullscale.learned_hash.load_kip_hash`, `nano_dedup` y `nano_triage`; no requiere vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~4,8 ms por documento en un núcleo a 210 documentos/s; el triaje por lectura de palabra es O(1).
+- No se especifican requisitos de VRAM; el modelo se distribuye como `v9_state.npz` (repo de 0,1 GB) y codigo Python, por lo que cabe en CPU y memoria RAM convencional.
+- No requiere GPU para inferencia segun la informacion disponible; el throughput de 46,7 dps se midio en el harness del motor sin especificar hardware.
+- Despliegue mediante la clase `KipCodeV9` del modulo `kip_code_v9.py`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplica a un codificador de este tipo).
+- Latencia y throughput: 46,7 documentos por segundo en codificacion; el resto de lecturas no reporta cifras.
 
 ## Comparativa con modelos similares
 
-| Sistema | Tipo | Unidad de firma | Coste por fila | Recall de duplicados | Licencia |
-|---|---|---|---|---|---|
-| kip-hash | Hash aprendido supervisado | 28 bits (22 en compacto) | 3,5 bytes | 0,8153 confirmado / 0,9172 fuzzy (compacto) | MIT |
-| SimHash | Hash local clásico | 64 bits típicos | 8 bytes | No disponible en esta ficha | Dominio público / variable |
-| MinHash + LSH | Hash de shingles | Variable (bandas) | Depende de bandas y firmas | No disponible en esta ficha | Variable |
-| Deduplicadores neuronales (embeddings) | Modelo de embeddings + ANN | Vector denso (p. ej. 384-1024 dims) | Cientos de bytes a varios KB | No disponible en esta ficha | Variable |
-
-La ventaja diferencial de kip-hash frente a SimHash y MinHash es que integra la puntuación de calidad en la misma palabra y usa cuantización de masa igual para absorber perturbaciones, además de una guarda léxica que lleva las falsas fusiones a cero en la evaluación publicada. Frente a los embeddings neuronales, su huella y velocidad son órdenes de magnitud menores, a costa de una recall de duplicados inferior y de no capturar similitud semántica profunda. Los datos de los sistemas comparados no están disponibles en la información proporcionada.
+No disponible. No se han proporcionado datos de modelos comparables de la misma categoria (codificadores de bloque para deduplicacion y scoring). La unica referencia interna es la propia linea v8.x: v9.1 mantiene paridad exacta en recall_post_guard, f1_post_guard y fusiones falsas post-guard, con regresion divulgada en fusiones verified-neg pre-guard (1.197 frente a 378) y menor throughput (46,7 frente a 64,9 dps).
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no responde a prompts; cualquier uso como tal es un error de categoría.
-- La recall de duplicados confirmados es 0,8153 en el punto de operación enviado; para corpus con requisitos de recall superiores hay que recurrir al modo compacto o ampliar `fuzzy_radii`, aceptando más candidatos y más carga de adjudicación.
-- El AUC de basura es 0,6631, moderada: la señal `junk_prob` no debe usarse como filtro único sin revisión en dominios alejados del entrenamiento.
-- El MAE de la puntuación de calidad decodificada es 12,11 sobre 100, por lo que la puntuación sirve para triaje y ordenación, no para umbrales finos.
-- La zona gris léxica (J entre 0,25 y 0,5) no se fusiona automáticamente; requiere un paso de adjudicación que hay que presupuestar.
-- Sesgos conocidos: no disponibles en la información proporcionada; el entrenamiento se hizo con docentes propietarios (DeepSeek, kimi, MiniMax) y solo 4.839 filas etiquetadas, lo que puede limitar la generalización a dominios no representados.
-- La lista explícita de los 44+ idiomas soportados no está publicada, lo que impide verificar cobertura para idiomas concretos.
-- Licencia MIT permite uso comercial sin restricciones declaradas, pero el artefacto no incluye texto del corpus ni garantías de exactitud.
-- El artefacto se publica como JSON, no como safetensors ni GGUF, por lo que no es compatible con los cargadores estándar de Hugging Face Transformers.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin validación independiente por parte de terceros.
+- Los gates de adopcion pre-registrados de v9 fallaron en las clausulas de dedup (0.9053 < 0.9143; fmv 1.197 > 378); la release se publica por decision explicita del propietario (owner-override), divulgada en el artefacto.
+- Regresion de fusiones verified-neg pre-guard: el guard hace ~3x mas trabajo en la configuracion tier (1.197 frente a 378 de v8.9; 522 en la config pinned de v88).
+- El sidecar real-KD se entrega con veredicto `adopt: false`: no supera el prior de frecuencia en ejecucion (brecha estructural de ~0,02 medida en dos bloques).
+- Techo H2 continuo de 0,8242 frente a la barra honesta NV de 0,8642: la brecha restante es comprension de texto que las features bag-of-anything no alcanzan.
+- Las palancas de velocidad (sparsificacion c4-gram) se midieron como NO-GO y no se enviaron.
+- El eje de vocabulario esta cerrado: la sem map enviada (top-8k-tf, df>=5, rango 96) es el optimo de su clase en ambos readouts.
+- No es un modelo generativo: no debe usarse para generacion de texto, razonamiento, codigo ni对话; su uso previsto es curacion y deduplicacion de datos.
+- Sesgos conocidos: no disponibles. Riesgo de alucinacion: no aplica en el sentido generativo, pero las lecturas decodificadas (score, KD) son aproximaciones con error medido (MAE 0.099 en score).
+- Licencia MIT: permite uso comercial sin restricciones adicionales segun la model card.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/IO-AIR/kip-hash
-- Repositorio y scripts de entrenamiento: referenciados en la model card como `scripts/train_kip_hash.py` (URL no disponible)
-- Experimentos de refinamiento: `research/kip_hash_refine_experiments.json` (URL no disponible)
-- Linaje de versiones: `research/kip_hash_lineage/` (URL no disponible)
-- Licencia: archivo `LICENSE` del repositorio (URL no disponible)
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

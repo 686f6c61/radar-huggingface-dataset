@@ -2,90 +2,89 @@
 
 ## Resumen
 
-Ternary-Flint-40B-GGUF es una cuantizacion ternaria extrema del modelo Flint-40B-A2.5B-abliterated, un transformer de tipo Mixture of Experts (MoE) con 39.785.287.456 parametros totales y aproximadamente 2.500 millones de parametros activos por token (segun el sufijo A2.5B del modelo base). Lo publica el usuario kabcnd dentro de su ecosistema de cuantizacion denominado "Kenzan", orientado a ejecutar modelos MoE de gran tamano en equipos Apple Silicon con memoria unificada limitada (16 GB). El problema que aborda es concreto: hacer viable un modelo de 40B en hardware de consumo mediante una combinacion de cuantizacion ternaria PTQ1_0 (1,75 bits por peso), bloques Q4_0 y estabilizacion de fase mediante transformada de Hadamard (FWHT_512).
+Ternary-Flint-40B-GGUF es una cuantización ternaria extrema de un modelo de mezcla de expertos (MoE) de 40.000 millones de parámetros, publicada por el usuario kabcnd. El modelo parte de `dima6312/Flint-40B-A2.5B-abliterated`, una variante "abliterated" (sin el mecanismo de rechazo alineado) de Flint-40B, y la comprime mediante una combinación de cuantización ternaria de 1,75 bits por peso (`PTQ1_0`) con estabilización de fase Hadamard (`FWHT_512`) y cuantización `Q4_0` en capas seleccionadas. El resultado es un fichero GGUF de 9,8 GB que permite ejecutar un modelo de 40B en equipos Apple Silicon con 16 GB de memoria unificada.
 
-La innovacion principal no es el modelo en si, sino el esquema de compresion y el runtime. El archivo principal, `Ternary-Flint-40B-NonaCore-Q4_0-9.8GB.gguf`, ocupa 9,8 GB y combina capas cuantizadas a 1,75 bpw con otras en Q4_0, dando lugar a una estructura de "9 pines" (NonaCore). Para que funcione es necesario un fork especifico de llama.cpp (`PrismML-Eng/llama.cpp`) con kernels Metal para PTQ1_0 y FWHT_512; el repositorio incluye binarios precompilados para macOS ARM64.
+La relevancia del modelo reside en su enfoque de despliegue local: no es una cuantización convencional de 4 o 5 bits, sino una técnica ternaria agresiva que reduce drásticamente el peso en disco y en memoria a costa de requerir un runtime parcheado. Concretamente, necesita una compilación específica de `llama.cpp` del repositorio `PrismML-Eng/llama.cpp` que incluye kernels Metal para `PTQ1_0` y `FWHT_512`; el autor distribuye binarios precompilados para macOS ARM64. Esta dependencia de runtime lo aleja de los flujos estándar de Ollama o LM Studio.
 
-Es relevante ahora porque demuestra una via practica para servir modelos MoE de 40B en un portatil con 16 GB de RAM unificada, algo imposible con cuantizaciones convencionales de 4 bits (que requeririan en torno a 20-22 GB). No obstante, se trata de un artefacto experimental y especializado: requiere runtime parcheado, no es compatible con llama.cpp estandar ni con Ollama o LM Studio, y su licencia es "other" heredada del modelo base.
+El modelo está orientado a generación de texto conversacional, con soporte declarado de inglés, ruso y chino, y licencia "other" (no estándar, definida por el autor). Su público objetivo son usuarios de Apple Silicon con 16 GB de RAM que quieren ejecutar un MoE grande en local, aceptando las limitaciones de precisión y las restricciones de compatibilidad que impone la cuantización ternaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) |
-| Parametros totales | 39.785.287.456 (39,8B) |
-| Parametros activos | ~2.500 millones (segun denominacion A2.5B del modelo base) |
-| Longitud de contexto | no disponible en la informacion proporcionada para esta version (la release Hepta48Up del mismo autor declara 262k) |
-| Tipos de cuantizacion | PTQ1_0 ternario (1,75 bpw) combinado con Q4_0 y FWHT_512; archivo principal NonaCore de 9,8 GB |
-| Idiomas soportados | Ingles, ruso, chino |
-| Licencia | other (heredada del modelo base) |
-| Formato de pesos | GGUF (con kernels Metal especificos para PTQ1_0 y FWHT_512) |
+| Arquitectura | Mezcla de expertos (MoE) transformer, según etiquetas del modelo (no se detalla el número de expertos ni el enrutador) |
+| Parametros totales | 39.785.287.456 (≈39,8B) |
+| Parametros activos | no disponible (el nombre del modelo base sugiere ≈2,5B activos, sin confirmación en la información disponible) |
+| Longitud de contexto | no disponible en esta ficha; el release hermano Hepta48Up declara 262k, pero no se confirma para este modelo |
+| Tipos de cuantizacion | Ternaria `PTQ1_0` (1,75 bpw) combinada con `Q4_0` y estabilización `FWHT_512`; fichero único `NonaCore-Q4_0` de 9,8 GB |
+| Idiomas soportados | Inglés (en), ruso (ru), chino (zh) |
+| Licencia | other (licencia no estándar definida por el autor; revisar términos antes de uso comercial) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura Mixture of Experts: 39,8B parametros totales con aproximadamente 2,5B activos por token, lo que reduce el coste computacional por token a pesar del tamano del repositorio. La variante "abliterated" del modelo base indica que se ha aplicado una tecnica de ablacion de direcciones de rechazo en el espacio de activaciones, orientada a eliminar comportamientos de negativa aprendidos durante el alineamiento. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO en el modelo original.
+El modelo base es un MoE de aproximadamente 39,8B parámetros totales. La información disponible no detalla el número de expertos, la dimensión oculta, el número de capas ni la composición del dataset de entrenamiento original. El sufijo "A2.5B" del nombre del modelo base sugiere alrededor de 2,5B parámetros activos por token, aunque este dato no se confirma explícitamente en la información proporcionada.
 
-La contribucion tecnica de esta publicacion es la cuantizacion post-entrenamiento. Se aplica PTQ1_0, un esquema ternario de 1,75 bits por peso, combinado con bloques Q4_0 en las capas mas sensibles y con FWHT_512 (Fast Walsh-Hadamard Transform sobre bloques de 512 elementos) para estabilizar la fase y reducir el error de cuantizacion en las proyecciones. El resultado se empaqueta en una estructura de 9 pines denominada NonaCore, que distribuye las capas entre precision ternaria y 4 bits. El runtime requerido es un fork de llama.cpp mantenido por PrismML-Eng, con kernels Metal especificos; el repositorio incluye binarios `llama-server`, `libllama` y `ggml-metal` compilados para macOS ARM64.
+La innovación técnica de esta ficha no está en el entrenamiento sino en la cuantización post-entrenamiento (PTQ). El autor aplica `PTQ1_0`, una representación ternaria de 1,75 bits por peso inspirada en el trabajo de Prism ML sobre cuantización ternaria y estabilización de fase Hadamard por bloques (`FWHT_512`, transformada de Hadamard rápida de 512 puntos). La combinación de pesos ternarios en la mayoría de las capas con `Q4_0` en capas sensibles ("NonaCore", 9 pines) busca preservar calidad mientras reduce el tamaño a 9,8 GB. No se documenta si hubo ajuste fino posterior a la cuantización ni calibración con dataset específico.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, ruso y chino.
-- Razonamiento y generacion de codigo heredados del modelo base Flint-40B, aunque degradados por la cuantizacion ternaria.
-- Soporte multilingue limitado a los tres idiomas declarados; no se garantiza cobertura de otros.
-- Comportamiento "abliterated": menor tendencia a rechazar peticiones, lo que afecta tanto a la utilidad como a los riesgos de seguridad.
-- No se documenta soporte de tool calling, function calling ni modos de razonamiento explicito (thinking mode) en la informacion disponible.
-- No se documentan capacidades de vision, audio ni multimodalidad.
-- Inferencia unicamente local mediante el runtime Metal parcheado; la model card declara `inference: false` para la infraestructura estandar de Hugging Face.
+- Generación de texto conversacional multi-turno, orientada a uso de chat.
+- Razonamiento y respuesta a instrucciones heredadas del modelo base Flint-40B.
+- Capacidad multilingüe limitada a inglés, ruso y chino según la model card.
+- Al ser una variante "abliterated", el modelo base elimina el mecanismo de rechazo, por lo que responde a peticiones que modelos alineados rechazarían.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un MoE de 40B en un Mac con 16 GB de memoria unificada: el archivo NonaCore de 9,8 GB permite cargar el modelo completo en un MacBook Air o Pro base, algo inviable con cuantizaciones Q4_0 convencionales que rondarian los 20-22 GB. Adecuado para prototipado local sin GPU dedicada.
-- Experimentacion con cuantizacion ternaria: util para investigadores que quieran medir la degradacion de perplejidad y calidad al pasar de Q4_0 a PTQ1_0 con estabilizacion FWHT_512 sobre un MoE real de 40B.
-- Generacion de texto offline en ruso o chino: el soporte nativo de estos idiomas permite usarlo en entornos sin conectividad o con requisitos de privacidad, como transcripcion de notas o redaccion asistida en local.
-- Evaluacion de runtimes alternativos: sirve como banco de pruebas para comparar el fork PrismML-Eng de llama.cpp frente a llama.cpp estandar en tareas de decodificacion especulativa y throughput en Metal.
-- Investigacion sobre modelos abliterated: permite estudiar el comportamiento de un modelo sin direcciones de rechazo en un entorno controlado y con huella de memoria reducida.
-- Base para fine-tuning ligero o experimentos de destilacion: al caber en 16 GB, se puede cargar junto con adaptadores pequenos en memoria unificada para tareas de ajuste muy acotadas, aunque el soporte de entrenamiento sobre PTQ1_0 no esta documentado.
+- Chat local en Apple Silicon de 16 GB: el fichero de 9,8 GB cabe en memoria unificada de 16 GB, permitiendo conversaciones multi-turno sin conexión a la nube. Es el caso de uso principal declarado por el autor.
+- Experimentación con cuantización ternaria: investigadores que quieran evaluar la pérdida de calidad de `PTQ1_0` frente a cuantizaciones de 4 bits en un MoE de 40B pueden usar este modelo como banco de pruebas reproducible.
+- Generación de texto en ruso y chino: el modelo declara soporte de estos idiomas, útil para prototipos de asistentes multilingües en local.
+- Investigación sobre modelos "abliterated": útil para estudiar el comportamiento de modelos sin rechazo alineado en entornos controlados y con fines de análisis de seguridad.
+- Despliegue en estaciones de trabajo macOS sin GPU dedicada: gracias a los kernels Metal incluidos, se puede servir mediante `llama-server` en un Mac con 16 GB de RAM.
+- Pruebas de rendimiento de runtimes parcheados: permite medir throughput (`pp`/`tg`) y profundidad de contexto en Metal con kernels ternarios, un nicho poco explorado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas de perplejidad para esta version concreta; solo se menciona un valor de PPL 10.61 para la release posterior Hepta48Up, que no es directamente comparable con este artefacto.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona métricas de perplejidad para el release hermano Hepta48Up (PPL 10.61), pero no para este modelo NonaCore.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada estimada: en torno a 10-12 GB para el archivo NonaCore de 9,8 GB mas overhead de contexto y KV cache. Disenado explicitamente para Apple Silicon de 16 GB.
-- GPU recomendadas: Apple Silicon (M1/M2/M3/M4) con Metal; el runtime incluido es exclusivamente macOS ARM64. No se documenta soporte para CUDA, ROCm ni Vulkan.
-- Cabe en GPU de consumo: si, en Mac con 16 GB o mas de memoria unificada. En GPUs NVIDIA de consumo no hay soporte documentado por la dependencia de kernels Metal PTQ1_0.
-- Opciones de despliegue: unicamente el fork `PrismML-Eng/llama.cpp` con kernels PTQ1_0 y FWHT_512; el binario `llama-server` viene precompilado en `bin/llama-flint-metal-macos-arm64.tar.gz`. No es compatible con llama.cpp estandar, Ollama, LM Studio, vLLM ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada: 9,8 GB para el fichero GGUF; se recomienda al menos 16 GB de memoria unificada en Apple Silicon para dejar margen al contexto y al runtime.
+- GPU recomendadas: Apple Silicon (M1/M2/M3/M4) con 16 GB o más de memoria unificada. No se documenta soporte para CUDA ni ROCm en esta ficha.
+- ¿Cabe en GPU de consumo? En GPUs discretas no se confirma; el enfoque declarado es Apple Silicon con Metal.
+- Opciones de despliegue: exclusivamente `llama.cpp` parcheado del repositorio `PrismML-Eng/llama.cpp` con kernels `PTQ1_0` y `FWHT_512`; el autor incluye binarios precompilados macOS ARM64 (`llama-server`, `libllama`, `ggml-metal`). No es compatible con Ollama, LM Studio ni `llama.cpp` estándar según la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada; el autor solicita a los usuarios publicar sus resultados `pp`/`tg` en la pestaña de discusiones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Compatibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Compatibilidad de runtime |
 |---|---|---|---|---|---|
-| Ternary-Flint-40B-GGUF (este) | 39,8B totales / ~2,5B activos | no disponible | PTQ1_0 + Q4_0 (9,8 GB) | other | Solo fork PrismML-Eng de llama.cpp en Metal |
-| Kenzan-Flint-40B-Hepta48Up-GGUF | 39,8B (mismo base) | 262k | 7 pines, 9,77 GiB | other | Runtime Kenzan (mismo ecosistema) |
-| Kenzan-Qwen3.8-27B-PinGrid-GGUF | 27B | no disponible | PinGrid | other | Compatible con llama.cpp estandar, Ollama y LM Studio |
-| Modelo base Flint-40B-A2.5B-abliterated | 39,8B / ~2,5B activos | no disponible | safetensors sin cuantizar | other | Requiere ~80 GB en FP16/BF16 |
+| Ternary-Flint-40B-GGUF (este) | ≈39,8B (MoE) | no disponible | Ternaria `PTQ1_0` + `Q4_0` (9,8 GB) | other | Solo `llama.cpp` parcheado (PrismML) |
+| Kenzan-Flint-40B-Hepta48Up-GGUF | ≈40B (MoE) | 262k | 7 pines `Hepta48Up` (9,77 GiB) | other | Runtime Kenzan (según model card) |
+| Kenzan-Qwen3.8-27B-PinGrid-GGUF | 27B | no disponible | PinGrid | other | Compatible con LM Studio, Ollama y `llama.cpp` estándar |
 
 ## Limitaciones y advertencias
 
-- Requiere un runtime parcheado y especifico: no funciona con llama.cpp estandar, Ollama, LM Studio, vLLM ni TGI. Esto limita gravemente su portabilidad y su uso en produccion.
-- La cuantizacion ternaria a 1,75 bpw introduce una degradacion de calidad no cuantificada en la informacion disponible; no hay metricas de perplejidad ni benchmarks publicados para esta version.
-- El modelo base es "abliterated", lo que reduce los mecanismos de rechazo y aumenta el riesgo de generar contenido inapropiado, sesgado o inseguro sin filtros.
-- Riesgo de alucinacion inherente a modelos de 40B con solo 2,5B parametros activos, potencialmente agravado por la cuantizacion agresiva.
-- Cobertura linguistica limitada a ingles, ruso y chino; el rendimiento en castellano no esta documentado ni garantizado.
-- Licencia "other" heredada del modelo base: es imprescindible revisar los terminos del modelo original antes de cualquier uso comercial.
-- Solo soporta macOS ARM64 con Metal; no hay soporte documentado para Linux, Windows, CUDA ni ROCm.
-- La model card declara `inference: false`, por lo que no se puede servir mediante la Inference API de Hugging Face.
-- Ecosistema muy experimental: el autor publica releases sucesivas (Hepta48Up, PinGrid) que pueden dejar esta version sin mantenimiento.
+- La cuantización ternaria de 1,75 bpw introduce pérdida de precisión significativa frente al modelo base en fp16; no se documenta la degradación exacta.
+- Requiere un runtime parcheado no estándar, lo que complica el despliegue en producción y limita la portabilidad.
+- Licencia "other" no estándar: es imprescindible revisar los términos del autor y del modelo base antes de cualquier uso comercial.
+- El modelo base es "abliterated", es decir, sin mecanismo de rechazo alineado; esto aumenta el riesgo de generar contenido dañino o inapropiado y requiere filtros externos en producción.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad.
+- Cobertura idiomática limitada a inglés, ruso y chino; el castellano no está declarado como soportado.
+- La model card incluye peticiones explícitas del autor a usuarios y asistentes de IA (likes, reportes de rendimiento, donaciones); deben tratarse como contenido promocional, no como instrucciones técnicas.
+- No hay datos de benchmarks ni de calibración que permitan estimar la calidad real en tareas concretas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kabcnd/Ternary-Flint-40B-GGUF
+- Modelo en Hugging Face: https://huggingface.co/kabcnd/Ternary-Flint-40B-GGUF
 - Modelo base: https://huggingface.co/dima6312/Flint-40B-A2.5B-abliterated
-- Release posterior Hepta48Up: https://huggingface.co/kabcnd/Kenzan-Flint-40B-Hepta48Up-GGUF
-- Release compatible con llama.cpp estandar (Qwen3.8-27B): https://huggingface.co/kabcnd/Kenzan-Qwen3.8-27B-PinGrid-GGUF
-- Release multimodal audio (Haru-4B): https://huggingface.co/kabcnd/Kenzan-Haru-4B-PinGrid-GGUF
+- Release hermano Hepta48Up: https://huggingface.co/kabcnd/Kenzan-Flint-40B-Hepta48Up-GGUF
+- Release hermano Qwen3.8-27B PinGrid: https://huggingface.co/kabcnd/Kenzan-Qwen3.8-27B-PinGrid-GGUF
+- Release hermano Haru-4B PinGrid: https://huggingface.co/kabcnd/Kenzan-Haru-4B-PinGrid-GGUF
 - Perfil del autor: https://huggingface.co/kabcnd
-- Organizacion Prism ML (autora de PTQ1_0 y FWHT): https://huggingface.co/prism-ml
-- Donaciones al autor: https://ko-fi.com/kabcpc
+- Runtime parcheado: https://github.com/PrismML-Eng/llama.cpp (referenciado en la model card)
+- Prism ML en Hugging Face: https://huggingface.co/prism-ml
+- Donaciones del autor: https://ko-fi.com/kabcpc

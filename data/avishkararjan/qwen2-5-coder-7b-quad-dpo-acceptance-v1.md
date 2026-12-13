@@ -2,114 +2,85 @@
 
 ## Resumen
 
-`qwen2.5-coder-7b-quad-dpo-acceptance-v1` es un ajuste fino por preferencias (DPO, Direct Preference Optimization) del checkpoint cuantizado a 4 bits `unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit`, publicado por el usuario avishkararjan en Hugging Face. El modelo hereda por tanto la arquitectura y el conocimiento del Qwen2.5-Coder-7B-Instruct de Alibaba, un transformer decoder-only denso de unos 7,6 mil millones de parametros especializado en generacion y comprension de codigo, y anade una capa de alineacion adicional entrenada sobre pares de preferencias.
+`qwen2.5-coder-7b-quad-dpo-acceptance-v1` es un ajuste fino del modelo Qwen2.5-Coder-7B-Instruct en su variante cuantizada a 4 bits (bnb-4bit) publicada por Unsloth. Lo desarrolla el usuario avishkararjan y se ha entrenado mediante DPO (Direct Preference Optimization) usando la librería TRL de Hugging Face, partiendo de la implementación de Unsloth para el entrenamiento eficiente en memoria.
 
-El problema que aborda es el habitual en los fine-tunes de codigo: ajustar el estilo de respuesta y el criterio de seleccion entre candidatos (preferencia por soluciones mas correctas, concisas o seguras) sin reentrenar el modelo desde cero. El metodo DPO permite hacerlo con datos de preferencia en lugar de un reward model separado, lo que abarata el ciclo de iteracion. El nombre del repositorio incluye "quad", lo que sugiere cuatro conjuntos o etapas de preferencias, aunque la model card no lo documenta.
+El modelo hereda la arquitectura transformer decoder-only de la familia Qwen2.5-Coder, orientada a generación y comprensión de código, con 7.610 millones de parámetros en su versión original. El ajuste DPO busca alinear las respuestas del modelo base con preferencias concretas, presumiblemente relacionadas con la "aceptación" de sugerencias de código, aunque la model card no detalla la composición del dataset de preferencias ni el objetivo exacto del entrenamiento.
 
-La relevancia de esta ficha es limitada y conviene ser explicito: se trata de un artefacto de investigacion con 0 descargas y 0 likes en el momento de la consulta, sin licencia declarada, sin dataset publicado, sin hiperparametros de entrenamiento y sin resultados de evaluacion. Es util como caso de estudio de un pipeline TRL + DPO sobre un modelo base cuantizado, no como dependencia de produccion sin una validacion previa.
+La relevancia de esta ficha es limitada: se trata de un experimento de ajuste personal con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados, sin licencia declarada de forma explícita y sin información sobre idiomas o datos de entrenamiento. Resulta útil como referencia de un pipeline DPO sobre Unsloth + TRL, pero no como modelo listo para producción sin una evaluación propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (heredado del modelo base Qwen2.5-Coder-7B; no declarado en la model card del fine-tune) |
-| Parametros totales | 7,6 mil millones aproximadamente (heredado del modelo base; no verificado en el repositorio) |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
-| Longitud de contexto | 131.072 tokens (heredado del modelo base; no declarado en la model card de este fine-tune) |
-| Tipos de cuantizacion | el punto de partida es un checkpoint en 4 bits de bitsandbytes (bnb-4bit); el repositorio no publica variantes GGUF, AWQ, GPTQ ni fp16 verificadas |
-| Idiomas soportados | no disponible (la model card no los declara; el modelo base esta orientado a ingles y a lenguajes de programacion) |
-| Licencia | no disponible: el campo de licencia contiene el literal "license", sin terminos juridicos. El modelo base Qwen2.5-Coder se distribuye bajo Apache 2.0 |
-| Formato de pesos | safetensors (tag `safetensors` en el repositorio) |
-| Modelo base | unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit (a su vez derivado de Qwen/Qwen2.5-Coder-7B-Instruct) |
-| Metodo de ajuste | DPO (Direct Preference Optimization), arXiv:2305.18290 |
-| Framework de entrenamiento | TRL 1.16.0, Transformers 5.20.2, PyTorch 2.11.0+cu130, Datasets 5.1.0, Tokenizers 0.23.3, Unsloth |
-| Dataset de preferencias | no disponible |
-| Hiperparametros (beta de DPO, LR, epocas, batch) | no disponible |
-| Tamano del repositorio | 1,0 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion / actualizacion | 2026-10-24 / 2026-10-25 (segun metadatos de Hugging Face) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-7B) |
+| Parametros totales | 7.610 millones (modelo base Qwen2.5-Coder-7B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card (el base Qwen2.5-Coder-7B soporta hasta 32.768 tokens nativos, ampliable; no confirmado para este ajuste) |
+| Tipos de cuantizacion | El checkpoint se distribuye en safetensors; el base de partida era bnb-4bit. No se documentan otras cuantizaciones publicadas |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible (la model card incluye el campo `licence: license` sin concretar) |
+| Formato de pesos | safetensors (repo de 1,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base: un transformer decoder-only denso con atención de tipo grouped-query, normalizacion RMSNorm, activaciones SwiGLU y tokenizer BPE con vocabulario amplio, entrenado originalmente por Alibaba sobre un corpus masivo de codigo y texto (la familia Qwen2.5-Coder se documenta con 5,5 billones de tokens en su conjunto). Este fine-tune no modifica esa topologia: parte del checkpoint ya cuantizado a 4 bits de Unsloth y aplica encima un entrenamiento DPO, por lo que el numero de parametros, el contexto maximo y el tokenizer son los del modelo base.
+El modelo parte de `unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit`, una versión del Qwen2.5-Coder-7B-Instruct cuantizada a 4 bits con bitsandbytes y optimizada para entrenamiento con Unsloth. Sobre esa base se aplica un ajuste DPO con TRL 1.16.0, Transformers 5.20.2, PyTorch 2.11.0+cu130, Datasets 5.1.0 y Tokenizers 0.23.3. DPO es el método de optimización directa de preferencias introducido por Rafailov et al. (NeurIPS 2023), que evita entrenar un modelo de recompensa separado y optimiza directamente la política frente a pares de respuestas preferidas y rechazadas.
 
-Sobre el entrenamiento añadido solo se conoce el marco metodologico. La model card confirma el uso de TRL con DPO, cita el paper de Rafailov et al. (2023) y lista las versiones de framework, pero deja la seccion "Training procedure" practicamente vacia: no hay numero de pasos, ni beta de DPO, ni composicion del dataset de preferencias, ni curva de recompensa implicita. El sufijo "quad" del nombre sugiere cuatro conjuntos de preferencias o cuatro iteraciones sucesivas, pero es una inferencia a partir del nombre, no un dato documentado. Tampoco se publica ninguna evaluacion de regresion frente al modelo base, algo especialmente relevante cuando se aplica DPO sobre un checkpoint cuantizado a 4 bits: el ruido de cuantizacion se arrastra al proceso de preferencias y puede producir degradaciones dificiles de detectar sin benchmarks.
+La model card no especifica el número de tokens de entrenamiento, la composición del dataset de preferencias, la configuración de hiperparámetros (beta de DPO, tasa de aprendizaje, épocas) ni si hubo etapas previas de SFT. Tampoco se documenta ninguna innovación técnica adicional más allá del uso de Unsloth para reducir el consumo de memoria durante el entrenamiento y de TRL para la orquestación del DPO. El nombre "quad" y "acceptance" sugiere un experimento sobre aceptación de sugerencias de código, pero no hay información que lo confirme.
 
 ## Capacidades
 
-Todas las capacidades listadas se heredan del modelo base Qwen2.5-Coder-7B-Instruct y no han sido verificadas por el autor para este checkpoint concreto.
-
-- Generacion de codigo en multiples lenguajes (Python, JavaScript, TypeScript, Java, C/C++, Go, Rust, PHP, SQL y otros), incluyendo generacion desde descripcion en lenguaje natural.
-- Razonamiento sobre codigo existente: explicacion de fragmentos, deteccion de bugs, revision de pull requests y propuesta de parches.
-- Relleno en medio (fill-in-the-middle, FIM), capacidad nativa del modelo base y util para autocompletado en IDE.
-- Seguimiento de instrucciones conversacionales multi-turno, formato ChatML, con plantilla de chat propia de la familia Qwen.
-- Ventana de contexto larga (hasta 131.072 tokens en el modelo base), apta para repositorios completos o ficheros de gran tamano.
-- Soporte de tool calling / function calling: presente en el modelo base Qwen2.5-Coder, aunque el ajuste DPO puede alterar la fidelidad del formato de llamada y requiere validacion.
-- Capacidades de agente y razonamiento multi-paso: el modelo base esta entrenado para ello, pero no hay evidencia publicada de que este fine-tune las conserve intactas.
-- Generacion de documentacion tecnica, tests unitarios y consultas SQL a partir de esquemas.
-- Sin capacidades de vision ni audio: es un modelo exclusivamente de texto.
-- Multilingue natural: no disponible; la model card no declara idiomas y el modelo base esta optimizado para ingles y codigo.
+- Generación de texto y código: hereda las capacidades del Qwen2.5-Coder-7B-Instruct, orientado a generación, completado y explicación de código en múltiples lenguajes de programación.
+- Razonamiento y matemáticas: el modelo base incluye capacidades de razonamiento y resolución de problemas matemáticos, aunque el ajuste DPO puede haber alterado su calibración.
+- Tool calling / function calling: el base Qwen2.5-Coder-Instruct soporta llamadas a herramientas; no se confirma que este ajuste las preserve intactas.
+- Razonamiento multi-paso y uso como agente: potencialmente disponible por herencia del base, sin validación documentada.
+- Capacidades multilingües: no documentadas para este ajuste; el base Qwen2.5-Coder cubre principalmente inglés y chino, con soporte limitado de otros idiomas.
+- Capacidades especiales: no se documentan modos de pensamiento, visión ni audio. El ajuste se limita a alineación por preferencias sobre el modelo base.
 
 ## Casos de uso
 
-- Autocompletado en IDE con relleno en medio: el modelo puede recibir el prefijo y el sufijo del fichero abierto y generar el fragmento intermedio, aprovechando su entrenamiento FIM heredado; requiere verificar que el ajuste DPO no haya degradado la tasa de aceptacion de sugerencias, que es precisamente lo que el nombre "acceptance" sugiere que se optimizo.
-- Revision automatizada de pull requests: dado un diff y el contexto del repositorio, el modelo puede generar comentarios de revision y parches sugeridos; la ventana de contexto del modelo base permite incluir varios ficheros relacionados en la misma llamada.
-- Generacion de tests unitarios: a partir de una funcion y su firma, producir casos de prueba con frameworks habituales (pytest, Jest, JUnit). Util como primer borrador en pipelines de CI, con ejecucion real de los tests como filtro.
-- Asistente interno de documentacion tecnica: responder preguntas sobre una base de codigo concreta inyectando los ficheros relevantes en el contexto; el coste por consulta es bajo si se sirve cuantizado en una unica GPU de 24 GB.
-- Migracion y refactor de codigo legacy: reescritura de modulos entre versiones de lenguaje o framework, con el modelo actuando como generador de candidatos y un linter o compilador como validador automatico en el bucle.
-- Generacion de SQL sobre esquemas analiticos: traducir preguntas de negocio a consultas sobre tablas descritas en el prompt, con validacion posterior contra el motor de base de datos.
-- Base de experimentacion para investigacion en alineacion: sirve como ejemplo reproducible de un pipeline DPO con TRL sobre un modelo de 7B cuantizado a 4 bits, util para comparar hiperparametros o estrategias de datos de preferencia.
-- Evaluacion de tecnicas de cuantizacion: al partir de bnb-4bit, permite estudiar como afecta la cuantizacion previa al entrenamiento por preferencias, un escenario poco documentado publicamente.
+- Evaluación de pipelines DPO: sirve como ejemplo reproducible de cómo aplicar DPO con TRL y Unsloth sobre un modelo de código cuantizado a 4 bits, útil para equipos que quieran replicar el flujo en sus propios datasets.
+- Generación de código asistida en entornos de investigación: el modelo puede completar funciones y explicar fragmentos de código, aunque requiere validación manual por la falta de benchmarks.
+- Prototipado de asistentes de programación: al heredar el formato de chat de Qwen2.5, puede integrarse en pipelines de `transformers` con `pipeline("text-generation")` para pruebas internas.
+- Estudio de alineación de preferencias: comparar sus respuestas con las del base permite analizar el efecto del DPO sobre el estilo y la selección de soluciones de código.
+- Filtrado y reordenación de sugerencias: si el ajuste "acceptance" está orientado a preferencias de aceptación, podría usarse como reranker de candidatos generados por otro modelo, previa evaluación.
+- Docencia y experimentación: útil en cursos o talleres sobre ajuste fino eficiente en memoria con Unsloth y TRL, dado su tamaño manejable (1,6 GB en el repo).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de evaluacion, ni comparacion con el modelo base, ni metricas de aceptacion de codigo, pese a que el nombre del repositorio alude explicitamente a "acceptance". Tampoco hay resultados de MMLU, HumanEval, MBPP, GSM8K ni de ninguna otra suite.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM en 4 bits: aproximadamente 4-5 GB solo para los pesos, mas cache KV y activaciones; en la practica, 8-10 GB cubren secuencias moderadas.
-- VRAM en 8 bits: unos 8 GB de pesos; 12-16 GB en total con contexto medio.
-- VRAM en fp16: unos 15,2 GB de pesos; 24 GB son el minimo comodo para contextos de 8K-16K tokens.
-- Cache KV estimada (arquitectura del modelo base, fp16): del orden de 50-60 KB por token, es decir, cerca de 1,8 GB para 32K tokens y unos 7 GB para 128K tokens por secuencia. Son estimaciones derivadas de la arquitectura, no medidas publicadas por el autor.
-- GPU consumer: si, cabe en RTX 4090 (24 GB) en 4 u 8 bits con contexto amplio, y en RTX 3090/4080 (16 GB) en 4 bits con contexto moderado. En GPUs de 8 GB solo con contextos cortos.
-- GPU de datacenter: A100 40/80 GB, H100, L40S y L4 son adecuadas; para servir en fp16 con contexto largo conviene A100 80 GB o H100.
-- Opciones de despliegue: `transformers` con `device_map="auto"` y bitsandbytes (el snippet de la model card usa `pipeline`), vLLM y TGI si se convierte a un formato compatible, llama.cpp/Ollama solo si se genera previamente un GGUF, que el repositorio no publica.
-- Nota operativa: al ser un checkpoint bnb-4bit, la carga requiere `bitsandbytes` instalado y una GPU; no funciona en CPU sin de-cuantizar o reconvertir los pesos.
-- Latencia y throughput: no disponibles. No hay mediciones publicadas.
+- VRAM estimada para inferencia: al distribuirse en safetensors de 1,6 GB, la inferencia en precisión original requeriría en torno a 15-16 GB de VRAM (7,6B parámetros en fp16); cargado en 4 bits, aproximadamente 5-6 GB más overhead de contexto.
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para fp16 sin cuantizar; RTX 4090 (24 GB) o RTX 3090 (24 GB) para fp16 con contexto moderado.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantización 4 bits y en RTX 4060 Ti 16 GB con cuantización agresiva; en 8 GB solo con cuantizaciones muy bajas y contexto reducido.
+- Opciones de despliegue: `transformers` (pipeline estándar), vLLM y TGI para serving; llama.cpp/Ollama requerirían convertir los pesos a GGUF, no publicado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado de publicacion | Rendimiento |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| qwen2.5-coder-7b-quad-dpo-acceptance-v1 (este) | 7,6 mil M (heredado) | 131.072 (heredado) | no disponible | fine-tune comunitario, 0 descargas, sin evaluacion | no disponible |
-| Qwen/Qwen2.5-Coder-7B-Instruct (modelo base) | 7,6 mil M | 131.072 | Apache 2.0 | oficial, ampliamente usado, con benchmarks publicados | no evaluado aqui; consultar su model card |
-| unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit | 7,6 mil M | 131.072 | Apache 2.0 (heredada) | checkpoint cuantizado de uso comun en entornos con poca VRAM | no disponible en esta ficha |
-| deepseek-ai/DeepSeek-Coder-V2-Lite-Instruct | 16 mil M totales, 2,4 mil M activos (MoE) | 128.000 | licencia propia de DeepSeek | oficial, con benchmarks publicados | no evaluado aqui |
-| codellama/CodeLlama-7b-Instruct-hf | 6,7 mil M | 16.384 | Llama 2 Community License | oficial, mas antiguo | no evaluado aqui |
-
-La comparacion relevante para este artefacto es contra su propio modelo base: cualquier uso en produccion deberia justificar por que el fine-tune DPO supera a Qwen2.5-Coder-7B-Instruct original, y esa justificacion no existe en la informacion disponible.
+| qwen2.5-coder-7b-quad-dpo-acceptance-v1 | 7,6B | no disponible | no disponible | Hugging Face (0 descargas) | Ajuste DPO personal, sin benchmarks |
+| Qwen2.5-Coder-7B-Instruct | 7,6B | 32.768 tokens nativos | Apache 2.0 | Hugging Face, ampliamente usado | Base oficial, con benchmarks publicados |
+| DeepSeek-Coder-V2-Lite-Instruct | 16B (2,4B activos, MoE) | 128K | DeepSeek License | Hugging Face | Alternativa MoE para código |
+| CodeLlama-7B-Instruct | 6,7B | 16K | Llama 2 Community License | Hugging Face | Referencia previa en código abierto |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion: no hay benchmarks, ni comparacion con el modelo base, ni metricas de aceptacion. No hay evidencia publicada de que el ajuste DPO mejore nada respecto al punto de partida.
-- Licencia sin definir: el campo contiene el literal "license" y el tag es `licence: license`. Aunque el modelo base es Apache 2.0, este fine-tune no declara terminos, lo que impide un uso comercial con seguridad juridica sin contactar con el autor.
-- Procedencia y trazabilidad: autor individual, 0 descargas, 0 likes, sin paper ni blog asociado. No hay garantia de mantenimiento ni de soporte.
-- Dataset de preferencias desconocido: sin informacion sobre volumen, dominio, idioma ni criterios de anotacion, no se puede evaluar el sesgo introducido por la alineacion.
-- Riesgo de alucinacion: inherente a los modelos de codigo; puede generar APIs inexistentes, imports invalidos o funciones con firmas plausibles pero incorrectas. Con DPO sin datos de rechazo bien construidos, este riesgo puede aumentar si las respuestas "preferidas" eran mas largas o mas asertivas.
-- Degradacion por cuantizacion previa: el entrenamiento parte de pesos ya cuantizados a 4 bits, lo que puede limitar la calidad final y complicar la exportacion a otros formatos.
-- Capacidad de tool calling no garantizada: el formato puede haberse alterado tras el DPO; hay que validarlo con pruebas funcionales antes de integrarlo en agentes.
-- Idiomas no declarados: no hay confirmacion de soporte de castellano ni de otros idiomas distintos del ingles; el modelo base esta optimizado para codigo e ingles.
-- Inconsistencia de metadatos: el repositorio ocupa 1,0 GB, un tamano inferior al esperado para un checkpoint de 7B en 4 bits (del orden de 4-5 GB). Esto sugiere una subida incompleta, ficheros comprimidos o un formato distinto al declarado; conviene inspeccionar el arbol de ficheros antes de cualquier despliegue.
-- Fechas de creacion y actualizacion en 2026: pueden ser un artefacto del pipeline de publicacion; conviene no tratarlas como referencia temporal fiable.
-- No apto como dependencia de produccion sin una bateria propia de evaluacion (HumanEval, MBPP, pruebas de aceptacion en el IDE objetivo) y una revision juridica de la licencia.
+- Sin benchmarks publicados: no hay evidencia de que el ajuste DPO mejore al base en ninguna tarea medible; puede incluso degradarlo en tareas no relacionadas con las preferencias entrenadas.
+- Licencia no declarada: la model card indica `licence: license` sin concretar, lo que impide determinar si el uso comercial está permitido. El base Qwen2.5-Coder es Apache 2.0, pero el ajuste no lo confirma.
+- Idiomas no documentados: no se especifica qué idiomas cubre el ajuste; el base está optimizado para inglés y chino.
+- Riesgo de alucinación: como todo modelo de código, puede generar APIs inexistentes, imports incorrectos o fragmentos que compilan pero no funcionan.
+- Sesgos: no documentados; el dataset de preferencias no se describe, por lo que no se puede evaluar qué sesgos introduce el DPO.
+- Contexto no confirmado: aunque el base soporta 32.768 tokens, no se garantiza que el ajuste preserve esa ventana.
+- Cero tracción comunitaria: 0 descargas y 0 likes implican ausencia de validación externa; no se recomienda su uso en producción sin evaluación propia.
+- Entrenamiento sobre base cuantizada a 4 bits: el DPO se aplicó sobre bnb-4bit, lo que puede introducir degradación respecto a un ajuste sobre pesos completos.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/avishkararjan/qwen2.5-coder-7b-quad-dpo-acceptance-v1
+- Hugging Face: https://huggingface.co/avishkararjan/qwen2.5-coder-7b-quad-dpo-acceptance-v1
 - Modelo base en Unsloth: https://huggingface.co/unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit
-- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Paper de DPO citado en la model card: https://huggingface.co/papers/2305.18290
-- Repositorio de TRL: https://github.com/huggingface/trl
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Repositorio oficial de la familia Qwen2.5-Coder: https://github.com/QwenLM/Qwen2.5-Coder
-- Demo, blog o notas de entrenamiento del autor: no disponibles
+- Paper de DPO: https://huggingface.co/papers/2305.18290
+- Repositorio TRL: https://github.com/huggingface/trl
+- Repositorio Unsloth: https://github.com/unslothai/unsloth

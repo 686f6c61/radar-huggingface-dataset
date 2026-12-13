@@ -2,127 +2,112 @@
 
 ## Resumen
 
-LCGA v3 0.5b es un checkpoint de investigación publicado por byjameson que implementa atención dispersa por bloques aprendible (learnable block-sparse attention) sobre un Qwen2.5-0.5B congelado. No es un modelo nuevo entrenado desde cero ni un modelo conversacional: el repositorio de Hugging Face solo contiene el router de conceptos y los pesos LoRA (19,1 MB en `v3_best.pt`); los pesos base de Qwen2.5-0.5B no se distribuyen y deben descargarse aparte. El problema que aborda es el coste cuadrático O(N²) de la atención densa, sustituyéndolo por una ruta que selecciona los bloques de clave/valor más relevantes antes de aplicar softmax exacto sobre ellos.
+LCGA v3 es un checkpoint de investigación que implementa atención block-sparse aprendible sobre el modelo base Qwen2.5-0.5B, cuyos pesos permanecen congelados. Lo desarrolla el autor independiente byjameson y no constituye un modelo de chat ni un checkpoint autónomo de transformers: contiene únicamente el router de conceptos y los pesos LoRA, por lo que requiere el paquete `lcsa` del repositorio del autor para ensamblar el modelo completo. Su relevancia es experimental, orientada a medir si una ruta de atención dispersa aprendida puede preservar la calidad del modelo denso reduciendo el coste computacional.
 
-El mecanismo se apoya en un router de grafo de conceptos latente con K=64 embeddings de concepto aprendibles, que puntúa la secuencia y agrega esas probabilidades en puntuaciones por bloque; en cada capa se retienen los `top-M` bloques, con `M = round(rho * n_blocks)` y `rho=0.25` por defecto, y el bloque es de 64 tokens. Sobre los bloques seleccionados se calcula atención softmax exacta, es decir, no hay aproximación dentro de la propia atención, solo poda del conjunto de claves. La causalidad se mantiene a nivel de slot (`kpos <= qpos`) en todas las rutas.
+El mecanismo sustituye la atención densa O(N²) por una selección de bloques guiada por un grafo latente de conceptos: un router puntúa la secuencia con 64 embeddings de concepto aprendibles, agrega las probabilidades por bloque y selecciona los top-M bloques por capa (con rho=0.25 por defecto), aplicando después softmax exacto solo sobre las K/V de los bloques elegidos. El entrenamiento se realizó sobre wikitext-2 con longitud de secuencia 1024, en una única GPU de portátil con 6 GB y batch de 1.
 
-La relevancia actual del checkpoint es doble. Por un lado, documenta con evidencia reproducible un resultado negativo interesante: en modelado de lenguaje puro el router aprendido degenera en un prior de posición y no supera a una ventana estática con el mismo presupuesto de bloques. Por otro, mide ganancias reales de velocidad en prefill y decode a partir de contextos de 4k-16k, lo que lo convierte en material útil para quien investigue atención dispersa, routing aprendido o eficiencia en GPUs de gama baja.
+Los resultados medidos son modestos y el propio autor los presenta con cautela: la perplejidad en wikitext-2 empeora de 12.46 (denso) a 16.56 (disperso) con rho=0.25, y en la prueba fuera de dominio TinyStories de 6.09 a 9.16. La ganancia está en velocidad: crossover de prefill en torno a 5k tokens y 1.25× en 16k, con paridad bit a bit en decodificación densa. Es, por tanto, una pieza de investigación sobre eficiencia de atención, no un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2.5-0.5B congelado) con ruta de atención block-sparse aprendible: router de grafo de conceptos latente + atención softmax exacta sobre bloques seleccionados |
-| Parametros totales | 0,5B en el modelo base (congelado, no incluido en el repo); el checkpoint distribuido contiene únicamente router + LoRA (19,1 MB) |
-| Parametros activos | No aplica (no es MoE); el checkpoint disperso no reduce parámetros, reduce el conjunto de K/V atendido |
-| Longitud de contexto | No disponible en la información proporcionada. El checkpoint se entrena y evalúa con T=1024; el modelo base Qwen2.5-0.5B declara una ventana nativa de 32.768 tokens según su propia model card |
-| Tipos de cuantizacion | No disponible. El entrenamiento y la evaluación se realizan en fp16; no se publican pesos cuantizados |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache-2.0 (el modelo base Qwen2.5-0.5B también es Apache-2.0) |
-| Formato de pesos | Checkpoint PyTorch `.pt` (state dict con router por capa + LoRA, 19,1 MB). Los pesos base en safetensors no están incluidos en el repositorio |
-
-Parámetros de configuración relevantes: `block=64`, `n_concepts=64`, `graph_rank=16`, `budget (rho)=0.25`, `lora r_attn=16`, `lora r_mlp=0`. Tamaño total del repositorio: 0,1 GB. Librería declarada: `lcga`.
+| Arquitectura | Transformer decoder-only (Qwen2.5-0.5B congelado) con ruta de atención block-sparse aprendible y router de grafo de conceptos |
+| Parametros totales | 0.5B en el modelo base (congelado); el checkpoint distribuido pesa 19.1 MB (router + LoRA) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Entrenado con T=1024; el modelo base Qwen2.5-0.5B soporta contextos mayores, pero la evaluación del proyecto se realizó a 1024 |
+| Tipos de cuantizacion | No disponible (checkpoint en fp16 para el base; no se documentan cuantizaciones del conjunto router+LoRA) |
+| Idiomas soportados | Inglés (según la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `v3_best.pt` (PyTorch, estado por capa de router + LoRA); no es safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-LCGA sustituye la atención densa O(N²) por una ruta dispersa aprendida en tres pasos. Primero, un router de concepto latente puntúa la secuencia usando K=64 embeddings de concepto aprendibles (`lcsa/concepts.py`). Segundo, esas probabilidades de concepto se agregan en puntuaciones por bloque y se seleccionan los `top-M` bloques por capa, con `M = round(rho * n_blocks)` y `rho=0.25` por defecto, sobre bloques de 64 tokens. Tercero, se calcula atención softmax exacta únicamente sobre las K/V de los bloques seleccionados; no hay aproximación dentro del softmax. La semántica de causalidad a nivel de slot (`kpos <= qpos`) se respeta en todas las rutas, y existe un modo denso de control para ablaciones.
+La arquitectura parte de Qwen2.5-0.5B, un transformer decoder-only estándar, y lo envuelve con un parche de atención dispersa. El router (`lcsa/concepts.py`) proyecta la secuencia sobre K=64 embeddings de concepto aprendibles, convierte esas probabilidades en puntuaciones por bloque, selecciona los top-M bloques por capa con M = round(rho · n_blocks) y rho=0.25 por defecto, y ejecuta softmax exacto únicamente sobre las claves y valores de los bloques seleccionados. La causalidad se define a nivel de slot (kpos <= qpos) en todas las rutas. Los pesos del modelo base permanecen congelados en fp16.
 
-El entrenamiento parte de Qwen2.5-0.5B congelado en fp16 y usa wikitext-2 con T=1024. La versión 1 entrenaba solo el router; las versiones 2 y 3 añaden LoRA y optimizan una combinación de pérdidas LM + KL + MSE + recall-gain. La diferencia entre v2 y v3 es únicamente la tasa de aprendizaje de LoRA (de 1e-3 a 1e-4), lo que según el autor corrigió en gran medida el olvido fuera de dominio. El stage v3 se entrenó durante 1250 pasos con `lr_lora=1e-4`, sobre una única GPU de portátil de 6 GB y batch=1. Un análisis de atribución sobre v2 estima que aproximadamente el 83 % de la mejora procede de la adaptación LoRA genérica y solo el 17 % es específica de la dispersión (ablación `dense_control`).
+El entrenamiento usa wikitext-2 con T=1024. La versión 1 entrenaba solo el router; las versiones 2 y 3 añaden LoRA y optimizan una combinación de pérdidas LM + KL + MSE + recall-gain. La diferencia entre v2 y v3 es únicamente la tasa de aprendizaje de LoRA (de 1e-3 a 1e-4), ajuste que según el autor corrigió en gran medida el olvido fuera de dominio. La etapa v3 se ejecutó durante 1250 pasos con lr_lora=1e-4. Un ablation con control denso atribuye aproximadamente el 83% de la adaptación a LoRA genérico y solo el 17% a efectos específicos de la dispersión. No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés para modelado de lenguaje puro (continuación de texto, cálculo de perplejidad).
-- Atención dispersa con presupuesto de bloques configurable (`rho`), con rutas densa y dispersa conmutables mediante `set_sparse_enabled`.
-- Selección de bloques por capa mediante router de conceptos, con `graph_rank` y `rel_bias` configurables.
-- Evaluación reproducible de perplejidad en WikiText-2 y en un probe OOD (TinyStories).
-- Soporte de decodificación con CUDA graphs de paso completo, con paridad bit a bit frente a la ruta densa.
-- No dispone de tool calling ni function calling documentado.
-- No dispone de modo agente, multi-step reasoning ni thinking mode documentado.
-- Sin capacidades de visión, audio ni multimodalidad.
-- Multilingüismo: únicamente inglés; el entrenamiento se limita a wikitext-2 (y un probe en TinyStories).
+- Modelado de lenguaje autoregresivo sobre texto en inglés, heredado del base Qwen2.5-0.5B congelado.
+- Atención block-sparse seleccionable en tiempo de inferencia mediante `set_sparse_enabled`, con presupuesto configurable (rho).
+- Router de conceptos con 64 embeddings aprendibles y ranking de bloques por capa.
+- Soporte de LoRA sobre atención (r_attn=16 por defecto) y MLP (r_mlp=0 por defecto).
+- Decodificación con paridad bit a bit respecto a la ruta densa cuando se usa grafo CUDA completo.
+- No es un modelo de instrucciones ni de chat: no hay alineación conversacional documentada.
+- No se documentan tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Investigación en atención dispersa: reproducir las ablaciones del repositorio (v1, v2, v2ctl, v3) y medir el efecto del router frente a una ventana estática con el mismo presupuesto de bloques. Es el uso principal para el que se publica el checkpoint.
-- Estudio de routing aprendido en transformers: analizar por qué el router degenera en un prior de posición (solo el 1,7 / 6,0 / 7,0 / 6,7 % de los bloques seleccionados son de contenido a 1k / 4k / 8k / 16k) y probar variantes de pérdida o inicialización.
-- Evaluación de eficiencia en prefill: medir el punto de cruce de velocidad (aproximadamente 5k tokens) y la ganancia de 1,25× frente a denso a 16k con router CUDA-graph en una GPU de 6 GB, sin necesidad de hardware de datacenter.
-- Benchmarking de recuperación en contexto largo: el autor reporta experimentos needle a 8k con presupuesto del 25 %, donde el modelo denso responde con exactitud 1.00 y cross-entropy 0,14-0,39; sirve como banco de pruebas para comparar estrategias de poda.
-- Base para fine-tuning de investigación: al mantener los pesos de Qwen congelados y entrenar solo router + LoRA, permite iterar sobre el mecanismo de atención con un coste de cómputo muy bajo (un checkpoint de 19,1 MB por ejecución).
-- Docencia y divulgación técnica: ilustra de forma tangible el compromiso entre presupuesto de sparsity y calidad (la brecha frente a denso cae del +45 % a 1k al +11 % a 16k con el mismo 25 % de bloques).
-- Prototipado de sistemas de entrenamiento con memoria limitada: combinado con el trainer en streaming del mismo autor (`stream-finetune`), sirve para validar recetas de entrenamiento en GPUs de 6 GB.
+- Investigación sobre eficiencia de atención: permite reproducir el experimento de sustituir atención densa por block-sparse aprendible y comparar perplejidad y latencia con la ruta densa sobre el mismo base congelado.
+- Estudio de routers de conceptos: los 64 embeddings de concepto y sus puntuaciones por bloque se pueden analizar para entender qué regiones de la secuencia selecciona el modelo en cada capa.
+- Benchmark de prefill a contextos largos: el crossover medido en torno a 5k tokens y la ganancia de 1.25× a 16k lo hacen útil para validar implementaciones de atención dispersa en GPUs modestas.
+- Validación de decodificación con CUDA graphs: la paridad bit a bit frente a la ruta densa permite verificar correctitud de kernels personalizados antes de integrarlos en otros proyectos.
+- Experimentos de olvido catastrófico: el par v2/v3 con distinta tasa de LoRA y la sonda TinyStories sirven como caso de estudio de cómo el learning rate de adaptadores afecta a la generalización fuera de dominio.
+- Docencia y reproducción en hardware limitado: todo el pipeline se ejecutó en una GPU de portátil de 6 GB con batch=1, lo que lo hace accesible para prácticas de ajuste eficiente.
+- Prueba de concepto de entrenamiento por streaming: el proyecto remite a `stream-finetune` para ejecutar modelos mayores en VRAM reducida, y este checkpoint sirve como evidencia del enfoque.
 
 ## Benchmarks y rendimiento
 
-Perplejidad medida por el autor (menor es mejor):
+Datos medidos por el autor en `results/results.jsonl` y `RAPOR.md`, con una GPU de portátil de 6 GB y batch=1:
 
-| Evaluación | Configuración | Denso (base) | LCGA v3 disperso | Diferencia |
-|---|---|---|---|---|
-| WikiText-2 test | T=1024, rho=0.25, 128 chunks | 12,46 | 16,56 | +33,1 % |
-| TinyStories valid (OOD) | probe único | 6,09 | 9,16 | +50,4 % |
-| WikiText-2 test, v1 | T=1024 | 14,30 | 21,84 | +52,7 % |
-| WikiText-2 test, v2 | T=1024 | 12,88 | 16,73 | +29,9 % |
-| WikiText-2 test, v2ctl | T=1024 | 12,80 | 17,26 | +34,8 % |
+| Prueba | Denso | Disperso (rho=0.25) |
+|---|---|---|
+| wikitext-2 test, T=1024, 128 chunks (PPL) | 12.46 | 16.56 |
+| TinyStories valid, fuera de dominio (PPL) | 6.09 | 9.16 |
+| v1 wikitext-2 (PPL) | 14.30 | 21.84 |
+| v2 wikitext-2 (PPL) | 12.88 | 16.73 |
+| v2ctl wikitext-2 (PPL) | 12.80 | 17.26 |
 
-Comparación del router aprendido frente a ventana estática con presupuesto idéntico (25 % de bloques), según las mediciones corregidas del 25 de octubre de 2026:
-
-| Longitud | PPL router aprendido | PPL ventana estática | Bloques de contenido seleccionados |
-|---|---|---|---|
-| 1k | 25,166 | 25,051 | 1,7 % |
-| 4k | 13,788 | 13,783 | 6,0 % |
-| 8k | 12,176 | 12,160 | 7,0 % |
-| 16k | 12,001 | 11,868 | 6,7 % |
-
-El router aprendido es entre 0,005 y 0,133 PPL peor que la ventana estática en todas las longitudes. La brecha frente a atención densa cae del +45 % a 1k al +11 % a 16k con presupuesto fijo del 25 % de bloques.
-
-Rendimiento de sistema:
-
-| Eje | Resultado |
+| Métrica de eficiencia | Resultado |
 |---|---|
-| Prefill | Punto de cruce en ~5k tokens; 1,25× más rápido que denso a 16k (router con CUDA graph) |
-| Decode (CUDA graph de paso completo) | Paridad bit a bit con denso; ruta dispersa 1,12-1,27× más rápida que densa a 4k-8k |
-| Retrieval needle @8k, 25 % | Denso: exactitud 1.00, CE 0,14-0,39. Resultado disperso: no disponible (dato truncado en la información) |
-| Atribución de mejora (v2) | ~83 % adaptación LoRA genérica, ~17 % específica de sparsity |
+| Crossover de prefill | ~5k tokens |
+| Aceleración de prefill a 16k | 1.25× (router con CUDA graph en A2) |
+| Decodificación con CUDA graph completo | Paridad bit a bit con denso; 1.12–1.27× más rápido que denso con grafo entre 4k y 8k |
+| Atribución de la adaptación (ablation v2) | ~83% LoRA genérico, ~17% específico de dispersión |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- Los pesos del modelo base en fp16 ocupan aproximadamente 1 GB; el checkpoint adicional (router + LoRA) son 19,1 MB. Con T=1024 y batch=1, el pico de VRAM estimado se sitúa en el rango de 2-4 GB, aunque la cifra exacta no se reporta en la información disponible.
-- Todo el trabajo del autor se ejecutó en una única GPU de portátil de 6 GB, batch=1, fp16. Cabe por tanto en GPUs de consumo con 6 GB o más (gama GTX 1660/RTX 3060 y superiores); no se especifica el modelo exacto de GPU utilizada.
-- Para prefill a 16k con ganancias de velocidad se requiere soporte de CUDA graphs; sin él, la ruta dispersa no aporta la mejora de 1,25×.
-- Opciones de despliegue: no compatible con vLLM, llama.cpp, Ollama ni TGI de forma nativa. Requiere el paquete `lcsa` del repositorio de GitHub, con `load_model`, `patch_model`, `apply_lora` y `set_sparse_enabled`, más la copia manual del state dict en cada capa de atención (ver `experiments/exp3_eval.py:load_ckpt()`).
-- Latencia y throughput absolutos (tokens/s): no disponible. Solo se publican ratios relativos frente a la ruta densa.
+- VRAM estimada: el modelo base de 0.5B en fp16 ocupa aproximadamente 1 GB de pesos; el checkpoint adicional (router + LoRA) pesa 19.1 MB. El proyecto se ejecutó íntegramente en una GPU de portátil con 6 GB.
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para reproducir el entorno del autor; tarjetas como RTX 3060, RTX 4060 o superiores son suficientes. Para experimentos a contextos de 16k conviene más memoria por las activaciones.
+- Cabe en GPU de consumo: sí, el propio autor documenta ejecución en una GPU de portátil de 6 GB con batch=1.
+- Opciones de despliegue: no es compatible con vLLM, TGI, llama.cpp ni Ollama de forma directa, ya que requiere el paquete `lcsa` y el helper `load_ckpt` de `experiments/exp3_eval.py`. El flujo es cargar Qwen2.5-0.5B, aplicar `patch_model` y `apply_lora`, copiar el estado del checkpoint por capa y activar la ruta dispersa con `set_sparse_enabled(True)`.
+- Latencia y throughput: el autor reporta crossover de prefill en torno a 5k tokens, 1.25× de aceleración a 16k y 1.12–1.27× en decodificación con CUDA graph entre 4k y 8k. No se publican tokens por segundo absolutos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | PPL WikiText-2 (T=1024) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LCGA v3 0.5b (este) | 0,5B base congelado + router/LoRA | T=1024 en entrenamiento; ventana nativa del base 32.768 | 16,56 (disperso, rho=0.25) | Apache-2.0 | Checkpoint de router/LoRA en HF + código en GitHub |
-| Qwen2.5-0.5B denso | 0,5B | 32.768 (según model card del base) | 12,46 | Apache-2.0 | Pesos completos en HF, ecosistema amplio |
-| LCGA con ventana estática (baseline interno) | 0,5B + ventana fija al 25 % | T=1024 | 25,051 (1k) / 11,868 (16k) | Apache-2.0 | Solo como ablación en los informes del autor |
-| LCGA v2 0.5b | 0,5B + router/LoRA | T=1024 | 16,73 (disperso) | Apache-2.0 | Checkpoint previo del mismo autor |
+| LCGA v3 (este) | 0.5B base congelado + router/LoRA | Entrenado a 1024 | Atención block-sparse aprendible | Apache-2.0 | Checkpoint de investigación, requiere código propio |
+| Qwen2.5-0.5B | 0.5B | Contexto amplio según model card del base | Transformer denso estándar | Apache-2.0 | Pesos estándar en transformers, ampliamente soportado |
+| Modelos con atención dispersa tipo Longformer/BigBird | Variable | Diseñados para secuencias largas | Patrones de atención fijos o híbridos | Según implementación | Implementaciones en transformers |
 
-No se dispone en la información proporcionada de comparaciones con otros modelos de 0,5B (por ejemplo, variantes de SmolLM, Qwen2.5-1.5B o modelos con atención dispersa de otros autores), por lo que la comparativa se limita a las rutas densa, estática y v2 del mismo trabajo.
+La comparación con alternativas de atención eficiente no está cuantificada en la información disponible; el autor solo compara su ruta dispersa contra la densa sobre el mismo base. No se dispone de datos de rendimiento frente a otros modelos de 0.5B en benchmarks de tarea.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de instrucciones ni de chat: es un checkpoint de modelado de lenguaje. No se debe esperar seguimiento de instrucciones, formato conversacional ni alineación tipo RLHF/DPO.
-- La calidad en la ruta dispersa es peor que la densa en todas las mediciones publicadas: +33 % de perplejidad en WikiText-2 y +50 % en el probe OOD de TinyStories. El autor rechaza explícitamente cualquier afirmación de "calidad densa a una fracción del coste".
-- El router aprendido no aporta nada sobre una ventana estática con el mismo presupuesto en modelado de lenguaje; se comporta como un prior de posición. Solo entre el 1,7 % y el 7,0 % de los bloques seleccionados son de contenido.
-- El entrenamiento se limita a wikitext-2 en inglés, con T=1024 y 1250 pasos. La generalización fuera de ese dominio está respaldada por un único probe (TinyStories), insuficiente para afirmar que el modelo "no olvida".
-- El checkpoint depende de código personalizado (`lcsa`) no publicado en PyPI ni integrado en frameworks estándar; sin ese paquete el modelo no es utilizable.
-- Los pesos base no están incluidos: hay que descargar Qwen2.5-0.5B por separado y aceptar sus términos.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un LM base de 0,5B entrenado sobre un corpus enciclopédico pequeño, la generación libre tenderá a divagar y a reproducir patrones de WikiText.
-- Sin soporte multilingüe más allá del inglés; el castellano no está contemplado en el entrenamiento.
-- Licencia Apache-2.0 permite uso comercial, pero el estado de investigación, la falta de benchmarks de tareas y el gap de calidad frente a denso desaconsejan cualquier despliegue en producción.
-- Las cifras de la sección de hallazgos del 25 de octubre de 2026 corrigen una nota anterior que reportaba selección del 0,0 % de bloques de contenido; esa medición previa era errónea por evaluar un router sin inicializar.
+- No es un modelo de instrucciones ni de chat; la model card lo describe explícitamente como checkpoint de modelado de lenguaje.
+- No es un checkpoint autónomo de transformers: un cargador genérico de Hugging Face no ensamblará base congelado + router + LoRA.
+- La calidad medida es inferior a la ruta densa: 16.56 frente a 12.46 de perplejidad en wikitext-2 y 9.16 frente a 6.09 en TinyStories. El autor no reclama calidad densa a menor coste.
+- Escala muy limitada: 0.5B, batch=1 y una sola GPU de 6 GB; los resultados no se pueden extrapolar a modelos mayores.
+- La evaluación fuera de dominio se reduce a una única sonda con TinyStories; no se sostiene la afirmación de que el modelo "nunca olvida".
+- Solo se documenta inglés como idioma soportado.
+- Riesgo de alucinación y sesgos: no se documentan evaluaciones específicas, pero al ser un modelo de 0.5B sin alineación conversacional, la generación libre puede producir texto incoherente o factualmente incorrecto.
+- Licencia Apache-2.0 en el derivado y en el base, lo que permite uso comercial del código y pesos, pero el estado distribuido carece de sentido sin el paquete `lcsa` del repositorio.
+- La model card incluye direcciones de donación en criptomonedas; no implican soporte comercial ni garantías.
+- El checkpoint fue creado y actualizado en fechas de 2026 según los metadatos, sin descargas ni likes registrados en el momento de la consulta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/byjameson/lcga-v3-0.5b
-- Código, informes y evidencia cruda (`results/results.jsonl`): https://github.com/byjameson/lcga-local
-- Informe principal en turco (`RAPOR.md`): https://github.com/byjameson/lcga-local/blob/main/RAPOR.md
-- Trainer en streaming (32B en 6 GB) y guía: https://github.com/byjameson/stream-finetune
-- Artículo de lanzamiento en dev.to: https://dev.to/mycute_97b39c4e34027570f9/running-a-4b-model-in-6-gb-and-training-3b-parameters-on-a-laptop-4al
-- Blog hub de Pro Signal Studio: https://prosignalstudio.blogspot.com/2026/10/meet-pro-signal-studio-12-android-apps.html
+- Código de investigación, informes y evidencia cruda: https://github.com/byjameson/lcga-local
+- Entrenador por streaming (32B en 6 GB): https://github.com/byjameson/stream-finetune
+- Calculadora de ajuste en el navegador: https://huggingface.co/spaces/byjameson/will-it-fit
+- Paquete del entrenador en PyPI (0.6.3): https://pypi.org/project/streamft/0.6.3/
+- Informe principal en turco: https://github.com/byjameson/lcga-local/blob/main/RAPOR.md
+- Artículo de lanzamiento: https://dev.to/mycute_97b39c4e34027570f9/running-a-4b-model-in-6-gb-and-
+- Demo 130 KB AI: https://huggingface.co/spaces/byjameson/mini-ai
+- Demo 1.7 MB accuracy mode: https://byjameson-mini-ai.static.hf.space/max-ai.html
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B

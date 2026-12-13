@@ -2,110 +2,113 @@
 
 ## Resumen
 
-Tamarillo/phishing-guard-tiny-en es un clasificador binario de texto en ingles disenado para detectar phishing, URL maliciosas y un vector de ataque que el autor denomina AgentPhishing (manipulacion de agentes LLM mediante contenido inyectado en correos, URLs o salidas de herramientas). Lo desarrolla Tamarillo y se construye sobre el encoder jhu-clsp/ettin-encoder-32m, de arquitectura ModernBERT, con 32.031.746 parametros totales y un contexto nativo de 8.192 tokens mediante RoPE. Su proposito es actuar como guardrail ligero en pipelines de seguridad de correo, navegacion y agentes, con etiquetas binarias exactas (0 = benign, 1 = phishing).
+Tamarillo/phishing-guard-tiny-en es un clasificador de texto en ingles disenado especificamente para la deteccion de phishing, URL maliciosas y una categoria emergente que su autor denomina AgentPhishing (contenido malicioso inyectado en las salidas de herramientas que consumen agentes LLM). Lo desarrolla Tamarillo, un proyecto que publica una suite de guardrails de ciberseguridad, y se construye como un fine-tuning destilado a partir del encoder jhu-clsp/ettin-encoder-32m (arquitectura ModernBERT de 32 millones de parametros).
 
-La relevancia del modelo esta en su relacion tamano/latencia: con solo 32 millones de parametros y una exportacion ONNX FP32 de 128,38 MB, alcanza 9,62 ms por inferencia a 64 tokens y 30,86 ms a 256 tokens en una CPU Intel Xeon de 4 hilos. Esto lo situa en el rango de filtros ejecutables en el borde (navegador, pasarela de correo, contenedor sidecar) sin GPU, algo poco habitual en clasificadores de seguridad con ventanas de contexto largas.
+Su relevancia actual radica en el binomio tamano/latencia: con solo 32,0 M de parametros y un contexto nativo de 8.192 tokens, ofrece inferencia en CPU en torno a 9,6 ms para URLs y 30,9 ms para correos de 256 tokens (ONNX FP32, 4 hilos), lo que lo hace viable para filtrado en el navegador, en el edge o como guardrail previo a un agente. La salida es binaria (benign/phishing) y el modelo se distribuye con exportacion ONNX de paridad exacta respecto a los pesos safetensors.
 
-El modelo se distribuye con licencia Apache-2.0, soporta unicamente ingles y se entrena por destilacion desde un profesor interno mmBERT-base, combinando destilacion de caracteristicas en la penultima capa (768 dimensiones) y destilacion de logits. Incluye calibracion por modalidad en calibration.json y una exportacion ONNX con paridad total respecto a FP32 verificada a 512 y 2.048 tokens.
+La ficha se basa exclusivamente en la model card y en los metadatos de Hugging Face; los resultados de benchmarks son los declarados por el autor y no estan verificados de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder ModernBERT (base jhu-clsp/ettin-encoder-32m) |
+| Arquitectura | ModernBERT (encoder transformer), base jhu-clsp/ettin-encoder-32m |
 | Parametros totales | 32.031.746 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 8.192 tokens nativos (RoPE) |
-| Tipos de cuantizacion | FP32 (ONNX exportado); no se documentan otras precisiones en la informacion disponible |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors y ONNX (onnx/model.onnx, 128,38 MB) |
+| Tipos de cuantizacion | no disponible de forma explicita; se distribuye FP32 y ONNX FP32 (128,38 MB) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, ONNX (onnx/model.onnx) |
+| Tarea | text-classification (binaria: 0 = benign, 1 = phishing) |
+| Tamano del repo | 0,3 GB |
+| Destilacion | Feature-KD (768-d penultima capa) + Logit-KD desde un teacher interno mmBERT-base |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT de 32 millones de parametros derivado de jhu-clsp/ettin-encoder-32m, con atencion por RoPE que le permite sostener 8.192 tokens de contexto sin truncamiento en la mayoria de correos corporativos. La cabeza de clasificacion es binaria con mapeo fijo id2label = {0: "benign", 1: "phishing"}, lo que facilita el reemplazo directo en pipelines existentes sin reentrenar la capa de salida.
+El modelo es un encoder ModernBERT de 32 M de parametros, inicializado desde jhu-clsp/ettin-encoder-32m y afinado para clasificacion binaria de phishing. Emplea RoPE con una ventana nativa de 8.192 tokens, lo que le permite procesar hilos de correo largos sin truncar el payload malicioso (la model card destaca que las lineas base de 512 tokens truncan estructuralmente estos casos). La cabeza de clasificacion produce logits crudos con etiquetas exactas id2label = {0: "benign", 1: "phishing"}, y se incluye un fichero calibration.json con escalado de temperatura por modalidad.
 
-El entrenamiento combina destilacion de conocimiento desde un profesor interno mmBERT-base: destilacion de caracteristicas en la penultima capa (768 dimensiones) mas destilacion de logits. Los datos provienen de cuatro corpus publicos (Tamarillo/agent-phishing-scam-2026, flwrlabs/fed-phishing-urls, pirocheto/phishing-url y kudzaiprichard/aura-phishing-email-corpus) y se aplico descontaminacion por SHA-256 sobre texto normalizado para eliminar duplicados exactos entre splits de entrenamiento y evaluacion. El autor advierte que el hashing exacto no garantiza la ausencia de plantillas casi duplicadas en corpus publicos de correo y URL. Se incluye calibracion por modalidad (calibration.json) con escalado de temperatura, aunque las metricas F1@0.50 y FPR@0.50 publicadas se calculan sobre probabilidades softmax sin calibrar.
+El entrenamiento combina cuatro corpus publicos: Tamarillo/agent-phishing-scam-2026, flwrlabs/fed-phishing-urls, pirocheto/phishing-url y kudzaiprichard/aura-phishing-email-corpus. Se aplico descontaminacion por SHA-256 de texto normalizado para eliminar duplicados exactos entre splits de entrenamiento y evaluacion (el autor advierte que el hashing exacto no garantiza la ausencia de plantillas casi duplicadas). La destilacion se realizo mediante Feature-KD sobre la penultima capa (768 dimensiones) y Logit-KD desde un teacher interno mmBERT-base. No se menciona RLHF ni DPO, lo cual es coherente con una tarea de clasificacion supervisada.
 
 ## Capacidades
 
-- Clasificacion binaria de phishing en correos electronicos, con soporte de contexto largo (hasta 8.192 tokens) para hilos corporativos completos.
-- Deteccion de URL maliciosas y de dominios de suplantacion.
-- Deteccion de AgentPhishing: contenido hostil incrustado en salidas de herramientas o en texto que consume un agente LLM.
-- Etiquetas binarias exactas (benign/phishing) que permiten su uso como drop-in en sistemas existentes.
-- Exportacion ONNX con paridad numerica total respecto a FP32 (max |delta p| = 0,00000 a 512 y 2.048 tokens).
-- Calibracion por modalidad incluida para ajustar umbrales en produccion.
-- No soporta tool calling, function calling, generacion de texto ni capacidades multimodales: es exclusivamente un clasificador.
+- Clasificacion binaria de correos de phishing frente a benignos, con soporte de contexto largo (hasta 8.192 tokens).
+- Deteccion de URL maliciosas.
+- Deteccion de AgentPhishing: contenido malicioso embebido en salidas de herramientas consumidas por agentes LLM.
+- Calibracion por modalidad mediante calibration.json (escalado de temperatura).
+- Exportacion ONNX con paridad FP32 verificada (max |Δp| = 0,00000 a 512 y 2.048 tokens).
+- Compatibilidad con Transformers.js y con text-embeddings-inference segun los tags del repositorio.
+- No soporta tool calling, generacion de texto ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
+- Capacidad multilingue: no disponible (solo ingles).
 
 ## Casos de uso
 
-- Filtrado de correo entrante en pasarelas SMTP: el modelo clasifica el cuerpo completo del mensaje con contexto de hasta 8.192 tokens, lo que permite evaluar hilos con historial citado sin truncar, y su latencia de 30,86 ms a 256 tokens en CPU de 4 hilos lo hace viable por mensaje en un servidor sin GPU.
-- Guardrail de navegacion en el borde: integrado en una extension de navegador o proxy, clasifica URLs y fragmentos de pagina en 9,62 ms a 64 tokens, con un modelo ONNX de 128,38 MB que cabe en memoria de un portatil.
-- Proteccion de agentes LLM frente a inyeccion de contenido: antes de que un agente ejecute una accion basada en la salida de una herramienta o en un correo leido, el clasificador etiqueta el texto como phishing o benigno y bloquea la cadena si supera el umbral calibrado.
-- Moderacion de correo transaccional: el modelo se evaluo especificamente contra falsos positivos en correos transaccionales benignos (facturas, confirmaciones), un punto critico para no romper flujos de negocio; en la muestra sintetica en ingles alcanza un FPR del 7,1% (1 de 14), muy por debajo del 71,4% (10 de 14) de cybersectony.
-- Deteccion de phishing en hilos largos: en la suite long_tail (carga maliciosa colocada mas alla de 512 tokens, p50 = 4.730 caracteres) obtiene AUC 1,0000 en la muestra en ingles, lo que lo hace adecuado para correos corporativos con mucho texto citado donde los clasificadores de 512 tokens truncan la evidencia.
-- Enriquecimiento de alertas SOC: como clasificador previo de bajo coste, filtra y prioriza correos y URLs antes de enviarlos a analisis mas caros (sandbox, analisis de adjuntos), reduciendo el volumen que llega a las herramientas pesadas.
-- Clasificacion en entornos air-gapped o con requisitos de privacidad: al ser Apache-2.0 y ejecutable en CPU, puede desplegarse on-premise sin dependencias de API externas.
+- Filtrado de correo entrante en pasarelas SMTP: el modelo clasifica el cuerpo completo del mensaje (hasta 8.192 tokens) y permite detectar payloads situados mas alla de los 512 tokens que truncarian clasificadores convencionales; su latencia de 30,9 ms en CPU lo hace apto para filtrado en linea.
+- Proteccion de navegador o extension: con 128,38 MB en ONNX y 9,6 ms por URL en CPU de 4 hilos, puede ejecutarse del lado del cliente para advertir antes de la navegacion.
+- Guardrail de agentes LLM: inspecciona las salidas de herramientas (resultados de busqueda, respuestas de API) antes de que el agente las consuma, mitigando el AgentPhishing descrito por el autor.
+- Moderacion de formularios y contenido generado por usuarios: clasificacion rapida de textos sospechosos en pipelines de ingestion.
+- Enrutado y triaje en SOC: preclasificacion de correos reportados por usuarios para priorizar el analisis humano.
+- Despliegue en edge o dispositivos con recursos limitados: al caber en CPU y no requerir GPU, permite integrarse en entornos sin acelerador.
+- Evaluacion comparativa interna: servir como linea base ligera frente a clasificadores mas grandes (por ejemplo, cybersectony 67M) en pruebas de regresion.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) sobre el 4-Suite Strict Zero-Touch OOD Phishing Benchmark, media macro no ponderada, n = 3.931:
+Resultados declarados por el autor (no verificados de forma independiente) sobre el 4-Suite Strict Zero-Touch OOD Phishing Benchmark, media macro no ponderada, n = 3.931:
 
 | Metrica | Valor |
 |---|---|
-| 4-Suite Zero-Touch OOD ROC-AUC | 0,91085 |
-| 4-Suite Zero-Touch OOD F1 (@0,50, logits crudos) | 0,75656 |
-| 4-Suite Zero-Touch OOD Oracle F1* (umbral optimo por suite en [0,02, 0,98]) | 0,84478 |
+| ROC-AUC (4-Suite Zero-Touch OOD) | 0,91085 |
+| F1 @0,50 (logits crudos) | 0,75656 |
+| Oracle F1* | 0,84478 |
 
-Resultados por subconjunto citados en la model card:
+Resultados adicionales citados en la model card (rebanadas especificas):
 
-| Subconjunto | Metrica | Valor |
+| Escenario | Metrica | Valor |
 |---|---|---|
-| ood_phi4_multilingual_2026, rebanada sintetica en ingles (n = 82) | ROC-AUC | 0,9958 |
-| ood_phi4_multilingual_2026, rebanada sintetica en ingles (n = 82) | F1@0,50 | 0,9610 |
-| ood_phi4_multilingual_2026, benign_transactional en ingles (n = 14) | FPR@0,50 | 7,1% (1/14) |
-| ood_long_context_tail, cola en ingles (n = 43) | ROC-AUC | 1,0000 |
+| Slice ingles sintetico de ood_phi4_multilingual_2026 (n = 82) | ROC-AUC | 0,9958 |
+| Slice ingles sintetico de ood_phi4_multilingual_2026 (n = 82) | F1 @0,50 | 0,9610 |
+| FPR en benignos transaccionales en ingles (n = 14) | FPR | 7,1 % (1/14) |
+| Cola de phishing de contexto largo en ingles (n = 43) | ROC-AUC | 1,0000 |
+| Latencia URL (CPU 4 hilos, ONNX FP32) | ms | 9,62 |
+| Latencia correo 256 tokens (CPU 4 hilos, ONNX FP32) | ms | 30,86 |
 
-Comparativa de latencia declarada (Intel Xeon, 4 hilos, ONNX FP32): 9,62 ms a 64 tokens y 30,86 ms a 256 tokens, aproximadamente 2,0 veces mas rapido que cybersectony 67M. No se han publicado resultados de MMLU, HumanEval ni GSM8K, ya que el modelo no es generativo.
+Comparacion de FPR transaccional citada por el autor: 7,1 % (1/14) frente a 71,4 % (10/14) de cybersectony en la misma rebanada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el modelo FP32 ocupa 128,38 MB en ONNX y el repositorio completo pesa 0,3 GB.
-- GPU recomendadas: cualquiera con al menos 1 GB de VRAM si se desea acelerar (RTX 3060 en adelante, A100, H100), aunque el caso de uso principal es CPU.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos de borde y navegadores mediante ONNX Runtime.
-- Opciones de despliegue: transformers (>= 4.48.0) con pipeline de text-classification, ONNX Runtime, Text Embeddings Inference (tag text-embeddings-inference), endpoints compatibles. No se documenta soporte de llama.cpp, Ollama ni vLLM, que estan orientados a modelos generativos.
-- Latencia declarada en CPU: 9,62 ms a 64 tokens y 30,86 ms a 256 tokens en Intel Xeon de 4 hilos con FP32 ONNX. No se publica throughput agregado ni latencia en GPU.
+- VRAM estimada: no aplica en CPU; en GPU el modelo FP32 ocupa aproximadamente 0,13 GB de pesos, por lo que cabe en cualquier GPU consumer.
+- GPU recomendadas: no es necesario acelerador; cualquier GPU con al menos 1 GB libre (RTX 3050, RTX 4090, A100, H100) puede ejecutarlo con holgura.
+- Cabe en GPU consumer: si, en todas las gamas actuales.
+- Opciones de despliegue: transformers (>=4.48.0), ONNX Runtime, Transformers.js, text-embeddings-inference; el SDK tamarillo-guardrails ofrece integraciones con NeMo y MCP.
+- Latencia: 9,62 ms por URL y 30,86 ms por correo de 256 tokens en CPU Intel Xeon de 4 hilos con ONNX FP32; el autor indica una latencia 2,0x menor que cybersectony 67M.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | 4-OOD AUC | FPR transaccional en ingles | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| Tamarillo/phishing-guard-tiny-en | 32,0 M | 8.192 | 0,91085 | 7,1% (1/14) | Apache-2.0 | Solo ingles, ONNX FP32, 9,6 ms a 64 tok |
-| Tamarillo/phishing-guard-small | no disponible | no disponible | no disponible | 0,7% (1/140) en 10 idiomas | no disponible | Multilingue, recomendado para trafico no ingles |
-| cybersectony (clasificador de phishing) | 67 M | no disponible | no disponible | 71,4% (10/14) | no disponible | Aproximadamente 2 veces mas lento en CPU que tiny-en |
-| Horizon-Labs (cabeza de 3 clases) | no disponible | no disponible | no disponible | no disponible | no disponible | Clases legitimate/spam/fraud; penalizado a umbral fijo 0,50 por no ser binario |
-
-Los datos de comparacion proceden de la propia model card del autor; no se dispone de evaluaciones independientes.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Tamarillo/phishing-guard-tiny-en | 32,0 M | 8.192 | apache-2.0 | Solo ingles; FPR transaccional 7,1 % (1/14); 9,6 ms URL en CPU |
+| Tamarillo/phishing-guard-small | no disponible | no disponible | no disponible | Multilingue (10 idiomas); FPR transaccional 0,7 % (1/140) segun el autor |
+| cybersectony (clasificador de phishing) | 67 M | no disponible | no disponible | FPR transaccional 71,4 % (10/14); latencia 2,0x mayor que tiny-en segun el autor |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles: en la suite de 10 idiomas (90% no ingles), su FPR en correos transaccionales benignos sube al 38,6% (54/140), frente al 0,7% de la variante small. No es adecuado para trafico multilingue.
-- Riesgo de falsos positivos en correos transaccionales benignos incluso en ingles (7,1% en la muestra sintetica de 14 ejemplos, tamano muy reducido); conviene calibrar el umbral con datos propios antes de produccion.
-- Las metricas publicadas son declaradas por el autor y no verificadas (verified: false en el model-index).
-- La descontaminacion por SHA-256 exacto no descarta plantillas casi duplicadas entre corpus publicos, lo que puede inflar ligeramente las metricas de generalizacion.
-- La media macro de 4 suites otorga un 50% de peso a dos suites sinteticas pequenas generadas por Phi-4-mini (31,5% de las filas), lo que puede distorsionar la comparacion con modelos evaluados en otras distribuciones.
-- Las cifras F1@0,50 y FPR@0,50 usan probabilidades sin calibrar; para produccion debe aplicarse calibration.json y elegir umbral segun el coste relativo de falsos positivos y falsos negativos.
-- Es un clasificador, no un generador: no razona, no sigue instrucciones ni ejecuta herramientas; su valor esta exclusivamente en la etiqueta binaria.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en dominios distintos de los evaluados.
+- Solo admite ingles; el propio autor recomienda phishing-guard-small para trafico multilingue, donde tiny-en registra un FPR transaccional del 38,6 % (54/140) frente al 0,7 % del modelo small.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente (verified: false en el model-index).
+- La descontaminacion por SHA-256 solo elimina duplicados exactos; pueden persistir plantillas casi duplicadas entre corpus publicos, lo que podria inflar ligeramente las metricas.
+- El F1 @0,50 en el conjunto OOD completo es moderado (0,75656), lo que indica margen de mejora en umbrales fijos; se recomienda usar la calibracion incluida.
+- Riesgo de alucinacion: no aplica como modelo generativo, pero si puede producir falsos positivos o negativos en textos ambiguos o de dominio no cubierto.
+- Sesgos conocidos: no disponible; al entrenarse con corpus publicos de correo y URL, puede heredar sesgos de esos datasets.
+- Licencia apache-2.0: permite uso comercial, pero conviene revisar las licencias de los datasets de entrenamiento (CC-BY-4.0 en pirocheto/phishing-url) por si imponen atribucion.
+- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento; su unico uso es la clasificacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Tamarillo/phishing-guard-tiny-en
+- Modelo en Hugging Face: https://huggingface.co/Tamarillo/phishing-guard-tiny-en
+- Demo en navegador: https://huggingface.co/spaces/Tamarillo/phishing-guard-demo
+- Suite de guardrails (10 modelos): https://huggingface.co/spaces/Tamarillo/agent-guardrails-suite
+- SDK Python ONNX e integraciones NeMo/MCP: https://github.com/duoi-bt/tamarillo-guardrails
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-32m
-- Dataset Tamarillo/agent-phishing-scam-2026: https://huggingface.co/datasets/Tamarillo/agent-phishing-scam-2026
-- Dataset flwrlabs/fed-phishing-urls: https://huggingface.co/datasets/flwrlabs/fed-phishing-urls
-- Dataset pirocheto/phishing-url: https://huggingface.co/datasets/pirocheto/phishing-url
-- Dataset kudzaiprichard/aura-phishing-email-corpus: https://huggingface.co/datasets/kudzaiprichard/aura-phishing-email-corpus
-- Dataset Dizzzy0x00/LLMGen-Phishing-Email-Dataset: https://huggingface.co/datasets/Dizzzy0x00/LLMGen-Phishing-Email-Dataset
+- Dataset LLMGen-Phishing-Email-Dataset: https://huggingface.co/datasets/Dizzzy0x00/LLMGen-Phishing-Email-Dataset
 - Dataset zefang-liu/phishing-email-dataset: https://huggingface.co/datasets/zefang-liu/phishing-email-dataset
-- Variante multilingue: https://huggingface.co/Tamarillo/phishing-guard-small
+- Dataset pirocheto/phishing-url: https://huggingface.co/datasets/pirocheto/phishing-url

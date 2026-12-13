@@ -2,84 +2,88 @@
 
 ## Resumen
 
-TameForCasualLM es un modelo de lenguaje experimental de aproximadamente 1B de parametros publicado por el usuario reaperdoesntknow bajo el paraguas de Convergent Intelligence LLC. Se presenta como una evolucion del modelo base TAMELM-AFMoER de 421M, al que anade un mecanismo denominado Blackhole Rope (BHR): un sistema de enrutamiento basado en campos dinamicos que pretende estabilizar y concentrar el flujo de informacion a traves de multiples escalas temporales. La arquitectura combina un esquema de mezcla de expertos disperso (16 expertos, 4 activos por paso) con osciladores multifase que simulan distintas "velocidades de pensamiento".
+TameForCasualLM es un modelo de lenguaje experimental de aproximadamente 1B de parámetros desarrollado por el usuario independiente reaperdoesntknow bajo el paraguas de Convergent Intelligence LLC. Se trata de una variante del marco TAMELM (Time Aware Model of Emergence) con enrutamiento AFMoER (Adaptive Fuzzy Model of Expert Routers) y un mecanismo denominado Blackhole Rope, que actúa como atractor gravitacional sobre las decisiones de enrutamiento entre expertos para estabilizar la dinámica multiescala. El modelo se presenta como una exploración de investigación sobre eficiencia en el entrenamiento más que como un modelo listo para producción.
 
-El modelo esta orientado a generacion de texto conversacional con enfasis declarado en razonamiento, matematicas y fisica, y se distribuye con licencia Apache 2.0. Su interes practico es limitado: se trata de un artefacto de investigacion en fase de preentrenamiento (loss de 3,8), entrenado con aproximadamente 1M de tokens, una cifra tres ordenes de magnitud inferior a la habitual en modelos de su tamano. Resulta relevante como ejemplo de exploracion de arquitecturas alternativas de enrutamiento y de entrenamiento en CPU, no como modelo listo para produccion.
+La arquitectura combina 26 capas con dimensión de embedding 512, 16 expertos con enrutamiento disperso (4 activos por paso) y tres escalas temporales (rápida, media y lenta) que simulan distintos ritmos de procesamiento. El entrenamiento se realizó exclusivamente en CPU en FP32 sobre aproximadamente 1M de tokens procedentes de los datasets OpenO1-SFT e Intelligent-Content-Understanding, una cifra muy reducida para un modelo de este tamaño.
 
-La model card esta redactada en un registro marcadamente metaforico (atraccion gravitatoria, cuerdas mielinizadas, vortices simplecticos) que dificulta la verificacion de las afirmaciones tecnicas. No se han publicado resultados de benchmarks.
+Su relevancia es fundamentalmente investigadora: propone un régimen de entrenamiento de bajo coste y explora si mecanismos de estabilización tipo atractor pueden compensar la escasez de datos. No obstante, la pérdida reportada de 3.8 indica que el modelo sigue en fase de preentrenamiento y no ha completado una alineación conversacional, por lo que sus capacidades prácticas son muy limitadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TAMELM con Adaptive Vortex + Blackhole Rope (AFMoER-BHR), mezcla de expertos dispersa |
-| Parametros totales | ~1B (escalado 2,5x sobre el base de 421M) |
-| Parametros activos | 4 expertos de 16 por paso (dim de experto 128); total activo no disponible |
-| Longitud de contexto | no disponible (entrenado con secuencias de 512 y 1024) |
-| Tipos de cuantizacion | no disponible (entrenamiento y pesos en FP32) |
+| Arquitectura | TAMELM con Adaptive Vortex + Blackhole Rope (AFMoER-BHR), transformer con enrutamiento disperso multiescala |
+| Parametros totales | ~1B (2,5x respecto a la base de 421M) |
+| Parametros activos | 4 expertos de 16 por paso (dimension de experto 128) |
+| Longitud de contexto | 1024 tokens (longitud de secuencia usada en entrenamiento) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (libreria transformers, repo de 4,3 GB) |
-
-Otros parametros declarados: 26 capas, dimension de embedding 512, dimension de fase 64, 16 expertos con dimension 128, 3 escalas temporales (dt = 0,1 / 0,02 / 0,0005), amplificacion de energia 1e4, regularizacion de entropia de enrutamiento lambda = 0,01, terminos de discrepancia lambda_discrepancy = 0,3 y lambda_quantum = 0,001.
+| Formato de pesos | no disponible (repo de 4,3 GB en transformers/pytorch) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura TAMELM (Time Aware Model of Emergence) se aparta del transformer convencional: combina un enrutador de mezcla de expertos con osciladores multifase que operan a tres escalas temporales (rapida, media y lenta) y un mecanismo de "cuerda" que actua como atractor estabilizador entre ellas. El objetivo declarado es amplificar gradientes de discrepancia debiles sin que el sistema diverja, manteniendo las dinamicas acotadas. El enrutamiento es disperso: de los 16 expertos, un paso forward tipico activa 4, con un patron de especializacion por fases en el que los primeros 5-8 expertos aprenden antes y el resto se activa al saturarse el modelo.
+El modelo se basa en TAMELM, una arquitectura que combina osciladores multifase (rápido, medio y lento, con dt de 0,1 / 0,02 / 0,0005) para simular distintos ritmos de razonamiento, sobre los que se aplica un enrutamiento disperso entre 16 expertos. La innovación principal, el Blackhole Rope, introduce atractores tipo gravitacional que anclan las decisiones de enrutamiento, estabilizan las escalas temporales y amplifican gradientes de discrepancia con amplificación energética de 1e4, manteniendo la dinámica acotada mediante parámetros θ, α y β. La regularización de entropía de enrutamiento usa λ = 0,01, con términos de discrepancia (λ = 0,3) y cuánticos (λ = 0,001).
 
-El entrenamiento se realizo exclusivamente en CPU en FP32, con el optimizador AdamW (lr = 5e-4), tamanos de batch de 8, 16 y 32 y longitudes de secuencia de 512 y 1024. Los datos provienen de dos conjuntos: O1-OPEN/OpenO1-SFT y WeMake/Intelligent-Content-Understanding, con aproximadamente 500k tokens cada uno, sumando en torno a 1M de tokens totales. El autor reporta tiempos de 3-7 segundos por paso a longitud 1024 y batch 16, y una loss actual de 3,8, lo que situa el modelo explicitamente en fase de preentrenamiento. No se menciona RLHF, DPO ni ninguna fase de alineamiento.
+El entrenamiento se realizó en CPU exclusivamente en FP32, con AdamW (lr = 5e-4), tamaños de lote de 8, 16 y 32, y longitudes de secuencia de 512 y 1024. Los datos provienen de O1-OPEN/OpenO1-SFT y WeMake/Intelligent-Content-Understanding, con aproximadamente 500k tokens cada uno, sumando en torno a 1M de tokens totales. El autor reporta tiempos de 3-7 segundos por paso a longitud 1024 y lote 16, más rápidos que la base de 421M, y una pérdida actual de 3,8, lo que confirma que el modelo permanece en preentrenamiento sin fase de alineación (RLHF/DPO) documentada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con etiquetas think para razonamiento encadenado segun la model card.
-- Razonamiento matematico y de fisica como areas declaradas de enfoque.
-- Enrutamiento disperso por expertos con especializacion progresiva.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado; el modelo se describe como en fase de preentrenamiento.
-- Capacidades multilingues: limitadas al ingles.
-- Capacidades especiales: dinamica de vortice adaptativo y amplificacion de energia controlada como mecanismos internos de investigacion.
+- Generación de texto en inglés, aunque limitada por el estado temprano de preentrenamiento (pérdida 3,8).
+- Razonamiento matemático y de física como áreas declaradas en las etiquetas del modelo (math, physics), sin evidencia cuantitativa publicada.
+- Enrutamiento adaptativo entre expertos con especialización por fases (los primeros 5-8 expertos se especializan antes).
+- Soporte de conversación declarado en las etiquetas (Conversational, Conversation AI), no verificado.
+- Etiquetas think asociadas a razonamiento tipo cadena de pensamiento (Cot) según los tags de la model card.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni multimodalidad.
 
 ## Casos de uso
 
-- Investigacion sobre enrutamiento disperso: util como banco de pruebas para estudiar como evoluciona la especializacion de expertos bajo regularizacion de entropia y atractores estabilizadores, comparando con el base de 421M.
-- Experimentacion con arquitecturas no transformer: sirve para reproducir y auditar el mecanismo Blackhole Rope en entornos academicos con hardware modesto, ya que el entrenamiento se realizo en CPU.
-- Estudio de eficiencia de muestras: el autor afirma una reduccion de ~1000x en tokens necesarios para la emergencia de razonamiento; el modelo permite intentar replicar o refutar esa afirmacion con ~1M de tokens.
-- Docencia y divulgacion: ejemplo didactico de mezcla de expertos con multiples escalas temporales y de los riesgos de interpretar metaforas fisicas como especificaciones tecnicas.
-- Prototipado de juguete en conversacion en ingles: para demos internas donde la calidad no sea critica y se acepte un modelo sin alineamiento.
-- Base para fine-tuning exploratorio: al estar en Apache 2.0 y en formato transformers, puede servir como punto de partida para experimentos de ajuste supervisado con datos propios.
-- Investigacion sobre entrenamiento en CPU: referencia para medir tiempos por paso y consumo energetico en configuraciones sin GPU.
+- Investigación sobre enrutamiento disperso: el modelo sirve como banco de pruebas para estudiar cómo el Blackhole Rope afecta la especialización de expertos y la estabilidad del entrenamiento en regímenes de pocos datos.
+- Experimentos de eficiencia en CPU: permite a investigadores sin acceso a GPU reproducir y extender el régimen de entrenamiento de bajo coste propuesto por el autor.
+- Estudio de dinámicas multiescala: las tres escalas temporales permiten analizar cómo distintos ritmos de procesamiento afectan la coherencia de las representaciones internas.
+- Base para ajuste fino supervisado: al estar en fase de preentrenamiento, podría emplearse como punto de partida para SFT en dominios concretos, aunque su escala de datos de origen es muy reducida.
+- Análisis de marcos teóricos: útil para validar o refutar las hipótesis del marco Discrepancy Calculus (DISC) en tareas controladas de laboratorio.
+- Docencia y divulgación: ilustra conceptos de MoE disperso, enrutamiento y estabilización de dinámicas en un modelo de tamaño manejable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la loss de entrenamiento (3,8) y los tiempos por paso (3-7 s a secuencia 1024 y batch 16 en FP32 sobre CPU).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una pérdida de entrenamiento de 3,8 y métricas de eficiencia (3-7 segundos por paso en CPU a longitud 1024 y lote 16), sin evaluaciones en MMLU, HumanEval, GSM8K ni tareas comparables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: en torno a 4 GB para ~1B de parametros, mas overhead de activaciones y del enrutador.
-- Al estar entrenado en CPU, la inferencia en CPU es viable, aunque lenta para uso interactivo.
-- GPU recomendadas: no disponible; cualquier GPU consumer con 8 GB o mas (RTX 3060, RTX 4060, RTX 4090) deberia poder cargar los pesos en FP32 o FP16, si bien no hay datos de throughput.
-- Cabe en GPU consumer: probablemente si, dado el tamano del repo (4,3 GB) y el numero de parametros, aunque no esta verificado por el autor.
-- Opciones de despliegue: transformers (libreria declarada), con compatibilidad de endpoints indicada en los tags. Soporte de vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16: en torno a 2 GB para 1B de parámetros; en FP32, aproximadamente 4 GB.
+- Al no publicarse cuantizaciones (GGUF, AWQ, GPTQ), no se dispone de estimaciones para 4 bits ni 8 bits.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o más (RTX 3060, RTX 4060, RTX 4090) es suficiente para FP16; el modelo se entrenó en CPU, por lo que la inferencia en CPU también es viable.
+- Cabe en GPU consumer sin problemas por tamaño, aunque la calidad de salida está limitada por el estado de preentrenamiento.
+- Opciones de despliegue: transformers (librería declarada); no se documenta compatibilidad verificada con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles para inferencia; solo se reportan tiempos de entrenamiento (3-7 s/paso en CPU).
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (mezcla de expertos con escalas temporales y ~1B de parametros). Como referencia de tamano podrian citarse modelos de ~1B de parametros ampliamente conocidos, pero no se dispone de datos de rendimiento de este modelo para establecer una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| TameForCasualLM | ~1B (4/16 expertos) | 1024 | Apache 2.0 | Hugging Face | Preentrenamiento, pérdida 3,8, sin benchmarks |
+| SmolLM2-1.7B | 1,7B | 8192 | Apache 2.0 | Hugging Face | Modelo denso con alineación y benchmarks publicados |
+| Qwen2.5-1.5B | 1,5B | 32768 | Apache 2.0 | Hugging Face | Denso, multilingüe, con evaluaciones publicadas |
+| TinyLlama-1.1B | 1,1B | 2048 | Apache 2.0 | Hugging Face | Denso, entrenado con ~3T tokens |
+
+La comparación es únicamente estructural: TameForCasualLM no publica evaluaciones que permitan contrastar rendimiento con estos modelos, y su volumen de entrenamiento (~1M tokens) es varios órdenes de magnitud inferior.
 
 ## Limitaciones y advertencias
 
-- Modelo en fase de preentrenamiento (loss 3,8): no ha superado fases de alineamiento ni de ajuste por preferencias, por lo que la calidad y la coherencia de las respuestas no estan garantizadas.
-- Entrenado con ~1M de tokens, muy por debajo de lo habitual; es probable un conocimiento factual muy limitado y una alta tasa de alucinacion.
-- Solo soporta ingles; no hay evidencia de capacidades multilingues.
-- La model card usa metaforas fisicas (agujero negro, cuerda, vortice) en lugar de especificaciones verificables; varias afirmaciones (reduccion de 1000x en tokens, "reasoning persistence") no estan respaldadas por benchmarks publicos.
-- Ausencia de datos sobre sesgos, filtrado de datos o evaluaciones de seguridad.
-- Licencia Apache 2.0 permite uso comercial, pero el estado del modelo desaconseja cualquier despliegue en produccion.
-- No se documentan limitaciones de contexto mas alla de las longitudes de entrenamiento (512 y 1024).
-- El repo tiene 2582 descargas y 1 like, lo que sugiere una adopcion muy limitada y escasa validacion externa.
+- Modelo en fase de preentrenamiento (pérdida 3,8): no ha completado alineación conversacional ni SFT, por lo que la calidad de generación será baja e incoherente en muchos casos.
+- Entrenado con aproximadamente 1M de tokens, muy por debajo de los estándares (billones de tokens) para modelos de 1B, lo que limita severamente su generalización.
+- Solo soporta inglés; no hay cobertura multilingüe.
+- Contexto máximo de 1024 tokens, insuficiente para muchas aplicaciones conversacionales o de código.
+- Riesgo elevado de alucinación y de salidas sin sentido por el estado temprano de entrenamiento.
+- No se documentan evaluaciones de sesgo, seguridad ni robustez.
+- No se publican cuantizaciones ni pesos en formatos alternativos, lo que dificulta el despliegue en entornos de producción.
+- La licencia Apache 2.0 permite uso comercial, pero el estado del modelo hace desaconsejable cualquier uso en producción sin un ajuste fino previo y una evaluación exhaustiva.
+- Las afirmaciones de la model card sobre eficiencia y emergencia del razonamiento no están respaldadas por benchmarks públicos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/TameForCasualLM
-- Perfil del autor / Convergent Intelligence LLC Research Division: https://huggingface.co/reaperdoesntknow
+- Perfil del autor (Convergent Intelligence LLC: Research Division): https://huggingface.co/reaperdoesntknow
 - Dataset O1-OPEN/OpenO1-SFT: https://huggingface.co/datasets/O1-OPEN/OpenO1-SFT
 - Dataset WeMake/Intelligent-Content-Understanding: https://huggingface.co/datasets/WeMake/Intelligent-Content-Understanding

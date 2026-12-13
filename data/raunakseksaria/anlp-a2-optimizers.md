@@ -2,114 +2,98 @@
 
 ## Resumen
 
-`RaunakSeksaria/anlp-a2-optimizers` es un artefacto de investigación académica publicado en Hugging Face que contiene cuatro checkpoints de un mismo decoder transformer denso de 26,45 millones de parámetros, preentrenado desde cero sobre el corpus `browndw/human-ai-parallel-corpus` durante una pasada completa de 44,43 millones de tokens. Lo relevante no es el modelo en sí, sino que cada checkpoint se ha entrenado con un optimizador distinto —AdamW, MARS, Lion y Muon— elegido uno por cada categoría descrita en el trabajo sobre optimizadores de preentrenamiento, de modo que el repositorio funciona como un banco de comparación controlada de eficiencia de optimizadores con arquitectura, datos y tokenizador idénticos.
+`RaunakSeksaria/anlp-a2-optimizers` no es un modelo generativo al uso, sino un artefacto de investigacion que empaqueta cinco checkpoints de un mismo decodificador transformer denso de 26,45 millones de parametros, entrenado desde cero con cinco optimizadores distintos: AdamW, MARS, Lion, Muon y Sophia-H. El objetivo es comparar el comportamiento de cada optimizador bajo un presupuesto de datos identico (44,43 millones de tokens, una sola pasada sobre el corpus `browndw/human-ai-parallel-corpus`), lo que lo convierte en un recurso util para estudiar la eficiencia de optimizadores en pretraining de modelos pequenos.
 
-El modelo base es el "Task 1, variante v1" del Assignment 2 de la asignatura ANLP: un decoder autorregresivo denso, sin mezcla de expertos ni componentes de estado recurrente, con el tokenizador propio de la tarea anterior (`tokenizer.json`). El interés práctico es que permite medir, con un coste de cómputo muy bajo, cuánta eficiencia de datos y de tiempo aporta cada optimizador respecto a AdamW: Muon alcanza la pérdida final de AdamW con el 0,60x de los datos y un 1,67x de aceleración, mientras que Lion no llega a igualarla.
+El autor, RaunakSeksaria, lo publica en el contexto de la asignatura ANLP (Assignment 2, Task 2), y los pesos se organizan como `<optimizer>/final.pt`, cada uno con el `state_dict` del modelo y su configuracion. El tokenizador es el de la Task 1 (`tokenizer.json`) y el codigo de entrenamiento vive en un repositorio de entrega separado.
 
-El repositorio tiene 0 descargas y 0 me gusta en el momento de redactar esta ficha, no declara licencia ni idiomas, y se distribuye únicamente como checkpoints PyTorch sin versiones cuantizadas. Se trata, por tanto, de un material docente y de reproducibilidad experimental, no de un modelo listo para producción.
+Su relevancia es metodologica mas que de producto: permite reproducir y auditar comparativas entre familias de optimizadores (adaptativos, con momento, con signo, con ortogonalizacion y de segundo orden aproximado) sobre una tarea concreta de generacion texto-a-texto, con metricas de perdida, perplejidad, BLEU y ROUGE-L. No debe confundirse con un modelo listo para produccion: no hay model card de uso, ni pipeline declarado, ni licencia explicita.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder transformer denso (autorregresivo), variante v1 del Task 1 |
-| Parámetros totales | 26,45 M |
-| Parámetros activos | no aplica (modelo denso, no es MoE) |
+| Arquitectura | Transformer decoder denso (variante v1 de la Task 1) |
+| Parametros totales | 26,45 M |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (no se publican versiones cuantizadas) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en `final.pt`, sin versiones GGUF/ONNX publicadas) |
+| Idiomas soportados | no disponible (corpus de entrenamiento en ingles, segun el nombre del dataset) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch `state_dict` en ficheros `.pt` (`<optimizer>/final.pt`, con claves `model` y `config`) |
-| Tokenizador | `tokenizer.json` heredado del Task 1 (tamaño de vocabulario no disponible) |
-| Dataset de preentrenamiento | `browndw/human-ai-parallel-corpus` |
-| Tokens de entrenamiento | 44,43 M (una pasada, 1x datos por optimizador) |
-| Optimizadores incluidos | AdamW, MARS, Lion, Muon |
-| Librería declarada | pytorch |
-| Tamaño del repositorio | 0,4 GB |
-| Autor | RaunakSeksaria |
-| Descargas / me gusta | 0 / 0 |
+| Formato de pesos | PyTorch (`<optimizer>/final.pt` con `{'model': state_dict, 'config': ...}`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un decoder transformer denso de 26,45 M de parámetros, definido en el Task 1 de la misma asignatura y reutilizado sin cambios en el Task 2. No hay atención lineal, ni capas SSM, ni decodificación especulativa, ni mezcla de expertos: el único eje de variación entre los cuatro checkpoints es el algoritmo de optimización. El modelo se preentrena desde cero (no hay ajuste fino sobre pesos preentrenados) sobre `browndw/human-ai-parallel-corpus`, un corpus paralelo de texto humano y texto generado por modelos de lenguaje, con una pasada equivalente a 44,43 millones de tokens para cada uno de los cuatro optimizadores.
+El modelo base es un decodificador transformer denso de 26,45 M de parametros, definido en la Task 1 del mismo trabajo y reutilizado sin cambios arquitectonicos en la Task 2. Se entrena desde cero (sin inicializacion preentrenada) sobre `browndw/human-ai-parallel-corpus`, consumiendo 44,43 M de tokens, equivalentes a una pasada sobre el conjunto de datos. La tarea es de generacion condicionada texto-a-texto, evaluada con BLEU (estandar y suavizado) y ROUGE-L ademas de la perdida de validacion y la perplejidad.
 
-La innovación técnica del repositorio es precisamente la implementación manual de los optimizadores y su comparación bajo condiciones idénticas. Según la model card, Muon es el más eficiente en datos (alcanza la pérdida final de AdamW con 0,60x de los datos, velocidad 1,67x) y MARS el segundo (0,71x de datos, 1,41x), mientras que Lion nunca alcanza la pérdida final de AdamW dentro del presupuesto de entrenamiento. No se documenta ningún uso de RLHF, DPO u otro ajuste por preferencias; el objetivo declarado es de preentrenamiento puro.
-
-Cada checkpoint se serializa como `{'model': state_dict, 'config': ...}` en el directorio del optimizador correspondiente, lo que facilita reproducir la evaluación cargando el mismo código de Task 1 y el tokenizador compartido.
+La innovacion del artefacto esta en el protocolo experimental: cinco optimizadores representativos de distintas familias se aplican al mismo modelo y datos. AdamW cubre la familia adaptativa clasica; Lion la de actualizaciones con signo; Muon la de ortogonalizacion de actualizaciones; MARS una variante con momento de segundo orden; y Sophia-H la de segundo orden aproximado basada en Hessiano. El resultado mas llamativo es que Muon alcanza la perdida final de AdamW con el 68 % de los datos (aceleracion 1,47x) y MARS con el 71 % (1,41x), mientras Lion y Sophia no llegan a igualar a AdamW dentro del presupuesto. El coste de memoria de estado del optimizador varia entre 100,9 MB (Lion) y 302,7 MB (MARS), con picos de memoria de entrenamiento en torno a 5,1-5,3 GB.
 
 ## Capacidades
 
-- Generación de texto autorregresiva en el dominio del corpus de preentrenamiento. Es la única capacidad implícita en la arquitectura declarada.
-- Traducción o transformación entre registros humano y generado por IA: el corpus de entrenamiento es un corpus paralelo de ese tipo, aunque la model card no evalúa esta tarea de forma explícita.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes, razonamiento multi-paso ni modo de pensamiento (thinking mode).
-- No se documenta capacidad multilingüe; los idiomas soportados figuran como no disponibles.
-- No se documentan capacidades de visión, audio, código ni matemáticas.
-- Los propios checkpoints son material de estudio de optimizadores: permiten reproducir la comparativa AdamW / MARS / Lion / Muon.
+- Generacion de texto condicionada (texto-a-texto) sobre el dominio del corpus de entrenamiento.
+- Produccion de resumenes o reescrituras evaluables con BLEU y ROUGE-L, segun la formulacion de la tarea.
+- Servir como banco de pruebas reproducible para comparar optimizadores de pretraining.
+- Inspeccion del estado del optimizador y de la configuracion de entrenamiento en cada checkpoint.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Capacidades multilingues: no disponibles; el corpus y las metricas sugieren un alcance limitado al ingles.
 
 ## Casos de uso
 
-- Reproducción de experimentos de optimizadores: cargar los cuatro checkpoints `<optimizer>/final.pt` y reevaluar pérdida de validación, perplejidad, BLEU y ROUGE-L con el mismo código para verificar las cifras publicadas por el autor.
-- Investigación en eficiencia de datos de optimizadores: usar la métrica "alcanza el AdamW final con X datos" para estudiar cuántas muestras ahorra Muon (0,60x) o MARS (0,71x) frente a AdamW en un presupuesto fijo de tokens.
-- Docencia en cursos de PLN o de optimización: el repositorio es un ejemplo completo y de bajo coste de preentrenamiento desde cero con cuatro optimizadores escritos a mano, útil como práctica de laboratorio.
-- Ablaciones controladas de nuevos optimizadores: cualquier optimizador nuevo puede entrenarse sobre el mismo decoder de 26,45 M y el mismo corpus de 44,43 M de tokens, y compararse directamente contra los cuatro resultados de referencia.
-- Punto de partida para ajuste fino de dominio: al ser un decoder pequeño y completo (con su tokenizador), puede servir como inicialización para tareas de generación de texto de dominio específico cuando el presupuesto de GPU es muy reducido.
-- Estudio de corpus humano vs. máquina: dado que el entrenamiento usa un corpus paralelo humano-IA y la evaluación reporta columnas separadas "human" y "LLM", el modelo es un candidato para experimentos de atribución o detección de texto generado, siempre que se valide previamente qué miden exactamente esas columnas.
-- Prototipado en hardware muy limitado: con 26,45 M de parámetros, el modelo se puede ejecutar en CPU o en GPU integrada para pruebas de integración de pipelines, sin necesidad de aceleradores dedicados.
-- Análisis de coste de entrenamiento: las columnas de estado (MB) y pico de memoria (MB) permiten estudiar el sobrecoste de memoria de cada optimizador (Lion ~100,9 MB frente a MARS ~302,7 MB) en un mismo presupuesto de pico (~5,1 GB).
+- Investigacion sobre optimizadores: comparar curvas de perdida y perplejidad de AdamW, MARS, Lion, Muon y Sophia-H bajo un presupuesto de datos fijo, usando los cinco checkpoints como referencia.
+- Reproducibilidad de experimentos: validar implementaciones propias de Muon o MARS contra los pesos y resultados publicados en la model card.
+- Docencia en cursos de NLP: ilustrar el efecto del optimizador en la calidad final de un modelo pequeno con metricas concretas (perplejidad de 27,45 con Muon frente a 36,34 con AdamW).
+- Estudio de eficiencia de datos: analizar cuanto datos necesita cada optimizador para alcanzar una perdida objetivo (0,68x con Muon, 0,71x con MARS, 1,00x con AdamW).
+- Analisis de coste de memoria: medir el impacto del estado del optimizador en el pico de memoria (de 100,9 MB a 302,7 MB de estado) para planificar entrenamientos con GPU limitada.
+- Generacion de texto a pequena escala en entornos de prueba: usar el checkpoint de Muon como modelo de juguete para prototipos de pipelines de generacion condicionada, siempre que el dominio coincida con el corpus.
+- Base para fine-tuning educativo: partir de un checkpoint de 26,45 M de parametros para experimentos de ajuste con recursos minimos.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en la model card. La model card no define formalmente las columnas "human", "LLM" ni "min", por lo que se reproducen tal cual sin interpretarlas.
+Resultados publicados en la model card (mismo modelo, mismos datos, un optimizador por ejecucion):
 
-| Optimizador | Val loss | Val ppl | human | LLM | BLEU | BLEU (sm.) | ROUGE-L | Estado (MB) | Pico (MB) | tok/s | min | Alcanza el AdamW final con | Aceleración vs AdamW |
+| Optimizador | Val loss | Val ppl | Human | LLM | BLEU | BLEU (sm.) | ROUGE-L | Estado (MB) | Pico (MB) | tok/s | Min | Alcanza AdamW final con | Aceleracion |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| AdamW | 3,5921 | 36,31 | 4,288 | 3,371 | 0,77 | 0,79 | 13,06 | 201,8 | 5.187 | 72.168 | 10,3 | 1,00x datos | 1,00x |
-| MARS | 3,4849 | 32,62 | 4,203 | 3,256 | 0,68 | 0,71 | 13,14 | 302,7 | 5.287 | 71.163 | 10,4 | 0,71x datos | 1,41x |
-| Lion | 3,5988 | 36,55 | 4,290 | 3,379 | 0,56 | 0,59 | 13,06 | 100,9 | 5.086 | 76.248 | 9,7 | nunca | 0,90x |
-| Muon | 3,2929 | 26,92 | 4,035 | 3,057 | 0,80 | 0,82 | 13,53 | 147,8 | 5.133 | 70.142 | 10,6 | 0,60x datos | 1,67x |
+| AdamW | 3,5931 | 36,34 | 4,290 | 3,371 | 0,59 | 0,62 | 13,36 | 201,8 | 5.187 | 98.515 | 10,0 | 1,00x datos | 1,00x |
+| MARS | 3,4868 | 32,68 | 4,206 | 3,258 | 0,79 | 0,82 | 13,71 | 302,7 | 5.287 | 96.010 | 10,3 | 0,71x datos | 1,41x |
+| Lion | 3,6045 | 36,76 | 4,294 | 3,385 | 0,78 | 0,80 | 13,08 | 100,9 | 5.086 | 99.751 | 9,6 | nunca | 0,89x |
+| Muon | 3,3125 | 27,45 | 4,051 | 3,077 | 0,77 | 0,80 | 13,16 | 147,8 | 5.133 | 89.851 | 10,5 | 0,68x datos | 1,47x |
+| Sophia | 3,6592 | 38,83 | 4,341 | 3,442 | 0,70 | 0,73 | 13,78 | 201,8 | 5.187 | 92.881 | 10,5 | nunca | 0,75x |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las cifras de tok/s corresponden al régimen de entrenamiento, no a inferencia, y la model card no indica sobre qué hardware se obtuvieron.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en fp32: aproximadamente 106 MB de pesos (26,45 M parámetros × 4 bytes), calculado a partir del recuento de parámetros; la model card no publica cifras de inferencia.
-- Inferencia en fp16/bf16: aproximadamente 53 MB de pesos.
-- Inferencia en int8: aproximadamente 26 MB de pesos. No se distribuyen archivos cuantizados, por lo que habría que generarlos.
-- Entrenamiento: el autor reporta un pico de memoria de entre 5.086 MB (Lion) y 5.287 MB (MARS), y un estado del optimizador de 100,9 MB (Lion) a 302,7 MB (MARS).
-- GPU recomendadas: no disponible. Por tamaño, cualquier GPU con ≥6 GB de VRAM sirve para entrenar en la configuración reportada y prácticamente cualquier GPU moderna (o CPU) sirve para inferencia. No se justifica el uso de A100 o H100.
-- Cabe en GPU de consumo: sí, con margen amplio; la model card no especifica el modelo de GPU empleado.
-- Opciones de despliegue: PyTorch de forma nativa (los pesos son `state_dict` en `.pt`). No se proporcionan ficheros GGUF, plantillas de vLLM, TGI, Ollama ni llama.cpp, por lo que esos servidores requerirían conversión previa.
-- Latencia y throughput de inferencia: no disponibles. El throughput de 70.142-76.248 tok/s reportado corresponde a entrenamiento.
+- VRAM para inferencia: muy baja; con 26,45 M de parametros en fp32 el modelo ocupa aproximadamente 106 MB, y en fp16 alrededor de 53 MB, sin contar activaciones ni overhead del runtime.
+- VRAM para entrenamiento: el pico reportado durante el pretraining esta entre 5.086 MB (Lion) y 5.287 MB (MARS), incluyendo estado del optimizador y activaciones.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060 de 12 GB o superior cubre el entrenamiento con margen. Para inferencia basta una GPU integrada o incluso CPU.
+- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 6 GB para replicar el entrenamiento y con menos de 1 GB para inferencia.
+- Opciones de despliegue: al ser un `state_dict` de PyTorch sin arquitectura publicada en el repo, requiere cargar la definicion del modelo desde el repositorio de codigo de la entrega; no hay conversion a GGUF, ONNX ni integracion con vLLM, llama.cpp, Ollama o TGI documentada.
+- Latencia y throughput: durante el entrenamiento se registran entre 89.851 y 99.751 tokens por segundo segun el optimizador; no hay datos de latencia de inferencia publicados.
 
 ## Comparativa con modelos similares
 
-La información proporcionada no incluye modelos externos comparables, por lo que la comparación se plantea entre las cuatro variantes del propio repositorio, que comparten arquitectura, datos y tokenizador.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RaunakSeksaria/anlp-a2-optimizers | 26,45 M | no disponible | Comparativa de 5 optimizadores en pretraining | no disponible | Pesos en PyTorch, codigo en repo externo |
+| Modelos tipo GPT-2 small | 124 M | 1.024 tokens | Transformer decoder generativo | MIT (referencia) | Ampliamente disponible |
+| Modelos tipo TinyLlama / Qwen2.5-0.5B | 0,5-1,1 B | 2.048-32.768 tokens | Transformer decoder con instrucciones | Apache 2.0 | Hugging Face, GGUF, vLLM |
 
-| Variante | Parámetros | Contexto | Val ppl | Eficiencia de datos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| AdamW | 26,45 M | no disponible | 36,31 | 1,00x (referencia) | no disponible | sí, en el repo |
-| MARS | 26,45 M | no disponible | 32,62 | 0,71x datos, 1,41x velocidad | no disponible | sí, en el repo |
-| Lion | 26,45 M | no disponible | 36,55 | nunca alcanza a AdamW, 0,90x velocidad | no disponible | sí, en el repo |
-| Muon | 26,45 M | no disponible | 26,92 | 0,60x datos, 1,67x velocidad | no disponible | sí, en el repo |
-
-Comparativa con alternativas externas (GPT-2 small, TinyStories, Pythia u otros decoders pequeños de referencia): no disponible en la información proporcionada.
+La comparacion directa con modelos de produccion no es significativa: este artefacto no compite en calidad generativa, sino en valor experimental sobre optimizadores. No se dispone de otros repositorios equivalentes de comparativa de optimizadores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada, por lo que no puede asumirse ningún derecho de uso comercial. Antes de cualquier uso en producción habría que contactar con el autor.
-- Es una entrega académica sin mantenimiento, con 0 descargas y 0 me gusta: no ha pasado ninguna validación por parte de la comunidad.
-- El modelo ha visto únicamente 44,43 M de tokens en una sola pasada, un régimen muy por debajo del necesario para un decoder útil en tareas abiertas. La perplejidad de validación del mejor checkpoint (Muon) es 26,92, propia de un modelo infraentrenado.
-- Riesgo alto de alucinación y de texto incoherente fuera del dominio del corpus `human-ai-parallel-corpus`.
-- Sesgos conocidos: no documentados. El corpus de entrenamiento es paralelo humano-IA, lo que puede introducir sesgos de dominio y de estilo no analizados en la model card.
-- No se documentan idiomas soportados ni longitud de contexto; no se debe asumir cobertura multilingüe ni ventanas largas.
-- Las columnas "human", "LLM" y "min" de la tabla de resultados no están definidas en la model card, por lo que su interpretación es ambigua y no debería citarse sin aclaración.
-- No se publican ficheros GGUF ni cuantizaciones, así que el despliegue en llama.cpp, Ollama o similares exige un proceso de conversión y validación adicional.
-- Las fechas de creación y actualización del repositorio (27 de septiembre de 2026) no permiten inferir nada sobre su mantenimiento.
-- No hay información sobre el hardware empleado en los experimentos, lo que dificulta comparar las cifras de tok/s con otros trabajos.
+- No es un modelo de proposito general: su calidad generativa esta limitada por 26,45 M de parametros y una sola pasada sobre 44,43 M de tokens.
+- No hay licencia declarada, lo que impide asumir permisos de uso comercial o redistribucion.
+- No se especifica la longitud de contexto, la composicion exacta del corpus ni el idioma de forma explicita.
+- La arquitectura no esta incluida en el repositorio de pesos; sin el codigo de la entrega no se puede cargar el modelo.
+- Riesgo alto de alucinacion y de degradacion fuera del dominio del corpus de entrenamiento.
+- Los resultados de benchmarks son de una unica ejecucion por optimizador; no se reportan intervalos de confianza ni semillas multiples.
+- Las metricas BLEU y ROUGE-L son bajas en terminos absolutos (BLEU entre 0,59 y 0,79), lo que refleja un modelo de juguete, no un sistema desplegable.
+- El nombre del repositorio y la model card lo identifican como trabajo academico; no hay garantia de mantenimiento ni soporte.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RaunakSeksaria/anlp-a2-optimizers
-- Dataset de preentrenamiento citado en la model card: https://huggingface.co/datasets/browndw/human-ai-parallel-corpus
-- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada (la model card menciona un "submission repository" sin enlace).
+- Hugging Face: https://huggingface.co/RaunakSeksaria/anlp-a2-optimizers
+- Dataset de entrenamiento: https://huggingface.co/datasets/browndw/human-ai-parallel-corpus
+- Repositorio de codigo de la entrega: no disponible en la informacion proporcionada
+- Paper o blog asociado: no disponible en la informacion proporcionada
+- Demo: no disponible en la informacion proporcionada

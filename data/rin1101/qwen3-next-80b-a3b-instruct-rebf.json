@@ -5,7 +5,7 @@
   "author": "Rin1101",
   "url": "https://huggingface.co/Rin1101/Qwen3-Next-80B-A3B-Instruct-ReBF",
   "created_at": "2026-12-12T05:13:33.000Z",
-  "updated_at": "2026-12-12T05:36:32.000Z",
+  "updated_at": "2026-12-12T05:46:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 8,
   "trending_score": 0,
   "parameters": 2364979968,
   "parameters_human": "2.36B",

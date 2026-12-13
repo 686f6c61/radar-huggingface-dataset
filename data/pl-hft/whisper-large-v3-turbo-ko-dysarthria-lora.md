@@ -2,101 +2,100 @@
 
 ## Resumen
 
-El modelo `PL-HFT/whisper-large-v3-turbo-ko-dysarthria-lora` es un adaptador LoRA de PEFT desarrollado por PL-HFT sobre el modelo base `openai/whisper-large-v3-turbo`. Su propósito es mejorar el reconocimiento automático del habla (ASR) en coreano para hablantes con disartria, un trastorno motor del habla que afecta a la articulación y que degrada gravemente el rendimiento de los sistemas ASR convencionales. El adaptador se ha entrenado sobre un corpus combinado de habla disártrica y habla típica, evitando el sobreajuste al dominio patológico que sufre el ajuste fino en un único dominio.
+El modelo `PL-HFT/whisper-large-v3-turbo-ko-dysarthria-lora` es un adaptador LoRA (PEFT) sobre `openai/whisper-large-v3-turbo`, desarrollado por PL-HFT y especializado en reconocimiento automatico del habla (ASR) en coreano, con enfasis en habla disartrica (trastorno motor del habla). El adaptador se entrena sobre un corpus combinado de habla disartrica y habla tipica coreana, con el objetivo de resolver el compromiso clasico entre especializacion y olvido catastrofico: un ajuste fino solo sobre disartria mejora mucho ese dominio pero degrada gravemente el rendimiento en hablantes tipicos.
 
-La relevancia de este adaptador radica en su enfoque de entrenamiento conjunto: en lugar de especializar el modelo solo en habla disártrica (lo que provoca olvido catastrófico en hablantes típicos), se entrena una única época sobre un corpus mixto, logrando mejoras simultáneas en ambos tipos de hablantes y una mejor generalización a dominios externos no vistos, como conferencias en coreano. El adaptador representa el 6,44 % de los parámetros del modelo base (55,7 M de 864,6 M), lo que lo hace ligero y fácil de distribuir.
+La propuesta tecnica es un ajuste LoRA de una sola epoca sobre el corpus combinado (perfil `combine`), con `r=64`, `lora_alpha=128`, `lora_dropout=0.05` y modulos objetivo `q_proj`, `k_proj`, `v_proj`, `out_proj`, `fc1`, `fc2` (232 modulos). Esto supone 55.705.600 parametros entrenables sobre 864.583.680 totales, un 6,4431 %. El resultado declarado mejora simultaneamente el error en disartria y en habla tipica, y ademas generaliza sobre un conjunto externo de clases magistrales en coreano no visto durante el entrenamiento.
 
-El repositorio ocupa 0,2 GB y se distribuye en formato safetensors con licencia MIT. El modelo base es un transformer encoder-decoder con arquitectura Whisper, y el adaptador se integra mediante la librería `peft` y `transformers`. La entrada de audio debe ser mono a 16 kHz con segmentos de hasta 29,5 segundos.
+Es relevante porque aborda un caso de uso con alto impacto social (accesibilidad y transcripcion de habla con trastornos neuromotores) sin sacrificar el rendimiento en habla estandar, y porque se publica como adaptador ligero (repo de 0,2 GB) con licencia MIT, lo que facilita su integracion sobre el modelo base de OpenAI. El modelo base es un transformer encoder-decoder Whisper con ventana de audio de 30 segundos (contrato de segmentos de hasta 29,5 s a 16 kHz mono).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper) con adaptador LoRA |
-| Parametros totales | 864.583.680 (modelo base); adaptador LoRA: 55.705.600 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | segmentos de audio de hasta 29,5 s (contrato de audio del modelo base) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo) con adaptador PEFT LoRA |
+| Parametros totales | 864.583.680 (modelo base) |
+| Parametros activos | no disponible (no es MoE); 55.705.600 parametros entrenables LoRA (6,4431 %) |
+| Longitud de contexto | no disponible en tokens; ventana de audio de 30 s (segmentos de hasta 29,5 s) |
+| Tipos de cuantizacion | no disponible en esta ficha; existe una version GGUF publicada por el autor |
 | Idiomas soportados | coreano (`ko`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador PEFT LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT); existe version GGUF en repo aparte |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `openai/whisper-large-v3-turbo`, un transformer encoder-decoder para ASR. La configuración LoRA utiliza `r=64`, `lora_alpha=128`, `lora_dropout=0.05` y `bias="none"`, con módulos objetivo `q_proj`, `k_proj`, `v_proj`, `out_proj`, `fc1` y `fc2` (232 módulos coincidentes). Los parámetros entrenables son 55.705.600 de 864.583.680, es decir, el 6,4431 % del total.
+El adaptador se monta sobre `openai/whisper-large-v3-turbo`, un transformer encoder-decoder para ASR. La adaptacion se realiza mediante LoRA con rango `r=64`, `lora_alpha=128`, `lora_dropout=0.05` y `bias="none"`, aplicado a los modulos de atencion y a las capas fully-connected del transformer (`q_proj`, `k_proj`, `v_proj`, `out_proj`, `fc1`, `fc2`), con 232 modulos coincidentes. Esto entrena 55.705.600 de los 864.583.680 parametros totales.
 
-El entrenamiento se realizó durante una única época sobre el corpus `combine`, que fusiona dos conjuntos de datos coreanos verificados y preprocesados con el pipeline `Speech-dataset-pipeline`. El primero es el corpus de habla disártrica AI-Hub 013, con 161.911 segmentos y 283,86 horas (40,66 % de los segmentos y 44,20 % de la duración total). El preprocesado aplicó VAD de Silero y alineamiento forzado CTC en coreano con `kresnik/wav2vec2-large-xlsr-korean`, reteniendo segmentos estrictamente alineados de hasta 29,5 s y preservando las pausas naturales intra-enunciado. El segundo conjunto es el corpus de habla típica AI-Hub 109, cuyas cifras exactas no se detallan en la información disponible. La motivación declarada es resolver el compromiso entre la mejora en habla disártrica y la degradación en hablantes típicos que provoca el ajuste fino en un solo dominio.
+El entrenamiento se hace durante una sola epoca sobre el corpus combinado de habla disartrica y habla tipica coreana (perfiles `combine`, fuentes AI-Hub 013 y 109 segun los conjuntos de evaluacion declarados). La motivacion declarada es evitar el sobreajuste al dominio disartrico y el olvido catastrofico en hablantes tipicos que produce un ajuste fino mono-dominio. No se detalla en la informacion disponible el numero exacto de horas de audio, la composicion porcentual del dataset ni si se aplicaron tecnicas de RLHF/DPO (no aplicables de forma habitual en ASR). La tarea se configura como `transcribe` con idioma `Korean` y `condition_on_prev_tokens=False` en el ejemplo de inferencia.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en coreano (`transcribe`) sobre audio mono a 16 kHz.
-- Reconocimiento mejorado de habla disártrica, con preservación del rendimiento en hablantes típicos gracias al entrenamiento conjunto.
-- Generalización a dominios externos no vistos, como habla de conferencias en coreano.
-- Procesamiento de segmentos de audio de hasta 29,5 segundos, con pausas intra-enunciado preservadas.
-- Integración con `transformers` y `peft` mediante `PeftModel.from_pretrained`.
-- Posibilidad de fusionar los pesos LoRA con `merge_and_unload()` para acelerar la inferencia.
-- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento.
+- Transcripcion de voz a texto (ASR) en coreano, tarea `transcribe`.
+- Reconocimiento mejorado de habla disartrica (habla con trastornos motores) en coreano.
+- Mantenimiento del rendimiento en hablantes tipicos coreanos gracias al entrenamiento combinado.
+- Generalizacion sobre dominio externo de clases magistrales en coreano (segun los resultados declarados por el autor).
+- Entrada de audio a 16 kHz mono con segmentos de hasta 29,5 s.
+- Integracion como adaptador PEFT sobre el modelo base Whisper, con opcion de fusionar pesos (`merge_and_unload`) para inferencia mas rapida.
+- No se declaran capacidades de tool calling, agentes, vision, audio generation ni modo de razonamiento; es un modelo puramente ASR.
 
 ## Casos de uso
 
-- Subtitulado y transcripción de habla disártrica en coreano: el adaptador reduce el CER al 0,59 % en el conjunto de test de disartria (AI-Hub 013, N=15.495), lo que lo hace adecuado para generar transcripciones fiables de hablantes con trastornos motores del habla en entornos clínicos o de accesibilidad.
-- Accesibilidad en interfaces de voz: integrado en asistentes o sistemas de dictado para usuarios con disartria, manteniendo un rendimiento aceptable también en usuarios sin trastorno (CER del 1,53 % en habla típica), lo que permite desplegar un único modelo para poblaciones mixtas.
-- Transcripción de reuniones y conferencias en coreano: el adaptador generaliza a habla de conferencias externas no vistas (AI-Hub 71627, CER del 11,69 %), por lo que puede emplearse en pipelines de actas y resúmenes de charlas técnicas.
-- Documentación clínica asistida: transcripción de sesiones de logopedia o evaluación fonoaudiológica, donde el habla del paciente es disártrica y el terapeuta puede hablar de forma típica, aprovechando el buen rendimiento en ambos dominios con un solo adaptador.
-- Investigación en ASR para habla patológica: el adaptador sirve como punto de partida reproducible (licencia MIT, pesos safetensors) para experimentos de ajuste fino con LoRA en otros trastornos del habla o idiomas.
-- Despliegue ligero en producción: al ser un adaptador de 0,2 GB sobre un modelo base de 864,6 M de parámetros, permite servir una única instancia del modelo base y cargar el adaptador para la variante coreana disártrica, reduciendo el coste de almacenamiento frente a un modelo completo adicional.
-- Generación de datos etiquetados para entrenamiento: transcripción automática de corpus de habla disártrica coreana para su posterior revisión y uso en el entrenamiento de modelos especializados.
+- Subtitulacion y transcripcion de habla con disartria en entornos clinicos o de rehabilitacion: el adaptador esta entrenado especificamente para reducir el CER en hablantes con trastornos motores, lo que permite generar transcripciones utilizables en terapias de logopedia y seguimiento.
+- Accesibilidad en interfaces de voz para personas con dificultades del habla: al mantener buen rendimiento en habla tipica y disartrica, puede servir como capa ASR unica en aplicaciones de dictado o control por voz sin necesidad de dos modelos separados.
+- Transcripcion de clases y conferencias en coreano: los resultados declarados sobre el conjunto externo de clases magistrales (AI-Hub 71627) indican cierta capacidad de generalizacion a dominio lecture, util para actas automaticas y subtitulado de material docente.
+- Generacion de actas y notas de reunion en coreano: con segmentacion de audio en fragmentos de hasta 29,5 s, se puede encadenar la transcripcion por ventanas para reuniones largas.
+- Investigacion en ASR y adaptacion de dominio: al ser un adaptador LoRA ligero (0,2 GB) sobre un modelo base conocido, es un punto de partida reproducible para estudiar olvido catastrofico y ajuste combinado en habla patologica.
+- Despliegue en entornos con recursos limitados: el adaptador se puede fusionar con el modelo base o usar la version GGUF publicada por el autor para inferencia en CPU o GPU de gama media, lo que facilita prototipos y demos.
+- Preprocesado de datos de voz para pipelines de NLP en coreano: transcripcion por lotes de corpus de audio para alimentar sistemas de analisis de texto, busqueda o mineria de contenido.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados):
+Resultados declarados por el autor en la model card (no verificados de forma independiente, `verified: false`):
 
-| Conjunto de evaluación | Métrica | Valor | N |
-|---|---|---|---|
-| Combined Test (AI-Hub 013 + 109) | CER (%) | 1,17 | 38.599 |
-| Combined Test (AI-Hub 013 + 109) | WER (%) | 4,93 | 38.599 |
-| Dysarthria Test (AI-Hub 013) | CER (%) | 0,59 | 15.495 |
-| Dysarthria Test (AI-Hub 013) | WER (%) | 1,83 | 15.495 |
-| Typical Test (AI-Hub 109) | CER (%) | 1,53 | 23.104 |
-| Typical Test (AI-Hub 109) | WER (%) | 6,86 | 23.104 |
-| External Korean Test (AI-Hub 71627) | CER (%) | 11,69 | 10.000 |
-| External Korean Test (AI-Hub 71627) | WER (%) | 28,80 | 10.000 |
+| Conjunto de evaluacion | Split | Muestra (N) | CER (%) | WER (%) |
+|---|---|---|---|---|
+| Combinado disartria + habla tipica (AI-Hub 013 + 109) | test | 38.599 | 1,17 | 4,93 |
+| Disartria coreana (AI-Hub 013) | test | 15.495 | 0,59 | 1,83 |
+| Habla tipica coreana (AI-Hub 109) | test | 23.104 | 1,53 | 6,86 |
+| Clases magistrales externas en coreano (AI-Hub 71627) | test | 10.000 | 11,69 | 28,80 |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos o adaptadores sobre los mismos conjuntos.
+No se han publicado en la informacion disponible resultados comparativos con otros modelos en estos mismos conjuntos, ni cifras del modelo base sin adaptador.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el modelo base tiene 864,6 M de parámetros. En fp16, los pesos del modelo base ocupan aproximadamente 1,7 GB, a los que se suman los 55,7 M de parámetros del adaptador LoRA (unos 0,11 GB en fp16) y el coste de activaciones y memoria del feature extractor.
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, el modelo es compatible con GPU de consumo con suficiente VRAM, aunque no se documentan cifras oficiales.
-- Cabe en GPU de consumo: previsiblemente sí en GPU con al menos 4-6 GB de VRAM en fp16, aunque este dato no está confirmado en la información disponible.
-- Opciones de despliegue: `transformers` con `peft` (carga del adaptador sobre el modelo base) y fusión de pesos con `merge_and_unload()` para inferencia más rápida. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base Whisper large-v3-turbo en fp16 requiere aproximadamente 1,6-2 GB de pesos; con activaciones y buffers de decodificacion, un entorno de 4-6 GB de VRAM suele ser suficiente. El adaptador LoRA anade unos 0,2 GB en el repo.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para fp16 (RTX 3060, RTX 4060, RTX 4090, A100, H100). En CPU es viable con la version GGUF publicada por el autor.
+- Cabe en GPU de consumo: si, en modelos como RTX 3060/4060/4090 con fp16; en GPUs con menos VRAM puede requerirse cuantizacion o la version GGUF.
+- Opciones de despliegue: `transformers` + `peft` (carga del adaptador sobre el modelo base), fusion de pesos con `merge_and_unload` para inferencia con `transformers`, y la version GGUF del autor orientada a `transcribe.cpp` (segun la model card). No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto de audio | Idiomas | Licencia | Enfoque |
+| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| PL-HFT/whisper-large-v3-turbo-ko-dysarthria-lora | 864,6 M (base) + 55,7 M (LoRA) | segmentos de hasta 29,5 s | coreano | MIT | ASR coreano con ajuste para disartria |
-| openai/whisper-large-v3-turbo | 809 M | segmentos de hasta 30 s | multilingüe | MIT | ASR multilingüe generalista |
-| openai/whisper-large-v3 | 1.550 M | segmentos de hasta 30 s | multilingüe | MIT | ASR multilingüe de mayor tamaño |
+| PL-HFT/whisper-large-v3-turbo-ko-dysarthria-lora (este) | 864,6 M base + 55,7 M LoRA | Ventana de audio 30 s | Coreano | MIT | Adaptador especializado en disartria coreana |
+| openai/whisper-large-v3-turbo | 864,6 M | Ventana de audio 30 s | Multilingue | MIT (modelo base) | Modelo base sin ajuste; referencia de partida |
+| PL-HFT/whisper-large-v3-turbo-ko-dysarthria | 864,6 M | Ventana de audio 30 s | Coreano | MIT | Version fusionada del mismo ajuste, publicada por el autor |
+| PL-HFT/whisper-large-v3-turbo-ko-dysarthria-GGUF | 864,6 M | Ventana de audio 30 s | Coreano | MIT | Version cuantizada GGUF para `transcribe.cpp` |
 
-La comparativa se limita a los modelos base de la familia Whisper; no se dispone en la información proporcionada de otros adaptadores LoRA comparables para disartria en coreano ni de sus resultados de benchmarks.
+No se dispone en la informacion proporcionada de comparativas con otros adaptadores ASR para disartria coreana ni con modelos ASR coreanos de otros autores.
 
 ## Limitaciones y advertencias
 
-- El adaptador está especializado exclusivamente en coreano (`ko`); no se ha validado para otros idiomas.
-- El dominio de entrenamiento es habla disártrica y típica de los corpus AI-Hub 013 y 109; el rendimiento en otros dominios puede degradarse, como muestra el CER del 11,69 % y el WER del 28,80 % en el conjunto externo de conferencias (AI-Hub 71627).
-- Los resultados de los benchmarks son declarados por el autor y están marcados como no verificados (`verified: false`); no han sido reproducidos de forma independiente.
-- El contrato de audio exige 16 kHz mono y segmentos de hasta 29,5 s; audio de mayor duración debe segmentarse previamente.
-- Riesgo de alucinación y de errores de transcripción inherente a los modelos ASR, especialmente en audio con ruido, solapamiento de hablantes o habla muy degradada.
-- Sesgos potenciales derivados de la composición del corpus de entrenamiento (AI-Hub 013 y 109), cuyos detalles completos de hablantes, acentos y condiciones de grabación no se documentan en la información disponible.
-- La licencia MIT del adaptador no exime del cumplimiento de las condiciones de uso de los corpus AI-Hub subyacentes, que no se redistribuyen en el repositorio.
-- No se documentan mecanismos de detección de habla disártrica ni de confianza en la transcripción; en producción conviene añadir validación posterior.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni validación comunitaria.
+- Resultados no verificados: todas las metricas de la model card estan marcadas como `verified: false`; conviene reproducirlas antes de usarlas en produccion.
+- Dominio y idioma restringidos: solo coreano (`ko`) y tarea `transcribe`; no se declara soporte multilingue ni de traduccion.
+- Contrato de audio estricto: 16 kHz mono y segmentos de hasta 29,5 s; audio mas largo requiere segmentacion externa y puede degradar la coherencia entre ventanas.
+- Degradacion en dominio externo: el CER sube al 11,69 % y el WER al 28,80 % en el conjunto externo de clases magistrales, muy por encima de los conjuntos en dominio; el rendimiento en audio fuera de dominio puede ser notablemente peor.
+- Riesgo de alucinacion en ASR: como todo modelo generativo de transcripcion, puede producir texto plausible no presente en el audio, especialmente con ruido, silencios o habla muy degradada.
+- Sesgos: no se documentan analisis de sesgo por edad, sexo, grado de disartria u otras condiciones; el corpus AI-Hub puede no representar toda la variabilidad de hablantes.
+- Licencia MIT: permite uso comercial, pero el modelo base Whisper tambien debe cumplirse; conviene revisar los terminos de `openai/whisper-large-v3-turbo` y de los datasets AI-Hub empleados en el entrenamiento.
+- Al ser un adaptador PEFT, requiere cargar el modelo base ademas del adaptador, salvo que se use la version fusionada o la GGUF; esto afecta al despliegue y al consumo de memoria.
+- No se documentan limitaciones especificas sobre ruido ambiental, solapamiento de hablantes ni audio telefónico de baja calidad.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/PL-HFT/whisper-large-v3-turbo-ko-dysarthria-lora)
-- [Modelo base openai/whisper-large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo)
-- [Modelo de alineamiento kresnik/wav2vec2-large-xlsr-korean](https://huggingface.co/kresnik/wav2vec2-large-xlsr-korean)
-- [Model card en coreano (README.ko.md)](./README.ko.md)
+- Adaptador LoRA en Hugging Face: https://huggingface.co/PL-HFT/whisper-large-v3-turbo-ko-dysarthria-lora
+- Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
+- Version fusionada: https://huggingface.co/PL-HFT/whisper-large-v3-turbo-ko-dysarthria
+- Version GGUF: https://huggingface.co/PL-HFT/whisper-large-v3-turbo-ko-dysarthria-GGUF
+- Coleccion del autor: https://huggingface.co/collections/PL-HFT/korean-dysarthria-speech-recognition-asr-6b1a088111a2ac5d849700d7
+- Model card en coreano: https://huggingface.co/PL-HFT/whisper-large-v3-turbo-ko-dysarthria-lora/blob/main/README.ko.md

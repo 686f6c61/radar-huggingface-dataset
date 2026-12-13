@@ -2,111 +2,101 @@
 
 ## Resumen
 
-PandemicDragon/CORTANA-AI no es un modelo de lenguaje con pesos publicados, sino un repositorio de tipo aplicación (Space de Docker, `sdk: docker`, `app_port: 5050`) que implementa un asistente personal autónomo denominado "Cortana Tactical Construct" o "Cortana & J.A.R.V.I.S. Cognitive Telemetry Construct". El constructo orquesta modelos alojados en la nube de Groq —`llama-3.3-70b-versatile` para razonamiento y tool calling, `whisper-large-v3-turbo` para transcripción de voz y `llama-3.2-11b-vision` para OCR de recibos— y persiste estado en una base de datos Supabase PostgreSQL, con una interfaz web desplegada en Vercel.
+CORTANA-AI (publicado por el usuario PandemicDragon bajo el identificador `PandemicDragon/CORTANA-AI`) no es un modelo de lenguaje entrenado ni un conjunto de pesos publicados, sino un repositorio de Hugging Face que aloja la documentación de un proyecto personal de agente autónomo denominado "Cortana Tactical Construct". El repositorio no contiene pesos, tokenizador ni configuración de inferencia; la model card describe una aplicación orquestadora que se apoya en modelos de terceros servidos por la API de Groq: `llama-3.3-70b-versatile` para razonamiento y tool calling, `whisper-large-v3-turbo` para transcripción de voz y `llama-3.2-11b-vision` para OCR de imágenes.
 
-El problema que aborda es la integración de un flujo operativo personal (recordatorios, contabilidad doméstica vía M-Pesa, captura de ideas por voz, vigilancia de vulnerabilidades CISA KEV) en un único bot de Telegram que funciona 24/7 sin VPS ni dominio propio, usando long polling en lugar de webhooks. No aporta innovación en arquitectura de modelos: no hay entrenamiento, ni pesos, ni tokenizador, ni configuración de inferencia propia.
+El sistema se presenta como un asistente operativo 24/7 desplegado sobre Telegram con long polling, memoria episódica en Supabase PostgreSQL, un panel web alojado en Vercel con síntesis de voz del navegador y varios canales adicionales (SMS vía Africa's Talking y WhatsApp vía Meta Cloud API). Incorpora además componentes de reconocimiento de red Wi-Fi, un daemon CLI local con acceso a workspace y un motor de subagentes con arquitectura "queen-worker".
 
-Su relevancia es, por tanto, la de un ejemplo de patrón de orquestación (ReAct con tool calling sobre API externa, memoria episódica en Postgres y HUD web con síntesis de voz del navegador) más que la de un artefacto evaluable con benchmarks. La model card está truncada y no declara licencia, idiomas, pipeline ni métricas de calidad.
+La relevancia de esta ficha es limitada desde el punto de vista de evaluación de modelos: no hay artefactos descargables, no hay licencia declarada, no hay idiomas declarados y no hay benchmarks. Se documenta aquí como caso de estudio de integración de LLMs de terceros en un agente multiherramienta, no como modelo evaluable de forma independiente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica como modelo: capa de orquestación en Python (bot de Telegram con patrón ReAct) que invoca modelos alojados en Groq vía API. El repositorio se declara como Space de Docker (`app_port: 5050`) |
-| Parametros totales | No disponible (no se distribuyen pesos). Los motores invocados son `llama-3.3-70b-versatile` (70B), `llama-3.2-11b-vision` (11B) y `whisper-large-v3-turbo` (ASR) |
-| Parametros activos | No disponible / no aplica (no se declara ningún modelo MoE propio) |
-| Longitud de contexto | No disponible en el repositorio; queda determinada por los límites de Groq para cada modelo invocado, no documentados en la información proporcionada |
-| Tipos de cuantizacion | No disponible (inferencia gestionada por Groq; no se publican pesos ni esquemas de cuantización) |
-| Idiomas soportados | No disponible (la model card no declara lista de idiomas) |
-| Licencia | No disponible (el repositorio no declara licencia) |
-| Formato de pesos | No disponible; no hay pesos. El contenido es código: `bot.py`, `halo_agent.py`, `wifi_manager.py`, `speak.py`, `laptop_agent.py`, `index.html`, `style.css`, `app.js`, `schema.sql`, `vercel.json`, `requirements.txt` |
-| Pipeline declarado | No disponible |
-| Tipo de repositorio | Aplicación / Space de Docker, no modelo |
-| Metricas de adopción | 0 descargas, 0 likes; creado el 2026-10-25, actualizado el 2026-10-25 |
+| Arquitectura | No aplica: el repositorio no contiene un modelo propio; es un orquestador que consume modelos de Groq vía API |
+| Parametros totales | No disponible (el modelo subyacente citado es `llama-3.3-70b-versatile`, de 70 mil millones, propiedad de Meta) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible en la informacion proporcionada (depende del modelo servido por Groq) |
+| Tipos de cuantizacion | No disponible: no se distribuyen pesos |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | No disponible: no se publican pesos (safetensors, GGUF ni otros) |
 
 ## Arquitectura y entrenamiento
 
-No existe entrenamiento ni ajuste fino documentado. La arquitectura descrita es un grafo de componentes: entradas del operador (notas de voz, fotos de recibos y directivas en lenguaje natural por Telegram), telemetría sin clave (Open-Meteo, catálogo CISA KEV, feeds RSS de noticias y amenazas), un cerebro de tool calling en bucle ReAct contra Groq, memoria persistente en Supabase PostgreSQL y una capa de presentación (HUD web glassmórfico en Vercel que vocaliza los informes con `window.speechSynthesis`).
+No existe arquitectura de modelo que describir: el repositorio es un proyecto de software de orquestación. La model card detalla un grafo de componentes en el que un proceso `bot.py` actúa como motor cognitivo que recibe entradas por Telegram (notas de voz, fotos de recibos, texto), consulta fuentes externas sin clave (Open-Meteo para meteorología, el catálogo CISA KEV de vulnerabilidades explotadas y feeds de noticias) y delega el razonamiento en la nube de Groq siguiendo un patrón ReAct con tool calling. La memoria persistente reside en una base de datos Supabase PostgreSQL con tablas como `bot_memory`, `personal_ledger`, `idea_vault` y `command_queue`.
 
-La memoria se estructura en tablas explícitas: `bot_memory` (órdenes permanentes y stack tecnológico del operador), `tactical_briefings`, `personal_tasks`, `personal_ledger` (M-Pesa y recibos), `idea_vault`, `weather_reports`, `news_articles` y `cyber_alerts`, con políticas RLS de lectura pública mediante clave `anon`. El repositorio incluye además un daemon local (`halo_agent.py`, con Gemini y Groq) que escucha en el puerto 5050 y en una `command_queue` de Supabase para refactorización de código con escritura confinada a rutas, diffs unificados coloreados y rollback vía `git stash` más comprobación de sintaxis, y un escáner de red (`wifi_manager.py`) que hace fingerprinting de 20-35 servicios (Google Cast, Roku, ADB, HTTP, SSH) mediante sockets asíncronos.
-
-Como innovaciones técnicas destacables solo cabe citar decisiones de ingeniería de integración: uso de long polling para evitar infraestructura de webhooks, dependencia de APIs sin clave para telemetría y sustitución de TTS dedicado por la Web Speech API del navegador. No hay decodificación especulativa, atención lineal ni técnicas de entrenamiento propias.
+El proyecto menciona componentes adicionales como `evolution.py` (motor de automutación con validación AST), `intelligence.py` (matriz OSINT en cuatro capas), `swarm_engine.py` (subagentes con failover entre LLMs) y `halo_agent.py` (daemon local con Gemini y Groq). No se aporta información sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO, porque el autor no entrena ningún modelo. Tampoco se documentan innovaciones de inferencia (decodificación especulativa, atención lineal u otras).
 
 ## Capacidades
 
-- Generación de texto y razonamiento delegados en `llama-3.3-70b-versatile`, con persona "táctica" declarada (síntesis de amenazas estilo Cortana, precisión operativa estilo J.A.R.V.I.S., sin emojis).
-- Tool calling y ejecución multi-paso en bucle ReAct: el bot decide y ejecuta herramientas (consultas a base de datos, feeds, meteorología, tareas).
-- Transcripción de voz a texto con `whisper-large-v3-turbo` a partir de notas de voz de Telegram; el autor afirma 228x velocidad en tiempo real (dato no verificado).
-- Visión / OCR con `llama-3.2-11b-vision` para extraer importe, comercio y fechas de fotos de recibos, facturas y tickets.
-- Memoria episódica persistente: órdenes permanentes, stack tecnológico y contexto del operador almacenados en PostgreSQL.
-- Gestión de tareas y recordatorios con un bucle `check_due_tasks` que envía avisos al móvil.
-- Libro de cuentas personal: indexación automática de extractos M-Pesa, recibos de comercio e ingresos.
-- Captura de ideas por voz (fragmentos de código, letras, arquitecturas de proyecto) en `idea_vault`.
-- HUD web con vocalización de informes tácticos e interactividad (selector de seis presets tipográficos: Quantum, Stark, Cortana, Minimalist, Night City, Retro).
-- Escaneo de red Wi-Fi asíncrono con fingerprinting de banners en 20-35 servicios por dispositivo, en móvil y escritorio.
-- Puente CLI local para refactorización de código con diffs y rollback seguro.
-- Capacidades multilingües: no declaradas en la información disponible.
+- Razonamiento y generación de texto delegados en `llama-3.3-70b-versatile` con una persona definida como "táctica" (sin emojis, sin relleno).
+- Tool calling y bucles ReAct para encadenar consultas a fuentes externas y escrituras en base de datos.
+- Transcripción de voz mediante `whisper-large-v3-turbo` para directivas habladas enviadas por Telegram.
+- OCR de recibos, facturas y tickets con `llama-3.2-11b-vision` para extraer importes, fechas y datos de M-Pesa.
+- Memoria episódica persistente en PostgreSQL (órdenes permanentes, stack tecnológico del operador, tareas y plazos).
+- Gestión de recordatorios y alertas programadas mediante un bucle `check_due_tasks`.
+- Registro financiero personal indexado a partir de extractos y recibos.
+- Panel web con síntesis de voz del navegador (`window.speechSynthesis`) para leer informes situacionales.
+- Escáner de red Wi-Fi asíncrono con fingerprinting de banners en 20-35 servicios (Google Cast, Roku, ADB, HTTP, SSH).
+- Pasarelas de mensajería: SMS bidireccional vía Africa's Talking, WhatsApp vía Meta Cloud y Twilio, y sincronización entre canales.
+- Motor de subagentes "queen-worker" con validación AST y failover entre proveedores LLM.
 
 ## Casos de uso
 
-- Asistente operativo personal en Telegram: el bot recibe directivas en lenguaje natural y notas de voz, mantiene contexto entre sesiones gracias a `bot_memory` y responde con informes breves; adecuado para un único operador que centraliza recordatorios y consultas en el móvil.
-- Digitalización de gastos: el operador fotografía un recibo o ticket, `llama-3.2-11b-vision` extrae importe, comercio y fecha, y el dato se inserta en `personal_ledger` para su conciliación posterior con extractos M-Pesa.
-- Vigilancia de vulnerabilidades aplicada al stack propio: el bot descarga el catálogo CISA KEV, lo cruza con el stack registrado en `bot_memory` y genera avisos cuando aparece una explotación conocida que afecte a las tecnologías del operador.
-- Gestión de plazos: registro de tareas con fecha y bucle periódico `check_due_tasks` que empuja notificaciones al teléfono, útil para vencimientos administrativos o entregas de proyecto.
-- Captura rápida de ideas en movilidad: una nota de voz se transcribe con Whisper y se archiva en `idea_vault` con marca temporal, evitando perder fragmentos de código o decisiones de arquitectura.
-- Auditoría de red doméstica: `wifi_manager.py` enumera dispositivos asociados y fingerprinta servicios expuestos (Cast, Roku, ADB, HTTP, SSH) para detectar superficies de ataque innecesarias en la red local.
-- Refactorización asistida en local: `halo_agent.py` recibe comandos por el puerto 5050 o por la `command_queue`, aplica cambios confinados a rutas permitidas, muestra diffs unificados y revierte con `git stash` si la comprobación de sintaxis falla; encaja en un flujo de trabajo individual sin exponer el repositorio a la nube.
-- Panel de situación con lectura en voz alta: el HUD de Vercel lee los `tactical_briefings` con la Web Speech API, lo que permite consumir el informe sin mirar la pantalla.
+- Asistente operativo personal por Telegram: el sistema recibe texto, voz o imágenes y responde con informes situacionales, apoyándose en la memoria episódica para mantener contexto entre sesiones.
+- Automatización de tareas con recordatorios: el bucle `check_due_tasks` consulta plazos almacenados en PostgreSQL y empuja alertas al móvil del operador, útil para gestión de proyectos individuales.
+- Digitalización de gastos: el OCR de `llama-3.2-11b-vision` extrae importes y fechas de recibos fotografiados, que se indexan en `personal_ledger` para conciliación posterior.
+- Monitorización de vulnerabilidades: el sistema cruza el catálogo CISA KEV con el stack tecnológico declarado por el operador en `bot_memory` y genera avisos priorizados.
+- Notas de voz a acciones: la transcripción con Whisper alimenta un "voice-to-action vault" que convierte ideas habladas (fragmentos de código, arquitecturas) en entradas consultables.
+- Auditoría de red local: el escáner Wi-Fi enumera servicios expuestos en dispositivos de la red doméstica u oficina, útil para inventario y detección de superficies de ataque básicas.
+- Notificaciones multicanal: el mismo agente entrega informes por SMS (sin requerir datos móviles) y WhatsApp, lo que resulta adecuado en entornos con conectividad limitada.
+- Refactorización local asistida: el daemon `halo_agent.py` aplica parches con diffs unificados y rollback vía git stash sobre un workspace sandboxeado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra métrica de calidad, y al no distribuirse pesos no es posible evaluar el artefacto de forma directa. El único dato de rendimiento declarado es una afirmación del autor sobre la transcripción de Whisper a "228x velocidad en tiempo real", sin metodología ni condiciones de medida.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones propias ni referencias a métricas del sistema; los modelos subyacentes (`llama-3.3-70b-versatile`, `whisper-large-v3-turbo`, `llama-3.2-11b-vision`) tienen sus propias evaluaciones publicadas por Meta y OpenAI, ajenas a este proyecto.
 
 ## Requisitos de hardware
 
-- El constructo en sí no requiere GPU: `bot.py` es un daemon de Python que solo necesita conectividad saliente a Telegram, Groq y Supabase. Puede ejecutarse en una instancia de 512 MB a 1 GB de RAM, en un contenedor Docker (el Space declara `app_port: 5050`) o en un equipo de sobremesa.
-- La inferencia real ocurre en la infraestructura de Groq; no hay requisito de VRAM local para el LLM, el ASR ni el modelo de visión.
-- Autoalojamiento equivalente (estimación orientativa, no publicada por el autor): `llama-3.3-70b` en BF16 requiere del orden de 140 GB de VRAM (2x H100 80 GB o 2x A100 80 GB); en int4 roundo a 35-40 GB, viable en una A100 80 GB o H100. `llama-3.2-11b-vision` en BF16 ronda los 22 GB (A100 40 GB); en int4, 7-8 GB, cabe en una RTX 4090 de 24 GB. `whisper-large-v3-turbo` (unos 809 M de parámetros) ocupa aproximadamente 1,6 GB en FP16 y cabe en cualquier GPU consumer con 8 GB o más.
-- Despliegue recomendado por el autor: Docker para el bot, Vercel para el frontend estático, Supabase para PostgreSQL y Telegram en modo long polling (sin VPS ni dominio).
-- Alternativas de servicio si se autoalojan los motores: vLLM o TGI para el LLM, faster-whisper o WhisperX para ASR, y llama.cpp/Ollama para variantes cuantizadas en hardware consumer.
-- Latencia y throughput: no disponibles. Dependen íntegramente de la latencia de las APIs de Groq y del plan contratado; no se documentan cifras.
+- VRAM para inferencia local: no aplica. El razonamiento, la transcripción y el OCR se ejecutan en la infraestructura de Groq; el repositorio no distribuye pesos que puedan ejecutarse localmente.
+- GPU recomendadas: ninguna para el modelo, ya que la inferencia es remota. El daemon local (`halo_agent.py`) y el escáner de red pueden ejecutarse en CPU.
+- Cabe en GPU de consumo: sí, el orquestador en sí, porque no carga modelos; cualquier equipo capaz de ejecutar Python y un navegador sirve.
+- Opciones de despliegue: contenedor Docker (la model card declara `sdk: docker` con `app_port: 5050`), despliegue serverless en Vercel para el panel web y funciones de API, y ejecución del bot con long polling de Telegram sin necesidad de VPS ni dominio propio según el autor.
+- Latencia y throughput: no disponibles. Dependen de la latencia de la API de Groq y de la base de datos Supabase; el autor menciona "228x tiempo real" para Whisper, cifra que corresponde al modelo servido, no al sistema completo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables para comparar con modelos, porque el repositorio no contiene un modelo. La comparación pertinente es entre enfoques de despliegue:
+No disponible. CORTANA-AI no es un modelo de lenguaje y no existe una categoría de comparación directa. Como referencia de los componentes que consume:
 
-| Enfoque | Pesos propios | Contexto | Calidad medida | Licencia | Coste / dependencia |
-|---|---|---|---|---|---|
-| CORTANA-AI (este repositorio) | No | No disponible (limitado por Groq) | No publicada | No disponible | Free tier de Groq, Supabase y Vercel; dependencia de tres servicios externos |
-| Uso directo de la API de Groq sin capa de orquestación | No | El del modelo invocado | La del modelo invocado | La del proveedor | Menor complejidad, sin memoria persistente ni herramientas |
-| Stack autoalojado con `llama-3.3-70b` en vLLM + Whisper local | Sí | El del modelo invocado | La del modelo invocado | Licencia comunitaria de Llama | Requiere 2 GPU de 80 GB o cuantización agresiva; sin dependencia de terceros |
-| Asistentes open source genéricos con RAG y plugins | No (orquestan APIs) | Configurable | No disponible | Variable | Mayor comunidad y mantenimiento; menor especificidad operativa |
-
-Comparación entre los motores invocados, con los datos disponibles:
-
-| Motor | Parámetros | Contexto | Licencia | Formato de pesos |
+| Componente | Proveedor | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| `llama-3.3-70b-versatile` | 70B (según la model card del repositorio) | No disponible | No disponible en la información proporcionada | No disponible (API) |
-| `llama-3.2-11b-vision` | 11B (según la model card del repositorio) | No disponible | No disponible en la información proporcionada | No disponible (API) |
-| `whisper-large-v3-turbo` | No disponible | No disponible | No disponible en la información proporcionada | No disponible (API) |
+| `llama-3.3-70b-versatile` | Meta (servido por Groq) | LLM denso, 70B | Licencia comunitaria de Llama 3.3 | API de Groq |
+| `whisper-large-v3-turbo` | OpenAI (servido por Groq) | ASR | MIT (pesos originales) | API de Groq |
+| `llama-3.2-11b-vision` | Meta (servido por Groq) | LLM multimodal | Licencia comunitaria de Llama 3.2 | API de Groq |
+| CORTANA-AI | PandemicDragon | Orquestador de agente | No disponible | Repositorio de Hugging Face sin pesos |
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no hay pesos, tokenizador, configuración de generación ni artefacto evaluable. Cualquier expectativa de uso como modelo base es infundada.
-- Ausencia total de licencia declarada: no se concede ningún derecho explícito de uso, modificación ni distribución; el uso comercial es jurídicamente indeterminado.
-- Dependencia crítica de tres servicios externos (Groq, Supabase, Vercel) y de Telegram. Una caída o un cambio de política de precios o de términos de uso inutiliza el constructo.
-- Riesgo de seguridad en la gestión de secretos: la arquitectura emplea la clave `service_role` de Supabase en el bot de Python y la clave `anon` con RLS de lectura pública en el frontend. Una configuración incorrecta de las políticas RLS expone memoria personal, libro de cuentas y tareas.
-- Alucinación: al delegar el razonamiento en un LLM de terceros sin verificación factual, los informes tácticos y la extracción OCR de importes pueden contener errores; no se documenta ningún mecanismo de validación o reconciliación.
-- El escáner de red (`wifi_manager.py`) y el fingerprinting de banners pueden vulnerar términos de servicio o normativa sobre acceso a sistemas ajenos si se ejecutan fuera de redes propias.
-- El agente local escribe archivos en disco y ejecuta comandos git; el confinamiento a rutas y el rollback por `git stash` mitigan pero no eliminan el riesgo de pérdida de cambios.
-- Sin listado de idiomas: se desconoce el soporte real multilingüe, y la persona y las respuestas están orientadas a un único operador.
-- Sin benchmarks, tests de calidad ni métricas de adopción (0 descargas, 0 likes). La model card está truncada (el apartado de configuración de Telegram se corta) y la fecha de creación registrada, 2026-10-25, resulta anómala.
-- La búsqueda web realizada no devolvió resultados relacionados con el proyecto; únicamente aparecieron páginas sobre Google Translate, sin relación alguna.
+- No es un modelo evaluable: no hay pesos, tokenizador, configuración ni artefactos de inferencia en el repositorio, por lo que no puede replicarse ni auditarse localmente.
+- Licencia no declarada: no se especifican condiciones de uso comercial, redistribución ni modificación. Cualquier uso en producción requiere contactar con el autor.
+- Idiomas no declarados: aunque la model card está en inglés, no se documenta el soporte multilingüe del sistema ni de las pasarelas SMS/WhatsApp.
+- Dependencia total de servicios de terceros: Groq, Supabase, Vercel, Telegram, Africa's Talking y Meta Cloud API. Una caída o cambio de precios de cualquiera de ellos inhabilita el sistema.
+- Riesgo de alucinación heredado de los LLM subyacentes, especialmente en la síntesis de informes situacionales y en la extracción de datos de recibos vía OCR.
+- El escáner de red Wi-Fi descrito puede vulnerar términos de servicio o legislación sobre acceso a redes ajenas si se usa fuera de dispositivos propios; requiere revisión legal antes de cualquier despliegue.
+- El componente `evolution.py` con automutación de código mediante AST introduce riesgo de ejecución de código no revisado; debe aislarse en sandbox y con revisión humana.
+- La model card incluye afirmaciones no verificables ("100% unconditional fidelity", "super-powerful specialized sub-agents") sin métricas que las respalden.
+- Sin benchmarks, sin tests publicados de calidad y sin historial de descargas ni likes (0 y 0 en el momento de la consulta): madurez y mantenimiento del proyecto no verificables.
+- Fecha de creación declarada en 2026, posterior a la fecha habitual de consulta; conviene verificar la integridad y procedencia del repositorio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/PandemicDragon/CORTANA-AI
-- Groq Console (proveedor de inferencia citado): https://console.groq.com
-- Supabase (base de datos y RLS citados): https://supabase.com
-- Telegram BotFather (mencionado en la model card, entrada truncada): https://t.me/BotFather
-- Artículos, papers, blogs o demos adicionales: no disponibles en la información proporcionada ni en los resultados de la búsqueda web.
+- Groq (proveedor de inferencia citado): https://groq.com
+- Modelo `llama-3.3-70b-versatile` en Groq: https://console.groq.com/docs/models
+- Modelo `whisper-large-v3-turbo` en Groq: https://console.groq.com/docs/speech-to-text
+- Supabase (memoria persistente): https://supabase.com
+- Vercel (panel web): https://vercel.com
+- Africa's Talking (pasarela SMS): https://africastalking.com
+- Meta Cloud API para WhatsApp: https://developers.facebook.com/docs/whatsapp/cloud-api
+- Catálogo CISA KEV: https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+- Open-Meteo: https://open-meteo.com

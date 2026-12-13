@@ -2,115 +2,108 @@
 
 ## Resumen
 
-Qwen3.5-4B-Jev es un adaptador LoRA publicado por xuhaodev sobre el modelo base Qwen/Qwen3.5-4B, concebido no como un modelo generativo sino como un modelo de decision con prefill unico. Su funcion es recibir un estado textual, unas instrucciones y un conjunto completo de criterios, y devolver decisiones tipadas: Choice (distribucion sobre candidatos y argmax), Score (distribucion ordinal y nivel esperado) y Noul (probabilidad de la interpretacion verdadera frente a la falsa). No decodifica tokens de respuesta ni genera JSON: reutiliza el ultimo estado oculto valido del backbone, lo pasa por una cabeza escalar en FP32 y ensambla la respuesta en codigo.
+Qwen3.5-4B-Jev es un adaptador LoRA publicado por xuhaodev sobre el modelo base Qwen/Qwen3.5-4B, orientado a tomar decisiones estructuradas en lugar de generar texto libre. El modelo recibe un estado (texto o JSON) y un conjunto de preguntas tipadas (choice, score, noul) y devuelve distribuciones de probabilidad sobre las opciones, sin decodificar tokens de respuesta. Se trata de un modelo de decisión "prefill-only": solo procesa el prompt y utiliza el último estado oculto valido para alimentar una cabeza escalar FP32 que produce la respuesta.
 
-Tecnicamente es un fine-tuning local sobre el backbone multimodal de Qwen3.5-4B, cargado en NF4 4-bit con doble cuantizacion y computo en BF16, con un LoRA de rango 16 sobre el modelo congelado. El repositorio (0,1 GB) contiene el adaptador, la cabeza escalar, el procesador, temperaturas calibradas y codigo de inferencia independiente; los pesos base se descargan aparte. La licencia es Apache 2.0 y los idiomas declarados son chino e ingles.
+El modelo es relevante porque propone una interfaz tipada y determinista para tareas de clasificacion y puntuacion dentro de pipelines de agentes, evitando la generacion de JSON autodeclarado y las probabilidades numericas autoreportadas. Segun el autor, alcanza 99/100 de acuerdo de referencia en un diagnostico de intencion implicita en chino y 1.521/1.521 decisiones externas validas en nueve tareas.
 
-Su relevancia actual es de nicho pero clara: propone un patron de inferencia de baja latencia y sin generacion libre para tareas de decision estructurada (clasificacion de intencion implicita, puntuacion ordinal, verificacion de hipotesis), con una evaluacion publica acotada: 99/100 de acuerdo con la referencia en el benchmark jev-benchmark v1.0.0 y 10/10 pares de contraste de contexto superados. El autor advierte que ese resultado corresponde a un diagnostico chino de 100 items de intencion implicita y no a una precision de proposito general.
+La ficha se basa exclusivamente en la model card y los metadatos publicados. El repositorio contiene solo el adaptador, la cabeza de decision, el procesador, las temperaturas calibradas y el codigo de inferencia (0,1 GB); los pesos del modelo base se descargan por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone transformer multimodal (Qwen3.5-4B congelado) + adaptador LoRA sobre el backbone + cabeza escalar FP32; inferencia prefill-only, sin decodificacion de tokens |
-| Parametros totales | Base: aproximadamente 4B nominales (una ficha de terceros de Qwen3.5-4B indica 4,7B). Adaptador: 32.467.456 parametros entrenables |
-| Parametros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | Transformer multimodal (base Qwen3.5-4B) con adaptador LoRA y cabeza escalar de decision FP32 |
+| Parametros totales | 4B en el modelo base; 32.467.456 parametros entrenables en el adaptador |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NF4 4-bit con doble cuantizacion y computo en BF16 para el modelo base; adaptador LoRA y cabeza escalar en FP32/BF16 segun modulo |
+| Tipos de cuantizacion | NF4 4-bit con doble cuantizacion y computo BF16 (base congelada) |
 | Idiomas soportados | chino (zh) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA), cabeza escalar FP32 y modulos Python de inferencia; no se publica GGUF |
-
-Otros datos tecnicos declarados: revision del modelo base fijada en `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`; LoRA con rango 16, alpha 32 y dropout 0,05; identificador de API `qwen35-4b-jev-v1`; tamano del repositorio 0,1 GB; fecha de creacion 2026-10-01.
+| Formato de pesos | safetensors (adaptador PEFT); pesos base descargados por separado |
+| Libreria | PEFT |
+| Modelo base | Qwen/Qwen3.5-4B (revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a) |
+| Identificador de API | qwen35-4b-jev-v1 |
+| Version de la pila de inferencia | Transformers 5.15.0, PEFT 0.20.0, bitsandbytes 0.50.2, FLA 0.5.2 |
 
 ## Arquitectura y entrenamiento
 
-El pipeline es: estado + instrucciones + criterios completos + candidato, pasado por el Qwen3.5-4B congelado en NF4 mas el LoRA de lenguaje; se toma el ultimo estado oculto valido y se aplica una cabeza escalar FP32; despues, softmax por pregunta con temperatura calibrada y ensamblado tipado de la respuesta en codigo. Los criterios completos se incluyen en cada entrada candidata, lo que difiere del enfoque de LLM2Jev, que hace puntuacion si/no independiente con normalizacion posterior. La metrica de confianza publicada es `1 − H(p)/log(K)`, una estadistica de concentracion, no una probabilidad calibrada de acierto.
+El flujo de inferencia es el siguiente: se concatenan el estado, las instrucciones, los criterios completos y el candidato; el texto pasa por el modelo base Qwen3.5-4B congelado en NF4 4-bit y un adaptador LoRA de lenguaje; se toma el ultimo estado oculto valido y se alimenta una cabeza escalar FP32; se aplica softmax por pregunta con temperatura calibrada; y la respuesta tipada se ensambla en codigo. No hay decodificacion de tokens de respuesta ni JSON generado. La confianza reportada es `1 − H(p)/log(K)`, una estadistica de concentracion, no una probabilidad calibrada de acierto.
 
-El entrenamiento uso 6.000 preguntas: 2.449 referencias semanticas y 3.551 reglas verificables por programa. Los conjuntos de desarrollo, calibracion y test interno son de 600 preguntas cada uno, con separacion de fuentes por grupos. Se entrenaron 2 epocas con 750 actualizaciones del optimizador y acumulacion de 16 preguntas, con tasas de aprendizaje de 1e-5 para el LoRA y 5e-5 para la cabeza escalar. El objetivo combina entropia cruzada sobre candidatos, perdida ordinal para Score y consistencia entre vistas equivalentes verificadas; el checkpoint seleccionado es el de la epoca 2 segun NLL macro por familia y primitiva en desarrollo. Los datos semanticos proceden de registros sinteticos revisados generados con GPT-6 Luna, Grok 4.7 y GPT-6 Sol: son referencias de profesor, no anotaciones humanas nuevas. Los registros de entrenamiento en bruto no se distribuyen. El benchmark publico quedo excluido de entrenamiento, seleccion de checkpoint y calibracion, con bloqueo por hash antes de la ejecucion final de 100 peticiones, aunque el autor reconoce que no puede descartar exposicion del benchmark durante el preentrenamiento del modelo base.
+El adaptador tiene rango 16, alpha 32 y dropout 0,05, con 32.467.456 parametros entrenables. Se entreno durante 2 epocas y 750 actualizaciones del optimizador, con acumulacion de 16 preguntas, learning rate de 1e-5 para el LoRA y 5e-5 para la cabeza escalar. El conjunto de entrenamiento consta de 6.000 preguntas: 2.449 referencias semanticas y 3.551 reglas verificables por programa. La particion dev/calibracion/test interno es de 600/600/600 preguntas con separacion por grupos de origen. La funcion de perdida combina entropia cruzada sobre candidatos, perdida ordinal para Score y consistencia entre vistas equivalentes verificadas. Las etiquetas semanticas provienen de registros sinteticos revisados generados con GPT-6 Luna, Grok 4.7 y GPT-6 Sol, y son referencias de profesor, no anotaciones humanas nuevas. Los registros de entrenamiento en bruto no se distribuyen en el repositorio.
 
 ## Capacidades
 
-- Decision estructurada tipada con tres primitivas: Choice (distribucion sobre candidatos y argmax), Score (distribucion por niveles ordenados y nivel esperado empezando en 0) y Noul (probabilidad de la interpretacion verdadera mediante puntuacion de candidatos falsos/verdaderos).
-- Entrada en formato de estado textual: cadenas de texto y estados en JSON.
-- Inferencia prefill-only: una unica pasada hacia delante, sin generacion de tokens, sin JSON generado y sin probabilidades numericas autodeclaradas por el modelo.
-- Consistencia de contexto: los pares de contraste con misma frase final se resuelven correctamente en 10 de 10 casos segun la evaluacion publicada.
-- Soporte de criterios explicitos por pregunta (mapas etiqueta-descripcion para Choice, listas ordenadas para Score).
-- Idiomas: chino e ingles declarados.
-- No soporta, en esta version, entrada de imagen: la version validada es solo texto, pese a que el backbone base sea multimodal.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso como capacidades del modelo; la cabeza escalar sustituye a la generacion de texto.
+- Decision de tipo choice: devuelve la distribucion sobre candidatos y el argmax.
+- Puntuacion de tipo score: devuelve la distribucion sobre niveles ordenados y el nivel esperado, empezando en 0.
+- Evaluacion de tipo noul: probabilidad de la interpretacion verdadera a partir de la puntuacion de candidatos falsos y verdaderos.
+- Calculo de confianza como estadistica de concentracion de la distribucion.
+- Acepta estados en texto plano y en JSON.
+- Interfaz tipada por pregunta con instrucciones y criterios completos incluidos en la entrada.
+- Inferencia solo de prefill, sin generacion autoregresiva.
+- Soporte de multiples preguntas en una misma llamada.
+- Capacidades multimodales heredadas del backbone: la model card indica que el adaptador se monta sobre el backbone multimodal, pero esta version valida solo texto.
+- Idiomas: chino e ingles.
 
 ## Casos de uso
 
-- Triaje de tickets de atencion al cliente en chino: el modelo recibe el estado del pedido y las preguntas tipadas (por ejemplo, estado de envio como Choice y progreso como Score) y devuelve etiquetas con distribucion, sin generar texto libre. Encaja cuando la salida debe ser una etiqueta consumible por un sistema.
-- Clasificacion de intencion implicita en conversaciones: util para inferir lo que el usuario quiere decir cuando no lo explicita, que es precisamente el tipo de diagnostico con el que se valido el modelo.
-- Puntuacion ordinal de riesgo o severidad: la primitiva Score devuelve el nivel esperado sobre un orden definido en los criterios, adecuada para colas de moderacion o priorizacion por gravedad.
-- Verificacion de hipotesis con la primitiva Noul: dado un enunciado y su negacion, devuelve la probabilidad de la interpretacion verdadera, util como verificador barato dentro de un pipeline mas grande.
-- Enrutado de bajo coste en arquitecturas de agentes: al ser prefill-only y no decodificar tokens, la salida es una decision, no una respuesta, lo que permite usarlo como router o juez entre ramas de un agente multi-paso.
-- Extraccion estructurada desde estados JSON: con soporte de estados en JSON, se puede alimentar con el estado de un workflow y obtener etiquetas tipadas para persistir en base de datos.
-- Auditoria de consistencia contextual: los pares de contraste con misma frase final permiten comprobar si un sistema usa el estado final o se ancla en el historial, aplicable a validacion de pipelines de decision.
-- Investigacion sobre cabezas de decision frente a generacion: sirve como referencia reproducible para comparar decision prefill-only contra enfoques de puntuacion si/no independiente como LLM2Jev.
+- Clasificacion de estado de pedidos en comercio electronico: con un estado textual como "el pedido esta pagado pero el almacen registra que no se ha enviado", el modelo responde a preguntas choice sobre estado de envio, noul sobre si se ha pagado y score sobre el progreso, con distribuciones en lugar de texto libre.
+- Enrutamiento de tickets de soporte: recibir el texto del ticket como estado y preguntas choice sobre categoria, prioridad y necesidad de escalado, aprovechando que los criterios completos se incluyen en la entrada para fijar la semantica de cada opcion.
+- Extraccion de intencion implicita en asistentes conversacionales: el diagnostico de 100 items en chino sugiere uso en deteccion de intencion cuando el usuario no la declara explicitamente, con salida tipada apta para consumo programatico.
+- Verificacion de hechos estructurados: usar preguntas noul para comprobar si un estado implica una afirmacion concreta, comparando la puntuacion de la interpretacion verdadera frente a la falsa.
+- Puntuacion ordinal en evaluacion de calidad: preguntas score con niveles ordenados (por ejemplo, progreso de una tarea o severidad de un incidente) y nivel esperado como salida numerica directamente utilizable.
+- Control de calidad en pipelines de agentes: sustituir la generacion de JSON autodeclarado por decisiones tipadas con distribuciones y confianza, lo que facilita validacion, umbrales y trazabilidad en produccion.
+- Moderacion o triaje con multiples preguntas: enviar un mismo estado con varias preguntas choice, score y noul en una sola llamada y agregar las salidas en codigo.
 
 ## Benchmarks y rendimiento
 
-Evaluacion publicada en jev-benchmark v1.0.0 (commit `d6308af`), ejecucion completada el 2026-10-01 a las 21:40 UTC. Es un diagnostico chino de 100 items sobre intencion implicita.
+Los datos publicados provienen de haxudev/jev-benchmark (comparacion guardada el 2026-10-12) y de la model card.
 
-| Metrica | Resultado |
-|---|---:|
-| Acuerdo global con la referencia | 99/100 (99 %) |
-| Subconjunto "marriage" | 50/50 |
-| Subconjunto "girlfriend-hint" | 49/50 |
-| Pares de contraste de contexto (misma frase final, ambos correctos) | 10/10 |
+| Evaluacion | Resultado |
+|---|---|
+| Diagnostico de intencion implicita en chino (100 items) | 99/100 de acuerdo de referencia |
+| Pares de contraste de contexto | 10/10 superados |
+| Decisiones externas validas en nueve tareas | 1.521/1.521 |
+| Controles de inversion de opciones | incluidos en las nueve tareas |
 
-La latencia media, P50 y P95 de decision completa aparece truncada en la model card, por lo que no esta disponible. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+La cifra del 99 % es especifica del diagnostico de 100 items de intencion implicita en chino. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. La comparacion con TypeSafe Jev y Microsoft Decision-1 esta referenciada en el repositorio de benchmarks, pero sus cifras no se detallan en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- Validacion oficial: Linux aarch64, NVIDIA GB10, CUDA 13 y Python 3.12. El autor indica que otras combinaciones de GPU y plataforma no han sido validadas para esta version.
-- VRAM estimada para inferencia: no publicada de forma explicita. Como referencia de orden de magnitud, un backbone de aproximadamente 4B en NF4 4-bit ocupa del orden de 2,5 a 3 GB de pesos, mas el adaptador (32,5 M de parametros) y los estados de activacion; una horquilla razonable de trabajo seria de 4 a 8 GB, pero es una estimacion no confirmada por el autor.
-- GPU recomendadas: la unica validada es NVIDIA GB10. Para otras GPU (A100, H100, RTX 4090, etc.) no hay validacion publicada.
-- GPU de consumo: por tamano, deberia caber en GPU de consumo con 8 GB o mas de VRAM, pero no hay confirmacion oficial para esta release.
-- Opciones de despliegue: no se soporta un `AutoModelForCausalLM` generico ni, segun lo publicado, formatos GGUF para llama.cpp u Ollama. El despliegue previsto es el cargador propio `JevModel` del repositorio, con la pila fijada Transformers 5.15.0, PEFT 0.20.0, bitsandbytes 0.50.2 y FLA 0.5.2. No requiere `trust_remote_code`.
-- Latencia y throughput: no disponibles. El autor no publica cifras de inferencia para esta release.
+- VRAM estimada: no disponible de forma explicita. El modelo base de 4B en NF4 4-bit con doble cuantizacion y computo BF16 ocupa aproximadamente 2-3 GB de pesos, mas el adaptador (0,1 GB) y las activaciones; una estimacion prudente situa el total en torno a 4-6 GB, aunque no es un dato publicado.
+- GPU validadas: NVIDIA GB10 en Linux aarch64 con CUDA 13 y Python 3.12. Otras combinaciones de GPU y plataforma no han sido validadas para esta version.
+- GPU consumer: por tamano, deberia caber en GPUs consumer con 8 GB o mas, pero el autor no lo ha validado.
+- Despliegue: el autor indica usar el cargador propio `JevModel.from_pretrained` en lugar de un pipeline generico `AutoModelForCausalLM`, ya que el adaptador necesita la cabeza escalar y la plantilla correspondiente. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Enfoque | Salida | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-Jev | Qwen/Qwen3.5-4B | LoRA + cabeza escalar, prefill-only, criterios completos por candidato | Choice, Score, Noul tipados | Apache 2.0 | Adaptador en Hugging Face; base aparte |
-| LLM2Jev | no disponible | Puntuacion si/no independiente con normalizacion | Verificacion si/no | no disponible | Repositorio en GitHub |
-| openjev (AlexWortega) | Qwen3.5 | Cross-encoder tipo NLI que lee premisa e hipotesis | Entailment, contradiction, neutral | no disponible | Hugging Face |
-| QwenJev (RJMSWD) | Qwen3.5-4B (vision-lenguaje) | Herramienta de juicio visual local, una pasada hacia delante | Opcion y probabilidad | no disponible | GitHub |
-| Qwen3.5-4B (base) | — | Modelo multimodal generativo de proposito general | Texto generado | no disponible en la informacion | Hugging Face |
+| Qwen3.5-4B-Jev | 4B base + 32,4M adaptador | no disponible | Decision tipada prefill-only sobre Qwen3.5-4B | Apache 2.0 | Hugging Face |
+| TypeSafe Jev | no disponible | no disponible | Decisiones tipadas (primitivas de TypeSafe) | no disponible | no disponible |
+| Microsoft Decision-1 | no disponible | no disponible | Modelo de decision | no disponible | no disponible |
 
-Los datos de parametros, contexto y rendimiento de las alternativas no estan disponibles en la informacion proporcionada, por lo que la comparacion se limita al enfoque y la interfaz de salida. La diferencia clave de Qwen3.5-4B-Jev frente a LLM2Jev es que incluye los criterios completos en cada entrada candidata en lugar de normalizar puntuaciones si/no independientes; frente a openjev, la tarea no es NLI de tres clases sino decision tipada con tres primitivas.
+El autor indica que Qwen3.5-4B-Jev es un modelo independiente de tipo Jev, no un modelo oficial de TypeSafe ni una reproduccion de sus pesos. La comparacion de tres modelos esta referenciada en el repositorio de benchmarks, pero los datos concretos de los competidores no se incluyen en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de decision, no generativo: no produce texto libre ni JSON generado; cualquier caso de uso que requiera respuesta redactada necesita otro modelo.
-- Modelo solo texto en esta version, pese a que el backbone Qwen3.5-4B sea multimodal. No hay validacion de entrada de imagen.
-- Idiomas limitados a chino e ingles; no se declara soporte de castellano.
-- La metrica de confianza `1 − H(p)/log(K)` es una estadistica de concentracion, no una probabilidad calibrada de acierto; no debe interpretarse como certeza.
-- El resultado de 99/100 procede de un diagnostico chino de 100 items de intencion implicita; el propio autor advierte que no representa precision de proposito general.
-- Los datos semanticos de entrenamiento son referencias generadas por profesores (GPT-6 Luna, Grok 4.7, GPT-6 Sol), no anotaciones humanas, con el sesgo que ello implica.
-- El autor no puede descartar exposicion del benchmark publico durante el preentrenamiento del modelo base.
-- Validacion de plataforma muy estrecha: solo Linux aarch64, NVIDIA GB10, CUDA 13 y Python 3.12, con versiones fijadas de Transformers, PEFT, bitsandbytes y FLA.
-- El identificador de API (`qwen35-4b-jev-v1`) no coincide con el nombre publico del repositorio (Qwen3.5-4B-Jev).
-- Requiere descargar el modelo base por separado y usar el cargador propio; un pipeline generico no reproduce el modelo evaluado.
-- Licencia Apache 2.0, que en principio permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-4B, cuya licencia no consta en la informacion disponible.
-- El repositorio no incluye los registros de entrenamiento en bruto, lo que limita la reproducibilidad completa.
+- Solo se valida texto en esta version, aunque el adaptador se monta sobre un backbone multimodal.
+- Idiomas soportados limitados a chino e ingles.
+- Las etiquetas de entrenamiento son referencias de profesor generadas por modelos, no anotaciones humanas; pueden heredar sesgos de esos modelos.
+- La confianza reportada es una estadistica de concentracion, no una probabilidad calibrada de acierto; no debe interpretarse como tal en produccion.
+- La cifra de 99/100 corresponde a un unico diagnostico de 100 items en chino; no es un indicador general de rendimiento.
+- No se puede descartar la exposicion del benchmark publico durante el preentrenamiento del modelo base.
+- La model card no detalla sesgos conocidos ni tasas de alucinacion; al no generar texto, el riesgo de alucinacion se traslada a la seleccion de opciones y a la calibracion de la cabeza escalar.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-4B, que se distribuye por separado.
+- Solo se ha validado en Linux aarch64 con NVIDIA GB10, CUDA 13 y Python 3.12; otras plataformas no estan verificadas.
+- Es necesario usar el cargador propio y una revision fija del Hub para reproducibilidad; un pipeline generico no reproduce el modelo evaluado.
+- Los registros de entrenamiento en bruto no se distribuyen, lo que limita la auditoria independiente del dataset.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/xuhaodev/Qwen3.5-4B-Jev
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Repositorio del benchmark: https://github.com/haxudev/jev-benchmark
-- Informe de evaluacion: https://github.com/haxudev/jev-benchmark/blob/main/results/qwen35-4b-report.md
-- Resultados en bruto: `evaluation/jev-benchmark.json` (dentro del repositorio del benchmark)
-- Commit del benchmark: https://github.com/haxudev/jev-benchmark/tree/d6308af55b0331f56558203606ec8f1057ca61a6
+- Repositorio de benchmarks: https://github.com/haxudev/jev-benchmark
+- Comparacion de tres modelos: https://github.com/haxudev/jev-benchmark/blob/main/results/three-models-20261012-complete-external-report.md
 - LLM2Jev: https://github.com/Yinsongxu/LLM2Jev
 - Primitivas de TypeSafe: https://docs.typesafe.ai/introduction
-- QwenJev (RJMSWD): https://github.com/RJMSWD/QwenJev/tree/main/
-- openjev (AlexWortega): https://huggingface.co/AlexWortega/openjev
-- Ficha de terceros de Qwen3.5-4B: https://theapplied.co/models/qwen-qwen3-5-4b
-- Qwen3-4B en Qualcomm AI Hub: https://github.com/qualcomm/ai-hub-models/blob/main/src/qai_hub_models/models/qwen3_4b/README.md

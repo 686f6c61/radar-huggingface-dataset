@@ -2,110 +2,113 @@
 
 ## Resumen
 
-LFM2.5-24B-A2B-ROCmFP4-GGUF es una cuantización de 4 bits en formato GGUF del modelo LiquidAI/LFM2.5-24B-A2B, publicada por el usuario kingjones777. El modelo base es un transformer de mezcla de expertos (MoE) desarrollado por Liquid AI, con 23.971.587.712 parámetros totales y aproximadamente 2.000 millones de parámetros activos por token (top-4 sobre 64 expertos). Esta versión concreta emplea el tipo de tensor propietario ROCmFP4, pensado específicamente para GPUs integradas AMD con arquitectura gfx1151 (Strix Halo, Ryzen AI Max+ 395, Radeon 8060S).
+LFM2.5-24B-A2B-ROCmFP4-GGUF es una cuantización de 4 bits en formato GGUF del modelo LiquidAI/LFM2.5-24B-A2B, un modelo de mezcla de expertos (MoE) desarrollado por Liquid AI. La cuantización la publica el usuario kingjones777 y está específicamente optimizada para hardware AMD Strix Halo (gfx1151), en concreto el Ryzen AI Max+ 395 con GPU integrada Radeon 8060S. El objetivo es hacer viable la inferencia local de un modelo de casi 24.000 millones de parámetros en un equipo con memoria unificada de 128 GB.
 
-La relevancia de esta ficha radica en que no se trata de una cuantización estándar de llama.cpp, sino de un artefacto optimizado para hardware AMD concreto: los ficheros usan tipos de tensor ROCmFP4 (identificadores 100 y superiores) que la build oficial de llama.cpp no puede cargar, y requieren el runtime Super ROC del propio autor. El resultado es un fichero de 13,6 GB que alcanza 4,53 bits por peso y que, según las mediciones del autor, obtiene una perplejidad de 14,2330 en wikitext-2, mejor que el Q4_K_M estándar (15,3536) y peor que el fichero QAD del proveedor (13,9774).
+El modelo base emplea una arquitectura híbrida poco convencional: 40 capas, de las cuales 30 son capas de convolución corta con doble compuerta (short-convolution) y 10 son capas de atención con consultas agrupadas (GQA), más 2 capas densas iniciales. Es un MoE con 64 expertos y enrutamiento top-4. El contexto nativo es de 131.000 tokens y el vocabulario de 128.000 entradas con embeddings atados.
 
-El modelo conserva la arquitectura híbrida del original: 40 capas (30 de convolución corta con doble compuerta y 10 de atención con grouped-query attention), 2 capas densas iniciales, tamaño oculto de 2048, vocabulario de 128K con embeddings atados y contexto nativo de 131K tokens. Está pensado para servir en local sobre un único SoC AMD con memoria unificada de 128 GB, con un rendimiento medido de 2.459 tok/s en prefill y 97,8 tok/s en generación.
+La relevancia de esta ficha es doble: por un lado documenta el modelo base de Liquid AI; por otro, describe una receta de cuantización propietaria (ROCmFP4, tipos de tensor 100 y superiores) que no carga en llama.cpp estándar y requiere el runtime Super ROC del propio autor. Los pesos ocupan 13,58 GB y ofrecen una perplejidad de 14,2330 en wikitext-2, mejor que el Q4_K_M estándar (15,3536).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido: 40 capas (30 de convolución corta con doble compuerta + 10 de grouped-query attention), 2 capas densas iniciales, tamaño oculto 2048, vocabulario 128K con embeddings atados |
-| Parametros totales | 23.971.587.712 |
-| Parametros activos | Aproximadamente 2.000 millones (MoE con 64 expertos, top-4) |
-| Longitud de contexto | 131.072 tokens nativos (la receta de servicio del autor usa 32.768) |
-| Tipos de cuantizacion | Q4_0_ROCMFP4 para expertos, atención, proyecciones de convolución corta y feed-forward denso; Q6_K para el embedding de tokens (también cabeza de salida atada); F32 para routers, normas, `exp_probs_b` y estado de convolución corta. Media de 4,53 bits por peso |
+| Arquitectura | Transformer híbrido MoE: 30 capas de convolución corta con doble compuerta + 10 capas de atención GQA + 2 capas densas iniciales; 64 expertos, top-4 |
+| Parametros totales | 23.971.587.712 (23,97 B) |
+| Parametros activos | no disponible (top-4 de 64 expertos, cifra exacta no publicada en la información disponible) |
+| Longitud de contexto | 131.000 tokens nativos (la receta de servicio de ejemplo usa 32.768) |
+| Tipos de cuantizacion | Q4_0_ROCMFP4 para expertos, atención, convoluciones y FFN densa; Q6_K para embeddings/token_embd; F32 para routers, normas, exp_probs_b y estado de convolución corta; 4,53 bits por peso |
 | Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | GGUF (un único fichero: `LFM2.5-24B-A2B-Q4_0_ROCMFP4_LEAN.gguf`, 13.578.191.040 bytes) |
+| Licencia | lfm1.0 (other), enlace a la licencia del modelo base |
+| Formato de pesos | GGUF (tipos de tensor ROCmFP4, IDs 100+) |
+| Tamano del fichero | 13.578.191.040 bytes (13,58 GB) |
+| Tensores | 428 |
+| Vocabulario | 128.000 entradas, embeddings atados |
+| Tamano oculto | 2.048 |
+| Cabeza MTP | no incluida |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LFM2.5-24B-A2B es un transformer de mezcla de expertos con 64 expertos y enrutamiento top-4. La arquitectura combina 30 capas de convolución corta con doble compuerta y 10 capas de atención con grouped-query attention, precedidas por 2 capas densas. El tamaño oculto es de 2048, el vocabulario de 128K tokens con embeddings atados a la cabeza de salida, y el contexto nativo alcanza los 131.072 tokens. El modelo no incluye cabeza MTP (multi-token prediction).
+El modelo base es un MoE con 64 expertos y activación top-4 sobre una columna de 40 capas. La mayor parte de la profundidad (30 capas) usa convolución corta con doble compuerta en lugar de atención, y solo 10 capas emplean atención con consultas agrupadas (GQA). Las dos primeras capas son densas. El tamaño oculto es de 2.048 y el vocabulario de 128.000 tokens con embeddings atados a la cabeza de salida. Esta combinación híbrida busca reducir el coste de atención en contextos largos manteniendo capacidad de modelado local.
 
-Sobre el entrenamiento del modelo base no se proporciona información en la documentación disponible (número de tokens, composición del dataset, uso de RLHF o DPO). Lo que sí está documentado es el proceso de cuantización de esta versión: se parte del fichero QAD (quantization-aware) de 4 bits del proveedor, se reconvierte a F16 con `llama-quantize --allow-requantize` y se aplica la receta LEAN con `gufo-quant`, usando el preset de protección `lfm2moe-v0`, que se reduce a una única regla: mantener `token_embd.weight` en Q6_K. El resultado son 428 tensores a 4,53 bits por peso. El autor justifica construir desde el fichero QAD en lugar de desde BF16 porque la misma receta LEAN sobre BF16 da perplejidad 16,0320 (1,044 veces el Q4_K_M estándar), mientras que sobre QAD da 14,2330 (0,927 veces).
+Sobre el entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO) no hay información en los datos proporcionados. La model card de esta cuantización tampoco detalla el proceso de alineación. Lo que sí documenta es la receta de cuantización: se parte del fichero QAD (quantization-aware) Q4_0 del proveedor, se reconvierte a F16 y se recuantiza con la herramienta `superroc-quant` aplicando el preset de protección `lfm2moe-v0`, que mantiene el tensor `token_embd.weight` en Q6_K. El autor justifica construir desde el fichero QAD y no desde BF16: la misma receta LEAN sobre BF16 da perplejidad 16,0320, mientras que sobre el QAD da 14,2330.
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general, con pipeline `text-generation` y etiqueta `conversational`.
-- Razonamiento multi-paso y uso de herramientas: la model card reporta 7/7 llamadas correctas con `tool_choice: required` y 6/7 con `tool_choice: auto` en el conjunto de pruebas del autor.
-- Llamadas a herramientas en formato pythonic propio del modelo, incluyendo llamadas requeridas, con nombre, en paralelo y en streaming.
-- Generación de código: medida a 101,8 tok/s de media en 6 prompts de hasta 256 tokens.
-- Capacidades multilingües: no disponible (no se documentan idiomas soportados).
-- No se documentan capacidades de visión, audio ni modo thinking explícito para esta variante.
+- Generación de texto conversacional (pipeline text-generation, tag conversational).
+- Razonamiento multi-paso y uso de herramientas: la model card reporta 7/7 llamadas correctas con `tool_choice=required` y 6/7 con `tool_choice=auto`.
+- Formato de tool calling propio de tipo pythonic, con soporte de llamadas requeridas, nombradas, paralelas y en streaming.
+- Generación de código: medida específica de generación de código a 101,8 tok/s de media en 6 prompts.
+- Soporte de prompt caching: un prompt repetido de 2.412 tokens alcanza el primer token en 2,2 ms.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking, visión o audio: no disponibles; la información no los menciona.
 
 ## Casos de uso
 
-- Asistente conversacional local en estación de trabajo AMD Strix Halo: el modelo cabe en los 128 GB de memoria unificada del Ryzen AI Max+ 395 y permite servir un asistente multi-turno con contexto de 32K sin depender de la nube, a 97,8 tok/s de generación.
-- Automatización de agentes con tool calling: las llamadas a herramientas en formato pythonic, incluyendo paralelas y en streaming, permiten construir agentes que consulten APIs, ejecuten comandos o encadenen pasos, con una tasa de acierto reportada de 7/7 en modo requerido.
-- Generación de código en local para equipos con hardware AMD: la velocidad medida de 101,8 tok/s en prompts de código lo hace viable para autocompletado y generación de funciones en un IDE, sin GPU dedicada.
-- Procesamiento de documentos largos: con 131K tokens de contexto nativo, admite resumir o extraer información de contratos, informes o expedientes completos en una sola pasada, siempre que se ajuste el parámetro `--context` del servidor.
-- Servicio de inferencia con caché de prompt para aplicaciones interactivas: la caché de prompt funciona (un prompt repetido de 2.412 tokens alcanza el primer token en 2,2 ms), lo que reduce la latencia percibida en asistentes con system prompt fijo.
-- Prototipado e investigación sobre cuantización de bajo bit: el fichero sirve como referencia reproducible de la receta LEAN y del formato ROCmFP4, con perplejidad y ratios publicados frente a Q4_K_M y QAD, útil para estudiar el impacto de la cuantización en modelos MoE.
-- Despliegue en entornos con restricciones de conectividad o privacidad: al ejecutarse íntegramente en local sobre un único SoC, permite procesar datos sensibles sin salida a internet.
+- Asistente conversacional local en estación de trabajo AMD Strix Halo: con 13,58 GB de pesos y 128 GB de memoria unificada, el modelo cabe holgadamente y permite conversaciones multi-turno con contexto de hasta 32.768 tokens en la configuración de ejemplo, sin depender de la nube.
+- Agente con tool calling en producción interna: el modelo ejecuta llamadas a funciones en formato pythonic con acierto 7/7 en modo requerido, lo que lo hace apto para orquestar APIs, consultas a bases de datos o automatizaciones de escritorio en un pipeline de agentes.
+- Generación de código asistida en el IDE: a ~102 tok/s de generación en la Radeon 8060S, es viable para autocompletado y generación de funciones en un flujo de desarrollo local, integrándolo vía endpoint compatible con la API de OpenAI.
+- Procesamiento de documentos largos: el contexto nativo de 131.000 tokens permite resumir o extraer información de contratos, informes o expedientes completos en una sola pasada, algo que modelos de 7-8 B con contexto de 8-32 K no cubren.
+- Servicio de inferencia autoalojado para equipos pequeños: con `superroc serve` se expone un endpoint compatible con clientes OpenAI; el prompt cache reduce la latencia en cargas repetitivas (sistemas de prompt fijos, plantillas).
+- Prototipado e investigación en hardware consumer de gama alta: permite evaluar un MoE de 24 B con contexto de 128 K en una máquina de sobremesa con memoria unificada, sin GPU dedicada de datacenter.
+- Clasificación y extracción de entidades sobre lotes de texto: el procesamiento de prompt a 2.459 tok/s en prefill hace rentable procesar lotes grandes de documentos cortos.
 
 ## Benchmarks y rendimiento
 
-Perplejidad en wikitext-2 test (contexto de 512 tokens, 320 chunks) con llama.cpp build ROCmFPX; ratio frente al Q4_K_M estándar, menor es mejor:
+Perplejidad en wikitext-2 test (contexto de 512 tokens, 320 fragmentos), menor es mejor:
 
-| Build | Perplejidad | Ratio vs stock |
-|---|---|---:|
+| Build | Perplejidad | Ratio vs stock Q4_K_M |
+|---|---|---|
 | Vendor QAD-Q4_0 | 13,9774 | 0,910 |
 | Este fichero (LEAN desde QAD) | 14,2330 | 0,927 |
 | Stock Q4_K_M | 15,3536 | 1,000 |
 | LEAN desde BF16 | 16,0320 | 1,044 |
 
-En el runtime Super ROC, el mismo fichero da 14,5655 en la ruta de decode y 14,5154 en prefill por lotes, frente a 14,5560 en llama.cpp (build ROCmFPX) con el mismo fichero y texto.
-
-Rendimiento medido en AMD Ryzen AI Max+ 395 (Radeon 8060S, gfx1151), 128 GB, ROCm 7.13.0, una petición a la vez, temperatura 0, caché de prompt fría y sin drafter:
+Rendimiento medido en Super ROC sobre Ryzen AI Max+ 395 (Radeon 8060S, gfx1151), 128 GB, ROCm 7.13.0, una petición a la vez, temperatura 0, caché de prompt fría, sin drafter:
 
 | Medición | Resultado |
-|---|---:|
-| Procesamiento de prompt, prompt de 1.518 tokens | 2.459,2 tok/s |
+|---|---|
+| Procesamiento de prompt, 1.518 tokens | 2.459,2 tok/s |
 | Generación tras ese prompt (hasta 256 tokens) | 97,8 tok/s |
-| Generación de código, 6 prompts, hasta 256 tokens, media (rango) | 101,8 tok/s (101,7-101,8) |
-| Tokens draft aceptados en esos prompts | sin drafter |
-| Llamadas a herramientas correctas, `tool_choice` required / auto | 7/7 / 6/7 |
+| Generación de código, 6 prompts, media (rango) | 101,8 tok/s (101,7-101,8) |
+| Llamadas a herramienta correctas, required / auto | 7/7 / 6/7 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+En el propio runtime Super ROC, el fichero servido da 14,5655 en la ruta de decodificación y 14,5154 en prefill por lotes, frente a 14,5560 en llama.cpp (build ROCmFPX) con el mismo fichero y texto. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el fichero GGUF ocupa 13,6 GB; en un SoC con memoria unificada se recomienda disponer de al menos 16-24 GB libres para el modelo más el contexto y el runtime. Con contexto de 32K hay que sumar la caché KV correspondiente.
-- GPU validadas: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151, Strix Halo), 128 GB de memoria, ROCm 7.13.0. Es el único hardware con mediciones publicadas.
-- GPU consumer: no cabe en GPUs consumer de 8-12 GB. En tarjetas de 16 GB el fichero de 13,6 GB dejaría margen muy ajustado para contexto. No hay mediciones publicadas en A100, H100 ni RTX 4090.
-- Opciones de despliegue: runtime Super ROC (`superroc serve ... llm -m ... --context 32768`), del autor del modelo. La build estándar de llama.cpp no carga estos ficheros porque usan tipos de tensor ROCmFP4 (100 y superiores); se requiere una build ROCmFPX para mediciones equivalentes.
-- Latencia y throughput: 2.459,2 tok/s de prefill con prompt de 1.518 tokens, 97,8 tok/s de generación y 101,8 tok/s en código, en el hardware indicado y con una sola petición concurrente.
-- Aceleración especulativa: el modelo no incluye cabeza MTP. Los drafters DSpark funcionan de forma exacta (texto idéntico a sin drafter) pero a aproximadamente la mitad de velocidad, por lo que el autor recomienda servir sin drafter. No se midió ningún drafter DSpark para el modelo de 24B.
+- VRAM/memoria: 13,58 GB solo para los pesos; con contexto de 32.768 tokens y caché KV hay que reservar varios GB adicionales de memoria unificada o VRAM.
+- GPU objetivo: AMD Radeon 8060S integrada en Ryzen AI Max+ 395 (gfx1151, Strix Halo), con ROCm 7.13.0. Es el hardware sobre el que se midieron los números.
+- GPU de datacenter: no hay mediciones publicadas para A100, H100 u otras; los tipos de tensor ROCmFP4 requieren el runtime Super ROC, por lo que no se puede asumir compatibilidad con stacks CUDA estándar.
+- Consumer GPU: no cabe en GPUs de 8-12 GB; en una RTX 4090 de 24 GB cabría por tamaño, pero la información no confirma soporte de los tipos ROCmFP4 en CUDA ni en llama.cpp estándar.
+- Opciones de despliegue: `superroc serve` (runtime del autor). llama.cpp estándar no carga estos tensores (IDs 100+); se menciona una build ROCmFPX de llama.cpp para las mediciones comparativas.
+- Latencia y throughput: prefill de 2.459 tok/s, generación de ~98-102 tok/s, primer token en 2,2 ms con caché de prompt repetido.
+- Aceleración especulativa: el modelo no incluye cabeza MTP; los drafters DSpark funcionan de forma exacta pero a la mitad de velocidad, por lo que se recomienda servir sin drafter.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / cuantización | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este fichero (LFM2.5-24B-A2B ROCmFP4 LEAN) | 24B totales, ~2B activos | 131K | GGUF ROCmFP4, 4,53 bpw, 13,6 GB | lfm1.0 | Solo runtime Super ROC / build ROCmFPX; perplejidad 14,2330 |
-| LiquidAI/LFM2.5-24B-A2B (QAD-Q4_0 del proveedor) | 24B totales, ~2B activos | 131K | GGUF Q4_0 cuantización-aware | lfm1.0 | Perplejidad 13,9774; referencia de calidad del proveedor |
-| LFM2.5-24B-A2B Q4_K_M estándar | 24B totales, ~2B activos | 131K | GGUF Q4_K_M | lfm1.0 | Perplejidad 15,3536; cargable en llama.cpp estándar |
+| LFM2.5-24B-A2B-ROCmFP4-GGUF (esta ficha) | 23,97 B (MoE top-4) | 131 K | ROCmFP4 4,53 bpw, GGUF | lfm1.0 | Hugging Face, runtime Super ROC |
+| LiquidAI/LFM2.5-24B-A2B (base) | 23,97 B (MoE top-4) | 131 K | BF16, QAD Q4_0 | lfm1.0 | Hugging Face |
+| Stock Q4_K_M del mismo modelo | 23,97 B (MoE top-4) | 131 K | GGUF Q4_K_M | lfm1.0 | Requiere conversión propia |
 
-No se dispone de datos de benchmarks estándar ni de comparaciones con modelos de otros fabricantes en la información proporcionada.
+La comparación relevante es interna al propio modelo: esta cuantización mejora un 7,3 % la perplejidad respecto al Q4_K_M estándar (14,2330 frente a 15,3536) y empeora un 1,8 % respecto al fichero QAD del proveedor (13,9774). No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: los tipos de tensor ROCmFP4 (100 y superiores) no los carga la build estándar de llama.cpp; sin el runtime Super ROC o una build ROCmFPX el fichero es inutilizable.
-- Hardware validado muy concreto: las mediciones corresponden únicamente a gfx1151 (Strix Halo). No hay datos de rendimiento en otras GPU AMD ni en NVIDIA.
-- Pérdida de calidad frente al QAD del proveedor: la perplejidad sube de 13,9774 a 14,2330 (ratio 0,927 frente a Q4_K_M), aceptable pero no idéntica al fichero de referencia.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no se documentan evaluaciones de fidelidad factual ni de tasas de alucinación.
-- Sesgos: no se documentan análisis de sesgo para el modelo base ni para esta cuantización.
-- Idiomas: no se especifican los idiomas soportados, por lo que el rendimiento fuera del inglés es desconocido.
-- Sin cabeza MTP y con drafters DSpark que degradan la velocidad a la mitad; el autor recomienda no usar decodificación especulativa con este modelo.
-- Tool calling no perfecto: 6/7 en modo `auto`, lo que implica fallos ocasionales en la selección automática de herramientas.
-- Licencia lfm1.0: es una licencia propia de Liquid AI con posibles restricciones para uso comercial; debe revisarse el texto completo antes de desplegar en producción.
-- Repositorio con 90 descargas y 0 likes: validación comunitaria muy limitada; conviene tratar las mediciones como no replicadas de forma independiente.
+- Compatibilidad restringida: los tipos de tensor ROCmFP4 (IDs 100+) no cargan en llama.cpp estándar; es necesario el runtime Super ROC. Esto limita el despliegue a entornos controlados por el autor de la cuantización.
+- Licencia lfm1.0: es una licencia "other" con posibles restricciones de uso comercial; hay que revisar el texto en el enlace del modelo base antes de usarlo en producción.
+- Idiomas no declarados: la información no especifica qué idiomas cubre el modelo, por lo que no se puede asumir un rendimiento multilingüe homogéneo.
+- Riesgo de alucinación: no hay datos de evaluación de fidelidad factual ni de benchmarks de razonamiento en la información disponible.
+- Sin cabeza MTP: no se puede usar decodificación especulativa de forma eficiente; los drafters DSpark, aunque exactos, van a la mitad de velocidad.
+- Pérdida de calidad por cuantización: la perplejidad sube de 13,9774 (QAD del proveedor) a 14,2330, una degradación pequeña pero medible.
+- Hardware muy específico: las mediciones solo cubren gfx1151; el rendimiento en otras GPU AMD o en NVIDIA no está verificado.
+- Repositorio de bajo uso: 186 descargas y 1 like en el momento de la consulta, lo que implica poca validación comunitaria.
+- Cache de prompt y contexto: la configuración de ejemplo limita el contexto a 32.768 tokens aunque el modelo soporte 131 K; usar el máximo exige más memoria y puede degradar el throughput.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kingjones777/LFM2.5-24B-A2B-ROCmFP4-GGUF
+- Repositorio de la cuantización: https://huggingface.co/kingjones777/LFM2.5-24B-A2B-ROCmFP4-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B
-- Licencia LFM1.0: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B/blob/main/LICENSE
+- Licencia del modelo base: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B/blob/main/LICENSE
 - Runtime Super ROC: https://github.com/kingjones30/superroc

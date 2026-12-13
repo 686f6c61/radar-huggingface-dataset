@@ -2,85 +2,103 @@
 
 ## Resumen
 
-MobileDiffuser-SD3-medium es un paquete de modelos Core ML derivado de Stable Diffusion 3 Medium, preparado por el usuario Wenwu2000 para ejecutar generación text-to-image directamente en iPhone mediante la app MobileDiffuser. No se trata de un modelo entrenado desde cero, sino de una conversión y redistribución del checkpoint SD3 Medium de Stability AI en un formato optimizado para la Neural Engine (ANE) de Apple, con variantes destiladas de dos y cuatro pasos.
+MobileDiffuser-SD3-medium es un repositorio de recursos Core ML compilados para ejecutar modelos de difusion texto-a-imagen completamente en dispositivos iPhone, aprovechando el Apple Neural Engine (ANE). Lo mantiene el desarrollador Wenwu2000 como backend de la aplicacion iOS de codigo abierto MobileDiffuser, y agrupa dos familias de modelos: Stable Diffusion 3 Medium (destilado a 2 y 4 pasos, con el student ReSeed) y FLUX.2 Klein 4B (destilado a 4 pasos). El nombre del repositorio responde a razones historicas y ya no refleja todo su contenido.
 
-El problema que aborda es la inferencia local de difusión en dispositivos móviles con memoria limitada: el transformer multimodal MMDiT original se divide en varias etapas compatibles con ANE para reducir la presión de activaciones en memoria y evitar terminaciones por OOM en dispositivos de la clase iPhone 15 Pro. El repositorio incluye tanto los bundles `.mlmodelc` listos para usar como los checkpoints `.safetensors` de origen para reproducir o reconvertir la segmentación y cuantización.
+El problema que resuelve es la inferencia local de difusion de alta calidad sin depender de servidores: los pesos se convierten a etapas Core ML con cuantizacion INT8 y se dividen por bloques del transformer para que quepan y se ejecuten en el ANE de un telefono. La app descarga los recursos desde este mismo repositorio, por lo que actua como distribucion de artefactos mas que como un modelo unico entrenado por el autor.
 
-La relevancia actual es práctica: permite experimentar con SD3 Medium sin conexión, sin enviar prompts a servicios externos y con latencia controlada por el número de pasos del scheduler (2 o 4). El repositorio ocupa 40,1 GB, no registra descargas ni likes, y no declara licencia propia, por lo que la licencia del modelo base de Stability AI es la referencia aplicable.
+Es relevante porque demuestra generacion de imagenes de 1024 x 1024 en un iPhone 15 Pro en torno a 41-45 segundos con FLUX.2 Klein y unos 31 segundos con SD3 Medium, con un consumo de memoria de app de 230 MB y 146 MB respectivamente. La licencia es mixta y remite a la model card; los pesos derivan de modelos base con condiciones propias que hay que revisar antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MMDiT (Multimodal Diffusion Transformer) de Stable Diffusion 3 Medium, dividido en etapas Core ML; text encoders separados y VAE decoder |
-| Parametros totales | no disponible (heredados de stabilityai/stable-diffusion-3-medium; el repositorio no declara recuento) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de difusión text-to-image; no aplica ventana de contexto de LLM) |
-| Tipos de cuantizacion | no disponible de forma explícita; los `.mlmodelc` están optimizados para `cpuAndNeuralEngine` y los `.safetensors` permiten reconversión con distintos ajustes de cuantización |
-| Idiomas soportados | no disponible (no declarados en la model card) |
-| Licencia | no disponible en el repositorio; se remite a la licencia upstream de SD3 Medium |
-| Formato de pesos | Core ML (`.mlmodelc`) y safetensors (checkpoints destilados de 2 y 4 pasos) |
+| Arquitectura | Transformer de difusion (MMDiT en SD3 Medium; denoiser FLUX.2 Klein con bloques Double/Single), compilado a etapas Core ML con atencion query-chunked exacta en 1024 |
+| Parametros totales | SD3 Medium: no disponible en la informacion; FLUX.2 Klein: 4B (segun el modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica; prompts de 256 tokens en FLUX.2 Klein, sin dato para SD3 Medium |
+| Tipos de cuantizacion | INT8 lineal simetrico en el denoiser; pesos MLX 4-bit en el checkpoint auxiliar `sd3-medium-4step-mlx-4bit`; tablas RoPE y embeddings en f16 |
+| Idiomas soportados | no disponible (prompts en lenguaje natural; sin desglose por idioma) |
+| Licencia | mixta, ver model card (`license: other`, `mixed-see-model-card`) |
+| Formato de pesos | Core ML compilado (`.mlmodelc`), safetensors en `checkpoints/`, MLX 4-bit en carpeta auxiliar |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Stable Diffusion 3 Medium, un modelo de difusión latente basado en MMDiT que combina atención sobre tokens de texto e imagen en un transformer multimodal. Este repositorio no entrena ese modelo: parte de dos checkpoints destilados (`sd3-medium-2step.safetensors` y `sd3-medium-4step.safetensors`) que reducen el número de pasos de muestreo a 2 y 4 respectivamente, y los convierte a Core ML dividiendo el MMDiT en varias etapas (`MultiModalDiffusionTransformerStage*.mlmodelc`) más un módulo de condicionamiento, dos text encoders y el decodificador VAE.
+El repositorio no entrena modelos nuevos: convierte y destila checkpoints existentes. Por un lado incluye Stable Diffusion 3 Medium en dos variantes destiladas: un student de 2 pasos y un student de 4 pasos ReSeed (con `ReSeedBiases.json` y un bloque transformer por etapa, Stage0 a Stage24). La fuerza ReSeed 0 corresponde al student plano, de modo que un unico conjunto de pesos sirve para ambos modos. Por otro lado incluye FLUX.2 Klein 4B destilado a 4 pasos, con el denoiser dividido en `Embed`, `Double0..4`, `Single0..19` y `Final`, y un encoder de texto basado en las primeras 27 capas de Qwen3-4B mas su tabla de embeddings.
 
-La innovación técnica está en la segmentación del grafo y la orientación a `cpuAndNeuralEngine`: al repartir el transformer en etapas ANE-friendly se limita el pico de activaciones vivas, lo que permite ejecutar el pipeline en dispositivos de la clase iPhone 15 Pro sin terminación por memoria. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esos detalles corresponden al modelo base y no se reproducen aquí.
+La innovacion tecnica esta en la conversion para ANE: shapes fijos, ejecucion en `cpuAndNeuralEngine`, atencion exacta por chunks de query en las carpetas de 1024, decodificacion VAE por mosaicos de 3 x 3 (el VAE de 512 se reutiliza para 1024) y separacion del denoiser en etapas compilables. Una actualizacion del 15 de noviembre de 2026 sustituyo las etapas del denoiser de Klein y las tablas RoPE por una disposicion de memoria distinta y proyecciones fusionadas divididas en lineales mas estrechas, lo que redujo el tiempo de denoising entre un 40 y un 50 por ciento en el Neural Engine. Todos los modelos estan destilados en pasos y en guidance, por lo que debe usarse escala de guidance 1.0.
 
 ## Capacidades
 
-- Generación text-to-image a 512x512, según las notas del repositorio.
-- Muestreo con scheduler de 2 pasos y de 4 pasos, seleccionables en la app MobileDiffuser.
-- Inferencia 100 % local en iPhone, sin llamadas a servicios remotos.
-- Ejecución sobre Neural Engine mediante el runtime `cpuAndNeuralEngine`.
-- Reproducibilidad y reconversión: los checkpoints safetensors permiten regenerar los bundles con otra segmentación o cuantización.
-- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking; es un modelo de difusión, no un LLM.
-- Cobertura multilingüe de prompts: no disponible en la documentación.
+- Generacion de imagenes texto-a-imagen a 512 y 1024 pixeles con SD3 Medium y FLUX.2 Klein.
+- Generacion en 2 pasos (SD3 Medium) y en 4 pasos (SD3 Medium ReSeed y FLUX.2 Klein), con modo rapido de Klein que hace 3 pasos a 512 y 1 a 1024.
+- Ejecucion completamente local en iPhone sobre el Apple Neural Engine, sin conexion a servidores.
+- Prompt de hasta 256 tokens en FLUX.2 Klein mediante el encoder Qwen3-4B truncado.
+- Seleccion de fuerza ReSeed en el student de SD3 Medium (0 equivale al student plano).
+- Decodificacion VAE por mosaicos para salida a 1024 con el VAE de 512.
+- No soporta tool calling, agentes, vision de entrada, audio ni modos de razonamiento: es exclusivamente texto-a-imagen.
 
 ## Casos de uso
 
-- Generación de imágenes offline en iPhone: la app carga `coremlsd3_2step` o `coremlsd3_4step` y ejecuta el pipeline en local, útil en entornos sin conectividad o con requisitos de privacidad estrictos.
-- Prototipado de interfaces creativas móviles: desarrolladores que quieran validar flujos de texto a imagen dentro de una app iOS pueden integrar los `.mlmodelc` y medir latencia real en dispositivo antes de invertir en infraestructura de servidor.
-- Privacidad de prompts: al no salir los datos del dispositivo, encaja en escenarios donde el prompt o la imagen generada son sensibles y no deben pasar por una API externa.
-- Demos y pruebas de campo: con 2 pasos se obtiene una respuesta rápida para iterar prompts en movilidad; con 4 pasos se prioriza calidad sobre latencia.
-- Investigación sobre destilación y despliegue móvil: los checkpoints de 2 y 4 pasos permiten estudiar el compromiso entre número de pasos, calidad y consumo en ANE.
-- Reutilización del pipeline Core ML: la división en etapas del MMDiT sirve como referencia para portar otros modelos de difusión a Core ML con restricciones de memoria similares.
+- Generacion de imagenes offline en apps iOS: el modelo se integra como etapas Core ML en una app Swift y produce imagenes de 512 o 1024 sin red, util para entornos sin conectividad o con requisitos de privacidad estrictos.
+- Prototipado rapido de conceptos visuales en movilidad: con SD3 Medium a 2 pasos y unos 5,6 segundos por imagen a 512, sirve para iterar bocetos en el propio telefono durante una reunion o sesion de diseno.
+- Ilustracion de contenido para apps de notas o mensajeria: FLUX.2 Klein a 1024 en 41-45 segundos permite generar una imagen de portada aceptable sin salir del dispositivo.
+- Demos y pruebas de aceptacion de pipelines de difusion en ANE: el repositorio incluye scripts de reproduccion (`docs/REPRODUCING_MODELS.md`, `docs/ANE_1024.md`, `docs/RESEED.md`, `docs/FLUX2_KLEIN.md`) para validar conversiones y medir latencias.
+- Modo rapido en dispositivos con poca memoria: el flujo de 3 pasos a 512 y 1 a 1024 de Klein tarda unos 22,5 segundos y consume 225 MB, adecuado para sesiones interactivas en primer plano.
+- Investigacion sobre destilacion de pasos en difusion: los checkpoints fuente en `checkpoints/` (16,7 GB en safetensors) y los pesos MLX 4-bit permiten estudiar el student ReSeed y comparar variantes de cuantizacion.
+- Distribucion de artefactos para equipos de desarrollo iOS: la app descarga los recursos directamente del repositorio, lo que simplifica el despliegue de builds de prueba sin empaquetar 54,9 GB en el binario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (FID, CLIP score, MMLU u otros) en la informacion disponible. Los unicos datos medidos son de latencia y memoria en iPhone 15 Pro con iOS 18.5 y `cpuAndNeuralEngine`, en ejecuciones en caliente:
+
+| Modelo | Resolucion | Tiempo total | Memoria de app |
+|---|---:|---:|---:|
+| SD3 Medium 2 pasos | 512 | ~5,6 s | ~86 MB |
+| SD3 Medium 4 pasos (+ ReSeed) | 512 | ~9,4 s | ~58 MB |
+| SD3 Medium 4 pasos (+ ReSeed) | 1024 | ~31 s | ~146 MB |
+| FLUX.2 Klein 4 pasos | 512 | ~12,5 s | ~110 MB |
+| FLUX.2 Klein 4 pasos, resolucion completa | 1024 | ~41-45 s | ~230 MB |
+| FLUX.2 Klein 4 pasos, modo rapido | 1024 | ~22,5 s | ~225 MB |
+
+La primera generacion tras la instalacion compila las etapas en el telefono: unos 45 segundos para SD3 Medium a 1024 y varios minutos para FLUX.2 Klein.
 
 ## Requisitos de hardware
 
-- Dispositivo objetivo declarado: iPhone de la clase iPhone 15 Pro; la segmentación en etapas busca evitar OOM en esa gama.
-- VRAM/unified memory estimada: no disponible de forma numérica; el repositorio indica que la división reduce la presión de activaciones, pero no publica cifras de pico.
-- GPU/accelerator: Apple Neural Engine mediante `cpuAndNeuralEngine`; no se documenta soporte para CUDA, ROCm ni otras GPU.
-- Compatibilidad con GPU de consumo para escritorio (RTX 4090, A100, H100): no disponible; el formato Core ML está orientado a Apple.
-- Opciones de despliegue: app MobileDiffuser sobre Xcode, incluyendo las carpetas `coremlsd3_2step` y `coremlsd3_4step` como recursos del target. No se documenta vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión Core ML).
-- Latencia y throughput: no disponibles; dependen del dispositivo y del scheduler de 2 o 4 pasos elegido.
+- Plataforma objetivo: iPhone con Apple Neural Engine; las medidas de referencia son de un iPhone 15 Pro con iOS 18.5.
+- Memoria de app observada: entre 58 MB y 230 MB segun modelo y resolucion, muy por debajo de lo que exigiria ejecutar los pesos completos en GPU de escritorio.
+- Almacenamiento: el repositorio ocupa 54,9 GB; las carpetas individuales van de 1,3 GB (MLX 4-bit) a 16,7 GB (`checkpoints/`), pasando por 2,9 GB por carpeta de SD3 Medium y 3,9-7,5 GB para las de FLUX.2 Klein.
+- GPU de escritorio: no disponible; no se documentan requisitos para A100, H100 ni RTX 4090 porque el formato Core ML esta pensado para el ANE. La generacion del collage de ejemplo se renderizo en un Mac, sin especificar hardware.
+- Opciones de despliegue: app MobileDiffuser (rama `MCL`), colocacion manual de carpetas en `Application Support/MobileDiffuserModels/` o empaquetado en el target de la app; descarga mediante `hf download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Los recursos estan compilados para shapes fijos y no deben mezclarse archivos antiguos y nuevos de las carpetas de Klein.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato/plataforma | Licencia | Disponibilidad |
+| Modelo | Parametros | Resolucion | Ejecucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MobileDiffuser-SD3-medium (este repo) | no disponible (heredados de SD3 Medium) | no aplica | Core ML para iPhone/ANE, safetensors de origen | no disponible en el repo; sujeta a upstream | Hugging Face, 0 descargas |
-| stabilityai/stable-diffusion-3-medium | no disponible en esta información | no aplica | safetensors/diffusers | licencia de Stability AI (consultar upstream) | Hugging Face, modelo base |
-| Otras conversiones Core ML de SD3 Medium | no disponible | no aplica | Core ML | variable según autor | no disponible en la información |
+| MobileDiffuser-SD3-medium (este) | SD3 Medium y FLUX.2 Klein 4B | 512 y 1024 | Local en iPhone (ANE), 5,6-45 s | Mixta, ver model card | Hugging Face, 0 descargas, 0 likes |
+| stabilityai/stable-diffusion-3-medium | No disponible en la informacion | No disponible | GPU de escritorio o servidor | Stability AI Community License (segun modelo base) | Hugging Face |
+| black-forest-labs/FLUX.2-klein-4B | 4B | No disponible | GPU de escritorio o servidor | Segun modelo base | Hugging Face |
 
-No se dispone de datos de rendimiento comparado entre estas opciones en la información proporcionada.
+La comparativa de calidad frente a los modelos base no puede establecerse con los datos disponibles: no hay benchmarks publicados en la informacion proporcionada y los pesos estan destilados y cuantizados a INT8, lo que introduce diferencias respecto a los originales.
 
 ## Limitaciones y advertencias
 
-- Resolución limitada a 512x512 según las notas del autor; no se documentan otras resoluciones.
-- Licencia no declarada en el repositorio: el uso comercial queda condicionado a la licencia upstream de Stable Diffusion 3 Medium, que debe verificarse antes de producción.
-- Repositorio sin descargas ni likes y con fecha de creación futura respecto a la información habitual; madurez y soporte no verificables.
-- Dependencia de la app MobileDiffuser y de Xcode para el despliegue; no es un paquete autónomo listo para otros runtimes.
-- Riesgo de fallo si los objetos Git LFS no se descargan: los `.mlmodelc` pueden contener punteros en lugar de pesos reales.
-- La segmentación está optimizada para dispositivos de la clase iPhone 15 Pro; el comportamiento en gamas inferiores no está documentado y puede provocar OOM.
-- No se documentan sesgos, tasas de alucinación visual ni cobertura idiomática de los prompts; deben evaluarse empíricamente.
-- El checkpoint de entrenamiento original no está incluido, solo los destilados de 2 y 4 pasos.
+- Sesgos: no documentados en la informacion disponible; al derivar de SD3 Medium y FLUX.2 Klein hereda los sesgos de sus datasets de entrenamiento, no descritos aqui.
+- Alucinacion y fidelidad: los modelos estan destilados en pasos y guidance (escala 1.0 obligatoria) y el denoiser esta cuantizado a INT8; la calidad puede diferir de los checkpoints originales y de las versiones previas del repositorio.
+- Compatibilidad: los archivos antiguos y nuevos de las carpetas de Klein no deben mezclarse; si se descargo una carpeta el 15 de noviembre de 2026 o antes, hay que volver a descargarla.
+- Dependencia de hardware: shapes fijos y ejecucion en `cpuAndNeuralEngine`; no esta pensado para GPU de escritorio ni para otros runtimes.
+- Memoria y compilacion: la primera generacion compila las etapas en el dispositivo (hasta varios minutos con Klein), lo que afecta a la experiencia de primer uso.
+- Idiomas: no hay desglose de idiomas soportados; el encoder de texto de Klein usa 256 tokens, lo que limita prompts largos.
+- Licencia: mixta y remitida a la model card; es imprescindible revisar las condiciones de SD3 Medium y FLUX.2 Klein antes de cualquier uso comercial.
+- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta y su nombre no refleja su contenido actual, lo que puede confundir a quien lo integre.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Wenwu2000/MobileDiffuser-SD3-medium
-- Modelo base: https://huggingface.co/stabilityai/stable-diffusion-3-medium
+- Repositorio en Hugging Face: https://huggingface.co/Wenwu2000/MobileDiffuser-SD3-medium
+- Codigo de la app (rama MCL): https://github.com/TWWinde/MobileDiffuser/tree/MCL
+- Documentacion de la app: https://github.com/TWWinde/MobileDiffuser/tree/MCL/docs
+- Pagina del proyecto: https://twwinde.github.io/mobilediffuser-project-page/
+- Pagina del proyecto ReSeed: https://twwinde.github.io/reseed-project-page/
+- Modelo base SD3 Medium: https://huggingface.co/stabilityai/stable-diffusion-3-medium
+- Modelo base FLUX.2 Klein 4B: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+- Licencia (seccion de la model card): https://huggingface.co/Wenwu2000/MobileDiffuser-SD3-medium#licenses

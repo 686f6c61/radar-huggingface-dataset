@@ -2,88 +2,86 @@
 
 ## Resumen
 
-pi05-sort-stack-drawer-alpha1 es un checkpoint de politica robotica publicado por el usuario alanoob en Hugging Face, construido como ajuste fino completo (full fine-tuning) sobre el modelo base pi05_base. Esta orientado a tres tareas de manipulacion con un brazo Franka de un solo brazo: clasificacion de cubos (sort), apilado de vasos (stack) y manipulacion de cajones (drawer). Se distribuye dentro del ecosistema openpi, la libreria asociada a los modelos pi05, y su repositorio ocupa 134.1 GB.
+pi05-sort-stack-drawer-alpha1 es un checkpoint de política robótica (policy checkpoint) publicado por el usuario alanoob en Hugging Face bajo la librería openpi. Se trata de un artefacto derivado de un modelo de visión-lenguaje-acción (VLA), orientado a la ejecución de tareas de manipulación concretas: ordenar, apilar y manipular un cajón. El nombre del repositorio sugiere que se trata de una variante alfa entrenada para una tarea específica de clasificación y apilado en un cajón.
 
-El modelo es relevante para investigadores en robotica que trabajan con aprendizaje por imitacion y vision-language-action (VLA), porque documenta de forma explicita el esquema de ponderacion del dataset (dataset-shard-count weighting con alpha=1) y las proporciones de cada tarea durante el entrenamiento: Sort 0.6179, Stack 0.1057 y Drawer 0.2764. Esta transparencia en la mezcla de tareas facilita reproducir o comparar estrategias de entrenamiento multitarea sobre un mismo brazo.
+El modelo se distribuye con la etiqueta de pipeline robotics y las etiquetas checkpoint y practikum, lo que indica que su origen es un trabajo práctico o de curso (Praktikum, término alemán habitual en programas universitarios) más que un lanzamiento de producción. La model card es extremadamente escueta y solo indica que en el trabajo práctico se utilizó el checkpoint de 30k pasos de entrenamiento.
 
-El repositorio incluye tres checkpoints (30000, 40000 y 45000 pasos), cada uno con parametros de inferencia, assets de normalizacion y estado de entrenamiento. El guardado de 50000 pasos fallo por cuota de disco local. Se trata de un artefacto muy reciente, con 0 descargas y 0 likes, sin licencia declarada ni idiomas especificados en la informacion disponible.
+No hay información pública sobre arquitectura, número de parámetros, contexto, licencia ni idiomas. El tamaño del repositorio (134,1 GB) es el dato más relevante disponible, ya que sugiere la presencia de pesos en precisión completa o de varios checkpoints acumulados. Cualquier evaluación rigurosa del modelo requiere consultar el código y la configuración del repositorio original de openpi, así como el entorno de simulación o robot real para el que fue entrenado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) basada en pi05; no se detalla la topologia interna en la informacion disponible |
+| Arquitectura | no disponible (modelo de política robótica VLA, probablemente basado en openpi/pi0) |
 | Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | checkpoint de openpi (parametros de inferencia, assets de normalizacion y estado de entrenamiento) |
+| Formato de pesos | no disponible (repositorio de 134,1 GB, compatible con la librería openpi) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino completo desde pi05_base, el modelo base de la familia pi05, orientado a control robotico. La informacion disponible no detalla la topologia interna (encoder visual, backbone de lenguaje ni cabezal de acciones), por lo que no se pueden confirmar aspectos como el tipo de atencion, el numero de parametros ni el mecanismo de generacion de acciones. Si se especifica que la salida de control emplea un horizonte de accion de 20 y un muestreo temporal de 30 Hz, parametros relevantes para el despliegue en el brazo Franka.
+No se dispone de información detallada sobre la arquitectura en la model card. Por la librería declarada (openpi) y la nomenclatura pi05, es razonable situarlo en la familia de modelos de visión-lenguaje-acción de Physical Intelligence, que combinan un backbone de visión-lenguaje con un experto de acción para generar comandos motores a partir de observaciones visuales e instrucciones en lenguaje natural. No obstante, esta inferencia no está confirmada por el autor y debe tratarse como hipótesis.
 
-El entrenamiento cubre tres tareas de manipulacion de un solo brazo: clasificacion de cubos, apilado de vasos y manipulacion de cajones. La mezcla de datos se construyo mediante ponderacion por numero de shards del dataset (dataset-shard-count weighting, alpha=1), con pesos registrados de Sort 0.6179, Stack 0.1057 y Drawer 0.2764, lo que indica un fuerte sesgo hacia la tarea de clasificacion. El tamano de batch fue de 16 y se conservan checkpoints en los pasos 30000, 40000 y 45000; el guardado en el paso 50000 no se incluye porque fallo por cuota de disco local.
+El único dato de entrenamiento explícito es que se utilizó el checkpoint de 30 000 pasos (30k). Se desconoce el número de tokens o episodios de demostración, la composición del dataset, si hubo ajuste fino por imitación, RLHF o DPO, y qué innovaciones técnicas incorpora. El repositorio, de 134,1 GB, sugiere que se almacenan pesos completos y posiblemente estados de optimizador o múltiples artefactos de entrenamiento.
 
 ## Capacidades
 
-- Manipulacion robotica multitarea: ejecuta tres tareas distintas (sort, stack, drawer) con una sola politica entrenada mediante ajuste fino completo.
-- Clasificacion de cubos: tarea con mayor peso en el entrenamiento (0.6179), por lo que es previsiblemente la habilidad mejor representada en los datos.
-- Apilado de vasos: tarea con el peso mas bajo (0.1057), lo que sugiere menos exposicion durante el entrenamiento.
-- Manipulacion de cajones: apertura y operacion de cajones con un brazo Franka.
-- Control a 30 Hz con horizonte de accion de 20: compatible con bucles de control de frecuencia media en robotica.
-- Inferencia como politica VLA a partir de observaciones visuales; no se detallan capacidades de lenguaje, tool calling ni agentes en la informacion disponible.
-- Capacidades multilingues, de codigo, matematicas, vision general o audio: no disponibles en la informacion proporcionada.
+- Control robótico de manipulación: generación de acciones motoras a partir de observaciones visuales, orientado a tareas de clasificación, apilado y manejo de un cajón.
+- Condicionamiento por instrucciones: al tratarse de un modelo de la familia VLA, se espera que acepte instrucciones en lenguaje natural para definir la tarea, aunque no está confirmado en la documentación.
+- Percepción visual: entrada de imágenes de cámara para guiar la política de actuación.
+- Ejecución de tareas de horizonte corto a medio: tareas tipo pick-and-place, ordenación y apilado.
+- No hay evidencia de soporte de tool calling, function calling, agentes multi-paso, capacidades multilingües ni modos de razonamiento explícito.
+- No hay evidencia de capacidades de visión general, audio o generación de texto libre.
 
 ## Casos de uso
 
-- Clasificacion de piezas en linea de montaje: usar la politica para separar cubos u objetos similares por categoria sobre una mesa de trabajo, aprovechando que sort es la tarea con mayor peso de entrenamiento (0.6179) y por tanto la mas representada.
-- Apilado controlado de recipientes: emplear el checkpoint para tareas de stacking de vasos, util en entornos de laboratorio donde se requiere colocacion precisa de objetos cilindricos.
-- Automatizacion de apertura y cierre de cajones: integrar la politica en una celda robotica Franka para manipular cajones en tareas de almacenamiento o inspeccion.
-- Investigacion en aprendizaje multitarea: usar los tres checkpoints (30000, 40000, 45000) para estudiar como evoluciona el rendimiento y el olvido entre tareas a lo largo del entrenamiento.
-- Reproduccion de experimentos de mezcla de datos: emplear los pesos documentados (alpha=1, Sort 0.6179, Stack 0.1057, Drawer 0.2764) como referencia para disenar estrategias de muestreo en nuevos ajustes finos.
-- Base para fine-tuning en tareas nuevas: partir de este checkpoint ya ajustado en lugar de pi05_base para adaptar la politica a variaciones de la misma tarea (nuevos objetos, posiciones o utilajes).
-- Evaluacion de infraestructura de despliegue: medir latencia y estabilidad del bucle de control a 30 Hz con horizonte 20 sobre hardware objetivo antes de escalar a produccion.
-- Generacion de datos de demostracion: usar la politica como generador de trayectorias en simulacion o en real para aumentar datasets de aprendizaje por imitacion.
+- Automatización de clasificación de piezas en línea de montaje: la política puede recibir imágenes de la bandeja de entrada y generar trayectorias para colocar cada pieza en su compartimento, aprovechando el entrenamiento específico en tareas de sort.
+- Apilado de objetos en un cajón: el checkpoint está entrenado para la tarea de stack-drawer, por lo que puede emplearse en celdas de empaquetado donde se requiere colocar objetos de forma ordenada dentro de un contenedor.
+- Prototipado académico en un Praktikum: sirve como punto de partida reproducible para estudiantes que quieran evaluar políticas VLA en un entorno de laboratorio antes de entrenar su propia variante.
+- Evaluación comparativa de checkpoints: al existir un checkpoint de 30k, puede usarse como referencia para estudiar la evolución del rendimiento frente a checkpoints intermedios o finales.
+- Integración en pipelines de simulación con openpi: permite cargar la política en el ecosistema openpi para pruebas en simulación antes de transferir a un robot real.
+- Demostraciones de manipulación en ferias o laboratorios: útil para mostrar tareas de ordenación y apilado con un brazo robótico en entornos controlados.
+- Base para ajuste fino en tareas similares: al ser un checkpoint derivado, puede servir como inicialización para tareas de manipulación con objetos y contenedores parecidos, aunque la licencia no está clara.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de exito, metricas de error ni comparaciones numericas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio completo ocupa 134.1 GB, pero ese tamano incluye estado de entrenamiento y assets de normalizacion, por lo que el checkpoint de inferencia es un subconjunto de esas cifras.
-- GPU recomendadas: no disponibles en la informacion proporcionada; no se especifica hardware objetivo ni requisitos minimos.
-- Compatibilidad con GPU de consumo: no disponible; sin datos de parametros totales no se puede confirmar si cabe en una RTX 4090 u otra GPU de gama alta.
-- Opciones de despliegue: la libreria declarada es openpi, por lo que el despliegue esperado es a traves de ese stack. No se confirma soporte para vLLM, llama.cpp, Ollama ni TGI, que no estan orientados a politicas roboticas VLA.
-- Latencia y throughput: no disponibles. El unico dato de temporizacion es el muestreo temporal de 30 Hz y el horizonte de accion de 20, que condicionan el bucle de control, no el rendimiento medido.
-- Almacenamiento: se requiere espacio en disco para 134.1 GB si se descarga el repositorio completo; el autor advierte de problemas de cuota de disco local durante el entrenamiento.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (134,1 GB) sugiere que los pesos completos no caben en GPUs de consumo en precisión nativa; se requeriría cuantización o carga parcial, cuyos detalles no se documentan.
+- GPU recomendadas: no disponible. Por el tamaño del artefacto, es probable que se necesiten GPUs de centro de datos (A100 80 GB, H100 80 GB) o múltiples GPUs, pero no hay confirmación del autor.
+- Compatibilidad con GPU de consumo: no confirmada. Un repositorio de 134,1 GB excede la VRAM de cualquier GPU de consumo actual en precisión completa.
+- Opciones de despliegue: la librería declarada es openpi; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que además están orientadas a modelos de lenguaje y no a políticas robóticas.
+- Latencia y throughput: no disponibles. En políticas VLA la latencia depende del robot, la frecuencia de control y el hardware, y no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Relacion | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pi05-sort-stack-drawer-alpha1 | Modelo de esta ficha | no disponible | no disponible | no disponible | Hugging Face (0 descargas) |
-| pi05_base | Modelo base del que parte el ajuste fino | no disponible | no disponible | no disponible | Referenciado en la model card |
-| Otras politicas VLA abiertas (por ejemplo OpenVLA, RDT-1B) | Alternativas del mismo ambito | no disponible | no disponible | no disponible | no disponible |
+| pi05-sort-stack-drawer-alpha1 | no disponible | no disponible | no disponible | no disponible | Hugging Face (repo de 134,1 GB) |
+| openpi (políticas base de Physical Intelligence) | no disponible en esta ficha | no disponible | no disponible | no disponible | Repositorio openpi |
+| Otros checkpoints de la misma familia pi0/pi05 | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos numericos del modelo ni de comparativas publicadas en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa de rendimiento, parametros o contexto frente a alternativas.
+No se dispone de datos verificables para establecer una comparativa cuantitativa con alternativas. La comparación queda limitada a la categoría funcional (políticas VLA para manipulación) y no a métricas de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos de tarea: la mezcla de entrenamiento esta fuertemente desequilibrada hacia Sort (0.6179) frente a Stack (0.1057), por lo que el rendimiento en apilado puede ser notablemente inferior.
-- Ambito restringido: la politica esta ajustada para tres tareas especificas con un brazo Franka; no se garantiza su generalizacion a otros robots, morfologias u objetos.
-- Riesgo de fallo fuera de distribucion: al ser aprendizaje por imitacion, cambios en iluminacion, posiciones de camara o utilajes pueden degradar el comportamiento.
-- Ausencia de licencia: no se declara licencia, lo que impide conocer las condiciones de uso comercial o redistribucion. Esto es un riesgo relevante para produccion.
-- Idiomas no declarados: no hay informacion sobre capacidades linguisticas ni sobre como se procesan instrucciones de texto.
-- Checkpoint incompleto: el paso 50000 no se incluye por un fallo de cuota de disco, por lo que la evolucion final del entrenamiento no esta disponible.
-- Ausencia de benchmarks: no hay tasas de exito ni metricas de seguridad, lo que dificulta evaluar el modelo antes de desplegarlo.
-- Madurez: 0 descargas y 0 likes; el artefacto es muy reciente y no cuenta con validacion externa conocida.
-- Tamano del repositorio: 134.1 GB complican la descarga, el almacenamiento y la gestion de versiones en entornos con recursos limitados.
+- Model card mínima: no hay información sobre arquitectura, datos de entrenamiento, licencia ni evaluación, lo que impide validar su idoneidad para producción.
+- Licencia no especificada: sin licencia explícita, no se puede asumir permiso para uso comercial ni para redistribución; conviene contactar con el autor antes de cualquier despliegue.
+- Especialización estrecha: el nombre indica una tarea concreta (sort, stack, drawer); es probable que generalice mal fuera de ese dominio y de las condiciones visuales del entrenamiento.
+- Riesgo de sobreajuste al entorno: al ser un checkpoint de un trabajo práctico, puede depender de la cámara, la iluminación y la disposición de objetos del montaje original.
+- Sin datos de sesgos ni de alucinación: no aplica el concepto de alucinación textual, pero sí el riesgo de acciones erráticas o inseguras en un robot real.
+- Tamaño del repositorio elevado (134,1 GB): dificulta la descarga, el almacenamiento y la iteración rápida; puede incluir artefactos redundantes.
+- Sin garantías de mantenimiento: cero descargas y cero likes en el momento de la consulta, y última actualización en octubre de 2026, sin evidencia de soporte activo.
+- Uso en robot real: requiere validación en entorno seguro, con límites de par y paradas de emergencia, dada la ausencia de documentación sobre el espacio de acciones y los límites del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/alanoob/pi05-sort-stack-drawer-alpha1
-- Libreria openpi (referenciada por el modelo): https://github.com/Physical-Intelligence/openpi
-- Modelo base pi05_base: referenciado en la model card sin enlace directo disponible
+- Hugging Face: https://huggingface.co/alanoob/pi05-sort-stack-drawer-alpha1
+- Repositorio openpi (librería declarada): no disponible en la información proporcionada
+- Paper o blog del modelo base: no disponible en la información proporcionada
+- Demo o espacio interactivo: no disponible en la información proporcionada

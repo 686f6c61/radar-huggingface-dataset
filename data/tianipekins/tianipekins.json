@@ -35,31 +35,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google",
-      "url": "https://www.google.de/",
-      "snippet": "Search the world's information, including webpages, images, videos and more. Google has many special features to help you find …"
-    },
-    {
-      "title": "Google",
-      "url": "https://www.google.com/?hl=de",
-      "snippet": "Werbeprogramme Über Google Google.com in English © 2026 - Datenschutzerklärung - Nutzungsbedingungen"
-    },
-    {
-      "title": "Google Übersetzer",
-      "url": "https://translate.google.de/",
-      "snippet": "Mit diesem kostenlosen Google-Dienst lassen sich Wörter, Sätze und Webseiten sofort zwischen Deutsch und über 100 Sprachen …"
-    },
-    {
-      "title": "Google Chrome – den schnellen und sicheren Browser von Google …",
-      "url": "https://www.google.com/intl/de/chrome/",
-      "snippet": "Noch effizienter arbeiten mit dem neuen Google Chrome. Der Webbrowser mit der Technologie von Google ist jetzt noch einfacher, …"
-    },
-    {
-      "title": "Sign in - Google Accounts",
-      "url": "https://accounts.google.com/",
-      "snippet": "Not your computer? Use a private browsing window to sign in. Learn more about using Guest mode Next Create account"
-    }
-  ]
+  "sources": []
 }

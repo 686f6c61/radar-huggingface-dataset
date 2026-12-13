@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "MercuriusDream/reasoning-extraction-mlx",
+  "slug": "mercuriusdream-reasoning-extraction-mlx",
+  "author": "MercuriusDream",
+  "url": "https://huggingface.co/MercuriusDream/reasoning-extraction-mlx",
+  "created_at": "2026-12-13T09:27:04.000Z",
+  "updated_at": "2026-12-13T09:29:04.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "quantized",
+    "block-attnres",
+    "text-generation",
+    "en",
+    "base_model:MercuriusDream/reasoning_extraction",
+    "base_model:quantized:MercuriusDream/reasoning_extraction",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 855730210,
+  "storage_human": "856 MB",
+  "context_length": null,
+  "base_model": "MercuriusDream/reasoning_extraction",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,119 +2,93 @@
 
 ## Resumen
 
-Genz-Translator-ONNX es la exportación a formato ONNX del modelo GenZ Translator v2, un transformer decoder-only de estilo Llama con 29,65 millones de parámetros desarrollado por el usuario Sankar-2910. Su propósito es específico y acotado: traducir jerga de la generación Z y lenguaje informal de internet al inglés estándar. No es un modelo conversacional ni de propósito general, sino un traductor de un solo turno entrenado con prompts de instrucción.
+Genz-Translator-ONNX es la exportación a formato ONNX del modelo Sankar-2910/genz-translator, un transformer decoder-only de estilo Llama con 29.653.568 parámetros diseñado para una tarea muy concreta: traducir jerga de la generación Z y lenguaje informal de internet a inglés estándar. El modelo lo desarrolla el usuario independiente Sankar-2910 y se publica bajo licencia Apache 2.0. Su reducido tamaño (7 capas, dimensión oculta 448) lo sitúa en la categoría de modelos compactos aptos para inferencia en CPU.
 
-El repositorio distribuye dos variantes de precisión: `model_int8.onnx`, cuantizada dinámicamente con ONNX Runtime (QInt8, per-channel, operadores MatMul y Gemm), y `model_int16.onnx`, cuya representación numérica exacta no está documentada por el autor. Según las mediciones locales del propio autor, el grafo FP32 original ocupaba 113,30 MB y el INT8 resultante 39,10 MB, una reducción del 65,49% en tamaño de fichero.
+Este repositorio no contiene el checkpoint original de PyTorch, sino dos variantes ONNX: una etiquetada como "int16" (cuya representación numérica exacta no está documentada) y otra con cuantización dinámica INT8. La versión INT8 ocupa 39,10 MB frente a los 113,30 MB del grafo FP32, una reducción del 65,49 % en tamaño de archivo. Está pensado para ejecutarse con ONNX Runtime en CPU, lo que facilita su despliegue local sin GPU.
 
-La relevancia de esta ficha es doble. Por un lado, ilustra el patrón de modelos ultracompactos orientados a una única tarea, desplegables en CPU sin GPU. Por otro, es un ejemplo de publicación con documentación incompleta: no hay evaluación de precisión sobre las variantes cuantizadas, el contexto es de solo 384 tokens y el modelo base apenas tiene tracción (0 descargas, 0 likes en el momento de la consulta). Cualquier uso en producción debe partir de una validación propia.
+La relevancia de este modelo es acotada pero clara: demuestra un caso de uso de traducción de dominio muy específico con un modelo minúsculo, útil para preprocesar mensajes de redes sociales o normalizar texto informal antes de pasarlo a sistemas mayores. No es un modelo de propósito general y su ventana de contexto es de solo 384 tokens.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only estilo Llama |
-| Parámetros totales | 29.653.568 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 384 tokens (incluye el prompt) |
-| Tipos de cuantización | INT8 dinámica (QInt8, per-channel, MatMul/Gemm); variante "int16" sin especificar representación numérica |
-| Idiomas soportados | inglés (entrada y salida) |
+| Parametros totales | 29.653.568 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 384 tokens |
+| Tipos de cuantizacion | INT8 dinamica (QInt8, per-channel, operadores MatMul y Gemm); variante "int16" sin representacion documentada |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model_int8.onnx`, `model_int16.onnx`); tokenizer en el repo base en formato Transformers |
-| Capas | 7 |
-| Dimensión oculta | 448 |
-| Cabezas de atención | 7 |
-| Cabezas KV | 7 |
-| Tamaño intermedio | 1.792 |
-| Vocabulario | 8.000 |
-| Tokenizer | Byte-Level BPE personalizado (descargado del repo base) |
-| Tie de embeddings | No (`tie_word_embeddings=False`) |
-| Interfaz ONNX | `input_ids`, `attention_mask`, `position_ids` → `logits` |
-| Tamaño del repo | 0,1 GB |
-| Fecha de creación | 2026-11-16 |
+| Formato de pesos | ONNX (model_int8.onnx, model_int16.onnx); tokenizer en el repo base |
+
+Otras especificaciones: 7 capas, hidden size 448, 7 cabezas de atencion, 7 KV heads, intermediate size 1.792, vocabulario de 8.000 tokens, tokenizer BPE byte-level personalizado, `tie_word_embeddings=False`. Interfaz ONNX: `input_ids`, `attention_mask`, `position_ids` → `logits`.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de 7 capas con 448 dimensiones ocultas, 7 cabezas de atención (sin GQA, ya que cabezas de atención y cabezas KV coinciden) y una dimensión intermedia de 1.792. Emplea embeddings de entrada y pesos de la cabeza de salida separados, lo que descarta el weight tying habitual en modelos pequeños. El vocabulario es reducido (8.000 tokens) mediante un tokenizer Byte-Level BPE personalizado, coherente con el dominio estrecho de jerga e inglés informal.
+La arquitectura es un transformer decoder-only de estilo Llama con 7 capas, dimensión oculta de 448 y atención multi-cabeza con 7 cabezas (7 KV heads, sin GQA). El vocabulario es reducido (8.000 tokens) mediante un tokenizer BPE byte-level personalizado, y los embeddings de entrada y la cabeza de salida no están atados. El contexto máximo es de 384 tokens, incluyendo el prompt.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO o ajuste supervisado más allá del formato de instrucción. El prompt de entrenamiento tiene una estructura fija con tokens especiales (`<|instruction|>`, `<|input|>`, `<|response|>`), lo que indica un ajuste por instrucciones sobre una plantilla concreta. La exportación a ONNX se realizó con ONNX Runtime; la variante INT8 aplica cuantización dinámica post-entrenamiento sobre MatMul y Gemm, sin datos de calibración estáticos.
+No se dispone de información en la documentación proporcionada sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste por instrucciones. El formato de prompt (con etiquetas de instrucción, input y response) sugiere un ajuste supervisado para seguir instrucciones de traducción, pero no se documenta el proceso. La exportación ONNX se realizó con cuantización dinámica INT8 mediante ONNX Runtime, seleccionando los operadores MatMul y Gemm para cuantizar.
 
 ## Capacidades
 
 - Traducción de jerga Gen Z y abreviaturas de internet (`WYD`, `tbh`, `omw`, `ty`, `np`) a inglés estándar.
-- Reesritura de mensajes informales en inglés formal.
-- Interpretación de expresiones Gen Z en contexto, siempre que quepan en 384 tokens.
-- Procesamiento de pies de foto y mensajes cortos de redes sociales.
-- Inferencia en CPU mediante ONNX Runtime (`CPUExecutionProvider`), sin necesidad de GPU.
-- Generación de texto autoregresiva con bucle manual de decodificación (el grafo expone `logits`, no una API de generación).
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No soporta visión, audio ni modo de razonamiento explícito.
-- No es multilingüe: solo inglés, y el propio autor advierte que la interpretación de jerga regional o en evolución no es fiable.
+- Reescribir mensajes informales en inglés estándar.
+- Interpretación de expresiones Gen Z en contexto cuando aparecen en frases cortas.
+- Procesamiento de pies de foto y mensajes breves de redes sociales.
+- Generación de texto de un solo turno, no conversacional.
+- No soporta tool calling ni function calling (no documentado).
+- No soporta razonamiento multi-paso ni agentes.
+- No soporta visión, audio ni modo de razonamiento extendido.
+- Capacidad multilingüe: no disponible; solo inglés.
 
 ## Casos de uso
 
-- Moderación y normalización de contenido en foros y comunidades: el modelo puede convertir mensajes con jerga en inglés estándar antes de pasarlos a un clasificador o a un sistema de revisión, reduciendo falsos negativos por vocabulario desconocido.
-- Preprocesado para analítica de redes sociales: normalizar captions y comentarios cortos a inglés estándar antes de aplicar análisis de sentimiento o extracción de temas, aprovechando que el contexto de 384 tokens cubre mensajes típicos.
-- Accesibilidad y traducción intralingüe: ayudar a lectores no familiarizados con jerga juvenil (padres, tutores, equipos de soporte) a entender mensajes informales, desplegando el modelo en local sin enviar datos a la nube.
-- Filtrado previo en pipelines de atención al cliente: convertir quejas o consultas escritas en jerga a inglés claro antes de que las procese un agente o un LLM mayor, reduciendo ambigüedad en la entrada.
-- Investigación sobre modelos compactos: servir como banco de pruebas reproducible para estudiar cuantización INT8 en ONNX Runtime, latencia en CPU y degradación de calidad en modelos de menos de 30M de parámetros.
-- Despliegue en dispositivos de borde o entornos air-gapped: al ocupar 39,10 MB en INT8 y ejecutarse en CPU, encaja en contenedores ligeros, Raspberry Pi o portátiles sin GPU para tareas de normalización de texto en tiempo real.
-- Generación de datasets de aumento de datos: producir paráfrasis en inglés estándar de mensajes con jerga para entrenar o evaluar otros modelos de clasificación o traducción.
+- Normalización de mensajes de redes sociales: antes de pasar comentarios o posts informales a un sistema de moderación o análisis de sentimiento, el modelo reescribe abreviaturas y jerga a inglés estándar, mejorando la calidad del texto de entrada para modelos mayores.
+- Preprocesado en pipelines de NLP: como paso previo a un clasificador o a un modelo de resumen, traducir mensajes Gen Z a lenguaje claro con una latencia muy baja gracias a sus 29 millones de parámetros y ejecución en CPU.
+- Herramienta educativa o de accesibilidad: ayudar a padres, profesores o lectores no nativos a entender mensajes de adolescentes o publicaciones en redes sociales, dado que el modelo cabe en un portátil y corre sin GPU.
+- Prototipado de aplicaciones de traducción de dominio: servir como base para experimentar con modelos compactos y ONNX Runtime en entornos con recursos limitados, antes de escalar a modelos mayores.
+- Análisis de corpus de redes sociales: procesar en lote captions y mensajes cortos para estandarizar el texto antes de tareas de topic modeling o extracción de entidades.
+- Demostración de cuantización INT8 en producción: ejemplo práctico de cómo reducir un modelo a 39 MB manteniendo la interfaz de inferencia, útil para equipos que evalúan técnicas de compresión.
+- Filtrado de contenido en foros juveniles: interpretar mensajes ambiguos o cargados de jerga para que un sistema de moderación posterior pueda evaluarlos con mayor precisión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible para las variantes ONNX. El autor indica explícitamente que las cifras de calidad del checkpoint PyTorch v2 no deben presentarse como resultados medidos de INT8 o INT16, y que no hay evaluación independiente de precisión para los grafos cuantizados.
-
-| Métrica | Valor |
-|---|---|
-| MMLU | no disponible |
-| HumanEval | no disponible |
-| GSM8K | no disponible |
-| Calidad de traducción (INT8/INT16) | no evaluada |
-| Tamaño FP32 (referencia local) | 113,30 MB |
-| Tamaño INT8 (referencia local) | 39,10 MB |
-| Reducción de tamaño | 65,49% |
-| Latencia / throughput | no disponible |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no hay evaluación de precisión independiente para las variantes ONNX cuantizadas, y que las métricas de calidad del checkpoint PyTorch v2 (no incluidas en la información proporcionada) no deben presentarse como resultados de INT8/INT16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el caso base; el modelo está pensado para CPU. En GPU, el grafo INT8 de 39,10 MB cabe holgadamente en cualquier GPU con más de 1 GB de memoria.
-- GPU recomendadas: no se especifican; cualquier GPU compatible con ONNX Runtime (CUDA Execution Provider) puede ejecutarlo, pero el modelo no está dimensionado para aprovechar hardware de gama alta.
-- GPU de consumo: cabe en cualquier GPU de consumo moderna e incluso en iGPU, dado el tamaño del grafo.
-- CPU: es el objetivo principal; el autor usa `CPUExecutionProvider` en el ejemplo oficial.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, etc.), integrable en servidores ligeros; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no soportan este grafo ONNX de forma nativa.
-- Latencia y throughput: no disponibles. La generación es token a token con bucle manual en Python, lo que añade overhead frente a runtimes con decodificación optimizada.
-- Contexto: 384 tokens en total, incluyendo el prompt de instrucción; el bucle de generación del ejemplo corta al alcanzar ese límite.
+- VRAM estimada para inferencia: no requiere GPU; el grafo INT8 ocupa 39,10 MB y el FP32 113,30 MB, por lo que cabe en memoria RAM de cualquier equipo.
+- GPU recomendadas: no aplica; el modelo está pensado para `CPUExecutionProvider` de ONNX Runtime.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) de forma holgada, aunque no es su objetivo.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, etc.), integrable en aplicaciones de escritorio o servidores sin acelerador.
+- Latencia y throughput estimados: no disponibles; la model card no reporta mediciones de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Genz-Translator-ONNX (este) | 29,65M | 384 | Traducción de jerga Gen Z → inglés | Apache 2.0 | ONNX (INT8/INT16) |
-| Modelo base Sankar-2910/genz-translator | 29,65M | 384 | Igual | Apache 2.0 | Transformers (PyTorch) |
-| Modelos de traducción NMT genéricos (p. ej. Helsinki-NLP opus-mt-en-*) | 70M–300M típicamente | 512 aprox. | Traducción entre idiomas | Varía (MIT/Apache/CC) | PyTorch, ONNX en algunos casos |
-| LLMs pequeños de propósito general (p. ej. TinyLlama, Qwen2.5-0.5B) | 0,5B–1,1B | 2K–32K | Conversación, código, conocimiento | Apache 2.0 | Safetensors, GGUF |
+| Genz-Translator-ONNX | 29,65 M | 384 | Traduccion de jerga Gen Z | Apache 2.0 | Hugging Face, ONNX |
+| Modelos de traduccion NMT genericos (p. ej. MarianMT) | 70-300 M | 512 | Traduccion general | Varía (MIT, Apache, etc.) | Hugging Face |
+| Modelos de parafrasis compactos (p. ej. T5-small) | 60 M | 512 | Parafrasis y reescritura | Apache 2.0 | Hugging Face |
 
-La comparación con modelos NMT genéricos es solo orientativa: no traducen jerga Gen Z de forma específica y no se han publicado métricas comparativas en la información disponible. Frente a LLMs pequeños de propósito general, este modelo es dos órdenes de magnitud menor, pero también mucho más limitado en alcance y sin capacidad conversacional.
+No se dispone de datos de rendimiento comparativo para establecer una comparación cuantitativa. La comparación se limita a parámetros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo de un solo turno: no mantiene conversación ni estado entre peticiones.
-- Contexto muy corto (384 tokens incluyendo el prompt), lo que limita entradas a mensajes breves.
-- Solo inglés: no interpreta jerga en otros idiomas ni regionalismos no ingleses de forma fiable.
-- Sin evaluación de las variantes cuantizadas: la calidad de INT8 e INT16 no está medida; el autor advierte de no reutilizar métricas del checkpoint PyTorch.
-- Representación de `model_int16.onnx` no documentada: no se debe asumir FP16 ni INT16 con signo sin inspeccionar el grafo.
-- Riesgo de alucinación en expresiones poco frecuentes o en evolución: el vocabulario de 8.000 tokens y el dominio estrecho favorecen salidas plausibles pero incorrectas.
-- Formato de prompt obligatorio: pasar texto sin la plantilla `<s><|instruction|>...<|response|>` degrada la salida.
-- Sin soporte de tool calling, agentes ni razonamiento multi-paso.
-- Tracción mínima: 0 descargas y 0 likes en el momento de la consulta; sin comunidad que valide el comportamiento en producción.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluación de calidad traslada al integrador toda la responsabilidad de validación.
-- El bucle de generación del ejemplo es secuencial en Python y no aprovecha optimizaciones de decodificación; el rendimiento real dependerá de la implementación del integrador.
+- No es un chatbot ni un modelo de propósito general: solo traduce jerga Gen Z a inglés estándar en un único turno.
+- No sirve para programación, razonamiento matemático ni recuperación de conocimiento.
+- Ventana de contexto de 384 tokens, insuficiente para conversaciones largas o documentos extensos.
+- Solo inglés: no interpreta jerga regional, multilingüe ni expresiones en rápida evolución de forma fiable.
+- Riesgo de alucinación: al ser un modelo pequeño entrenado en un dominio estrecho, puede producir traducciones plausibles pero incorrectas para expresiones poco frecuentes.
+- La variante `model_int16.onnx` no tiene documentada su representación numérica exacta; no debe asumirse que sea FP16 o INT16 con signo sin verificar el grafo.
+- No hay evaluación independiente de calidad para las variantes ONNX cuantizadas; el rendimiento INT8 puede diferir del checkpoint original.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- El modelo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validación comunitaria prácticamente nula.
 
 ## Enlaces
 
 - Repositorio ONNX: https://huggingface.co/Sankar-2910/Genz-Translator-ONNX
-- Modelo base: https://huggingface.co/Sankar-2910/genz-translator
-- Paper de referencia de la arquitectura Llama (arXiv:2302.13971): https://arxiv.org/abs/2302.13971
-- ONNX Runtime: https://onnxruntime.ai/
+- Modelo base (checkpoint PyTorch, tokenizer y documentación completa): https://huggingface.co/Sankar-2910/genz-translator
+- Paper de referencia de la arquitectura Llama: https://arxiv.org/abs/2302.13971
+- Documentación de ONNX Runtime: https://onnxruntime.ai/docs/
 - Documentación de cuantización de ONNX Runtime: https://onnxruntime.ai/docs/performance/model-optimizations/quantization.html

@@ -2,80 +2,80 @@
 
 ## Resumen
 
-El repositorio `Matycaba2016/Reinforcement-Learning-Domain-Adaptation` es un contenedor de modelos ajustados para el dominio biomédico, publicado por el usuario Matycaba2016 en Hugging Face. No se trata de un modelo único, sino de una colección de checkpoints organizados en dos familias: modelos de ajuste supervisado (SFT) entrenados sobre proporciones crecientes del dataset combinado HealthCareMagic + iCliniq, y modelos posteriores de optimización de política con GRPO (Group Relative Policy Optimization) que incorporan distintas estrategias de recompensa y rúbricas clínicas.
+El repositorio `Matycaba2016/Reinforcement-Learning-Domain-Adaptation` (ADRL) es una colección de adaptaciones de un modelo base no especificado, orientadas al dominio biomédico. Lo publica el usuario Matycaba2016 y no se trata de un modelo único, sino de un contenedor de checkpoints organizados en dos familias: ajuste supervisado (SFT) sobre distintas proporciones de un dataset combinado (HealthCareMagic + iCliniq) y optimización de política con GRPO (Group Relative Policy Optimization) sobre esas bases SFT, con variantes que incorporan rúbricas atómicas, jueces por código y recompensas híbridas o asimétricas.
 
-La relevancia del repositorio es experimental y de investigación: documenta una línea de trabajo sobre adaptación de dominio en el ámbito sanitario, incluyendo técnicas como scaffold-fade, rúbricas atómicas, jueces por código, recompensas híbridas y razonamiento clínico autónomo. El tamaño del repositorio (45,2 GB) sugiere pesos en formato safetensors de un modelo de tamaño medio-grande, aunque la model card no especifica la arquitectura base, el número de parámetros ni la longitud de contexto.
+El interés del repositorio es metodológico más que de producto: documenta una progresión de experimentos de adaptación de dominio en el ámbito clínico, desde SFT con fracciones crecientes de datos (70 %, 80 %, 90 %, 100 %) hasta refinamiento con RL sobre criterios clínicos. El tamaño del repositorio (87,6 GB) sugiere pesos de un modelo de escala media-grande, pero la model card no declara arquitectura, número de parámetros, longitud de contexto ni licencia.
 
-La información pública disponible es muy limitada: no se declaran licencia, idiomas, pipeline ni métricas de evaluación. La ficha que sigue refleja únicamente lo que puede inferirse de la model card y de los metadatos del repositorio, marcando como "no disponible" todo aquello que el autor no documenta.
+La información pública es muy escasa: cero descargas, cero likes, sin pipeline declarado, sin idiomas y sin licencia. Cualquier evaluación de producción debe partir de la verificación directa de los pesos y de la model card del modelo base, que no se identifica en el texto disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (la model card no especifica la base; se infiere transformer por el uso de SFT y GRPO) |
-| Parametros totales | No disponible (el tamano del repo, 45,2 GB en safetensors, sugiere un modelo de varios miles de millones de parametros, sin confirmar) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (solo se declaran pesos safetensors) |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors |
+| Arquitectura | no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (repo en safetensors; se desconoce si hay GGUF) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un pipeline de adaptación en dos fases. La primera es un ajuste supervisado (SFT) sobre el dataset combinado HealthCareMagic + iCliniq, con cuatro variantes según la fracción de datos empleada: SFT-70 (70 %), SFT-80 (80 %), SFT-90 (90 %) y SFT-100 (100 %, marcado como en progreso). La variante SFT-90 se usa como base para varios de los modelos GRPO posteriores.
+La model card no describe la arquitectura del modelo base. El repositorio se organiza como un conjunto de adaptaciones: por un lado, checkpoints SFT entrenados sobre el 70 %, 80 % y 90 % del dataset combinado HealthCareMagic + iCliniq (el 100 % figura como "en progreso"), y por otro, checkpoints GRPO derivados de esas bases. Entre las variantes GRPO se documentan Scaffold-Fade (checkpoint 5712) con rúbricas atómicas, V19 con juez por código (checkpoint 2450), V20 con recompensa híbrida y desvanecimiento de entidades (checkpoint 2500), V22 con razonamiento clínico y recompensa asimétrica (checkpoint 2000), V23 con base SFT-90 y fade suave (checkpoint 2000), y V24 y V25 como versiones activas de pensamiento clínico autónomo y consulta directa autónoma.
 
-La segunda fase aplica GRPO, un algoritmo de optimización de política relativa a grupos, sobre los modelos SFT. Los checkpoints documentados incluyen Scaffold-Fade-ckpt5712 (scaffold-fade con rúbricas atómicas), V19 (juez por código, checkpoint 2450), V20 (recompensa híbrida con desvanecimiento de entidades, checkpoint 2500), V22 (razonamiento clínico con recompensa asimétrica, checkpoint 2000), V23 (base SFT-90 con fade suave, checkpoint 2000), V24 (pensamiento clínico autónomo, activo) y V25 (consulta directa autónoma, activo). No se especifican el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas adicionales como DPO o decodificación especulativa.
+No se especifican el número de tokens de entrenamiento, la composición detallada del dataset, la existencia de RLHF/DPO, ni innovaciones de inferencia (decodificación especulativa, atención lineal, etc.). La técnica destacable declarada es el uso de GRPO con rúbricas y recompensas diseñadas para el dominio clínico, un enfoque de RL verificable que no requiere un modelo recompensador separado. El tamaño del repositorio (87,6 GB) es compatible con múltiples checkpoints de un modelo de varios miles de millones de parámetros en precisión alta, pero es una inferencia, no un dato confirmado.
 
 ## Capacidades
 
-- Generación de texto orientada al dominio biomédico y a la consulta clínica, según la temática de los datasets de entrenamiento (HealthCareMagic e iCliniq).
-- Razonamiento clínico: los checkpoints V22, V24 y V25 incorporan explícitamente "razonamiento clínico" y "pensamiento clínico autónomo" en su denominación.
-- Modo de consulta directa autónoma (V25), orientado a respuestas sin scaffolding intermedio.
-- Entrenamiento con rúbricas atómicas y jueces por código (V19), lo que sugiere evaluación automática de respuestas clínicas.
+- Generación de texto en el dominio biomédico y clínico, orientada a consulta médica y razonamiento clínico.
+- Razonamiento clínico multi-paso en las variantes GRPO (V22, V24, V25), según la nomenclatura del autor.
+- Ajuste por instrucciones mediante SFT sobre diálogos médicos (HealthCareMagic, iCliniq).
+- Refinamiento por refuerzo con GRPO y rúbricas atómicas, con jueces por código y recompensas híbridas.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente, aunque el enfoque de "pensamiento clínico autónomo" apunta a cadenas de razonamiento internas.
-- Capacidades multilingües: no disponibles.
-- Capacidades de visión, audio o multimodalidad: no disponibles.
+- Soporte de agentes: no disponible.
+- Capacidades multilingües: no disponible; los datasets citados son predominantemente en inglés.
+- Capacidades especiales (visión, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Investigación en adaptación de dominio biomédico: el repositorio permite reproducir y comparar las distintas estrategias de SFT (70/80/90/100 %) y de recompensa GRPO (juez por código, recompensa híbrida, recompensa asimétrica) sobre un mismo corpus clínico, lo que resulta útil para estudiar el efecto de cada técnica en el comportamiento del modelo.
-- Experimentación con GRPO en dominios especializados: los checkpoints V19 a V25 sirven como banco de pruebas para analizar cómo distintas funciones de recompensa afectan al razonamiento clínico y a la verbosidad de las respuestas.
-- Generación de respuestas a consultas médicas en entornos de simulación: dado el entrenamiento sobre HealthCareMagic e iCliniq, el modelo puede emplearse en prototipos de triaje conversacional o generación de borradores de respuesta, siempre con supervisión humana y sin uso clínico real.
-- Evaluación de rúbricas automáticas: la variante V19, con juez por código, puede reutilizarse para estudiar la viabilidad de evaluadores automáticos en dominios donde la corrección factual es crítica.
-- Estudio de desvanecimiento de entidades y scaffold-fade: los checkpoints Scaffold-Fade y V20 permiten analizar cómo el desvanecimiento progresivo de entidades o del scaffolding afecta a la calidad y seguridad de las respuestas generadas.
-- Base para futuros ajustes: al estar en safetensors y organizado por checkpoints, el repositorio puede servir como punto de partida para experimentos propios de SFT o RLHF en el ámbito sanitario.
+- Asistencia a la anamnesis clínica: usar los checkpoints SFT para generar preguntas de seguimiento y resúmenes de historial a partir de diálogos médico-paciente, aprovechando el ajuste sobre HealthCareMagic e iCliniq.
+- Triaje conversacional: desplegar una variante GRPO con razonamiento clínico (V22 o V24) para clasificar la urgencia de una consulta y justificar la decisión con un razonamiento explícito.
+- Generación de borradores de notas clínicas: emplear SFT-90 como base para transformar transcripciones en notas estructuradas, con revisión humana obligatoria.
+- Investigación en RL para dominios especializados: reutilizar los checkpoints GRPO y las rúbricas descritas para reproducir experimentos de optimización de política con recompensas verificables.
+- Evaluación comparativa de estrategias de adaptación: comparar SFT-70, SFT-80 y SFT-90 para medir el efecto de la fracción de datos en la calidad de las respuestas clínicas.
+- Educación médica simulada: usar V25 (consulta directa autónoma) para generar casos clínicos y respuestas de referencia en entornos formativos, siempre con supervisión docente.
+- Benchmarking de jueces automáticos: aprovechar la variante V19 con juez por código para estudiar la fiabilidad de evaluaciones automáticas en texto clínico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión, ya que se desconoce el número de parámetros. El tamaño del repositorio (45,2 GB) sugiere que los pesos en precisión completa o media requieren al menos una GPU con 48 GB o más para cargarse sin cuantizar; con cuantización a 8 bits podría reducirse a la mitad aproximadamente, y a 4 bits a un cuarto, aunque estos cálculos son estimaciones no confirmadas por el autor.
-- GPU recomendadas: no disponibles. Por el tamaño del repo, serían necesarias GPU de clase A100 (40/80 GB), H100 o similares para inferencia sin cuantizar.
-- Compatibilidad con GPU de consumo: no confirmada; probablemente no cabe en GPUs de 24 GB (RTX 3090/4090) sin cuantización agresiva.
-- Opciones de despliegue: no documentadas. Al usar safetensors, sería compatible con frameworks como vLLM, TGI o Transformers, pero el autor no proporciona instrucciones ni configuración.
+- VRAM estimada para inferencia: no disponible; depende del modelo base, que no se identifica. El repositorio de 87,6 GB sugiere pesos de gran tamaño, probablemente no aptos para GPU de consumo en precisión completa.
+- GPU recomendadas: no disponible. Para un modelo de esa magnitud serían necesarias GPU de centro de datos (A100, H100) o múltiples GPU, pero es una estimación sin confirmar.
+- Compatibilidad con GPU de consumo: no confirmada; requeriría cuantización a 4-8 bits y verificar primero el tamaño real del checkpoint.
+- Opciones de despliegue: no documentadas. Al estar en safetensors, sería compatible con vLLM o TGI si la arquitectura es transformer estándar, y con llama.cpp/Ollama solo si se generan conversiones GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no identifica el modelo base ni ofrece métricas que permitan una comparación rigurosa con alternativas de la misma categoría (por ejemplo, modelos biomédicos ajustados como BioMistral, Meditron o MedLLaMA). Cualquier comparación sería especulativa.
+No disponible. La model card no identifica el modelo base ni ofrece métricas que permitan una comparación rigurosa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de licencia declarada: no se puede asumir permiso para uso comercial, redistribución o modificación. Es imprescindible contactar con el autor antes de cualquier uso productivo.
-- Modelo de investigación sin validación clínica: los datasets HealthCareMagic e iCliniq son conversacionales y no sustituyen datos clínicos regulados; el modelo no debe usarse para diagnóstico, tratamiento ni consejo médico real.
-- Riesgo elevado de alucinación en contenido médico: no se documentan mecanismos de verificación factual ni evaluaciones de seguridad clínica.
-- Idiomas no declarados: se desconoce si el modelo conserva capacidades multilingües o si está sesgado hacia el inglés de los datasets de entrenamiento.
-- Longitud de contexto desconocida: no se puede garantizar el manejo de conversaciones largas o historiales clínicos extensos.
-- Checkpoints en progreso: SFT-100 figura como "en progreso" y varios GRPO están marcados como "activos", lo que implica que el repositorio puede cambiar sin aviso y que los pesos no son necesariamente estables.
-- Sin métricas de evaluación publicadas: no hay evidencia cuantitativa de calidad, seguridad ni robustez.
-- Sesgos potenciales: los datasets de consultas médicas online pueden contener sesgos demográficos, culturales y de estilo de respuesta que se transfieren al modelo.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de revisión por terceros.
+- Licencia no declarada: no se puede asumir uso comercial; es imprescindible contactar con el autor y verificar la licencia del modelo base.
+- Ausencia total de benchmarks: no hay evidencia publicada de calidad clínica ni de seguridad.
+- Riesgo elevado de alucinación en contenido médico: cualquier uso en salud exige revisión por profesionales y no debe sustituir el juicio clínico.
+- Sesgos desconocidos: los datasets HealthCareMagic e iCliniq tienen sesgos demográficos y lingüísticos no documentados.
+- Idiomas no declarados: probablemente limitado al inglés de los datasets, sin garantías para castellano.
+- Repositorio experimental con múltiples checkpoints y versiones activas: la API y los pesos pueden cambiar sin aviso; fijar un commit concreto para reproducibilidad.
+- Cero descargas y cero likes: sin validación por la comunidad; tratar los pesos como no auditados.
+- La model card está en castellano pero no aporta ficha técnica del modelo base (arquitectura, parámetros, contexto), lo que impide planificar el despliegue.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Matycaba2016/Reinforcement-Learning-Domain-Adaptation
-- No se han encontrado en la información proporcionada papers, blogs, repositorios de código ni demos adicionales.
+- Hugging Face: https://huggingface.co/Matycaba2016/Reinforcement-Learning-Domain-Adaptation
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

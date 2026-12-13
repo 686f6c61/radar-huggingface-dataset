@@ -2,105 +2,105 @@
 
 ## Resumen
 
-`apophenia-clip-vit-base-patch32` es una exportación a ONNX del codificador CLIP ViT-B/32 de OpenAI, publicada por el usuario gustavecortal para el proyecto apophenia, una aplicación que ejecuta CLIP directamente en el navegador mediante ONNX Runtime Web sobre WebGPU o WebAssembly. No es un modelo entrenado desde cero: es un artefacto de despliegue derivado de la exportación de Xenova (`Xenova/clip-vit-base-patch32`) del CLIP original, cuantizada en q4f16 (pesos de 4 bits, activaciones de 16 bits).
+Apophenia-clip-vit-base-patch32 es un paquete de pesos ONNX derivados de CLIP ViT-B/32 de OpenAI, publicados por el desarrollador independiente gustavecortal para alimentar imagevolve, una herramienta web de busqueda evolutiva de transformaciones de imagen guiada por texto. No es un modelo nuevo entrenado desde cero: es una reexportacion cuantizada y parcialmente redimensionada del CLIP original, empaquetada para ejecutarse en el navegador mediante ONNX Runtime Web sobre WebGPU o WebAssembly.
 
-La única modificación respecto al export de Xenova afecta al modelo de texto: la tabla de tokens (49.408 × 512) se almacena en int8 con una escala fp16 por fila, lo que reduce el fichero de 72,5 MB a 47,3 MB. El modelo de visión se mantiene sin cambios. El resultado es un par de ficheros ONNX que ocupan unos 0,1 GB en total y permiten calcular embeddings de imagen y de texto en el propio cliente, sin enviar datos a un servidor.
+El repositorio contiene el modelo de vision en dos variantes (q8a4 a 160 pixeles y q4f16 a 160 y 224 pixeles) y el modelo de texto en q4f16 con la tabla de tokens en int8. La innovacion practica esta en el despliegue: pesos de 4 y 8 bits, entradas reducidas a 160x160 y operadores estandar de ONNX que permiten puntuar unas 1.100 variantes de imagen por segundo en una GPU de gama media-alta.
 
-Su interés es fundamentalmente práctico: demuestra que CLIP puede ejecutarse íntegramente en el dispositivo con una pérdida de fidelidad medida y muy pequeña, lo que habilita búsqueda visual, clasificación zero-shot y moderación de contenido en aplicaciones web sin backend de inferencia.
+Es relevante para quienes necesiten un codificador CLIP ligero y determinista para busqueda guiada por texto, filtrado semantico de imagenes o ranking de candidatos sin descenso de gradiente, ejecutable en cliente. El repositorio ocupa 0,3 GB y se distribuye bajo licencia MIT.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP ViT-B/32: torre de visión ViT-B/32 (parches de 32×32, entrada 224×224) y torre de texto tipo transformer; ambas exportadas a ONNX |
-| Parámetros totales | ~151 M en el modelo base `openai/clip-vit-base-patch32` (dato de la arquitectura pública del modelo base; no indicado en la model card) |
-| Longitud de contexto | 77 tokens en el encoder de texto (límite de CLIP; no indicado en la model card) |
-| Tipos de cuantización | q4f16 (pesos int4, activaciones fp16); tabla de tokens del modelo de texto en int8 con escala fp16 por fila |
-| Idiomas soportados | no disponible; el modelo base se entrenó principalmente con pares imagen-texto en inglés |
+| Arquitectura | Transformer dual (vision ViT-B/32 + texto CLIP), exportado a ONNX |
+| Parametros totales | no disponible (heredados de CLIP ViT-B/32, aproximadamente 151 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 77 tokens de texto (limite estandar de CLIP) |
+| Tipos de cuantizacion | q4f16 (pesos 4 bits, activaciones fp16), q8a4 (pesos 8 bits MatMulNBits bloque 32 simetrico, computo int8 nivel 4), tabla de tokens en int8 con escala fp16 por fila |
+| Idiomas soportados | no disponibles (CLIP es multilingue solo de forma indirecta; el modelo esta entrenado principalmente en pares imagen-texto en ingles) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (onnxruntime): `onnx/vision_model_q4f16.onnx`, `onnx/text_model_q4f16_t8.onnx`; tokenizador en `tokenizer.json` y `tokenizer_config.json` |
-| Tamaño del repositorio | 0,1 GB |
-| Tamaño del modelo de texto | 47,3 MB (frente a 72,5 MB en el export de Xenova) |
-| Tamaño del modelo de visión | sin cambios respecto al export de Xenova; tamaño no especificado en la model card |
-| Backends validados | ONNX Runtime Web (WebGPU y WebAssembly) y Node |
+| Formato de pesos | ONNX (onnxruntime) |
 
 ## Arquitectura y entrenamiento
 
-CLIP es un codificador dual con entrenamiento contrastivo: una torre de visión ViT-B/32 y una torre de texto transformer proyectan imágenes y frases a un espacio vectorial compartido, de forma que la similitud coseno entre ambos embeddings mide su afinidad. Según la documentación pública del modelo base, OpenAI lo entrenó con aproximadamente 400 millones de pares imagen-texto extraídos de la web, sin supervisión humana por pares y con un objetivo contrastivo a escala de lote. Este repositorio no reentrena ni ajusta nada: solo transforma los pesos ya exportados.
+La arquitectura subyacente es CLIP ViT-B/32 de OpenAI: un codificador de imagen tipo Vision Transformer con parches de 32x32 y un codificador de texto transformer, alineados mediante contraste imagen-texto. Este repositorio no entrena ni ajusta el modelo; parte de la exportacion ONNX de Xenova (openai/clip-vit-base-patch32) y aplica dos modificaciones: la tabla de tokens del modelo de texto pasa a int8 (49.408 x 512 con escala fp16 por fila, reduciendo el fichero de 72,5 MB a 47,3 MB) y se genera una copia del modelo de vision que acepta imagenes de 160x160 en lugar de 224x224, con la rejilla de embeddings posicionales redimensionada de 7x7 a 5x5 por interpolacion bilineal y los reshapes ajustados a 26 tokens.
 
-La innovación técnica del artefacto es la compresión de la tabla de embeddings del tokenizador del modelo de texto. En lugar de guardar 49.408 filas de 512 dimensiones en fp16, se guardan en int8 y se aplica una escala fp16 por fila; la consulta se resuelve con operadores ONNX estándar (Gather de filas int8, Cast a fp16 y multiplicación por la escala). Según el autor, para tres frases de prueba los embeddings de texto resultantes mantienen un coseno de 0,9998 o más con los del modelo original, tanto en Node como en navegador y en ambos backends; sobre 3.600 fotografías transformadas y 16 frases, las puntuaciones que calcula apophenia siguen a las del original con una correlación de 0,995 en el peor caso, y se aproximan a fp32 tanto como el propio original.
+La variante de vision en 8 bits se construye desde la exportacion fp32 redimensionada a 160x160, con cada MatMul en 8 bits (MatMulNBits, bloque 32, simetrico) y computo en int8. No hay entrenamiento adicional, RLHF ni DPO. La fidelidad se documenta de forma cuantitativa: los embeddings de texto mantienen un coseno de 0,9998 o superior con el original en tres frases de prueba, y las puntuaciones de direccion sobre 3.600 fotografias transformadas y 16 frases correlacionan con el original con un minimo de 0,995. El modelo de vision de 8 bits correlaciona con el fp32 de 160 pixeles con 0,998 en la mediana y 0,994 en el peor caso, frente a 0,857 y 0,769 del q4f16.
 
 ## Capacidades
 
-- Generación de embeddings de imagen a partir de entradas de 224×224 píxeles.
-- Generación de embeddings de texto para frases de hasta 77 tokens.
-- Similitud imagen-texto en un espacio compartido, base de la clasificación zero-shot y de la recuperación multimodal.
-- Clasificación zero-shot sin reentrenamiento: basta con definir las clases mediante prompts de texto.
-- Búsqueda y recuperación imagen-texto e imagen-imagen por similitud coseno.
-- Ejecución en el cliente: WebGPU para aceleración por GPU y WebAssembly como alternativa en CPU.
-- No dispone de generación de texto, tool calling, capacidades de agente, razonamiento multi-paso, visión generativa ni modo de pensamiento. Es un modelo de representación, no un modelo generativo.
-- Capacidades multilingües: no documentadas; el modelo base está sesgado hacia el inglés.
+- Codificacion de imagenes en embeddings vectoriales (variantes de 160x160 y 224x224).
+- Codificacion de texto en el mismo espacio latente, permitiendo similitud coseno imagen-texto.
+- Puntuacion de ranking de imagenes o transformaciones respecto a una direccion semantica derivada de texto.
+- Ejecucion en navegador mediante ONNX Runtime Web sobre WebGPU o WebAssembly.
+- Inferencia por lotes con puntuaciones independientes del tamano de lote.
+- No soporta tool calling ni function calling.
+- No dispone de modo de razonamiento, vision generativa, audio ni agentes multi-paso.
+- No es un modelo generativo: no produce texto ni imagenes, solo embeddings y puntuaciones.
 
 ## Casos de uso
 
-- Búsqueda visual en el navegador sobre una fototeca local: se indexan los embeddings de las imágenes en el cliente y se consulta con texto; ninguna fotografía sale del dispositivo, lo que simplifica el cumplimiento de RGPD.
-- Clasificación zero-shot previa a la subida de un fichero: el modelo etiqueta la imagen en el formulario (por ejemplo, comprobar que la foto corresponde a un documento de identidad) antes de transmitirla al servidor.
-- Moderación en el dispositivo: se comparan los embeddings de la imagen con un conjunto de prompts de contenido no permitido y se bloquea el envío si la similitud supera un umbral ajustado por dominio.
-- Análisis de dirección visual, como en apophenia: se proyectan imágenes sobre ejes semánticos definidos con frases y se obtienen puntuaciones de afinidad reproducibles.
-- Deduplicación y agrupación de imágenes: los embeddings sirven para clustering por similitud coseno en colecciones grandes sin coste de inferencia en servidor.
-- Aplicaciones web progresivas sin conectividad: la variante WebAssembly funciona sin GPU y sin red, útil en entornos con hardware modesto.
-- Accesibilidad: elegir entre varias descripciones alternativas candidatas la que mayor similitud presenta con la imagen, como ayuda a la revisión humana de textos alternativos.
+- Busqueda visual guiada por texto en el navegador: el modelo permite ordenar un conjunto de imagenes o variantes por su similitud con una frase, ejecutandose en el cliente sin enviar datos a un servidor.
+- Edicion de imagen interactiva: imagevolve lo usa para puntuar programas de transformaciones deterministas (desplazamientos de mosaico, remolinos, recoloreados) y seleccionar los que acercan la imagen al texto objetivo, a unas 1.100 variantes por segundo en WebGPU.
+- Filtrado semantico de miniaturas: integrado en una galeria web, permite descartar o priorizar imagenes segun una consulta textual con latencia de milisegundos por imagen.
+- Moderacion o clasificacion ligera de contenido visual: comparando embeddings contra un conjunto de frases de referencia se puede etiquetar de forma aproximada el contenido de una imagen en el propio dispositivo.
+- Prototipado de interfaces de busqueda multimodal: sirve como codificador de referencia para validar pipelines de recuperacion imagen-texto antes de invertir en modelos mayores.
+- Demostraciones educativas de CLIP: al ser un paquete ONNX pequeno y con fidelidad documentada, es util para ensenar el funcionamiento del espacio latente compartido sin infraestructura de GPU dedicada.
+- Preprocesado en pipelines de vision: puede generar embeddings de imagen en el cliente y enviar solo los vectores al backend, reduciendo ancho de banda y coste de computo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K y similares) en la información disponible, y ninguno de ellos es aplicable a un codificador dual como CLIP. El autor sí reporta métricas de fidelidad frente al modelo original:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor documenta metricas de fidelidad y latencia especificas del despliegue:
 
-| Métrica | Valor reportado |
+| Metrica | Valor |
 |---|---|
-| Similitud coseno de embeddings de texto frente al original (3 frases de prueba) | ≥ 0,9998 |
-| Correlación de las puntuaciones de apophenia frente al original (3.600 fotografías transformadas, 16 frases) | ≥ 0,995 en el peor caso |
-| Evaluación en Node y en navegador, con WebGPU y WebAssembly | sí |
-| Tamaño del modelo de texto | 47,3 MB (frente a 72,5 MB) |
-| Precisión frente a fp32 | el autor indica que sigue a fp32 tan de cerca como el modelo original |
+| Coseno de embeddings de texto frente al original | 0,9998 o superior (3 frases, Node y navegador, ambos backends) |
+| Correlacion de puntuaciones de direccion con el original | 0,995 en el peor caso (3.600 imagenes, 16 frases) |
+| Correlacion del vision q8a4 160 con fp32 160 | 0,998 mediana, 0,994 peor caso (80 imagenes, 3 frases, Node) |
+| Correlacion del vision q4f16 160 con fp32 160 | 0,857 mediana, 0,769 peor caso |
+| Correlacion del modelo de 160 pixeles con el de 224 | 0,79 mediana en puntuaciones de direccion |
+| Preferencia de revisor ciego por el modelo de 160 pixeles | 4 de 6 casos, 1 empate (1.200 candidatos por fotografia) |
+| Latencia WebGPU (Intel Arc A770) | 2,1 ms por imagen en lotes de 32 (q8a4) frente a 2,3 ms (q4f16) |
+| Latencia WebAssembly (Intel i5-14400F, 8 hilos) | 24 ms por imagen (q8a4 reescrito a int8) frente a 44 ms |
+| Latencia WebAssembly del modelo de 160 pixeles | 45 ms por imagen frente a 71 ms del de 224 (Edge, Intel i5-14400F) |
+| Throughput en WebGPU | aproximadamente 1.100 variantes por segundo en una GPU de 350 USD |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible como cifra publicada. Los pesos suman 0,1 GB, por lo que el modelo cabe holgadamente en cualquier GPU consumer; la memoria de trabajo la determinan el grafo ONNX y las activaciones, no los pesos.
-- GPU recomendadas: cualquier GPU con soporte de WebGPU (integradas incluidas) para la ruta acelerada; el modelo también funciona en CPU vía WebAssembly.
-- Cabe en GPU consumer: sí, sin requisitos relevantes; también en portátiles y dispositivos móviles con WebGPU o WASM.
-- Opciones de despliegue: ONNX Runtime Web (WebGPU y WebAssembly) y onnxruntime en Node. Los ficheros usan operadores ONNX estándar (Gather, Cast, Mul), por lo que son portables a otros runtimes ONNX, aunque el autor solo valida los citados.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explicita; el repositorio completo ocupa 0,3 GB y los ficheros individuales son de decenas de MB, por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: el autor reporta pruebas en Intel Arc A770; cualquier GPU con soporte WebGPU (NVIDIA, AMD, Intel) es adecuada. En CPU se ejecuta via WebAssembly con varios hilos.
+- Cabe en GPU consumer: si, incluidas integradas y moviles con WebGPU o WebAssembly.
+- Opciones de despliegue: ONNX Runtime Web (WebGPU y WebAssembly), ONNX Runtime en Node; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: 2,1 ms por imagen en WebGPU (lotes de 32), 24 ms por imagen en WebAssembly con 8 hilos, y aproximadamente 1.100 variantes por segundo en WebGPU en hardware de gama media-alta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto de texto | Formato y tamaño | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `gustavecortal/apophenia-clip-vit-base-patch32` | ~151 M (modelo base) | 77 tokens | ONNX q4f16; texto de 47,3 MB | MIT | Tabla de tokens en int8; validado en navegador |
-| `Xenova/clip-vit-base-patch32` | ~151 M (modelo base) | 77 tokens | ONNX q4f16; texto de 72,5 MB | MIT | Export de referencia del que deriva este repositorio |
-| `openai/clip-vit-base-patch32` | ~151 M | 77 tokens | PyTorch fp32, ~600 MB (derivado de los parámetros) | MIT | Pesos originales; no apto para ejecución en navegador |
-| `google/siglip-base-patch16-224` | no disponible | no disponible | no disponible | Apache 2.0 | Familia alternativa de codificador dual; no hay datos de rendimiento en la información disponible |
+| apophenia-clip-vit-base-patch32 | aproximadamente 151 M (heredados de CLIP ViT-B/32) | 77 tokens | ONNX q4f16 / q8a4 | MIT | Hugging Face |
+| openai/clip-vit-base-patch32 | aproximadamente 151 M | 77 tokens | PyTorch (safetensors) | MIT | Hugging Face |
+| Xenova/clip-vit-base-patch32 | aproximadamente 151 M | 77 tokens | ONNX (fp32 y q4f16) | MIT | Hugging Face |
+| openai/clip-vit-large-patch14 | aproximadamente 428 M | 77 tokens | PyTorch | MIT | Hugging Face |
 
-No se dispone de comparaciones de rendimiento medidas entre estas opciones en la información proporcionada; la comparación relevante aquí es de empaquetado y de fidelidad respecto al original, no de precisión en tareas downstream.
+Frente a openai/clip-vit-base-patch32, este paquete anade cuantizacion agresiva, entrada reducida a 160 pixeles y optimizacion para navegador, a costa de una ligera perdida de fidelidad. Frente a Xenova/clip-vit-base-patch32, incorpora la tabla de tokens en int8 y la variante de 160 pixeles, con mejor correlacion que el q4f16 original. Frente a CLIP ViT-L/14, ofrece menor calidad semantica pero un coste de inferencia mucho menor y ejecucion en cliente.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, descripciones ni respuestas. Cualquier caso de uso que requiera generación necesita otro modelo.
-- Ventana de texto de 77 tokens: las frases largas se truncan, lo que degrada la representación de prompts extensos.
-- Resolución de entrada de 224×224 con parches de 32×32: poco detalle para texto pequeño, objetos diminutos o imágenes muy densas.
-- Sesgo lingüístico hacia el inglés en el modelo base; el rendimiento en castellano no está documentado y previsiblemente será inferior al obtenido en inglés.
-- La cuantización introduce una degradación pequeña pero real. La validación publicada se apoya en 3 frases y en 3.600 imágenes transformadas con 16 frases, una cobertura limitada que no garantiza el mismo comportamiento en todos los dominios.
-- Los embeddings de CLIP no están calibrados como probabilidades: los umbrales de similitud deben ajustarse por dominio y validarse con datos propios.
-- Sesgos heredados del corpus web de entrenamiento de CLIP (género, raza, cultura, estereotipos); el filtrado del modelo base no los elimina.
-- Repositorio con 0 descargas y 0 likes: sin validación independiente por parte de la comunidad. Los metadatos indican una fecha de creación de 2026-10-19, un dato que conviene verificar antes de fijar la dependencia en producción.
-- Licencia MIT, que permite uso comercial; conviene mantener la atribución a OpenAI, a Xenova y al autor del export.
-- En despliegues de servidor con recursos suficientes no aporta ventajas frente al export estándar de Xenova; su valor está en el despliegue en cliente con restricciones de tamaño.
+- No es un modelo generativo: solo produce embeddings y puntuaciones de similitud; no genera texto ni imagenes.
+- La ventana de texto esta limitada a 77 tokens, el limite estandar de CLIP.
+- El modelo de 160 pixeles pierde fidelidad frente al de 224 (correlacion de 0,79 en la mediana); el autor lo justifica con preferencia humana en pruebas ciegas, pero no es equivalente.
+- La variante q4f16 del modelo de vision muestra una correlacion notablemente menor (0,857 mediana, 0,769 peor caso) que la q8a4; para aplicaciones sensibles a la precision conviene usar la de 8 bits.
+- CLIP hereda sesgos de sus datos de entrenamiento imagen-texto, principalmente en ingles, con posibles sesgos de genero, raza y cultura; no se documentan evaluaciones de sesgo en este repositorio.
+- El soporte multilingue es limitado: las consultas en castellano pueden funcionar peor que en ingles al no haberse entrenado el modelo para ello.
+- El rendimiento depende del backend: WebGPU y WebAssembly dan latencias muy distintas, y el autor solo reporta pruebas en hardware concreto (Intel Arc A770, Intel i5-14400F).
+- Aunque la licencia es MIT, se heredan las condiciones del CLIP original de OpenAI, tambien MIT; no se documentan restricciones adicionales para uso comercial.
+- El repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que carece de validacion por parte de la comunidad.
+- La fecha de creacion indicada (2026) es posterior a la de actualizacion en algunos metadatos; conviene verificar la revision fijada que consume imagevolve.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gustavecortal/apophenia-clip-vit-base-patch32
-- Proyecto apophenia: https://gustavecortal.com/apophenia/
-- Export de referencia de Xenova: https://huggingface.co/Xenova/clip-vit-base-patch32
-- CLIP original de OpenAI en Hugging Face: https://huggingface.co/openai/clip-vit-base-patch32
-- Repositorio de CLIP en GitHub: https://github.com/openai/CLIP
-- Paper de CLIP: https://arxiv.org/abs/2103.00020
-- Documentación de ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/
+- Proyecto imagevolve: https://gustavecortal.com/imagevolve/
+- Exportacion ONNX de referencia: https://huggingface.co/Xenova/clip-vit-base-patch32
+- CLIP original de OpenAI: https://huggingface.co/openai/clip-vit-base-patch32
+- Repositorio de CLIP: https://github.com/openai/CLIP

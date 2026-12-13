@@ -2,9 +2,11 @@
 
 ## Resumen
 
-El modelo identificado como `ycg2090/dsf` es un repositorio alojado en Hugging Face por el usuario `ycg2090` (cheolgyu). El repositorio tiene un tamaño de 89.3 GB, lo que sugiere que podría contener pesos de un modelo de gran tamaño, pero no se proporciona ninguna información adicional en la model card. El único contenido del README es un bloque YAML que declara una licencia personalizada (`other`, con nombre `use` y enlace a un archivo `LICENSE`), sin especificar su contenido.
+El modelo identificado como `ycg2090/dsf` es un artefacto publicado en Hugging Face por el usuario `ycg2090`. La informacion disponible es extremadamente limitada: la model card unicamente declara una licencia de tipo `other` con nombre `use` y enlace a un fichero `LICENSE`, sin ningun detalle sobre arquitectura, proposito, datos de entrenamiento o capacidades. No se especifica pipeline, idiomas soportados ni parametros.
 
-No se ha publicado ninguna documentación técnica, arquitectura, datos de entrenamiento, capacidades ni resultados de benchmarks. Tampoco se han encontrado referencias externas que describan el modelo. Las búsquedas web realizadas devuelven resultados relacionados con la guía de la FDA sobre "AI-Enabled Device Software Functions" (AI-DSF), que es un concepto regulatorio del ámbito sanitario, y con la plataforma "DeepSeek Harness", sin relación aparente con este repositorio. Por tanto, cualquier uso o evaluación del modelo requiere contactar directamente con el autor o esperar a que se publique información adicional.
+El repositorio tiene un tamano de 161,5 GB, lo que sugiere que contiene pesos de un modelo de gran escala (posiblemente en el rango de decenas de miles de millones de parametros en precision completa o media, o un modelo multimodal con multiples componentes). Sin embargo, esta inferencia es especulativa y no puede confirmarse sin acceso a los ficheros de configuracion.
+
+Por el momento no existe informacion publica que permita evaluar el modelo, compararlo con alternativas ni determinar su idoneidad para uso en produccion. Esta ficha documenta exclusivamente los datos verificables disponibles y marca explicitamente como "no disponible" todo aquello que no ha sido publicado por el autor.
 
 ## Especificaciones tecnicas
 
@@ -16,20 +18,34 @@ No se ha publicado ninguna documentación técnica, arquitectura, datos de entre
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Licencia personalizada (nombre: `use`, enlace a `LICENSE`, no se conoce el contenido) |
-| Formato de pesos | no disponible (tamano del repo: 89.3 GB) |
+| Licencia | other (license_name: use), con enlace a fichero LICENSE |
+| Formato de pesos | no disponible (el repo ocupa 161,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo, el proceso de entrenamiento, los datos utilizados ni las tecnicas de optimizacion aplicadas. El repositorio no contiene model card descriptiva ni enlaces a papers o documentacion tecnica.
+No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o un sistema multimodal. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO o cualquier innovacion tecnica asociada.
+
+El unico dato estructural disponible es el tamano del repositorio (161,5 GB), que indica que los pesos ocupan un volumen considerable, pero sin la configuracion (`config.json`) no es posible derivar el numero de parametros ni la precision de almacenamiento.
 
 ## Capacidades
 
-No se ha publicado ninguna informacion sobre las capacidades del modelo. Se desconoce si es capaz de generar texto, razonar, programar, procesar vision u ofrecer soporte para herramientas o agentes.
+- No se han documentado capacidades especificas en la model card.
+- No hay informacion sobre generacion de texto, razonamiento, codigo, matematicas o vision.
+- No se indica soporte de tool calling ni function calling.
+- No se indica soporte de agentes o razonamiento multi-paso.
+- No se especifican capacidades multilingues.
+- No se mencionan modos especiales (thinking mode, vision, audio, etc.).
 
 ## Casos de uso
 
-No se pueden proponer casos de uso concretos sin informacion sobre las capacidades del modelo. Cualquier aplicacion practica seria especulativa y no esta respaldada por datos verificables.
+No es posible recomendar casos de uso concretos sin informacion sobre las capacidades del modelo. Cualquier aplicacion practica requeriria primero:
+
+- Inspeccionar los ficheros del repositorio para identificar la arquitectura y el formato de pesos.
+- Verificar la licencia real en el fichero `LICENSE` para determinar si permite uso comercial.
+- Ejecutar pruebas de inferencia para evaluar calidad, latencia y comportamiento.
+- Confirmar los idiomas soportados y el contexto maximo antes de disenar pipelines.
+
+Hasta que el autor publique documentacion adicional, no se recomienda integrar este modelo en entornos de produccion.
 
 ## Benchmarks y rendimiento
 
@@ -37,23 +53,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de informacion sobre requisitos de hardware, VRAM, GPUs recomendadas ni opciones de despliegue. El tamano del repositorio (89.3 GB) sugiere que el modelo podria requerir una GPU con al menos 80 GB de VRAM para inferencia en precision completa, pero esto es una estimacion basada unicamente en el peso del archivo y no debe tomarse como dato confirmado.
+- VRAM estimada: no disponible. El tamano del repo (161,5 GB) sugiere que la inferencia en precision completa requeriria multiples GPU de alta gama, pero no puede confirmarse sin conocer el numero de parametros y el formato.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que no se especifica.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables porque no se ha identificado la arquitectura ni el proposito de este modelo.
+No disponible. No es posible identificar modelos comparables sin conocer la arquitectura, el tamano y el dominio de aplicacion del modelo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card, ni especificaciones, ni ejemplos de uso.
-- Licencia ambigua: la licencia declarada como `other` con nombre `use` no es una licencia estandar (como Apache 2.0 o MIT). No se conoce el contenido del archivo `LICENSE`, por lo que no se puede garantizar que el uso comercial, la redistribucion o la modificacion esten permitidos.
-- Riesgo de desconocimiento tecnico: sin arquitectura ni datos de entrenamiento, es imposible evaluar sesgos, alucinaciones, limitaciones de contexto o idioma.
-- No apto para produccion: dado que no hay informacion verificable, no se recomienda su uso en entornos criticos o profesionales.
-- El repositorio fue creado en enero de 2026 y actualizado en agosto de 2026, pero no ha recibido descargas ni likes, lo que indica que es un proyecto personal sin validacion externa.
+- Ausencia total de documentacion: la model card no describe el modelo, lo que impide evaluar sesgos, calidad o idoneidad.
+- Licencia ambigua: se declara `other` con nombre `use`, pero las condiciones reales solo pueden consultarse en el fichero `LICENSE`; no se garantiza permiso de uso comercial.
+- Riesgo de alucinacion: desconocido, al no haber evaluaciones publicadas.
+- Idiomas y contexto: no especificados, por lo que no puede garantizarse cobertura multilingue ni ventanas largas.
+- Sin senales de adopcion: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de que existan reportes de la comunidad.
+- No apto para produccion sin auditoria previa del contenido del repositorio y de la licencia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ycg2090/dsf
-- Perfil del autor: https://huggingface.co/ycg2090
-
-No se han encontrado papers, blogs, demos ni otros recursos externos relacionados con este modelo.
+- Modelo en Hugging Face: https://huggingface.co/ycg2090/dsf
+- Fichero de licencia: https://huggingface.co/ycg2090/dsf/blob/main/LICENSE
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion disponible.

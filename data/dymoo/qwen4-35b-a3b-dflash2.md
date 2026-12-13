@@ -1,97 +1,107 @@
 # dymoo/Qwen4-35B-A3B-DFlash2
 
 ## Resumen
+Qwen4-35B-A3B-DFlash2 es un modelo borrador (draft model) de decodificación especulativa de tipo DFlash-2, publicado por el usuario dymoo bajo licencia Apache-2.0. No es un modelo generativo autónomo: se acopla a un modelo objetivo `Qwen/Qwen4-35B-A3B` (MoE de 35B parámetros totales y 3B activos) para proponer tokens candidatos que el modelo grande verifica en paralelo, acelerando así la inferencia sin alterar la distribución de salida.
 
-Qwen4-35B-A3B-DFlash2 es un borrador especulativo (speculative drafter) en entrenamiento, desarrollado por el usuario dymoo, diseñado para acelerar la inferencia del modelo base Qwen/Qwen4-35B-A3B. No se trata de un modelo generativo autonomo, sino de un componente auxiliar que propone tokens candidatos que el modelo objetivo verifica en paralelo, reduciendo la latencia de decodificacion. El proyecto pivota desde un piloto previo basado en QSA-only (DFly2) hacia la arquitectura DFlash-2, que accede a cinco capas del modelo objetivo para mejorar la calidad de las propuestas.
+El modelo tiene 395 millones de parámetros (395.158.784 según los safetensors) distribuidos en 5 capas causales, y se distribuye en dos variantes según el punto de extracción de features del modelo objetivo: Track B (`hc_mean`, compatible con llama.cpp estándar) y Track A (`attn_mix`, para SGLang, vLLM y forks parcheados de llama.cpp). Incluye pesos en safetensors y cuantizaciones GGUF en BF16 y Q8_0.
 
-La relevancia tecnica reside en que el borrador pretende superar la cabeza MTP (multi-token prediction) nativa de Qwen4, especialmente en cargas de codigo y agentes multi-turno. Para ello emplea convoluciones causales agrupadas de 2 taps, un selector de caminos Markov bilineal de bajo rango y una ventana deslizante de KV de 2048 posiciones con coste de memoria constante. El checkpoint publicado es un proof gate de aproximadamente 35M de tokens, con escalados previstos a 100M, 250M y 500M+.
-
-El modelo se distribuye bajo licencia Apache 2.0 y esta pensado para integrarse en SGLang, vLLM y MLX mediante el formato DFlash2DraftModel. Al estar en fase de entrenamiento temprana, sus pesos no deben considerarse estables ni listos para produccion.
+Su relevancia es práctica: reduce el coste de la decodificación especulativa en un factor de 4,7 frente a la cabeza MTP oficial (431 MB frente a 2.010 MB en Q8_0) y mejora la longitud media de aceptación por paso (AL) de forma notable, lo que se traduce en mayor throughput sobre el mismo hardware.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con 5 capas SwiGLU, block-diffusion especulativa, convoluciones causales agrupadas y selector Markov bilineal |
-| Parametros totales | no disponible (backbone con hidden_size 2048 e intermediate_size 6144; escalado previsto 100M, 250M y 500M+) |
-| Parametros activos | no aplica (el borrador es denso; el modelo objetivo Qwen4-35B-A3B es MoE) |
-| Longitud de contexto | ventana deslizante de 2048 posiciones en el borrador; soporta contexto del objetivo de 256K a 1M con memoria KV plana (~20 MiB por sesion) |
-| Tipos de cuantizacion | no disponible para el borrador; se mencionan exportaciones GGUF y ROCmFPx en el ecosistema companion |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | formato DFlash2DraftModel (compatible con SGLang, vLLM y MLX); exportaciones GGUF mencionadas en el ecosistema |
+| Arquitectura | Transformer causal DFlash-2 (draft model de decodificación especulativa), 5 capas |
+| Parametros totales | 395.158.784 (395M) |
+| Parametros activos | no disponible (no es MoE; el modelo objetivo sí es MoE 35B-A3B) |
+| Longitud de contexto | no disponible (evaluado hasta ~23K tokens de contexto en el modelo objetivo) |
+| Tipos de cuantizacion | BF16 y Q8_0 (GGUF); safetensors en precisión de entrenamiento |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, GGUF (BF16 y Q8_0) |
 
 ## Arquitectura y entrenamiento
+El borrador es un transformer causal de 5 capas con atención intra-bloque estrictamente causal (`is_causal=true`), lo que garantiza que los prefijos permanezcan invariantes para distintos valores de `n_max` (7, 11 y 15). Usa `block_size=16` con `n_max` hasta 15 y `selector_top_k=32`, e incorpora un mecanismo de selección de candidatos con codebooks (`candidate_selector.predecessor_codebook` y `successor_codebook`). La configuración de atención emplea 16 cabezas Q y 2 cabezas KV, y toma features de las capas objetivo con `target_layer_ids = [19, 23, 27, 31, 35]` (0-based), que en GGUF se mapean a `dflash.target_layers = [20, 24, 28, 32, 36]` (1-based).
 
-El borrador DFlash-2 es un transformer denso de cinco capas con hidden_size 2048, intermediate_size 6144, 16 cabezas de atencion, 4 cabezas KV, head_dim 128 y ventana deslizante de 2048. Utiliza block_size 8 con k_max 7, es decir, propone hasta siete tokens por bloque en paralelo. La innovacion principal es el acceso a cinco capas completadas del modelo objetivo (indices 1, 10, 19, 28 y 39), promediadas sobre las cuatro corrientes de hyper-connections de Qwen4, incluyendo la capa 1 inmediatamente posterior a la tabla PLE. Estas representaciones se inyectan en un anillo KV deslizante de tamano W=2048.
-
-Sobre esa base se anaden dos mecanismos: convoluciones causales dinamicas de 2 taps agrupadas de 16 en 16, que envuelven cada subcapa de atencion y MLP para propagar representaciones entre posiciones adyacentes del bloque y eliminar el decaimiento en las posiciones 2 a 7; y un selector de caminos candidatos Markov bilineal de bajo rango (selector_rank 256, selector_top_k 32) que sustituye el argmax independiente por slot por un scorer de transicion de menos de 0,1 ms, con perdida nula declarada a temperatura 0 y 1.
-
-El entrenamiento es on-policy con una mezcla del 75% en modo thinking (45% high, 30% low) y 25% no-thinking, ponderada hacia agentes de codigo multi-turno (Pi, Hermes, Code Mode), diffs, tool calling y JSON, correccion de bugs SWE, razonamiento STEM y ficheros de contexto largo de 4K a 8K, con temperaturas 0,0, 0,7 y 1,0. El checkpoint actual corresponde al proof gate de aproximadamente 35M de tokens; los hitos v1, v2 y v3 estan previstos a 100M, 250M y 500M-800M+ tokens respectivamente. No se especifica el uso de RLHF o DPO.
+El entrenamiento se realizó contra el profesor oficial `Qwen/Qwen4-35B-A3B-FP8` mediante destilación KL sobre logits FP8, con 6.491 rollouts on-policy balanceados de Qwen4-35B-A3B en cinco dominios (`math_stem`, `general_tech`, `agent_tools`, `swe_code`, `long_ctx_code`), con un 50% a temperatura 0.0 y un 50% a 0.8, y con `reasoning_effort` en high/low/off. Se añadió una calibración KL top-512 pura sobre contexto de 4K. No depende de LoRA: funciona contra el modelo objetivo estándar sin modificaciones.
 
 ## Capacidades
-
-- Generacion especulativa de tokens candidatos para el modelo objetivo Qwen4-35B-A3B, con bloques de hasta 7 tokens por paso.
-- Aceleracion de decodificacion en cargas de codigo, con foco en identificadores exactos, sintaxis y diffs.
-- Soporte de tool calling y JSON mediante el selector de caminos que mantiene coherencia global en estructuras de llamada a herramientas.
-- Razonamiento multi-turno para agentes (Pi, Hermes, Code Mode) segun la mezcla de entrenamiento declarada.
-- Manejo de contexto largo en el objetivo (256K a 1M) con memoria KV del borrador plana de aproximadamente 20 MiB por sesion.
-- Compatibilidad con SGLang, vLLM y MLX, ademas de exportaciones cuantizadas GGUF.
-- No es un modelo generativo autonomo: no produce respuestas finales, solo propuestas verificadas por el objetivo.
+- Decodificación especulativa: propone bloques de hasta 15 tokens candidatos que el modelo objetivo verifica, acelerando la generación.
+- Doble track de features: `hc_mean` (pre-capa, media de 4 streams HC) para llama.cpp estándar; `attn_mix` (post-`hc_attn_norm`) para SGLang, vLLM y forks parcheados.
+- Compatibilidad con llama.cpp (`llama-server`, `llama-cli`), SGLang y vLLM.
+- Nombres de tensores canónicos compatibles con SGLang, SpecForge y llama.cpp (81 tensores).
+- No genera texto por sí mismo: su función es exclusivamente la propuesta de tokens para el modelo objetivo.
+- Soporte de `reasoning_effort` alto/medio/desactivado heredado del entrenamiento contra el objetivo.
+- No dispone de tool calling, visión, audio ni capacidades de agente propias; estas dependen del modelo objetivo.
 
 ## Casos de uso
-
-- Aceleracion de asistentes de codigo en IDE: el borrador propone bloques de tokens que el objetivo Qwen4-35B-A3B verifica, reduciendo la latencia percibida en autocompletado y generacion de parches sobre ficheros de 4K-8K.
-- Pipelines de CI/CD con agentes de correccion de bugs: al estar entrenado con mezcla SWE bugfixes y tool calling, encaja en flujos donde el agente aplica diffs y ejecuta herramientas con verificacion rapida.
-- Servidores de inferencia multi-sesion: la memoria KV plana de ~20 MiB por sesion permite atender muchas conversaciones concurrentes en SGLang o vLLM sin crecimiento de VRAM por contexto.
-- Generacion de JSON estructurado en produccion: el selector Markov mantiene coherencia en claves y valores, util para APIs que exigen salida estricta.
-- Despliegue en Apple Silicon mediante MLX: el formato DFlash2DraftModel es compatible, lo que permite prototipado local con el modelo objetivo cuantizado.
-- Evaluacion comparativa de tecnicas especulativas: sirve como referencia para medir frente a la cabeza MTP nativa de Qwen4 y frente al piloto DFly2 en cargas de codigo y agentes.
-- Investigacion en decodificacion especulativa: la combinacion de block-diffusion, convoluciones causales agrupadas y selector bilineal ofrece un caso de estudio reproducible con benchmarks declarados a T=0 y T=1.
+- Aceleración de inferencia en producción con llama.cpp: desplegar el GGUF `hc_mean-Q8_0` junto al objetivo Qwen4-35B-A3B en `llama-server` para elevar el throughput de 80 a ~130 tok/s en modo greedy, sin modificar el binario.
+- Servido de alta concurrencia con SGLang o vLLM: usar el safetensors raíz o el GGUF `attn_mix` para integrar el borrador en pipelines de serving existentes y reducir la latencia por token en cargas interactivas.
+- Razonamiento matemático y STEM: el borrador alcanza AL de 5,41 en GSM8K y 6,56 en MATH-500 a `n_max=11`, por lo que es idóneo para asistentes que resuelven problemas paso a paso donde la longitud de aceptación es crítica.
+- Generación de código en CI/CD: con AL de 3,43 en código a `n_max=11`, se puede integrar en herramientas de autocompletado y revisión de código que necesiten baja latencia por token.
+- Procesamiento de contexto largo: el borrador mantiene AL de 3,86 a `n_max=15` en la prueba de estrés de ~23K tokens, útil para resúmenes de documentos extensos y análisis de repositorios.
+- Flujos agénticos con tool calling: aunque el borrador no ejecuta herramientas, acelera el objetivo en dominios `agent_tools` con AL de 2,71, mejorando la latencia de bucles multi-paso.
+- Despliegue en hardware limitado: con 431 MB en Q8_0, el borrador añade un coste de VRAM mínimo frente a los 2.010 MB de la cabeza MTP oficial, lo que permite reservar más memoria al modelo objetivo.
 
 ## Benchmarks y rendimiento
+Resultados sobre `llama-server` con NVIDIA A100-SXM4-80GB, objetivo `dymoo/Qwen4-35B-A3B-GGUF` SG-IQ4_XS v3.2 + `engram-IQ4_NL`, `-fa on -ctk q8_0 -ctv q8_0 -c 16384`, `--parallel 1`, 12 prompts balanceados y `max_tokens=384`.
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una comparacion directa prevista contra DFly2 v2 con valores de referencia 2,115 y 1,949, pero no se aportan tablas de MMLU, HumanEval, GSM8K ni metricas de aceptacion (acceptance rate) o speedup verificadas para este checkpoint.
+Greedy (`T=0.0`):
+
+| Drafter (Q8_0) | Tamano | n_max | AL agrupada | tok/s | GSM8K | MATH-500 | Code | Prose | Agentic | LongCtx |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Autoregresivo (sin draft) | — | — | 1,0000 | 80,00 | 1,00 | 1,00 | 1,00 | 1,00 | 1,00 | 1,00 |
+| RadixArk (stock) | 431 MB | 7 | 2,7022 | 95,73 | 3,67 | 4,46 | 2,51 | 2,04 | 2,23 | 2,59 |
+| incoai (stock) | 431 MB | 7 | 2,7640 | 111,40 | 3,73 | 4,54 | 2,56 | 2,06 | 2,27 | 2,72 |
+| MTP oficial 1207 (K=3) | 2.010 MB | 3 | 2,9388 | 151,38 | 3,57 | 3,52 | 2,85 | 2,36 | 2,56 | 3,19 |
+| Track B (hc_mean) | 431 MB | 7 | 3,3316 | 130,08 | 5,12 | 5,33 | 3,12 | 2,26 | 2,71 | 3,49 |
+| Track B (hc_mean) | 431 MB | 11 | 3,4517 | 106,66 | 5,41 | 6,56 | 3,43 | 2,18 | 2,61 | 3,73 |
+| Track B (hc_mean) | 431 MB | 15 | 3,4673 | 106,57 | 5,37 | 6,35 | 3,35 | 2,21 | 2,65 | 3,86 |
+
+Estocástico (`T=1.0, top_p=0.95, top_k=20`):
+
+| Drafter (Q8_0) | n_max | AL agrupada | tok/s | GSM8K | MATH-500 | Code | Prose | Agentic | LongCtx |
+|---|---|---|---|---|---|---|---|---|---|
+| RadixArk (stock) | 7 | 2,5917 | 96,69 | 3,46 | 4,22 | 2,50 | 1,93 | 1,97 | 2,76 |
+| incoai (stock) | 7 | 2,6806 | 110,08 | 3,59 | 4,20 | 2,69 | 1,97 | 2,03 | 2,87 |
+| MTP oficial 1207 (K=3) | 3 | 2,8029 | 144,88 | 3,31 | 3,41 | 2,80 | 2,13 | 2,50 | 3,13 |
+| Track B (hc_mean) | 7 | 3,1156 | 124,86 | 4,80 | 4,92 | 2,98 | 2,12 | 2,31 | 3,64 |
+| Track B (hc_mean) | 11 | 3,1605 | 94,54 | 4,57 | 5,82 | 3,16 | 2,05 | 2,30 | 3,73 |
 
 ## Requisitos de hardware
-
-- VRAM estimada para el borrador: no disponible con precision; por su tamano (escalado previsto 100M-500M+ parametros) es previsible que quepa en GPU consumer, pero no se confirma en la informacion.
-- Memoria KV del borrador: aproximadamente 20 MiB por sesion, plana incluso a contexto de 256K-1M del objetivo.
-- El requisito dominante es el del modelo objetivo Qwen4-35B-A3B (MoE con 35B totales y 3B activos), cuyas necesidades de VRAM no se detallan en la informacion.
-- GPU recomendadas: no disponible para el borrador; para el objetivo, al ser MoE de 3B activos, se sugiere hardware de datacenter (A100, H100) o consumer de gama alta con cuantizacion, sin datos confirmados.
-- Opciones de despliegue: SGLang, vLLM y MLX; exportaciones GGUF para llama.cpp/Ollama mencionadas en el ecosistema companion.
-- Latencia y throughput: no disponibles; el selector declara menos de 0,1 ms por paso, pero no se aportan cifras de speedup end-to-end.
+- VRAM del borrador: 431 MB en Q8_0 y 801 MB en BF16; se suma a la memoria del modelo objetivo.
+- GPU recomendadas: NVIDIA A100-SXM4-80GB para las pruebas publicadas; H100 y RTX 4090 son viables para el borrador, pero el modelo objetivo de 35B-A3B condiciona el requisito real de VRAM.
+- En GPU de consumo: el borrador cabe en cualquier GPU con más de 1 GB libre; el objetivo cuantizado IQ4_XS requiere aproximadamente 20 GB, por lo que encaja en RTX 4090 (24 GB) y en configuraciones con offload.
+- Despliegue: llama.cpp (`llama-server`, `llama-cli`), SGLang, vLLM; el track `attn_mix` requiere el PR #33695 de llama.cpp o forks parcheados.
+- Throughput observado: 130,08 tok/s en greedy a `n_max=7` frente a 80,00 tok/s en autoregresivo; 124,86 tok/s en estocástico a `n_max=7`.
+- Latencia: no se publican mediciones de latencia por token (TTFT/TPOT).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-DFlash2 (dymoo) | Borrador especulativo block-diffusion | no disponible (escalado 100M-500M+) | Ventana 2048 en borrador; objetivo 256K-1M | Apache 2.0 | En entrenamiento (proof gate ~35M tokens) |
-| Qwen4-35B-A3B-DFly2 (dymoo) | Borrador especulativo QSA-only zero-KV | no disponible | no disponible | Apache 2.0 | Piloto v1/v2 previo |
-| Cabeza MTP nativa de Qwen4-35B-A3B | Prediccion multi-token integrada | no disponible | Contexto del objetivo | Apache 2.0 (presumible, no confirmado) | Integrada en el modelo base |
-| EAGLE-3 / Medusa (referencias genericas) | Borradores especulativos | no disponible | no disponible | Variable | Publicos |
-
-La comparacion cuantitativa de rendimiento entre estas alternativas no esta disponible en la informacion proporcionada.
+| Modelo | Parametros | Tamano Q8_0 | n_max | AL greedy | AL estocastico | Licencia | Compatibilidad |
+|---|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-DFlash2 (este) | 395M | 431 MB | 7/11/15 | 3,3316 (n=7) | 3,1156 (n=7) | Apache-2.0 | llama.cpp stock (hc_mean), SGLang/vLLM (attn_mix) |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | 431 MB | 7 | 2,7022 | 2,5917 | no disponible | llama.cpp stock |
+| incoai/Qwen4-35B-A3B-DFlash2 | no disponible | 431 MB | 7 | 2,7640 | 2,6806 | no disponible | llama.cpp stock |
+| MTP oficial 1207 | no disponible | 2.010 MB | 3 | 2,9388 | 2,8029 | no disponible | llama.cpp |
 
 ## Limitaciones y advertencias
-
-- Modelo en entrenamiento: el checkpoint es un proof gate de ~35M tokens; los pesos cambiaran en los hitos v1, v2 y v3 y no deben usarse en produccion.
-- No es un modelo autonomo: requiere el modelo objetivo Qwen4-35B-A3B y un runtime compatible (SGLang, vLLM o MLX); no genera respuestas por si mismo.
-- Sesgos conocidos: no disponibles; al entrenarse con mezcla ponderada hacia agentes de codigo, puede estar infrarepresentado en otros dominios.
-- Riesgo de alucinacion: inherente al modelo objetivo; el borrador solo propone tokens y la verificacion del objetivo mitiga, pero no elimina, errores.
-- Limitaciones de contexto: la ventana del borrador es de 2048 posiciones; el rendimiento en contexto muy largo depende del objetivo y no esta validado mas alla de la ventana deslizante.
-- Idiomas: no disponibles; la mezcla de entrenamiento se describe en terminos de tareas, no de cobertura linguistica.
-- Licencia Apache 2.0 permite uso comercial, pero el estado de entrenamiento y la ausencia de benchmarks hacen arriesgado desplegarlo sin evaluacion propia.
-- Dependencia de la version del runtime y del formato DFlash2DraftModel; cambios en SGLang, vLLM o MLX pueden romper la compatibilidad.
+- No es un modelo generativo: requiere el modelo objetivo Qwen4-35B-A3B y no produce respuestas por sí solo.
+- El track `attn_mix` no funciona correctamente en llama.cpp estándar: los checkpoints solo `attn_mix` pierden ~0,95 tokens por paso; es necesario usar el track `hc_mean` o un fork parcheado.
+- La ganancia de throughput no es monotónica con `n_max`: a `n_max=11` y 15 el AL sube pero los tok/s bajan (106,66 y 106,57 frente a 130,08 a `n_max=7`).
+- En prosa el borrador no supera a la MTP oficial en greedy (2,26 frente a 2,36 a `n_max=7`), por lo que la aceleración depende del dominio.
+- Los benchmarks se limitaron a 12 prompts y `max_tokens=384`; no hay datos publicados sobre otros idiomas, tareas multimodales ni cargas con alta concurrencia.
+- Riesgo de alucinación: el borrador no verifica sus propias propuestas; la corrección depende del mecanismo de verificación del objetivo, por lo que la calidad final es la del modelo grande.
+- Licencia Apache-2.0 permite uso comercial, pero las licencias de los modelos comparados no están disponibles y deben verificarse por separado.
+- No se dispone de información sobre sesgos, idiomas soportados ni comportamiento fuera de los dominios de entrenamiento.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/dymoo/Qwen4-35B-A3B-DFlash2
+- Modelo en Hugging Face: https://huggingface.co/dymoo/Qwen4-35B-A3B-DFlash2
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Piloto previo DFly2: https://huggingface.co/dymoo/Qwen4-35B-A3B-DFly2
-- Coleccion del autor: https://huggingface.co/collections/dymoo/qwen4-35b-a3b-open-speculative-and-quantization-suite-6b1320b154a19681daddba0f
-- Analisis de sensibilidad BF16: https://huggingface.co/dymoo/Qwen4-35B-A3B-Sensitivity
-- GGUFs guiados por sensibilidad: https://huggingface.co/dymoo/Qwen4-35B-A3B-GGUF
-- Cuantizaciones ROCmFPx: https://huggingface.co/dymoo/Qwen4-35B-A3B-ROCmFPx
-- LoRA Pi + Hermes + CodeMode + Concise: https://huggingface.co/dymoo/Qwen4-35B-A3B-Pi-Hermes-Concise-LoRA
-- Formato upstream DFlash2DraftModel: https://huggingface.co/z-lab/dflash
+- Profesor FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Objetivo cuantizado usado en benchmarks: https://huggingface.co/dymoo/Qwen4-35B-A3B-GGUF
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- PR de llama.cpp con tap `attn_mix`: https://github.com/ggml-org/llama.cpp/pull/33695
+- Resultados crudos de benchmarks: https://huggingface.co/dymoo/Qwen4-35B-A3B-DFlash2/blob/main/benchmarks/release_gate_results.json
+- GGUF track `hc_mean`: https://huggingface.co/dymoo/Qwen4-35B-A3B-DFlash2/tree/main/gguf
+- Comparativas: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2 y https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2

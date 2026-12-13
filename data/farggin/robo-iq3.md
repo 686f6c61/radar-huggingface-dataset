@@ -2,125 +2,122 @@
 
 ## Resumen
 
-Robo IQ3 es una cuantización destilada con conocimiento de cuantización (QAD, quantization-aware distillation) del modelo Qwen4-35B-A3B, una arquitectura de mezcla de expertos (MoE) desarrollada por Qwen. El autor de esta variante es Farggin, que parte del GGUF mixto UD-IQ3_XXS publicado por Unsloth y entrena el modelo ya cuantizado para reproducir las probabilidades de siguiente token del modelo original en BF16. El resultado son dos ficheros GGUF que suman 28,74 GB y que caben en una GPU de consumo de 16 GB cuando se combinan con un motor de inferencia que gestione la colocación adaptativa de expertos.
+Robo IQ3 es una destilación consciente de cuantización (QAD, quantization-aware distillation) del modelo Qwen4-35B-A3B, publicada por el usuario Farggin. Se parte del GGUF mixto UD-IQ3_XXS de Unsloth y se entrena el modelo ya cuantizado para reproducir las probabilidades de siguiente token del modelo original en BF16, incorporando la actualización directamente en los pesos. El resultado son dos shards GGUF que suman 28,74 GB y que, según el autor, acercan el modelo cuantizado a BF16 en un 8,56 % en términos de divergencia KL.
 
-La propuesta central es hacer viable un modelo de 35B parámetros totales con contexto de un millón de tokens en hardware de gama alta de consumo. Según la model card, en una RTX 5070 Ti con 16 GB el modelo procesó un millón de tokens nuevos a 4.516 tokens/s y generó a una mediana de 285 tokens/s en 20 seguimientos, con un pico de VRAM de 14,92 GiB. Esas cifras dependen de un motor propietario llamado Strata y de un drafter especulativo separado (DFlash2), no de un runtime GGUF convencional.
+La relevancia principal es práctica: se trata de un MoE de gran tamaño (56.376.690.560 parámetros totales) comprimido a precisión IQ3 de forma que pueda ejecutarse en una GPU de consumo. El autor reporta inferencia sobre una RTX 5070 Ti de 16 GB con un millón de tokens de contexto a 4.516 tokens/s de prefill y una generación mediana de 285,4 tokens/s, usando el motor propio Strata, caché K/V en Q4_0, colocación adaptativa de expertos y un drafter DFlash2 separado.
 
-La relevancia técnica está en el método: en lugar de cuantizar un modelo ya entrenado y aceptar la pérdida de fidelidad, se entrena la representación cuantizada contra el profesor BF16 a través de la operación de cuantización real. El autor reporta una reducción del 8,56 % en la divergencia KL respecto a BF16 en comparación con el IQ3 de partida, con un intervalo de confianza pareado del 95 % de 0,166 a 0,500 puntos porcentuales en acuerdo de token principal.
+El modelo conserva la licencia Apache 2.0 del modelo base y de la destilación, aunque el corpus de calibración está sujeto a la NVIDIA Open Model License. Está pensado para generación de texto conversacional y razonamiento de contexto largo en entornos con VRAM limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), derivada de Qwen4-35B-A3B |
-| Parametros totales | 35B (según el nombre del modelo base; no se detalla en la model card) |
-| Parametros activos | no disponible (el nombre A3B sugiere ~3B activos, sin confirmación en la card) |
-| Longitud de contexto | 1.000.000+ tokens (probado con 1.005.290 posiciones retenidas en Strata) |
-| Tipos de cuantizacion | IQ3 (UD-IQ3_XXS de Unsloth, con tabla de embeddings IQ4_NL en el shard 2) |
+| Arquitectura | Mixture-of-Experts (MoE) transformer, derivada de Qwen4-35B-A3B |
+| Parametros totales | 56.376.690.560 |
+| Parametros activos | no disponible (el nombre del base sugiere 3B activos, sin confirmar en la informacion) |
+| Longitud de contexto | hasta 1.005.290 posiciones retenidas en la prueba del autor (contexto nativo del base no disponible) |
+| Tipos de cuantizacion | IQ3 (UD-IQ3_XXS mixto como punto de partida); tabla de embeddings en IQ4_NL; caché K/V en Q4_0 en las pruebas |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (pesos); corpus de calibración bajo NVIDIA Open Model License; parches Strata bajo MIT |
-| Formato de pesos | GGUF en dos shards (17,21 GB + 11,52 GB = 28,74 GB) |
+| Licencia | apache-2.0 (corpus de calibración bajo NVIDIA Open Model License) |
+| Formato de pesos | GGUF (2 shards: 17,21 GB + 11,52 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen4-35B-A3B, un transformer con mezcla de expertos. Robo IQ3 no modifica la topología: parte del GGUF UD-IQ3_XXS de Unsloth, que ya incorpora una tabla de embeddings n-gram en IQ4_NL en el segundo shard, y aplica destilación con conocimiento de cuantización sobre las 40 capas del modelo. El entrenamiento usa destilación de vocabulario completo en BF16: en cada posición, el modelo cuantizado se entrena para igualar la distribución completa de siguiente token del profesor BF16, no solo el token elegido.
+El modelo base es un MoE de 56.376 millones de parámetros totales. Robo IQ3 no reentrena el modelo desde cero: parte del GGUF UD-IQ3_XXS de Unsloth y aplica destilación de vocabulario completo en BF16 a través de las 40 capas. La fase de pesos actualiza los pesos latentes de expertos en alta precisión pasando por la operación de cuantización real, y una fase final ajusta 125,8 millones de escalas. La selección de la iteración de publicación (joint update 160) se hizo mediante KL de desarrollo.
 
-La fase de pesos actualiza los pesos latentes de alta precisión de los expertos enrutados a través de la operación de cuantización real, de modo que el gradiente atraviesa la cuantización. La fase final ajusta 125,8 millones de escalas. La selección del checkpoint de release se hizo por KL de desarrollo, eligiendo la actualización conjunta 160. El dataset de destilación es nvidia/Nemotron-Cascade-2-SFT-Data. El autor publica scripts de entrenamiento, huellas del dataset, mapa de precisión de tensores y parches opcionales para Strata. No se especifica el número de tokens de entrenamiento ni la composición detallada del dataset más allá de la referencia.
+El shard 1 contiene los expertos enrutados entrenados; el shard 2 contiene la tabla de embeddings n-gram en IQ4_NL heredada del modelo upstream. La actualización QAD queda incorporada en los pesos, y los metadatos GGUF embebidos conservan el nombre del modelo original. El autor publica scripts de entrenamiento, huellas del dataset, mapa de precisión de tensores y parches opcionales para el motor Strata.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con un modo de razonamiento de alta intensidad que asigna un presupuesto de tokens de pensamiento (2.048 tokens por defecto en las pruebas reportadas, ampliable a 8.192).
-- Razonamiento matemático: la model card reporta 29/32 en el subconjunto de MATH-500 y 21/30 en AIME 2025.
-- Conocimiento general y de nivel avanzado: 41/56 en el subconjunto de MMLU-Pro.
-- Procesamiento de contexto largo: probado con un millón de tokens nuevos y 1.005.290 posiciones retenidas, respondiendo correctamente 20/20 seguimientos en la prueba de Strata.
-- Capacidad multilingüe: no disponible (no se documenta en la model card).
-- Tool calling y function calling: no disponible (no se menciona explícitamente).
-- Capacidades de agente y razonamiento multi-paso: el modo de razonamiento con presupuesto de tokens sugiere soporte para cadenas de pensamiento, pero no se documenta un framework de agentes.
-- Capacidades de visión o audio: no disponible.
+- Generación de texto conversacional y razonamiento multi-turno.
+- Modo de razonamiento extenso con una asignación configurable de tokens (el autor usa 2.048 y 8.192 tokens en sus pruebas).
+- Razonamiento matemático y resolución de problemas (MATH-500, AIME 2025 en la evaluación del autor).
+- Conocimiento general y de nivel avanzado (subconjunto MMLU-Pro).
+- Procesamiento de contexto largo: hasta aproximadamente un millón de posiciones en el motor Strata.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio): no disponible.
 
 ## Casos de uso
 
-- Análisis de repositorios y documentación extensa: con un contexto de un millón de tokens, el modelo puede ingerir un árbol de código completo o un corpus de documentación y responder preguntas que requieran cruzar información entre ficheros distantes, sin trocear el material en fragmentos.
-- Asistencia en investigación sobre corpus largos: lectura de artículos, actas o informes técnicos completos en una sola pasada para extraer conclusiones, comparar metodologías o detectar contradicciones entre secciones.
-- Razonamiento matemático y resolución de problemas: los resultados en MATH-500 y AIME 2025 lo sitúan como opción para tutoría técnica, verificación de demostraciones o generación de problemas con solución razonada.
-- Despliegue en estaciones de trabajo con GPU de consumo: al caber en 16 GB de VRAM con colocación adaptativa de expertos, es adecuado para prototipado local, investigación académica con presupuesto limitado y entornos de desarrollo sin acceso a clúster.
-- Evaluación de fidelidad de cuantizaciones: el modelo y su metodología sirven como referencia para equipos que investigan QAD, ya que el autor publica scripts, mapa de tensores y resultados de KL frente a BF16.
-- Procesamiento de transcripciones o registros de eventos muy largos: con capacidad de retener más de un millón de posiciones, puede resumir o consultar logs de sistemas, historiales de conversación o trazas de auditoría sin ventanas deslizantes.
-- Generación de texto en pipelines de CI/CD para documentación: aunque no se documenta tool calling, el modelo puede integrarse como generador de texto en scripts de automatización para redactar changelogs o descripciones de pull requests a partir de diffs extensos.
+- Asistente conversacional de contexto largo: el modelo puede mantener conversaciones con historiales de cientos de miles de tokens gracias a la ventana extendida validada en Strata, útil para atención al cliente con trazabilidad completa de la sesión.
+- Análisis de documentación extensa: resumir o responder preguntas sobre contratos, manuales o bases de código de gran tamaño en una sola pasada, sin trocear el contenido.
+- Razonamiento matemático asistido: resolución de problemas de competición y cálculo simbólico, respaldado por los resultados en MATH-500 y AIME 2025 reportados por el autor.
+- Despliegue en estaciones de trabajo con GPU de consumo: al caber en 16 GB de VRAM con el motor adecuado, permite servir un MoE de 56B en hardware asequible para prototipado e investigación.
+- Evaluación de técnicas de cuantización: sirve como referencia para estudiar el impacto de QAD frente a cuantización estándar, con métricas de KL, acuerdo de top-token y pérdida de siguiente token publicadas.
+- Generación de texto en pipelines por lotes: la velocidad de prefill reportada (4.516 tokens/s) permite procesar corpus grandes en local para tareas de anotación o extracción.
+- Investigación sobre contextos ultra largos: banco de pruebas para estudiar degradación de razonamiento y asignación de tokens de pensamiento en ventanas de un millón de tokens.
 
 ## Benchmarks y rendimiento
 
-Fidelidad respecto a BF16 (61.440 posiciones de respuesta reservadas, distribución completa de siguiente token):
+Fidelidad respecto a BF16 sobre 61.440 posiciones de respuesta retenidas:
 
-| Checkpoint | KL a BF16 (menor mejor) | Acuerdo token principal | Loss de siguiente token |
+| Checkpoint | KL a BF16 (menor mejor) | Acuerdo top-token | Perdida siguiente token |
 |---|---:|---:|---:|
 | UD-IQ3_XXS original | 0,047901 | 91,93 % | 1,113756 |
 | Robo IQ3 QAD | 0,043799 | 92,27 % | 1,104206 |
 | Q4_K_M de referencia | 0,032354 | 93,60 % | 1,136710 |
 | BF16 | 0 | 100 % | 1,140716 |
 
-Razonamiento (greedy, configuración de razonamiento alto):
+Razonamiento (configuración greedy de razonamiento alto, mismas preguntas):
 
-| Modelo | Aciertos sobre 118 |
-|---|---:|
-| Robo IQ3 | 91 |
-| UD-IQ3_XXS original | 88 |
-| Q4_K_M | 83 |
-| BF16 | 86 |
+| Modelo | Aciertos totales | MMLU-Pro | MATH-500 | AIME 2025 |
+|---|---:|---:|---:|---:|
+| Robo IQ3 QAD | 91/118 | 41/56 | 29/32 | 21/30 |
+| IQ3 original | 88/118 | no disponible | no disponible | no disponible |
+| Q4_K_M | 83/118 | no disponible | no disponible | no disponible |
+| BF16 | 86/118 | no disponible | no disponible | no disponible |
 
-Desglose de Robo IQ3: 41/56 en MMLU-Pro, 29/32 en MATH-500, 21/30 en AIME 2025. El intervalo pareado del 95 % para la ganancia neta frente al IQ3 original va de −2,54 a +8,47 puntos porcentuales, por lo que la mejora no es concluyente estadísticamente.
+Rendimiento en RTX 5070 Ti (16 GB), Ryzen 7 7800X3D, 64 GB RAM, motor Strata:
 
-Rendimiento de inferencia (RTX 5070 Ti 16 GB, Ryzen 7 7800X3D, 64 GB RAM, motor Strata con K/V en Q4_0, colocación adaptativa de expertos y drafter DFlash2):
-
-| Métrica | Robo IQ3 | IQ3 original |
-|---|---:|---:|
-| Prefill (tokens/s) | 4.516 | 4.511 |
-| Generación mediana (tokens/s) | 285,4 | 282,8 |
-| VRAM pico | 14,92 GiB | no disponible |
-| Working set del proceso | 32,88 GiB | no disponible |
+| Metrica | Valor |
+|---|---|
+| Prefill (1M tokens) | 4.516 tokens/s |
+| Generación mediana (20 seguimientos) | 285,4 tokens/s |
+| VRAM pico | 14,92 GiB |
+| Working set pico del proceso | 32,88 GiB |
+| Posiciones retenidas | 1.005.290 |
+| Seguimientos correctos | 20/20 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 14,92 GiB de pico en la prueba del autor con contexto de un millón de tokens y colocación adaptativa de expertos. Los pesos suman 28,74 GB, por lo que una parte reside fuera de la VRAM y se gestiona desde RAM del sistema.
-- RAM del sistema: 32,88 GiB de working set del proceso en la prueba reportada; se recomiendan al menos 64 GB para margen.
-- GPU recomendadas: RTX 5070 Ti 16 GB (probada), RTX 4080/4090/5080/5090, A100, H100. Cualquier GPU con 16 GB o más puede alojar el modelo con el motor adecuado.
-- Cabe en GPU de consumo: sí, en tarjetas de 16 GB o más, siempre que el runtime soporte colocación de expertos fuera de VRAM y el sistema tenga RAM suficiente.
-- Opciones de despliegue: el autor usa Strata, un motor propio con parches MIT publicados. Para runtimes GGUF convencionales (llama.cpp, Ollama, vLLM con soporte GGUF) no se documenta compatibilidad ni rendimiento; el contexto de un millón de tokens depende de Strata.
-- Latencia y throughput: 4.516 tokens/s de prefill y 285,4 tokens/s de generación mediana en la configuración descrita. No hay datos para otros motores.
+- VRAM estimada: aproximadamente 15 GiB en la configuración IQ3 con caché K/V Q4_0 y colocación adaptativa de expertos (pico medido de 14,92 GiB).
+- RAM del sistema: al menos 33 GB de working set en la prueba del autor; recomendable 64 GB para contexto largo.
+- GPU recomendadas: RTX 5070 Ti (validada por el autor), RTX 4090, RTX 5090 y GPUs profesionales A100/H100 para mayor throughput.
+- Cabe en GPU de consumo: sí, en tarjetas de 16 GB o más con el motor Strata; con runtimes GGUF convencionales el comportamiento puede variar y no está documentado.
+- Opciones de despliegue: el autor valida el motor Strata (con parches opcionales); al ser GGUF, es compatible con runtimes GGUF de Qwen4, aunque no se detallan pruebas con llama.cpp, Ollama, vLLM o TGI.
+- Latencia y throughput: prefill de 4.516 tokens/s y generación de 285,4 tokens/s en la configuración descrita; no hay datos para otros runtimes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Fidelidad a BF16 (KL) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Robo IQ3 | 35B totales (MoE) | 1M+ | GGUF IQ3 | Apache 2.0 | QAD sobre UD-IQ3_XXS; requiere Strata para contexto de 1M |
-| Qwen4-35B-A3B BF16 | 35B totales (MoE) | no disponible | safetensors | Apache 2.0 | Profesor de referencia; no cabe en 16 GB |
-| Qwen4-35B-A3B UD-IQ3_XXS (Unsloth) | 35B totales (MoE) | no disponible | GGUF IQ3 | Apache 2.0 | Punto de partida; KL 0,047901 frente a BF16 |
-| Qwen4-35B-A3B Q4_K_M | 35B totales (MoE) | no disponible | GGUF Q4 | Apache 2.0 | Mejor fidelidad KL (0,032354) pero mayor tamaño; 83/118 en razonamiento |
-
-No se dispone de datos de benchmarks estandarizados (MMLU completo, HumanEval, GSM8K) para Robo IQ3 más allá de los subconjuntos reportados por el autor, por lo que la comparación con alternativas de otros fabricantes no está disponible.
+| Robo IQ3 QAD | 56,4B (MoE) | ~1M (Strata) | 0,0438 | apache-2.0 | GGUF, 2 shards |
+| UD-IQ3_XXS de Unsloth | 56,4B (MoE) | contexto del base | 0,0479 | apache-2.0 | GGUF |
+| Q4_K_M de referencia | 56,4B (MoE) | contexto del base | 0,0324 | apache-2.0 | GGUF |
+| Qwen4-35B-A3B BF16 | 56,4B (MoE) | contexto del base | 0 | apache-2.0 | safetensors |
 
 ## Limitaciones y advertencias
 
-- Los resultados de razonamiento tienen un intervalo de confianza pareado que cruza cero (−2,54 a +8,47 puntos porcentuales), por lo que la mejora frente al IQ3 original no es estadísticamente significativa con la muestra reportada.
-- En un panel secundario más pequeño (2.262 posiciones), el acuerdo subió pero la loss de siguiente token empeoró de 0,6610 a 0,7277, lo que indica que la mejora no es uniforme en todas las distribuciones.
-- El contexto de un millón de tokens se validó con un motor propietario (Strata) y un drafter especulativo separado; en llama.cpp, Ollama u otros runtimes GGUF el rendimiento y la ventana efectiva pueden ser muy distintos.
-- En la prueba inicial de un millón de tokens, el modelo agotó su presupuesto de razonamiento de 2.048 tokens antes de devolver los cuatro hechos solicitados; con 8.192 tokens los devolvió tras 2.830 tokens. El presupuesto de razonamiento debe dimensionarse según la tarea.
-- El repositorio figura con 0 descargas y 0,0 GB de tamaño en el momento de la consulta, lo que sugiere que los ficheros pueden no estar disponibles o que la publicación es muy reciente.
-- La model card no documenta sesgos, idiomas soportados ni comportamiento de tool calling; no hay evaluación de alucinación ni de seguridad.
-- El corpus de calibración está sujeto a la NVIDIA Open Model License, distinta de la Apache 2.0 de los pesos; conviene revisar las condiciones antes de uso comercial.
-- El metadata GGUF embebido conserva el nombre del modelo original, lo que puede confundir a herramientas de inventario o a pipelines automatizados.
-- El shard 2 contiene la tabla de embeddings IQ4_NL del modelo original; si se reutiliza el shard de Unsloth, debe verificarse el hash SHA-256 indicado.
+- La mejora de KL (8,56 %) y de acuerdo de top-token (0,34 puntos) es modesta; el intervalo de confianza del 95 % para la ganancia de acuerdo es de 0,166 a 0,500 puntos porcentuales, por lo que la ventaja es pequeña.
+- En un panel secundario de 2.262 posiciones el acuerdo subió pero la pérdida de siguiente token empeoró de 0,6610 a 0,7277.
+- En la prueba de razonamiento, la ganancia neta frente al IQ3 original es de +3 aciertos con un intervalo del 95 % que va de −2,54 a +8,47 puntos porcentuales: no es concluyente.
+- Con la asignación de razonamiento de 2.048 tokens, el modelo no devolvió ninguno de los cuatro hechos solicitados en el prompt inicial de un millón de tokens; necesitó 8.192 tokens para completarlo.
+- Los resultados de velocidad dependen del motor Strata, del drafter DFlash2 y de ajustes específicos; no se garantizan en otros runtimes.
+- No hay información sobre idiomas soportados ni sobre sesgos; el corpus de calibración es de NVIDIA y puede introducir sesgos propios.
+- Riesgo de alucinación inherente a un modelo destilado y cuantizado; la pérdida de fidelidad frente a BF16 puede agravarse en dominios poco representados.
+- El corpus de calibración está bajo NVIDIA Open Model License, lo que puede imponer condiciones adicionales al uso comercial aunque los pesos sean Apache 2.0.
+- El shard 2 contiene la tabla de embeddings upstream; si se reutiliza el shard original de Unsloth debe verificarse el hash SHA-256 indicado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Farggin/robo-iq3
-- Modelo base Qwen4-35B-A3B (revisión BF16): https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
-- GGUF base de Unsloth (revisión): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/85a51187d937d87d799be9a10fa30732ee31432c
-- Dataset de destilación NVIDIA Nemotron-Cascade-2-SFT-Data (revisión): https://huggingface.co/datasets/nvidia/Nemotron-Cascade-2-SFT-Data/tree/9f36020daf067f1a8b39336bf619fe30af30bb02
-- Resultados de evaluación: evaluation (referenciado en la model card)
-- Resultados de razonamiento pareado: evaluation/reasoning.json
-- Resultados de contexto de un millón: evaluation/million-context.json
-- Configuración del motor Strata: strata/strata-config.json
-- Entrenamiento y reproducción: TRAINING.md
-- Formatos de tensores: strata/tensor-layout.json
-- Avisos legales: NOTICE
+- Shard 1: https://huggingface.co/Farggin/robo-iq3/resolve/main/Robo-IQ3-QAD-00001-of-00002.gguf?download=true
+- Shard 2: https://huggingface.co/Farggin/robo-iq3/resolve/main/Robo-IQ3-QAD-00002-of-00002.gguf?download=true
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
+- GGUF base de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/85a51187d937d87d799be9a10fa30732ee31432c
+- Dataset de calibración NVIDIA: https://huggingface.co/datasets/nvidia/Nemotron-Cascade-2-SFT-Data/tree/9f36020daf067f1a8b39336bf619fe30af30bb02
+- Avisos legales: https://huggingface.co/Farggin/robo-iq3/blob/main/NOTICE
+- Documentación de entrenamiento: TRAINING.md (en el repositorio)
+- Resultados de evaluación: carpeta evaluation del repositorio
+- Configuración del motor Strata: carpeta strata del repositorio

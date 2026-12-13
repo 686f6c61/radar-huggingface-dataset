@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Einstellungen für Sprache und Standort ändern - Computer - YouTube …",
-      "url": "https://support.google.com/youtube/answer/87604?hl=de&co=GENIE.Platform%3DDesktop",
-      "snippet": "YouTube bietet Sprach- und Inhaltseinstellungen für alle Länder, Regionen und Sprachen, in denen die Plattform verfügbar ist. Wir …"
-    },
-    {
-      "title": "Einstellungen für Sprache und Standort ändern - Android - YouTube …",
-      "url": "https://support.google.com/youtube/answer/87604?hl=de-DE&co=GENIE.Platform%3DAndroid",
-      "snippet": "Die mobile YouTube-Website richtet sich standardmäßig nach der Spracheinstellung deines Geräts. Die Einstellungen für Sprache …"
-    },
-    {
-      "title": "YouTube Premium-Vorteile nutzen - Computer - YouTube-Hilfe",
-      "url": "https://support.google.com/youtube/answer/6308116?hl=de&co=GENIE.Platform%3DDesktop",
-      "snippet": "YouTube Premium ist eine kostenpflichtige Mitgliedschaft, die Nutzern erstklassigen Video- und Musikgenuss auf YouTube bietet. …"
-    },
-    {
-      "title": "Warum geht mit einmal keine automatische Übersetzung in den Filmen",
-      "url": "https://support.google.com/youtube/thread/104326667/warum-geht-mit-einmal-keine-automatische-%C3%9Cbersetzung-in-den-filmen?hl=de",
-      "snippet": "Mar 29, 2021 · Nein das passiert auf dem Laptop und wie schon erwähnt, habe ich in der Einstellung bei Youtube zwecks …"
-    },
-    {
-      "title": "Ich kann bei YouTube App keine Kommentare übersetzen.",
-      "url": "https://support.google.com/youtube/thread/206804860/ich-kann-bei-youtube-app-keine-kommentare-%C3%BCbersetzen?hl=de",
-      "snippet": "Mar 19, 2023 · Ich kann bei YouTube App keine Kommentare übersetzen. Hallo. Ich kann bei der youtube App englische …"
-    }
-  ]
+  "sources": []
 }

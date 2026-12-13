@@ -2,89 +2,124 @@
 
 ## Resumen
 
-LFM3-1.7B-GGUF es una cuantización en formato GGUF del modelo LiquidAI/LFM3-1.7B, publicada por el usuario Majipa para permitir la ejecución local del modelo mediante llama.cpp. El modelo base es un transformer de 1.728.801.600 parámetros desarrollado por Liquid AI, orientado a inferencia en el borde (edge) y con una ventana de contexto que el editor del modelo base destaca hasta 32K tokens en sus pruebas de velocidad y memoria. Esta ficha describe la cuantización Q4_K_M, que es el único archivo publicado en el repositorio.
+LFM3-1.7B-GGUF es un repositorio de cuantizaciones GGUF del modelo base LiquidAI/LFM3-1.7B, publicado por el usuario Majipa. No se trata de un modelo nuevo, sino de una coleccion de ficheros cuantizados en el rango de 1 a 8 bits (formatos IQ, Q y TQ) generados con llama.cpp para permitir la inferencia local del modelo original en hardware modesto, incluidos equipos sin GPU dedicada o con GPUs de gama baja.
 
-La relevancia de esta publicación es práctica: reduce el modelo base a un único archivo GGUF de 1048,7 MiB (aproximadamente 1,02 GiB de descarga) que puede ejecutarse en hardware de consumo con llama.cpp, sin necesidad de infraestructura de GPU profesional. Al tratarse de una cuantización independiente, los pesos han sido modificados respecto al original en BF16, por lo que las métricas de rendimiento del editor del modelo base no son necesariamente extrapolables a este archivo.
+El modelo base LFM3-1.7B lo desarrolla Liquid AI y cuenta con 1.728.801.600 parametros totales (aproximadamente 1,7 mil millones), segun los datos de safetensors del repositorio. El repositorio ocupa 27,9 GB en total, suma de todas las variantes de cuantizacion disponibles, y esta etiquetado como compatible con endpoints y orientado a generacion de texto conversacional.
 
-El repositorio no incluye información sobre idiomas soportados, datos de entrenamiento ni resultados de benchmarks propios. La licencia es la LFM Open License v1.0, que conviene revisar antes de cualquier uso comercial.
+La relevancia de este repositorio es practica: ofrece al usuario una matriz completa de compromisos entre tamano en disco, velocidad de generacion y fidelidad respecto a BF16, con mediciones propias de cross-entropy y divergencia KL sobre WikiText-2, ademas de benchmarks de velocidad en un equipo concreto. Esto permite elegir la cuantizacion adecuada con datos objetivos en lugar de a ciegas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base LiquidAI/LFM3-1.7B; detalles internos no disponibles en la informacion proporcionada) |
-| Parametros totales | 1.728.801.600 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 32K tokens segun las pruebas del editor del modelo base; no confirmado para este archivo |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
+| Arquitectura | no disponible (modelo base LiquidAI/LFM3-1.7B; el repositorio solo contiene cuantizaciones GGUF) |
+| Parametros totales | 1.728.801.600 (1,7 B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la informacion proporcionada (los benchmarks se ejecutan a 2048 tokens; la model card del publicador menciona 32K en sus pruebas) |
+| Tipos de cuantizacion | IQ1_M, IQ1_S, Q1_0, TQ1_0, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS, Q2_0, Q2_K, Q2_K_S, TQ2_0, IQ3_M, IQ3_S, IQ3_XS, IQ3_XXS, Q3_K_L, Q3_K_M, Q3_K_S, IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_M, Q4_K_S, Q5_0, Q5_1, Q5_K_M, Q5_K_S, Q6_K, Q8_0 |
 | Idiomas soportados | no disponible |
-| Licencia | lfm-open-license-v1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Licencia | lfm-open-license-v1.0 (etiquetada como "other") |
+| Formato de pesos | GGUF (un fichero por cuantizacion) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base LiquidAI/LFM3-1.7B: no se especifica si emplea atención lineal, mezcla de expertos, capas híbridas o un transformer convencional, ni se documentan el número de tokens de entrenamiento, la composición del dataset o si hubo fases de RLHF o DPO. Lo único verificable es el recuento de parámetros (1.728.801.600) y que el modelo base se distribuye en safetensors y en una versión BF16 en GGUF.
+La arquitectura del modelo base no se detalla en la informacion proporcionada; este repositorio unicamente distribuye conversiones a GGUF del modelo LiquidAI/LFM3-1.7B, por lo que las decisiones de arquitectura, datos de entrenamiento, tokens vistos y tecnicas de alineacion (RLHF/DPO) corresponden al modelo original y no se documentan aqui.
 
-Respecto a esta publicación concreta, se trata de una cuantización independiente generada con llama.cpp (revisión `dee6fc6a418d9083927f0d525787213f535c8971`) a partir de la revisión `f382538cba9c99c6706a608e91c567c7b530b751` del modelo base. El archivo resultante aplica cuantización Q4_K_M, un esquema de bloques de 4 bits con escalas de 6 bits para los tensores más sensibles, lo que reduce el tamaño a 1048,7 MiB. Al haberse modificado los pesos, el comportamiento puede diferir del original en BF16.
+Lo que si documenta el autor del repositorio es el proceso de cuantizacion: las variantes IQ (IQ1, IQ2, IQ3, IQ4) y Q2_K_S se generaron usando una imatrix calculada sobre el conjunto de entrenamiento de WikiText-2, mientras que el resto de variantes Q y TQ se generaron en modo "plain" (sin imatrix). Los pesos BF16 se usaron como referencia para construir las cuantizaciones y para calcular las metricas de fidelidad.
 
 ## Capacidades
 
-- Generación de texto conversacional: el pipeline declarado es text-generation y la etiqueta conversational sugiere uso en diálogo multi-turno.
-- Ejecución local mediante llama.cpp, con compatibilidad con endpoints (etiqueta endpoints_compatible).
-- Capacidad de contexto largo: el editor del modelo base prueba hasta 32K tokens, lo que habilita tareas de resumen y conversación con documentos extensos, sujeto a la ventana efectiva del archivo cuantizado.
-- Razonamiento y código: no disponible en la información proporcionada; no se documentan capacidades específicas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se listan idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto conversacional (pipeline text-generation, etiqueta "conversational").
+- Inferencia local mediante llama.cpp, incluido el modo de descarga directa desde Hugging Face con `llama-cli -hf`.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Despliegue en CPU pura y con offload parcial a GPU via Vulkan.
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling, agentes ni modo de razonamiento extendido para este repositorio.
+- Cobertura multilingue: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local: el archivo Q4_K_M de ~1 GiB puede ejecutarse en un portátil con llama.cpp para mantener conversaciones multi-turno sin conexión, aprovechando la ventana de contexto del modelo base para recordar el historial de la sesión.
-- Prototipado rápido en estaciones de trabajo sin GPU dedicada: al caber en memoria RAM convencional, permite validar prompts y flujos conversacionales antes de migrar a una versión mayor o a infraestructura en la nube.
-- Generación de texto en dispositivos de borde: el tamaño reducido y el formato GGUF lo hacen adecuado para integrarse en aplicaciones de escritorio o embebidas que requieran generación de texto con latencia baja y sin dependencia de red.
-- Procesamiento de documentos largos en local: con la ventana de hasta 32K tokens del modelo base, puede emplearse para resumir o extraer información de contratos, informes o artículos sin enviar datos a terceros, siempre que se valide el comportamiento tras la cuantización.
-- Base para fine-tuning ligero o evaluación comparativa: sirve como punto de partida para medir la degradación de calidad introducida por Q4_K_M frente al BF16 y decidir si la cuantización es suficiente para un caso concreto.
-- Integración en pipelines de CI/CD para pruebas de humo: al ser un único archivo y descargarse en ~1 GiB, puede incluirse en entornos de integración para verificar que las aplicaciones que consumen el modelo arrancan y responden correctamente.
-- Chatbot de atención al cliente en entornos con requisitos de privacidad: desplegado en servidores propios mediante llama.cpp, evita la exposición de conversaciones a APIs externas, aunque requiere revisar la licencia antes de un uso comercial.
+- Prototipado en portatiles sin GPU dedicada: con Q4_K_M (1,02 GiB) el modelo cabe holgadamente en 8 GiB de RAM y permite iterar sobre prompts conversacionales sin infraestructura adicional.
+- Despliegue en equipos con GPU de 4 GiB: el autor valida el funcionamiento con una GTX 1650 mediante offload automatico Vulkan, dejando en CPU las capas que no caben en VRAM; util para demos locales y pruebas de integracion.
+- Seleccion de cuantizacion basada en datos: las tablas de cross-entropy y KL permiten elegir, por ejemplo, IQ4_XS (0,93 GiB, KL 0,0736) frente a Q4_K_M (1,02 GiB, KL 0,0637) segun el equilibrio tamano/fidelidad requerido.
+- Evaluacion comparativa de calidad de cuantizacion: investigadores pueden reproducir el protocolo de WikiText-2 (1.020 tokens puntuados sobre 4 fragmentos de 512 tokens) para contrastar metodos de cuantizacion.
+- Generacion de texto en entornos con restricciones de almacenamiento: las variantes de 1 bit (Q1_0, 0,40 GiB) permiten incluir el modelo en imagenes de contenedor o dispositivos embebidos, asumiendo la perdida de calidad documentada (cross-entropy 10,49 frente a 2,69 de BF16).
+- Benchmarking de rendimiento en hardware de gama baja: la tabla de tokens/s por formato sirve como referencia para estimar throughput en CPUs de 4 nucleos y GPUs de 4 GiB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una comparativa de velocidad y memoria del editor del modelo base (Liquid AI) medida con su propio modelo Q4_0 a 32K de contexto y con offload a GPU, pero el propio autor advierte que no son mediciones de los archivos de este repositorio.
+Benchmarks de velocidad del autor (Intel Core i5-9300H, 4 nucleos, 7,6 GiB RAM; GTX 1650 4 GiB VRAM con offload Vulkan; 4 hilos de CPU, contexto de 2048 tokens, 32 tokens de prompt y 16 generados):
+
+| Formato | Tamano (GiB) | Prompt (tok/s) | Generacion (tok/s) | Generacion vs Q8_0 |
+|---|---:|---:|---:|---:|
+| IQ1_M | 0,48 | 438,48 | 89,36 | 1,62x |
+| IQ1_S | 0,45 | 516,05 | 103,49 | 1,88x |
+| Q1_0 | 0,40 | 638,56 | 108,54 | 1,97x |
+| TQ1_0 | 0,50 | 231,34 | 46,50 | 0,84x |
+| IQ2_M | 0,63 | 413,90 | 72,16 | 1,31x |
+| IQ2_XXS | 0,53 | 465,87 | 82,99 | 1,50x |
+| Q2_0 | 0,59 | 480,18 | 127,92 | 2,32x |
+| Q2_K | 0,70 | 442,57 | 90,66 | 1,64x |
+| IQ3_M | 0,81 | 423,77 | 60,28 | 1,09x |
+| Q3_K_M | 0,85 | 410,17 | 69,39 | 1,26x |
+| IQ4_XS | 0,93 | 452,57 | 61,77 | 1,12x |
+| Q4_K_M | 1,02 | 405,34 | 83,40 | 1,51x |
+| Q5_K_M | 1,17 | 307,84 | 72,68 | 1,32x |
+| Q6_K | 1,33 | 328,10 | 66,81 | 1,21x |
+| Q8_0 (referencia) | 1,72 | 337,03 | 55,15 | 1,00x |
+
+Metricas de calidad (WikiText-2, 1.020 tokens puntuados, nats/token, menor es mejor):
+
+| Formato | Cross-entropy | KL vs BF16 |
+|---|---:|---:|
+| BF16 (referencia) | 2,6872 | 0,0000 |
+| IQ1_M | 4,9617 | 2,3399 |
+| Q1_0 | 10,4902 | 7,9048 |
+| IQ2_M | 3,0860 | 0,5231 |
+| Q2_K | 3,5649 | 0,9293 |
+| IQ3_M | 2,8264 | 0,1785 |
+| Q3_K_M | 2,8295 | 0,2182 |
+| IQ4_XS | 2,7388 | 0,0736 |
+| Q4_K_M | 2,7181 | 0,0637 |
+| Q5_K_M | 2,7063 | 0,0228 |
+| Q6_K | 2,6945 | 0,0077 |
+| Q8_0 | 2,6905 | 0,0015 |
+
+El autor advierte de que el benchmark de velocidad del publicador (Liquid AI, Q4_0 a 32K de contexto con offload a GPU) no corresponde a mediciones de estos ficheros. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_K_M ocupa 1048,7 MiB; con overhead de contexto y KV cache, se recomienda al menos 2-3 GB de memoria disponible para ventanas moderadas, y más para contextos cercanos a 32K.
-- GPU recomendadas: no se especifican en la información proporcionada; por tamaño, cualquier GPU consumer con 4 GB o más de VRAM debería poder alojar el modelo con offload parcial o total.
-- ¿Cabe en GPU consumer? Sí, previsiblemente en tarjetas de gama media y alta (por ejemplo, RTX 3060 en adelante), aunque no hay mediciones publicadas para este archivo.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), y por compatibilidad de formato GGUF, otros runners que lo soporten (Ollama, LM Studio, etc., no confirmados explícitamente).
-- Latencia y throughput estimados: no disponibles para este archivo; las cifras del editor corresponden al modelo base en Q4_0 y no son extrapolables.
+- VRAM/RAM: desde 0,40 GiB (Q1_0) hasta 1,72 GiB (Q8_0) de pesos; el espacio adicional depende del contexto y del backend.
+- GPU validadas por el autor: NVIDIA GeForce GTX 1650 (4 GiB VRAM) con offload Vulkan automatico.
+- CPU validada: Intel Core i5-9300H (4 nucleos, 8 hilos logicos) con 7,6 GiB de RAM.
+- Cabe en cualquier GPU consumer moderna (4 GiB o mas) e incluso en CPU pura; la variante Q4_K_M (1,02 GiB) es el punto de partida recomendado por el autor.
+- Despliegue: llama.cpp (probado con `llama-cli -hf`), con soporte de descarga directa desde Hugging Face; no se documentan otros backends en la informacion disponible.
+- Throughput medido: 55,15 tok/s (Q8_0) hasta 127,92 tok/s (Q2_0) en generacion, y 231,34 a 638,56 tok/s en prompt, sobre el hardware indicado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Majipa/LFM3-1.7B-GGUF (esta ficha) | 1,73B | hasta 32K (modelo base) | GGUF Q4_K_M | LFM Open License v1.0 | Hugging Face |
-| LiquidAI/LFM3-1.7B (modelo base) | 1,73B | hasta 32K | safetensors / BF16 GGUF | LFM Open License v1.0 | Hugging Face |
-| LiquidAI/LFM3-1.7B-GGUF (BF16 de referencia) | 1,73B | hasta 32K | GGUF BF16 | LFM Open License v1.0 | Hugging Face |
+| LFM3-1.7B-GGUF (este repo) | 1,7 B | no disponible | lfm-open-license-v1.0 | GGUF (31 variantes) | Cuantizaciones de 1 a 8 bits con metricas de calidad publicadas |
+| LiquidAI/LFM3-1.7B (base) | 1,7 B | no disponible | lfm-open-license-v1.0 | safetensors/BF16 | Modelo original; referencia para las cuantizaciones |
+| Otras cuantizaciones GGUF del mismo modelo | 1,7 B | no disponible | lfm-open-license-v1.0 | GGUF | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada. Otras alternativas de tamaño similar (por ejemplo, modelos de ~1-2B parámetros de otros editores) no se detallan aquí por falta de datos verificables en la información disponible.
+No se dispone de datos de benchmarks de tareas para comparar con modelos alternativos de tamano similar; la comparativa se limita a parametros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- La cuantización Q4_K_M modifica los pesos: puede producir degradación de calidad respecto al BF16 original, especialmente en tareas de razonamiento o generación de código, sin que se hayan publicado evaluaciones que lo cuantifiquen.
-- No hay información sobre sesgos conocidos, idiomas soportados ni comportamiento multilingüe; no debe asumirse cobertura de castellano sin validación previa.
-- Riesgo de alucinación inherente a los modelos generativos de este tamaño; no se documentan mitigaciones específicas.
-- La licencia LFM Open License v1.0 está etiquetada como "other" en Hugging Face y puede imponer restricciones al uso comercial; es imprescindible leer el archivo LICENSE del repositorio antes de desplegar en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no cuenta con validación de la comunidad; conviene verificar la integridad del archivo con SHA256SUMS.
-- El autor no ofrece garantías sobre el rendimiento ni sobre la equivalencia funcional con el modelo base.
-- La ventana de 32K procede de las pruebas del editor del modelo base; el contexto efectivo del archivo cuantizado no está confirmado.
+- Las cuantizaciones de 1 y 2 bits presentan degradacion severa: Q1_0 alcanza cross-entropy 10,49 y KL 7,90 frente a BF16, y TQ1_0/TQ2_0 muestran valores similares (12,48); no son aptas para uso en produccion.
+- Incluso IQ1_M e IQ1_S tienen KL superior a 2,3, muy por encima de lo aceptable para tareas sensibles a la fidelidad.
+- La licencia lfm-open-license-v1.0 esta etiquetada como "other"; es necesario revisar sus terminos antes de cualquier uso comercial.
+- Las metricas de calidad se calculan sobre un unico conjunto (WikiText-2, 1.020 tokens) y pueden no reflejar el comportamiento en otros dominios o idiomas.
+- El benchmark de velocidad corresponde a un hardware concreto (i5-9300H + GTX 1650) y no es extrapolable directamente a otros equipos.
+- Los idiomas soportados no estan documentados; no se puede garantizar un rendimiento adecuado en castellano.
+- No se documentan capacidades de tool calling, agentes ni modo de razonamiento; no deben asumirse.
+- Riesgo de alucinacion y sesgos del modelo base: no disponible en la informacion proporcionada.
 
 ## Enlaces
 
-- Repositorio de la cuantización: https://huggingface.co/Majipa/LFM3-1.7B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Majipa/LFM3-1.7B-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Versión GGUF BF16 de referencia del editor: https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF
-- Sección de inferencia en el borde del modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B#edge-inference
-- Licencia (archivo en el repositorio): https://huggingface.co/Majipa/LFM3-1.7B-GGUF/blob/main/LICENSE
-- Sumas de verificación: https://huggingface.co/Majipa/LFM3-1.7B-GGUF/blob/main/SHA256SUMS
+- Model card del modelo base (seccion edge-inference): https://huggingface.co/LiquidAI/LFM3-1.7B#edge-inference
+- CSV de benchmarks de velocidad: benchmarks.csv (en el repositorio)
+- CSV de calidad: quality.csv (en el repositorio)

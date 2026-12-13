@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Huihui-Qwen4-35B-A3B-abliterated-GGUF es una conversión a formato GGUF del modelo Huihui-Qwen4-35B-A3B-abliterated, una variante "abliterated" (con las direcciones de rechazo ortogonalizadas) del Qwen4-35B-A3B de Alibaba. La conversión la publica prithivMLmods en Hugging Face y el modelo base lo genera huihui-ai mediante técnicas de abliteration sobre los pesos del modelo original, sin emplear TransformerLens. El resultado es un modelo multimodal de tipo image-text-to-text con arquitectura Mixture-of-Experts que acepta entradas de imagen y texto y genera texto.
+Huihui-Qwen4-35B-A3B-abliterated-GGUF es una conversión cuantizada en formato GGUF del modelo Huihui-Qwen4-35B-A3B-abliterated, un derivado "abliterado" (con las direcciones de rechazo ortogonalizadas) del Qwen4-35B-A3B de Alibaba. El autor de la conversión es prithivMLmods, mientras que el modelo base abliterado lo produce huihui-ai. El modelo original es un Mixture-of-Experts multimodal (image-text-to-text) de 35B parámetros con 3B activos por token, que incorpora una ventana de contexto nativa de 1M tokens, una capa MTP (Multi-Token Prediction) de 2B para decodificación especulativa y embeddings n-gram de 20B.
 
-El modelo conserva la arquitectura del Qwen4-35B-A3B: 35B parámetros en el núcleo con 3B activos por token, 20B de embeddings n-gram, una capa MTP (Multi-Token Prediction) de 2B y una ventana de contexto nativa de 1M tokens. La variante GGUF añade decodificación especulativa integrada en los propios pesos mediante la capa MTP, lo que acelera la inferencia local sin necesidad de un modelo borrador separado. El checkpoint safetensors declara 56.376.690.560 parámetros reales, coherente con la suma de núcleo, embeddings y capa MTP.
+La relevancia de esta ficha radica en que combina tres elementos poco habituales: una arquitectura MoE multimodal con contexto de un millón de tokens, una modificación abliterada que elimina los mecanismos de rechazo del modelo original, y una colección de cuantizaciones GGUF calibradas con importance matrix (imatrix) pensadas para inferencia local en llama.cpp, vLLM y SGLang. Los tags del repositorio mencionan además compatibilidad con cuantización NVFP4 y hardware NVIDIA Blackwell (sm120, GB202, B200, B300), si bien no se detallan cifras de rendimiento asociadas.
 
-Es relevante para investigadores que necesitan evaluar el comportamiento de un modelo sin filtros de rechazo en entornos controlados, y para desarrolladores que quieren desplegar un MoE multimodal de contexto muy largo en llama.cpp, vLLM o SGLang. La licencia Apache 2.0 facilita su uso, aunque la naturaleza "uncensored" del modelo exige precaución en producción.
+El modelo se distribuye bajo licencia Apache 2.0 y está orientado, según el autor, a entornos controlados de investigación y experimentación donde el filtrado de seguridad estándar ha sido eliminado. El repositorio ocupa 785,8 GB e incluye tanto el checkpoint BF16 como múltiples variantes GGUF.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) multimodal image-text-to-text, con capa MTP (Multi-Token Prediction) |
-| Parametros totales | 56.376.690.560 (nucleo 35B + embeddings n-gram 20B + capa MTP 2B) |
-| Parametros activos | 3B por token |
-| Longitud de contexto | 1.000.000 tokens (nativo) |
-| Tipos de cuantizacion | GGUF (multiples niveles; el repo ocupa 612,9 GB, incluye BF16 safetensors y conversiones GGUF) |
-| Idiomas soportados | Ingles (segun model card) |
+| Arquitectura | Mixture-of-Experts multimodal (image-text-to-text) con atención dispersa Qwen (QSA), capa MTP y arquitectura híbrida `qwen4exp` (incluye Gated DeltaNet según los tipos de tensor descritos) |
+| Parámetros totales | 56.376.690.560 (según safetensors); el autor describe 35B de núcleo + 20B de embeddings n-gram + 2B de capa MTP |
+| Parámetros activos | 3B por token |
+| Longitud de contexto | 1.000.000 tokens (ventana nativa) |
+| Tipos de cuantización | BF16, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL, Q3_K_M, Q3_K_L (lista parcial en la model card); tags mencionan también NVFP4 |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (BF16, 33 shards) y GGUF |
+| Formato de pesos | GGUF (BF16 e cuantizados); el modelo base se publica como Safetensors BF16 en 33 shards |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer Mixture-of-Experts con capacidades multimodales (entrada de imagen y texto, salida de texto). El núcleo tiene 35B parámetros con 3B activos por token, a los que se suman 20B de embeddings n-gram y una capa MTP de 2B que habilita decodificación especulativa integrada. La ventana de contexto nativa es de 1M tokens. La variante abliterated se obtiene ortogonalizando las direcciones de rechazo en las capas de índice 0-based de la 3 a la 31, preservando la arquitectura multimodal original.
+El modelo base es un transformer MoE multimodal con 35B parámetros de núcleo y 3B activos por token, al que se añaden 20B de embeddings n-gram y una capa MTP de 2B. La arquitectura se etiqueta como `qwen4exp` e incorpora atención dispersa Qwen (QSA), capas de Hyper-Connection con pesos de enrutamiento (`output_hc_*`, `hc_*`), expertos compartidos siempre activos (`ffn_*_shexp`), proyecciones de embedding por capa (`ple_key`, `ple_value`), compuertas de estado Gated DeltaNet (`ssm_beta_alpha`) y una tabla de embeddings n-gram por capa (`per_layer_token_embd`). Dispone de un codificador de visión para comprensión de imágenes y de una ventana de contexto nativa de 1M tokens.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en la información proporcionada. La innovación técnica destacable es la capa MTP para decodificación especulativa sin modelo borrador, y el soporte de niveles de `reasoning_effort` controlables (desde `xhigh` hasta `low`/`off`) con generación en streaming vía Transformers usando `trust_remote_code=True`.
+La modificación abliterada, realizada por huihui-ai, ortogonaliza las direcciones de rechazo en las capas indexadas de la 3 a la 31, sin emplear TransformerLens. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original. La capa MTP integra decodificación especulativa directamente en los pesos (predice varios tokens futuros en una sola pasada), lo que evita depender de un modelo draft separado. Las cuantizaciones GGUF emplean calibración con importance matrix y overrides `--tensor-type` específicos: los pesos sensibles de enrutamiento Hyper-Connection, los expertos compartidos y las proyecciones de embedding por capa se mantienen en Q8_0; las compuertas Gated DeltaNet en BF16; los embeddings de tokens en Q4_K; la tabla de embeddings n-gram por capa en IQ4_NL (con `blk.1.ple_conv1d` en F16); y la cabeza MTP (`blk.40`) en Q4_K.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con niveles de esfuerzo configurables (`reasoning_effort` de `xhigh` a `off`).
-- Entrada multimodal image-text-to-text: procesa imágenes junto con texto.
-- Decodificación especulativa integrada mediante capa MTP (sin modelo borrador externo).
-- Generación en streaming a través de Transformers.
-- Comportamiento "uncensored": reducción de rechazos respecto al modelo base.
-- Compatibilidad con llama.cpp, vLLM, SGLang y Docker Model Runner.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo inglés declarado.
+- Generación de texto conversacional multi-turno con contexto de hasta 1M tokens.
+- Comprensión de imágenes (pipeline image-text-to-text, con codificador de visión).
+- Razonamiento con niveles de esfuerzo controlables mediante `reasoning_effort` (desde `xhigh` hasta `low`/`off`).
+- Decodificación especulativa integrada mediante Multi-Token Prediction (MTP), sin modelo draft externo.
+- Generación en streaming a través de Hugging Face Transformers con `trust_remote_code=True`.
+- Comportamiento "uncensored": las direcciones de rechazo han sido eliminadas mediante abliteración.
+- Capacidades multilingües limitadas al inglés según la model card.
+- No se documenta en la información disponible soporte explícito de tool calling, function calling ni flujos de agentes multi-paso.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un LLM sin filtros de rechazo en entornos controlados, comparando sus respuestas con las del Qwen4-35B-A3B original para analizar el efecto de la abliteration en las capas 3 a 31.
-- Procesamiento de documentos largos con imágenes: gracias a su contexto de 1M tokens y su entrada image-text-to-text, puede analizar informes extensos con figuras, tablas escaneadas o capturas integradas en una sola pasada.
-- Despliegue local en llama.cpp: la conversión GGUF con MTP permite ejecutar un MoE multimodal de 35B (3B activos) en hardware de gama alta con decodificación especulativa integrada, útil para prototipos y pruebas offline.
-- Evaluación de decodificación especulativa: la capa MTP de 2B sirve para medir la aceleración de throughput frente a decodificación autoregresiva estándar en distintos niveles de cuantización.
-- Generación de texto controlada por esfuerzo de razonamiento: los niveles `reasoning_effort` permiten ajustar el coste computacional entre tareas simples (`off`) y análisis complejos (`xhigh`) en un mismo endpoint.
-- Integración en pipelines de investigación con vLLM o SGLang: el formato GGUF y la compatibilidad con estos motores permiten servir el modelo en clústeres con GPUs de datacenter para experimentos de evaluación a escala.
-- Análisis de imágenes en entornos de investigación: el pipeline image-text-to-text habilita tareas de descripción, extracción de información y respuesta a preguntas sobre imágenes sin restricciones de contenido.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el efecto de la abliteración sobre las respuestas de rechazo en un MoE multimodal de gran escala, comparando su comportamiento con el Qwen4 original en entornos controlados.
+- Procesamiento de documentos extensos con imágenes: gracias a su ventana de 1M tokens y su codificador de visión, puede analizar informes, manuales técnicos o expedientes completos que combinen texto e imágenes en una sola pasada.
+- Inferencia local en estaciones de trabajo: las variantes IQ4_XS (31,3 GB) e IQ4_NL (32,3 GB) permiten ejecutar el modelo en llama.cpp o llama-server sobre hardware con suficiente memoria unificada o VRAM, sin depender de la nube.
+- Aceleración de la generación en local: la capa MTP incluida en los GGUF permite decodificación especulativa autónoma, reduciendo la latencia por token en comparación con la decodificación autorregresiva estándar.
+- Experimentación con cuantización de precisión mixta: los overrides por tipo de tensor y la calibración imatrix sirven como caso de estudio para preservar la estabilidad numérica en arquitecturas híbridas MoE.
+- Despliegue en infraestructura Blackwell: los tags indican compatibilidad con NVFP4 y GPUs sm120 (B200, B300, RTX Pro 6000), lo que permite probar inferencia en FP4 sobre hardware de nueva generación.
+- Evaluación comparativa de calidad entre cuantizaciones: la colección de variantes (de IQ3_XXS a BF16) facilita medir la degradación de calidad frente al tamaño de archivo en una misma familia de modelos.
 
 ## Benchmarks y rendimiento
 
@@ -55,36 +54,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Con 56,4B parámetros totales, en BF16 se requieren aproximadamente 113 GB; en cuantizaciones GGUF de 4 bits, del orden de 30-35 GB, aunque la cifra exacta depende del nivel de cuantización elegido.
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, un MoE de 35B con 3B activos encaja en GPUs de datacenter (A100, H100) y, en cuantizaciones bajas, en GPUs consumer de gama alta con suficiente VRAM.
-- ¿Cabe en GPU consumer?: probablemente en cuantizaciones de 4 bits o inferiores en GPUs con 24 GB o más, aunque no se confirma en la información disponible.
-- Opciones de despliegue: llama.cpp (llama-cli), vLLM, SGLang, Docker Model Runner, Transformers con `trust_remote_code=True`.
-- Latencia y throughput: no disponible. La capa MTP está diseñada para acelerar la inferencia local mediante decodificación especulativa, pero no se aportan cifras.
+- VRAM/RAM estimada según cuantización: BF16 requiere 113 GB; IQ4_NL, 32,3 GB; IQ4_XS, 31,3 GB; Q3_K_L, 30,4 GB; Q3_K_M, 28,9 GB; IQ3_M, 28,1 GB; IQ3_S, 27,9 GB; IQ3_XS, 27,1 GB; IQ3_XXS, 26,3 GB. Hay que sumar la memoria para el contexto KV, que crece con la ventana utilizada.
+- GPU recomendadas: los tags apuntan a NVIDIA Blackwell (sm120, GB202, B200, B300, RTX Pro 6000) para las variantes NVFP4; para GGUF cuantizados se requiere una GPU con VRAM suficiente o memoria unificada (por ejemplo, Apple Silicon con 32 GB o más para las variantes de 4 bits).
+- ¿Cabe en GPU de consumo? Las variantes IQ3 e IQ4 (26-32 GB) pueden caber en GPUs de consumo de gama alta con 32 GB o más de VRAM, o en sistemas con memoria unificada; el BF16 no cabe en ninguna GPU de consumo actual.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), vLLM, SGLang, Docker Model Runner y Hugging Face Transformers con `trust_remote_code=True`.
+- Latencia y throughput: no disponibles en la información proporcionada; la decodificación especulativa vía MTP debería reducir la latencia por token, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Huihui-Qwen4-35B-A3B-abliterated-GGUF | 56,4B | 3B | 1M | Apache 2.0 | Safetensors, GGUF |
-| Qwen4-35B-A3B (base original) | 35B nucleo | 3B | 1M | no disponible | no disponible |
-| Huihui-Qwen4-35B-A3B-abliterated (safetensors) | 56,4B | 3B | 1M | Apache 2.0 | Safetensors BF16 |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Huihui-Qwen4-35B-A3B-abliterated-GGUF | 56,4B (35B núcleo + 20B n-gram + 2B MTP) | 3B | 1M | Apache 2.0 | GGUF | Abliterado, multimodal, MTP integrado |
+| Qwen4-35B-A3B (original) | 35B núcleo | 3B | 1M | no disponible en la información | Safetensors | Modelo base sin abliterar; filtrado de seguridad estándar |
+| Huihui-Qwen4-35B-A3B-abliterated (Safetensors) | 56,4B | 3B | 1M | Apache 2.0 | Safetensors BF16 (33 shards) | Misma modificación abliterada, sin cuantizar |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento relativo frente a estas u otras alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": la abliteration elimina parte de los filtros de rechazo, por lo que puede generar contenido inapropiado, peligroso u ofensivo. No apto para producción sin capas de moderación externas.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; al ser un derivado modificado, el comportamiento puede desviarse del modelo original.
+- Modelo abliterado: se han eliminado los mecanismos de rechazo, por lo que puede generar contenido que el modelo original bloquearía. El autor lo restringe a entornos controlados de investigación.
+- Riesgo de alucinación: no se documentan evaluaciones de fidelidad factual; al ser un derivado cuantizado, la degradación adicional de las variantes de 3 bits puede aumentar los errores.
 - Idiomas: solo se declara inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- Sesgos: no se documentan evaluaciones de sesgo en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero la naturaleza del modelo exige revisión legal y ética antes de desplegarlo.
-- El repo ocupa 612,9 GB, lo que implica requisitos de almacenamiento considerables para descargar todos los formatos.
-- Uso previsto estrictamente en entornos de investigación y experimentación controlados según la model card.
-- No se documentan capacidades de tool calling ni de agente; no asumirlas en producción.
+- Contexto de 1M tokens: la memoria KV necesaria para explotar la ventana completa puede exceder con creces la VRAM disponible en GPUs de consumo.
+- Cuantizaciones de 3 bits (IQ3_XXS, IQ3_XS): el propio autor las describe como de menor calidad; no se recomiendan para producción sensible a la precisión.
+- Licencia Apache 2.0: permite uso comercial, pero la ausencia de filtrado de seguridad traslada al desplegador la responsabilidad sobre el contenido generado.
+- Compatibilidad NVFP4 y Blackwell: solo está indicada mediante tags, sin datos de rendimiento ni validación publicada en la información disponible.
+- El repositorio ocupa 785,8 GB, lo que exige planificación de almacenamiento si se descargan varias variantes.
 
 ## Enlaces
 
-- Hugging Face (este repo): https://huggingface.co/prithivMLmods/Huihui-Qwen4-35B-A3B-abliterated-GGUF
-- Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Perfil del cuantizador: https://huggingface.co/prithivMLmods
+- Repositorio GGUF: https://huggingface.co/prithivMLmods/Huihui-Qwen4-35B-A3B-abliterated-GGUF
+- Modelo base abliterado: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated
+- Modelo original de Alibaba: https://huggingface.co/Qwen/Qwen4-35B-A3B (referenciado en la model card)
+- Archivo BF16 GGUF: https://huggingface.co/prithivMLmods/Huihui-Qwen4-35B-A3B-abliterated-GGUF/blob/main/Huihui-Qwen4-35B-A3B-abliterated.BF16.gguf
+- Variante IQ4_NL: https://huggingface.co/prithivMLmods/Huihui-Qwen4-35B-A3B-abliterated-GGUF/blob/main/IQ-GGUF/Huihui-Qwen4-35B-A3B-abliterated.IQ4_NL.gguf
+- Variante IQ4_XS: https://huggingface.co/prithivMLmods/Huihui-Qwen4-35B-A3B-abliterated-GGUF/blob/main/IQ-GGUF/Huihui-Qwen4-35B-A3B-abliterated.IQ4_XS.gguf

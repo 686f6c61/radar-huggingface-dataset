@@ -2,11 +2,11 @@
 
 ## Resumen
 
-NightEye v2 es un detector de objetos basado en YOLO26s, especializado en la deteccion de personas en imagenes termicas capturadas por drones (UAV) en misiones de busqueda y rescate. Lo publica el usuario huseyincavus en Hugging Face bajo licencia MIT. El modelo aborda un problema concreto: localizar personas en escenarios de vision nadir (camara apuntando hacia abajo) donde la visibilidad es reducida y la firma termica es la principal senal disponible.
+NightEye v2 es un detector de objetos basado en la arquitectura YOLO26s, especializado en la deteccion de personas en imagenes termicas captadas por drones (UAV) en misiones de busqueda y rescate con angulo cenital (nadir). Lo desarrolla el autor independiente huseyincavus y se distribuye bajo licencia MIT a traves de Hugging Face. El modelo resuelve un problema concreto: localizar personas en escenarios nocturnos o de baja visibilidad donde la imagen RGB no aporta informacion suficiente y la firma termica es la unica senal fiable.
 
-A diferencia de los modelos de lenguaje, se trata de un detector visual de un solo fotograma, sin tracker ni capacidades generativas. Su relevancia practica reside en el nicho de busqueda y rescate aereo, donde los deteccionadores genericos entrenados en imagenes RGB rinden mal sobre termografia. El autor reporta metricas internas de validacion de aproximadamente 0,918 mAP50 y 0,556 mAP50-95, aunque con advertencias explicitas sobre la contaminacion del conjunto de prueba.
+Se trata de un modelo de vision por computador de un solo fotograma (single-frame), no un modelo de lenguaje: no procesa texto ni mantiene conversaciones. Su relevancia radica en que aborda un nicho poco cubierto, la deteccion termica de personas desde dron en angulo cenital, con un rendimiento interno declarado de aproximadamente 0,918 mAP50 y 0,556 mAP50-95 en validacion, y una mejora notable en el conjunto POP (de 0,136 a 0,522 mAP50) respecto a una linea base anterior.
 
-El repositorio es de tamano practicamente nulo (0,0 GB) y no registra descargas ni likes en el momento de la consulta, lo que sugiere una publicacion muy reciente y sin validacion independiente por parte de la comunidad. El modelo se distribuye como pesos YOLO (`best.pt`) para su uso con la libreria Ultralytics.
+El repositorio tiene un tamano de 0,0 GB y cero descargas en el momento de la consulta, lo que indica que es un modelo muy reciente y practicamente sin adopcion publica. La model card es escueta y no detalla el numero de parametros, la longitud de contexto (no aplica) ni los idiomas soportados.
 
 ## Especificaciones tecnicas
 
@@ -15,80 +15,80 @@ El repositorio es de tamano practicamente nulo (0,0 GB) y no registra descargas 
 | Arquitectura | YOLO26s (detector de objetos de la familia YOLO) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Idiomas soportados | no aplica (modelo de vision) |
 | Licencia | MIT |
-| Formato de pesos | `best.pt` (Ultralytics) |
+| Formato de pesos | pesos PyTorch (best.pt) para Ultralytics |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es YOLO26s, un detector de objetos de la familia YOLO en su variante "s" (small). El modelo opera sobre imagenes termicas con un tamano de entrada de 640 pixeles (`imgsz=640`), segun el ejemplo de uso de la model card. Es un detector de un solo fotograma, sin componente de seguimiento temporal.
+NightEye v2 emplea la arquitectura YOLO26s, un detector de objetos de una sola etapa de la familia YOLO, orientado a inferencia en tiempo real. La model card no especifica el numero de parametros, la resolucion de entrenamiento mas alla del `imgsz=640` usado en inferencia, ni detalles sobre la funcion de perdida o el regimen de aumentos de datos. El modelo se ejecuta mediante la libreria Ultralytics con la API estandar `YOLO("best.pt")`.
 
-El entrenamiento combina tres fuentes de datos: HIT-UAV (licencia CC0), TFST thermal (privado, sujeto a consentimiento y no redistribuido) y POP (externo, con licencia no documentada). Ademas, la version v2 incorpora 261 fotogramas de `2026s2` etiquetados de forma pseudo-automatica. El autor advierte que `2026s2` no constituye un conjunto de prueba limpio para v2 y que esta preparando un conjunto gold y una v3 entrenada sin datos de `2026s2`. No se detalla el numero total de tokens, la composicion exacta del dataset ni si se aplicaron tecnicas de aumento especificas mas alla de lo implicito en el pipeline de Ultralytics.
+El entrenamiento combina tres fuentes de datos: HIT-UAV (licencia CC0), un conjunto termico privado denominado TFST con consentimiento vinculado y no redistribuido, y el conjunto externo POP, cuya licencia no esta documentada. Esta ultima circunstancia es relevante para el uso comercial, ya que la procedencia y los terminos de uno de los conjuntos de entrenamiento no estan claros. No se indica el numero de imagenes, el numero de epocas ni si se aplico destilacion, poda o alguna tecnica de aumentacion especifica.
 
 ## Capacidades
 
-- Deteccion de personas en imagenes termicas aereas en configuracion nadir.
-- Deteccion de objetos pequenos en escenarios de alta altitud (con las limitaciones indicadas por el autor).
-- Inferencia de un solo fotograma mediante `model.predict` de Ultralytics.
-- Salida estandar de deteccion (cajas delimitadoras y puntuaciones de confianza) compatible con el ecosistema Ultralytics.
-- No dispone de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No dispone de tracker integrado ni de modo de razonamiento.
+- Deteccion de personas en imagenes termicas captadas desde dron en angulo cenital (nadir).
+- Deteccion de objetos en un unico fotograma; no incorpora seguimiento (tracking) entre frames.
+- Inferencia en tiempo real mediante Ultralytics YOLO con parametros ajustables de tamano de imagen y umbral de confianza.
+- Funciona sobre imagenes termicas, no sobre RGB convencional; la firma termica es la senal principal.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues, al no ser un modelo de lenguaje.
+- No dispone de modo de razonamiento (thinking), vision multimodal generativa, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Busqueda y rescate aereo: el modelo detecta la firma termica de personas en imagenes nadir de drones, lo que permite priorizar zonas de busqueda en operaciones con visibilidad reducida o de noche.
-- Triaje automatizado de capturas termicas: procesar lotes de imagenes de un vuelo y generar listas de detecciones candidatas para revision humana por parte del equipo de rescate.
-- Apoyo a sistemas de alerta en tiempo real: integrado en el pipeline de un UAV con Ultralytics, puede emitir detecciones por fotograma para que un operador las valide, siempre que se asuma la ausencia de tracker.
-- Investigacion en vision termica: servir como linea base o punto de partida para experimentos de deteccion de personas en imagenes termicas, dado que el codigo de uso es minimo y la licencia MIT facilita la reutilizacion.
-- Prototipado de soluciones de vigilancia perimetral nocturna: deteccion de presencia humana en imagenes termicas de camaras elevadas, con las reservas propias de un modelo no validado en produccion.
-- Evaluacion comparativa de detectores termicos: usar sus metricas internas y su comportamiento en HIT-UAV como referencia para comparar con otros detectores entrenados en el mismo dominio.
+- Busqueda y rescate nocturno con dron: el modelo detecta personas en imagenes termicas cenitales, donde la camara RGB no distingue figuras por falta de luz; su entrenamiento especifico en nadir lo hace adecuado para vuelos verticales de reconocimiento.
+- Vigilancia perimetral en condiciones de baja visibilidad: integrado en un pipeline de captura termica, permite alertar sobre presencia humana en zonas restringidas durante la noche o con niebla.
+- Misiones de emergencia tras catastrofes: al procesar fotogramas termicos de un dron, ayuda a localizar victimas en escombros o terreno abierto donde el contraste termico es la unica pista.
+- Analisis posterior de vuelos (post-flight): procesamiento por lotes de imagenes termicas grabadas para generar mapas de detecciones y priorizar zonas de intervencion.
+- Prototipado rapido en investigacion UAV: al ser un modelo Ultralytics con licencia MIT, sirve como linea base reproducible para comparar detectores termicos en entornos academicos.
+- Integracion en sistemas de alerta temprana: combinado con un modulo de georreferenciacion, las detecciones pueden convertirse en coordenadas para equipos de rescate en tierra.
+- Evaluacion comparativa de detectores termicos: util como referencia en estudios que midan el rendimiento de YOLO frente a otras arquitecturas en el dominio termico UAV.
 
 ## Benchmarks y rendimiento
 
 | Evaluacion | Metrica | Resultado |
 |---|---|---|
 | Validacion interna | mAP50 / mAP50-95 | ~0,918 / ~0,556 |
-| POP test | mAP50 | 0,136 → 0,522 |
-| HIT-UAV test (linea base v1) | mAP50 | 0,948 |
+| Conjunto POP (test) | mAP50 | 0,136 → 0,522 |
+| HIT-UAV (test, linea base v1) | mAP50 | 0,948 |
 
-El autor advierte que v2 se entreno con 261 fotogramas pseudo-etiquetados de `2026s2`, por lo que ese conjunto no es una prueba limpia para v2. La cifra de HIT-UAV corresponde a la linea base v1, no a v2. No se han publicado resultados adicionales de benchmarks en la informacion disponible.
+Los datos proceden exclusivamente de la model card. La cifra de POP se presenta como una mejora respecto a una version anterior (de 0,136 a 0,522 mAP50), no como un valor absoluto aislado. No se han publicado resultados comparativos con otros detectores en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; al tratarse de un YOLO variante "s" con entrada de 640 px, es previsible que quepa en GPUs de consumo, pero no se aporta una cifra concreta.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada explicitamente; el uso con Ultralytics sugiere que puede ejecutarse en GPU modestas, pero no se especifica.
-- Opciones de despliegue: Ultralytics (Python, `model.predict`); no se documentan otros formatos de exportacion (ONNX, TensorRT, etc.).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; para un detector YOLO26s a 640 px se situa tipicamente en el rango de 1 a 4 GB en funcion del lote y la precision, aunque el autor no lo confirma.
+- GPU recomendadas: no especificadas; por la familia del modelo, cabria esperar buen rendimiento en GPU de consumo como RTX 3060, RTX 4060 o RTX 4090, y en aceleradores de datacenter como A100 o H100 para procesamiento por lotes.
+- Compatibilidad con GPU de consumo: probable por el tamano reducido del modelo (variante "s"), aunque no confirmada por el autor.
+- Opciones de despliegue: Ultralytics (API Python), exportacion a formatos como ONNX o TensorRT mediante las utilidades de Ultralytics (no documentada en la model card), y despliegue en entornos edge para dron.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NightEye v2 | no disponible | no aplica | mAP50 ~0,918 (val interna) | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Arquitectura | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| NightEye v2 | YOLO26s | no disponible | no aplica | ~0,918 mAP50 (val interna) | MIT | Hugging Face |
+| YOLO26s generico | YOLO26s | no disponible | no aplica | no disponible | depende del release de Ultralytics | Ultralytics |
+| Detectores termicos UAV (genericos) | varios (YOLO, Faster R-CNN) | no disponible | no aplica | no disponible | variable | variable |
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada.
+No se dispone de datos publicados de modelos comparables especificos en el dominio termico UAV dentro de la informacion proporcionada; la comparativa con alternativas concretas queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Objetos pequenos a gran altitud: el autor reconoce dificultades en este escenario.
-- Oclusion: las personas parcialmente ocultas pueden no detectarse.
-- Cambios de polaridad termica: variaciones en el contraste termico pueden degradar la deteccion.
-- Detector de un solo fotograma: no incorpora tracker, por lo que no mantiene identidad entre fotogramas.
-- No esta cualificado para vuelo ("not flight-qualified"): no debe usarse como componente critico de un sistema de vuelo sin validacion adicional.
-- Contaminacion del conjunto de prueba: `2026s2` no es una prueba limpia para v2; las metricas sobre ese conjunto no deben interpretarse como generalizacion.
-- Datos de entrenamiento con licencias heterogeneas: TFST thermal es privado y no redistribuible; POP tiene licencia no documentada, lo que puede afectar a la trazabilidad legal del modelo.
-- Sin validacion independiente: cero descargas y cero likes en el momento de la consulta; las metricas proceden unicamente del autor.
-- Riesgo de alucinacion: no aplica en el sentido linguistico, pero si existe riesgo de falsos positivos y falsos negativos en la deteccion.
-- Restricciones de licencia: MIT permite uso comercial, pero la procedencia de los datos de entrenamiento (POP sin licencia documentada) introduce incertidumbre.
+- Objetos pequenos a gran altitud: la deteccion se degrada cuando las personas ocupan pocos pixeles en la imagen.
+- Oclusion: el rendimiento cae en escenarios con obstaculos parciales o totales sobre la persona.
+- Cambios de polaridad termica: variaciones en el contraste termico (persona mas fria o mas caliente que el entorno) pueden afectar a la deteccion.
+- Detector de un solo fotograma: no incorpora seguimiento temporal, por lo que no mantiene identidad entre frames.
+- No apto para vuelo certificado: el autor indica explicitamente que no esta "flight-qualified", es decir, no validado para operacion aerea.
+- Riesgo de licencia en datos: uno de los conjuntos de entrenamiento (POP) tiene licencia no documentada, lo que puede condicionar el uso comercial pese a que el modelo se distribuya como MIT.
+- Datos privados no redistribuidos: el conjunto TFST esta sujeto a consentimiento y no se redistribuye, lo que limita la reproducibilidad completa del entrenamiento.
+- Sesgos y alucinaciones: no se documentan sesgos conocidos; como todo detector, puede producir falsos positivos y falsos negativos, y su comportamiento fuera del dominio termico UAV no esta caracterizado.
+- Adopcion nula: cero descargas y cero likes en el momento de la consulta, sin validacion independiente por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/huseyincavus/nighteye-v2
-- Repositorio Ultralytics (libreria de uso): https://github.com/ultralytics/ultralytics
-- Dataset HIT-UAV (referenciado en la model card): no disponible como enlace directo en la informacion proporcionada
+- Hugging Face: https://huggingface.co/huseyincavus/nighteye-v2
+- Repositorio Ultralytics (framework de inferencia): https://github.com/ultralytics/ultralytics
+- Conjunto HIT-UAV (CC0, citado en la model card): no disponible enlace directo en la informacion proporcionada
 - Paper o blog del autor: no disponible
-- Demo: no disponible

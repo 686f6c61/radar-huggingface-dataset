@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "2M live , 2M en direct : La deuxième chaine TV Marocaine - Fraja Maroc",
-      "url": "https://foutni.com/2m-monde-live-la-deuxieme-chaine-tv-marocaine/",
-      "snippet": "Mar 7, 2026 · 2M est parmi les chaines les plus populaires au Maroc , et enregistre chaque année des téléspectateurs records. Vous …"
-    },
-    {
-      "title": "شاهد القناة الثانية 2M بث مباشر | دوزيم المغربية (2026)",
-      "url": "https://tvnoov.com/chnls/arabic/chan1/morro2.php",
-      "snippet": "تابع البث المباشر للقناة الثانية المغربية 2M (دوزيم) مجاناً على TVNoov. شاهد أحدث المسلسلات، برنامج رشيد شو، الأخبار، وصباحيات 2M بجودة عالية."
-    },
-    {
-      "title": "الرئيسية - 2M",
-      "url": "https://2m.ma/live",
-      "snippet": "Regardez 2M en direct pour des programmes variés et divertissants."
-    },
-    {
-      "title": "2M Maroc en direct — programme TV maintenant",
-      "url": "https://www.programmecesoir.fr/en-direct/2m-maroc",
-      "snippet": "18 hours ago · Que regarder sur 2M Maroc en direct maintenant ? Retrouvez le programme actuellement en cours de diffusion ainsi …"
-    },
-    {
-      "title": "2M en direct | RigarduMás",
-      "url": "https://rigardumas.com/chaine/2m/",
-      "snippet": "2M en direct sur RigarduMás. Télévision historique marocaine généraliste. Programme en direct et à la demande par satellite."
-    }
-  ]
+  "sources": []
 }

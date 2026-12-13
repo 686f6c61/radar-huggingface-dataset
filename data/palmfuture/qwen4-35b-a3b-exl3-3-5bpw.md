@@ -2,65 +2,68 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EXL3-3.5bpw es una cuantizacion mixta de precision del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario comunitario palmfuture. No se trata de un modelo entrenado desde cero, sino de una conversion a formato EXL3 (ExLlamaV3) con un objetivo de 3,5 bits por peso (3,69 bpw efectivos) disenada para ejecutarse en configuraciones de 2 a 4 GPU de 12 GB de VRAM, como la RTX 3060. El modelo base es un transformer de tipo MoE (Mixture of Experts) con capacidades multimodales de imagen-texto, segun indican los tags de la model card.
+Qwen4-35B-A3B-EXL3-3.5bpw es una cuantizacion EXL3 de precision mixta del modelo base Qwen/Qwen4-35B-A3B, realizada por el usuario de la comunidad palmfuture. El modelo base es un transformer MoE (mixture of experts) multimodal de Qwen/Alibaba con aproximadamente 30.098 millones de parametros totales segun los safetensors del repo, orientado a tareas image-text-to-text, razonamiento, codigo y soporte multilingue. La cuantizacion busca reducir el peso en VRAM de los pesos del modelo a unos 17,93 GiB en GPU, manteniendo parte de los componentes en BF16 sin cuantizar (encoder de vision, embeddings, PLE n-gram).
 
-La relevancia de esta publicacion radica en la receta de cuantizacion: pesos EXL3 de 17,93 GiB residentes en GPU mas 38,15 GiB de PLE (n-gram) en BF16 que se pueden descargar a disco, con un encoder de vision en BF16 sin cuantizar. El autor reporta una evaluacion directa contra el modelo BF16 exacto sobre 243 prompts (80.189 tokens de asistente), obteniendo un SQNR medio de 46,93 dB, un KL medio de 0,0794 y una coincidencia Top-1 del 93,13%.
+La relevancia de esta ficha es que permite ejecutar un modelo MoE multimodal de ~30B parametros en configuraciones de 2x o 4x GPU consumer de 12 GB (por ejemplo, RTX 3060), algo inviable con los pesos BF16 completos. La receta usa precision mixta: 3 bpw en las proyecciones gate/up de expertos intermedios, 4 bpw en down_proj y capas de borde, 8 bpw en Gated DeltaNet, QSA, shared_expert y lm_head, y BF16 sin cuantizar en el encoder visual y el PLE n-gram. Se distribuye bajo licencia Apache-2.0 y esta pensada para servir con ExLlamaV3.
 
-Se distribuye bajo licencia Apache-2.0, igual que el modelo base, y soporta los idiomas ingles, tailandes, chino y multilingue. La model card incluye benchmarks de servicio sobre 4x y 2x RTX 3060 con decodificacion especulativa MTP adaptativa y KV cache compartida en NVFP4.
+Esta es una cuantizacion no oficial de la comunidad, no afiliada a Qwen/Alibaba, a ExLlamaV3 ni a TensorFold. El repo ocupa 60,3 GB en disco (incluyendo shards BF16 compartidos), tiene 29 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-12-09.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer multimodal (image-text-to-text), con Gated DeltaNet, QSA y MTP |
-| Parametros totales | 30.098.262.547 (segun safetensors) |
-| Parametros activos | no disponible |
-| Longitud de contexto | hasta 490K tokens verificados en benchmarks de servicio (needle 3/3); contexto de entrenamiento del base no disponible |
-| Tipos de cuantizacion | EXL3 mixta: 3 bpw, 4 bpw, 8 bpw y BF16 sin cuantizar segun capa; objetivo 3,5 bpw / 3,69 bpw efectivos |
-| Idiomas soportados | en, th, zh, multilingual |
-| Licencia | Apache-2.0 |
+| Arquitectura | Transformer MoE multimodal (qwen4_moe), con Gated DeltaNet, QSA y encoder de vision; soporte MTP |
+| Parametros totales | 30.098.262.547 (~30,1B) segun safetensors del repo; el nombre comercial indica 35B-A3B |
+| Parametros activos | no disponible (el sufijo A3B sugiere ~3B activos, pero no se confirma en la informacion proporcionada) |
+| Longitud de contexto | no disponible en la model card; los benchmarks de serving prueban hasta 490K tokens con pool KV compartido NVFP4 |
+| Tipos de cuantizacion | EXL3 mixta: 3 bpw, 4 bpw, 7 bpw, 8 bpw y BF16 sin cuantizar segun componente; objetivo 3,5 bpw / efectivo 3,69 bpw |
+| Idiomas soportados | en, th, zh, multilingual (la calibracion incluye tailandes y multilingue) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (EXL3), libreria exllamav3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con capacidades de vision (image-text-to-text), segun los tags `qwen4_moe`, `vision` y `mtp`. La model card menciona componentes especificos: Gated DeltaNet, QSA, `shared_expert`, `lm_head` y expertos MTP (Multi-Token Prediction), lo que sugiere una arquitectura hibrida con atencion lineal y decodificacion especulativa nativa. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) que incorpora componentes Gated DeltaNet y QSA, ademas de un encoder de vision para tareas image-text-to-text y pesos MTP (multi-token prediction). La model card de esta cuantizacion no detalla el dataset de entrenamiento del modelo base, el numero de tokens vistos ni si hubo RLHF/DPO; esos datos corresponden a la model card original de Qwen/Qwen4-35B-A3B, que no se incluye en la informacion proporcionada.
 
-Esta publicacion concreta no entrena el modelo, sino que aplica una cuantizacion mixta con el cuantizador exllamav3 v1.7.1 (commit e79f70a), codebook `mul1`, `--out_scales always`, `--no_swap` y una calibracion de 256 x 2048 muestras en tailandes y multilingue (`calib-mix3-x4`). La asignacion de precision es: 3 bpw en `gate_proj`/`up_proj` de expertos de capas intermedias, 4 bpw en todos los `down_proj` y capas de borde (0..3, 34..39), 8 bpw en Gated DeltaNet, QSA, `shared_expert` y `lm_head`, expertos MTP a 3 bpw con `shared_expert` a 7 bpw, y BF16 sin cuantizar para el PLE n-gram (128 shards descargables a disco), embeddings de tokens y el encoder de vision (`model.visual.*`). La innovacion tecnica destacable es la separacion entre pesos residentes en GPU (17,93 GiB) y el PLE en disco, que permite desplegar el modelo en GPUs de consumo.
+La innovacion tecnica de esta ficha es la receta de cuantizacion: EXL3 v1.7.1 (commit e79f70a) con codebook mul1, `--out_scales always`, `--no_swap` y una calibracion de 256 x 2048 muestras en tailandes y multilingue (calib-mix3-x4). La asignacion de precision es mixta: 3 bpw en gate_proj/up_proj de expertos intermedios, 4 bpw en todos los down_proj y capas de borde (0..3 y 34..39), 8 bpw en Gated DeltaNet, QSA, shared_expert y lm_head, 3 bpw en expertos MTP y 7 bpw en su shared_expert. Se mantienen en BF16 sin cuantizar el PLE n-gram (128 shards descargables a disco), los token embeddings y el encoder de vision (model.visual.*). La calibracion se evaluo contra logits BF16 exactos con ExLlamaV3 (flash_attn_nc, KV a precision completa).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con modos con y sin etiquetas think (subconjuntos `think` y `nothink` evaluados por separado).
-- Capacidades multimodales de imagen a texto: el encoder de vision se mantiene en BF16 sin cuantizar y la receta de servicio soporta hasta 48 imagenes por peticion (24.576 tokens, 512 tokens por imagen).
-- Generacion de codigo, con KL de 0,0234 y coincidencia Top-1 del 97,02% frente a BF16 en el conjunto `code`.
-- Matematicas: KL de 0,0181 y Top-1 del 97,63% en el conjunto `math`.
-- Tool calling y function calling: KL de 0,0182 y Top-1 del 98,62% en el conjunto `tool`; los benchmarks de servicio reportan Tools 20/20 y JSON 12/12.
-- Salida estructurada en JSON: Top-1 del 97,74% en el conjunto `json`.
-- Capacidades multilingues en ingles, tailandes, chino y otros idiomas; el conjunto `multi` obtiene KL de 0,1027 y Top-1 del 92,59%.
-- Decodificacion especulativa MTP adaptativa (k=1..3) en la receta de servicio SM86.
-- Razonamiento multi-paso y agentes: soportado por el modelo base, aunque no se detalla explicitamente en la model card.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Razonamiento matematico y resolucion de problemas (categoria math evaluada con KL 0,0181 y Top-1 97,63%).
+- Generacion de codigo, incluido codigo en tailandes (code_th con KL 0,0333 y Top-1 95,72%).
+- Tool calling / function calling (categoria tool con KL 0,0182 y Top-1 98,62%; Tools 20/20 en benchmarks de serving).
+- Salida estructurada JSON (JSON 12/12 en benchmarks de serving).
+- Capacidades multimodales image-text-to-text: encoder de vision BF16 sin cuantizar, hasta 48 imagenes por peticion (24.576 tokens, 512 tok/img fijo) con 0,95 GiB de VRAM en GPU 0.
+- Soporte multilingue: ingles, tailandes, chino y multilingue general.
+- Modo de razonamiento con etiquetas think (subconjunto think evaluado con KL 0,0947 y Top-1 92,18%).
+- MTP (multi-token prediction) con decodificacion especulativa adaptativa k=1..3 en la receta de serving.
 
 ## Casos de uso
 
-- Despliegue en hardware de consumo: el modelo cabe en 2x RTX 3060 (24 GiB) con pesos EXL3 de 17,93 GiB en GPU y PLE en disco, lo que permite servir un MoE de 30B parametros en estaciones de trabajo con GPUs de 12 GB.
-- Atencion al cliente multilingue: con contexto verificado de hasta 490K tokens y soporte de tailandes, chino e ingles, puede gestionar conversaciones multi-turno largas con historial extenso.
-- Generacion de codigo en produccion: el alto rendimiento en el conjunto `code` (Top-1 del 97,02% frente a BF16) y el soporte de tool calling lo hacen adecuado para pipelines de CI/CD y asistentes de programacion.
-- Extraccion de datos estructurados: con JSON 12/12 y Top-1 del 97,74% en el conjunto `json`, es util para convertir documentos o conversaciones en esquemas JSON validos.
-- Procesamiento de documentos con imagenes: la receta v1.0 soporta hasta 48 imagenes por peticion con 0,95 GiB de VRAM de vision en GPU 0, adecuado para OCR, analisis de capturas o documentos escaneados.
-- Razonamiento matematico y cientifico: el bajo KL en `math` (0,0181) y `sci_th` (0,0572) permite usarlo en tutoria o resolucion de problemas con poca degradacion frente al BF16.
-- Servicio de larga contexto en 4x RTX 3060: con 1.127.680 tokens de KV cache compartida en NVFP4 y prefill de 40K a 3.082 tok/s, es viable para analisis de repositorios o corpus extensos.
+- Asistente de atencion al cliente multilingue: el modelo gestiona conversaciones multi-turno en ingles, tailandes y chino con contexto largo (hasta 490K tokens probados con pool KV compartido), adecuado para historiales extensos y usuarios en varios idiomas.
+- Generacion de codigo en produccion: soporta tool calling y salida JSON validada (20/20 y 12/12 en pruebas), por lo que puede integrarse en pipelines de CI/CD o agentes que invocan APIs y devuelven estructuras parseables.
+- Analisis de documentos con imagenes: el encoder de vision permite procesar hasta 48 imagenes por peticion (24.576 tokens), util para extraer informacion de facturas, capturas o diagramas junto con texto.
+- Despliegue en laboratorio con GPU consumer: con 2x RTX 3060 (24 GiB) se obtienen 122,5 tok/s en ingles y 159,6 tok/s en codigo a 1 segundo de salida, lo que permite prototipado y evaluacion a bajo coste.
+- Razonamiento matematico y cientifico asistido: la baja degradacion en math (Top-1 97,63%) y sci_th (Top-1 94,57%) lo hace apto para tutoria o resolucion de problemas con verificacion humana.
+- Traduccion y localizacion: las categorias trans y trans_big mantienen Top-1 de 94,17% y 94,77%, adecuadas para traduccion asistida entre ingles, tailandes y chino.
+- Agentes multi-paso con herramientas: la combinacion de tool calling, MTP especulativo y contexto largo permite orquestar tareas de varios pasos con latencia reducida en configuraciones de 4x RTX 3060.
 
 ## Benchmarks y rendimiento
 
-Calidad frente a BF16 exacto (243 prompts, 80.189 tokens de asistente, ExLlamaV3 con flash_attn_nc y KV en precision completa):
+Calidad frente a BF16 exacto (suite klset.json, 243 prompts, 80.189 tokens de asistente, ExLlamaV3 con flash_attn_nc y KV a precision completa):
 
-| Modelo | BPW objetivo / efectivo | Pesos EXL3 (GPU) | SQNR medio | KL medio vs BF16 | Top-1 |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-EXL3-3.5bpw | 3,50 / 3,69 | 17,93 GiB | 46,93 dB | 0,0794 | 93,13% |
-| Qwen4-35B-A3B-EXL3-4.0bpw | 4,00 / 4,17 | 19,90 GiB | 49,31 dB | 0,0536 | 94,38% |
+| Metrica | Este quant (3.5bpw) | Quant 4.0bpw |
+|---|---|---|
+| BPW objetivo / efectivo | 3,50 / 3,69 | 4,00 / 4,17 |
+| Pesos EXL3 en GPU | 17,93 GiB | 19,90 GiB |
+| SQNR medio | 46,93 dB | 49,31 dB |
+| KL medio vs BF16 | 0,0794 | 0,0536 |
+| Top-1 agreement | 93,13% | 94,38% |
 
-Desglose por categoria del modelo 3.5bpw (seleccion):
+Desglose por categoria (Top-1 agreement y KL):
 
-| Categoria | Tokens | KL vs BF16 | Top-1 |
+| Categoria | Tokens | KL | Top-1 |
 |---|---:|---:|---:|
 | math | 1.939 | 0,0181 | 97,63% |
 | tool | 1.090 | 0,0182 | 98,62% |
@@ -71,57 +74,68 @@ Desglose por categoria del modelo 3.5bpw (seleccion):
 | think_th | 2.510 | 0,0551 | 94,10% |
 | sci_th | 7.710 | 0,0572 | 94,57% |
 | tech_th | 16.054 | 0,0590 | 93,93% |
+| bi_th | 4.219 | 0,0716 | 93,53% |
+| trans_big | 1.243 | 0,0766 | 94,77% |
+| en_th | 3.363 | 0,0995 | 91,58% |
 | multi | 5.653 | 0,1027 | 92,59% |
+| ctrl | 6.198 | 0,1136 | 91,22% |
 | en | 6.801 | 0,1305 | 89,77% |
 | accent | 3.901 | 0,1698 | 86,90% |
 | vi_names | 4.548 | 0,1704 | 87,84% |
+| nothink | 55.827 | 0,0727 | 93,55% |
+| think | 24.362 | 0,0947 | 92,18% |
 | Overall | 80.189 | 0,0794 | 93,13% |
 
-Benchmarks de servicio (sm_86, RTX 3060 12 GB, 512 tokens de salida, MTP adaptativa k=1..3):
+Rendimiento de serving (sm_86, RTX 3060 12 GB, receta SM86 v1.0, Text-Only VISION=0, KV NVFP4 compartido, MTP adaptativo k=1..3, 512 tokens de salida):
 
-| Preset | KV compartida NVFP4 | Prefill 40K | EN (tok/s) | TH (tok/s) | Code (tok/s) | Comprobaciones |
+| Preset | Pool KV | Prefill 40K | EN tok/s | TH tok/s | Code tok/s | Comprobaciones |
 |---|---:|---:|---:|---:|---:|---|
-| 4x RTX 3060 (48 GiB) | 1.127.680 tok | 3.082,0 | 137,5 / 267,6 / 391,5 (1/4/8s) | 123,4 / 254,1 / 349,1 | 180,2 / 369,1 / 492,0 | needle 490K 3/3, Tools 20/20, JSON 12/12 |
-| 2x RTX 3060 (24 GiB) | 89.600 tok | 2.335,7 | 122,5 / 168,0 / 253,6 (1/2/4s) | 105,6 / 149,1 / 229,5 | 159,6 / 243,8 / 337,6 | GPUs 2-3 sin usar, Tools 20/20, JSON 12/12 |
+| 4x RTX 3060 (48 GiB) | 1.127.680 tok | 3.082,0 | 137,5 / 267,6 / 391,5 | 123,4 / 254,1 / 349,1 | 180,2 / 369,1 / 492,0 | needle 490K 3/3, 490K + 6x 2K pass, Tools 20/20, JSON 12/12 |
+| 2x RTX 3060 (24 GiB) | 89.600 tok | 2.335,7 | 122,5 / 168,0 / 253,6 | 105,6 / 149,1 / 229,5 | 159,6 / 243,8 / 337,6 | GPUs 2-3 sin uso, Tools 20/20, JSON 12/12 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; los datos anteriores son metricas de fidelidad de cuantizacion y de serving.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 17,93 GiB de pesos EXL3 residentes en GPU mas 0,95 GiB de vision en GPU 0; el PLE en BF16 (38,15 GiB) se descarga a disco.
-- Configuracion minima: 2x RTX 3060 12 GB (24 GiB totales), con 89.600 tokens de KV cache compartida en NVFP4.
-- Configuracion recomendada: 4x RTX 3060 12 GB (48 GiB totales), con 1.127.680 tokens de KV cache y prefill de 40K a 3.082 tok/s.
-- Cabe en GPUs de consumo: si, en RTX 3060 12 GB (multiples unidades); no se reportan pruebas en RTX 4090, A100 o H100.
-- Opciones de despliegue: ExLlamaV3 (libreria nativa), receta patcheada TensorFold del autor (`palmfuture/Qwen4-35B-A3B-EXL3-SM86`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Throughput: 137,5-391,5 tok/s en ingles, 123,4-349,1 tok/s en tailandes y 180,2-492,0 tok/s en codigo sobre 4x RTX 3060, segun concurrencia (1/4/8 sesiones).
-- Tamano en disco: 56,15 GiB totales incluyendo shards PLE compartidos sin cuantizar.
+- VRAM para pesos EXL3 en GPU: 17,93 GiB (3.5bpw). El PLE n-gram BF16 (38,15 GiB) se puede descargar a disco; el total en disco es 56,15 GiB para esta variante (60,3 GB de repo).
+- Configuracion minima probada: 2x RTX 3060 12 GB (24 GiB totales), con pool KV NVFP4 de 89.600 tokens (64K x 4).
+- Configuracion recomendada: 4x RTX 3060 12 GB (48 GiB), pool KV de 1.127.680 tokens (512K x 8) y prefill de 40K a 3.082 tok/s.
+- Vision: 0,95 GiB adicionales en GPU 0 para hasta 48 imagenes por peticion con filas por slot en RAM host.
+- GPU profesionales (A100, H100) no se mencionan en la informacion proporcionada; el modelo esta optimizado para sm_86 (Ampere consumer).
+- Despliegue: ExLlamaV3 (libreria exllamav3) con la receta palmfuture/Qwen4-35B-A3B-EXL3-SM86 v1.0, basada en TensorFold. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Throughput medido con P2P_LIB aportado por el usuario sobre PCIe Gen3; sin P2P el rendimiento multi-GPU sera menor.
+- Latencia: a 1 segundo de salida, 122,5 tok/s en ingles con 2 GPUs y 137,5 tok/s con 4 GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / BPW | Calidad vs BF16 | Licencia |
+| Modelo | Parametros | Contexto | Calidad vs BF16 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-EXL3-3.5bpw | 30,1B (MoE) | hasta 490K verificado | EXL3, 3,69 bpw efectivos | KL 0,0794, Top-1 93,13% | Apache-2.0 |
-| Qwen4-35B-A3B-EXL3-4.0bpw | 30,1B (MoE) | no disponible | EXL3, 4,17 bpw efectivos | KL 0,0536, Top-1 94,38% | Apache-2.0 |
-| Qwen/Qwen4-35B-A3B (BF16) | 30,1B (MoE) | no disponible | BF16 | referencia | Apache-2.0 |
+| Qwen4-35B-A3B-EXL3-3.5bpw (este) | ~30,1B (MoE) | no disponible (probado hasta 490K) | KL 0,0794 / Top-1 93,13% | Apache-2.0 | Hugging Face, 29 descargas |
+| Qwen4-35B-A3B-EXL3-4.0bpw | ~30,1B (MoE) | no disponible | KL 0,0536 / Top-1 94,38% | Apache-2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (BF16) | ~30,1B (MoE) | no disponible | referencia exacta | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de otras alternativas de la misma categoria en la informacion proporcionada.
+La comparativa se limita a variantes del mismo modelo base porque la informacion proporcionada no incluye datos de modelos de otros fabricantes. La diferencia principal entre las dos cuantizaciones es el compromiso entre VRAM (17,93 vs 19,90 GiB) y fidelidad (KL 0,0794 vs 0,0536).
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion no oficial de la comunidad; no esta afiliada a Qwen/Alibaba, turboderp/ExLlamaV3 ni TensorFold.
-- La degradacion frente a BF16 es mayor en ingles (KL 0,1305, Top-1 89,77%), acentos (KL 0,1698) y nombres vietnamitas (KL 0,1704); conviene validar estos casos en produccion.
-- El PLE en BF16 (38,15 GiB) requiere almacenamiento en disco y offload, lo que anade latencia y complejidad de despliegue.
-- La receta de servicio solo se ha validado en sm_86 (RTX 3060); no hay datos para otras arquitecturas de GPU.
-- Riesgo de alucinacion inherente al modelo base; no se han publicado evaluaciones de sesgo en la informacion disponible.
-- El soporte de idiomas declarado se limita a en, th, zh y multilingue; el rendimiento en castellano no se ha evaluado y el conjunto `multi` muestra mayor degradacion (KL 0,1027).
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre la cuantizacion.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion independiente de la comunidad.
+- Cuantizacion no oficial de la comunidad: no afiliada a Qwen/Alibaba, ExLlamaV3 ni TensorFold; el soporte y las garantias dependen del autor.
+- Perdida de fidelidad medible frente a BF16: KL medio 0,0794 y Top-1 93,13%; las categorias con mayor degradacion son accent (86,90%), vi_names (87,84%) y en (89,77%).
+- Riesgo de alucinacion inherente al modelo base; la cuantizacion puede amplificarlo en tareas de nombres propios, acentos y traduccion fina.
+- Idiomas oficialmente declarados: en, th, zh y multilingue; el rendimiento en castellano no se ha evaluado en la informacion disponible.
+- El modelo esta empaquetado para exllamav3 y GPU sm_86; no hay soporte documentado para otros backends (llama.cpp, vLLM, Ollama, TGI).
+- El PLE n-gram BF16 requiere 38,15 GiB adicionales en disco si se descarga; el repo completo ocupa 60,3 GB.
+- El rendimiento multi-GPU depende de P2P; sin P2P_LIB el throughput sera inferior al reportado.
+- La licencia Apache-2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen/Qwen4-35B-A3B y el cumplimiento de sus terminos.
+- El modo vision requiere la receta SM86 v1.0; en configuracion Text-Only (VISION=0) las capacidades de imagen no estan activas.
+- Fecha de creacion 2026-12-09 y solo 29 descargas: ecosistema y validacion externa muy limitados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/palmfuture/Qwen4-35B-A3B-EXL3-3.5bpw
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Hugging Face del modelo: https://huggingface.co/palmfuture/Qwen4-35B-A3B-EXL3-3.5bpw
 - Variante 4.0bpw: https://huggingface.co/palmfuture/Qwen4-35B-A3B-EXL3-4.0bpw
-- Receta de servicio SM86: https://github.com/palmfuture/Qwen4-35B-A3B-EXL3-SM86
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio de serving SM86: https://github.com/palmfuture/Qwen4-35B-A3B-EXL3-SM86
 - ExLlamaV3: https://github.com/turboderp-org/exllamav3
 - TensorFold: https://github.com/ashhart/TensorFold
-- Paper QTIP (arxiv:2406.11235): https://arxiv.org/abs/2406.11235
+- Paper QTIP: https://arxiv.org/abs/2406.11235
 - Perfil del autor: https://huggingface.co/palmfuture

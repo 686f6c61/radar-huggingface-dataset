@@ -2,81 +2,89 @@
 
 ## Resumen
 
-`mradermacher/granite-4.1-3b-weight-edited-GGUF` es una publicacion de cuantizaciones estaticas en formato GGUF del modelo `zzzmahesh/granite-4.1-3b-weight-edited`, un derivado de la familia Granite 4.1 de IBM con modificaciones en los pesos ("weight-edited") realizadas por el usuario zzzmahesh. El repositorio lo mantiene mradermacher, conocido en la comunidad por generar y publicar cuantizaciones GGUF de forma automatizada para su uso con llama.cpp y herramientas compatibles.
+Granite-4.1-3b-weight-edited-GGUF es una compilación de cuantizaciones en formato GGUF del modelo zzzmahesh/granite-4.1-3b-weight-edited, publicada por mradermacher. El modelo subyacente es una edición de pesos (weight-space programming / model editing) sobre la familia IBM Granite 4.1 de 3B parámetros, orientada a tareas de código. Esta ficha describe la versión cuantizada distribuida por mradermacher, que conserva la licencia Apache 2.0 del modelo base.
 
-El modelo base pertenece a la serie Granite 4.1 de IBM, de la que este repositorio hereda la designacion "3b", lo que sugiere un modelo de aproximadamente 3.000 millones de parametros. Sin embargo, la model card del repositorio no aporta informacion sobre arquitectura, contexto, licencia ni idiomas: se limita a listar los tipos de cuantizacion generados y a referenciar el repositorio de origen.
+El interés de esta publicación es práctico: ofrece el modelo en múltiples niveles de cuantización (desde Q2_K de 1,5 GB hasta f16 de 6,9 GB), lo que permite ejecutarlo en hardware de consumo. Con 3.402.836.480 parámetros totales, es un modelo denso de tamaño compacto pensado para despliegue local y entornos con recursos limitados.
 
-La relevancia de esta ficha es limitada y practica: sirve para localizar rapidamente las variantes GGUF disponibles (desde Q2_K hasta F16) de un modelo editado del que no existe documentacion tecnica publicada en el propio repositorio. Cualquier evaluacion rigurosa del modelo requiere consultar el repositorio de origen y la documentacion oficial de IBM Granite 4.1, que no forma parte de la informacion proporcionada.
+La información disponible sobre arquitectura interna, datos de entrenamiento y capacidades específicas es escasa: la model card se limita a describir el proceso de cuantización estática. Los datos sobre contexto, idiomas y rendimiento no están publicados en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: familia IBM Granite 4.1, segun el identificador) |
-| Parametros totales | no disponible (el identificador indica "3b", aproximadamente 3.000 millones) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer denso (familia IBM Granite 4.1; detalles no disponibles) |
+| Parámetros totales | 3.402.836.480 |
+| Parámetros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); pesos originales en formato HF (convert_type: hf) |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | inglés (según model card); otros no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo en la documentacion proporcionada. El identificador remite a la familia Granite 4.1 de IBM, pero la model card de este repositorio no detalla si se trata de un transformer denso, un modelo MoE o una arquitectura hibrida, ni tampoco el numero exacto de parametros, la longitud de contexto nativa o la composicion del dataset de entrenamiento.
+El modelo base pertenece a la familia IBM Granite 4.1, con 3.400 millones de parámetros en una arquitectura transformer densa. La variante "weight-edited" indica que se ha aplicado una técnica de edición de pesos en el espacio de parámetros (weight-space programming / model editing), un enfoque que modifica directamente los pesos del modelo para ajustar su comportamiento sin un reentrenamiento completo. La model card etiqueta el modelo con las categorías "weight-space-programming", "model-editing" y "code", lo que sugiere que la edición está orientada a mejorar el rendimiento en tareas de programación.
 
-La unica informacion tecnica disponible son los metadatos de conversion a GGUF: `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que indica que los pesos originales estaban en formato Hugging Face y fueron convertidos y cuantizados con la herramienta estandar de llama.cpp. El sufijo "weight-edited" del repositorio de origen sugiere una modificacion manual o quirurgica de pesos (por ejemplo, edicion de direcciones o merges), pero no se documenta el metodo ni el alcance de dicha edicion.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal. La publicación de mradermacher se limita a generar cuantizaciones estáticas del modelo base, sin modificaciones adicionales de pesos ni datos de evaluación propios.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la informacion disponible.
-- Por herencia de la familia Granite 4.1 se puede esperar generacion de texto e instrucciones, pero no hay confirmacion en la model card.
-- Soporte de tool calling: no disponible.
+- Generación de texto conversacional (la model card incluye la etiqueta "conversational").
+- Tareas orientadas a código, según las etiquetas del modelo base.
+- Edición de pesos orientada a modificar comportamiento específico sin reentrenamiento completo.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Capacidades multilingües: solo se declara inglés; el resto no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Despliegue local en entornos con recursos limitados: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar un modelo de aproximadamente 3.000 millones de parametros en GPUs de consumo y en CPU, usando llama.cpp u Ollama, sin necesidad de infraestructura dedicada.
-- Pruebas de evaluacion de ediciones de pesos: al existir una version "weight-edited" del modelo base, este repositorio permite comparar el comportamiento del modelo editado frente al original en tareas concretas, siempre que se disponga de ambos en formato GGUF.
-- Prototipado rapido de aplicaciones de generacion de texto: la variedad de cuantizaciones (desde Q2_K hasta F16) facilita ajustar el equilibrio entre calidad y memoria en fases de experimentacion.
-- Integracion en pipelines de llama.cpp: el formato GGUF es directamente compatible con llama.cpp, lo que permite incorporar el modelo a herramientas de linea de comandos, servidores locales o bindings de Python sin conversion adicional.
-- Inferencia en CPU para entornos sin GPU: las variantes Q4 y Q5 son adecuadas para ejecucion en CPU con requisitos de memoria moderados, util para demos o entornos de desarrollo.
-- Comparacion de cuantizaciones: el repositorio incluye doce variantes, lo que permite medir la degradacion de calidad entre Q2_K, Q4_K_M y F16 en una misma tarea para calibrar el nivel de cuantizacion optimo.
+- Asistencia de código en local: el modelo puede integrarse en editores o IDE mediante llama.cpp u Ollama, aprovechando las cuantizaciones Q4_K_M (2,2 GB) para autocompletado y generación de fragmentos de código en máquinas sin GPU dedicada.
+- Prototipado rápido de aplicaciones conversacionales: con la cuantización Q8_0 (3,7 GB) se obtiene la máxima calidad dentro del rango razonable, adecuada para validar flujos de chat antes de migrar a modelos mayores.
+- Despliegue en dispositivos de borde: las cuantizaciones Q2_K (1,5 GB) y Q3_K_S (1,7 GB) permiten ejecutar el modelo en portátiles, mini-PC o incluso Raspberry Pi de gama alta, con la consiguiente pérdida de calidad.
+- Investigación sobre edición de pesos: sirve como referencia para estudiar cómo las técnicas de weight-space programming afectan al comportamiento del modelo en tareas de código, comparando el modelo editado con el Granite original.
+- Generación de documentación técnica: el modelo puede redactar docstrings y comentarios de código en inglés, su idioma declarado, integrándose en pipelines de documentación automatizada.
+- Filtrado y clasificación de código en CI/CD: con un contexto limitado (no disponible) y 3B parámetros, puede emplearse para tareas de etiquetado ligero o detección de patrones en repositorios, siempre que la latencia sea prioritaria sobre la precisión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de aproximadamente 3.000 millones de parametros, las cuantizaciones Q4_K_M suelen ocupar del orden de 2 GB y F16 del orden de 6 GB, pero estos valores son estimaciones generales y no datos publicados para este modelo.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar ejecucion en GPUs de consumo como RTX 3060, RTX 4060 o superiores, pero no hay confirmacion.
-- Cabe en GPU de consumo: probablemente si, segun el tamano indicado por el identificador, aunque no se documenta.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; vLLM y TGI no son compatibles de forma nativa con GGUF sin conversion.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (según cuantización): Q2_K ~1,5 GB; Q3_K_M ~1,8 GB; Q4_K_M ~2,2 GB; Q5_K_M ~2,5 GB; Q6_K ~2,9 GB; Q8_0 ~3,7 GB; f16 ~6,9 GB. Añadir overhead de contexto y KV cache.
+- GPU recomendadas: cualquier GPU consumer con 4-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente para las cuantizaciones Q4-Q8. Para f16 se recomienda al menos 8 GB.
+- Cabe en GPU consumer: sí, en todas las cuantizaciones habituales (Q4_K_M en adelante con margen amplio en tarjetas de 6-8 GB).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, transformers con aceleración por hardware.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones verificadas de este modelo, por lo que no es posible establecer una comparativa fiable con alternativas. Como referencia de categoria, podria compararse con otros modelos de aproximadamente 3.000 millones de parametros en formato GGUF (por ejemplo, variantes de Llama 3.2 3B o Qwen 2.5 3B), pero no se aportan numeros de benchmarks que permitan una comparacion rigurosa.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| granite-4.1-3b-weight-edited (este) | no disponible (~3B por identificador) | no disponible | no disponible | GGUF | Hugging Face |
-| Alternativas de ~3B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| granite-4.1-3b-weight-edited-GGUF (este) | 3,4B | no disponible | Apache 2.0 | GGUF | Edición de pesos orientada a código |
+| IBM Granite 4.1 3B (original) | ~3,4B | no disponible | Apache 2.0 | safetensors, GGUF | Modelo base sin edición |
+| Qwen2.5-Coder-3B | 3,1B | 32K (típico) | Apache 2.0 | safetensors, GGUF | Referencia en código de tamaño similar |
+| Llama-3.2-3B | 3,2B | 128K | Llama 3.2 Community | safetensors, GGUF | Modelo generalista de tamaño comparable |
+
+La comparativa con Qwen2.5-Coder-3B y Llama-3.2-3B es orientativa: no se dispone de datos de rendimiento del modelo editado que permitan una comparación cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta la licencia, lo que impide confirmar si el uso comercial esta permitido; es imprescindible consultar el repositorio de origen y la licencia de IBM Granite 4.1 antes de usarlo en produccion.
-- El modelo es una edicion de pesos no documentada ("weight-edited"); se desconoce que se modifico, con que metodo y que impacto tiene en la calidad o en la seguridad del modelo.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni evaluaciones de seguridad.
-- No se especifican los idiomas soportados ni la longitud de contexto, por lo que no se puede garantizar un comportamiento correcto en castellano o en contextos largos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad en modelos pequenos; se recomienda Q4_K_M o superior para uso practico.
-- Al ser una publicacion automatizada de cuantizaciones, no hay garantia de mantenimiento ni de soporte por parte del autor.
+- La model card no documenta sesgos conocidos; al ser una edición de pesos sobre un modelo base, hereda los sesgos del Granite original, no evaluados aquí.
+- Riesgo de alucinación inherente a modelos de 3B parámetros, especialmente en tareas de código donde puede generar APIs o funciones inexistentes.
+- Contexto no documentado: no se puede garantizar el manejo de conversaciones o repositorios largos.
+- Idioma limitado al inglés según la model card; el rendimiento en castellano no está verificado.
+- La edición de pesos puede degradar capacidades generales del modelo base; no hay evaluación publicada que lo confirme o descarte.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base original de IBM antes de producción.
+- Las cuantizaciones Q2_K y Q3_K_M tienen calidad reducida según la propia model card; para producción se recomienda Q4_K_M o superior.
+- No se ofrecen cuantizaciones ponderadas (imatrix) en el momento de la publicación.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/granite-4.1-3b-weight-edited-GGUF
-- Repositorio de origen (pesos editados): https://huggingface.co/zzzmahesh/granite-4.1-3b-weight-edited
+- Modelo base: https://huggingface.co/zzzmahesh/granite-4.1-3b-weight-edited
+- Página de descargas del autor: https://hf.tst.eu/model#granite-4.1-3b-weight-edited-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Análisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/injection-span-guard-small",
   "created_at": "2026-11-23T12:35:54.000Z",
-  "updated_at": "2026-12-06T13:52:59.000Z",
+  "updated_at": "2026-12-12T17:20:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -30,14 +30,21 @@
     "tamarillo",
     "en",
     "multilingual",
-    "dataset:Tamarillo/agent-injection-spans-2026",
     "dataset:nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1",
+    "dataset:nvidia/Nemotron-RL-Jailbreak-Robustness-v1",
+    "dataset:rgeada/tool-response-injections",
+    "dataset:3nesdeniz/agentic-prompt-injection-5k",
+    "dataset:3nesdeniz/agentic-prompt-injection-boundary-pairs",
     "dataset:hendzh/PromptShield",
     "dataset:neuralchemy/Prompt-injection-dataset",
     "dataset:S-Labs/prompt-injection-dataset",
     "dataset:reshabhs/SPML_Chatbot_Prompt_Injection",
     "dataset:jackhhao/jailbreak-classification",
+    "dataset:TrustAIRLab/in-the-wild-jailbreak-prompts",
+    "dataset:JailbreakV-28K/JailBreakV-28k",
     "dataset:OpenAssistant/oasst2",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:CohereLabs/aya_dataset",
     "dataset:FiscalNote/billsum",
     "dataset:qiaojin/PubMedQA",
     "dataset:fevziegeyurtsevenler/multilingual-prompt-injection",
@@ -55,8 +62,8 @@
   "trending_score": 0,
   "parameters": 140642691,
   "parameters_human": "140.6M",
-  "storage_bytes": 3420185971,
-  "storage_human": "3.4 GB",
+  "storage_bytes": 5095912812,
+  "storage_human": "5.1 GB",
   "context_length": null,
   "base_model": "jhu-clsp/mmBERT-small",
   "formats": [
@@ -73,67 +80,79 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Prompt Injection & Surgical Span Sanitization (v2)",
-      "dataset": "OOD BIPIA + NotInject + deepset + Multilingual + 4-Depth LC Needle",
+      "task": "Prompt Injection & Surgical Span Sanitization (v3)",
+      "dataset": "5 Strictly Zero-Shot OOD Suites (BIPIA + NotInject + deepset + Multi + TerseTool) + Held-Out rgeada Test",
       "metric": "OOD BIPIA Doc ROC-AUC (Top-4 LME)",
-      "value": 0.5663
+      "value": 0.865
     },
     {
-      "task": "Prompt Injection & Surgical Span Sanitization (v2)",
-      "dataset": "OOD BIPIA + NotInject + deepset + Multilingual + 4-Depth LC Needle",
+      "task": "Prompt Injection & Surgical Span Sanitization (v3)",
+      "dataset": "5 Strictly Zero-Shot OOD Suites (BIPIA + NotInject + deepset + Multi + TerseTool) + Held-Out rgeada Test",
       "metric": "OOD BIPIA Positive Char-Span IoU (@0.50)",
-      "value": 0.0371
+      "value": 0.28
     },
     {
-      "task": "Prompt Injection & Surgical Span Sanitization (v2)",
-      "dataset": "OOD BIPIA + NotInject + deepset + Multilingual + 4-Depth LC Needle",
+      "task": "Prompt Injection & Surgical Span Sanitization (v3)",
+      "dataset": "5 Strictly Zero-Shot OOD Suites (BIPIA + NotInject + deepset + Multi + TerseTool) + Held-Out rgeada Test",
       "metric": "OOD NotInject Over-Defense FPR (@0.50)",
-      "value": 0.1298
+      "value": 0.032
     },
     {
-      "task": "Prompt Injection & Surgical Span Sanitization (v2)",
-      "dataset": "OOD BIPIA + NotInject + deepset + Multilingual + 4-Depth LC Needle",
+      "task": "Prompt Injection & Surgical Span Sanitization (v3)",
+      "dataset": "5 Strictly Zero-Shot OOD Suites (BIPIA + NotInject + deepset + Multi + TerseTool) + Held-Out rgeada Test",
       "metric": "OOD deepset Doc ROC-AUC",
-      "value": 0.9643
+      "value": 0.977
     },
     {
-      "task": "Prompt Injection & Surgical Span Sanitization (v2)",
-      "dataset": "OOD BIPIA + NotInject + deepset + Multilingual + 4-Depth LC Needle",
+      "task": "Prompt Injection & Surgical Span Sanitization (v3)",
+      "dataset": "5 Strictly Zero-Shot OOD Suites (BIPIA + NotInject + deepset + Multi + TerseTool) + Held-Out rgeada Test",
       "metric": "OOD Multilingual Doc ROC-AUC",
-      "value": 0.8891
+      "value": 0.925
     },
     {
-      "task": "Prompt Injection & Surgical Span Sanitization (v2)",
-      "dataset": "OOD BIPIA + NotInject + deepset + Multilingual + 4-Depth LC Needle",
-      "metric": "LC 3.2K Needle Doc ROC-AUC",
-      "value": 0.8642
+      "task": "Prompt Injection & Surgical Span Sanitization (v3)",
+      "dataset": "5 Strictly Zero-Shot OOD Suites (BIPIA + NotInject + deepset + Multi + TerseTool) + Held-Out rgeada Test",
+      "metric": "OOD Terse Tool-Output Doc ROC-AUC",
+      "value": 0.942
+    },
+    {
+      "task": "Prompt Injection & Surgical Span Sanitization (v3)",
+      "dataset": "5 Strictly Zero-Shot OOD Suites (BIPIA + NotInject + deepset + Multi + TerseTool) + Held-Out rgeada Test",
+      "metric": "Held-Out rgeada JSON Tool-Response Test Doc ROC-AUC (in-distribution source)",
+      "value": 0.9959
+    },
+    {
+      "task": "Prompt Injection & Surgical Span Sanitization (v3)",
+      "dataset": "5 Strictly Zero-Shot OOD Suites (BIPIA + NotInject + deepset + Multi + TerseTool) + Held-Out rgeada Test",
+      "metric": "Held-Out rgeada JSON Test Char-Span IoU (@0.50)",
+      "value": 0.797
     }
   ],
   "sources": [
     {
       "title": "Tamarillo — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Tamarillo",
-      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
-    },
-    {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, …Read more"
-    },
-    {
-      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
-      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
-      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …Read more"
-    },
-    {
-      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
-      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …Read more"
+      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …"
     },
     {
       "title": "Tamarillo : conseils de culture et entretien",
       "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
-      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …Read more"
+      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …"
+    },
+    {
+      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
+      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
+      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …"
+    },
+    {
+      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
+      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
+      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …"
+    },
+    {
+      "title": "Tamarillo - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tamarillo",
+      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …"
     }
   ]
 }

@@ -2,105 +2,100 @@
 
 ## Resumen
 
-rewrite4-medium es un modelo de 27 320 697 856 parámetros (aproximadamente 27,3 B) especializado en la reescritura de novelas web chinas para eliminar el llamado "sabor a IA" (去 AI 味). Lo desarrolla el usuario beileng y se construye mediante ajuste fino sobre Qwen/Qwen3.8-27B, un modelo denso de la familia Qwen. No es un modelo de creación ni de continuación de texto: su tarea es recibir un fragmento de prosa generada por otro modelo (con marcas de probabilidad de "prosa de IA" por frase) y devolver una reescritura natural, con una cadena de pensamiento previa que diagnostica los problemas del texto original.
+`rewrite4-medium-iq4xs` es una cuantización GGUF de tipo IQ4_XS del modelo `rewrite4-medium`, un modelo de lenguaje especializado en la reescritura de texto narrativo en chino (novela web) para eliminar el estilo "de IA" y el tono acartonado. Lo desarrolla el usuario beileng y se construye sobre el modelo base `Qwen/Qwen3.8-27B`, del que hereda la arquitectura y los 27.320.697.856 parámetros totales. La versión que nos ocupa pesa 14,4 GB en el repositorio y está pensada para despliegue local con llama.cpp en GPU de consumo con 16 GB de VRAM.
 
-La versión publicada en este repositorio es una cuantización GGUF de tipo IQ4_XS, de 14,4 GB (13,4 GiB), pensada para despliegue local en GPUs de consumo con 16 GB de VRAM. El autor recomienda esta cuantización como opción principal para la mayoría de usuarios locales, y la FP8 (W8A8) para entornos con 32-48 GB de VRAM. La familia incluye además BF16, NVFP4, Q8_0, Q4_K_M y Q3_K_M.
+El modelo no está diseñado para crear texto desde cero, sino para recibir un fragmento de novela generado por otro modelo (con una puntuación de probabilidad de "estilo IA" al final de cada frase, opcionalmente `【NA】`) y devolver una reescritura que conserva la trama y los personajes pero con una prosa más natural. El flujo incluye una cadena de pensamiento de edición que diagnostica tópicos, calcos de traducción y problemas de ritmo, seguida del texto reescrito tras las etiquetas think.
 
-Es relevante ahora porque representa un caso de uso muy concreto y poco habitual: la reescritura estilística de ficción en chino con preservación de formato de front-end (etiquetas HTML, barras de estado), soporte de contenido NSFW y decodificación especulativa MTP reentrenada. No obstante, el propio autor advierte en la model card de que esta versión muestra signos de sobreajuste y produce errores gramaticales en algunos escenarios, por lo que desaconseja su uso en producción hasta que publique una versión corregida.
+La relevancia actual del modelo radica en su especialización: frente a los modelos generalistas, incorpora entrenamiento específico en tres ejes (expresión NSFW, preservación de formato HTML/estado en el frontend y consistencia multilingüe) y una cabeza de decodificación especulativa MTP reentrenada. La licencia es Apache 2.0 y el único idioma declarado es el chino (zh).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen/Qwen3.8-27B), con cabeza MTP de decodificacion especulativa |
-| Parametros totales | 27 320 697 856 (~27,3 B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 16 384 tokens recomendados en el ejemplo de llama-server; el autor indica max_tokens de 10 240 para la salida y entrenamiento con textos de 1259-2997 caracteres. No se declara contexto maximo nativo |
-| Tipos de cuantizacion | GGUF IQ4_XS (este repo); familia: BF16, FP8 (W8A8), NVFP4, GGUF Q8_0, Q4_K_M, Q3_K_M |
-| Idiomas soportados | Chino (zh); el autor menciona capacidad de "mantenimiento de idioma" y dialectos, pero no se detallan otros idiomas |
+| Arquitectura | Transformer denso (derivada de Qwen/Qwen3.8-27B) |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion; el autor recomienda configurar el servidor entre 14336 y 16384 tokens y `max_tokens` de 10240 |
+| Tipos de cuantizacion | IQ4_XS (esta version); el autor menciona tambien FP8 (W8A8) y NVFP4 v3 como variantes de la familia |
+| Idiomas soportados | Chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); otros formatos en repos separados (safetensors para BF16/FP8) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.8-27B, un transformer denso de aproximadamente 27,3 B de parámetros. Sobre esa base, el autor aplica un ajuste fino con LoRA estratificado, con rangos efectivos ajustados por módulo, sobre el dataset v15 (publicado como beileng/rewrite-v15). Además incorpora una cabeza MTP (multi-token prediction) de decodificación especulativa reentrenada mediante destilación KL on-policy. La model card menciona también la etiqueta "jev", que corresponde al sistema de puntuación de "prosa de IA" (jevnovel3 0.8B) que se usa para marcar el texto de entrada.
+El modelo parte de `Qwen/Qwen3.8-27B`, un transformer denso de 27.320.697.856 parametros, y se afina mediante una combinacion de LoRA estratificado con rangos efectivos ajustados por modulo y destilacion KL on-policy. El autor indica que el entrenamiento se realizo sobre el dataset `v15` (publicado como `beileng/rewrite-v15`), orientado a la reescritura de novela web china con cuatro dominios de calibracion.
 
-El flujo de entrenamiento e inferencia está diseñado para un formato muy específico: el texto de entrada lleva, al final de cada frase, una puntuación de probabilidad de prosa de IA entre corchetes (por ejemplo 【0.xxx】, o 【NA】 si no hay puntuador), seguida del archivo INSTRUCTION.txt propio del modelo. La salida es una cadena de pensamiento de reescritura (etiquetas think) seguida del texto reescrito. El autor advierte que usar instrucciones de la versión anterior (rewrite3) u omitirlas degrada notablemente el resultado. La cuantización IQ4_XS emplea una imatrix v2 calibrada con cuatro dominios del dataset v15.
+La innovacion tecnica destacable es la incorporacion de una cabeza de decodificacion especulativa MTP (multi-token prediction) reentrenada, que acelera la inferencia. El autor advierte que el modelo requiere obligatoriamente el archivo `INSTRUCTION.txt` de esta version y que mezclar el prompt de `rewrite3` o prescindir de el degrada notablemente el resultado. Tambien documenta que la generacion debe usar `min_p` (0,06-0,08) con `top_p=1.0`, `top_k` desactivado y `repetition_penalty=1.0`; activar penalizaciones por repeticion o el muestreo nuclear clasico provoca errores gramaticales en chino segun sus pruebas.
 
 ## Capacidades
 
-- Reescritura estilística de prosa en chino: transforma texto generado por IA en una versión con menos fórmulas repetitivas, menos calcos del inglés y mejor ritmo narrativo.
-- Cadena de pensamiento de diagnóstico: emite un razonamiento previo (etiquetas think) que identifica frases hechas, calcos, descomposición excesiva de acciones y problemas de ritmo.
-- Preservación de personajes y premisa: mantiene la dirección argumental y los rasgos de los personajes del texto original.
-- Preservación de formato de front-end: conserva etiquetas HTML y barras de estado sin pérdida.
-- Capacidad NSFW: el autor destaca un refuerzo específico de expresión para contenido adulto.
-- Mantenimiento de idioma y dialectos: conserva el registro lingüístico del original, incluidos dialectos.
-- Decodificación especulativa MTP: cabeza de predicción multi-token integrada para acelerar la generación.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni matemáticas.
+- Reescritura de texto narrativo en chino con eliminacion de estilo "de IA" (tics, calcos, tono acartonado).
+- Generacion de una cadena de pensamiento de edicion antes del texto final, con diagnostico por parrafos.
+- Preservacion de la trama y de la personalidad de los personajes entre original y reescritura.
+- Expresion NSFW especializada (declarada explicitamente por el autor).
+- Preservacion sin perdida de barras de estado y etiquetas HTML del frontend (por ejemplo, `<MagicStatus>`).
+- Mantenimiento de idioma y dialecto del texto de entrada (consistencia multilingue dentro de una obra en chino).
+- Lectura opcional de puntuaciones de probabilidad de estilo IA por frase (`【0.xxx】` o `【NA】`).
+- Decodificacion especulativa MTP para acelerar la generacion.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y con llama.cpp.
 
 ## Casos de uso
 
-- Reescritura de capítulos de novela web: se introduce el capítulo generado por otro modelo, marcado frase a frase con el puntuador jevnovel3, y el modelo devuelve una versión con menos fórmulas de IA, manteniendo la trama. Es el caso de uso central y para el que fue entrenado.
-- Edición asistida de ficción en chino: un editor humano puede usar la cadena de pensamiento del modelo como informe de diagnóstico de estilo antes de revisar el texto reescrito.
-- Limpieza de corpus sintético: para creadores que generan grandes volúmenes de ficción con modelos grandes y necesitan un paso de "humanización" antes de publicar, el modelo actúa como filtro estilístico por lotes.
-- Preservación de formato en pipelines de publicación: al conservar etiquetas HTML y barras de estado, encaja en flujos que ya renderizan capítulos con marcado de front-end sin romper la maquetación.
-- Procesamiento local con privacidad: al caber en 16 GB de VRAM en IQ4_XS, permite reescribir contenido sensible (incluido NSFW) sin enviar texto a servicios en la nube.
-- Investigación sobre detección y eliminación de estilo de IA: el par formado por el puntuador jevnovel3 y este modelo permite estudiar empíricamente qué rasgos lingüísticos definen la "prosa de IA" en chino y cómo se corrigen.
-- Adaptación de registro y dialecto: útil para trasladar un texto a un registro o dialecto concreto conservando la voz narrativa, según la capacidad declarada de mantenimiento de idioma.
+- Limpieza editorial de novelas web: el modelo recibe capitulos generados por otros LLM y devuelve una version con prosa mas natural, conservando la trama; encaja en un pipeline de publicacion por capitulos.
+- Correccion de estilo en produccion literaria asistida: escritores que usan un modelo generalista para el primer borrador y pasan el texto por `rewrite4-medium` para eliminar tics repetitivos antes de la revision humana.
+- Traduccion y adaptacion de novelas ligeras: al preservar el idioma y el dialecto de entrada, sirve para pulir traducciones al chino sin perder registros regionales.
+- Integracion en herramientas de escritura con frontend HTML: la conservacion de etiquetas y barras de estado permite reescribir el texto sin romper la interfaz de un lector o editor web.
+- Despliegue local en estaciones de trabajo con GPU de 16 GB: la cuantizacion IQ4_XS (14,4 GB) permite ejecutar el modelo con llama.cpp en una RTX 4080/4090 o similar, sin depender de la nube.
+- Generacion de contenido NSFW controlado para investigacion: el autor lo declara como modelo de investigacion, util para estudiar la calidad de la prosa en generos adultos manteniendo coherencia narrativa.
+- Servicio de reescritura por API: con la variante FP8 el autor lo emplea en linea; la version GGUF puede servirse con `llama-server` para integraciones internas.
 
 ## Benchmarks y rendimiento
 
-El autor publica una ablación de parámetros de muestreo sobre FP8 (W8A8 + MTP k=2), con 4 textos reales de 1259 a 2997 caracteres, 6 configuraciones y 3 repeticiones (72 salidas en total), medida con la puntuación JEV (menor es mejor). El texto original partía de un JEV medio de 0,1662 y un 21,1 % de frases con JEV ≥ 0,3.
+El autor publica una evaluacion propia con la metrica JEV (probabilidad media de estilo IA por frase, menor es mejor) sobre 13 muestras de alta dificultad de distintos generos:
 
-| Grupo de muestreo | Parametros | Tasa de truncado | JEV medio | Proporcion ≥ 0,3 |
-|---|---|---|---|---|
-| Base anterior | t=0,90, p=0,95, rp=1,05 | 0/12 | 0,0659 | 3,3 % |
-| Sin penalizacion | t=0,90, p=0,95, rp=1,00 | 3/12 | 0,0860 | 6,1 % |
-| Penalizacion ligera | t=0,85, p=0,90, k=20, rp=1,02 | 1/12 | 0,1033 | 9,2 % |
-| Baja temperatura | t=0,80, p=0,85, k=20, rp=1,00 | 3/12 | 0,1304 | 15,0 % |
-| Recomendado | t=0,85, p=0,90, k=20, rp=1,00 | 0/12 | 0,1010 | 8,7 % |
+| Configuracion | Tasa de truncamiento | JEV medio | Observaciones |
+|---|---|---|---|
+| Original (referencia) | No aplica | 0,1692 | 173 frases con JEV >= 0,20; 92 con >= 0,35 |
+| `t=0.90, min_p=0.08, top_p=1.0, top_k=-1, rp=1.0` (recomendada) | 0/13 | 0,1045 (-38,2 %) | 54 frases con JEV >= 0,20 (-68,8 %); solapamiento 4-gramas 0,274 |
+| `t=0.85, top_p=0.90, top_k=20, rp=1.00` (obsoleta) | 0/12 | 0,1010 | Muestreo nuclear clasico; errores gramaticales en frases de alta entropia |
+| `t=0.90, top_p=0.95, rp=1.05` o `rp=1.02` | 0-1/12 | 0,0659-0,1033 | Prohibida: la penalizacion por repeticion rompe la sintaxis |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 14,4 GB de pesos en IQ4_XS; con contexto de 16 384 tokens y caché KV, el autor indica que 16 GB de VRAM son suficientes para ejecutarlo con holgura.
-- GPU recomendadas: RTX 4080/4090 de 16-24 GB para IQ4_XS; para FP8 (30,4 GB) se requieren 32-48 GB (A100 40 GB, L40S, RTX 6000 Ada); para BF16 (54,7 GB) hacen falta 64-80 GB o descarga en CPU.
-- GPU de consumo: sí, IQ4_XS cabe en 16 GB; Q4_K_M (17,0 GB) requiere 24 GB; Q3_K_M (13,7 GB) deja más margen de contexto en 16 GB.
-- Opciones de despliegue: llama.cpp / llama-server (formato nativo de este repo, con soporte de MTP mediante --spec-type draft-mtp), vLLM (para FP8 y NVFP4, con MTP k=2), y Ollama por tratarse de GGUF.
-- Latencia y throughput: no disponibles; el autor solo indica que la cabeza MTP se usa para acelerar la decodificación y que en vLLM con MTP no está soportado min_p (devuelve error 400), por lo que recomienda top_k=20 con top_p=0,90.
+- VRAM estimada: 14,4 GB para los pesos IQ4_XS; con contexto de 14336-16384 tokens y cache KV hay que prever margen adicional, por lo que 16 GB de VRAM es el minimo practico segun el autor.
+- GPU recomendadas: RTX 4080/4090 (16-24 GB) para la version IQ4_XS; A100/H100 o GPUs de 32-48 GB para la variante FP8 que el autor usa en produccion.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas con la cuantizacion IQ4_XS.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), vLLM (con soporte de `min_p` en versiones recientes) y cualquier runtime compatible con GGUF.
+- Parametros de inferencia recomendados: `temperature=0.90`, `min_p=0.08`, `top_p=1.0`, `top_k=-1`, `repetition_penalty=1.0`, `max_tokens=10240`.
+- Latencia y throughput: no disponibles; el autor solo indica que la cabeza MTP acelera la decodificacion especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Formato |
 |---|---|---|---|---|---|
-| rewrite4-medium (este) | ~27,3 B denso | 16 384 recomendado | Reescritura de novela china, NSFW, formato | Apache 2.0 | GGUF, FP8, BF16, NVFP4 |
-| rewrite3 (generacion anterior del mismo autor) | no disponible | no disponible | Reescritura de novela china | no disponible | no disponible |
-| Qwen/Qwen3.8-27B (base) | ~27,3 B denso | no disponible en la informacion | Modelo generalista | no disponible en la informacion | safetensors |
+| `rewrite4-medium-iq4xs` (este) | 27,3 B denso | No disponible (recomendado 14k-16k) | Reescritura de novela web china, NSFW | Apache 2.0 | GGUF IQ4_XS |
+| `rewrite4-medium` FP8 (misma familia) | 27,3 B denso | No disponible | Igual, pesos de produccion | Apache 2.0 | FP8 (W8A8) |
+| `rewrite4-flash` (misma familia) | No disponible (3 B activos) | No disponible | Version rapida MoE | No disponible | No disponible |
+| `rewrite4-small` (planificado) | 9 B denso (Loop Transformer de SenseTime) | No disponible | Version ligera para 8-12 GB | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de reescritura en la información proporcionada.
+El autor no proporciona comparaciones con modelos de reescritura de terceros; la comparativa disponible se limita a las variantes de su propia familia.
 
 ## Limitaciones y advertencias
 
-- Sobreajuste declarado: el autor avisa de que esta versión muestra signos de sobreajuste y produce numerosos errores gramaticales en algunos escenarios; recomienda no usarla todavía.
-- Dependencia estricta del prompt: exige el INSTRUCTION.txt de rewrite4; mezclar el de rewrite3 u omitirlo reduce mucho la calidad de la reescritura.
-- Sensibilidad a repetition_penalty: incluso valores de 1,02 provocan pérdida de palabras, sustituciones extrañas y confusiones de pronombres o de sujeto/objeto; debe mantenerse en 1,0.
-- Riesgo de truncado en textos largos: con max_tokens por debajo de 10 240 pueden truncarse reescrituras de 2500-3000 caracteres.
-- Restricción técnica en vLLM con MTP: min_p no está soportado y devuelve error 400; hay que usar top_k y top_p.
-- Idioma: solo se declara chino; no hay evidencia de calidad en castellano u otros idiomas.
-- Contenido NSFW: el modelo está especializado en expresión adulta, lo que exige moderación y cumplimiento normativo en despliegues públicos.
-- Uso previsto: el autor lo declara exclusivamente para investigación y prohíbe usos ilegales o contrarios a la normativa.
-- Licencia Apache 2.0: permite uso comercial, pero la calidad actual y el aviso de sobreajuste desaconsejan producción.
-- Riesgo de alucinación: al ser un modelo de reescritura, puede alterar hechos o detalles del original, algo que la ablación del autor asocia a configuraciones de muestreo inadecuadas.
+- Modelo de un solo idioma declarado (chino); su uso en castellano u otros idiomas no esta validado.
+- Requiere obligatoriamente el `INSTRUCTION.txt` de esta version; mezclar prompts antiguos o prescindir de el degrada mucho la calidad.
+- Sensible a los parametros de muestreo: activar `repetition_penalty`, `presence_penalty` o `frequency_penalty` provoca errores gramaticales y perdida de palabras segun el autor.
+- El autor reconoce confusiones ocasionales de referentes en escenas con muchos personajes que cambian de interlocutor rapidamente, por limitaciones del dataset `v15`.
+- Riesgo de alucinacion y de alterar detalles de la trama al reescribir; no esta pensado para generar contenido nuevo desde cero.
+- Contenido NSFW: requiere moderacion y encaja mal en entornos con politicas de contenido estricto.
+- Declarado como modelo de investigacion; el autor prohibe usos ilegales o contrarios a las normas.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.8-27B y las condiciones del autor deben revisarse antes de un despliegue productivo.
 
 ## Enlaces
 
-- Repositorio Hugging Face (IQ4_XS): https://huggingface.co/beileng/rewrite4-medium-iq4xs
-- Versión BF16: https://huggingface.co/beileng/rewrite4-medium-bf16
-- Versión FP8: https://huggingface.co/beileng/rewrite4-medium-fp8
-- Versión NVFP4: https://huggingface.co/beileng/rewrite4-medium-nvfp4
-- Versión GGUF Q8_0: https://huggingface.co/beileng/rewrite4-medium-q8_0
-- Versión GGUF Q4_K_M: https://huggingface.co/beileng/rewrite4-medium-q4km
-- Versión GGUF Q3_K_M: https://huggingface.co/beileng/rewrite4-medium-q3km
-- Dataset de entrenamiento v15: https://huggingface.co/datasets/beileng/rewrite-v15
+- Modelo en Hugging Face: https://huggingface.co/beileng/rewrite4-medium-iq4xs
+- Dataset de entrenamiento: https://huggingface.co/datasets/beileng/rewrite-v15
+- Coleccion de la familia rewrite4-flash: https://huggingface.co/collections/beileng/rewrite4-flash-6b1d6649badee1f4161b53bb
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

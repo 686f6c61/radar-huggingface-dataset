@@ -2,104 +2,83 @@
 
 ## Resumen
 
-HOTC2026-Amodal es un checkpoint de pesos publicado por el usuario ryo818 (Ryoga Yuzawa) que contiene únicamente la cabeza amodal («amodal head») del sistema HyperDAM, la solución que obtuvo el segundo puesto en el desafío Alpha AI HOTC 2026. No es un modelo completo ni autónomo: es un módulo de 38.957.486 bytes (unos 37,2 MiB) que debe cargarse junto al checkpoint oficial `sam3.pt` de Meta SAM 3 para ejecutar la inferencia. El fichero se distribuye como `amodal-v10.pt` y se acompaña del código de inferencia en la rama `release` del repositorio GitHub del autor.
+HOTC2026-Amodal es un checkpoint de pesos (fichero `amodal-v10.pt`, 38.957.486 bytes) publicado por el usuario ryo818 correspondiente a la cabeza amodal de la solucion que obtuvo el segundo puesto en el desafio Alpha AI HOTC 2026. No es un modelo de lenguaje ni un modelo fundacional autonomo: se trata de un modulo especializado que se combina con el checkpoint oficial `sam3.pt` de Meta (SAM 3) y con el codigo de inferencia del repositorio `hotc2026-hyperdam` para realizar seguimiento de objetos con completado amodal en imagenes hiperespectrales.
 
-El modelo aborda dos problemas concretos en el seguimiento de objetos sobre imágenes hiperespectrales: la presencia de distractores (objetos visualmente similares que confunden al tracker) y la oclusión parcial de los objetos, que requiere completar su extensión real mediante razonamiento amodal. La propuesta se describe en el artículo «HyperDAM: Hyperspectral Distractor-Aware Memory with Amodal Expansion for SAM 3 Tracking», aceptado en el taller IEEE WHISPERS 2026, y combina una memoria consciente de distractores con un mecanismo de expansión amodal sobre el backbone de SAM 3.
+El modelo se enmarca en la linea de investigacion HyperDAM (Hyperspectral Distractor-Aware Memory with Amodal Expansion for SAM 3 Tracking), presentada por Yuzawa y Takagi en el workshop WHISPERS 2026 del IEEE. Su funcion es aportar a SAM 3 una memoria consciente de distractores en el dominio hiperespectral y una expansion amodal que permite estimar la forma completa de un objeto aunque parte de el quede ocluida o fuera del encuadre.
 
-La relevancia actual del checkpoint es fundamentalmente de investigación: permite reproducir los resultados de un sistema premiado en un reto de teledetección hiperespectral y reutilizar la cabeza amodal sobre SAM 3 en pipelines propios de segmentación y tracking. El repositorio no incluye la model card del modelo base, no declara idiomas, no publica métricas y registra cero descargas en el momento de la consulta, por lo que debe tratarse como material de investigación en fase temprana de difusión.
+Por su naturaleza, es relevante para investigadores en vision por computador aplicada a teledeteccion y percepcion hiperespectral, no para tareas generativas de texto. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, un tamano de 0.0 GB declarado (pese a que el fichero de pesos ocupa unos 39 MB) y carece de pipeline declarado en Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza amodal (módulo de expansión amodal y memoria consciente de distractores) acoplada a Meta SAM 3; arquitectura interna no detallada en la información disponible |
-| Parámetros totales | no disponible (el checkpoint ocupa 38.957.486 bytes; a título orientativo, en fp32 equivaldría a ~9,7 M de parámetros y en fp16 a ~19,5 M, sin que se confirme la precisión de almacenamiento) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; no aplica ventana de contexto) |
-| Tipos de cuantización | no disponible (se distribuye un único fichero `.pt`; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (modelo de visión; no procesa texto) |
-| Licencia | Apache 2.0 para el checkpoint; el modelo base SAM 3 está sujeto a la licencia SAM de Meta y no se redistribuye |
-| Formato de pesos | PyTorch (`.pt`), fichero `amodal-v10.pt` |
-| SHA-256 del checkpoint | `718f34dd59f828762b8b0ca33be66516f26968c1d77893a0ac58b2e3d35c3966` |
-| Tamaño del repositorio | 0,0 GB según Hugging Face (el fichero de pesos figura como contenido aparte) |
-| Dependencia externa | `sam3.pt` (Meta SAM 3), no incluido en el repositorio |
-| Tarea declarada | object-tracking, amodal-completion, hyperspectral-imaging |
-| Código de inferencia | rama `release` del repositorio `RyogaYuzawa/hotc2026-alpha` |
+| Arquitectura | cabeza amodal sobre SAM 3 (no se detalla la arquitectura interna de la cabeza) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Licencia | Apache 2.0 para este checkpoint; el checkpoint SAM 3 subyacente queda sujeto a la licencia SAM de Meta |
+| Formato de pesos | `.pt` (PyTorch), fichero `amodal-v10.pt` |
+| Tamano del fichero | 38.957.486 bytes (aprox. 39 MB) |
+| SHA-256 | `718f34dd59f828762b8b0ca33be66516f26968c1d77893a0ac58b2e3d35c3966` |
+| Dependencias | `sam3.pt` de Meta (no incluido) y codigo de `hotc2026-hyperdam` |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe el sistema como «Hyperspectral Distractor-Aware Memory with Amodal Expansion for SAM 3 Tracking», lo que sitúa la contribución en dos componentes: una memoria que discrimina distractores en el dominio hiperespectral y un mecanismo de expansión amodal que reconstruye la extensión completa del objeto cuando este aparece parcialmente ocluido. El checkpoint publicado corresponde a la cabeza amodal (`amodal-v10`) y se ejecuta sobre el backbone de segmentación y tracking de Meta SAM 3, que actúa como extractor de características y proveedor de las máscaras base.
+La informacion disponible no describe la arquitectura interna de la cabeza amodal. Por el contexto de la model card y la publicacion asociada, se trata de un modulo complementario a SAM 3 orientado a seguimiento de objetos en imagenes hiperespectrales, con dos componentes conceptuales que da nombre al trabajo: una memoria consciente de distractores (Distractor-Aware Memory) y una expansion amodal (Amodal Expansion). El checkpoint se denomina `amodal-v10`, lo que sugiere una decima iteracion de desarrollo, pero no se detalla el proceso.
 
-No se dispone de datos sobre el número de tokens o muestras de entrenamiento, la composición del dataset hiperespectral utilizado, el régimen de optimización, ni sobre si se aplicaron técnicas de ajuste fino con refuerzo (RLHF/DPO) o preferencias. Tampoco se documentan innovaciones de decodificación especulativa, atención lineal u otras optimizaciones de inferencia. El único aval técnico explícito es la aceptación del artículo en IEEE WHISPERS 2026 y el segundo puesto obtenido en el desafío Alpha AI HOTC 2026, sin métricas publicadas en la información consultada.
+No se especifican en la informacion proporcionada el numero de tokens o muestras de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de ajuste fino supervisado, RLHF o DPO. Tampoco se documentan innovaciones tecnicas concretas mas alla de las citadas en el titulo del paper. Cualquier dato adicional sobre el entrenamiento debe consultarse en la publicacion de WHISPERS 2026 o en el repositorio de codigo.
 
 ## Capacidades
 
-- Seguimiento de objetos (object tracking) sobre secuencias de imágenes hiperespectrales, apoyándose en el backbone SAM 3.
-- Completación amodal: estimación de la extensión completa de un objeto, incluidas las regiones ocluidas o fuera de la máscara visible.
-- Discriminación de distractores en el dominio hiperespectral, es decir, separación de objetos con apariencia similar en el espectro visible pero distinguibles en las bandas espectrales.
-- Integración con SAM 3 como modelo base de segmentación y tracking, mediante la carga conjunta de `amodal-v10.pt` y `sam3.pt`.
-- No soporta generación de texto, razonamiento lingüístico, código, matemáticas ni tool calling: no es un modelo de lenguaje.
-- No se documentan capacidades multimodales (visión-lenguaje), audio, ni modos de razonamiento explícito.
-- No se declaran capacidades multilingües ni procesamiento de texto de ningún tipo.
-- No se especifica soporte para agentes ni razonamiento multi-paso.
+- Seguimiento de objetos (object tracking) en secuencias de imagenes hiperespectrales, en combinacion con SAM 3.
+- Completado amodal: estimacion de la mascara o forma completa de un objeto parcialmente ocluido o truncado.
+- Discriminacion de distractores en el dominio hiperespectral gracias al modulo de memoria descrito en el paper.
+- Integracion con el ecosistema SAM 3 de Meta para segmentacion y seguimiento.
+- No se documentan capacidades de generacion de texto, razonamiento linguistico, codigo, matematicas, vision general, tool calling, agentes, multilingueismo, thinking mode, audio ni otras modalidades.
+- No se especifican capacidades de function calling ni de razonamiento multi-paso.
 
 ## Casos de uso
 
-- Teledetección hiperespectral: detección y seguimiento de objetos de interés (vehículos, embarcaciones, cultivos) en cubos de datos hiperespectrales, aprovechando la memoria consciente de distractores para no confundir elementos con firmas espectrales parecidas.
-- Monitorización agrícola: seguimiento de parcelas o plantas individuales a lo largo del tiempo, donde la completación amodal ayuda cuando el dosel o estructuras adyacentes ocluyen parcialmente el objeto monitorizado.
-- Vigilancia aérea y satelital: tracking continuo de blancos que desaparecen temporalmente tras nubes, edificios o vegetación, usando la expansión amodal para mantener la identidad del objeto durante la oclusión.
-- Reproducción de resultados del reto HOTC 2026: carga del checkpoint `amodal-v10` junto a `sam3.pt` desde la rama `release` para replicar la solución que obtuvo el segundo puesto y servir de baseline en comparaciones futuras.
-- Investigación en segmentación amodal: uso del módulo como cabecera intercambiable sobre SAM 3 para estudiar el efecto de la expansión amodal en métricas de tracking, aislando esta contribución del resto del sistema.
-- Análisis medioambiental multiespectral/hiperespectral: seguimiento de derrames, incendios o masas de agua en los que la firma espectral es más informativa que el color RGB y la oclusión es frecuente.
-- Prototipado en pipelines de visión por computador: integración de la cabeza en un servicio de inferencia basado en PyTorch que ya utilice SAM 3, añadiendo la funcionalidad amodal sin sustituir el modelo base.
+- Teledeteccion hiperespectral: seguimiento de cultivos, masas de agua o infraestructuras a lo largo de secuencias de imagenes satelitales, usando la cabeza amodal para mantener la mascara completa de objetos que salen del encuadre o quedan tapados por nubes.
+- Monitorizacion medioambiental: seguimiento de vertidos, incendios o cambios de cobertura del suelo con discriminacion de falsos positivos espectralmente similares, apoyandose en la memoria distractor-aware.
+- Agricultura de precision: seguimiento de parcelas y estimacion de su extension completa cuando hay oclusiones parciales por vegetacion o sombras, combinando SAM 3 con esta cabeza.
+- Investigacion en vision hiperespectral: reproduccion de los resultados del segundo puesto de HOTC 2026 y experimentacion con variantes de memoria y expansion amodal sobre el benchmark.
+- Vigilancia de infraestructuras criticas: seguimiento de vehiculos u objetos de interes en imagenes multiespectrales aereas con oclusiones, donde la expansion amodal recupera la silueta completa.
+- Desarrollo de sistemas de percepcion para plataformas aereas no tripuladas: integracion en pipelines de deteccion y seguimiento en tiempo casi real con camaras hiperespectrales embarcadas.
+- Evaluacion comparativa de metodos de tracking: uso como referencia publica (Apache 2.0) para reproducir y comparar tecnicas de completado amodal frente a otros checkpoints.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento cualitativo es que el sistema HyperDAM obtuvo el segundo puesto en el desafío Alpha AI HOTC 2026, sin que se detallen las métricas, el conjunto de evaluación ni la comparación con el resto de participantes.
-
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| Alpha AI HOTC 2026 | 2.º puesto | Sin métricas numéricas publicadas en la información disponible |
-| HOTC / métricas de tracking | no disponible | No se especifican conjuntos de validación ni valores |
-| MMLU, HumanEval, GSM8K | no aplica | Modelo de visión, no de lenguaje |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente indica que el checkpoint corresponde a la solucion que obtuvo el segundo puesto en el desafio Alpha AI HOTC 2026, sin cifras de metricas, y remite al paper de WHISPERS 2026 para los detalles.
 
 ## Requisitos de hardware
 
-- VRAM para el checkpoint: el fichero de la cabeza amodal ocupa 38.957.486 bytes, por lo que su huella en memoria es de decenas de megabytes y resulta despreciable frente al modelo base.
-- VRAM total: dominada por Meta SAM 3 (`sam3.pt`), cuyo tamaño y requisitos no se detallan en la información disponible; no es posible estimar cifras fiables.
-- GPU recomendadas: no disponible. Al depender de SAM 3, los requisitos serán los de dicho modelo base, no los de este checkpoint.
-- GPU de consumo: no confirmado. Dado el reducido tamaño de la cabeza, es plausible que el conjunto quepa en GPU de consumo (por ejemplo, gamas RTX con suficiente memoria para SAM 3), pero no hay datos que lo verifiquen.
-- Opciones de despliegue: inferencia en PyTorch mediante el código de la rama `release` del repositorio `RyogaYuzawa/hotc2026-alpha`, cargando `amodal-v10.pt` junto a `sam3.pt`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que además no son aplicables a un modelo de lenguaje.
+- VRAM estimada: no disponible. El checkpoint de la cabeza ocupa unos 39 MB, pero requiere cargar en memoria el checkpoint `sam3.pt` de Meta, cuyo tamano y requisitos no se detallan en la informacion proporcionada.
+- GPU recomendadas: no disponible. Depende de los requisitos de SAM 3 y del pipeline de inferencia de `hotc2026-hyperdam`.
+- Compatibilidad con GPU de consumo: no confirmada; probablemente condicionada por la huella de SAM 3.
+- Opciones de despliegue: inferencia mediante el codigo del repositorio `hotc2026-hyperdam` con PyTorch y los pesos `sam3.pt` y `amodal-v10.pt`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HOTC2026-Amodal (HyperDAM) | Cabeza amodal sobre SAM 3 para tracking hiperespectral | no disponible (~39 MB de checkpoint) | no aplica | Apache 2.0 (cabeza); SAM 3 bajo licencia SAM de Meta | Hugging Face, 0 descargas, sin métricas |
-| Meta SAM 3 (base, sin cabeza amodal) | Modelo de segmentación y tracking | no disponible en la información | no aplica | Licencia SAM de Meta | Distribución oficial de Meta; no incluido en este repositorio |
-| Meta SAM 2 | Modelo de segmentación y tracking en vídeo | no disponible en la información | no aplica | Apache 2.0 / licencia SAM según variante | Ampliamente disponible; sin soporte hiperespectral ni amodal declarado |
-| Trackers por detección clásicos (por ejemplo, seguimiento sobre detectores RGB) | Pipeline detección + asociación | no aplica | no aplica | variable | genéricos; no aprovechan información hiperespectral ni completación amodal |
-
-La comparación cuantitativa no es posible con los datos disponibles: no se publican parámetros, métricas ni contexto para ninguno de los sistemas citados en la información proporcionada.
+No disponible. La informacion proporcionada no identifica alternativas comparables de tracking amodal hiperespectral ni ofrece datos de rendimiento que permitan una comparacion cuantitativa con SAM 3 u otros sistemas de seguimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere obligatoriamente el checkpoint `sam3.pt` de Meta SAM 3 para funcionar; sin él, el fichero `amodal-v10.pt` no es utilizable por sí solo.
-- Licencia mixta: la cabeza se publica bajo Apache 2.0, pero SAM 3 «remains subject to Meta's SAM License», con condiciones propias que deben revisarse antes de cualquier uso comercial del conjunto.
-- Ausencia total de métricas publicadas: no hay tablas de resultados, curvas ni comparaciones que permitan estimar la calidad real del checkpoint fuera del contexto del reto.
-- Validación limitada: cero descargas y cero «likes» en el momento de la consulta, sin evidencia de uso independiente ni de replicación por terceros.
-- Sesgos y dominios desconocidos: no se documenta la composición del dataset de entrenamiento, por lo que se desconocen los sesgos espectrales, geográficos o de sensor que pueda arrastrar.
-- Riesgo de alucinación amodal: al predecir la parte ocluida de un objeto, la cabeza puede generar extensiones plausibles pero incorrectas, especialmente en oclusiones prolongadas o con distractores fuertes.
-- Dependencia del dominio: diseñado para imágenes hiperespectrales; su comportamiento en RGB convencional o en otros sensores no está documentado.
-- Especificidad del reto: el diseño «distractor-aware» responde a las particularidades de HOTC 2026; su generalización a otros conjuntos hiperespectrales no está verificada.
-- Sin soporte declarado de cuantización ni de formatos de despliegue alternativos (ONNX, TensorRT, GGUF), lo que limita la optimización en producción.
-- Documentación mínima: la model card no describe la arquitectura interna, los hiperparámetros de entrenamiento ni los requisitos de hardware.
+- No es un modelo autonomo: requiere el checkpoint oficial `sam3.pt` de Meta y el codigo de `hotc2026-hyperdam`; sin ellos el fichero `amodal-v10.pt` no es utilizable.
+- La licencia Apache 2.0 cubre este checkpoint, pero SAM 3 queda sujeto a la licencia SAM de Meta, cuyos terminos pueden imponer restricciones adicionales al uso comercial del sistema completo.
+- No se documentan sesgos conocidos, pero al ser un modelo de vision entrenado para un desafio concreto, su rendimiento puede degradarse fuera de la distribucion de datos de HOTC 2026.
+- Riesgo de alucinacion de mascaras: la expansion amodal puede generar formas plausibles pero incorrectas en objetos muy ocluidos; no se aportan metricas de calibracion.
+- No se especifican limitaciones de contexto ni de idioma porque no es un modelo linguistico; no obstante, no hay informacion sobre el rango espectral, resolucion o condiciones de captura soportadas.
+- El repositorio presenta 0 descargas y 0 likes, y el tamano declarado (0.0 GB) no coincide con el fichero de pesos (unos 39 MB): conviene verificar la integridad mediante el SHA-256 antes de usarlo en produccion.
+- No hay pipeline declarado en Hugging Face ni documentacion de API de inferencia, lo que complica la integracion directa.
+- Uso en produccion no validado: se trata de un checkpoint de competicion, sin garantias de robustez fuera del benchmark.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ryo818/HOTC2026-Amodal
-- Código de inferencia (rama `release`): https://github.com/RyogaYuzawa/hotc2026-alpha/tree/release
-- Repositorio principal del proyecto: https://github.com/RyogaYuzawa/hotc2026-alpha
-- Cita del artículo: Yuzawa, R. y Takagi, T., «HyperDAM: Hyperspectral Distractor-Aware Memory with Amodal Expansion for SAM 3 Tracking», IEEE WHISPERS 2026 (aceptado). DOI o enlace de publicación: no disponible.
-- Checkpoint base Meta SAM 3 (`sam3.pt`): no disponible en la información proporcionada; sujeto a la licencia SAM de Meta.
-- Demos o espacios asociados: no disponible.
+- Hugging Face: https://huggingface.co/ryo818/HOTC2026-Amodal
+- Repositorio de codigo de inferencia: https://github.com/RyogaYuzawa/hotc2026-hyperdam
+- Paper de referencia (HyperDAM, WHISPERS 2026): no disponible como enlace directo en la informacion proporcionada
+- Checkpoint SAM 3 de Meta (`sam3.pt`): no incluido en el repositorio; consultar la distribucion oficial de Meta

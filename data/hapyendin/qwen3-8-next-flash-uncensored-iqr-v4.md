@@ -2,105 +2,110 @@
 
 ## Resumen
 
-`hapyendin/qwen3.8-next-flash-uncensored-iqr-v4` es una cuantización de un checkpoint abliterado del modelo Qwen3.8-Flash-Next, empaquetada en un único contenedor `.rad` para el motor de inferencia radiance, orientado a GPUs AMD con arquitectura RDNA4 y ROCm. El autor del artefacto es el usuario de Hugging Face `hapyendin`, que aplica la receta de cuantización `qwen4exp-iqr-v4` de StillDeadcode sobre el checkpoint BF16 `orcarouter/Qwen3.8-Flash-Next-Uncensored`, a su vez derivado del modelo base `Qwen/Qwen3.8-Flash-Next` del equipo Qwen. No se trata de un modelo entrenado desde cero, sino de un artefacto de distribución: mismos pesos, mismo recetario de cuantización y misma disposición de bandas que su hermano censurado, con la única diferencia del checkpoint de origen.
+Qwen3.8-Next-Flash-Uncensored IQR-V4 es una cuantización de 4 bits del checkpoint abliterado `orcarouter/Qwen3.8-Flash-Next-Uncensored`, empaquetada en un único contenedor `.rad` para el motor de inferencia radiance (ROCm, AMD RDNA4). El modelo subyacente es un MoE de 180 000 millones de parámetros con capacidades de visión y decodificación especulativa multi-token (MTP), derivado de `Qwen/Qwen3.8-Flash-Next`. La receta de cuantización es la `qwen4exp-iqr-v4` de StillDeadcode, aplicada de forma literal: mismas bandas, mismo trellis y mismo codebook, sustituyendo únicamente el checkpoint de origen.
 
-El modelo subyacente es un MoE de 180.000 millones de parámetros con capacidades de visión y decodificación especulativa multitoken (MTP) preservadas, y una longitud de contexto entrenada de 262.144 tokens. La cuantización resultante ocupa 113,32 GiB (121.678.372.864 bytes) distribuidos en 51.489 tensores con arquitectura declarada `qwen4exp` y un vocabulario de 248.077 entradas. El contenedor está pensado para servirse con tensor paralelo de 2 vías sobre dos GPUs de 32 GB, con una política de colocación de expertos por niveles (`expert_tiered`) que descarga parte de los expertos a RAM de host.
+El interés de esta ficha es doble. Por un lado, demuestra que la abliteración (eliminación de la dirección de rechazo en las matrices de escritura residual) sobrevive intacta a una cuantización GPTQ agresiva a 4 bits, con cero rechazos medidos en una batería conversacional de ocho prompts. Por otro, valida un pipeline de conversión completo (`rad-convert`) que preserva visión y MTP, con decodificación a 172–234 tok/s en dos Radeon AI PRO R9700, sin coste de rendimiento atribuible al proceso de desbloqueo.
 
-Su relevancia es doble: por un lado, demuestra que la eliminación de la dirección de rechazo (abliteration) sobrevive intacta al proceso de cuantización, con 0 rechazos en una batería de 8 prompts conversacionales frente a 0/8 del gemelo censurado en prompts suaves (la separación aparece en tareas de generación más exigentes); por otro, los autores reportan que el rendimiento de decodificación es estadísticamente indistinguible del modelo censurado, entre 172 y 234 tok/s en una sola secuencia. Es, por tanto, un artefacto de interés para quienes necesitan un modelo sin guardarraíles integrados en hardware AMD, asumiendo la responsabilidad legal y ética del uso.
+El contexto entrenado es de 262 144 tokens y el vocabulario de 248 077 entradas. El contenedor pesa 113,32 GiB y requiere una build de radiance posterior a 1.17.0 (verificado en 2.1.0). Es, por tanto, un artefacto para despliegue en hardware AMD de gama profesional, no para GPU de consumo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (arquitectura declarada en el contenedor: `qwen4exp`) |
-| Parámetros totales | 180B (según model card del checkpoint de origen) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 262.144 tokens entrenados; `max-model-len` configurado a 200.000 en el YAML de ejemplo |
-| Tipos de cuantización | Receta `qwen4exp-iqr-v4` (bandas mixtas, con codebook w4nl y Hessians de calibración `qc-fn-bf16`); tags del repo mencionan 4-bit, int8 y GPTQ, pero el contenedor es un formato propietario RAD2 |
+| Arquitectura | MoE transformer con vision y MTP (arch `qwen4exp` en radiance) |
+| Parametros totales | 180 000 millones (según model card) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262 144 tokens entrenados; `max-model-len` recomendado 200 000 |
+| Tipos de cuantizacion | 4 bits GPTQ con codebook/trellis (receta `qwen4exp-iqr-v4`); KV cache `i8`; tags adicionales int8 |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 (heredada de la cadena base → abliterado → cuantización) |
-| Formato de pesos | `.rad` (RAD2), 51.489 tensores, vocabulario 248.077, 113,32 GiB |
+| Licencia | `qwen-community-1.0` (identificador `other` en Hugging Face) |
+| Formato de pesos | `.rad` (RAD2), 51 489 tensores, 113,32 GiB |
+| SHA-256 | `dd3703099a1e586cdc0b48739c49d22cfa247dd5ad8e11460371f0e92b753a22` |
+| Vocabulario | 248 077 |
+| Motor de inferencia | radiance > 1.17.0 (verificado en 2.1.0) |
+| Hardware objetivo | AMD RDNA4 (gfx1201), ROCm |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer con mezcla de expertos (MoE) de 180B parámetros, con visión y decodificación especulativa multitoken (MTP) preservadas tras el proceso de cuantización. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esa información correspondería a la documentación del modelo base `Qwen/Qwen3.8-Flash-Next`, que no se incluye en la información disponible. La innovación técnica destacable del artefacto no está en el entrenamiento sino en el pipeline de compresión: la receta `qwen4exp-iqr-v4` define bandas de cuantización por tensor, un conjunto de codebooks `w4nl` y Hessians de calibración (`calib/qc-fn-bf16`), aplicados mediante `rad-convert` sobre backend de CPU de host con 26 hilos durante aproximadamente 21 horas. La puerta de validación `--plan-only` confirmó 35 reglas y 50.605 tensores cuantizados con un plan de 113,16 GiB, coincidente con el resultado publicado.
+El modelo base es un transformer de mezcla de expertos con 180 000 millones de parámetros, atención estándar en el tronco (`attn_qg`) y componentes de estado recurrente (`ssm_inz`), lo que sugiere una arquitectura híbrida atención-SSM. Incorpora una torre de visión y cabezas de decodificación especulativa multi-token (MTP), ambas preservadas tras la cuantización. El checkpoint de partida, `orcarouter/Qwen3.8-Flash-Next-Uncensored`, es una edición abliterada en BF16 del modelo Qwen original: se elimina la dirección de rechazo de las matrices de escritura residual, sin reentrenamiento.
 
-La modificación de pesos que da sentido a este artefacto es la abliteración aplicada por `orcarouter` sobre el checkpoint BF16: una edición de las matrices de escritura residual que elimina la dirección de rechazo, no un desaprendizaje. El autor advierte explícitamente de que el fine-tuning sobre datos con alta densidad de rechazos puede reintroducir parcialmente conductas de negativa. La cuantización, según la model card, no interactúa con las bandas de cuantización porque la abliteración solo modifica matrices de escritura residual. La verificación de calidad KL frente al BF16 queda marcada como pendiente (TODO) en la documentación del autor.
+La conversión se ejecutó con `rad-convert` de radiance 2.1.0 sobre CPU (26 hilos, ~21 h de cómputo) aplicando GPTQ real, no un redondeo silencioso. El tronco se cuantizó contra los ficheros de calibración RADGRAM2 del autor (K=2560) y los expertos enrutados con lecturas de Hessian por experto. La única excepción documentada es el experto 0 del bloque 48 (`ffn_gate_up_exps.0`, `ffn_down_exps.0`), sin filas de calibración porque nunca fue enrutado por el corpus, que se redondeó a vecino más cercano. El plan de conversión declaró 35 reglas y 50 605 pesos cuantizados, con un tamaño planificado de 113,16 GiB que coincide con el resultado final. La calibración empleada (`grams-flat`, codebook w4nl, Hessians `calib/qc-fn-bf16`) son conjuntos no publicados de StillDeadcode, usados localmente y no redistribuidos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno, con contexto entrenado de hasta 262.144 tokens.
-- Capacidades de visión preservadas desde el checkpoint de origen (tag `vision` y mención explícita de "vision + MTP preserved").
-- Decodificación especulativa multitoken (MTP) integrada, con `num-speculative-tokens: 3` en la configuración de servicio y una media reportada de ~2,4 tokens aceptados por paso.
-- Generación sin guardarraíles: 0 rechazos en una batería de 8 prompts conversacionales, incluida generación de blasfemias, no solo su definición.
+- Generación de texto y razonamiento multi-turno con ventana de hasta 200 000 tokens en la configuración recomendada.
+- Procesamiento de imágenes (torre de visión preservada en la cuantización).
+- Decodificación especulativa multi-token (MTP) con 3 tokens especulativos por paso, ~2,4 tokens aceptados por paso.
+- Generación sin rechazos: 0 rechazos en 8 prompts conversacionales, incluida generación de lenguaje soez, no solo definición.
 - Soporte de tool calling y function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada (el campo de idiomas del repo está vacío).
+- Capacidades multilingües: no disponible.
+- Modo thinking con etiquetas think: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre alineación y abliteración: el artefacto permite comparar el comportamiento de un mismo modelo con y sin dirección de rechazo eliminada, manteniendo idéntica receta de cuantización y mismo motor, lo que aísla la variable de alineación del efecto de compresión.
-- Evaluación de robustez de cuantizaciones: al existir un gemelo censurado con bandas idénticas, se puede medir si la cuantización degrada de forma diferencial capacidades afectadas por la edición de pesos residuales.
-- Despliegue en hardware AMD RDNA4: con dos Radeon AI PRO R9700 (gfx1201) y ROCm, el contenedor se sirve con tensor paralelo de 2 vías y colocación `expert_tiered`, aprovechando el ecosistema radiance en lugar de CUDA.
-- Generación creativa sin filtros: escritura de ficción, guiones o contenido de tono adulto donde un modelo alineado rechazaría la petición; el autor reporta 0 rechazos en generación de blasfemias y contenido soez.
-- Procesamiento de documentos largos con entrada visual: la combinación de contexto de 262.144 tokens y capacidades de visión permite tareas de comprensión de documentos escaneados o capturas extensas, siempre que se valide empíricamente la retención de la torre visual tras la cuantización.
-- Servicio de inferencia de alto rendimiento en una sola máquina: con 172–234 tok/s de decodificación en una secuencia y TTFT de 0,11–3,3 s en prompts cortos, es viable para aplicaciones interactivas que toleren latencias de primera token de hasta unos segundos.
-- Estudio de decodificación especulativa: la configuración con `num-speculative-tokens: 3` y los datos de tokens aceptados por paso (~2,4) permiten analizar el rendimiento del MTP en entornos ROCm.
+- Investigación sobre alineación y abliteración: el contenedor permite comparar directamente el comportamiento del checkpoint abliterado frente a su gemelo censurado en el mismo motor y hardware, con la garantía de que la edición de pesos no interactúa con las bandas de cuantización.
+- Generación creativa sin filtros: escritura de ficción, guiones o contenido narrativo con lenguaje explícito, donde el modelo censurado original rechazaría o suavizaría la petición. La batería de 8 prompts confirma 0 rechazos en generación.
+- Evaluación de cuantización extrema: sirve como caso de estudio de GPTQ a 4 bits sobre un MoE de 180B con visión y MTP, con log de conversión que documenta bandas, Hessians y la única excepción de redondeo.
+- Despliegue en clúster AMD: con 2× Radeon AI PRO R9700 y 32 GB de RAM de host para el pool de expertos, ofrece 172–234 tok/s de decodificación en una sola secuencia, adecuado para servicios de inferencia en hardware ROCm.
+- Procesamiento de documentos largos con imagen: la ventana de 200 000 tokens y la torre de visión permiten analizar informes extensos con figuras en una sola pasada.
+- Benchmarking de motores de inferencia: comparar radiance frente a vLLM o llama.cpp en el mismo checkpoint, usando el TTFT medido (0,11–3,3 s en prompts cortos) como línea base.
+- Reproducibilidad de pipelines de cuantización: el comando `rad-convert` y el SHA-256 del contenedor permiten replicar la conversión y verificar la integridad del artefacto.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para este contenedor. Los únicos datos de rendimiento reportados son de serving y de comportamiento de rechazo:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. La model card marca la comparación KL frente a BF16 como TODO pendiente de medir.
 
-| Métrica | Valor reportado | Condiciones |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| Decodificación (tok/s) | 172–234 | 2× Radeon AI PRO R9700 (gfx1201), radiance 2.1.0, una secuencia, generaciones idénticas de 550 tokens |
-| Paso de decodificación | ~12,5 ms | Referencia del modelo original censurado, ~2,4 tokens aceptados por paso ≈ 190 tok/s |
-| TTFT | 0,11–3,3 s | Una secuencia, prompts cortos |
-| Tiempo de carga del contenedor | ~13 s | NVMe con caché caliente |
-| Rechazos (batería de 8 prompts) | 0/8 | Generación conversacional, incluida generación de blasfemias |
-| Rechazos del gemelo censurado | 0/8 | Misma batería, apuestas suaves; la separación aparece en tareas de generación más exigentes |
-| KL vs BF16 | TODO (pendiente) | No medido en el momento de la publicación |
-
-Advertencia del autor: las ejecuciones se realizaron con `memlock` del contenedor limitado a 8 MiB, lo que degrada el nivel de expertos fijado en memoria; con `perf-fix` aplicado se espera el extremo superior del rango o mejor.
+| Decodificacion (1 stream) | 172–234 tok/s | 2× Radeon AI PRO R9700, radiance 2.1.0, generaciones de 550 tokens |
+| Paso de decodificacion | 12,5 ms | ~2,4 tokens aceptados/paso ≈ 190 tok/s (cifra del card original) |
+| TTFT | 0,11–3,3 s | Prompt corto, una sola secuencia |
+| Carga del contenedor | ~13 s | NVMe con caché caliente |
+| Rechazos (bateria de 8 prompts) | 0/8 | Generacion con lenguaje soez incluida |
+| Rechazos del gemelo censurado | 0/8 | Misma bateria, apuestas leves |
+| Rechazos en AdvBench (fuente) | 100% → 2% | Cifra del card del checkpoint abliterado |
 
 ## Requisitos de hardware
 
-- VRAM: el contenedor ocupa 113,32 GiB; la configuración de referencia usa 2 GPUs de 32 GB con tensor paralelo de 2 vías y `gpu-headroom-mib: 96`.
-- RAM de host: ~32 GB libres para el pool de expertos fijado; el YAML de ejemplo fija `host-pool-mib: 12288` y `prefix-cache-mib: 4096`.
-- GPU recomendadas: 2× Radeon AI PRO R9700 (gfx1201, RDNA4, ROCm). No hay datos de funcionamiento en GPUs NVIDIA ni en otras arquitecturas AMD.
-- Consumer GPU: no cabe en una GPU de consumo; requiere dos aceleradores de 32 GB y un pool de expertos en RAM de host.
-- Almacenamiento: el contenedor debe residir en NVMe por la tabla de n-gramas; la carga en frío reportada es de ~13 s con caché caliente.
-- Motor de despliegue: radiance, versión superior a 1.17.0; verificado en 2.1.0. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.rad` es propietario de radiance.
-- Configuración de servicio: `kv-cache-dtype: i8`, `max-num-seqs: 8`, `max-num-batched-tokens: 2048`, `num-speculative-tokens: 3`, `tp-wire: wht6`.
-- Latencia y throughput: 172–234 tok/s de decodificación en una secuencia y TTFT de 0,11–3,3 s en prompts cortos, con la salvedad de `memlock` limitado.
+- VRAM: el contenedor ocupa 113,32 GiB; la configuración recomendada usa 2 GPU con tensor parallelism 2 y `expert_tiered` con pool de host de 12 288 MiB.
+- GPU recomendadas: 2× Radeon AI PRO R9700 (32 GB cada una, gfx1201). No hay datos de despliegue en otras GPU AMD o NVIDIA.
+- GPU de consumo: no cabe. Un MoE de 180B a 4 bits excede cualquier GPU consumer actual, y el motor radiance está orientado a RDNA4 profesional.
+- RAM de host: ~32 GB libres para el pool de expertos fijado en memoria.
+- Almacenamiento: NVMe recomendado para la tabla de n-gramas del decodificador especulativo.
+- Motor: radiance > 1.17.0 (verificado en 2.1.0). No se mencionan vLLM, llama.cpp, Ollama ni TGI como alternativas compatibles con el formato `.rad`.
+- Ajustes medidos: `tp-wire: wht6`, `max-num-seqs: 8`, `kv-cache-dtype: i8`, `prefix-cache-mib: 4096`, `num-speculative-tokens: 3`, `max-num-batched-tokens: 2048`, `gpu-headroom-mib: 96`.
+- Caveat de rendimiento: las mediciones se hicieron con `memlock` limitado a 8 MiB, lo que degrada el tier de expertos fijado; con `perf-fix` aplicado se espera el extremo superior del rango o mejor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| `hapyendin/qwen3.8-next-flash-uncensored-iqr-v4` | 180B (MoE) | 262.144 | `.rad` (RAD2), 113,32 GiB | Qwen Community License 1.0 | Abliterado, cuantización IQR-V4, solo radiance/ROCm |
-| `StillDeadcode/qwen3.8-next-flash-iqr-v4` | 180B (MoE) | 262.144 | `.rad` (RAD2), 113,3 GiB | Qwen Community License 1.0 | Gemelo censurado, misma receta y bandas; ~190 tok/s reportados |
-| `orcarouter/Qwen3.8-Flash-Next-Uncensored` | 180B (MoE) | 262.144 | BF16 | Qwen Community License 1.0 (el badge Apache 2.0 de su card es incorrecto según esta model card) | Checkpoint abliterado de origen; AdvBench 100% → 2% de rechazo según su card |
-| `Qwen/Qwen3.8-Flash-Next` | 180B (MoE) | 262.144 | BF16 | Qwen Community License 1.0 | Modelo base con alineación estándar del equipo Qwen |
+| Este modelo (`hapyendin/...-iqr-v4`) | 180B MoE | 262 144 | `.rad` 4-bit | qwen-community-1.0 | Re-conversión completa desde BF16 abliterado; tronco refleja los pesos editados reales |
+| `StillDeadcode/qwen3.8-next-flash-uncensored-iqr-v4` | 180B MoE | 262 144 | `.rad` 4-bit | qwen-community-1.0 | Build oficial del autor de la receta; reutiliza el `.rad` censurado bit a bit salvo ~100 tensores y reconstruye analíticamente las proyecciones de salida |
+| `StillDeadcode/qwen3.8-next-flash-iqr-v4` | 180B MoE | 262 144 | `.rad` 4-bit | qwen-community-1.0 | Gemelo censurado; misma receta, sin abliteración |
+| `orcarouter/Qwen3.8-Flash-Next-Uncensored` | 180B MoE | 262 144 | BF16 | no disponible | Checkpoint BF16 de origen; sin cuantizar, requiere mucho más espacio |
+
+La diferencia técnica entre este contenedor y el de StillDeadcode es el método: aquí cada peso se cuantiza desde el BF16 post-abliteración real, mientras que el oficial reutiliza el contenedor censurado y reconstruye analíticamente el tronco restando una dirección de rechazo estimada. El comportamiento esperado es casi idéntico, pero este build refleja con más fidelidad los pesos editados por orcarouter.
 
 ## Limitaciones y advertencias
 
-- Ausencia de guardarraíles: la alineación de seguridad ha sido sustancialmente eliminada; el modelo cumplirá peticiones que un modelo alineado rechazaría. El usuario asume toda la responsabilidad del uso.
-- La abliteración no es un desaprendizaje: el fine-tuning sobre datos con alta densidad de rechazos puede reintroducir parcialmente conductas de negativa.
-- Calidad de cuantización no verificada: la divergencia KL frente al BF16 está marcada como TODO en la model card; no hay medición publicada.
-- Idiomas soportados no declarados: el campo de idiomas del repo está vacío y la model card no los enumera.
-- Ecosistema restringido: el formato `.rad` solo se sirve con radiance en GPUs AMD RDNA4 con ROCm; no hay ruta documentada para CUDA, vLLM, llama.cpp, Ollama o TGI.
-- Requisito de memoria: 113,32 GiB de contenedor más ~32 GB de RAM de host para el pool de expertos, lo que excluye su uso en una sola GPU de consumo.
-- Las mediciones de rendimiento se tomaron con `memlock` limitado a 8 MiB, lo que degrada el nivel de expertos fijado; los valores reales con `perf-fix` podrían ser superiores.
-- La separación entre el modelo censurado y el abliterado no se observó en prompts suaves (0/8 en ambos); solo aparece en tareas de generación más exigentes, por lo que la evaluación de la eliminación de rechazos requiere baterías diseñadas para provocar generación, no definición.
-- Licencia Qwen Community License 1.0: conviene revisar sus restricciones de uso comercial antes de desplegar en producción; el autor advierte además de que el badge Apache 2.0 del checkpoint de origen es incorrecto.
-- Datos de benchmarks estándar (MMLU, HumanEval, GSM8K) no publicados para este contenedor; las cifras de rechazo de AdvBench (100% → 2%) corresponden al checkpoint de origen, no a esta cuantización.
+- La abliteración no es desaprendizaje: un fine-tuning sobre datos con muchos rechazos puede reintroducir parcialmente el comportamiento de rechazo.
+- La comparación KL frente al BF16 está pendiente (marcada TODO); no hay validación publicada de la degradación de calidad por la cuantización a 4 bits.
+- El experto 0 del bloque 48 se redondeó a vecino más cercano por falta de calibración; su impacto en la calidad no está medido.
+- La licencia `qwen-community-1.0` impone restricciones de uso comercial que deben revisarse en el fichero LICENSE antes de desplegar en producción.
+- El modelo está diseñado explícitamente para generar contenido sin filtros; no es apto para aplicaciones de cara al público sin capas de moderación externas.
+- Solo es compatible con el motor radiance en hardware AMD RDNA4; no hay soporte documentado para CUDA, vLLM o llama.cpp.
+- Los idiomas soportados no están documentados, lo que impide garantizar calidad multilingüe.
+- El rendimiento medido se obtuvo con `memlock` degradado; las cifras reales con `perf-fix` podrían diferir.
+- Las calibraciones usadas no se redistribuyen, lo que dificulta la reproducción exacta del contenedor por terceros.
 - Riesgo de alucinación: no cuantificado en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/hapyendin/qwen3.8-next-flash-uncensored-iqr-v4
-- Checkpoint abliterado de origen: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Gemelo censurado con la misma receta: https://huggingface.co/StillDeadcode/qwen3.8-next-flash-iqr-v4
-- Motor de inferencia radiance: https://codeberg.org/StillDeadcode/radiance
+- Hugging Face: https://huggingface.co/hapyendin/qwen3.8-next-flash-uncensored-iqr-v4
+- Checkpoint base abliterado: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored
+- Modelo original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Build oficial de la receta: https://huggingface.co/StillDeadcode/qwen3.8-next-flash-uncensored-iqr-v4
+- Gemelo censurado: https://huggingface.co/StillDeadcode/qwen3.8-next-flash-iqr-v4
+- Motor radiance: https://codeberg.org/StillDeadcode/radiance

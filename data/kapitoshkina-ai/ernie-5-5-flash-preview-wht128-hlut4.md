@@ -2,89 +2,107 @@
 
 ## Resumen
 
-ERNIE-5.5-Flash-Preview-WHT128-HLUT4 es una cuantizacion de 4 bits del modelo Baidu ERNIE-5.5-Flash-Preview, publicada por el usuario kapitoshkina-ai bajo licencia Apache 2.0. Se trata de una variante derivada en BF16 y posteriormente comprimida mediante una combinacion de transformada de Walsh-Hadamard de 128 puntos (WHT128) y cuantizacion Lloyd-Max de 4 bits (HLUT4), empaquetada en un formato propietario denominado `bespokeontology-hlut4`. El modelo base es un Mixture-of-Experts (MoE) de la familia ERNIE 5.5 Flash, orientado a generacion de texto en ingles y chino.
+ERNIE-5.5-Flash-Preview-WHT128-HLUT4 es una cuantizacion de 4 bits del checkpoint maestro BF16 de Baidu `baidu/ERNIE-5.5-Flash-Preview`, publicada por el usuario `kapitoshkina-ai`. Se trata de un modelo de lenguaje de arquitectura Mixture of Experts (MoE) con 299.567.118.278 parametros totales, del cual el autor declara 14B parametros activos por token. El modelo base pertenece a la familia ERNIE 5.5 de Baidu y esta orientado a generacion de texto en ingles y chino, con una ventana de contexto declarada de 1.048.576 tokens.
 
-La relevancia de esta ficha radica en su caracter inusual: no es un modelo original, sino una redistribucion cuantizada con un aparato de ingenieria muy extenso documentado en la model card (kernels para AMD gfx906, Tenstorrent Blackhole, TPU v6e-8 y NVIDIA Blackwell, junto con decenas de referencias a normas ISO, IEC y NIST). El repositorio ocupa 181,7 GB, lo que sugiere pesos sin comprimir empaquetados junto a artefactos de auditoria. La model card no proporciona especificaciones tecnicas del modelo base (parametros, contexto, datos de entrenamiento), por lo que muchos campos de esta ficha deben marcarse como no disponibles.
+La relevancia de esta publicacion no reside en el modelo en si, sino en el esquema de cuantizacion y el empaquetado de cumplimiento normativo que anade el autor: cuantizacion W4A16 derivada de BF16 con acumulador FP32, transformada de Walsh-Hadamard de 128 puntos y tabla de busqueda Lloyd-Max de 4 bits (WHT128-HLUT4), junto con un denominado `iso-audit-pack/` que incluye SBOM CycloneDX 1.5, firmas post-cuanticas SLH-DSA (FIPS 205) y documentacion de historia de diseno. El autor afirma preservar el backbone no-experto, el indexador disperso DSA y la cache KV completa en BF16/FP32 sin cuantizar.
 
-El modelo declara soporte de contexto de hasta 1 millon de tokens ("1m-context", "1m-prefill" en los tags) y decodificacion especulativa, pero estos datos provienen unicamente de etiquetas y afirmaciones de la model card del cuantizador, no de documentacion verificable del modelo base.
+El repositorio ocupa 331,2 GB e incluye pesos en safetensors. La libreria declarada es `bespoke-ernie55-cpp17`, un motor propio en C++17 sin dependencias de Python, con soporte declarado para AMD gfx906 (MI50), Tenstorrent Blackhole P150A, Google Cloud TPU v6e y NVIDIA Blackwell SM120/SM121a. La licencia es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture-of-Experts) segun tags `moe`, `ernie5_5_moe`; detalles no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (modelo MoE, pero sin cifra publicada) |
-| Longitud de contexto | 1.000.000 tokens declarados en tags (`1m-context`, `1m-prefill`); no verificado en documentacion del modelo base |
-| Tipos de cuantizacion | 4 bits (WHT128 + HLUT4, Lloyd-Max); pesos derivados de BF16 |
-| Idiomas soportados | ingles (`en`) y chino (`zh`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | propietario `bespokeontology-hlut4` (libreria `bespokeontology-hlut4`); no es safetensors ni GGUF |
+| Arquitectura | Transformer MoE (42 capas backbone + 3 capas draft DSpark), atencion dispersa DSA con FlashIndexer |
+| Parametros totales | 299.567.118.278 |
+| Parametros activos | 14B (declarado por el autor) |
+| Longitud de contexto | 1.048.576 tokens (1M) |
+| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits), acumulador FP32, esquema WHT128-HLUT4 |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors |
+| Modelo base | baidu/ERNIE-5.5-Flash-Preview-BF16 |
+| Tamano del repositorio | 331,2 GB |
+| Descargas | 2.314 |
+| Fecha de creacion | 2026-11-25 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ERNIE-5.5-Flash-Preview es, segun las etiquetas, una arquitectura Mixture-of-Experts de Baidu. La model card del cuantizador no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. Tampoco se especifica el numero de expertos, el tamano de las capas ni la dimension oculta.
+El modelo base es un transformer MoE con 42 capas de backbone y 3 capas draft adicionales del esquema DSpark para decodificacion especulativa multi-token. Segun la model card, las 3 capas draft contienen 23.040 expertos enrutados. La atencion emplea un mecanismo disperso denominado DSA (Dynamic Sparse Attention) con un indexador de 8 cabezas (FlashIndexer). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original de Baidu.
 
-La innovacion tecnica documentada corresponde a la cuantizacion, no al entrenamiento: los pesos BF16 se transforman mediante una Walsh-Hadamard de 128 puntos antes de aplicar una cuantizacion escalar Lloyd-Max de 4 bits (HLUT4). El autor afirma una divergencia KL de 0,012301 nats respecto al modelo BF16, aunque no se aporta metodologia de medicion. Tambien se mencionan decodificacion especulativa con arbol de dos ramas (M=8), atencion Flash-MLA dispersa sin scratch, fusion de key-shards en 4 vias y un presupuesto de SRAM L1 especifico para Tenstorrent Blackhole P150A. Todo ello corresponde a la implementacion de inferencia, no al modelo en si.
+La cuantizacion se aplica exclusivamente a los tensores de expertos: el autor declara que el backbone no-experto, el indexador DSA y la cache KV completa de 1M tokens permanecen en BF16/FP32 sin cuantizar. El esquema WHT128-HLUT4 combina una transformada de Walsh-Hadamard de 128 puntos con una tabla de cuantizacion Lloyd-Max de 4 bits derivada por descomposicion LDLQ (Cholesky). El autor reporta una divergencia KLD de 0,012301 nats sobre el vocabulario completo y una relacion senal-ruido de cuantizacion (SQNR) media de 19,3858 dB. El motor de inferencia es un binario C++17 propio, sin ficheros Python, con enlace estatico y sin salida de red en tiempo de enlace (zero-egress).
 
 ## Capacidades
 
 - Generacion de texto en ingles y chino.
-- Razonamiento y respuesta a instrucciones (heredado del modelo base, no documentado en detalle).
-- Contexto largo declarado de hasta 1 millon de tokens (segun tags, sin verificacion).
-- Decodificacion especulativa para acelerar la generacion (implementacion del cuantizador).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente multi-paso: no disponible.
-- Vision, audio o modo thinking: no disponible.
-- Inferencia en multiples backends de hardware: AMD gfx906 (ROCm/HIP), Tenstorrent Blackhole P150A, Google TPU v6e-8 (Pallas) y NVIDIA Blackwell (SM120/SM121a), segun la model card.
+- Razonamiento multi-paso con contexto de hasta 1.048.576 tokens.
+- Decodificacion especulativa mediante las 3 capas draft DSpark del modelo base.
+- Atencion dispersa DSA para eficiencia en contextos largos.
+- Inferencia determinista y reproducible bit a bit (declarado por el autor).
+- Ejecucion en entornos aislados (air-gapped) sin salida de red.
+- Soporte declarado de multiples backends de hardware: AMD gfx906, Tenstorrent Blackhole, Google TPU v6e y NVIDIA Blackwell SM120/SM121a.
+- No se documenta soporte de tool calling, function calling, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue en hardware AMD Instinct MI50 (gfx906): el autor proporciona kernels HIP en C++17 para ejecutar el modelo cuantizado en GPUs AMD antiguas, lo que permite reutilizar aceleradores fuera de soporte oficial en entornos de investigacion.
-- Inferencia en Tenstorrent Blackhole P150A: la cuantizacion esta optimizada para el presupuesto de SRAM L1 de este acelerador, adecuada para laboratorios que trabajan con hardware no convencional.
-- Procesamiento de documentos largos en chino e ingles: el contexto declarado de 1M tokens permitiria analisis de corpus extensos, aunque la cifra no esta verificada.
-- Investigacion sobre cuantizacion de bajo bit: el repositorio sirve como referencia reproducible para estudiar el efecto de WHT128 + Lloyd-Max 4 bits frente a BF16.
-- Auditoria de conformidad regulatoria: la model card incluye un `iso-audit-pack/` con mapeos a ISO/IEC 27001, 42001, IEC 62304 y NIST FIPS 205, util para equipos que necesitan documentacion de trazabilidad (aunque el propio modelo no esta certificado).
-- Entornos con requisito de zero-egress: el autor declara un perfil de ejecucion sin salida de red, relevante para despliegues en instalaciones aisladas.
-- Generacion de texto asistida en produccion bilingue: uso como modelo de texto general en ingles y chino, siempre que se valide la calidad de la cuantizacion de 4 bits.
+- Analisis de documentos extensos: la ventana de 1M tokens permite procesar libros tecnicos completos, expedientes o historiales en una sola pasada sin fragmentacion, aprovechando la cache KV completa en BF16.
+- Generacion de codigo asistida en pipelines aislados: el motor C++17 sin Python y sin salida de red permite integrar el modelo en entornos de CI/CD con requisitos de aislamiento estricto.
+- Procesamiento bilingue ingles-chino: adecuado para traduccion, resumen y generacion en pares de idiomas en y zh, los dos unicos declarados.
+- Despliegue en infraestructura no convencional: el soporte declarado para Tenstorrent Blackhole y TPU v6e permite ejecutar el modelo en aceleradores alternativos a NVIDIA, util para diversificar la cadena de suministro.
+- Escenarios de cumplimiento normativo estricto: el `iso-audit-pack/` con SBOM, firmas FIPS 205 y documentacion de historia de diseno facilita la trazabilidad en auditorias de software regulado.
+- Investigacion en cuantizacion: el esquema WHT128-HLUT4 con metricas KLD y SQNR publicadas sirve como referencia reproducible para estudiar el impacto de la cuantizacion 4 bits en modelos MoE de gran escala.
+- Inferencia determinista en entornos clinicos o de metrologia: el autor orienta el paquete a soporte a la decision clinica y metrologia, donde la reproducibilidad bit a bit es un requisito.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica aportada por el autor es una divergencia KL de 0,012301 nats respecto a los pesos BF16, sin detalle del conjunto de evaluacion ni del procedimiento.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor unicamente reporta metricas de cuantizacion y de rendimiento del motor de inferencia:
+
+| Metrica | Valor |
+|---|---|
+| KLD sobre vocabulario completo (expertos) | 0,012301 nats |
+| SQNR media | 19,3858 dB |
+| Restauracion de cache `.kvblk` en DDR4 | 2.689M tok/s |
+| Prefill M=2048 por encima de 507K tokens | 619,6 tok/s (2,43x) |
+| Prefill por chunks por encima de 532K tokens | 579,7 tok/s |
+| Decodificacion en vivo (pico) | 44,05 tok/s (80,9% SA) |
+| Decodificacion en vivo por encima de 533K tokens | 37,58 tok/s |
+
+Estas cifras corresponden al motor propio del autor sobre el hardware declarado y no son comparables directamente con implementaciones estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 181,7 GB, lo que corresponde a los pesos empaquetados; la inferencia en 4 bits requiere un espacio no especificado, pero previsiblemente decenas de GB.
-- GPU compatibles segun el autor: AMD Instinct MI50 (gfx906), Tenstorrent Blackhole P150A, Google Cloud TPU v6e-8 y NVIDIA Blackwell SM120/SM121a (RTX PRO 6000, DGX Spark).
-- GPU de consumo: no se documenta soporte para RTX 4090 u otras GPUs consumer; el formato propietario no es compatible con llama.cpp ni Ollama.
-- Opciones de despliegue: exclusivamente los runtimes C++17 del autor (repositorios `bespokeontology/ernie55-flash-preview-wht128-hlut4`, `-tpu` y `-cuda-spark`). No hay soporte para vLLM, TGI, llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio de pesos ocupa 331,2 GB, por lo que la inferencia requiere al menos esa capacidad agregada en memoria de acelerador o un esquema de offload a memoria del sistema.
+- El autor documenta despliegue sobre 5x AMD Instinct MI50 (gfx906) con 2x Tenstorrent Blackhole P150A, sobre Google Cloud TPU Trillium v6e-8 y sobre 2x NVIDIA RTX PRO 6000 SM120 mas 2x DGX Spark SM121a.
+- No cabe en GPU de consumo convencional (RTX 4090, 24 GB) por el tamano total del checkpoint.
+- Opciones de despliegue: exclusivamente el motor propio `bespoke-ernie55-cpp17` (C++17) documentado por el autor. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks; las cifras publicadas corresponden a la configuracion de hardware del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| ERNIE-5.5-Flash-Preview-WHT128-HLUT4 | no disponible | 1M declarado | Apache 2.0 | bespokeontology-hlut4 | Hugging Face (este repo) |
-| baidu/ERNIE-5.5-Flash-Preview (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Alternativas MoE de 4 bits (p. ej. variantes GGUF de modelos abiertos) | variable | variable | variable | GGUF | amplia |
+No disponible. No se dispone de datos de benchmarks del modelo base ni de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparacion rigurosa de rendimiento.
 
-No se dispone de datos suficientes para una comparativa cuantitativa con modelos de la misma categoria; la informacion proporcionada no incluye parametros, benchmarks ni contexto del modelo base.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| ERNIE-5.5-Flash-Preview-WHT128-HLUT4 | 299,6B totales / 14B activos | 1M | Apache-2.0 | safetensors (W4A16) |
+| baidu/ERNIE-5.5-Flash-Preview-BF16 | no disponible | 1M (declarado) | Apache-2.0 | safetensors (BF16) |
+| Alternativas de misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta parametros, contexto real, datos de entrenamiento ni evaluaciones del modelo base; la mayor parte de las especificaciones son afirmaciones del cuantizador sin verificacion independiente.
-- El formato `bespokeontology-hlut4` es propietario y solo funciona con los runtimes del autor; no es compatible con el ecosistema estandar (transformers, llama.cpp, vLLM).
-- La cuantizacion de 4 bits introduce perdida de calidad; la KLD declarada (0,012301 nats) no va acompanada de metodologia reproducible.
-- Riesgo de alucinacion y sesgos: no evaluado en la informacion disponible; al ser un modelo bilingue en y zh, el rendimiento en castellano es incierto.
-- Idioma: solo se declaran ingles y chino; el uso en castellano no esta soportado oficialmente.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el cumplimiento regulatorio pese a las multiples referencias normativas de la model card.
-- Las afirmaciones de conformidad (ISO, IEC, NIST, legislacion de California) son documentacion aportada por el autor; no constituyen certificaciones del modelo ni del repositorio.
-- El repositorio es muy grande (181,7 GB) y su descarga e integracion requieren infraestructura especifica.
+- Solo se declaran ingles y chino como idiomas soportados; el rendimiento en castellano no esta documentado.
+- No se han publicado evaluaciones de calidad (benchmarks estandar) del modelo cuantizado ni del base en la informacion disponible, por lo que el impacto real de la cuantizacion en tareas downstream es desconocido.
+- El esquema de cuantizacion es propietario y solo es compatible con el motor C++17 del autor; no hay soporte declarado en ecosistemas estandar como vLLM, llama.cpp o transformers.
+- Las metricas de rendimiento publicadas (KLD, SQNR, throughput) provienen del propio autor y no han sido verificadas de forma independiente.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas.
+- El modelo base puede arrastrar sesgos de sus datos de entrenamiento, no documentados en la informacion disponible.
+- La licencia Apache-2.0 permite uso comercial, pero el cumplimiento de las certificaciones y marcos regulatorios citados (ISO, FDA QMSR, EO 14363) es una declaracion del autor y requeriria auditoria independiente.
+- El repositorio de 331,2 GB y la dependencia de hardware poco comun (gfx906, Tenstorrent, TPU v6e) limitan su adopcion en infraestructura convencional.
+- No se documenta soporte de tool calling ni de agentes, lo que restringe su uso en pipelines que dependan de function calling.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kapitoshkina-ai/ERNIE-5.5-Flash-Preview-WHT128-HLUT4
-- Modelo base: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview
-- Runtime AMD gfx906 / Tenstorrent: https://github.com/bespokeontology/ernie55-flash-preview-wht128-hlut4
-- Runtime Google Cloud TPU: https://github.com/bespokeontology/ernie55-flash-preview-tpu
-- Runtime NVIDIA Blackwell: https://github.com/bespokeontology/ernie55-flash-preview-cuda-spark
+- Modelo base: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview-BF16
+- Repositorio del motor C++17 (AMD/Tenstorrent): https://github.com/bespokeontology/ernie55-flash-preview-wht128-hlut4
+- Repositorio TPU: https://github.com/bespokeontology/ernie55-flash-preview-tpu
+- Repositorio NVIDIA Blackwell: https://github.com/bespokeontology/ernie55-flash-preview-cuda-spark
+- Executive Order 14363 (Genesis Mission): https://www.whitehouse.gov/presidential-actions/2025/11/launching-the-genesis-mission/

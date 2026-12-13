@@ -2,104 +2,87 @@
 
 ## Resumen
 
-EfficientNet-Lite4 es una red neuronal convolucional para clasificación de imágenes en 1.000 clases (ImageNet), desarrollada originalmente por Google como parte de la familia EfficientNet-Lite, optimizada para inferencia en dispositivos de borde. Este repositorio concreto, publicado por el usuario anguoyang, no redistribuye pesos ni artefactos compilados: es una ficha de medición que documenta por primera vez el rendimiento de EfficientNet-Lite4 sobre el SoC Qualcomm QCS6490 en la placa Dragonwing RB3 Gen 2 Vision Kit.
+EfficientNet-Lite4 es una red neuronal convolucional para clasificación de imágenes en 1.000 clases, derivada de la familia EfficientNet y adaptada por Google para inferencia eficiente en dispositivos de borde. Este repositorio concreto, publicado por el usuario anguoyang, no contiene pesos ni artefactos compilados: es una ficha de medición que documenta el primer perfil público de rendimiento de este modelo sobre el SoC Qualcomm QCS6490, montado en el kit Dragonwing RB3 Gen 2 Vision Kit.
 
-El interés de la publicación es acotado pero relevante para quien despliega visión por computadora en hardware Qualcomm: aporta un dato empírico de latencia (28,0 ms por inferencia con entrada 1×3×300×300 y salida 1×1.000 logits) que no existía en el `perf.yaml` de `qai-hub-models` 0.66.0. La medición se realizó con el runtime QNN de Qualcomm AI Hub, en precisión fp32 sobre ONNX, sin cuantización explícita.
+El interés del artefacto es acotado pero útil para quien despliegue visión artificial en hardware Qualcomm: aporta un dato de latencia medido con el runtime QNN a través de la API de Qualcomm AI Hub, con entrada de 1×3×300×300 y salida de 1.000 logits, y documenta el método reproducible (IDs de trabajos de compilación y perfilado). Cubre un hueco en el `perf.yaml` de `qai-hub-models` 0.66.0, que no tenía entrada de rendimiento para este modelo en la RB3.
 
-No se trata, por tanto, de un modelo entrenado o ajustado por el autor, sino de un registro reproducible de metodología y resultados dentro de la serie "Edge AI on Qualcomm measured-recipes". La información disponible sobre arquitectura interna, datos de entrenamiento o licencia del artefacto publicado es mínima; la licencia Apache-2.0 mencionada corresponde al modelo upstream de Google, no a este repositorio.
+No es un modelo entrenado por el autor ni una versión modificada: los pesos subyacentes son los de EfficientNet-Lite4 original (licencia Apache-2.0), exportados a ONNX desde la definición de `qai-hub-models` 0.66.0. La relevancia es, por tanto, de benchmarking de despliegue en borde, no de capacidades nuevas del modelo.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | EfficientNet-Lite4 (CNN con compound scaling, familia EfficientNet-Lite) |
-| Parámetros totales | no disponible (el ONNX exportado ocupa 51.860.633 bytes) |
+| Arquitectura | CNN (familia EfficientNet, variante Lite4) |
+| Parámetros totales | no disponible (pesos ONNX de 51.860.633 bytes) |
 | Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada 1×3×300×300) |
-| Tipos de cuantización | la medición publicada es fp32 sin cuantización explícita; el modelo upstream admite cuantización int8 vía AI Hub, pero no se documenta aquí |
-| Idiomas soportados | no aplica (clasificación de imágenes ImageNet, 1.000 clases) |
-| Licencia | no disponible para este repositorio; el modelo upstream EfficientNet-Lite4 es Apache-2.0 |
-| Formato de pesos | no se distribuyen pesos; el perfil se hizo sobre ONNX exportado desde `qai-hub-models` 0.66.0 |
+| Longitud de contexto | no aplica (clasificación de imágenes) |
+| Tipos de cuantización | fp32 en la medición publicada; el autor indica que no se aplicó cuantización explícita (opciones de compilación por defecto de AI Hub) |
+| Idiomas soportados | no aplica (visión) |
+| Licencia | Apache-2.0 para el modelo original; este repositorio solo publica mediciones, sin pesos ni artefactos compilados |
+| Formato de pesos | ONNX (exportado de `qai-hub-models` 0.66.0); no se distribuyen pesos en este repo |
 
 ## Arquitectura y entrenamiento
 
-EfficientNet-Lite4 pertenece a la familia EfficientNet-Lite de Google, una variante de EfficientNet orientada a inferencia en dispositivos de borde. Emplea convoluciones estándar y depthwise separables con funciones de activación ReLU6 en lugar de Swish, y prescinde de operaciones no soportadas por aceleradores móviles (por ejemplo, squeeze-and-excitation). El escalado compuesto de profundidad, anchura y resolución da lugar a una entrada de 300×300 píxeles para la variante Lite4, que produce 1.000 logits de clasificación ImageNet.
+EfficientNet-Lite4 es una CNN de la familia EfficientNet, en la que el escalado compuesto de profundidad, anchura y resolución se ajusta manualmente para hardware de borde. La variante Lite sustituye operaciones poco amigables para cuantización entera (por ejemplo, swish por ReLU6) y simplifica el bloque de atención, lo que la hace apta para aceleradores móviles. La entrada del modelo es una imagen de 300×300 píxeles en formato NCHW y la salida son 1.000 logits correspondientes a las clases de ImageNet.
 
-Este repositorio no documenta datos de entrenamiento, número de tokens (no aplica), composición del dataset ni procesos de RLHF/DPO. Tampoco describe innovaciones técnicas propias: el autor se limita a perfilar el grafo ONNX exportado desde la definición `efficientnet_lite4` de `qai-hub-models` 0.66.0 mediante la API de Qualcomm AI Hub (`submit_inference_job(..., profile=True)`), leyendo el campo `execution_summary.estimated_inference_time`. La corrección metodológica destacada es que el harness de barrido se ajustó para alimentar las entradas en formato NCHW, como espera el modelo PyTorch original.
+Este repositorio no aporta información sobre el entrenamiento: no se detallan tokens, composición del dataset, ni si hubo ajuste fino o RL. El autor documenta únicamente el proceso de medición: exportación a ONNX desde la definición de `qai-hub-models` 0.66.0, envío a la API de Qualcomm AI Hub con `submit_inference_job(..., profile=True)` y lectura de `execution_summary.estimated_inference_time`. El dato es una estimación por grafo, no una latencia de aplicación de extremo a extremo. Se menciona que la medición se obtuvo tras corregir el arnés de barrido para alimentar las entradas en formato NCHW, como espera el modelo de PyTorch.
 
 ## Capacidades
 
-- Clasificación de imágenes en 1.000 clases del dataset ImageNet.
-- Entrada fija de 1×3×300×300 píxeles en formato NCHW.
-- Salida de 1×1.000 logits (sin capa softmax documentada en el perfil).
-- Inferencia en dispositivo de borde sobre el SoC Qualcomm QCS6490 con runtime QNN.
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No tiene capacidades multilingües ni de generación de texto.
-- No incluye modo thinking, visión generativa, audio ni otras capacidades multimodales más allá de la clasificación de imágenes.
+- Clasificación de imágenes en 1.000 clases (ImageNet), con entrada RGB de 300×300 píxeles.
+- Inferencia en dispositivo de borde sobre el SoC Qualcomm QCS6490 mediante el runtime QNN.
+- Perfilado de rendimiento reproducible a través de Qualcomm AI Hub (trabajos de compilación y perfilado con identificadores públicos).
+- No soporta generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni capacidades multilingües: es un modelo puramente visual y discriminativo.
+- No incluye modo de razonamiento ni etiquetas think; no es un modelo generativo.
 
 ## Casos de uso
 
-- Clasificación de imágenes en tiempo real en el borde: con 28,0 ms por inferencia en QCS6490, el modelo permite procesar aproximadamente 35 imágenes por segundo en un flujo continuo, adecuado para inspección visual en cámara industrial o domótica.
-- Preetiquetado en pipelines de datos: usar el modelo como clasificador rápido para filtrar o etiquetar grandes lotes de imágenes antes de un modelo mayor, reduciendo coste computacional.
-- Visión embebida en robótica móvil: integración en la placa Dragonwing RB3 Gen 2 Vision Kit para tareas de reconocimiento de objetos en navegación autónoma con presupuesto de latencia estricto.
-- Benchmarking de hardware Qualcomm: servir como referencia reproducible de latencia para comparar QCS6490 con otros SoC de la serie QCS en despliegues de visión.
-- Detección de anomalías en línea de producción: clasificación de piezas o productos en categorías predefinidas con inferencia local, sin dependencia de la nube.
-- Puerta de entrada en sistemas de cámaras inteligentes: primer clasificador que decide si una imagen merece procesamiento posterior por un modelo más pesado, optimizando el consumo energético.
-- Validación de pipelines de compilación QNN: usar el perfil publicado (job IDs `jpvn8mdmg` y `jg9qr2mvp`) como caso de prueba para verificar que un toolchain de AI Hub reproduce latencias similares.
+- Clasificación de imágenes en tiempo real en cámaras inteligentes: con 28,0 ms de inferencia estimada por imagen en el QCS6490, el modelo permite procesar en torno a 35 imágenes por segundo en el acelerador, suficiente para etiquetado continuo de fotogramas en dispositivos de vigilancia o domótica.
+- Validación de pipelines de despliegue en hardware Qualcomm: sirve como referencia para comprobar que la cadena de exportación ONNX, compilación con AI Hub y ejecución con QNN funciona correctamente antes de abordar modelos mayores.
+- Selección de hardware para visión en el borde: el dato de latencia permite comparar el QCS6490 con otras plataformas (por ejemplo, Jetson o Raspberry Pi con aceleradores) antes de comprometer un diseño.
+- Prototipado de aplicaciones de inventario o control de calidad: la clasificación en 1.000 clases de ImageNet cubre categorías genéricas de objetos y sirve para validar la viabilidad de un clasificador antes de entrenar una cabeza específica.
+- Estimación de presupuesto térmico y energético: al conocer el tiempo de inferencia por grafo, se puede dimensionar la frecuencia de muestreo y el número de cámaras por dispositivo en un despliegue multi-cámara.
+- Reproducibilidad de benchmarks: los identificadores de trabajo (`jpvn8mdmg` para compilación, `jg9qr2mvp` para perfilado) permiten a otros equipos repetir la medición y verificar la cifra en sus propias condiciones.
 
 ## Benchmarks y rendimiento
 
 | Métrica | Valor |
 |---|---|
 | Tiempo de inferencia estimado | 28,0 ms (28.014 µs) |
-| Entrada | 1×3×300×300 |
-| Salida | 1×1.000 logits |
+| Entrada | 1 × 3 × 300 × 300 |
+| Salida | 1 × 1.000 logits |
 | Dispositivo | Dragonwing RB3 Gen 2 Vision Kit (QCS6490) |
 | Runtime | QNN |
-| Precisión | fp32 ONNX, opciones por defecto de AI Hub (sin cuantización explícita) |
+| Precisión | fp32 ONNX, opciones de compilación por defecto de AI Hub |
 | Fecha de medición | 2026-11-19 |
-| Job de compilación | `jpvn8mdmg` |
-| Job de perfilado | `jg9qr2mvp` |
 
-No se han publicado resultados de benchmarks de precisión (top-1, top-5) en la información disponible. La cifra de 28,0 ms es una estimación por grafo del perfilado, no una latencia extremo a extremo de aplicación.
+No se han publicado resultados de benchmarks de precisión (top-1, top-5) en la información disponible. La única cifra es la latencia estimada por grafo; el autor advierte explícitamente de que no equivale a la latencia de una aplicación de extremo a extremo.
 
 ## Requisitos de hardware
 
-- Hardware de referencia: Dragonwing RB3 Gen 2 Vision Kit con SoC Qualcomm QCS6490.
-- Runtime: QNN de Qualcomm AI Hub; no se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de visión de este tipo).
-- VRAM estimada: no disponible; el modelo opera sobre memoria unificada del SoC, no sobre GPU discreta.
-- GPU recomendadas: no aplica; el despliegue objetivo es el acelerador Hexagon/NPU del QCS6490.
-- Compatibilidad con GPU de consumo: no documentada en esta ficha.
-- Latencia: 28,0 ms por inferencia en fp32 sobre QCS6490 (estimación de perfilado por grafo).
-- Throughput estimado: aproximadamente 35 inferencias por segundo, derivado de la latencia publicada.
-- Tamaño del artefacto ONNX: 51.860.633 bytes.
+- VRAM estimada: no aplica; el modelo se ejecuta en el SoC QCS6490 con memoria unificada, no en una GPU discreta.
+- GPU recomendadas: el despliegue documentado usa la NPU/Hexagon del QCS6490 a través del runtime QNN. Para otras plataformas no hay datos en la información disponible.
+- ¿Cabe en GPU de consumo? No hay mediciones publicadas para GPU de consumo. Por tamaño (pesos ONNX de unos 51,9 MB en fp32), cabría holgadamente en cualquier GPU con más de 1 GB de memoria, pero no se aportan cifras de latencia en ese escenario.
+- Opciones de despliegue: Qualcomm AI Hub (compilación y perfilado), runtime QNN en el dispositivo. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: 28,0 ms por inferencia estimada en el QCS6490, lo que equivale a unos 35,7 imágenes por segundo en el acelerador, sin contar preprocesado, transferencia de datos ni postprocesado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Entrada | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| EfficientNet-Lite4 (este perfil) | no disponible | 300×300 | no aplica | upstream Apache-2.0; repositorio sin licencia declarada | solo medición, sin pesos |
-| EfficientNet-Lite0 | no disponible | 224×224 | no aplica | Apache-2.0 | pesos públicos en TensorFlow Hub / AI Hub |
-| MobileNetV3 | no disponible | 224×224 | no aplica | Apache-2.0 | pesos públicos |
-| ResNet-50 | no disponible | 224×224 | no aplica | BSD-3 / Apache-2.0 según implementación | pesos públicos |
-
-No se dispone de datos de rendimiento comparables en la información proporcionada para establecer una comparación cuantitativa con estas alternativas.
+No disponible. La información proporcionada no incluye mediciones de otros modelos sobre el mismo QCS6490 ni comparaciones con alternativas de clasificación de imágenes en el borde. El autor menciona que la colección qcs-model-zoo abarca 28 modelos en 14 categorías, pero no se aportan cifras comparativas en esta ficha.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni artefactos compilados; solo publica números y metodología. No es directamente desplegable.
-- No se declara licencia para este repositorio concreto; la Apache-2.0 mencionada aplica al modelo upstream de Google, no a la ficha de medición.
-- La cifra de 28,0 ms es una estimación de perfilado por grafo, no una latencia extremo a extremo; el rendimiento real en aplicación puede diferir.
-- La medición es en fp32 sin cuantización explícita; despliegues con int8 pueden variar sustancialmente en latencia y precisión.
-- No se documentan métricas de precisión (top-1/top-5) ni evaluación sobre datasets distintos de ImageNet.
-- Riesgo de sesgo inherente al dataset ImageNet (1.000 clases con distribución y etiquetas históricamente criticadas).
-- No apto para tareas generativas, razonamiento, código, matemáticas ni procesamiento de lenguaje.
-- La fecha de creación del repositorio (2026-11-18) y la de medición (2026-11-19) son posteriores a la fecha actual de redacción, lo que conviene verificar antes de citar el dato en producción.
-- Sin descargas ni likes registrados en el momento de la consulta; no hay validación comunitaria independiente.
+- El repositorio no contiene pesos ni artefactos compilados: solo publica números y método. No se puede descargar el modelo desde aquí.
+- La cifra de 28,0 ms es una estimación por grafo obtenida con la API de AI Hub, no una latencia medida en una aplicación real; el rendimiento en producción puede diferir por preprocesado, transferencias y concurrencia.
+- La medición se hizo en fp32 sin cuantización explícita; una compilación con cuantización int8 probablemente daría latencias distintas (no documentadas).
+- El modelo clasifica solo 1.000 clases de ImageNet; no es adecuado para categorías fuera de ese vocabulario sin reentrenamiento de la cabeza de clasificación.
+- No hay información sobre sesgos del modelo en esta ficha; los sesgos heredados de ImageNet son un riesgo conocido en la familia, pero no se documentan aquí.
+- La licencia del modelo original es Apache-2.0, lo que permite uso comercial; sin embargo, la licencia de este repositorio de mediciones no se especifica.
+- El autor ofrece servicios de evaluación e integración a través de un enlace externo; conviene tratar esa referencia como material promocional, no como documentación técnica.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/anguoyang/efficientnet-lite4-qcs6490
-- Repositorio qcs-bench (serie de mediciones): https://github.com/anguoyang/qcs-bench
-- Qualcomm AI Hub Models (definición `efficientnet_lite4`, versión 0.66.0): no se proporciona URL directa en la información disponible
-- Modelo upstream EfficientNet-Lite4 (Google, Apache-2.0): no se proporciona URL directa en la información disponible
+- Colección qcs-model-zoo: https://huggingface.co/collections/anguoyang/qcs-model-zoo-6af6783416f932ebae149279
+- Repositorio qcs-bench en GitHub: https://github.com/anguoyang/qcs-bench
+- Solicitudes de evaluación (autor): https://forwarddeployedge.com/solutions/evaluation/

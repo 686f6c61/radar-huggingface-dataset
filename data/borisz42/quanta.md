@@ -2,59 +2,49 @@
 
 ## Resumen
 
-QUANTA es un modelo publicado en Hugging Face bajo el identificador Borisz42/QUANTA por el usuario Borisz42. En el momento de redactar esta ficha, la unica informacion verificable que acompana al repositorio es su licencia (Apache 2.0), su fecha de creacion (21 de septiembre de 2026) y un tamano de repositorio de 1,0 GB. La model card no contiene descripcion, arquitectura, datos de entrenamiento ni ejemplos de uso: unicamente el bloque de metadatos con la licencia.
+QUANTA es un modelo publicado en Hugging Face por el usuario Borisz42 bajo licencia Apache 2.0. La model card asociada esta practicamente vacia: unicamente declara la licencia, sin informacion sobre arquitectura, datos de entrenamiento, capacidades o uso previsto. El repositorio ocupa 15,0 GB, un tamano que sugiere pesos en precision completa o media para un modelo de aproximadamente 7-8 mil millones de parametros, aunque esta estimacion es inferencial y no esta confirmada por el autor.
 
-No se ha publicado informacion sobre el problema que el modelo pretende resolver, su arquitectura, su numero de parametros ni su longitud de contexto. Tampoco existen resultados de benchmarks, demos ni documentacion asociada. Las busquedas web realizadas no devuelven ningun resultado relacionado con este modelo: los enlaces encontrados tratan sobre ingenieria de presas (dam engineering) y sobre herramientas de gestion de activos digitales (DAM, digital asset management), tematicas sin relacion con el repositorio.
+No se dispone de informacion sobre la arquitectura, el pipeline de inferencia, los idiomas soportados ni los resultados de evaluacion. La ausencia de metadatos en la model card y el hecho de que el repositorio no registre descargas ni interacciones hacen imposible verificar las caracteristicas tecnicas del modelo a partir de la informacion disponible.
 
-Por tanto, esta ficha recoge exclusivamente los datos disponibles y marca de forma explicita como "no disponible" todo aquello que el autor no ha documentado. Cualquier evaluacion tecnica del modelo requiere inspeccionar directamente los pesos del repositorio, ya que la informacion publicada es insuficiente para determinar su idoneidad en produccion.
+Dado que la ficha se elabora exclusivamente con los datos publicados, la mayoria de los apartados tecnicos se marcaran como "no disponible". Se recomienda tratar este modelo con cautela en entornos de produccion hasta que el autor publique documentacion tecnica verificable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Parametros totales | no disponible (el tamano del repo, 15,0 GB, es compatible con un modelo de ~7-8B en fp16, estimacion no confirmada) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 1,0 GB) |
-| Autor | Borisz42 |
-| Fecha de creacion | 2026-09-21 |
-| Ultima actualizacion | 2026-09-21 |
-| Descargas | 0 |
-| Likes | 0 |
-| Tamano del repositorio | 1,0 GB |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (el repositorio no detalla safetensors, GGUF ni otros formatos) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card del repositorio no incluye ninguna seccion descriptiva: solo el bloque YAML con `license: apache-2.0`. No se especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un modelo hibrido.
+No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM, hibrida u otra), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card no incluye ningun apartado tecnico mas alla de la declaracion de licencia.
 
-Tampoco hay informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion eficiente. El unico dato estructural disponible es el tamano del repositorio (1,0 GB), que no permite deducir de forma fiable el numero de parametros sin conocer la precision de almacenamiento y si el repo incluye otros artefactos (tokenizador, ficheros de configuracion, pesos duplicados en varios formatos).
+Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Cualquier afirmacion sobre estos aspectos seria especulativa y no se incluye en esta ficha.
 
 ## Capacidades
 
-- No disponible. La informacion publicada no permite confirmar ninguna capacidad concreta.
-- Generacion de texto: no confirmada.
-- Razonamiento y matematicas: no confirmados.
-- Generacion de codigo: no confirmada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (no se declara ninguna lista de idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- No se ha documentado ninguna capacidad especifica en la informacion disponible.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte para agentes o razonamiento multi-paso.
+- No se especifican capacidades multilingues.
+- No se indica si dispone de modo de razonamiento, vision, audio u otras modalidades.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos y realistas sin conocer las capacidades, el contexto, el idioma y el rendimiento del modelo. Cualquier aplicacion propuesta seria especulativa. Los siguientes escenarios son unicamente categorias genericas que deberian validarse con una evaluacion directa del modelo antes de considerarse:
+No es posible recomendar casos de uso concretos sin informacion verificable sobre las capacidades del modelo. Los siguientes escenarios son genericos y requeririan validacion previa con el modelo real:
 
-- Evaluacion exploratoria en laboratorio: clonar el repositorio, inspeccionar los ficheros de pesos y la configuracion para determinar arquitectura, numero de parametros y tokenizador antes de plantear cualquier uso.
-- Pruebas de generacion de texto en entornos controlados, comparando las salidas con las de modelos documentados de tamano equivalente.
-- Verificacion de soporte multilingue mediante prompts en castellano, catalan, gallego, euskera e ingles, dado que no se declara ninguna lista de idiomas.
-- Analisis del comportamiento en contextos largos, midiendo experimentalmente la ventana real soportada antes de asumir ninguna cifra.
-- Integracion experimental en pipelines de investigacion sobre eficiencia de inferencia, midiendo latencia y consumo de VRAM por token.
-- Estudio de la calidad de los pesos publicados, incluyendo comprobacion de integridad, deteccion de posibles artefactos de entrenamiento y analisis de sesgos.
-- Uso comercial bajo licencia Apache 2.0, siempre que la validacion previa confirme que el modelo se comporta de forma estable y adecuada para la tarea.
+- Evaluacion experimental en laboratorio: cargar los pesos en un entorno aislado para inspeccionar la arquitectura real y determinar el tokenizador y la ventana de contexto efectiva.
+- Pruebas de inferencia local: dado el tamano del repositorio (15,0 GB), podria intentarse su ejecucion en una GPU con suficiente VRAM, previa conversion a un formato conocido.
+- Analisis de seguridad y sesgos: al carecer de documentacion, seria necesario auditar el modelo antes de cualquier uso.
+- Fine-tuning exploratorio: la licencia Apache 2.0 permitiria teoricamente ajustar el modelo, aunque sin conocer su arquitectura el proceso es incierto.
+- Investigacion sobre modelos sin documentar: util para estudiar practicas de publicacion en Hugging Face y la importancia de las model cards.
+- No se recomienda su uso en produccion, atencion al cliente, generacion de codigo ni tareas criticas sin una evaluacion exhaustiva previa.
 
 ## Benchmarks y rendimiento
 
@@ -62,31 +52,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, ya que se desconoce el numero de parametros y la precision de los pesos.
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no confirmado. El unico dato objetivo es que el repositorio ocupa 1,0 GB; a modo de referencia puramente indicativo, un repositorio de ese tamano en precision fp16 corresponderia aproximadamente a unos 500 millones de parametros, pero esta cifra es una inferencia no confirmada por el autor y no debe tomarse como especificacion.
-- Opciones de despliegue: no disponibles. No se declara compatibilidad con vLLM, llama.cpp, Ollama, TGI, Transformers u otros runners, ni se publican pesos en formato GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma confirmada. Como referencia orientativa, un modelo de ~7-8B en fp16 requiere aproximadamente 14-16 GB de VRAM, lo que encaja con el tamano del repositorio, pero esta cifra no esta verificada.
+- GPU recomendadas: no disponible. Si la estimacion anterior fuese correcta, una RTX 4090 (24 GB) o una A100 (40/80 GB) serian suficientes en fp16; en cuantizacion de 4 bits cabria en GPUs de 8-12 GB.
+- Cabe en GPU de consumo: probablemente si, segun la estimacion de tamano, pero sin confirmacion.
+- Opciones de despliegue: no disponible. Al desconocerse el formato de pesos, no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede establecer una comparativa fiable porque se desconocen el numero de parametros, la arquitectura, el contexto y el rendimiento del modelo, y la busqueda web no identifica modelos de la misma familia o categoria con los que emparejarlo. No se debe asumir que QUANTA es comparable a ninguna familia conocida.
+No disponible. Al desconocerse la arquitectura, el tamano exacto y las capacidades del modelo, no es posible establecer una comparacion rigurosa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene la licencia, sin descripcion, datos de entrenamiento, limitaciones ni instrucciones de uso.
-- Trazabilidad nula: no hay paper, blog tecnico, repositorio de codigo ni demo asociados al modelo.
-- Sin validacion de la comunidad: 0 descargas y 0 likes en el momento de redactar la ficha, lo que implica que no existe retroalimentacion externa sobre su comportamiento.
-- Riesgo de alucinacion: no evaluado. Sin datos de entrenamiento ni benchmarks, no puede estimarse la fiabilidad factual.
-- Sesgos conocidos: no disponibles. No se documenta ninguna evaluacion de sesgo, toxicidad o seguridad.
-- Limitaciones de contexto e idioma: no disponibles. No se declara ventana de contexto ni cobertura linguistica.
-- Reproducibilidad: se desconoce el proceso de entrenamiento, por lo que no es posible reproducir el modelo ni auditar sus datos.
-- Licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con las obligaciones habituales de atribucion y conservacion del aviso de licencia; no obstante, el autor no ofrece ninguna garantia sobre el contenido ni sobre la legalidad de los datos de entrenamiento.
-- Advertencia para produccion: no se recomienda desplegar este modelo en un sistema en produccion sin una evaluacion previa exhaustiva de calidad, seguridad y licencia de los datos subyacentes.
+- Model card practicamente vacia: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluacion.
+- Riesgo elevado de comportamiento impredecible al no existir documentacion sobre alineacion o filtros de seguridad.
+- Sesgos desconocidos: al no documentarse la composicion del dataset, no se pueden evaluar sesgos de genero, raza, idioma o dominio.
+- Riesgo de alucinacion no cuantificado.
+- Idiomas y limitaciones de contexto no especificados.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias sobre el contenido ni sobre el origen de los datos de entrenamiento.
+- Sin descargas ni interacciones registradas: no existe validacion por parte de la comunidad.
+- No apto para produccion sin una auditoria tecnica y de seguridad previa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Borisz42/QUANTA
-- Perfil del autor: https://huggingface.co/Borisz42
-- Texto completo de la licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Nota: las busquedas web realizadas no han devuelto ningun enlace relevante sobre el modelo. Los resultados obtenidos corresponden a articulos sobre inteligencia artificial aplicada a la ingenieria de presas y a comparativas de software de gestion de activos digitales (DAM), sin relacion con este repositorio, por lo que se omiten.
+- Hugging Face: https://huggingface.co/Borisz42/QUANTA
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.

@@ -2,100 +2,100 @@
 
 ## Resumen
 
-InternVL3.5-2B es un modelo de lenguaje y visión (VLM) desarrollado por OpenGVLab, con 2.000 millones de parámetros y publicado bajo licencia Apache 2.0. Este repositorio concreto, `anguoyang/internvl3.5-2b-qcs6490`, no distribuye pesos ni artefactos compilados: es una ficha de medición que documenta el primer intento público de perfilar el modelo sobre el SoC Qualcomm QCS6490 (kit Dragonwing RB3 Gen 2 Vision) mediante Qualcomm AI Hub Workbench.
+InternVL3.5-2B es un modelo de lenguaje y vision (VLM) desarrollado por OpenGVLab (Shanghai AI Laboratory) que combina un codificador visual con un backbone de lenguaje para tareas multimodales. Esta ficha documenta una reproduccion concreta: el intento de `anguoyang` de medir el modelo en el SoC Qualcomm QCS6490 (kit Dragonwing RB3 Gen 2 Vision), perfilado sobre silicio real mediante Qualcomm AI Hub Workbench. No se distribuyen pesos ni artefactos compilados en este repositorio; solo se publican mediciones, metodo y job IDs.
 
-El interés de la entrada es doble. Por un lado, aporta mediciones reales sobre silicio de grafos parciales del modelo en cuantización w4a16 con contexto de 512 tokens. Por otro, documenta con precisión un fallo de composición (`QnnModel_composeGraphsFromDlc: MODEL_GRAPH_ERROR`) localizado en el asset pre-cuantizado del proveedor (`fp16mix`), que impide medir el grafo 1 de 4 del backbone de texto y el codificador visual.
+El resultado es parcial: 6 de 9 grafos se midieron correctamente, pero los 3 restantes no pueden ejecutarse en el dispositivo. La razon, confirmada por el mantenedor de qualcomm/ai-hub-models (#369, 2026-11-16), es que el asset pre-cuantizado del proveedor mantiene intencionadamente una capa en coma flotante para mejorar la calidad de salida, y el RB3 Gen 2 solo soporta aritmetica entera. No es un defecto del asset, sino una incompatibilidad de diseno de precision mixta con la ruta integer-only del dispositivo.
 
-El resultado es que solo 6 de los 9 grafos pudieron medirse, y el autor evita explícitamente extrapolar un rendimiento end-to-end (tokens por segundo) porque la parte 1 está en la ruta crítica de cada pasada forward. Es, por tanto, material de referencia para quien despliegue VLMs en hardware edge Qualcomm, no un paquete listo para producción.
+La relevancia de esta ficha es doble: por un lado documenta el rendimiento real de InternVL3.5-2B en hardware edge de Qualcomm; por otro, deja constancia publica de una ruta de fallo concreta con cadenas de error y job IDs, algo poco habitual y util para quien intente reproducir el despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (VLM con codificador visual y backbone de texto); detalles internos no disponibles en la informacion proporcionada |
-| Parametros totales | 2B (según el nombre del modelo base, InternVL3.5-2B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens en las mediciones publicadas; máximo del modelo base no disponible |
-| Tipos de cuantizacion | w4a16 (pesos 4 bits, activaciones 16 bits) en las mediciones; el asset del proveedor se etiqueta como `fp16mix` |
-| Idiomas soportados | No disponible |
+| Arquitectura | VLM (codificador visual + backbone de lenguaje transformer); InternVL3.5-2B |
+| Parametros totales | 2B (segun nombre del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens en las mediciones realizadas (contexto nativo del modelo base: no disponible) |
+| Tipos de cuantizacion | w4a16 (pesos 4 bits, activaciones 16 bits) en las mediciones; asset pre-cuantizado del proveedor con una capa en coma flotante |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No se distribuyen pesos ni artefactos compilados en este repositorio; el modelo base usa safetensors (no confirmado en la informacion proporcionada) |
+| Formato de pesos | no se distribuyen pesos en este repositorio; asset AOT de 9,39 GB (formato Qualcomm) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio describe un VLM con un backbone de texto dividido en 4 partes (parte 1: capas 0-8; parte 2: capas 9-17; parte 3: capas 18-26; parte 4: capa 27 más `lm_head`) y un codificador visual que procesa imágenes de 448×448 y las proyecta a 256 tokens visuales. Cada parte del backbone se exporta como dos grafos: uno de prompt con atención de rango 128 (`ar128`) y otro de decodificación autorregresiva de 1 token (`ar1`).
+InternVL3.5-2B es un modelo vision-lenguaje de la familia InternVL, con un codificador visual que procesa imagenes de 448x448 y las proyecta a 256 tokens visuales, alimentando un backbone de lenguaje transformer. El modelo base fue entrenado por OpenGVLab; en esta ficha no se dispone de detalles sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO.
 
-No se detallan en la información proporcionada los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO). La contribución técnica de esta ficha es el pipeline de despliegue: exportación a ONNX, particionado en 9 grafos, compilación mediante la API manual de AI Hub y perfilado en dispositivo. El autor documenta un defecto concreto: al enlazar los grafos de texto falla con `Tensor '/model/model/layers.2/mlp/down_proj/Conv_bias' has a floating-point type which is not supported by the targeted device`, lo que indica que al menos un sesgo Conv de la capa 2 se distribuyó sin cuantizar en el asset del proveedor. Recompilar con `-O1` en lugar de `-O0` no cambia el resultado, lo que descarta las opciones de compilación como causa.
+La contribucion tecnica de este repositorio no es el entrenamiento, sino el pipeline de despliegue en edge: exportacion a ONNX, division del backbone de texto en 4 partes (capas 0-8, 9-17, 18-26 y 27+lm_head), compilacion mediante la cadena manual de la API de AI Hub (opciones oficiales sin `--output_names`, formas de entrada fijadas desde los grafos ONNX) y perfilado por grafo. El asset del proveedor usa precision mixta intencionada: una capa se mantiene en coma flotante para preservar calidad, lo que resulta incompatible con la aritmetica entera del QCS6490.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: al ser un VLM, procesa imágenes y texto de forma conjunta.
-- Comprensión visual: el codificador visual convierte imágenes de 448×448 en 256 tokens visuales.
-- Despliegue en hardware edge: orientado a ejecución en el SoC Qualcomm QCS6490 mediante QNN y Genie.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento multimodal (el modelo base es un VLM).
+- Procesamiento de imagenes: el codificador visual convierte entradas de 448x448 en 256 tokens visuales.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (thinking mode, audio): no disponible.
+- En este repositorio concreto, capacidad efectiva limitada: solo 6 de 9 grafos ejecutan en QCS6490; el modelo completo no es desplegable en ese dispositivo.
 
 ## Casos de uso
 
-- Evaluación de viabilidad de VLMs en hardware edge: usar este repositorio como referencia de método para perfilar un VLM de 2B en un QCS6490 antes de comprometerse con un despliegue, consultando los tiempos por grafo y el bloqueo documentado.
-- Inspección visual en dispositivos de bajo consumo: el codificador visual de 448×448 a 256 tokens permite integrar el modelo en kits con cámara (como el RB3 Gen 2 Vision) para tareas de descripción o clasificación de imágenes en el propio dispositivo.
-- Reproducción de pipelines de cuantización: el autor documenta el uso de AIMET QuantSim para evaluación local y la verificación sha256 del bundle visual, útil para quien necesite replicar el flujo de exportación y particionado.
-- Diagnóstico de fallos en assets pre-cuantizados: los mensajes de error exactos y los job IDs permiten a otros equipos identificar si sufren el mismo defecto de sesgos Conv sin cuantizar en sus propios assets.
-- Benchmarking comparativo en la serie qcs-bench: las mediciones siguen el mismo método que las entradas de Qwen3-0.6B y Llama 3.2 1B, lo que permite comparar el coste relativo de un VLM frente a LLM puros en el mismo SoC.
-- Planificación de presupuesto de latencia: con los tiempos medidos de las partes 2-4 (174.113 µs por 128 tokens de prompt y 62.815 µs por token de decodificación) se puede dimensionar la latencia esperada de un despliegue, teniendo en cuenta que falta la parte 1.
+- Evaluacion de viabilidad en hardware edge: usar este repositorio como referencia para decidir si InternVL3.5-2B puede desplegarse en un QCS6490 antes de invertir en integracion; la respuesta documentada es negativa por incompatibilidad de precision.
+- Seleccion de dispositivo Qualcomm: comparar el comportamiento de precision mixta frente a SoCs con soporte de coma flotante en la ruta NPU, usando los job IDs y errores como criterio tecnico.
+- Reproduccion de pipelines AI Hub: reutilizar la cadena de compilacion manual (sin `--output_names`, formas fijadas desde ONNX) para otros modelos de la serie qcs-bench (Qwen3-0.6B, Llama 3.2 1B).
+- Benchmarking per-grafo en silicio real: emplear la metodologia de perfilado por grafo (`estimated_inference_time`) para medir modelos sin ejecutar el pipeline Genie completo.
+- Documentacion de rutas de fallo: usar las cadenas de error y job IDs como plantilla para reportar fallos de despliegue en proyectos de IA edge.
+- Planificacion de presupuesto de latencia: los subtotales medidos (174.113 us por prompt de 128 tokens y 62.815 us por token en las partes 2-4) sirven para estimar costes parciales en estudios de arquitectura.
+- Analisis de cuantizacion: estudiar el impacto de mantener una capa en coma flotante sobre la compatibilidad con aceleradores integer-only.
 
 ## Benchmarks y rendimiento
 
-Mediciones por grafo en QCS6490, contexto 512, w4a16, tiempos `estimated_inference_time` de AI Hub:
+Mediciones per-grafo en QCS6490, contexto 512, w4a16. Tiempos en microsegundos segun `estimated_inference_time` de AI Hub.
 
 | Grafo | Prompt (ar128) | Token (ar1) |
 |---|---|---|
-| Parte 1 de 4 — capas 0-8 | compose FAILED | compose FAILED |
-| Parte 2 de 4 — capas 9-17 | 68.980 µs | 20.224 µs |
-| Parte 3 de 4 — capas 18-26 | 69.011 µs | 20.300 µs |
-| Parte 4 de 4 — capa 27 + lm_head | 36.122 µs | 22.291 µs |
-| Codificador visual (448×448 → 256 tokens) | compose FAILED | — |
+| Parte 1 de 4 - capas 0-8 | compose FAILED | compose FAILED |
+| Parte 2 de 4 - capas 9-17 | 68.980 us | 20.224 us |
+| Parte 3 de 4 - capas 18-26 | 69.011 us | 20.300 us |
+| Parte 4 de 4 - capa 27 + lm_head | 36.122 us | 22.291 us |
+| Codificador visual (448x448 a 256 tokens) | compose FAILED | - |
 
-Subtotal medido de las partes 2-4: 174.113 µs por 128 tokens de prompt y 62.815 µs por token de decodificación. El autor no reclama tokens por segundo del modelo completo porque la parte 1 está en la ruta crítica de cada pasada forward.
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Subtotal medido de las partes 2-4: 174.113 us por prompt de 128 tokens y 62.815 us por token en decodificacion. No se declara tok/s del modelo completo porque la parte 1 esta en la ruta critica de cada forward pass. Las cifras son derivadas de perfil por grafo, no de una ejecucion Genie end-to-end.
 
 ## Requisitos de hardware
 
-- SoC objetivo de las mediciones: Qualcomm QCS6490 (kit Dragonwing RB3 Gen 2 Vision), con aceleración QNN y runtime Genie.
-- VRAM estimada: no disponible; el despliegue es sobre hardware edge con memoria unificada, no sobre GPU discreta.
-- GPU recomendadas: no aplica para este repositorio; el modelo base de 2B podría ejecutarse en GPUs consumer, pero no hay datos en la información proporcionada.
-- Cabe en GPU consumer: no confirmado en la información proporcionada para este formato compilado.
-- Opciones de despliegue documentadas: Qualcomm AI Hub Workbench (compilación y perfilado), QNN, Genie. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: partes 2-4 medidas en 174.113 µs por 128 tokens de prompt y 62.815 µs por token de decodificación; latencia end-to-end no disponible por el bloqueo de la parte 1.
-- Throughput: no disponible (el autor evita explícitamente estimarlo).
+- Dispositivo objetivo: Qualcomm QCS6490 (Dragonwing RB3 Gen 2 Vision Kit), aritmetica entera exclusivamente.
+- VRAM/RAM: no disponible; el asset AOT descargado ocupa 9,39 GB.
+- GPU recomendadas: no aplica; el despliegue es en NPU/SoC Qualcomm.
+- Compatibilidad con GPU consumer: no disponible en la informacion proporcionada.
+- Opciones de despliegue: Qualcomm AI Hub Workbench, cadena manual de compilacion AI Hub, runtime Genie (no se ejecuto end-to-end en este caso).
+- Latencia: partes 2-4 medidas (ver tabla de benchmarks); parte 1 y codificador visual no ejecutan.
+- Throughput: no se declara tok/s del modelo completo por la razon indicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto medido | Hardware | Licencia | Estado de medición |
-|---|---|---|---|---|---|
-| InternVL3.5-2B (esta ficha) | 2B | 512 tokens | QCS6490 | Apache 2.0 | 6 de 9 grafos medidos; bloqueo en parte 1 y codificador visual |
-| Qwen3-0.6B | 0,6B | No disponible | QCS6490 | No disponible | Medido en la misma serie qcs-bench |
-| Llama 3.2 1B | 1B | No disponible | QCS6490 | No disponible | Medido en la misma serie qcs-bench |
+| Modelo | Parametros | Contexto medido | Estado en QCS6490 | Licencia |
+|---|---|---|---|---|
+| InternVL3.5-2B (esta ficha) | 2B | 512 | 6 de 9 grafos; modelo completo no soportado | Apache 2.0 |
+| Qwen3-0.6B (serie qcs-bench) | 0,6B | no disponible | medido en la misma serie | no disponible |
+| Llama 3.2 1B (serie qcs-bench) | 1B | no disponible | medido en la misma serie | no disponible |
 
-La comparación con otros VLMs de tamaño similar en el mismo hardware no está disponible en la información proporcionada.
+Los dos modelos de la serie qcs-bench se citan en la model card como entradas previas con la misma metodologia de perfilado; no se dispone de sus resultados numericos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no contiene pesos ni artefactos compilados; solo publica mediciones, método e identificadores de trabajos. No es directamente desplegable.
-- El asset pre-cuantizado del proveedor (`fp16mix`) contiene al menos un sesgo Conv sin cuantizar en la parte 1, lo que provoca el fallo de enlace y de composición. No es un problema de opciones de compilación.
-- No se dispone de latencia ni throughput end-to-end del modelo completo; cualquier cifra de tokens por segundo derivada de las partes 2-4 sería una extrapolación no válida.
-- Las mediciones usan contexto de 512 tokens, muy por debajo de los contextos habituales en producción; el comportamiento con ventanas mayores no está caracterizado.
-- La información sobre sesgos, riesgo de alucinación y rendimiento multilingüe del modelo base no está disponible en la información proporcionada.
-- Licencia Apache 2.0 en el modelo base, lo que permite uso comercial; sin embargo, el asset cuantizado del proveedor y sus condiciones de uso no se detallan.
-- Para reproducir el flujo se requiere un entorno con versiones fijadas (transformers 5.7.0, torch 2.10.0) y una descarga de 9,39 GB que puede estancarse en el descargador integrado; el autor recomienda usar un descargador reanudable (HTTP Range).
-- `aimet-onnx` no tiene wheel para aarch64/CP312; el particionado funciona sin él porque el bundle visual serializado es idéntico byte a byte al del proveedor (verificado por sha256).
+- El modelo completo no es desplegable en QCS6490: la parte 1 del backbone y el codificador visual fallan en `QnnModel_composeGraphsFromDlc: MODEL_GRAPH_ERROR`; el enlazado falla por un tensor en coma flotante (`Conv_bias`) no soportado por el dispositivo.
+- La precision mixta es un diseno intencionado del proveedor, no un defecto; no se corrige cambiando opciones de compilacion (probado con `-O1` frente a `-O0`, mismo fallo).
+- No se distribuyen pesos ni artefactos compilados; el repositorio solo publica mediciones, metodo y job IDs.
+- No se declara throughput del modelo completo; sumar las partes 2-4 omitiendo la parte 1 produciria una cifra falsa.
+- Las cifras son perfil por grafo, no una ejecucion Genie end-to-end.
+- Riesgo de alucinacion, sesgos conocidos y limitaciones de idioma del modelo base: no disponible en la informacion proporcionada.
+- Restricciones de licencia para uso comercial: Apache 2.0 permite uso comercial; verificar los terminos del asset pre-cuantizado del proveedor, no cubiertos en esta ficha.
+- Notas de reproduccion: el template del modelo fija transformers 5.7.0 y torch 2.10.0; `aimet-onnx` no tiene wheel para aarch64/CP312; la descarga del asset de 9,39 GB puede estancarse al ~70% en el descargador integrado y requiere descarga reanudable (HTTP Range).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/anguoyang/internvl3.5-2b-qcs6490
 - Modelo base: https://huggingface.co/OpenGVLab/InternVL3_5-2B
 - Leaderboard qcs-bench: https://github.com/anguoyang/qcs-bench
-- Notas de receta Qualcomm del autor: no disponible como URL directa en la información proporcionada
+- Issue de aclaracion del mantenedor: https://github.com/qualcomm/ai-hub-models/issues/369
+- Solicitudes de evaluacion: https://forwarddeployedge.com/solutions/evaluation/

@@ -5,7 +5,7 @@
   "author": "johmaru",
   "url": "https://huggingface.co/johmaru/revenant-e4b-thinking",
   "created_at": "2026-12-10T15:46:41.000Z",
-  "updated_at": "2026-12-12T11:41:04.000Z",
+  "updated_at": "2026-12-13T10:30:52.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

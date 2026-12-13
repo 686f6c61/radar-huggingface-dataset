@@ -26,12 +26,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1444,
   "trending_score": 0,
   "parameters": 9031693312,
   "parameters_human": "9.03B",
-  "storage_bytes": 110300312384,
-  "storage_human": "110.3 GB",
+  "storage_bytes": 55150156192,
+  "storage_human": "55.2 GB",
   "context_length": 40960,
   "base_model": "BILGEM-AI/Bilge-9B-base",
   "formats": [

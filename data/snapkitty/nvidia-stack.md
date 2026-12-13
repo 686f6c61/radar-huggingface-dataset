@@ -2,79 +2,99 @@
 
 ## Resumen
 
-Snapkitty/nvidia-stack no es un modelo de inteligencia artificial convencional, sino un stack de cómputo GPU de bajo nivel desarrollado mediante ingeniería inversa. El proyecto, publicado por el autor Snapkitty, cubre la cadena completa desde operaciones tensoriales de alto nivel hasta ciclos de hardware, incluyendo simulación de Tensor Cores de NVIDIA, kernels de atención paginada (PagedAttention), implementaciones de Mamba-2 SSD, y soporte para arquitecturas AMD (gfx942) y x86-64. Se presenta como un producto corporativo "soberano" con licencia restringida (BSL-1.1 y AGPL-3.0) y uso comercial sujeto a una clave de nodo.
+Snapkitty/nvidia-stack no es un modelo de lenguaje, sino un repositorio de código publicado en Hugging Face bajo la etiqueta `custom` que se presenta como una pila de computación GPU reconstruida por ingeniería inversa. El autor, Snapkitty, lo describe como una cadena completa que abarca desde operaciones tensoriales de alto nivel (layouts CuTe, PyTorch) hasta el conjunto de instrucciones PTX/SASS, la microarquitectura de los Tensor Cores y MFMA, y las señales de hardware, con soporte declarado para NVIDIA, AMD (gfx942), x86-64 y circuitos cuánticos.
 
-Aunque está alojado en Hugging Face con etiquetas de modelo, su naturaleza es de un repositorio de código y especificaciones, no un modelo entrenado con pesos. Su relevancia actual radica en la exploración de alternativas de bajo nivel para acelerar la inferencia de modelos de lenguaje y atención, así como en la integración de técnicas como PagedAttention y Mamba-2 en hardware heterogéneo. No se dispone de métricas de rendimiento ni de una comunidad activa (0 descargas, 0 likes al momento de la consulta).
+El contenido incluye simuladores en Rust de layouts CuTe, del ISA SASS (HMMA/LDG/STG) y de unidades MAC de Tensor Core; kernels HIP/rocwmma y CUDA para GEMM con MFMA de 16x16 y para atención paginada con gestor de block table; especificaciones lógicas en Datalog/Souffle del esquema de PagedAttention; ensamblador AMDGPU para gfx942 con evitación de conflictos de banco LDS mediante XOR swizzle; y módulos de Mamba-2 SSD en CUDA/HIP/PyTorch.
+
+Es relevante ahora por su enfoque en cómputo "soberano" y por la combinación poco habitual de especificación lógica formal (Datalog) con implementación física (HIP/CUDA) para el KV cache paginado, además de por su licencia BSL-1.1 con restricción de uso comercial. No obstante, no contiene pesos de ningún modelo ni información sobre parámetros, contexto o idiomas, por lo que no debe evaluarse como un modelo generativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Stack de cómputo GPU: simulación de Tensor Cores (NVIDIA), kernels MFMA (AMD), PagedAttention, Mamba-2 SSD, soporte x86-64 AVX2 y Quantum (QIR) |
-| Parametros totales | no disponible (no es un modelo con pesos) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica, aunque PagedAttention gestiona bloques de KV cache) |
-| Tipos de cuantizacion | no disponible (menciona fp8 en kernels Mamba-2, pero sin detalle) |
-| Idiomas soportados | no disponibles (no es un modelo de lenguaje) |
-| Licencia | BSL-1.1 y AGPL-3.0 (según badges); aviso: "NOT OPEN SOURCE", uso comercial requiere Sovereign Node Key |
-| Formato de pesos | no disponible (no hay pesos; el repositorio contiene código fuente en Rust, Python, CUDA, HIP, ensamblador, Datalog) |
+| Arquitectura | No es un modelo neuronal; pila de simulación y kernels GPU (CuTe layouts, SASS ISA, Tensor Core/MFMA, PagedAttention, Mamba-2 SSD) |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | BSL-1.1 (Business Source License 1.1); el repositorio incluye además un archivo LICENSE-AGPL con AGPL-3.0 |
+| Formato de pesos | no disponible (el repositorio contiene código fuente Rust, Python, C++, CUDA/HIP, ensamblador y Datalog; no hay safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El proyecto no sigue una arquitectura de red neuronal entrenada, sino un diseño de software modular que simula y acelera operaciones de cómputo de GPU. La arquitectura se organiza en capas lógicas (especificaciones en Datalog para PagedAttention) y físicas (implementaciones en HIP/CUDA para kernels). Incluye un simulador de Tensor Cores en Rust que modela instrucciones SASS (HMMA, LDG, STG), un gestor de bloques de atención paginada con free list lock-free, y kernels de Mamba-2 SSD con cuantización fp8. No hay fase de entrenamiento; el "entrenamiento" se sustituye por el desarrollo y validación de kernels y especificaciones formales, con pruebas estructurales y de integridad (por ejemplo, en Datalog se definen constraints de alineación y refcount).
+La arquitectura descrita es una especificación lógica en Datalog (Souffle) para el KV cache de PagedAttention, con tablas `root_table`, `block_table_entry`, `virtual_token`, `swapped_block` y `resolved_kv_address`, restricciones de integridad de alineamiento, límites y refcount, y reglas que resuelven direcciones físicas tanto en la ruta GPU como en la de swap a CPU. Sobre esa especificación se implementa en HIP/CUDA un `BlockAllocator` con lista libre LIFO sin bloqueos mediante operaciones atómicas, un `PagedAttentionManager` con CRUD de block table, prefix caching y lógica de swap, una función de dispositivo `resolve_kv_address` y un kernel de atención que lee del KV cache paginado, con un benchmark de fragmentación sobre carga de trabajo ShareGPT.
 
-La innovación técnica destacable es la combinación de especificaciones lógicas verificables (Souffle Datalog) con implementaciones físicas optimizadas para hardware específico (gfx942, sm_86+). También se aborda la reducción de conflictos de banco en memoria compartida mediante XOR swizzle y el uso de MFMA para GEMM.
+En paralelo, el repositorio incluye simuladores en Rust de layouts CuTe, del ISA SASS y de unidades MAC de Tensor Core con modelo de pipeline y reloj; kernels GEMM en HIP/rocwmma con MFMA de 16x16 multi-wave y memoria compartida; ensamblador gfx942 con staging LDS ping-pong y XOR swizzle para evitar conflictos de banco; módulos de Mamba-2 SSD (selective scan) en CUDA, HIP y PyTorch; y componentes cuánticos (QIR, verificador de tipos lineales, patrón Clifford+T). No hay información sobre datos de entrenamiento, número de tokens, RLHF/DPO ni proceso de ajuste, porque no es un modelo entrenado.
 
 ## Capacidades
 
-- Simulación de Tensor Cores de NVIDIA a nivel de instrucción (SASS) y microarquitectura (MAC units, pipeline, clock).
-- Implementación de PagedAttention con gestor de bloques, prefijo de caché y swap a CPU, validada mediante especificación Datalog.
-- Kernels de Mamba-2 SSD en CUDA y HIP, con soporte de cuantización fp8.
-- Generación de kernels de ensamblador para AMDGPU (gfx90a/gfx942) y x86-64 (AVX2 GEMV).
-- Soporte para cuantificación y optimización de layout de memoria (padding, XOR swizzle).
-- Representación de circuitos cuánticos con Rust-Q y QIR, incluyendo verificación de no-clonación y dominio de ángulos.
-- Integración de un dialecto FSL (Finite State + Linear) para transiciones de estado de Mamba-2 con semántica híbrida continua/discreta.
-- No dispone de capacidades de generación de texto, razonamiento, visión o tool calling, al no ser un modelo de IA generativa.
+- Simulación de layouts CuTe para mapeo de coordenadas tensor-memoria.
+- Modelado del ISA SASS con instrucciones HMMA, LDG y STG.
+- Simulación de unidades MAC de Tensor Core con pipeline y reloj, y orquestador de pila con medición de tiempos.
+- Kernels GEMM HIP/rocwmma con MFMA 16x16, multi-wave y memoria compartida.
+- Gestión de KV cache paginado: block allocator sin bloqueos, block table CRUD, prefix caching y swap CPU/GPU.
+- Kernel de atención con lectura de KV cache paginado y benchmark de fragmentación sobre ShareGPT.
+- Especificación formal en Datalog/Souffle con restricciones de integridad y resolución de direcciones.
+- Ensamblador AMDGPU gfx942 con staging LDS y XOR swizzle para conflictos de banco.
+- Mamba-2 SSD selective scan en CUDA, HIP y PyTorch.
+- Componentes cuánticos: lowering QIR, verificador de tipos lineales, builder de circuitos y reescritura Clifford+T.
+- No soporta generación de texto, tool calling, agentes ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en sistemas de bajo nivel: permite estudiar el comportamiento de Tensor Cores y MFMA sin necesidad de hardware físico, útil para académicos y desarrolladores de compiladores.
-- Desarrollo de kernels optimizados para inferencia de modelos de atención: el código de PagedAttention puede servir como referencia para implementar gestores de KV cache en motores de inferencia propios.
-- Simulación de rendimiento de hardware: el simulador en Rust puede estimar ciclos de reloj y uso de memoria para cargas de trabajo específicas antes de desplegar en GPU reales.
-- Validación formal de protocolos de memoria: las especificaciones Datalog permiten verificar la integridad de las tablas de bloques en sistemas de atención paginada, reduciendo errores en producción.
-- Exploración de arquitecturas híbridas SSM y atención: los kernels de Mamba-2 SSD pueden integrarse en prototipos de modelos que combinen state space models con atención tradicional.
-- Enseñanza de arquitectura de GPUs: el código y los diagramas facilitan la comprensión de conceptos como bank conflicts, MFMA y gestión de memoria en cursos avanzados de computación paralela.
+- Investigación sobre PagedAttention: usar la especificación Datalog y el gestor de block table como referencia para estudiar la resolución de direcciones del KV cache y validar invariantes de refcount y alineamiento.
+- Desarrollo de kernels de atención en AMD: adaptar el kernel HIP de `paged_attention.cu` y el ensamblador gfx942 con XOR swizzle como base para optimizar atención paginada en MI300 (gfx942).
+- Docencia de microarquitectura GPU: emplear los simuladores Rust de SASS y Tensor Core para ilustrar el ciclo de una instrucción HMMA y el comportamiento del pipeline sin necesidad de hardware.
+- Prototipado de GEMM con MFMA: partir del kernel HIP/rocwmma de 16x16 para construir multiplicaciones de matrices optimizadas en ROCm con fragment loads y `mfma_sync`.
+- Benchmarking de fragmentación de memoria: reutilizar el benchmark sobre carga ShareGPT para medir fragmentación del KV cache bajo distintos patrones de secuencias y políticas de asignación.
+- Verificación formal de software de sistemas: tomar el esquema Souffle como ejemplo de especificación lógica ejecutable con restricciones de integridad aplicada a estructuras de memoria GPU.
+- Exploración de Mamba-2: usar los módulos SSD en CUDA/HIP/PyTorch como referencia de implementación del selective scan con gating SiLU.
+- Experimentación cuántica: emplear el lowering QIR y el verificador de tipos lineales para probar transformaciones Clifford+T y comprobaciones de no-clonación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única referencia a validación es un "Fragmentation Benchmark" con workload ShareGPT para PagedAttention, pero no se ofrecen cifras numéricas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un benchmark de fragmentación sobre carga ShareGPT, pero no aporta cifras de latencia, throughput ni ocupación.
 
 ## Requisitos de hardware
 
-- Para ejecutar los kernels HIP se requiere hardware AMD con arquitectura gfx90a o gfx942 (por ejemplo, MI200/MI300).
-- Para los kernels CUDA se necesitan GPUs NVIDIA con compute capability sm_86 o superior (por ejemplo, RTX 30xx, A100, H100).
-- El simulador en Rust y los kernels x86-64 AVX2 pueden ejecutarse en CPUs modernas sin GPU dedicada.
-- No se especifican requisitos de VRAM, ya que el proyecto no tiene pesos de modelo. La memoria dependerá del tamaño de los buffers de prueba.
-- Opciones de despliegue: compilación local con nvcc, hipcc, cargo (Rust) y nasm. No se mencionan integraciones con vLLM, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- No aplica VRAM para pesos de modelo: el repositorio no contiene pesos.
+- Los kernels HIP apuntan a AMD gfx942 (MI300) y gfx90a; los kernels CUDA mencionan SM_86 (RTX 30xx/A-series) para WMMA.
+- El ensamblador MFMA está escrito para gfx942 y gfx90a, por lo que requiere GPUs AMD CDNA2/CDNA3 para ejecutarse.
+- Los simuladores en Rust y los módulos PyTorch de Mamba-2 pueden ejecutarse en CPU, aunque sin aceleración representativa.
+- Opciones de despliegue: compilación directa con hipcc/rocwmma, nvcc y toolchain Rust; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado proyectos comparables en el ámbito de stacks de cómputo GPU de ingeniería inversa con la misma combinación de especificaciones formales, kernels de bajo nivel y soporte multiarquitectura. Podría compararse parcialmente con repositorios académicos de kernels de atención, pero no se dispone de información suficiente para una tabla.
+| Proyecto | Tipo | Licencia | Enfoque | Disponibilidad |
+|---|---|---|---|---|
+| Snapkitty/nvidia-stack | Pila de simulación y kernels GPU | BSL-1.1 / AGPL-3.0 | PagedAttention, MFMA, SASS, Mamba-2, cuántica | Hugging Face y GitHub (SNAPKITTYWEST) |
+| vLLM (PagedAttention) | Motor de inferencia | Apache-2.0 | KV cache paginado en producción | Código abierto |
+| FlashAttention | Kernels de atención | BSD-3-Clause | Atención eficiente en memoria | Código abierto |
+| ROCm/rocBLAS | Librería de álgebra lineal | MIT | GEMM optimizado en AMD | Código abierto |
+
+La comparación es solo orientativa por categoría técnica: nvidia-stack no es un modelo y no compite en parámetros, contexto ni benchmarks de razonamiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no ofrece capacidades de generación, razonamiento ni procesamiento de lenguaje natural. Su uso principal es como biblioteca de bajo nivel.
-- Licencia restrictiva: a pesar de los badges de BSL-1.1 y AGPL-3.0, la propia model card indica que el producto es "sovereign" y que el uso comercial requiere una clave de nodo. Esto limita su adopción en entornos empresariales.
-- Sin comunidad ni soporte: al tener 0 descargas y 0 likes, no hay evidencia de mantenimiento activo ni de resolución de incidencias.
-- Fecha de creación futura (2026-09-01) sugiere que el proyecto podría ser experimental o no verificado.
-- Falta de documentación sobre compatibilidad con versiones de CUDA/HIP más allá de CUDA 12.x y gfx942.
-- Riesgo de alucinación: no aplica al ser código, pero sí riesgo de errores en la simulación de hardware si no se valida contra hardware real.
-- No se proporcionan instrucciones de instalación ni ejemplos de uso en la model card, lo que dificulta su puesta en marcha.
+- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes.
+- La licencia BSL-1.1 restringe el uso comercial sin una "Sovereign Node Key"; la model card indica explícitamente que no es open source. Verificar la cláusula de cambio de fecha y el alcance antes de cualquier uso en producción.
+- El repositorio mezcla dos licencias (BSL-1.1 y AGPL-3.0) en archivos distintos, lo que puede generar ambigüedad jurídica sobre qué componentes cubre cada una.
+- La model card está truncada en el README disponible y no documenta resultados de validación, cifras de rendimiento ni pruebas de corrección de los kernels.
+- Cero descargas y cero likes en el momento de la consulta; sin revisión comunitaria ni auditoría independiente.
+- El autor declara ingeniería inversa de la pila de NVIDIA, lo que puede implicar riesgos legales o de cumplimiento de licencias de terceros.
+- No hay información sobre sesgos, alucinación ni cobertura idiomática porque no aplica a un modelo generativo.
+- Los kernels dependen de hardware específico (gfx942, gfx90a, SM_86); la portabilidad a otras arquitecturas no está garantizada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Snapkitty/nvidia-stack
-- Repositorio GitHub referenciado: https://github.com/SNAPKITTYWEST/nvidia-stack (enlace inferido de la model card; no verificado)
-- Página de productos SnapKitty: https://collectivekitty.com/products
-- Descargas SnapKitty: https://collectivekitty.com/downloads
+- Licencia: https://huggingface.co/Snapkitty/nvidia-stack/blob/main/LICENSE
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/nvidia-stack
+- Licencia AGPL en GitHub: https://github.com/SNAPKITTYWEST/nvidia-stack/blob/main/LICENSE-AGPL
+- Perfil del autor en GitHub: https://github.com/SNAPKITTYWEST
+- Documentación ROCm: https://rocm.docs.and.com/ (referencia citada en la model card como rocm.docs.amd.com)
+- CUDA Toolkit: https://developer.nvidia.com/cuda-toolkit
+- Rust: https://www.rust-lang.org/
+- Python: https://www.python.org/

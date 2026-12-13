@@ -2,48 +2,56 @@
 
 ## Resumen
 
-DeepReasoning_1R es un ajuste fino (fine-tune) del modelo Qwen2.5-0.5B-Instruct, desarrollado por el usuario reaperdoesntknow bajo la marca Convergent Intelligence LLC: Research Division. Se trata de un modelo de generacion de texto de pequeno tamano (494 millones de parametros) orientado a tareas de razonamiento y conversacion, entrenado sobre el dataset HumanLLMs/Human-Like-DPO-Dataset. El modelo se distribuye en formato safetensors y es compatible con la libreria transformers y con text-generation-inference.
+DeepReasoning_1R es un ajuste fino (fine-tune) del modelo Qwen2.5-0.5B-Instruct, publicado por el usuario reaperdoesntknow bajo la etiqueta de Convergent Intelligence LLC: Research Division. Se trata de un modelo de generacion de texto de pequeno tamano, con 494 millones de parametros, orientado a tareas de razonamiento y conversacion, y entrenado sobre el dataset HumanLLMs/Human-Like-DPO-Dataset. Su relevancia practica radica en que ofrece un modelo ligero, desplegable en hardware muy modesto, que hereda la arquitectura y el tokenizador de la familia Qwen2.5.
 
-El modelo parte de la arquitectura Qwen2, un transformer decoder-only denso con atencion de tipo causal y RoPE, e incorpora las capacidades del modelo base Qwen2.5-0.5B-Instruct, que incluye soporte para tool calling y contextos de hasta 32.768 tokens. El ajuste fino sobre un dataset de preferencias humanas sugiere un entrenamiento orientado a alinear el estilo de respuesta con preferencias conversacionales, aunque la model card no detalla la metodologia exacta de entrenamiento.
+El modelo se distribuye en formato safetensors dentro de la libreria transformers y es compatible con text-generation-inference y con endpoints. La model card lo enmarca dentro de un marco teorico propio del autor, denominado Discrepancy Calculus (DISC), que describe el entrenamiento en terminos de operadores de discrepancia, conjuntos de salto y transferencia de conocimiento entre modelos. Esta informacion debe tomarse como contexto del autor y no como validacion independiente de capacidades.
 
-La relevancia de este modelo radica en su tamano reducido, que permite su despliegue en hardware muy modesto, incluso en CPU, y en su inclusion dentro de un portafolio de investigacion que documenta una metodologia propia denominada Discrepancy Calculus. No obstante, se trata de un modelo de nicho con escasa validacion externa, sin benchmarks publicados y con una licencia no especificada, lo que limita su uso en produccion sin una evaluacion previa.
+No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion exacta del dataset mas alla de su identificador, ni resultados de benchmarks. La licencia y los idiomas soportados no estan declarados en la informacion disponible, lo que limita su adopcion en entornos comerciales sin una verificacion adicional por parte del usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
+| Arquitectura | Transformer decoder-only (Qwen2, heredada de Qwen2.5-0.5B-Instruct) |
 | Parametros totales | 494.032.768 |
 | Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (heredado del modelo base Qwen2.5-0.5B-Instruct) |
-| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors en precision completa) |
-| Idiomas soportados | no disponible (el modelo base Qwen2.5 soporta multiples idiomas, pero la model card no lo especifica) |
+| Longitud de contexto | no disponible (heredada de Qwen2.5-0.5B-Instruct, no confirmada en la informacion) |
+| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors; no se publican GGUF) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Libreria | transformers |
+| Modelo base | Qwen/Qwen2.5-0.5B-Instruct |
+| Dataset de entrenamiento | HumanLLMs/Human-Like-DPO-Dataset |
+| Tamano del repositorio | 1.0 GB |
+| Descargas | 1917 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen2, un transformer decoder-only denso con atencion causal, normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE). Con 494 millones de parametros, es un modelo compacto disenado para inferencia eficiente. El modelo base, Qwen2.5-0.5B-Instruct, fue entrenado por Alibaba con un contexto de 32.768 tokens y capacidades de instruccion y tool calling.
+El modelo es un transformer decoder-only de tipo denso, con 494 millones de parametros, construido sobre Qwen2.5-0.5B-Instruct. No se trata de una arquitectura MoE ni hibrida, sino de un ajuste fino sobre un checkpoint denso de la familia Qwen2.5. La informacion disponible no detalla la configuracion exacta de capas, dimensiones ocultas ni cabezas de atencion; se asume la del modelo base, pero no se confirma en la model card.
 
-El ajuste fino se realizo sobre el dataset HumanLLMs/Human-Like-DPO-Dataset, un conjunto de datos de preferencias humanas orientado a alinear el estilo de respuesta. La model card no especifica el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF, DPO o SFT supervisado. Tampoco se detalla la innovacion tecnica del marco Discrepancy Calculus mas alla de referencias a documentos externos con DOI, que no aportan datos verificables sobre el proceso de entrenamiento concreto de este modelo.
+El entrenamiento se realizo sobre el dataset HumanLLMs/Human-Like-DPO-Dataset, lo que sugiere un ajuste orientado a preferencias humanas y a un estilo de respuesta conversacional. La model card menciona el marco Discrepancy Calculus (DISC) como marco teorico del autor, con conceptos como operador de discrepancia, conjuntos de salto y ghost imprinting. No se especifican el numero de tokens, la composicion del dataset, ni si hubo fases de RLHF o DPO mas alla del dataset citado. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional: hereda la capacidad del modelo base para mantener dialogos multi-turno.
-- Razonamiento basico: el nombre del modelo y su etiqueta "reasoning" sugieren un enfasis en tareas de razonamiento, aunque no se documentan evaluaciones que lo confirmen.
-- Tool calling / function calling: el modelo base Qwen2.5-0.5B-Instruct soporta esta capacidad, y se espera que el fine-tune la conserve, aunque no se verifica en la model card.
-- Capacidades multilingues: el modelo base Qwen2.5 soporta varios idiomas, pero la model card no especifica cuales se mantienen tras el ajuste.
-- Modo thinking: no documentado en la model card.
-- Vision y audio: no soportados (modelo exclusivamente de texto).
+- Generacion de texto conversacional en espanol e ingles (idiomas no confirmados oficialmente).
+- Razonamiento de tipo cadena de pensamiento, segun la etiqueta "reasoning" del repositorio; la model card no documenta etiquetas think explicitas.
+- Ajuste orientado a preferencias humanas mediante el dataset HumanLLMs/Human-Like-DPO-Dataset.
+- Compatibilidad con text-generation-inference y con endpoints de Hugging Face.
+- Soporte de tool calling y function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multimodales (vision, audio): no disponibles.
+- Capacidades multilingues: no documentadas.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales: al ser un modelo de 0,5B parametros, permite iterar sobre disenos de prompt y flujos conversacionales en hardware modesto antes de escalar a modelos mayores.
-- Inferencia en dispositivos de borde: su tamano reducido permite desplegarlo en CPU o en GPUs de gama baja para tareas de generacion de texto con baja latencia y sin dependencia de la nube.
-- Educacion e investigacion: util como caso de estudio de fine-tuning sobre datasets de preferencias y para experimentar con el marco Discrepancy Calculus propuesto por el autor.
-- Generacion de texto auxiliar en entornos con recursos limitados: resumenes cortos, respuestas a preguntas simples o clasificacion de texto donde no se requiere un modelo de gran escala.
-- Pruebas de integracion con text-generation-inference: el modelo es compatible con TGI y endpoints, lo que facilita su despliegue en pipelines de prueba.
-- Filtrado y preprocesamiento de datos: puede emplearse para tareas de etiquetado o generacion de datos sinteticos en pipelines de entrenamiento de modelos mayores.
+- Prototipado rapido de asistentes conversacionales: al ser un modelo de 0,5B, puede ejecutarse en CPU o en GPU de gama baja para validar flujos de dialogo antes de migrar a modelos mayores.
+- Clasificacion y etiquetado de texto ligero: su tamano permite procesar grandes volumenes de documentos en lotes con coste computacional bajo.
+- Generacion de respuestas en entornos con recursos limitados: adecuado para dispositivos edge o contenedores sin GPU dedicada.
+- Experimentacion academica con tecnicas de ajuste fino y preferencias: util como punto de partida reproducible sobre Qwen2.5-0.5B-Instruct.
+- Filtrado y reescritura de contenido: puede emplearse para normalizar o reformular textos cortos en pipelines de preprocesamiento.
+- Educacion y demostraciones: sirve para ilustrar el comportamiento de un modelo ajustado con DPO en charlas y talleres sin requerir infraestructura costosa.
 
 ## Benchmarks y rendimiento
 
@@ -51,42 +59,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en FP16 (494M parametros x 2 bytes), alrededor de 0,5 GB en cuantizacion de 8 bits y unos 0,3 GB en 4 bits (estimaciones teoricas, no verificadas por el autor).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en GTX 1650, RTX 3050, RTX 4060 y superiores. Tambien puede ejecutarse en CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna e incluso en Raspberry Pi con suficiente RAM.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), llama.cpp (previa conversion a GGUF), Ollama (previa conversion). El repo solo incluye safetensors, por lo que para llama.cpp u Ollama seria necesaria una conversion.
-- Latencia y throughput estimados: no disponibles. Por el tamano del modelo, se espera una latencia baja en GPU y aceptable en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp16: aproximadamente 1 GB para los pesos (494M parametros), mas overhead de activaciones y cache KV.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 0,5-0,6 GB; en 4 bits, alrededor de 0,3-0,4 GB (estimaciones teoricas, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM; tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (GTX 1050 Ti, RTX 3050, RTX 4090, etc.).
+- Opciones de despliegue: transformers, text-generation-inference (segun tags), y conversion manual a GGUF para llama.cpp u Ollama (no se publica GGUF oficial).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| DeepReasoning_1R | 494M | 32.768 | no disponible | Hugging Face (safetensors) |
-| Qwen2.5-0.5B-Instruct | 494M | 32.768 | Apache 2.0 | Hugging Face, ampliamente disponible |
-| SmolLM2-360M-Instruct | 360M | 8.192 | Apache 2.0 | Hugging Face |
-| TinyLlama-1.1B-Chat | 1.1B | 2.048 | Apache 2.0 | Hugging Face |
+| DeepReasoning_1R | 494M | no disponible | no disponible | Hugging Face (safetensors) |
+| Qwen2.5-0.5B-Instruct | 494M | 32.768 tokens (segun documentacion de Qwen) | Apache 2.0 (segun Qwen) | Hugging Face |
+| SmolLM2-360M-Instruct | 360M | 8.192 tokens (segun documentacion de Hugging Face) | Apache 2.0 (segun Hugging Face) | Hugging Face |
+| TinyLlama-1.1B-Chat | 1.1B | 2.048 tokens (segun documentacion) | Apache 2.0 (segun documentacion) | Hugging Face |
 
-El modelo comparte arquitectura y parametros con su base Qwen2.5-0.5B-Instruct, pero se diferencia en el ajuste fino sobre preferencias humanas y en la licencia, que no esta especificada. Frente a SmolLM2-360M-Instruct y TinyLlama-1.1B-Chat, DeepReasoning_1R ofrece un contexto mayor que TinyLlama pero carece de la validacion y la licencia clara de sus alternativas.
+La comparativa se basa en datos publicos de los modelos alternativos; los valores de DeepReasoning_1R no estan confirmados por el autor. Al derivar de Qwen2.5-0.5B-Instruct, se espera un comportamiento similar en tamano y requisitos, pero el ajuste fino puede alterar el rendimiento en tareas especificas sin que se hayan publicado evaluaciones.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido, lo que supone un riesgo legal para produccion.
-- Sin benchmarks publicados: no hay evidencia objetiva de su rendimiento en tareas de razonamiento, codigo o matematicas.
-- Riesgo de alucinacion: como todo modelo de 0,5B parametros, la tasa de alucinacion es elevada y su fiabilidad factica es limitada.
-- Capacidad limitada: el tamano reducido restringe el razonamiento complejo, el codigo avanzado y las tareas que requieren conocimiento extenso.
-- Idiomas no documentados: se desconoce que idiomas mantiene tras el ajuste fino.
-- Sesgos: no se documentan evaluaciones de sesgo; el dataset de preferencias humanas puede introducir sesgos de estilo y contenido.
-- Validacion externa escasa: el modelo tiene 1 like y 1.908 descargas, sin evaluaciones independientes conocidas.
-- La documentacion del marco Discrepancy Calculus es interna al autor y no aporta garantias verificables sobre el entrenamiento.
+- Licencia no declarada: no se puede confirmar el uso comercial sin consultar al autor.
+- Idiomas no declarados: el soporte multilingue no esta garantizado.
+- Riesgo de alucinacion: inherente a modelos de 0,5B, especialmente en tareas de razonamiento complejo o conocimiento factual.
+- Sesgos: no documentados; el dataset HumanLLMs/Human-Like-DPO-Dataset puede introducir sesgos de estilo o preferencia no evaluados.
+- Contexto: no se confirma la longitud de contexto efectiva; el modelo base soporta ventanas amplias, pero el ajuste fino puede degradar el rendimiento en contextos largos.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora frente al modelo base.
+- Model card con contenido promocional y teorico (DISC) que no constituye validacion independiente.
+- Formato unico safetensors: requiere conversion para despliegue en llama.cpp u Ollama.
+- Fecha de actualizacion futura (2026-12-12) en los metadatos, lo que puede indicar inconsistencias en el registro.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/DeepReasoning_1R
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Dataset de entrenamiento: https://huggingface.co/datasets/HumanLLMs/Human-Like-DPO-Dataset
+- Dataset: https://huggingface.co/datasets/HumanLLMs/Human-Like-DPO-Dataset
 - Perfil del autor: https://huggingface.co/reaperdoesntknow
-- Documento Structure Over Scale (DOI): https://doi.org/10.57967/hf/8165
-- Documento Three Teachers to Dual Cognition (DOI): https://doi.org/10.57967/hf/8184
-- Documento Discrepancy Calculus (DOI): https://doi.org/10.57967/hf/8194
-- Modelo Discrepancy Calculus: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus
-- Modelo Structure Over Scale: https://huggingface.co/reaperdoesntknow/Structure-Over-Scale
+- Documento Structure Over Scale: https://huggingface.co/reaperdoesntknow/Structure-Over-Scale (DOI: 10.57967/hf/8165)
+- Documento Three Teachers to Dual Cognition: https://huggingface.co/reaperdoesntknow/DualMind_Methodolgy (DOI: 10.57967/hf/8184)
+- Documento Discrepancy Calculus: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)

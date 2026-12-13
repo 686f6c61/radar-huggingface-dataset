@@ -2,119 +2,123 @@
 
 ## Resumen
 
-Theta-1B-nvfp4 es una versión cuantizada en NVFP4 del modelo fundacional `weightspacelabs/theta-1B`, publicada por el usuario dansolombrino. No se trata de un modelo de lenguaje al uso, sino de un modelo de espacio de pesos (weight-space model): codifica los pesos de otras redes neuronales en un espacio latente diferenciable de 128 dimensiones, los decodifica de vuelta a redes funcionales y permite refinar u optimizar arquitecturas directamente en ese espacio latente. El modelo base lo desarrolla Weight Space Labs y esta versión concreta aplica cuantización de 4 bits con escalas FP8 por bloques de 16.
+Theta-1B-nvfp4 es una versión cuantizada en NVFP4 del modelo fundacional `weightspacelabs/theta-1B`, publicado por el usuario dansolombrino. No se trata de un modelo de lenguaje al uso: Theta es un modelo de espacio de pesos (weight-space learning) que codifica los pesos de otras redes neuronales en un espacio latente diferenciable de 128 dimensiones, los decodifica de vuelta a redes funcionales y permite optimizar redes directamente en ese espacio latente. El problema que resuelve es la compresión y manipulación de checkpoints de modelos: reduce el footprint en disco 6,47 veces respecto a FP32 (de 3,77 GB a 0,58 GB) manteniendo la compatibilidad directa con el pipeline original `wsl-theta`.
 
-La relevancia de esta release es el ahorro de almacenamiento y la eficiencia de despliegue: reduce el checkpoint FP32 original de 3,77 GB a 0,58 GB (ratio de compresión de 6,47x) manteniendo una fidelidad numérica muy alta (coseno de decodificación de 0,99954 frente al FP32 de referencia). La arquitectura subyacente es un transformer encoder-decoder con `d_model=1536` y 16 capas por lado, con 942.475.904 parámetros totales, de los cuales el 96,13% (905.969.664) están cuantizados.
+La arquitectura es un autoencoder transformer con `d_model=1536`, 16 capas de encoder y 16 de decoder, con 942.475.904 parámetros totales, de los cuales se cuantizan 905.969.664 (96,13%). La cuantización emplea el esquema NVFP4 (E2M1 de 4 bits con escalas locales FP8 E4M3 por bloque de 16 y escala global FP32 por tensor), aplicada con AutoRound calibrado sobre 7 modelos abiertos y 32 ventanas de espacio de pesos, con verificación explícita de ausencia de fuga respecto al conjunto de evaluación.
 
-El modelo esta pensado para investigadores y desarrolladores que trabajan en meta-aprendizaje, reconstrucción de pesos, embeddings de modelos y optimización en espacio latente, no para generación de texto. Es compatible de forma directa con el pipeline `wsl-theta` sin modificar el código de carga.
+Es relevante ahora porque demuestra que la cuantización de 4 bits agresiva puede aplicarse a un modelo de espacio de pesos sin destruir la geometría latente: la similitud coseno media del embedding de 128 dimensiones frente a FP32 es de 0,85988, y tras 10 pasos de refinamiento latente la precisión de reconstrucción se recupera hasta quedar a menos de medio punto del baseline FP32 en varias redes. La licencia MIT facilita su uso comercial y de investigación.
 
 ## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (16 capas encoder + 16 capas decoder, `d_model=1536`) con espacio latente diferenciable de 128 dimensiones |
+| Arquitectura | Autoencoder transformer (16 capas encoder + 16 decoder, `d_model=1536`), modelo de espacio de pesos |
 | Parametros totales | 942.475.904 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (opera sobre ventanas de pesos de `window_size=2048`, no sobre tokens de texto) |
-| Tipos de cuantizacion | NVFP4: pesos FP4 E2M1 con escalas locales FP8 E4M3FN por bloque de 16 y escala global FP32 por tensor; 96,13% de parámetros cuantizados, 29 lineales protegidos en precisión completa o media |
-| Idiomas soportados | No disponible (el modelo no procesa lenguaje natural de forma directa) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de texto; opera sobre ventanas de pesos) |
+| Tipos de cuantizacion | NVFP4 (FP4 E2M1, bloque 16, escalas FP8 E4M3FN + escala global FP32 por tensor); capas no cuantizadas en FP32/FP16 |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors con `compressed-tensors` (NVFP4 empaquetado), librería PyTorch |
+| Formato de pesos | safetensors (compressed-tensors, `nvfp4-pack-quantized`); librería pytorch |
+| Modelo base | weightspacelabs/theta-1B |
+| Parametros cuantizados | 905.969.664 (96,13%) |
+| Tamano del repo | 2,3 GB (pesos publicados: 0,58 GB) |
+| Ratio de compresion vs FP32 | 6,47x |
+| VRAM pico (refinamiento 10 pasos) | 11,03 GiB |
+| Similitud coseno media embedding 128-d vs FP32 | 0,85988 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Theta-1B es un transformer encoder-decoder que aprende una representación latente compacta (128 dimensiones) del espacio de pesos de redes neuronales. El encoder proyecta ventanas de pesos de tamaño 2048 a ese latente y el decoder las reconstruye en redes funcionales. Incluye módulos de condicionamiento (AdaLN, proyecciones de señales LAPE y de descripción) y un muestreador gaussiano latente (`sampler.fc_mean`, `sampler.fc_std`) que no se cuantizan para preservar la geometría exacta del espacio latente.
+Theta es un autoencoder transformer simétrico: 16 capas de encoder que proyectan los pesos de una red neuronal de entrada a un latente gaussiano de 128 dimensiones, y 16 capas de decoder que reconstruyen pesos funcionales a partir de ese latente. El modelo incluye mecanismos de condicionamiento (AdaLN) y módulos de proyección de señales de descripción y LAPE, además de un sampler gaussiano (`sampler.fc_mean`, `sampler.fc_std`) que parametriza el espacio latente. La cuantización NVFP4 se aplica solo a las 128 lineales de los bloques transformer del encoder y decoder; las 29 lineales de condicionamiento, E/S, AdaLN y sampler se mantienen sin cuantizar para preservar la sensibilidad al condicionamiento y la geometría exacta del latente.
 
-Esta versión concreta aplica cuantización AutoRound con el esquema NVFP4 de `compressed-tensors` sobre los 128 lineales core de los bloques transformer del encoder y decoder. Los 29 lineales no core (capas de entrada y salida, mezclas de embeddings posicionales, cabezas AdaLN, proyecciones de señales y muestreador) se mantienen sin cuantizar. La calibración se realizó sobre 7 modelos de pesos abiertos (32 ventanas de espacio de pesos) de la familia ViT y CLIP (vit-tiny, deit-tiny, vit-mae-base, vit-base, clip-vit-base-patch16, clip-vit-base-patch32 y un checkpoint de timm), con verificación explícita de ausencia de fuga contra un conjunto de evaluación reservado (eval-zoo de ResNet18 y ViT sobre CIFAR y GPT-2 LM1B, entre otros). No se dispone de información sobre el número de tokens de entrenamiento ni sobre fases de RLHF o DPO, ya que el modelo no se entrena con texto.
+La calibración de AutoRound se realizó sobre 7 modelos abiertos (variantes ViT tiny, base y small de WinKawaks, facebook, google, openai y timm) con 32 ventanas de espacio de pesos, todas provenientes de checkpoints no solapados. Cada pipeline de calibración ejecuta `check_no_eval_leakage(...)` contra una lista de exclusión que contiene los zoos de evaluación (ResNet-18 CIFAR-10/CIFAR-100, ViT CIFAR-10, GPT-2 LM1B, ViT-S, torchvision ResNet-18/50 y smallcnn-cifar10), garantizando que ninguna red de evaluación entra en calibración. Los kernels fusionados (`theta-kernels` v5) implementan emulación nativa de NVFP4 en Turing, Ampere, Ada Lovelace y Hopper, y usan los Tensor Cores FP4 nativos en Blackwell.
 
 ## Capacidades
 
-- Codificación de los pesos de una red neuronal PyTorch en un latente diferenciable de 128 dimensiones.
-- Decodificación del latente de vuelta a pesos funcionales de una red.
-- Refinamiento latente en 10 pasos para mejorar la fidelidad de reconstrucción.
-- Optimización de redes directamente en el espacio latente (latent optimization) con gradientes.
-- Compatibilidad directa con `WeightSpacePipeline.from_pretrained(...)` de `wsl-theta` sin modificar el código.
-- Ejecución con autograd completo en GPUs Ampere, Ada Lovelace, Hopper y, con soporte nativo de tensor cores FP4, en Blackwell.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües en el sentido habitual: no es un modelo de lenguaje.
+- Codificación de pesos de redes neuronales en un latente diferenciable de 128 dimensiones.
+- Decodificación del latente de vuelta a redes funcionales con pesos reconstruidos.
+- Refinamiento latente en 10 pasos (Adam, `lr=0.05`) que recupera precisión de reconstrucción tras la cuantización.
+- Optimización de redes en espacio latente sin entrenamiento directo en el espacio de pesos.
+- Recalibración de BatchNorm sin etiquetas sobre imágenes de entrenamiento para ResNets.
+- Compatibilidad drop-in con `WeightSpacePipeline.from_pretrained(...)` de `wsl-theta` sin modificar código.
+- Emulación NVFP4 nativa en GPUs Turing, Ampere, Ada Lovelace y Hopper; Tensor Cores FP4 en Blackwell.
+- Unpack BF16 drop-in en Ampere y Hopper como alternativa a la emulación.
+- No soporta generación de texto, tool calling, agentes ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Compresión de checkpoints en pipelines de investigación: almacenar representaciones latentes de modelos en lugar de pesos completos, reduciendo el footprint de disco 6,47x frente a FP32 con pérdida de fidelidad mínima.
-- Búsqueda y recuperación de modelos por similitud en espacio latente: codificar un zoo de checkpoints y comparar sus latentes de 128 dimensiones para tareas de model retrieval o deduplicación.
-- Meta-aprendizaje y optimización de arquitecturas: optimizar los pesos de una red en el espacio latente con gradientes, útil para inicialización y ajuste rápido de modelos pequeños.
-- Reconstrucción y análisis de redes: decodificar latentes para estudiar qué información del espacio de pesos se preserva y cuál se pierde, con métricas de coseno de reconstrucción.
-- Investigación en cuantización de modelos fundacionales de pesos: servir como referencia NVFP4 para comparar fidelidad numérica frente a bf16, fp8, int8-w8a8 y w4a16-autoround del mismo modelo base.
-- Despliegue en GPUs de consumo: ejecutar el pipeline completo de refinamiento en 10 pasos con un pico de VRAM de 4,98 GiB en una RTX 4090, lo que permite experimentar en hardware de escritorio.
-- Evaluación de fidelidad de gradientes: usar el coseno de gradiente (0,99665 frente a FP32) como métrica para validar que el entrenamiento en espacio latente cuantizado no degrada la optimización.
+- Compresión de checkpoints en producción: almacenar y distribuir redes neuronales en 0,58 GB en lugar de 3,77 GB, con un ratio de 6,47x, reduciendo costes de almacenamiento y ancho de banda en registros de modelos.
+- Búsqueda y recuperación de modelos por similitud: usar el embedding de 128 dimensiones (coseno 0,85988 frente a FP32) para indexar y buscar redes por cercanía en espacio de pesos en catálogos grandes.
+- Ajuste fino en espacio latente: optimizar directamente el latente de 128 dimensiones en lugar de los pesos completos, reduciendo el coste computacional y de memoria del ajuste.
+- Destilación y merging de redes: interpolar o combinar latentes de distintos modelos para generar variantes intermedias y evaluar su comportamiento tras decodificar.
+- Investigación en weight-space learning: estudiar la geometría del espacio latente de Theta con una versión cuantizada que cabe en GPUs de consumo, comparando frente al baseline FP32 en el mismo harness.
+- Despliegue en GPUs de gama consumer: ejecutar decodificación y refinamiento en RTX 2080 Ti, RTX 3090 o RTX 4090 gracias a la emulación NVFP4 de `theta-kernels` v5, con picos de 3,86 GiB (Turing), 4,81 GiB (Ampere) y 14,80 GiB (Ada, `bs=8` con CUDA graphs).
+- Reconstrucción de redes tras cuantización: recuperar ResNet-18 CIFAR-10 hasta 82,4% Top-1 (frente a 82,7% del baseline FP32 refinado) mediante 10 pasos de refinamiento latente.
 
 ## Benchmarks y rendimiento
 
-Fidelidad numérica frente a FP32 oficial, medida en RTX 4090 con `window_size=2048`:
+Reconstrucción de 7 redes con 10 pasos de refinamiento latente y preservación del embedding (evaluado con `WeightSpacePipeline.from_pretrained` sin modificar, siguiendo `refine.ipynb` y `embed.ipynb`):
 
-| Modo | Coseno encode | Coseno decode | Coseno refine 10 pasos | Coseno gradiente autograd | Error absoluto máximo decode |
-|---|---:|---:|---:|---:|---:|
-| nvfp4 | 0,99598 | 0,99954 | 0,99953 | 0,99665 | 0,3886 |
+| Red | Metrica | Original | FP32 baseline (paso 0 → 10) | Cuantizado (paso 0 → 10) | Delta refinado vs FP32 | R² pesos (paso 10) | Cos. embedding 128-d vs FP32 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| ResNet-18, CIFAR-10 (no vista) | Top-1 | 85,5% | 82,3% → 82,7% | 76,5% → 82,4% | -0,3% | 0,8473 | 0,89152 |
+| ResNet-18, CIFAR-100 (no vista) | Top-1 | 74,0% | 57,5% → 65,2% | 57,5% → 64,6% | -0,5% | 0,8627 | 0,82389 |
+| ViT-S, CIFAR-10 (no vista) | Top-1 | 85,1% | 63,9% → 74,9% | 50,0% → (dato truncado en la información disponible) | no disponible | no disponible | no disponible |
 
-Latencia e VRAM en RTX 4090 (`batch_size=2`, `window_size=2048`):
+Rendimiento de kernels por arquitectura de GPU (`theta-kernels` v5):
 
-| Modo | Encode (ms/ventana) | Decode (ms/ventana) | Refine 10 pasos (ms/ventana) | Opt. latente (ms/ventana) | Aceleración vs bf16 (enc/ref) | VRAM pico (GiB) |
-|---|---:|---:|---:|---:|---:|---:|
-| fp32 | 64,27 | 65,39 | 1547,6 | 152,81 | 0,23x / 0,27x | 8,39 |
-| bf16 | 14,62 | 15,46 | 413,0 | 39,22 | 1,00x / 1,00x | 4,97 |
-| bf16+compile | 15,16 | 14,99 | 357,1 | 34,34 | 0,96x / 1,16x | 4,22 |
-| nvfp4 | 14,65 | 15,50 | 411,8 | 39,01 | 1,00x / 1,00x | 4,98 |
+| Arquitectura | Aceleracion decode | Aceleracion refine | VRAM |
+|---|---|---|---|
+| Turing (SM75) | hasta 1,75x vs FP16 | hasta 1,43x vs FP16 | 3,86 GiB (1,34 GiB opt. latente) |
+| Ampere (SM80/86) | hasta 1,86x vs BF16 | hasta 1,72x vs BF16 | 4,81 GiB |
+| Ada Lovelace (SM89) | unpack NVFP4→FP8 en 1 paso, error 3x menor | no disponible | 14,80 GiB a `bs=8` con CUDA graphs, 502,1 ms/ventana |
+| Hopper (SM90) | emulación nativa + unpack BF16 | no disponible | no disponible |
+| Blackwell (SM100/120) | Tensor Cores FP4 nativos | no disponible | no disponible |
 
-Latencia e VRAM en RTX 3090 Ti (`batch_size=2`, `window_size=2048`):
-
-| Modo | Encode (ms/ventana) | Decode (ms/ventana) | Refine 10 pasos (ms/ventana) | Opt. latente (ms/ventana) | Aceleración vs bf16 (enc/ref) | VRAM pico (GiB) |
-|---|---:|---:|---:|---:|---:|---:|
-| fp32 | 114,68 | 118,06 | 3818,9 | 395,85 | 0,22x / 0,23x | 14,71 |
-| bf16 | 25,32 | 27,13 | 872,2 | 94,43 | 1,00x / 1,00x | 8,53 |
-| bf16+compile | 25,98 | 25,96 | 742,7 | 78,90 | 0,97x / 1,17x | 6,79 |
-| nvfp4 | 25,40 | 27,16 | 873,7 | 94,49 | 1,00x / 1,00x | 8,55 |
-
-No se han publicado resultados de benchmarks de tareas de lenguaje (MMLU, HumanEval, GSM8K) porque el modelo no realiza esas tareas.
+En Ada Lovelace se reporta un 63,75% de media alineada en 7 redes de visión y un NLL de GPT-2 de 6,46.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia y refinamiento: 4,98 GiB de pico en RTX 4090 y 8,55 GiB en RTX 3090 Ti con `batch_size=2` y `window_size=2048`.
-- GPUs recomendadas: RTX 4090 y L40S (Ada Lovelace), A100 y RTX 3090 (Ampere), H100 y H200 (Hopper); Blackwell (RTX 5090, B200) aprovecha tensor cores FP4 nativos.
-- Cabe en GPUs de consumo: sí, en RTX 4090 (4,98 GiB pico) y en RTX 3090 Ti (8,55 GiB pico); también en tarjetas con al menos 6-9 GiB de VRAM según la GPU.
-- Opciones de despliegue: pipeline `wsl-theta` con PyTorch y los kernels fusionados de `theta-kernels` (repositorio `theta-quant`); no hay soporte anunciado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de generación de texto.
-- Latencia y throughput: encode de 14,65 ms/ventana y refine de 10 pasos de 411,8 ms/ventana en RTX 4090; el rendimiento en nvfp4 iguala prácticamente a bf16 en Ampere y Ada, sin aceleración adicional en esas arquitecturas.
+- VRAM pico para refinamiento de 10 pasos: 11,03 GiB.
+- Turing (RTX 2080 Ti, T4): emulación NVFP4 nativa, 3,86 GiB en decode y 1,34 GiB en optimización latente; hasta 1,75x decode y 1,43x refine frente a FP16.
+- Ampere (RTX 3090, RTX 3090 Ti, A100): emulación nativa, 4,81 GiB; hasta 1,86x decode y 1,72x refine frente a BF16; unpack BF16 drop-in disponible.
+- Ada Lovelace (RTX 4090, L40S): emulación nativa con unpack NVFP4→FP8 en un paso (error 3x menor); 14,80 GiB con `bs=8` y CUDA graphs a 502,1 ms/ventana.
+- Hopper (H100, H200): emulación nativa y unpack BF16 drop-in.
+- Blackwell (RTX 5090, B200): Tensor Cores FP4 nativos, sin emulación.
+- Cabe en GPUs de consumo: RTX 2080 Ti, RTX 3090, RTX 4090 y RTX 5090.
+- Despliegue mediante la librería `wsl-theta` (`WeightSpacePipeline`) y los kernels fusionados de `theta-kernels` v5; no se documentan soportes de vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de texto.
+- Throughput: 502,1 ms por ventana en Ada Lovelace con `bs=8` y CUDA graphs.
 
 ## Comparativa con modelos similares
 
-Comparación con las otras releases del mismo modelo base, todas publicadas por el mismo autor:
-
-| Modelo | Cuantización | Tamaño de pesos | Licencia | Fidelidad decode (coseno) | VRAM pico (RTX 4090) |
+| Modelo | Parametros | Cuantizacion | Tamano pesos | Licencia | Formato |
 |---|---|---|---|---|---|
-| theta-1B (base) | FP32 | 3,77 GB | MIT | 1,00000 (referencia) | 8,39 GiB |
-| theta-1B-bf16 | BF16 | No disponible | MIT | No disponible | 4,97 GiB |
-| theta-1B-fp8 | FP8 | No disponible | MIT | No disponible | No disponible |
-| theta-1B-int8-w8a8 | INT8 W8A8 | No disponible | MIT | No disponible | No disponible |
-| theta-1B-w4a16-autoround | W4A16 | No disponible | MIT | No disponible | No disponible |
-| theta-1B-nvfp4 | NVFP4 | 0,58 GB | MIT | 0,99954 | 4,98 GiB |
+| theta-1B-nvfp4 (este) | 942.475.904 | NVFP4 (96,13% de params) | 0,58 GB | MIT | safetensors (compressed-tensors) |
+| theta-1B-bf16 | 942.475.904 | BF16 | no disponible | MIT | safetensors |
+| theta-1B-fp8 | 942.475.904 | FP8 | no disponible | MIT | safetensors |
+| theta-1B-int8-w8a8 | 942.475.904 | INT8 W8A8 | no disponible | MIT | safetensors |
+| theta-1B-w4a16-autoround | 942.475.904 | W4A16 AutoRound | no disponible | MIT | safetensors |
 
-No se dispone de información sobre modelos de espacio de pesos comparables de otros desarrolladores en la documentación proporcionada.
+Las cinco variantes comparten arquitectura y modelo base; la diferencia es el esquema de cuantización y el ratio de compresión. No se dispone de datos de rendimiento comparativos entre las variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no responde preguntas ni soporta tool calling; cualquier uso en esos términos es un error de categoría.
-- La cuantización introduce un error absoluto máximo de decodificación de 0,3886 y un coseno de encode de 0,99598, inferior al de decode; tareas que dependan de una reconstrucción de pesos muy precisa pueden verse afectadas.
-- El 3,87% de parámetros no cuantizados (capas de condicionamiento, AdaLN, sampler) debe mantenerse en precisión completa o media para preservar la geometría latente; alterar ese alcance rompe la compatibilidad.
-- No se han publicado datos sobre sesgos, alucinación o comportamiento en idiomas, ya que el modelo no procesa lenguaje natural.
-- La calibración se hizo solo sobre modelos ViT y CLIP pequeños; el comportamiento en arquitecturas muy distintas (LLMs grandes, SSM, modelos de difusión) no está validado en la información disponible.
-- Licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base `weightspacelabs/theta-1B` y de los checkpoints que se codifiquen.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una release muy reciente y sin validación comunitaria.
-- Depende de kernels específicos (`theta-kernels`) y de la librería `wsl-theta`; no hay ecosistema de despliegue estándar (vLLM, TGI, llama.cpp).
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling, agentes ni capacidades multilingües. Cualquier uso como LLM es un error de categoría.
+- La cuantización NVFP4 introduce pérdida de fidelidad: la similitud coseno media del embedding de 128 dimensiones frente a FP32 es de 0,85988, no de 1,0.
+- La reconstrucción sin refinamiento degrada notablemente (por ejemplo, ResNet-18 CIFAR-10 cae a 76,5% Top-1 en el paso 0); el refinamiento de 10 pasos es necesario para recuperar precisión.
+- El refinamiento no iguala exactamente al baseline FP32: se observan deltas de -0,3% y -0,5% en Top-1 tras 10 pasos en ResNet-18.
+- Los resultados de ViT-S CIFAR-10 aparecen truncados en la información disponible; no se puede verificar su comportamiento completo.
+- Las 29 lineales de condicionamiento, E/S, AdaLN y sampler se mantienen sin cuantizar; modificar ese alcance rompería la geometría latente.
+- La emulación NVFP4 en Turing, Ampere, Ada y Hopper no usa Tensor Cores FP4 nativos; el rendimiento real depende de la generación de GPU.
+- Licencia MIT: permite uso comercial, pero conviene verificar la licencia del modelo base `weightspacelabs/theta-1B` y de las redes que se codifiquen.
+- El modelo está pensado para investigación en weight-space learning; no se documentan garantías de robustez en producción ni sesgos, al no operar sobre datos de texto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dansolombrino/theta-1B-nvfp4
 - Modelo base: https://huggingface.co/weightspacelabs/theta-1B
 - Código y kernels fusionados: https://github.com/dansolombrino/theta-quant
-- Release bf16: https://huggingface.co/dansolombrino/theta-1B-bf16
-- Release fp8: https://huggingface.co/dansolombrino/theta-1B-fp8
-- Release int8-w8a8: https://huggingface.co/dansolombrino/theta-1B-int8-w8a8
-- Release w4a16-autoround: https://huggingface.co/dansolombrino/theta-1B-w4a16-autoround
+- Variante bf16: https://huggingface.co/dansolombrino/theta-1B-bf16
+- Variante fp8: https://huggingface.co/dansolombrino/theta-1B-fp8
+- Variante int8-w8a8: https://huggingface.co/dansolombrino/theta-1B-int8-w8a8
+- Variante w4a16-autoround: https://huggingface.co/dansolombrino/theta-1B-w4a16-autoround

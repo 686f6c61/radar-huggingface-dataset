@@ -5,7 +5,7 @@
   "author": "juan1211",
   "url": "https://huggingface.co/juan1211/lacuna-extrator-qwen2.5-1.5b-lora",
   "created_at": "2026-11-01T02:25:03.000Z",
-  "updated_at": "2026-11-07T16:03:15.000Z",
+  "updated_at": "2026-12-11T14:42:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 20,
+  "downloads_30d": 28,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -50,16 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen2.5 - a Qwen Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/Qwen/qwen25",
-      "snippet": "Qwen2.5 language models, including pretrained and instruction-tuned models of 7 sizes, including 0.5B, 1.5B, 3B, 7B, 14B, 32B, and 72B."
-    },
-    {
-      "title": "Qwen/Qwen2.5-Coder-1.5B-Instruct · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

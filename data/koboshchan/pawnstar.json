@@ -5,7 +5,7 @@
   "author": "koboshchan",
   "url": "https://huggingface.co/koboshchan/pawnstar",
   "created_at": "2026-12-06T06:10:20.000Z",
-  "updated_at": "2026-12-08T21:00:43.000Z",
+  "updated_at": "2026-12-13T05:41:07.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "pytorch",
+    "onnx",
     "pawnstar-policy-value",
     "chess",
     "transformer",
@@ -24,15 +25,17 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 31,
+  "downloads_30d": 32,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 1213708959,
-  "storage_human": "1.2 GB",
+  "storage_bytes": 1471117043,
+  "storage_human": "1.5 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "onnx"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

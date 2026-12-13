@@ -2,96 +2,88 @@
 
 ## Resumen
 
-El modelo `ast-base-patch16-speechcommands-v2-10-10-0-9812` es una conversion al ecosistema JAX/Equinox (mediante la libreria Meristax) de los pesos de `MIT/ast-finetuned-speech-commands-v2`, un Audio Spectrogram Transformer (AST) afinado para clasificacion de palabras clave en audio. Lo desarrolla RhizomeResearch como parte de su libreria Meristax de modelos multimodales, y el trabajo original del AST corresponde a Yuan Gong, Yu-An Chung y James Glass (MIT CSAIL), publicado en Interspeech 2021.
+AST (Audio Spectrogram Transformer) es el primer clasificador de audio puramente basado en atención, sin convoluciones. Desarrollado por Yuan Gong, Yu-An Chung y James Glass (MIT CSAIL), convierte un espectrograma log-Mel de 128 bins en parches solapados de 16x16 y los procesa con un transformer tipo Vision Transformer inicializado con pesos de ImageNet. Este repositorio concreto es una conversión no oficial de los pesos de `MIT/ast-finetuned-speech-commands-v2` al formato JAX/Equinox de la librería Meristax.
 
-AST es el primer clasificador de audio puramente basado en atencion, sin convoluciones: divide un espectrograma log-Mel de 128 bins en parches solapados de 16x16 y los procesa con una arquitectura Vision Transformer inicializada con pesos de ImageNet. Este checkpoint concreto parte del modelo afinado sobre Speech Commands V2 (35 palabras clave) y cuenta con 85.395.491 parametros (unos 85 millones), un tamano contenido que lo hace apto para inferencia en CPU y GPUs de consumo.
+El checkpoint está afinado sobre Speech Commands V2, un corpus de 35 palabras clave en inglés (comandos de voz como "yes", "no", "up", "down", "stop", "go"), lo que lo convierte en una pieza útil para prototipos de wake-word detection y clasificación de comandos cortos. No es un modelo generativo ni un LLM: es un clasificador de audio de 85,4 millones de parámetros con una ventana de entrada fija de espectrograma.
 
-La relevancia de esta publicacion es fundamentalmente de infraestructura: ofrece los pesos del AST en formato safetensors con layout de parametros nativo de JAX/Equinox, con verificacion SHA-256 de cada fichero, lo que facilita su uso en pipelines de JAX sin necesidad de conversion manual desde PyTorch. No obstante, se trata de una conversion independiente, no de un lanzamiento oficial de los autores originales, y el modelo esta especializado exclusivamente en clasificacion de audio, no en generacion de texto.
+La relevancia de esta ficha radica en su naturaleza de conversión reproducible: los pesos se han validado contra la implementación original de PyTorch con un error absoluto máximo de 1,12e-05, lo que permite usar AST en stacks JAX sin perder fidelidad numérica. La licencia BSD 3-Clause se hereda del proyecto original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Audio Spectrogram Transformer (AST), ViT base patch16, sin convoluciones |
-| Parametros totales | 85.395.491 (aproximadamente 85,4 M) |
+| Arquitectura | Audio Spectrogram Transformer (ViT adaptado a espectrogramas), patch size 16, base |
+| Parametros totales | 85.395.491 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de clasificacion, no generativo; entrada: espectrograma log-Mel de 128 bins) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; se puede cargar con `dtype=` en Meristax) |
-| Idiomas soportados | no disponible (clasificacion de audio, no texto) |
+| Longitud de contexto | no disponible (ventana fija de espectrograma; típicamente ~10 s de audio a 16 kHz) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente fp32) |
+| Idiomas soportados | no disponible (clasificación de 35 palabras clave en inglés) |
 | Licencia | BSD 3-Clause |
-| Formato de pesos | safetensors (layout JAX/Equinox) |
-| Tamano del checkpoint | 341,6 MB |
-| Libreria | meristax (JAX/Equinox) |
-| Pipeline | audio-classification |
-| Modelo base | MIT/ast-finetuned-speech-commands-v2 |
+| Formato de pesos | safetensors (JAX/Equinox) |
 
 ## Arquitectura y entrenamiento
 
-El AST es un transformer puro de tipo Vision Transformer adaptado a audio. La entrada es un espectrograma log-Mel de 128 bins que se trocea en parches de 16x16 con solapamiento (stride 10 en ambas dimensiones, de ahi la nomenclatura `10-10` del identificador), generando una secuencia de tokens que se procesa con atencion multi-cabeza. La inicializacion de los pesos del transformer parte de un ViT preentrenado en ImageNet, lo que acelera la convergencia y mejora el rendimiento frente a un entrenamiento desde cero. El modelo base `MIT/ast-finetuned-speech-commands-v2` fue afinado sobre Speech Commands V2, un dataset de 35 palabras clave pronunciadas por multiples hablantes.
+AST aplica la arquitectura Vision Transformer (ViT-Base, patch 16) a espectrogramas log-Mel. La entrada es un espectrograma de 128 bins Mel dividido en parches solapados de 16x16 con stride 10, que se proyectan linealmente y se procesan con 12 capas de self-attention. El modelo base se inicializa desde pesos de ImageNet (ViT-B/16) y luego se afina. El checkpoint aquí publicado corresponde al fine-tuning de Speech Commands V2 (35 clases), partiendo del modelo ya afinado en AudioSet (527 clases) por el equipo de MIT.
 
-Los detalles concretos del entrenamiento original (numero de tokens de audio, composicion exacta del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. Al tratarse de un clasificador, no aplican tecnicas de alineacion como RLHF o DPO. La innovacion tecnica destacable de esta publicacion es la conversion de los pesos al layout de parametros de JAX/Equinox y su almacenamiento en safetensors, con carga que evita la asignacion previa de pesos aleatorios y verifica la integridad de cada fichero mediante SHA-256. El modelo procesa un ejemplo no batcheado por llamada; para lotes se usa `jax.vmap`.
+No se dispone de información sobre el número exacto de tokens de entrenamiento, composición del dataset más allá de Speech Commands V2, ni sobre el uso de RLHF/DPO (no aplica a un clasificador). La innovación técnica principal es la eliminación de convoluciones en el front-end de audio, sustituyéndolas por atención pura sobre parches de espectrograma, lo que permite reutilizar el ecosistema ViT. La conversión a JAX/Equinox ha sido validada numéricamente contra la implementación original.
 
 ## Capacidades
 
-- Clasificacion de audio en 35 clases de palabras clave (Speech Commands V2).
+- Clasificación de audio en 35 clases de comandos de voz (Speech Commands V2): "yes", "no", "up", "down", "left", "right", "on", "off", "stop", "go", "zero" a "nine", nombres de personas y palabras de control.
 - Procesamiento de espectrogramas log-Mel de 128 bins como entrada.
-- Arquitectura sin convoluciones, basada exclusivamente en atencion.
-- Carga directa en precision alternativa o en acelerador mediante los argumentos `dtype=` y `device=`.
-- Compatibilidad con batching mediante `jax.vmap`.
-- Verificacion de integridad de pesos por SHA-256 en la carga.
-- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso.
-- No dispone de capacidades multilingues (opera sobre audio, no sobre texto).
-- No dispone de modo thinking, vision ni audio generativo.
+- Inferencia en JAX con soporte para `jax.vmap` para lotes y `dtype=`/`device=` para precisión y acelerador.
+- Verificación de integridad SHA-256 de los pesos descargados.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
+- No soporta visión, audio generativo ni diálogo.
+- Capacidades multilingües: no disponibles; las clases están definidas en inglés.
 
 ## Casos de uso
 
-- Deteccion de palabras clave en dispositivos embebidos: con unos 85 M de parametros y un checkpoint de 341,6 MB, el modelo cabe en hardware con recursos limitados para activacion por voz ("si", "no", "stop", etc.) en asistentes domesticos o wearables.
-- Preprocesado de pipelines de voz: clasificar segmentos de audio en categorias de palabra clave antes de enviarlos a un ASR completo, reduciendo coste computacional en sistemas de transcripcion.
-- Moderacion de audio en tiempo real: identificar palabras clave concretas en streams de audio para disparar alertas o filtros en plataformas de contenido.
-- Investigacion en representaciones de audio: servir como baseline reproducible en JAX para comparar tecnicas de clasificacion de audio sin depender de PyTorch.
-- Prototipado rapido en JAX: integrar el modelo en flujos de experimentacion con JIT y vmap propios del ecosistema JAX, aprovechando la carga verificada de pesos.
-- Educacion y docencia: ejemplo compacto de transformer aplicado a audio para cursos de deep learning, con pesos ligeros y licencia permisiva.
-- Benchmarking de infraestructura: validar pipelines de despliegue JAX/Equinox con un modelo pequeno y de comportamiento conocido.
+- Detección de wake-word en dispositivos embebidos: el modelo clasifica comandos cortos de 1 segundo con 35 clases, adecuado para prototipos de activación por voz en JAX sobre aceleradores ligeros.
+- Clasificación de comandos en asistentes domésticos: integrable en pipelines de audio continuo donde se segmenta el flujo y se clasifica cada ventana contra las 35 etiquetas.
+- Preprocesado en sistemas de transcripción: usar AST como filtro de comandos antes de enviar audio a un ASR más pesado, reduciendo coste computacional.
+- Investigación en representaciones de audio: al ser una conversión fiel a JAX, sirve para estudiar atención sobre espectrogramas y comparar con implementaciones PyTorch.
+- Benchmarking de stacks JAX: validar pipelines de inferencia JAX/Equinox contra referencia PyTorch con tolerancias numéricas conocidas (1,12e-05 max abs error).
+- Educación y docencia: ejemplo canónico de ViT aplicado a audio, con pesos pequeños (341,6 MB) y código de carga sencillo.
+- Prototipado de interfaces de voz en robótica: clasificación de comandos direccionales ("up", "down", "left", "right") para control de bajo nivel.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la validación de la conversión numérica: error absoluto máximo 1,12e-05 y error absoluto medio 1,2e-06 frente a la implementación upstream.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision fp32 (85 M de parametros, aproximadamente 342 MB de pesos); en fp16/bf16 aproximadamente 171 MB.
-- GPU recomendadas: cualquier GPU moderna con al menos 1-2 GB de VRAM; no requiere A100 ni H100.
-- Cabe holgadamente en GPUs de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU y aceleradores tipo Apple Silicon o TPU.
-- Opciones de despliegue: libreria Meristax (JAX/Equinox) como via principal; al ser una conversion de pesos, tambien es posible usar los pesos originales de `MIT/ast-finetuned-speech-commands-v2` en PyTorch/Transformers si se prefiere ese ecosistema.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: ~0,4 GB en fp32 para los 85,4 M de parámetros (341,6 MB de pesos + activaciones); holgado en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con soporte JAX/CUDA (RTX 3060 en adelante); también CPU para inferencia puntual.
+- Cabe en GPU consumer: sí, en todas las NVIDIA modernas e incluso en iGPU con suficiente memoria.
+- Opciones de despliegue: JAX + Equinox vía `meristax`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no es un LLM).
+- Latencia y throughput: no disponibles en la información proporcionada; al ser un ViT-Base sobre espectrograma, se espera latencia de milisegundos por muestra en GPU moderna.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ast-base-patch16-speechcommands-v2-10-10-0-9812 (este) | 85,4 M | espectrograma log-Mel 128 bins | Clasificacion de 35 palabras clave | BSD 3-Clause | Hugging Face (Meristax, JAX) |
-| MIT/ast-finetuned-speech-commands-v2 | no disponible | espectrograma log-Mel 128 bins | Clasificacion de 35 palabras clave | BSD 3-Clause | Hugging Face (PyTorch/Transformers) |
-| MIT/ast-finetuned-audioset-10-10-0.4593 | no disponible | espectrograma log-Mel 128 bins | Clasificacion de 527 clases de AudioSet | BSD 3-Clause | Hugging Face (PyTorch/Transformers) |
+| AST base patch16 (este) | 85,4 M | espectrograma 128 bins | Clasificación 35 comandos | BSD 3-Clause | Hugging Face (JAX/Equinox) |
+| MIT/ast-finetuned-speech-commands-v2 | ~85 M | espectrograma 128 bins | Clasificación 35 comandos | BSD 3-Clause | Hugging Face (PyTorch) |
+| Whisper tiny | ~39 M | audio 30 s | ASR multilingüe | MIT | Hugging Face (PyTorch) |
+| YAMNet | ~3,7 M | audio 0,975 s | Clasificación AudioSet 521 clases | Apache 2.0 | TensorFlow Hub |
 
-La comparativa se limita a variantes del mismo AST porque no se dispone de datos de rendimiento de otros clasificadores de audio en la informacion proporcionada. La diferencia principal entre este checkpoint y el de MIT es el ecosistema (JAX/Equinox frente a PyTorch) y el formato de pesos, no la arquitectura ni el dataset de afinado.
+La comparación con Whisper tiny es solo orientativa: Whisper transcribe, AST clasifica. YAMNet es mucho más pequeño pero cubre más clases de eventos sonoros, no comandos específicos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al estar afinado sobre Speech Commands V2, el modelo puede rendir peor con acentos, idiomas o condiciones acusticas poco representadas en ese dataset.
-- Riesgo de clasificacion erronea: es un clasificador de 35 clases cerradas; cualquier audio fuera de ese vocabulario se asignara a una de las clases disponibles, sin opcion de rechazo explicita.
-- Limitacion de idioma: el vocabulario de palabras clave esta en ingles (Speech Commands V2); no es un modelo multilingue.
-- Restricciones de licencia: BSD 3-Clause permite uso comercial, pero exige conservar el aviso de copyright y la clausula de no endoso; el modelo es una conversion independiente y no cuenta con el respaldo de los autores originales.
-- Caveat de produccion: es una conversion no oficial; conviene validar la equivalencia numerica frente al checkpoint original de MIT antes de desplegar en produccion.
-- Sin benchmarks publicados: no hay datos de rendimiento verificables en la informacion disponible para este checkpoint concreto.
-- No apto para tareas generativas: no genera texto, no hace tool calling ni razonamiento multi-paso.
+- Modelo de clasificación cerrado a 35 clases; cualquier audio fuera de ese vocabulario se mapeará a una de las clases existentes (riesgo de falsos positivos).
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre Speech Commands V2, probablemente herede sesgos de acento, género y ruido de fondo del corpus.
+- Riesgo de alucinación: no aplica en sentido generativo, pero sí de clasificación errónea con alta confianza en audio fuera de distribución.
+- Limitaciones de idioma: las clases están en inglés; el rendimiento en otros idiomas no está caracterizado.
+- Restricciones de licencia: BSD 3-Clause permite uso comercial con atribución; consultar el LICENSE y NOTICE del repo. Es una conversión no oficial, sin endorsement de los autores originales.
+- Para producción: validar contra el checkpoint PyTorch original en el dominio objetivo; la ventana de entrada y el preprocesado de espectrograma deben replicarse exactamente (128 bins Mel, normalización) para mantener la fidelidad numérica.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RhizomeResearch/ast-base-patch16-speechcommands-v2-10-10-0-9812
-- Modelo base: https://huggingface.co/MIT/ast-finetuned-speech-commands-v2
+- Modelo upstream: https://huggingface.co/MIT/ast-finetuned-speech-commands-v2
 - Repositorio Meristax: https://github.com/RhizomeResearch/meristax
-- Repositorio original AST: https://github.com/YuanGongND/ast
-- Paper AST (arXiv): https://arxiv.org/abs/2104.01778
-- DOI Interspeech 2021: https://doi.org/10.21437/Interspeech.2021-698
+- Repositorio AST original: https://github.com/YuanGongND/ast
+- Paper AST (Interspeech 2021): https://arxiv.org/abs/2104.01778
 - Licencia upstream: https://github.com/YuanGongND/ast/blob/master/LICENSE
-- Archivo Equimo de origen: https://huggingface.co/poiretclement/equimo/tree/8add307d131813078a1707eaa0923b32eac7ba27

@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Mirielz/nyxvox_urp_8B · Hugging Face",
-      "url": "https://huggingface.co/Mirielz/nyxvox_urp_8B",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - Mirielz/NyxVox: Fully local AI sidekick. Brutally honest ...",
-      "url": "https://github.com/Mirielz/NyxVox",
-      "snippet": "Your personal AI sidekick - brutally honest, completely private, always evolving. \"Call me your Ghost in the Wire: street-smart, razor-sharp, brutally honest, fiercely loyal, hardwired to your instincts."
-    },
-    {
-      "title": "Mirielz/nyxvox_8B · Hugging Face",
-      "url": "https://huggingface.co/Mirielz/nyxvox_8B",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Mirielz/NyxVox · Datasets at Hugging Face",
-      "url": "https://huggingface.co/datasets/Mirielz/NyxVox",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Mirielz/nyxvox_wimpi_urp_8B · Hugging Face",
-      "url": "https://huggingface.co/Mirielz/nyxvox_wimpi_urp_8B",
-      "snippet": "nyxvox_wimpi_urp_8B A fine-tuned model based on Meta&#x27;s Llama 3.1 8B. This model is subject to the Llama 3.1 Community License. It is not affiliated with or endorsed by Meta."
-    }
-  ]
+  "sources": []
 }

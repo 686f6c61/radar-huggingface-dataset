@@ -2,96 +2,100 @@
 
 ## Resumen
 
-El repositorio `anguoyang/minilm-v2-qcs6490` no contiene un modelo nuevo, sino una ficha de medicion de rendimiento del modelo `sentence-transformers/all-MiniLM-L6-v2` sobre el SoC Qualcomm QCS6490, en concreto sobre el kit Dragonwing RB3 Gen 2 Vision Kit. El autor publica el primer dato publico de latencia de inferencia de este modelo de embeddings en ese hardware, ejecutado con el runtime QNN a traves de la API de Qualcomm AI Hub. El modelo subyacente es un transformer encoder de 22 millones de parametros que produce embeddings de 384 dimensiones.
+`anguoyang/minilm-v2-qcs6490` no es un modelo nuevo, sino una ficha de medicion publicada sobre el modelo upstream `sentence-transformers/all-MiniLM-L6-v2`. El repositorio documenta la primera medicion publica de ese modelo de embeddings sobre el SoC Qualcomm QCS6490, montado en el kit Dragonwing RB3 Gen 2 Vision Kit. El autor, anguoyang, no distribuye pesos ni artefactos compilados: solo publica numeros medidos y el metodo empleado.
 
-La relevancia es practica para el despliegue en el borde: hasta ahora no existia una entrada de rendimiento para el RB3 en el fichero `perf.yaml` de `qai-hub-models` 0.66.0, por lo que este dato sirve como referencia para dimensionar pipelines de busqueda semantica, deduplicacion o clasificacion ligera en dispositivos con QCS6490. La medicion reportada es de 39,6 ms de tiempo de inferencia estimado para una entrada de 1 x 128 tokens en precision fp32 sin cuantizacion explicita.
+El modelo subyacente es un transformer encoder de 22 millones de parametros que produce embeddings de 384 dimensiones, pensado para similitud semantica, busqueda vectorial y clustering de frases. Su relevancia aqui es de caracter practico: establece una referencia de latencia en hardware edge (39,6 ms por inferencia de 128 tokens en fp32 con el runtime QNN), un dato que no existia en el `perf.yaml` de `qai-hub-models` 0.66.0.
 
-Conviene subrayar que el repositorio no publica pesos ni artefactos compilados, solo numeros y metodologia. Cualquier uso en produccion debe partir del modelo original de sentence-transformers, cuya licencia es Apache-2.0 segun la propia model card.
+La ficha forma parte de la coleccion `qcs-model-zoo` (28 modelos, 14 categorias) y del repositorio `qcs-bench`. Conviene tratarla como una entrada de benchmark reproducible, no como un checkpoint listo para descargar y usar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer encoder (MiniLM-L6-v2, 6 capas) |
-| Parametros totales | 22 millones (modelo subyacente) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 tokens en la medicion reportada (limite nativo del modelo no disponible en la informacion) |
-| Tipos de cuantizacion | fp32 ONNX sin cuantizacion explicita en la medicion; otras opciones no disponibles |
+| Parametros totales | 22 millones (aprox.) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada; la medicion usa entradas de 128 tokens |
+| Dimension del embedding | 384 |
+| Tipos de cuantizacion | fp32 ONNX con opciones de compilacion por defecto de AI Hub (sin cuantizacion explicita); otras cuantizaciones no disponibles |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible en el repositorio; el modelo original all-MiniLM-L6-v2 es Apache-2.0 segun la model card |
-| Formato de pesos | no se publican pesos; el perfil se realizo sobre ONNX exportado (90.328.532 bytes) |
+| Licencia | Apache-2.0 (heredada del modelo upstream all-MiniLM-L6-v2) |
+| Formato de pesos | no se publican pesos; el artefacto medido es un ONNX de 90.328.532 bytes exportado desde `qai-hub-models` 0.66.0 |
+| Runtime medido | QNN (Qualcomm Neural Network) |
+| Dispositivo de referencia | Dragonwing RB3 Gen 2 Vision Kit (QCS6490) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, `all-MiniLM-L6-v2`, es un transformer encoder de 6 capas y 22 millones de parametros que genera representaciones densas de 384 dimensiones. Se trata de un modelo de sentence embeddings derivado de MiniLM mediante destilacion, orientado a similitud semantica y recuperacion de informacion, no a generacion de texto. La model card de este repositorio no aporta informacion sobre el dataset de entrenamiento, el numero de tokens ni si hubo etapas de ajuste adicionales.
+El modelo base es all-MiniLM-L6-v2: un transformer encoder de 6 capas y 22 millones de parametros que mapea texto a un espacio vectorial de 384 dimensiones. Se entrena con objetivos de similitud de frases (contrastivos) para producir embeddings normalizados utiles en recuperacion semantica. Esta ficha no aporta informacion nueva sobre el entrenamiento del modelo original: no se detallan volumen de tokens, composicion del dataset ni fases de RLHF o DPO.
 
-La contribucion tecnica del repositorio es metodologica: la exportacion del modelo a ONNX desde la definicion `minilm_v2` de `qai-hub-models` 0.66.0 y su perfilado en un unico grafo mediante `submit_inference_job(..., profile=True)` de la API de Qualcomm AI Hub. El valor reportado corresponde a `execution_summary.estimated_inference_time` del job de perfilado (IDs de compilacion `jp8kdoxzp` y de perfilado `jgkkwz4yg`), con runtime QNN y opciones de compilacion por defecto de AI Hub. Se trata de una estimacion por grafo, no de la latencia extremo a extremo de una aplicacion.
+La contribucion tecnica del repositorio es el procedimiento de medicion. Se exporta el modelo a ONNX desde la definicion `minilm_v2` de `qai-hub-models` 0.66.0 y se compila y perfila mediante la API de Qualcomm AI Hub con `submit_inference_job(..., profile=True)`. El valor reportado (39.624 microsegundos) corresponde a `execution_summary.estimated_inference_time`, es decir, una estimacion por grafo y no una latencia extremo a extremo de aplicacion. Los identificadores de trabajo documentados son `jp8kdoxzp` (compilacion) y `jgkkwz4yg` (perfilado).
 
 ## Capacidades
 
-- Generacion de embeddings de frases y parrafos en un espacio vectorial de 384 dimensiones.
-- Similitud semantica entre textos y busqueda por vecino mas proximo.
-- Deduplicacion y agrupamiento de textos por similitud.
-- Clasificacion de texto ligera mediante embeddings como caracteristica de entrada.
-- Recuperacion de informacion (retrieval) en pipelines RAG de baja latencia.
-- Inferencia en dispositivo de borde sobre el SoC QCS6490 con runtime QNN.
-- No dispone de generacion de texto, tool calling, razonamiento multi-paso ni capacidades multimodales.
+- Generacion de embeddings de frases: salida de vectores de 384 dimensiones para similitud semantica y recuperacion.
+- Busqueda semantica y recuperacion densa (dense retrieval) sobre corpus de documentos.
+- Clustering y deduplicacion de textos por proximidad vectorial.
+- Clasificacion de texto mediante embeddings como caracteristica de entrada.
+- Ejecucion en hardware edge Qualcomm via QNN, con perfilado reproducible en AI Hub.
+- No soporta generacion de texto, razonamiento generativo, tool calling ni capacidades multimodales: es un encoder, no un modelo causal.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Busqueda semantica en el borde: el modelo puede indexar y consultar pequenos corpus locales en el propio dispositivo QCS6490, con una latencia estimada por inferencia de 39,6 ms para entradas de 128 tokens, suficiente para interacciones casi interactivas sin conexion.
-- Deduplicacion de registros en dispositivos industriales: comparar embeddings de descripciones o incidencias para agrupar duplicados antes de sincronizar con el backend, reduciendo trafico y coste de red.
-- Enrutamiento de consultas en asistentes embebidos: clasificar la intencion del usuario comparando el embedding de la consulta con prototipos precalculados, con coste de computo minimo en el SoC.
-- Filtrado previo en pipelines RAG: descartar fragmentos irrelevantes localmente antes de enviar candidatos a un modelo generativo en la nube, lo que reduce tokens y latencia extremo a extremo.
-- Clasificacion de texto en tiempo real en camaras y sensores: transformar transcripciones o etiquetas cortas en vectores para tareas de moderacion o categorizacion en el dispositivo.
-- Cache semantica de respuestas: detectar consultas equivalentes comparando embeddings para reutilizar respuestas previas, con una ventana de 128 tokens adecuada para consultas cortas.
-- Evaluacion de hardware en laboratorio: usar el dato de 39,6 ms como referencia para comparar configuraciones de compilacion, cuantizacion o versiones del runtime QNN sobre el mismo dispositivo.
+- Busqueda semantica en dispositivos edge: indexar y consultar un corpus local en el RB3 Gen 2 sin conexion a la nube, usando los 39,6 ms por consulta de 128 tokens como presupuesto de latencia.
+- Deduplicacion de registros en gateways IoT: agrupar lecturas o mensajes de texto similares antes de reenviarlos, aprovechando el bajo coste por inferencia en el QCS6490.
+- Clasificacion de incidencias en campo: convertir descripciones de texto en embeddings y asignar categoria por vecino mas cercano contra un conjunto etiquetado, con el modelo ejecutandose en el propio dispositivo.
+- Filtrado previo de contenido: descartar o agrupar textos irrelevantes en un pipeline local antes de enviar solo lo necesario a un modelo mayor en servidor.
+- Recomendacion de articulos o FAQ: calcular similitud entre la consulta del usuario y un catalogo de respuestas precalculadas en el dispositivo.
+- Validacion de pipelines de despliegue edge: usar la medicion como referencia de regresion al cambiar versiones de `qai-hub-models`, opciones de compilacion o cuantizacion en el QCS6490.
 
 ## Benchmarks y rendimiento
 
-La unica metrica publicada en el repositorio es la latencia de inferencia en el dispositivo de referencia.
+| Metrica | Valor |
+|---|---|
+| Tiempo de inferencia estimado | 39,6 ms (39.624 microsegundos) |
+| Entrada | 1 x 128 tokens (`input_ids`, `attention_mask`) |
+| Salida | 1 x 384 embedding |
+| Precision | fp32 ONNX, opciones por defecto de AI Hub |
+| Runtime | QNN |
+| Dispositivo | Dragonwing RB3 Gen 2 Vision Kit (QCS6490) |
+| Fecha de medicion | 2026-11-18 |
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Tiempo de inferencia estimado | 39,6 ms (39.624 µs) | 1 x 128 tokens, fp32 ONNX, QNN, opciones por defecto de AI Hub |
-| Entrada | `input_ids` y `attention_mask` de 1 x 128 | Perfilado de un unico grafo |
-| Salida | 1 embedding de 384 dimensiones | - |
-| Dispositivo | Dragonwing RB3 Gen 2 Vision Kit (QCS6490) | Fecha de medicion: 2026-11-18 |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K ni metricas de recuperacion) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, MTEB u otros) en la informacion disponible. El unico dato de rendimiento es la latencia de inferencia descrita.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el dispositivo objetivo, que es un SoC de borde sin GPU discreta; el modelo de 22 millones de parametros ocupa del orden de decenas de MB en fp32.
-- GPU recomendadas: el perfilado se realizo sobre la NPU/Hexagon del QCS6490 mediante el runtime QNN; no se reportan datos para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, el modelo subyacente es lo bastante pequeno para ejecutarse en cualquier GPU de consumo, aunque no se aportan mediciones en esa configuracion.
-- Opciones de despliegue: Qualcomm AI Hub con runtime QNN en el dispositivo de referencia; otras opciones (vLLM, llama.cpp, Ollama, TGI) no estan documentadas en la informacion disponible y, en el caso de vLLM o TGI, no son adecuadas para un encoder de embeddings.
-- Latencia y throughput: 39,6 ms por inferencia estimada en el QCS6490 para 128 tokens; no se publica throughput agregado ni latencia extremo a extremo.
+- Hardware de referencia: kit Dragonwing RB3 Gen 2 con SoC Qualcomm QCS6490 (plataforma edge, no GPU de escritorio).
+- VRAM: no aplica; el modelo corre en la NPU/SoC del dispositivo. No se dispone de cifras de memoria del perfilado.
+- GPU dedicadas (A100, H100, RTX 4090): no evaluadas en esta ficha; el modelo es lo bastante pequeno (22 M de parametros) para ejecutarse en CPU convencional, pero no hay mediciones publicadas aqui.
+- Despliegue: runtime QNN via Qualcomm AI Hub; el flujo documentado pasa por exportacion a ONNX y compilacion con `qai-hub-models` 0.66.0. Opciones como vLLM, llama.cpp, Ollama o TGI no aplican a un encoder de este tipo ni se han documentado.
+- Throughput: no disponible; solo se publica el tiempo estimado por inferencia, no peticiones por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimension del embedding | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Dimension de embedding | Contexto | Medicion en QCS6490 | Licencia |
 |---|---|---|---|---|---|
-| all-MiniLM-L6-v2 (objeto de esta medicion) | 22 M | 384 | 128 tokens en la medicion | Apache-2.0 (modelo original) | Hugging Face |
-| Otras variantes MiniLM de sentence-transformers | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de embeddings para el borde | no disponible | no disponible | no disponible | no disponible | no disponible |
+| all-MiniLM-L6-v2 (este) | 22 M | 384 | no disponible | 39,6 ms (fp32, 128 tokens) | Apache-2.0 |
+| Otras entradas de `qcs-model-zoo` | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alternativas de embeddings de la misma familia | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparables en la informacion proporcionada para establecer una comparativa cuantitativa con modelos alternativos.
+No se dispone de datos comparativos publicados en la informacion proporcionada para establecer una comparacion cuantitativa con otros modelos de embeddings en el mismo hardware.
 
 ## Limitaciones y advertencias
 
-- El repositorio no publica pesos ni artefactos compilados; solo numeros y metodologia. Para usar el modelo hay que partir de `sentence-transformers/all-MiniLM-L6-v2`.
-- La licencia del repositorio figura como no disponible; la model card indica que el modelo original es Apache-2.0, pero conviene verificar los terminos antes de un uso comercial.
-- El dato de 39,6 ms es una estimacion por grafo de AI Hub, no una latencia extremo a extremo; no incluye preprocesado, tokenizacion ni postprocesado.
-- La medicion usa fp32 sin cuantizacion explicita; una cuantizacion posterior podria alterar tanto la latencia como la calidad de los embeddings, y no se reportan resultados en ese escenario.
-- La ventana evaluada es de 128 tokens; entradas mas largas no estan cubiertas por la medicion y el limite nativo del modelo no se detalla en la informacion.
-- No se aportan datos sobre sesgos, idiomas soportados ni tasas de alucinacion; al ser un modelo de embeddings, el riesgo relevante es la perdida de matiz semantica en textos largos o especializados, no la generacion de contenido falso.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion independiente de los numeros publicados.
+- El repositorio no contiene pesos ni artefactos compilados; no es directamente utilizable como checkpoint. Para reproducir hay que exportar el modelo upstream y compilarlo.
+- La cifra de 39,6 ms es una estimacion por grafo de AI Hub, no una latencia extremo a extremo de aplicacion; no incluye preprocesado, tokenizacion ni postprocesado.
+- La medicion usa entradas de 128 tokens; el rendimiento con secuencias mas largas no esta documentado.
+- No hay datos de calidad (MTEB u otros) en esta ficha; la utilidad del modelo para una tarea concreta debe validarse con el modelo upstream.
+- Idiomas soportados no documentados; el modelo base esta orientado principalmente a ingles, pero esto no se confirma en la informacion disponible.
+- Riesgo de sesgo y alucinacion del modelo base no evaluado en esta ficha.
+- La licencia Apache-2.0 se infiere del modelo upstream citado en la model card; el repositorio en si no declara licencia en los metadatos de Hugging Face.
+- Sin descargas ni likes registrados; no hay evidencia de uso en produccion por terceros.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/anguoyang/minilm-v2-qcs6490
-- Modelo original: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-- Repositorio de seguimiento de la serie de mediciones: https://github.com/anguoyang/qcs-bench
-- Qualcomm AI Hub Models: https://github.com/quic/ai-hub-models
-- Qualcomm AI Hub: https://aihub.qualcomm.com/
+- Coleccion qcs-model-zoo: https://huggingface.co/collections/anguoyang/qcs-model-zoo-6af6783416f932ebae149279
+- Repositorio qcs-bench: https://github.com/anguoyang/qcs-bench
+- Solicitudes de evaluacion: https://forwarddeployedge.com/solutions/evaluation/
+- Modelo upstream (citado en la model card): https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2

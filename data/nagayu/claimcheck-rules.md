@@ -2,123 +2,104 @@
 
 ## Resumen
 
-ClaimCheck Rule Pack v1.1.0 es un paquete de reglas versionado publicado por el usuario NagaYu en Hugging Face. No es un modelo neuronal: el repositorio no contiene pesos, no se entrenó nada y no es cargable con `transformers`, pese a que la etiqueta `library_name: transformers` y el pipeline `text-classification` aparezcan en la barra lateral del Hub. Lo que contiene son las expresiones regulares, tablas de normalización, listas de supresión y presets de política que alimentan ClaimCheck, un verificador determinista de respuestas de LLM.
+ClaimCheck Rule Pack v1.1.0 es un paquete de reglas versionado publicado por NagaYu bajo licencia Apache 2.0. No es un modelo neuronal: no contiene pesos, no se entrenó con gradientes y no es cargable con `transformers` pese a la etiqueta `library_name` que exige el Hub. Lo que contiene son expresiones regulares, tablas de normalización, listas de supresión y presets de política que alimentan ClaimCheck, un verificador determinista de respuestas de LLM frente al contexto suministrado.
 
-El problema que resuelve es el de la verificabilidad de respuestas generadas contra el contexto entregado (habitual en arquitecturas RAG). Su premisa de diseño es que no se puede detectar toda alucinación, pero sí las alucinaciones peligrosas, porque son específicas: números, fechas, citas, entidades y URL se pueden comparar como cadenas tras normalizar. Cada afirmación extraída recibe un estado (`supported`, `derived`, `approximate`, `unsupported`, `contradicted`) y el sistema informa siempre de la cobertura, es decir, de cuánto no comprobó.
+El problema que aborda es la detección de alucinaciones en pipelines RAG y sistemas con guardrails. Su premisa es que, aunque no se puede detectar toda alucinación, las peligrosas suelen ser específicas (cifras, fechas, citas, entidades, URLs) y por tanto verificables como cadenas tras normalización. Cada afirmación extraída recibe uno de cinco estados: `supported`, `derived`, `approximate`, `unsupported` o `contradicted`, y el sistema informa siempre de la cobertura (`coverage`), es decir, qué proporción del texto no se comprobó.
 
-Es relevante porque ofrece una alternativa auditable y de coste mínimo (0,17 ms típicos, 99 ms en el peor caso de 20.000 caracteres sobre 2 vCPU) frente a verificadores neuronales, con licencia Apache-2.0 y separación limpia entre motor, reglas y políticas. El repositorio tiene 0 descargas y 0 likes en el momento de redactar esta ficha.
+La relevancia actual reside en su naturaleza determinista y su coste: verificación típica de 0,17 ms y un caso peor de 20.000 caracteres en 99 ms sobre 2 vCPU, con cero dependencias para la verificación. El paquete se publica separado de la aplicación para poder inspeccionarlo, compararlo con `diff` y citarlo de forma independiente, y todos los ficheros de `rules/` se generan programáticamente desde `python/app.py` para evitar divergencias entre código y documentación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Motor determinista de reglas: expresiones regulares, normalizacion de cadenas, tablas de magnitudes y aritmetica de 2-3 terminos. No es una red neuronal |
-| Parametros totales | No aplica: no hay pesos en el repositorio |
-| Parametros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | No aplica (no hay ventana de atencion). El coste escala con la longitud de la entrada: 20.000 caracteres en 99 ms sobre 2 vCPU |
-| Tipos de cuantizacion | No aplica: no hay pesos que cuantizar |
-| Idiomas soportados | Ingles (en) y japones (ja), incluidas tablas de eras japonesas y factores de magnitud 千/万/億/兆 |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No hay pesos. Los artefactos son ficheros JSON de reglas (`rules/`) y de politicas (`policies/`) |
-| Libreria declarada | transformers (etiqueta del Hub; el propio autor indica que es impuesta y enganosa) |
-| Pipeline declarado | text-classification |
-| Dependencias para verificacion | Ninguna (Python puro). pandas y gradio solo para el panel y la interfaz |
-| Version del paquete | v1.1.0 |
-| Fecha de creacion | 2026-09-19 |
-| Ultima actualizacion | 2026-09-20 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | No aplica: motor de reglas determinista (regex, tablas de normalización, aritmética de 2-3 términos); no es una red neuronal |
+| Parametros totales | 0 (no contiene pesos) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible (no hay ventana de atención; el límite práctico lo marca el coste de verificación: 20.000 caracteres en 99 ms como caso peor) |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | Inglés y japonés (incluye factores de magnitud 千/万/億/兆 y offsets de eras japonesas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No aplica; se distribuyen ficheros JSON (`manifest.json`, `numeric.json`, `dates.json`, `entities.json`, `quotes.json`, `output_safety.json`, `leak_detection.json`, `sentences.json` y seis presets en `policies/`) |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento. El autor lo declara explicitamente: no se calcularon gradientes ni se realizo ajuste alguno, y presentarlo como un modelo entrenado seria una afirmacion falsa. La arquitectura real es una cadena de procesamiento determinista: extraccion de afirmaciones verificables como cadenas (numeros, fechas, citas, entidades, URL), normalizacion de ambos lados y asignacion de un unico estado por afirmacion. Los numeros pueden resolverse por aritmetica de 2-3 terminos, en cuyo caso se devuelve la formula empleada.
+No hay arquitectura neuronal ni entrenamiento. El sistema es un verificador determinista que opera en cuatro fases: extracción de afirmaciones verificables como cadenas (números, fechas, citas, entidades, URLs), normalización de ambos lados (respuesta y contexto), comparación y asignación de estado. La fase `derived` permite validar cifras computables a partir de números del contexto mediante aritmética de dos o tres términos, devolviendo la fórmula empleada. La fase `contradicted` detecta valores cercanos pero distintos en el contexto, que es el caso de mayor valor para guardrails.
 
-El paquete se organiza en `rules/` y `policies/`. En `rules/` figuran `manifest.json` (versiones, tipos de afirmacion, estados, veredictos, hechos del motor), `numeric.json` (reconocimiento numerico y factores de magnitud k/M/B y 千/万/億/兆), `dates.json` (patrones de fecha, desplazamientos de eras japonesas, nombres de meses), `entities.json` (patrones de entidad, mas de 200 palabras vacias, codigos de divisa ISO), `quotes.json` (patrones de cita y umbrales de similitud), `output_safety.json` (prefijos de credenciales, validacion Luhn, JWT, umbrales de entropia), `leak_detection.json` (patrones de fuga de system prompt y de eco de inyeccion de prompt) y `sentences.json` (segmentacion de frases, que actua como denominador de la cobertura). Todos los ficheros de `rules/` se generan programaticamente desde `python/app.py`, de modo que no pueden divergir del codigo que documentan: es el mecanismo de diseno que evita la deriva entre implementacion y documentacion.
-
-Los presets de politica van numerados del 01 al 06 y su orden es intencionado: `01-observe` (no bloquea nada salvo seguridad critica, pensado para medir falsos positivos), `02-numeric-date-only` (solo NUMERIC y DATE, maxima precision), `03-retry-on-contradiction` (primer preset que consume un reintento, solo en contradicciones), `04-strict` (aplicacion completa), `05-low-latency` (CPU limitada o alto rendimiento) y `06-tolerant-numbers` (fuentes que redondean). El autor advierte de forma explicita que no se debe empezar por el preset 04. Existe un port a JavaScript con paridad de comportamiento verificada al 100% frente a la implementacion en Python sobre los 158 casos de evaluacion.
+El paquete incluye tablas de normalización numérica con factores de magnitud para notación japonesa y anglosajona (k/M/B), patrones de fechas con offsets de eras japonesas y nombres de meses, más de 200 stopwords y códigos de divisa ISO para entidades, umbrales de similitud para citas, y módulos de seguridad de salida (prefijos de credenciales, validación Luhn, JWT, umbrales de entropía) y de detección de fugas (patrones de filtración de system prompt y eco de inyección de prompt). La segmentación de frases en `sentences.json` define el denominador de la métrica de cobertura. La implementación Python y su port a JavaScript en el Space mantienen, según el autor, un 100% de paridad de comportamiento sobre los 158 casos de evaluación.
 
 ## Capacidades
 
-- Verificacion de afirmaciones contra contexto: clasifica cada afirmacion en `supported`, `derived` (computable por aritmetica de 2-3 terminos, con formula devuelta), `approximate` (parafrasis, fecha mas granular, URL relacionada), `unsupported` o `contradicted` (el contexto contiene un valor cercano pero distinto).
-- Metrica de cobertura: informa siempre de la proporcion de contenido no comprobado, junto con `verdict`, `grounding_score` y `coverage`.
-- Comprobacion numerica y de fechas: normalizacion de magnitudes (k/M/B, 千/万/億/兆) y desplazamientos de eras japonesas.
-- Comprobacion de entidades, citas y URL, con umbrales de similitud configurables para citas y mas de 200 palabras vacias para entidades.
-- Seguridad de salida: deteccion de prefijos de credenciales, numeros de tarjeta mediante Luhn, JWT y umbrales de entropia.
-- Deteccion de fuga de system prompt y de eco de patrones de inyeccion de prompt.
-- Politicas preseleccionadas y auditables: seis presets JSON directamente utilizables como argumento `policy_json` del endpoint `/verify` del Space.
-- Soporte bilingue ingles-japones.
-- Integracion por API REST en servidor (implementacion Python) o en navegador sin envio de datos (Space y port JavaScript, con paridad de comportamiento del 100%).
-- No soporta tool calling, agentes, vision, audio ni modos de razonamiento: no es un modelo generativo.
+- Verificación de afirmaciones numéricas, fechas, citas textuales, entidades y URLs contra un contexto dado.
+- Clasificación en cinco estados con retorno de la fórmula en los casos `derived`.
+- Cálculo de `grounding_score` y `coverage` para cuantificar cuánto se comprobó y cuánto quedó sin verificar.
+- Detección de contradicciones por valor cercano pero distinto, no solo por ausencia de respaldo.
+- Seguridad de salida: detección de credenciales por prefijo, validación Luhn, JWT y umbrales de entropía.
+- Detección de filtración de system prompt y de eco de inyección de prompt.
+- Presets de política escalonados listos para usar como argumento `policy_json` del endpoint `/verify`.
+- Soporte bilingüe inglés-japonés en normalización numérica y de fechas.
+- No soporta tool calling, agentes, visión, audio ni generación de texto: no es un modelo generativo.
 
 ## Casos de uso
 
-- Verificacion de groundedness en pipelines RAG: antes de devolver la respuesta de un LLM al usuario, se pasa la respuesta junto con el contexto recuperado y se marca cada cifra, fecha o cita que no este respaldada. El coste de 0,17 ms por verificacion lo hace viable en linea sin penalizar la latencia del servicio.
-- Guardarrail en atencion al cliente automatizada: con el preset `03-retry-on-contradiction`, el sistema reintenta solo cuando detecta una contradiccion (por ejemplo, un margen operativo afirmado que no se deduce de las cifras del contexto), evitando reintentos innecesarios en el resto de casos.
-- Deteccion de fuga de system prompt en asistentes desplegados: los patrones de `leak_detection.json` permiten comprobar si la salida reproduce el prompt de sistema o ecos de intentos de inyeccion, sin necesidad de un clasificador neuronal adicional.
-- Filtrado de credenciales y datos sensibles en respuestas generadas: los prefijos de credenciales conocidos, la validacion Luhn para tarjetas, la deteccion de JWT y los umbrales de entropia de `output_safety.json` permiten bloquear la salida antes de que llegue al cliente.
-- Auditoria y regresion de un pipeline de evaluacion: el conjunto `NagaYu/claimcheck-eval` (158 casos bilingues) y la conformidad de especificacion 158/158 permiten usar el paquete como prueba de regresion reproducible y versionada frente a cambios en el verificador.
-- Atencion al cliente de banca o seguros: el preset `02-numeric-date-only` limita la verificacion a NUMERIC y DATE, los dos chequeos de mayor precision, para minimizar falsos positivos cuando el coste de bloquear una respuesta valida es alto.
-- Despliegue en entorno con CPU limitada o alto caudal: el preset `05-low-latency` esta disenado para ese escenario, y el peor caso medido (20.000 caracteres, 99 ms sobre 2 vCPU) acota el coste maximo por peticion.
-- Verificacion en el navegador con requisitos de privacidad: el Space y su port JavaScript ejecutan las mismas reglas sin enviar datos a ningun servidor, util para entornos donde el contexto no puede salir del cliente.
-- Verificacion de cifras procedentes de fuentes que redondean: el preset `06-tolerant-numbers` esta pensado para contextos donde el redondeo es aceptable y una comparacion estricta generaria falsos positivos.
+- Guardrail en pipelines RAG: tras generar una respuesta, se verifica cada cifra y fecha contra los fragmentos recuperados; el preset `02-numeric-date-only` ofrece la configuración de menor tasa de falsos positivos para empezar en producción.
+- Validación de informes financieros generados: el estado `derived` permite comprobar márgenes y variaciones calculadas a partir de ingresos y beneficios presentes en el contexto, devolviendo la fórmula aplicada para auditoría.
+- Reintento automático ante contradicción: con el preset `03-retry-on-contradiction` se dispara una regeneración solo cuando el contexto contiene un valor cercano pero distinto, lo que evita reintentos innecesarios por simples ausencias.
+- Protección frente a filtración de prompts: `leak_detection.json` detecta ecos del system prompt y patrones de inyección en la salida antes de devolverla al usuario.
+- Saneado de salidas con datos sensibles: `output_safety.json` bloquea cadenas con prefijos de credenciales, JWT válidos por estructura o alta entropía, útil en asistentes con acceso a configuraciones.
+- Despliegue de alto rendimiento en CPU: el preset `05-low-latency` está pensado para entornos con CPU limitada y alto volumen, con verificación típica de 0,17 ms y sin dependencias externas.
+- Evaluación comparativa de modelos: integrado en un arnés de evaluación, permite medir tasas de contradicción y cobertura por modelo y versión de prompt usando las etiquetas `tags_json`.
+- Verificación en navegador sin envío de datos: el Space ejecuta un port JavaScript de las mismas reglas, adecuado para entornos donde el texto no puede salir del cliente.
 
 ## Benchmarks y rendimiento
 
-Medido sobre el conjunto `NagaYu/claimcheck-eval` (158 casos bilingues):
-
 | Metrica | Resultado |
 |---|---|
-| Conformidad de especificacion | 158/158 (100%) |
-| Exhaustividad a nivel de respuesta (casos que debian marcarse y se marcaron) | 56/56 (100%) |
-| Respuestas limpias aceptadas | 44/46 (96%) |
-| Falsos positivos conocidos | 22 (13,9%) |
-| Falsos negativos conocidos | 3 (1,9%) |
-| Latencia p50 | Dato truncado en la informacion disponible |
-| Latencia tipica de verificacion | 0,17 ms |
-| Peor caso, 20.000 caracteres, 2 vCPU | 99 ms |
-| Paridad de comportamiento Python / JavaScript | 100% sobre los 158 casos |
+| Conformidad con especificación | 158/158 (100%) sobre `NagaYu/claimcheck-eval` |
+| Paridad Python-JavaScript | 100% de comportamiento sobre los 158 casos |
+| Latencia típica de verificación | 0,17 ms |
+| Caso peor (20.000 caracteres, 2 vCPU) | 99 ms |
+| Dependencias para verificación | 0 (pandas y gradio solo para dashboard y UI) |
 
-No se han publicado en la informacion disponible resultados comparativos frente a otros verificadores de groundedness.
+No se han publicado resultados de benchmarks comparativos con modelos de detección de alucinaciones neuronales en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU: no necesaria. El motor de verificacion no ejecuta operaciones tensoriales.
-- CPU: suficiente con 2 vCPU para el peor caso medido de 20.000 caracteres en 99 ms; el caso tipico es de 0,17 ms.
-- VRAM: no aplica. Al no haber pesos no hay requisito de memoria de video.
-- RAM: no disponible en la informacion proporcionada. Las dependencias de verificacion son cero en Python puro, por lo que el consumo lo determina el tamano de los JSON de reglas y politicas cargados.
-- GPU de consumo (RTX 4090, etc.): irrelevantes para este componente; solo serian necesarias para el modelo generativo cuya salida se verifica.
-- Opciones de despliegue: API REST en servidor mediante la implementacion Python (`python/app.py`), Space de Hugging Face con interfaz Gradio (endpoint `/verify`, argumento `policy_json`), o port JavaScript embebido en navegador sin envio de datos.
-- Latencia: 0,17 ms tipicos; 99 ms en el peor caso de 20.000 caracteres sobre 2 vCPU. El percentil p50 de la evaluacion esta truncado en la informacion disponible.
-- Throughput: no disponible.
+- VRAM: no requiere GPU; la verificación corre en CPU.
+- CPU: el caso peor documentado son 2 vCPU para 20.000 caracteres en 99 ms.
+- GPU recomendadas: no aplica.
+- Cabe en cualquier hardware consumer, incluidos entornos sin acelerador.
+- Despliegue: API REST en Python (`python/`) para servidor, o el Space de Hugging Face para uso en navegador con port JavaScript.
+- Dependencias: pandas y gradio únicamente para el dashboard y la interfaz; el núcleo de verificación no tiene dependencias.
+- Throughput: no publicado de forma agregada; a partir de la latencia típica de 0,17 ms por verificación, el límite práctico lo fija el coste de serialización y red, no el cómputo.
 
 ## Comparativa con modelos similares
 
-No se ha proporcionado informacion de benchmarks ni especificaciones de alternativas comparables, por lo que las celdas cuantitativas se marcan como no disponibles. La comparacion relevante es de categoria, no de rendimiento: este paquete pertenece a la familia de verificadores de groundedness y guardarrailes de salida, donde conviven tanto clasificadores neuronales como conjuntos de reglas.
+| Criterio | ClaimCheck Rule Pack | Verificadores neuronales (p. ej. clasificadores NLI) | Métricas tipo RAGAS o DeepEval |
+|---|---|---|---|
+| Naturaleza | Reglas deterministas | Red neuronal entrenada | Métricas y heurísticas combinadas |
+| Pesos | Ninguno | Cientos de millones a miles de millones | Varía; a menudo depende de un LLM juez |
+| Determinismo | Total | No determinista en generación; dependiente del umbral | Dependiente del juez |
+| Coste por verificación | 0,17 ms típico, sin GPU | Milisegundos a decenas de milisegundos en GPU | Segundos si usa LLM juez |
+| Cobertura declarada | Explícita (`coverage`) | Rara vez expuesta | Parcial |
+| Idiomas | Inglés y japonés | Habitualmente multilingüe | Variable |
+| Licencia | Apache 2.0 | Variable | Variable |
 
-| Alternativa | Categoria | Parametros | Contexto | Licencia | Datos comparativos |
-|---|---|---|---|---|---|
-| NagaYu/claimcheck-rules | Reglas deterministas, sin pesos | No aplica | No aplica | Apache-2.0 | Ver tabla de benchmarks |
-| Verificadores neuronales de groundedness (NLI / clasificadores de fidelidad) | Red neuronal | No disponible | No disponible | No disponible | No disponible |
-| Frameworks de guardarrailes basados en reglas y validadores | Reglas / DSL | No aplica | No aplica | No disponible | No disponible |
-
-Nota: la busqueda web asociada a esta ficha no devolvio ningun resultado relacionado con el modelo, por lo que no se dispone de cifras de terceros con las que contrastarlo.
+No se dispone de comparaciones numéricas directas con alternativas concretas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo neuronal. No hay pesos, no hubo entrenamiento y no se puede cargar con `transformers`, pese a las etiquetas `library_name: transformers` y `pipeline_tag: text-classification` que impone el Hub. Confundirlo con un modelo entrenado seria una afirmacion falsa.
-- Solo verifica lo que se puede comprobar de forma determinista como cadena. Una afirmacion semanticamente incorrecta que no contenga numeros, fechas, citas, entidades o URL comparables no sera detectada.
-- Tasa de falsos positivos del 13,9% (22 casos) sobre el conjunto de evaluacion. El propio autor advierte de que un verificador pierde a sus usuarios la primera vez que da una falsa alarma, de ahi el despliegue escalonado.
-- Tasa de falsos negativos del 1,9% (3 casos): existen alucinaciones peligrosas que el sistema no marca.
-- La respuesta limpia se acepta en el 96% de los casos (44 de 46), es decir, un 4% de respuestas validas no pasa el filtro en ese conjunto.
-- Idiomas limitados a ingles y japones. El comportamiento en castellano no esta cubierto por el conjunto de evaluacion ni por las tablas de normalizacion documentadas.
-- El dato de latencia p50 esta truncado en la model card disponible; no debe citarse como cifra definitiva.
-- El paquete tiene 0 descargas y 0 likes, por lo que no cuenta con validacion de la comunidad mas alla de la evaluacion del propio autor.
-- Los ficheros de `rules/` se generan desde `python/app.py`; modificar las reglas a mano rompe la garantia de no divergencia entre documentacion y codigo.
-- La licencia Apache-2.0 permite uso comercial, pero no se documentan garantias ni soporte. La idoneidad para produccion debe validarse con el propio conjunto de datos antes de activar los presets de aplicacion estricta.
-- No admite tool calling, agentes, vision, audio ni razonamiento multi-paso: es un componente de verificacion, no un generador.
+- No detecta alucinaciones que no sean afirmaciones específicas verificables como cadenas; el propio autor lo declara explícitamente.
+- No es un modelo neuronal: presentarlo como tal sería una afirmación falsa, y la etiqueta `library_name: transformers` del Hub es un requisito de plataforma, no una indicación de cargabilidad.
+- Cobertura limitada por diseño: solo se comprueba lo que cae en los tipos de afirmación soportados; el resto queda fuera y solo se refleja en la métrica `coverage`.
+- Soporte de idiomas restringido a inglés y japonés en normalización numérica y de fechas; otros idiomas no están cubiertos por las tablas.
+- Riesgo de falsos positivos en el preset `04-strict`; el autor recomienda no arrancar en ese nivel y pasar por las etapas 1 a 3.
+- El preset `06-tolerant-numbers` existe para fuentes que redondean; usarlo sin ese supuesto degrada la detección de contradicciones.
+- Dependencia de la calidad del contexto: si el contexto recuperado es incorrecto, la verificación validará afirmaciones contra una fuente errónea.
+- Licencia Apache 2.0 permite uso comercial, pero no se documentan garantías ni soporte.
+- Proyecto con 0 descargas y 0 likes en el momento de la consulta; madurez y comunidad limitadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/NagaYu/claimcheck-rules
-- Space de demostracion: https://huggingface.co/spaces/NagaYu/ClaimCheck
-- Conjunto de evaluacion: https://huggingface.co/datasets/NagaYu/claimcheck-eval
-- La busqueda web realizada no devolvio resultados relevantes para este modelo, su autor ni su espacio; el resto de enlaces del ecosistema no estan disponibles en la informacion proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/NagaYu/claimcheck-rules
+- Space de ClaimCheck: https://huggingface.co/spaces/NagaYu/ClaimCheck
+- Conjunto de evaluación: https://huggingface.co/datasets/NagaYu/claimcheck-eval

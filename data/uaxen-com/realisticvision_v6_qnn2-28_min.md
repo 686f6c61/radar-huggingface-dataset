@@ -2,48 +2,49 @@
 
 ## Resumen
 
-RealisticVision_V6_qnn2.28_min es una conversión del modelo de difusión text-to-image Realistic_Vision_V6.0_B1_noVAE (de SG161222) a un formato optimizado para el runtime Qualcomm QNN versión 2.28, en su variante "min". El autor de la conversión es el usuario uaxen-com, que publica el resultado en Hugging Face como un repositorio de aproximadamente 1 GB. El modelo base es un checkpoint de Stable Diffusion 1.5 afinado para generar imágenes fotorrealistas, sin VAE incluido.
+RealisticVision_V6_qnn2.28_min es una conversión del modelo de difusión text-to-image Realistic_Vision_V6.0_B1_noVAE (original de SG161222) a un formato optimizado para el runtime QNN 2.28, presumiblemente orientado a la NPU Hexagon de Qualcomm. El autor de la conversión es el usuario uaxen-com, que mantiene un repositorio agregador de modelos Stable Diffusion 1.5 convertidos a este formato propietario. No se trata de un modelo entrenado desde cero, sino de un artefacto de despliegue derivado del checkpoint original.
 
-La relevancia de esta ficha es acotada: no se trata de un modelo nuevo ni de un fine-tune original, sino de un artefacto de despliegue orientado a ejecutar generación de imágenes en hardware Qualcomm (típicamente SoCs Snapdragon con aceleración NPU/Hexagon) mediante QNN. La conversión sigue una guía pública de conversión de modelos SD 1.5 a QNN 2.28 en modo mínimo.
+El modelo base, Realistic Vision V6.0 B1, es un fine-tune de Stable Diffusion 1.5 especializado en fotografía realista, muy popular en Civitai para generación de retratos e imágenes fotorrealistas. La conversión a QNN 2.28 busca permitir su ejecución en hardware con acelerador neuronal Qualcomm, algo relevante para despliegue en dispositivos móviles o edge con eficiencia energética.
 
-No se dispone de información sobre licencia, idiomas, parámetros exactos ni resultados de benchmarks en la documentación disponible. La model card es mínima y se limita a indicar el modelo base y el enlace a la guía de conversión.
+El repositorio ocupa 13,5 GB y no incluye VAE integrado (la variante del checkpoint base es "noVAE"). La información publicada por el autor es mínima: no hay model card descriptiva, ni datos de entrenamiento, ni benchmarks. La licencia del artefacto no está especificada, lo que constituye un riesgo relevante para uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión latente (UNet + text encoder CLIP), derivada de Stable Diffusion 1.5; formato de ejecución QNN 2.28 |
-| Parámetros totales | no disponible (el modelo base SD 1.5 ronda los 860 M en UNet; el total del pipeline no se especifica en la información) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen; el text encoder CLIP admite 77 tokens) |
-| Tipos de cuantización | variante "min" de QNN 2.28; detalles de precisión (p. ej. int8/float16) no disponibles |
-| Idiomas soportados | no disponibles (el prompt se procesa vía CLIP, predominantemente inglés) |
+| Arquitectura | Difusión latente (U-Net, familia Stable Diffusion 1.5) |
+| Parametros totales | no disponible (el checkpoint SD 1.5 base ronda 860 M en la U-Net; el dato exacto de esta conversión no se publica) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no aplica a modelos de difusión; resolución de imagen no especificada) |
+| Tipos de cuantizacion | qnn2.28_min (formato QNN 2.28, presumiblemente cuantizado) |
+| Idiomas soportados | no disponible (los prompts en SD 1.5 suelen funcionar mejor en inglés) |
 | Licencia | no disponible |
-| Formato de pesos | artefactos QNN 2.28 (no safetensors ni GGUF) |
+| Formato de pesos | QNN 2.28 (conversión desde safetensors originales) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, Realistic_Vision_V6.0_B1_noVAE, es un checkpoint de Stable Diffusion 1.5 afinado por SG161222 para generar imágenes fotorrealistas. La arquitectura es la clásica de difusión latente: un UNet con bloques residuales y atención, un text encoder CLIP para condicionamiento textual y un decodificador VAE que en este caso se distribuye por separado (la variante "noVAE" excluye el VAE del checkpoint). El pipeline es text-to-image.
+El modelo subyacente es un U-Net de difusión latente propio de Stable Diffusion 1.5, con encoder de texto CLIP y sin VAE incluido en esta variante ("noVAE"). Realistic Vision V6.0 B1 es un fine-tune del checkpoint base de SD 1.5, orientado a estética fotográfica realista mediante ajuste sobre datasets de imágenes reales; no se dispone de detalles del dataset, número de pasos ni uso de RLHF/DPO en la información proporcionada.
 
-Esta publicación concreta no aporta información sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO), y tampoco documenta el proceso de conversión más allá de la referencia a una guía externa. La innovación técnica, si puede llamarse así, es el propio proceso de conversión a QNN 2.28 en modo "min", que empaqueta el grafo para su ejecución en el runtime de Qualcomm; no hay indicios de decodificación especulativa, atención lineal ni otras modificaciones arquitectónicas.
+La innovación de este artefacto no está en el entrenamiento sino en la conversión: el autor transforma los pesos safetensors originales al formato QNN 2.28 mediante un script propio (github.com/uaxen/sd15conv) siguiendo una guía pública. Este formato está pensado para ejecución en la NPU Hexagon de SoCs Qualcomm, lo que permite inferencia en dispositivos móviles o plataformas edge con aceleración dedicada. No se documenta el esquema exacto de cuantización (bits, granularidad) ni las métricas de degradación introducidas por la conversión.
 
 ## Capacidades
 
-- Generación de imágenes text-to-image con estética fotorrealista, heredada del fine-tune Realistic Vision V6.
-- Condicionamiento mediante prompts de texto procesados por CLIP (hasta 77 tokens por prompt).
-- Ejecución en hardware Qualcomm mediante el runtime QNN 2.28, orientada a despliegue en dispositivos con NPU Hexagon.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modos de "thinking".
-- No se documentan capacidades multimodales de entrada (imagen-a-imagen, inpainting, controlnet) en esta conversión.
-- Capacidades multilingües: no disponibles; el text encoder CLIP está entrenado predominantemente en inglés.
+- Generación de imágenes text-to-image con estética fotorrealista (retratos, escenas cotidianas, fotografía de producto).
+- Soporte de prompts negativos y pesos de atención propios de la familia SD 1.5.
+- Compatible con técnicas habituales del ecosistema SD 1.5: sampler, CFG scale, seeds, LoRAs (sujeto a compatibilidad con el runtime QNN).
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo generativo de imagen, no un LLM.
+- Capacidades multilingües limitadas al tokenizador CLIP de SD 1.5 (mejor rendimiento en inglés).
+- No incluye VAE en este artefacto; requiere un VAE externo compatible para decodificar latentes a imagen.
 
 ## Casos de uso
 
-- Generación de imágenes en dispositivos móviles con Snapdragon: el formato QNN 2.28 permite ejecutar el pipeline en la NPU del dispositivo, reduciendo el consumo energético frente a ejecución en CPU/GPU.
-- Prototipado de apps de creación de imágenes offline: al no requerir conexión a un servidor, el modelo puede integrarse en aplicaciones Android que generen ilustraciones o avatares localmente.
-- Pruebas de rendimiento en edge: útil para evaluar latencia y throughput de SD 1.5 convertido a QNN en distintos SoCs Qualcomm.
-- Demos de investigación sobre cuantización y despliegue: sirve como artefacto de referencia para comparar la variante "min" frente a otras conversiones QNN.
-- Generación de contenido visual para entornos con requisitos de privacidad: al ejecutarse en local, los prompts no salen del dispositivo.
-- Evaluación de fidelidad de la conversión: permite comparar la calidad de imagen respecto al checkpoint original en FP16 para medir la degradación introducida por la conversión.
+- Generación de retratos realistas en aplicaciones móviles: al estar convertido a QNN 2.28, puede ejecutarse en la NPU Hexagon de smartphones Qualcomm, permitiendo generación de avatares o retratos en el dispositivo sin enviar datos a la nube.
+- Prototipado de imágenes de producto para e-commerce: el sesgo fotorrealista del modelo base lo hace adecuado para generar mockups de producto con iluminación natural, útil en catálogos preliminares.
+- Creación de contenido para redes sociales: generación de imágenes de estilo fotográfico para campañas, con control mediante prompts negativos para evitar artefactos.
+- Herramientas de edición fotográfica asistida: integrado en pipelines de inpainting/outpainting (con el runtime adecuado) para rellenar o extender imágenes con coherencia fotográfica.
+- Investigación en despliegue edge de modelos de difusión: útil como caso de estudio para medir latencia y consumo en NPU Qualcomm frente a ejecución en GPU.
+- Generación de datasets sintéticos de imágenes realistas para entrenamiento de modelos de visión, con la cautela de posibles sesgos del checkpoint original.
+- Aplicaciones de privacidad: generación local en dispositivo sin conexión, relevante para sectores con requisitos de confidencialidad.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +52,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa aproximadamente 1 GB, lo que sugiere pesos cuantizados y un pipeline sin VAE incluido.
-- Hardware objetivo: SoCs Qualcomm con soporte QNN 2.28 (familias Snapdragon con NPU Hexagon); no está pensado para GPU NVIDIA ni para ejecución estándar en PyTorch.
-- VRAM estimada: no disponible; en el hardware objetivo se emplea memoria unificada del SoC, no VRAM dedicada.
-- No cabe esperar despliegue directo en vLLM, llama.cpp, Ollama ni TGI, ya que estos runtimes no soportan el formato QNN.
+- VRAM estimada: no disponible para el formato QNN (no usa VRAM convencional); el checkpoint SD 1.5 en fp16 requiere en torno a 4-6 GB en GPU, pero esta conversión está pensada para NPU Qualcomm.
+- GPU recomendadas: no aplica directamente; el artefacto QNN 2.28 está orientado a NPU Hexagon de SoCs Qualcomm (Snapdragon). Para ejecutar el modelo base en GPU se usarían RTX 3060/4060 o superiores.
+- Cabe en GPU consumer: el modelo base SD 1.5 sí cabe en GPUs con 6 GB o más; la conversión QNN no está pensada para GPU.
+- Opciones de despliegue: runtime QNN 2.28 (Qualcomm AI Engine Direct / QNN SDK); para el modelo base, Diffusers, ComfyUI, Automatic1111, InvokeAI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Hardware objetivo | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| RealisticVision_V6_qnn2.28_min | QNN 2.28 | Qualcomm (NPU Hexagon) | no disponible | Hugging Face (uaxen-com) |
-| SG161222/Realistic_Vision_V6.0_B1_noVAE | safetensors (diffusers) | GPU NVIDIA/AMD, CPU | no disponible en la información | Hugging Face (SG161222) |
-| Otras conversiones QNN de SD 1.5 | QNN | Qualcomm | variable | no disponible en la información |
-
-La comparación directa con alternativas de la misma categoría (conversiones QNN de SD 1.5) no está disponible en la información proporcionada.
+| Modelo | Parametros | Contexto/resolucion | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RealisticVision_V6_qnn2.28_min | no disponible (base SD 1.5) | no disponible | no disponible | no disponible | Hugging Face (uaxen-com) |
+| SG161222/Realistic_Vision_V6.0_B1_noVAE | ~860 M (U-Net SD 1.5) | 512x512 nativo | referencia del fine-tune original | CreativeML OpenRAIL-M (según autor original) | Hugging Face |
+| Stable Diffusion 1.5 base | ~860 M (U-Net) | 512x512 nativo | calidad fotorrealista inferior al fine-tune | CreativeML OpenRAIL-M | Hugging Face / múltiples |
+| SDXL 1.0 | ~2,6 B (U-Net) + refiner | 1024x1024 nativo | mayor calidad y resolución | CreativeML OpenRAIL++-M | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La model card es mínima: no documenta licencia, precisión de cuantización ni limitaciones de uso, lo que dificulta evaluar su idoneidad para producción.
-- Al derivar de un fine-tune fotorrealista de SD 1.5, hereda los sesgos del dataset de entrenamiento original y del checkpoint base, no documentados aquí.
-- Riesgo de alucinación visual y de artefactos propios de la difusión latente, potencialmente amplificados por la conversión y cuantización a QNN.
-- El prompt está limitado a 77 tokens por el text encoder CLIP y funciona principalmente en inglés.
-- El VAE no está incluido en el checkpoint base ("noVAE"); es necesario disponer de un VAE compatible por separado para decodificar las latentes.
-- Restricciones de licencia para uso comercial: no disponibles; debe verificarse la licencia del modelo base antes de cualquier uso comercial.
-- El artefacto está atado al runtime QNN 2.28; cambios de versión del runtime o de SoC pueden romper la compatibilidad.
+- Licencia no especificada en el repositorio: riesgo legal para uso comercial; conviene verificar la licencia del checkpoint original (CreativeML OpenRAIL-M) y la del artefacto convertido.
+- No incluye VAE: requiere un VAE externo compatible, lo que añade un paso de configuración.
+- La conversión a QNN 2.28 puede introducir degradación de calidad respecto al modelo original; no se publican métricas de fidelidad.
+- Sesgos heredados del checkpoint base: el fine-tune fotorrealista de SD 1.5 tiende a sobrerrepresentar ciertos cánones estéticos y puede reproducir sesgos demográficos del dataset original.
+- Riesgo de alucinación visual: generación de detalles anatómicos o textuales incorrectos, habitual en SD 1.5.
+- Limitación de resolución nativa a 512x512; resoluciones mayores requieren upscaling externo.
+- Idioma: prompts en inglés funcionan mejor; el soporte multilingüe es limitado.
+- Documentación mínima: sin model card descriptiva, sin datos de cuantización ni benchmarks, lo que dificulta su evaluación rigurosa.
+- Dependencia de hardware Qualcomm: el formato QNN limita su portabilidad a otras plataformas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/uaxen-com/RealisticVision_V6_qnn2.28_min
+- Repositorio Hugging Face: https://huggingface.co/uaxen-com/RealisticVision_V6_qnn2.28_min
+- Repositorio agregador de conversiones: https://huggingface.co/uaxen-com/stable_diffusion_1.5_models_qnn2.28_min/tree/main
 - Modelo base: https://huggingface.co/SG161222/Realistic_Vision_V6.0_B1_noVAE
-- Guía de conversión citada: https://ld-guide.chino.icu/conversion/sd15
+- Modelo original en Civitai: https://civitai.com/models/4201/realistic-vision-v60-b1?modelVersionId=245598
+- Guía de conversión: https://ld-guide.chino.icu/conversion/sd15
+- Script de conversión: https://github.com/uaxen/sd15conv

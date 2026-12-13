@@ -2,100 +2,90 @@
 
 ## Resumen
 
-UOGW Tornado Trends Suite (advanced) es un paquete de modelos de investigación publicado por el usuario aerostratospheric (Aerostratospheric, midwestsds.com) en Hugging Face. No es una red neuronal ni un modelo de lenguaje: se distribuye como artefactos de scikit-learn serializados con joblib bajo la etiqueta pipeline_tag `tabular-classification`, orientados a climatología de tornados en Estados Unidos y, en particular, a tendencias en el Medio Oeste y en el condado de Clark.
+UOGW Tornado Trends Suite es un paquete de investigación de climatología de tornados publicado por Aerostratospheric (Midwest Stratospheric Data Systems), una organización sin ánimo de lucro de Illinois. No es un modelo de lenguaje ni una red neuronal profunda: se trata de un conjunto de tres clasificadores/regresores de scikit-learn serializados en formato `.joblib` que trabajan sobre características tabulares derivadas del SPC Severe Weather Database (1950-2024) de NOAA/SPC, con unos 71.800 registros de entrenamiento.
 
-El paquete agrupa cuatro cabezas funcionales: `state_month_count` (recuento esperado de tornados por estado, mes y año a partir del registro SPC 1950-2024), `ef_severity` (clasificación de severidad EF/magnitud en bins 0-5 a partir de proxies de geometría de trayectoria), `midwest_annual_trend` (ajuste de tendencia lineal del recuento anual en el Medio Oeste) y `clark_pre_tornado_research` (ajuste de un score de investigación pre-tornado frente a sus componentes, cuando hay historial disponible).
+El paquete resuelve tres tareas concretas de análisis climatológico: estimar recuentos esperados de tornados por estado, mes y año; clasificar la severidad EF (bins 0-5) a partir de proxies geométricos de la trayectoria; y ajustar una tendencia lineal anual de recuentos para el Medio Oeste estadounidense. Su relevancia es acotada pero clara para investigación abierta: ofrece una línea base reproducible y de licencia permisiva (CC BY 4.0) para screening de tendencias, sin depender de infraestructura de GPU ni de pesos propietarios.
 
-Su relevancia es acotada y explícita: la propia model card lo define como material de ciencia abierta para cribado y educación, y advierte que **no** es un sistema de avisos, vigilancias ni perspectivas oficiales. El repositorio es de tamaño prácticamente nulo (0,0 GB), no tiene descargas ni "likes", la licencia es CC-BY-4.0 y todos los datos de entrenamiento declarados son estadounidenses y en inglés. La fecha de creación declarada en los metadatos es el 18 de septiembre de 2026 y el entrenamiento se marca en 2026-09-18T15:34:31Z.
+Conviene subrayar que el autor declara explícitamente que el paquete no es un servicio de avisos ni de nowcasting radar en tiempo real, y que la fuente de verdad para informes de tormenta es siempre NOAA/SPC. El repositorio ocupa 0,0 GB, lo que confirma que son artefactos ligeros de scikit-learn, no pesos de un transformer.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelos de scikit-learn serializados con joblib; el estimador concreto de cada cabeza no se detalla en la model card (no disponible) |
-| Parámetros totales | No disponible (no se publican recuentos de parámetros ni coeficientes) |
-| Longitud de contexto | No aplica (modelos tabulares, no secuenciales) |
-| Tipos de cuantización | No aplica (no hay pesos en coma flotante que cuantizar) |
-| Idiomas soportados | Inglés (en); los datos de entrenamiento son de Estados Unidos |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | Joblib (serialización de scikit-learn); se menciona un `metrics.json` en el repositorio |
-| Tarea (pipeline) | `tabular-classification` |
-| Cabezas incluidas | `state_month_count`, `ef_severity`, `midwest_annual_trend`, `clark_pre_tornado_research` |
-| Datos de entrenamiento | Base de datos de tiempo severo NOAA/SPC (CSV de tornados) y productos de escritorio UOGW `pre-tornado-clark` |
-| Fecha de entrenamiento declarada | 2026-09-18T15:34:31Z |
-| Fecha de creación en Hugging Face | 2026-09-18T15:44:00Z |
-| Última actualización | 2026-09-18T15:44:04Z |
-| Tamaño del repositorio | 0,0 GB |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Modelos tabulares de scikit-learn (tres "heads" independientes serializados con joblib); no es un transformer ni una red neuronal profunda |
+| Parametros totales | No disponible (no se publica recuento de parámetros; son estimadores clásicos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada tabular por filas; features como `st_id`, `mo`, `sin_m`, `cos_m`, `yr`) |
+| Tipos de cuantizacion | No aplica (no hay pesos neuronales que cuantizar) |
+| Idiomas soportados | Inglés (`en`); el dominio es climatología de EE. UU. |
+| Licencia | CC BY 4.0 (empaquetado) |
+| Formato de pesos | `.joblib` (scikit-learn), más `config.json` y `state_id_map.json` |
 
 ## Arquitectura y entrenamiento
 
-No se describe una arquitectura de red neuronal. El paquete se apoya en la librería scikit-learn (`library_name: sklearn`) y se distribuye como artefactos joblib, lo que implica un pipeline clásico de preprocesado más un estimador tabular cuyo tipo exacto (regresión lineal, árboles, gradient boosting, etc.) no se especifica en la información disponible. Las cuatro cabezas cubren tareas distintas: recuento por estado-mes-año, clasificación ordinal de severidad EF 0-5, ajuste de tendencia lineal anual y ajuste de un score compuesto de investigación.
+El paquete se compone de tres cabezas entrenadas por separado: `state_month_count` (recuento esperado de tornados por estado × mes × año), `ef_severity` (clasificación en bins de magnitud/EF de 0 a 5 a partir de proxies de geometría de trayectoria) y `midwest_annual_trend` (regresión lineal de tendencia anual de recuentos en el Medio Oeste). La entrada es tabular; en el ejemplo de la model card para `state_month_count` se citan las features `st_id`, `mo`, `sin_m`, `cos_m` y `yr`, lo que sugiere codificación cíclica del mes mediante seno y coseno junto con identificadores categóricos de estado.
 
-En cuanto a los datos, la model card cita la base de datos de tiempo severo NOAA/SPC en formato CSV de tornados, con cobertura declarada de 1950 a 2024, junto con productos de escritorio UOGW `pre-tornado-clark`. No se indica el número de tokens ni de muestras, la composición detallada del dataset, el reparto train/validación/test, ni si hubo algún tipo de ajuste por refuerzo o preferencias (no aplicable en modelos tabulares de este tipo). El autor remite a un `metrics.json` para las métricas, pero su contenido no se incluye en la información proporcionada.
+El entrenamiento se realizó el 2026-09-18T15:34:31Z sobre aproximadamente 71.800 filas del SPC Severe Weather Database, con datos complementarios de productos de escritorio UOGW `pre-tornado-clark` como contexto. El Hub se re-tocó el 2026-09-23 sin reentrenar los pesos; el autor indica un reentrenamiento previsto alrededor de las 12:30 UTC. Las métricas de holdout están en `metrics.json`. La model card advierte que existe un ajuste de investigación pre-tornado para el condado de Clark con `n_days: 0` en el historial de métricas y que no se publica el `.joblib` correspondiente hasta que haya historial suficiente, por lo que no debe asumirse su existencia.
 
 ## Capacidades
 
-- Predicción de recuentos esperados de tornados por estado de Estados Unidos, mes y año, usando el registro histórico SPC 1950-2024.
-- Clasificación de severidad en bins EF/magnitud de 0 a 5 a partir de proxies de geometría de trayectoria (no de mediciones directas de viento).
-- Estimación de tendencia lineal de largo plazo del recuento anual de tornados en el Medio Oeste.
-- Ajuste de un score de investigación pre-tornado para el condado de Clark frente a sus componentes, cuando existe historial disponible.
-- Salida tabular estructurada, apta para integrarse en cuadernos y pipelines de análisis en Python.
-- No dispone de generación de texto, razonamiento, código, matemáticas simbólicas, visión, audio, tool calling, function calling ni capacidades de agente. No hay modo "thinking" ni decodificación especulativa.
-- Capacidad multilingüe: nula más allá del inglés, y el dominio de aplicación está restringido a climatología de tornados de Estados Unidos.
+- Predicción de recuentos esperados de tornados por estado, mes y año (`state_month_count`).
+- Clasificación de severidad EF/magnitud en bins de 0 a 5 a partir de proxies geométricos de trayectoria (`ef_severity`).
+- Estimación de tendencia lineal anual de recuentos para el Medio Oeste (`midwest_annual_trend`).
+- Screening climatológico de tendencias a partir del histórico SPC 1950-2024.
+- Carga sencilla vía `huggingface_hub.snapshot_download` y `joblib.load`, con mapa de estados en `state_id_map.json`/`config.json`.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: no es un modelo generativo.
+- Sin capacidades multimodales (ni visión, ni audio); entrada exclusivamente tabular.
+- Capacidad multilingüe: no disponible (solo inglés y dominio estadounidense).
 
 ## Casos de uso
 
-- Cribado climatológico estacional: usar `state_month_count` para obtener recuentos esperados por estado y mes, y alimentar con ellos ejercicios de planificación de recursos de respuesta ante emergencias (siempre como referencia histórica, nunca como aviso operativo).
-- Investigación reproducible sobre tendencias: emplear `midwest_annual_trend` para documentar la evolución del recuento anual en el Medio Oeste y compararla con metodologías alternativas en estudios de atribución climática.
-- Etiquetado proxy de severidad: aplicar `ef_severity` para asignar bins EF/magnitud en registros donde solo se dispone de geometría de trayectoria, generando etiquetas auxiliares para análisis o para entrenar modelos posteriores.
-- Validación y control de calidad de datos: contrastar los recuentos predichos con los observados en el CSV del SPC para detectar huecos, duplicados o años con cobertura incompleta en el registro.
-- Educación y divulgación meteorológica: ilustrar en docencia cómo se modela la frecuencia de tornados por región y mes, y qué limites tienen los modelos estadísticos frente a la predicción operativa.
-- Análisis exploratorio pre-tornado en el condado de Clark: usar `clark_pre_tornado_research` para estudiar la relación entre el score UOGW y sus componentes en episodios históricos documentados.
-- Generación de series sintéticas de recuento: producir escenarios de frecuencia mensual para pruebas de estrés de simuladores de impacto o de modelos de asignación de recursos, dejando claro que son valores modelados y no observaciones.
-- Integración en pipelines de datos: cargar los artefactos joblib dentro de flujos de pandas/scikit-learn para incorporar la señal climatológica como feature en modelos propios de riesgo.
+- Screening de tendencias climatológicas: usar `midwest_annual_trend` para obtener una pendiente lineal de recuentos anuales en el Medio Oeste y contrastarla con series propias antes de aplicar métodos más costosos.
+- Docencia y formación de observadores: emplear `state_month_count` para mostrar la estacionalidad mensual esperada por estado con codificación cíclica (`sin_m`, `cos_m`), como ejercicio introductorio de climatología cuantitativa.
+- Validación de pipelines de datos: servir de línea base reproducible para comprobar que un pipeline propio de ingesta SPC produce recuentos coherentes con un modelo ya entrenado.
+- Análisis exploratorio de severidad: aplicar `ef_severity` sobre proxies de geometría de trayectoria para agrupar eventos por bins de magnitud cuando no se dispone de la clasificación EF completa.
+- Reproducibilidad en investigación abierta: al ser artefactos `.joblib` pequeños con licencia CC BY 4.0, se pueden versionar y redistribuir en cuadernos de investigación sin infraestructura de GPU.
+- Comunicación de riesgo a público general: usar los recuentos esperados por estado y mes como material educativo contextual, nunca como aviso operativo.
+- Integración en dashboards de datos abiertos: cargar las cabezas en un servicio Python ligero para acompañar visualizaciones del histórico SPC junto a otras capas atmosféricas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio referencia un archivo `metrics.json`, pero su contenido no se ha facilitado, por lo que no se pueden reportar métricas de precisión, error absoluto medio, AUC ni comparaciones cuantitativas con otros sistemas.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a `metrics.json` para las métricas de holdout, pero no se incluyen sus valores en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica. Al tratarse de modelos de scikit-learn serializados con joblib, la inferencia se ejecuta en CPU y no requiere memoria de GPU.
-- GPU recomendadas: no se requiere GPU para el uso previsto. No hay soporte documentado para aceleración por hardware específico.
-- GPU de consumo: irrelevante para este paquete; el cuello de botella es el coste de carga del artefacto joblib y el volumen de datos tabulares procesados.
-- Opciones de despliegue: carga directa con `joblib.load` dentro de Python, o exposición mediante un servicio (FastAPI, Flask, contenedores) en CPU. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje y no aplican.
-- Latencia y throughput: no disponibles. Dependerán del estimador concreto, del tamaño de los artefactos y del volumen de filas; el tamaño del repositorio es de 0,0 GB, lo que sugiere artefactos pequeños y tiempos de carga bajos.
+- VRAM estimada para inferencia: no aplica; son estimadores de scikit-learn que se ejecutan en CPU.
+- GPU recomendadas: no aplica; no se requiere GPU.
+- Cabe en cualquier equipo consumer: el repositorio ocupa 0,0 GB y la inferencia es en CPU con `scikit-learn` y `joblib`.
+- Opciones de despliegue: script Python con `joblib.load`, servicio ligero (por ejemplo, un endpoint FastAPI que cargue las cabezas), o cuadernos Jupyter; no aplican vLLM, llama.cpp, Ollama ni TGI al no haber pesos neuronales.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por la naturaleza de los estimadores tabulares, se espera latencia de microsegundos a milisegundos por fila, pero no se confirma con datos publicados.
 
 ## Comparativa con modelos similares
 
-En la información disponible no se identifican paquetes de modelos publicados equivalentes con los que comparar parámetros, contexto, rendimiento o disponibilidad. La referencia natural del dominio no es un modelo sino una base de datos: el registro histórico de tornados NOAA/SPC 1950-2024, que actúa como línea base climatológica frente a la que debería medirse cualquier mejora.
-
-| Alternativa | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| UOGW Tornado Trends Suite (advanced) | No disponible | No aplica | No disponible | CC-BY-4.0 | Hugging Face, 0 descargas |
-| Baseline climatológico NOAA/SPC | No aplica (base de datos) | No aplica | No disponible | Consultar condiciones de NOAA/SPC | Pública |
-| Modelos tabulares propios (gradient boosting u otros) | No disponible | No aplica | No disponible | Según implementación | No identificados en la información proporcionada |
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (paquetes tabulares de climatología de tornados) con los que establecer una comparación de parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- No es un sistema de aviso, vigilancia ni perspectiva oficial. La propia model card lo declara material de ciencia abierta para cribado y educación, por lo que no debe usarse para decisiones operativas de protección civil.
-- Riesgo de interpretación indebida: las salidas son ajustes estadísticos sobre datos históricos y pueden leerse como predicciones puntuales cuando no lo son.
-- Sesgo geográfico y temporal: el entrenamiento depende del registro SPC 1950-2024 y de productos UOGW del condado de Clark; la cobertura y la calidad del registro varían por época y región, lo que puede sesgar tendencias y recuentos.
-- Sesgo de reporte: la detección y notificación de tornados ha cambiado con el tiempo y con la densidad de población, un factor que afecta directamente a cualquier modelo de tendencia anual.
-- Limitación idiomática: solo inglés y solo territorio estadounidense. No es trasladable sin reentrenamiento a otras regiones.
-- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución, pero al derivar de datos NOAA/SPC y de productos UOGW conviene verificar las condiciones de las fuentes originales antes de un uso comercial.
-- Opacidad técnica: no se especifica el estimador concreto de cada cabeza, ni el reparto de datos, ni las métricas (`metrics.json` no está disponible en la información facilitada), lo que dificulta auditar su comportamiento.
-- Trazabilidad: el modelo no publica número de muestras de entrenamiento ni validación independiente, de modo que no se puede estimar su capacidad de generalización.
-- Metadatos anómalos: la fecha de creación declarada en Hugging Face (2026-09-18) es posterior a la fecha de entrenamiento registrada (2026-09-18T15:34:31Z) por unos diez minutos, algo coherente, pero conviene comprobar la vigencia de los ficheros antes de reutilizarlos.
-- Estado del repositorio: 0 descargas, 0 likes y 0,0 GB de tamaño, lo que indica que no hay validación externa conocida ni comunidad de usuarios que haya reportado problemas.
+- No es un servicio de avisos, vigilancia ni pronóstico oficial; el autor lo declara explícitamente y remite a NOAA/SPC como sistema de registro.
+- No realiza nowcasting radar en tiempo real; su ámbito es climatológico y de screening de tendencias.
+- No debe usarse como único soporte para decisiones de seguridad vital.
+- Riesgo de interpretación errónea de la tendencia lineal: una pendiente ajustada sobre recuentos anuales no implica causalidad ni proyecta necesariamente el futuro.
+- Cobertura geográfica limitada a EE. UU. (SPC), con foco en el Medio Oeste; no es aplicable a otras regiones sin reentrenamiento.
+- Idioma y dominio restringidos al inglés y a la nomenclatura estadounidense de estados y condados.
+- La cabeza de investigación pre-tornado del condado de Clark no se publica en esta versión (`n_days: 0`); no debe asumirse su disponibilidad.
+- Los pesos no se reentrenaron en la actualización del Hub del 2026-09-23; la frescura de los datos subyacentes debe comprobarse en `FRESHNESS.md`.
+- Licencia CC BY 4.0: permite uso comercial con atribución; es obligatorio citar a Aerostratospheric y a NOAA/SPC.
+- Sesgos conocidos: no disponibles en la información proporcionada; cabe esperar los sesgos propios del registro histórico SPC (cambios de metodología y de cobertura de reportes a lo largo de 1950-2024).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aerostratospheric/uogw-tornado-trends
-- Editor: Aerostratospheric, https://www.midwestsds.com/
-- Dataset citado en la model card: `aerostratospheric/uogw` (referencia indicada como dataset:aerostratospheric/uogw)
-- Fuente de datos primaria: NOAA/SPC Severe Weather Database (CSV de tornados), citada en la model card sin URL explícita
-- Productos UOGW `pre-tornado-clark`, citados en la model card sin URL explícita
-- Archivo de métricas referenciado: `metrics.json` dentro del repositorio (contenido no disponible)
-- Búsqueda web: ninguno de los resultados recuperados guarda relación con este modelo ni con climatología de tornados, por lo que no se incluye ningún enlace adicional de esa búsqueda.
+- Dataset complementario SPC: https://huggingface.co/datasets/aerostratospheric/spc-tornado-history
+- Dataset UOGW: https://huggingface.co/datasets/aerostratospheric/uogw
+- Suite científica UOGW: https://huggingface.co/aerostratospheric/uogw-scientific-suite
+- Suite de pronóstico meteorológico: https://huggingface.co/aerostratospheric/uogw-weather-forecast
+- Índice de modelos abiertos: https://huggingface.co/aerostratospheric/msds-open-models
+- Sitio del autor: https://midwestsds.com
+- Dashboard de datos abiertos xDataHub: https://www.midwestsds.com/msds-data-hub.html
+- Documentación de API: https://www.midwestsds.com/data/v1/api.html
+- Contacto para colaboración: https://calendly.com/aerostratospheric/15min

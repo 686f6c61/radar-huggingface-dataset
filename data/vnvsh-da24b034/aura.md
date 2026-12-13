@@ -2,85 +2,93 @@
 
 ## Resumen
 
-Aura (identificador de repositorio `VNVSH-DA24B034/aura`) es un modelo predictivo de parámetros cinéticos enzimáticos desarrollado por el usuario VNVSH-DA24B034. No se trata de un modelo de lenguaje generativo, sino de un sistema de regresión supervisada que predice `log10_kcat` y `log10_km` a partir de una secuencia de enzima y un sustrato representado como SMILES. El modelo se distribuye como un conjunto de artefactos de inferencia empaquetados con código Python, no como pesos de transformer.
+Aura (identificador VNVSH-DA24B034/aura) no es un modelo de lenguaje, sino un sistema de prediccion de parametros cineticos enzimaticos empaquetado como repositorio de Hugging Face. Su tarea es predecir `log10_kcat` y `log10_km` a partir de una secuencia de enzima y un SMILES de sustrato, un problema central en biologia computacional y en el diseno de enzimas. Lo desarrolla el usuario VNVSH-DA24B034 y se publica bajo licencia MIT.
 
-La arquitectura combina dos regresores LightGBM independientes (uno por objetivo) alimentados con características derivadas de RDKit para el sustrato y características composicionales más, opcionalmente, embeddings de ESM-2 para la enzima. Esta aproximación híbrida entre quimioinformática clásica y embeddings proteicos preentrenados busca capturar tanto la estructura química del sustrato como el contexto evolutivo de la secuencia enzimática.
+Tecnicamente es un ensemble de cuatro miembros, cada uno formado por un promedio equitativo de LightGBM y ExtraTrees (0,5/0,5), con un modelo independiente por cada uno de los dos objetivos. Todos los miembros comparten un bloque de caracteristicas que combina descriptores quimicos del sustrato calculados con RDKit (2048 bits Morgan de conteo con radio 2, 167 claves MACCS y la lista de descriptores RDKit) con caracteristicas de la enzima que incluyen composicion de aminoacidos y dipetidos, hidropatia, composicion por tercios de la secuencia y el embedding medio de ESM-2 35M en la capa 6.
 
-El modelo es relevante en el contexto de la predicción de parámetros cinéticos para ingeniería de proteínas y biología sintética, donde `kcat` y `Km` son determinantes para el diseño de rutas metabólicas y la optimización de biocatalizadores. Su licencia MIT y su empaquetado con Docker facilitan la reproducibilidad, aunque el repositorio presenta un tamaño de 2,1 GB y carece de métricas publicadas de rendimiento.
+La relevancia del proyecto es doble: por un lado, aborda la prediccion de kcat y Km con un enfoque de aprendizaje automatico clasico enriquecido con embeddings proteicos, lo que permite ejecucion en CPU; por otro, incorpora datos externos publicos (UniKP para Km y DLKcat para kcat) y priors calculados fuera de fold para evitar fuga de informacion. El repositorio ocupa 5,0 GB, mayoritariamente por los pesos de ESM-2 y las tablas de referencia de vecinos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de regresores LightGBM (uno por objetivo) sobre características RDKit + composicionales + ESM-2 opcional |
-| Parametros totales | no disponible (no es un modelo de parámetros neuronales; LightGBM con árboles) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada fija por secuencia + SMILES) |
-| Tipos de cuantizacion | no disponible (no aplica a LightGBM) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Ensemble de 4 miembros; cada miembro es 0,5 x LightGBM + 0,5 x ExtraTrees, un modelo por objetivo (kcat y Km) |
+| Parametros totales | No disponible (modelos de arboles; el componente neuronal es ESM-2 35M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada: secuencia de enzima + SMILES de sustrato) |
+| Tipos de cuantizacion | No aplica; el repositorio incluye joblib y safetensors |
+| Idiomas soportados | No aplica (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | joblib (LightGBM) y safetensors (embeddings ESM-2 opcionales); código Python y Dockerfile |
+| Formato de pesos | joblib (LightGBM y ExtraTrees), safetensors (ESM-2), tablas de referencia en `weights/`, `meta.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de dos regresores LightGBM, cada uno entrenado para predecir `log10_kcat` y `log10_km` respectivamente. Las características de entrada se dividen en tres bloques. Para el sustrato se calculan 2048 bits de Morgan count (radio 2), 167 claves MACCS y aproximadamente 210 descriptores RDKit. Para la enzima se emplean longitud, hidropatía, grupos de aminoácidos, composición de aminoácidos y dipéptidos, y composición de cada tercio de la secuencia; la versión v2 añade embeddings ESM-2 con mean-pooling almacenados en `weights/esm/`. Adicionalmente se incorpora un prior de sustrato calculado como media, recuento, desviación típica, máximo, mínimo y mediana de las etiquetas de entrenamiento de cada sustrato, usando valores out-of-fold para evitar fuga de información.
+El sistema es un ensemble por stacking simple: cuatro miembros que comparten el bloque base de caracteristicas y difieren en un bloque adicional. El miembro `base` no anade nada; `enzyme_neighbours` incorpora estadisticas de etiquetas de las 10 enzimas de entrenamiento mas similares por similitud coseno en espacio ESM; `similar_substrates` anade estadisticas de las 5 moleculas de sustrato mas similares por Tanimoto (excluyendo SMILES identicos); y `esm_mean_std` agrega la desviacion tipica por dimension del embedding ESM a lo largo de los residuos. Cada miembro recibe ademas dos priors calculados sobre filas externas: un prior de misma enzima (media, conteo, minimo y maximo de kcat y Km para la misma secuencia en los ficheros externos) y un prior de gemelo (estadisticas de las 5 enzimas mas similares en los ficheros externos, excluyendo la secuencia identica).
 
-La validación se realizó mediante validación cruzada de 5 folds agrupada por clústeres de enzimas (similitud coseno de 3-mers > 0,3), lo que aproxima el escenario de enzima no vista del leaderboard. No se especifica el número de tokens ni el volumen del dataset de entrenamiento (`train.parquet`), ni se documenta el uso de RLHF/DPO, dado que no es un modelo generativo. La innovación técnica principal es la combinación de un prior de sustrato con control de fuga y la integración opcional de embeddings ESM-2 junto a descriptores clásicos.
+El entrenamiento usa `train.parquet` de la competicion (42.524 filas) mas datos externos publicos: filas de Km de UniKP (`Km_test_11722.pkl`) y filas de kcat de DLKcat (`Kcat_combination_0918_wildtype_mutant.json`). Los pares ya presentes en `train.parquet` se eliminan y los duplicados se combinan siguiendo el criterio de las etiquetas de competicion (kcat: maximo del valor bruto; Km: media de los valores brutos; log10 despues). Las filas externas se usan al ajustar cada miembro, pero la parada temprana se hace solo con clusters de enzimas retenidos de `train.parquet`. La validacion durante el desarrollo fue una validacion cruzada de 5 folds agrupada por clusters de enzimas (similitud coseno de 3-meros > 0,3), que imita el split de enzimas no vistas del leaderboard. Un detalle relevante: las filas externas no se filtran contra las entradas de validacion, de modo que aproximadamente el 5,5 % de las filas de validacion de Km y el 1,4 % de las de kcat tienen su par exacto enzima-sustrato en esos ficheros publicos, lo que puede inflar ligeramente las metricas reportadas.
 
 ## Capacidades
 
-- Predicción de `log10_kcat` para pares enzima-sustrato.
-- Predicción de `log10_km` para pares enzima-sustrato.
-- Procesamiento de secuencias de enzimas en formato texto (aminoácidos).
-- Procesamiento de sustratos en formato SMILES mediante RDKit.
-- Uso de embeddings ESM-2 opcionales (versión v2) para mejorar la representación enzimática.
-- Inferencia por lotes mediante entrada Parquet y salida CSV (`predict.py --input X.parquet --output Y.csv`).
-- Reentrenamiento reproducible a partir de `train.parquet` mediante `train.py`.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües.
+- Prediccion de `log10_kcat` y `log10_km` para un par enzima-sustrato a partir de secuencia proteica y SMILES.
+- Extraccion de caracteristicas quimicas del sustrato mediante RDKit (Morgan count bits radio 2, MACCS keys, descriptores).
+- Representacion de la enzima con ESM-2 35M (capa 6, media de residuos) ejecutado en CPU.
+- Uso de priors de misma enzima y de enzimas gemelas calculados sobre datos externos.
+- Busqueda de vecinos por similitud coseno en espacio ESM y por similitud Tanimoto en espacio de sustrato.
+- Inferencia en CPU sin acceso a red (imagen Docker solo CPU, build de PyTorch CPU).
+- Punto de entrada de evaluacion mediante `predict.py` con interfaz `--input X.parquet --output Y.csv`.
+- Reentrenamiento reproducible mediante `train.py` (instrucciones en el docstring).
+- No soporta tool calling, agentes, vision, audio ni generacion de texto: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Ingeniería de enzimas: estimar `kcat` y `Km` de variantes mutantes antes de ensayos húmedos, priorizando candidatos con mejor eficiencia catalítica. El modelo es adecuado porque ingiere la secuencia directamente y devuelve predicciones numéricas de los dos parámetros.
-- Diseño de rutas metabólicas: evaluar la cinética de enzimas candidatas con distintos sustratos para descartar combinaciones con `Km` desfavorable o `kcat` insuficiente. El prior de sustrato ayuda cuando el compuesto tiene etiquetas históricas.
-- Anotación de bases de datos enzimáticas: completar campos de `kcat` y `Km` ausentes en registros con secuencia y SMILES conocidos, usando inferencia por lotes vía Parquet.
-- Detección de valores atípicos: comparar predicciones del modelo con mediciones experimentales para señalar entradas posiblemente erróneas en un dataset.
-- Filtrado previo en cribado virtual: reducir el espacio de pares enzima-sustrato antes de simulaciones de docking o ensayos experimentales, aprovechando el bajo coste computacional de LightGBM.
-- Reproducción de experimentos: reentrenar `weights/` desde `train.parquet` con `train.py` para adaptar el modelo a un nuevo conjunto de etiquetas manteniendo la misma metodología de validación agrupada.
+- Priorizacion de enzimas en pipelines de ingenieria de proteinas: dado un panel de variantes de una enzima y un sustrato objetivo, el modelo estima kcat y Km para cada variante y permite ordenar candidatas antes de ensayos experimentales, reduciendo el numero de medidas de laboratorio necesarias.
+- Filtrado de reacciones en diseno de rutas metabolicas: al integrar el predictor en un pipeline de retrosintesis, se pueden descartar pasos con kcat bajo o Km desfavorable sin necesidad de caracterizacion experimental previa.
+- Anotacion de bases de datos enzimaticas: para pares enzima-sustrato sin parametros medidos, el ensemble genera estimaciones de log10_kcat y log10_km que pueden usarse como valores provisionales en modelos cineticos a escala de genoma.
+- Analisis de especificidad de sustrato: variando el SMILES manteniendo fija la secuencia, el modelo permite explorar como cambia la afinidad estimada entre sustratos relacionados y detectar posibles promiscuidades.
+- Docencia y prototipado en bioinformatica: al ejecutarse en CPU y con licencia MIT, es adecuado para cursos y entornos sin GPU donde se quiera ilustrar el uso de embeddings proteicos combinados con modelos de arboles.
+- Integracion en pipelines de ML para biologia: el repositorio incluye `train.py` y `features.py`, lo que facilita reentrenar con datos propios o sustituir el bloque de caracteristicas por otro extractor.
+- Evaluacion comparativa de representaciones: al separar el bloque base de los bloques de vecinos y de desviacion ESM, sirve como referencia para medir la ganancia de incorporar informacion de vecinos en la prediccion cinetica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona validación cruzada de 5 folds agrupada por clústeres de enzimas, pero no reporta valores numéricos de MAE, RMSE, R² ni comparaciones con otros métodos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el esquema de validacion (5-fold CV agrupada por clusters de enzimas con similitud 3-meros > 0,3) pero no incluye valores numericos de error (por ejemplo, RMSE o MAE en log10) ni comparaciones con UniKP, DLKcat u otros predictores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido de GPU para el modelo principal; LightGBM opera en CPU. Los embeddings ESM-2 opcionales (v2) requieren memoria para el modelo ESM-2 cargado, cuyo tamaño concreto no se especifica en la información disponible.
-- GPU recomendadas: no disponibles; el flujo principal es CPU. Para la variante con ESM-2, cualquier GPU con memoria suficiente para el checkpoint ESM-2 empleado, no detallado.
-- Cabe en consumer GPU: el modelo LightGBM sí; la variante ESM-2 depende del checkpoint, no especificado.
-- Opciones de despliegue: ejecución directa con Python (`predict.py`), contenedores Docker (`Dockerfile` para v1 sin ESM, `Dockerfile.esm` para v2). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles. El repositorio ocupa 2,1 GB, lo que sugiere que la mayor parte del tamaño corresponde a artefactos auxiliares y posiblemente a los embeddings ESM-2.
+- VRAM estimada para inferencia: no aplica; la imagen Docker es solo CPU y no requiere GPU.
+- GPU recomendadas: ninguna; el diseno es explicito en CPU (build de PyTorch CPU, sin red en inferencia).
+- Cabe en GPU de consumo: no aplica, no usa GPU.
+- Memoria RAM: no especificada; el repositorio ocupa 5,0 GB, por lo que se recomienda al menos 8-16 GB de RAM para cargar pesos, tablas de vecinos y ESM-2 35M.
+- Opciones de despliegue: `predict.py` como entrypoint, imagen Docker incluida, ejecucion directa con Python; no se mencionan vLLM, llama.cpp, Ollama ni TGI porque no es un modelo generativo.
+- Latencia y throughput estimados: no disponibles; dependen del numero de pares a predecir y del coste de calcular embeddings ESM-2 en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Objetivo | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Aura (VNVSH-DA24B034) | LightGBM + RDKit + ESM-2 opcional | `log10_kcat`, `log10_km` | no aplica | MIT | Hugging Face |
-| Alternativas comparables | no disponible en la información proporcionada | no disponible | no disponible | no disponible | no disponible |
+| Aura (VNVSH-DA24B034) | Ensemble LightGBM + ExtraTrees con ESM-2 35M | No disponible (componente neuronal 35M) | No aplica | MIT | Hugging Face |
+| UniKP | Predictor de kcat/Km basado en aprendizaje profundo | No disponible en la informacion | No aplica | No disponible | Publico (fuente de datos externos citada) |
+| DLKcat | Predictor de kcat basado en red neuronal | No disponible en la informacion | No aplica | No disponible | Publico (fuente de datos externos citada) |
 
-No se dispone de información sobre modelos comparables en la documentación facilitada; no se han identificado alternativas concretas con las que contrastar parámetros, contexto, rendimiento o licencia.
+No se dispone de datos de rendimiento de UniKP ni DLKcat en la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes. Cualquier uso fuera de la predicción de `kcat` y `Km` es inadecuado.
-- El repositorio no reporta métricas de rendimiento (MAE, RMSE, R²), lo que impide evaluar su precisión real antes de desplegarlo.
-- El prior de sustrato depende de etiquetas históricas; para sustratos nuevos sin cobertura en el conjunto de entrenamiento, la predicción puede degradarse.
-- La validación se limita a clústeres de enzimas con similitud de 3-mers > 0,3; el comportamiento en enzimas muy alejadas del conjunto de entrenamiento no está documentado.
-- No se especifican sesgos conocidos ni composición del dataset de entrenamiento (`train.parquet`), lo que limita la auditoría de posibles sesgos hacia familias enzimáticas o tipos de sustrato sobrerrepresentados.
-- Riesgo de extrapolación: las predicciones de `log10_kcat` y `log10_km` fuera del rango observado en entrenamiento no están acotadas ni calibradas según la información disponible.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; conviene revisar los términos exactos del repositorio.
-- El tamaño del repositorio (2,1 GB) y la presencia de artefactos `joblib` y `safetensors` requieren verificar la integridad de los pesos antes de usarlos en producción.
-- No se documentan los idiomas soportados porque no aplica; la entrada es secuencia de aminoácidos y SMILES, no texto natural.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes; cualquier uso fuera de la prediccion de kcat y Km es inadecuado.
+- La validacion reportada puede estar optimista: aproximadamente el 5,5 % de las filas de validacion de Km y el 1,4 % de las de kcat tienen su par exacto enzima-sustrato en los ficheros externos usados para entrenar, segun reconoce la propia model card.
+- Dependencia de datos externos publicos (UniKP y DLKcat): los sesgos y errores de esas fuentes se propagan al modelo.
+- Los priors de misma enzima y de enzimas gemelas pueden dominar la prediccion cuando existe una enzima muy similar en los datos externos, lo que reduce la capacidad de generalizacion a enzimas realmente novedosas.
+- El modelo predice log10 de kcat y Km; no proporciona intervalos de confianza ni estimaciones de incertidumbre en la informacion disponible.
+- Riesgo de alucinacion en sentido estricto no aplica, pero si de predicciones plausibles y erroneas en pares enzima-sustrato fuera de la distribucion de entrenamiento.
+- Sin datos publicados de benchmarks, no es posible verificar el rendimiento frente a alternativas en el momento de la consulta.
+- Licencia MIT permite uso comercial, pero el usuario debe verificar las licencias de las fuentes de datos externas (UniKP, DLKcat y ESM-2) si redistribuye pesos o derivados.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso o validacion independiente por la comunidad.
+- El rendimiento en CPU puede ser limitado para lotes grandes, ya que el calculo de embeddings ESM-2 por secuencia es la parte mas costosa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/VNVSH-DA24B034/aura
-- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos asociados a este modelo.
+- Modelo en Hugging Face: https://huggingface.co/VNVSH-DA24B034/aura
+- UniKP (fuente de datos de Km citada): no disponible enlace directo en la informacion
+- DLKcat (fuente de datos de kcat citada): no disponible enlace directo en la informacion
+- ESM-2 (componente de embeddings): no disponible enlace directo en la informacion
+- RDKit (libreria de descriptores quimicos): no disponible enlace directo en la informacion

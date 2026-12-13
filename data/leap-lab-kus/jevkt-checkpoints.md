@@ -2,91 +2,93 @@
 
 ## Resumen
 
-`LEAP-LAB-KUS/jevkt-checkpoints` es un repositorio de checkpoints del proyecto Jev-KT, desarrollado por LEAP-LAB-KUS, que contiene adaptadores LoRA, cabezas de decisión tipadas y ficheros de calibración entrenados sobre el modelo base `autotrust/JEV-9B` (Apache-2.0, con backbone Qwen/Qwen3.5-9B). No es un modelo generativo de propósito general, sino una colección de artefactos de fine-tuning orientados a *knowledge tracing* (KT): la tarea de predecir el rendimiento futuro de un estudiante a partir de su historial de interacciones con ejercicios.
+jevkt-checkpoints es un repositorio de adaptadores LoRA y cabezas de decisión tipadas para el modelo base autotrust/JEV-9B (cuyo backbone es Qwen/Qwen3.5-9B), desarrollado por LEAP-LAB-KUS en el marco del proyecto Jev-KT. El objetivo del proyecto es el knowledge tracing (KT): estimar el estado de conocimiento de un estudiante a partir de su historial de respuestas y predecir su probabilidad de acierto en el siguiente ítem. El modelo se presenta como un sistema "System-One" de razonamiento rápido, con decisiones tipadas y calibración explícita, complementado con líneas base clásicas de KT (pyKT y modelos clásicos).
 
-El repositorio incluye además líneas base de KT clásico y de deep learning (pyKT y el propio toolkit `leap-kt-toolkit`), lo que lo convierte en un paquete de evaluación comparativa para investigación educativa. La propuesta técnica combina un bloque "System-One" (S1) con decisiones tipadas y calibración por tipo, más brazos de RL (S2, PPO/GRPO) en la variante E16.
+El repositorio no contiene un modelo único, sino una colección de brazos experimentales (e15, e16, e33, e34, e35, e36, e37, e40, e41, e42, e43, e44, e45) con distintos orígenes de datos, configuraciones de entrenamiento y restricciones de licencia. Incluye adaptadores sobre JEV-9B, fine-tunes de modelos Kev (4B y 9B) en formato Kev, tablas de embeddings AKT y modelos pyKT preentrenados sobre estudiantes sintéticos. Esta heterogeneidad es relevante porque permite reproducir y comparar distintas estrategias de KT, pero obliga a revisar arm por arm las condiciones de uso.
 
-Es relevante ahora porque expone de forma abierta un pipeline completo de KT sobre un LLM de 9B, con restricciones de licencia explícitas por brazo de entrenamiento (algunos con datos no comerciales) y un volumen considerable de checkpoints (84,5 GB de repositorio). La ficha se centra en lo que el autor documenta; muchos datos de arquitectura y rendimiento no están publicados.
+El modelo base JEV-9B parte de Qwen3.5-9B, por lo que hereda una arquitectura transformer de aproximadamente 9.000 millones de parámetros y una ventana de contexto amplia (el dato exacto no está disponible en la información proporcionada). El interés actual del repositorio radica en su enfoque híbrido: combina adaptación paramétrica eficiente (LoRA), una cabeza de decisión tipada y calibración, con datos sintéticos de estudiantes simulados y líneas base de KT clásicas, lo que lo convierte en un banco de pruebas para investigación en modelado de estudiantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre `autotrust/JEV-9B` (backbone Qwen/Qwen3.5-9B) + cabeza de decisión tipada + calibración por tipo |
-| Parametros totales | no disponible (el base es de 9B; el adaptador LoRA no reporta recuento) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se exporta en safetensors para vLLM y PEFT) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 para adaptadores, cabezas y calibración; el modelo combinado hereda la del base (Apache-2.0). Varios brazos con restricciones adicionales (uso de investigación; ver limitaciones) |
-| Formato de pesos | safetensors (`adapter_model.safetensors`, `head.safetensors`, `value_head.safetensors` en brazos PPO), más JSON de configuración (`adapter_config.json`, `decision_head.json`, `judge_config.json`, `calibration.json`) |
+| Arquitectura | Transformer (backbone Qwen/Qwen3.5-9B) con adaptadores LoRA y cabeza de decisión tipada; incluye también checkpoints Kev (4B/9B), tablas AKT y modelos pyKT |
+| Parametros totales | 9B en el modelo base JEV-9B; brazos Kev de 4B y 9B; adaptadores LoRA de rango bajo (tamaño no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | QLoRA nf4 en los brazos E40; otras cuantizaciones no disponibles |
+| Idiomas soportados | No disponible (el backbone Qwen3.5-9B es multilingüe, pero el repositorio no declara idiomas) |
+| Licencia | Apache-2.0 para adaptadores, cabezas y calibración; el modelo combinado hereda la licencia del base (Apache-2.0); varios brazos con restricciones adicionales (uso solo de investigación y licencias de origen) |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA), `head.pt`, `akt_tables.pt`, checkpoints pyKT; sin GGUF |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena un transformer desde cero: parte de `autotrust/JEV-9B` y le añade, mediante LoRA, bloques "System-One" con una cabeza de decisión tipada y un mecanismo de calibración por tipo (temperatura ajustada sobre el split de validación de cada brazo). La organización distingue brazos E15 (fine-tuning `jevkt.jev9b_ft`) y E16 (driver `jevkt.e16_rl`), que incluye S1 (incluyendo E17–E20 y LODO) y brazos S2 de RL. Los brazos PPO incorporan además una `value_head.safetensors`.
+El repositorio se organiza en torno a dos componentes: por un lado, adaptadores LoRA entrenados sobre autotrust/JEV-9B (backbone Qwen3.5-9B) junto con una cabeza de decisión tipada y ficheros de calibración; por otro, líneas base de KT clásico (pyKT con dkt, simplekt, akt y cskt, y modelos clásicos) y una reimplementación LLM-KT con tablas de embeddings AKT. El entrenamiento se articula en brazos experimentales con drivers propios (`jevkt.jev9b_ft` para E15 y `jevkt.e16_rl` para E16, que incluye S1, S2 RL y variantes LODO). Los brazos E41 parten del backbone Qwen3.5-9B "limpio" (verificado bit a bit idéntico a los tensores de texto de Qwen3.5-9B) con un LoRA y cabeza nuevos, sin cargar el adaptador JEV-9B publicado.
 
-Los datos de entrenamiento combinables se publican en `LEAP-LAB-KUS/jevkt-synthetic`. Todos los brazos E16-driver (S1) mezclan un 5 % de filas de replay de `SargeDev/jev-distill-corpus-v3` (Apache-2.0). Parte de las etiquetas provienen de la API comercial TypeSafe Jev (versiones `jev-1.13-20260917` y `jev-1.14-20261014`) a través de OpenRouter, y otras de simulaciones de estudiantes con Llama 3.1/3.2, Gemma 3 y Qwen 2.5. Los brazos de KT real usan benchmarks públicos (ASSISTments 2009/2017, Eedi NIPS 2020 tareas 3–4, XES3G5M, DBE-KT22, KDD Cup 2010 Algebra 2005, Junyi). No se documenta el número total de tokens de entrenamiento ni la composición exacta del dataset.
-
-La innovación destacable es la separación entre "System-One" (decisión rápida tipada con calibración) y brazos S2 de RL, junto con la exportación dual a vLLM (`adapter_vllm/`) y PEFT (`adapter/`), y el registro de procedencia por brazo (ruta de datos, sha256, objetivo, fichero de replay y semilla en la primera línea de cada `train_log.jsonl`).
+Los datos de entrenamiento combinan estudiantes simulados (respuestas generadas por Llama 3.1/3.2, Gemma 3, Qwen 2.5 y hasta 30 modelos instructivos abiertos de ≤ 9B), etiquetas del profesor comercial Jev (API de TypeSafe vía OpenRouter, versiones 1.13 y 1.14), un 5 % de filas de replay del corpus SargeDev/jev-distill-corpus-v3 y benchmarks públicos de KT (ASSISTments 2009/2017, Eedi NIPS 2020, XES3G5M, DBE-KT22, KDD Cup 2010 Algebra 2005, Junyi). Los brazos Kev se entrenaron con el trainer propio de Kev sobre las filas E18 α 1 del simulador paramétrico, sin etiquetas Jev. La innovación destacable es la combinación de decisiones tipadas con calibración explícita y la separación entre brazos con etiquetas comerciales y brazos sin ellas (por ejemplo, los `-a100` o `E41-FRESH-A100NR`).
 
 ## Capacidades
 
-- Knowledge tracing: predicción del rendimiento del estudiante a partir de secuencias de interacción, con cabezas de decisión tipadas.
-- Decisiones tipadas con calibración: cada tipo de decisión lleva su propia temperatura ajustada en validación.
-- Brazos de RL: S2 incluye entrenamiento PPO/GRPO con `value_head` para brazos PPO.
-- Líneas base clásicas y de deep learning: pyKT (con checkpoints `qid_model.ckpt`) y `leap-kt-toolkit`.
-- Cold-start: celdas de cold-start por dataset y semilla en `e15/F1-cs/`.
-- Integración con vLLM: exportación LoRA lista para servir con JEV-9B vía `python -m jevkt.jev9b_kt --ds <ds> --state h25knn --adapter <ckpt dir> --lora-name <name> --load-lora`.
-- Capacidades generativas generales: no documentadas en la información disponible (el foco es KT, no generación abierta).
+- Knowledge tracing: predicción de la probabilidad de acierto del siguiente ítem a partir del historial de interacciones del estudiante.
+- Decisiones tipadas: la cabeza de decisión produce salidas estructuradas por tipo, no solo una probabilidad escalar.
+- Calibración: ficheros de calibración asociados a los adaptadores para ajustar las probabilidades emitidas.
+- Razonamiento "System-One": modo de respuesta rápida y directa, sin cadena de razonamiento extendida.
+- Líneas base de KT clásico: modelos pyKT (dkt, simplekt, akt, cskt) y modelos clásicos incluidos en el repositorio.
+- Reimplementación LLM-KT con tablas de embeddings AKT por celda.
+- Fine-tunes Kev en formato Kev (LoRA + `head.pt`) sobre 4B y 9B.
+- Soporte de tool calling, agentes, visión o audio: no disponible en la información proporcionada.
+- Capacidades multilingües: no declaradas en el repositorio.
 
 ## Casos de uso
 
-- Predicción de rendimiento en plataformas educativas: usar los adaptadores S1 con la cabeza tipada para estimar la probabilidad de acierto del siguiente ejercicio de un estudiante, aprovechando el historial de interacciones y la calibración por tipo de decisión.
-- Evaluación comparativa de modelos de KT: desplegar los checkpoints pyKT y `leap-kt-toolkit` junto con los adaptadores para comparar KT clásico, deep learning y LLM sobre los mismos benchmarks públicos (ASSISTments, Eedi, XES3G5M).
-- Investigación en cold-start: emplear las celdas `e15/F1-cs/<ds>-s<seed>N<N>/` para estudiar cómo se comporta el modelo con pocos datos por estudiante o por ítem.
-- Estudio de calibración: reutilizar `calibration.json` y `judge_config.json` para analizar la fiabilidad de las decisiones tipadas y ajustar temperaturas por tipo en nuevos dominios.
-- Reproducibilidad de experimentos: los `train_log.jsonl` registran ruta de datos, sha256, objetivo, replay y semilla, lo que permite reproducir brazos concretos en pipelines de investigación.
-- Servicio de inferencia con vLLM: cargar `adapter_vllm/` sobre JEV-9B servido con vLLM para prototipos de tutoría adaptativa o detección temprana de riesgo académico.
-- Análisis de sesgo y robustez en KT: comparar brazos entrenados con etiquetas de profesor comercial frente a brazos sin ellas (E19 `-a100`, `e15/F2-flat`) para medir el efecto de la fuente de etiquetas.
+- Investigación en knowledge tracing: comparar adaptadores LoRA sobre JEV-9B con líneas base pyKT y modelos clásicos sobre los mismos benchmarks públicos (ASSISTments, Eedi, XES3G5M), usando los brazos E15/E16 y los checkpoints pyKT incluidos.
+- Sistemas de tutoría adaptativa: usar la cabeza de decisión tipada y la calibración para estimar el dominio del estudiante y decidir el siguiente ejercicio, con probabilidades calibradas en lugar de puntuaciones brutas.
+- Evaluación de estudiantes simulados: emplear los brazos entrenados con estudiantes sintéticos (E19/E28, E33/E35/E36) para estudiar cómo se comporta el KT cuando los datos de entrenamiento provienen de simulaciones en lugar de interacciones reales.
+- Reproducción de experimentos LODO (leave-one-dataset-out): los brazos `e16/S1-ABCLODO16-*` y `e15/F1-LODO-*` permiten medir la generalización entre conjuntos de datos de KT.
+- Estudio de calibración: analizar los ficheros de calibración de cada brazo para evaluar la fiabilidad de las probabilidades predichas en distintos regímenes de datos.
+- Comparación de arquitecturas de KT: contrastar los adaptadores LoRA sobre JEV-9B con los fine-tunes Kev (4B/9B) y con la reimplementación AKT para determinar qué enfoque rinde mejor con presupuestos de cómputo distintos.
+- Destilación y etiquetado con profesores comerciales: los brazos con etiquetas Jev 1.13/1.14 sirven para estudiar el efecto de usar un profesor propietario en el entrenamiento, siempre con uso restringido a investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El modelo base es de 9B parámetros; el adaptador LoRA añade una sobrecarga pequeña. Como referencia orientativa, un 9B en FP16 requiere del orden de 18 GB de pesos, y en cuantización de 4 bits del orden de 5–6 GB, pero el repositorio no publica cifras de cuantización ni de VRAM.
-- GPU recomendadas: no disponible en la documentación. El autor menciona entrenamiento en pods y brazos con sufijo `-a100`, lo que sugiere uso de A100 en algunos experimentos.
-- ¿Cabe en GPU de consumo? No confirmado. Un 9B en cuantización baja podría caber en GPUs de 24 GB, pero no hay datos publicados que lo verifiquen para estos adaptadores.
-- Opciones de despliegue: vLLM (exportación `adapter_vllm/`) y PEFT (`adapter/`). No se documenta llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; como referencia orientativa, un transformer de 9B en fp16 requiere del orden de 18 GB de VRAM solo para pesos, y en cuantización de 4 bits en torno a 5-6 GB, aunque estas cifras no están confirmadas por el autor.
+- GPU recomendadas: no disponibles; los brazos E40 usan QLoRA nf4, lo que sugiere entrenamiento viable en GPU de gama alta con cuantización, pero no se especifican modelos concretos.
+- Cabe en GPU de consumo: no confirmado; el tamaño del repositorio (133,6 GB) incluye múltiples brazos y checkpoints, no un único modelo desplegable.
+- Opciones de despliegue: los adaptadores son PEFT/LoRA en safetensors, por lo que se cargarían con la librería `peft` sobre el modelo base; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y no hay pesos GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jevkt-checkpoints (este) | LoRA sobre base 9B | no disponible | KT con decisiones tipadas y calibración | Apache-2.0 con restricciones por brazo | Hugging Face, 84,5 GB |
-| pyKT (líneas base incluidas) | variable por modelo | no disponible | DLKT clásico | según dataset/modelo | Incluido en el repo |
-| leap-kt-toolkit (líneas base incluidas) | variable | no disponible | KT clásico | según dataset/modelo | Incluido en el repo |
-| Modelos KT de propósito general | no disponible | no disponible | no disponible | no disponible | no disponible |
+| jevkt-checkpoints (JEV-9B + LoRA) | 9B | No disponible | KT con decisiones tipadas y calibración | Apache-2.0 con restricciones por brazo | Hugging Face (LEAP-LAB-KUS) |
+| Kev 4B / 9B (jaredpalmer) | 4B / 9B | No disponible | KT (fine-tunes incluidos en E44) | Apache-2.0 | Hugging Face |
+| pyKT (dkt, simplekt, akt, cskt) | Del orden de 10^5-10^6 | No aplica | KT clásico | Según implementación original | Incluido en el repositorio |
+| Qwen3.5-9B (backbone) | 9B | No disponible | LLM generalista | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+La comparación con modelos de KT basados en LLM de otros autores no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Restricciones de licencia por brazo: varios brazos incorporan datos con licencia CC BY-NC 4.0 (Duolingo HLR, ChaosNLI) y quedan limitados a uso de investigación; otros usan texto de XES3G5M con términos de redistribución poco claros.
-- Etiquetas de profesor comercial: muchos brazos E16/S1 se entrenaron con etiquetas de la API comercial TypeSafe Jev, lo que puede condicionar su uso comercial y su reproducibilidad.
-- Condiciones de licencias de terceros: los brazos E19 usan respuestas simuladas de Llama 3.1/3.2, Gemma 3 y Qwen 2.5, sujetas a la Llama Community Licence y a los Gemma Terms of Use.
-- Cobertura incompleta: 68 checkpoints solo existen como configuración y logs en `meta_only/` (pesos no subidos); varios brazos seguían entrenando en el momento de la subida (E19-b-n256k, E19-a2-n16k-a100, S2-grpo-log, E27 de 27B).
-- Rutas absolutas en las configuraciones (`/workspace/jev_kt/...`, `/root/models/...`): son informativas y no reproducen el entorno original.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser un modelo de KT, el riesgo principal es la calibración deficiente fuera de la distribución de los benchmarks de entrenamiento.
-- Idiomas y contexto: no disponibles, lo que impide garantizar su comportamiento multilingüe o con secuencias largas.
-- No es un modelo de propósito general: no debe evaluarse como un LLM conversacional; su uso previsto es KT y análisis educativo.
+- Heterogeneidad de licencias: aunque los adaptadores propios son Apache-2.0, varios brazos incorporan datos con licencias restrictivas (Duolingo HLR y ChaosNLI bajo CC BY-NC 4.0, XES3G5M con términos de redistribución poco claros, KuaiRec CC BY-SA 4.0, y condiciones de Llama Community Licence y Gemma Terms of Use por modelos entrenados con sus salidas). Para esos brazos la regla es uso exclusivamente de investigación y respeto a las licencias de origen.
+- Etiquetas de un profesor comercial: muchos brazos se entrenaron con etiquetas de la API Jev de TypeSafe vía OpenRouter, lo que puede limitar su uso comercial y ata su comportamiento a las políticas del proveedor.
+- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo de KT, el riesgo principal es una calibración deficiente de las probabilidades, no la generación de texto libre.
+- Sesgos: no documentados; los datos sintéticos de estudiantes simulados pueden introducir sesgos de los modelos que los generaron (Llama, Gemma, Qwen y otros).
+- Idiomas: no se declaran idiomas soportados; el backbone es multilingüe, pero los datos de KT son mayoritariamente en inglés.
+- Contexto: la longitud de contexto no está publicada, lo que impide garantizar el manejo de historiales de interacción muy largos.
+- Producción: el repositorio contiene checkpoints experimentales (muchos solo en `ckpt-16000` o `ckpt-STEP`), no un modelo final validado; algunos brazos solo suben configuraciones y logs (`meta_only`), sin pesos.
+- Los brazos E44 con base Llama-3.1-8B no están incluidos por la Llama 3.1 Community Licence y se mantienen privados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LEAP-LAB-KUS/jevkt-checkpoints
+- Repositorio en Hugging Face: https://huggingface.co/LEAP-LAB-KUS/jevkt-checkpoints
 - Dataset sintético: https://huggingface.co/datasets/LEAP-LAB-KUS/jevkt-synthetic
 - Modelo base: https://huggingface.co/autotrust/JEV-9B
-- Backbone citado: Qwen/Qwen3.5-9B (referencia en la model card; sin enlace directo en la información disponible)
-- Corpus de replay: SargeDev/jev-distill-corpus-v3 (referencia en la model card; sin enlace directo en la información disponible)
+- Backbone: https://huggingface.co/Qwen/Qwen3.5-9B
+- Corpus de destilación: https://huggingface.co/datasets/SargeDev/jev-distill-corpus-v3
+- Kev 4B: https://huggingface.co/jaredpalmer/kev-4b
+- Kev 9B: https://huggingface.co/jaredpalmer/kev-9b

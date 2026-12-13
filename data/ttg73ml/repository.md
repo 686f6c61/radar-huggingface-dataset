@@ -2,93 +2,87 @@
 
 ## Resumen
 
-El identificador ttg73ml/repository corresponde a un artefacto alojado en Hugging Face por el usuario ttg73ml. La model card asociada no contiene más que la declaración de licencia Apache 2.0: no se documentan arquitectura, número de parámetros, longitud de contexto, datos de entrenamiento ni tarea objetivo. El repositorio ocupa 10,2 GB, no declara pipeline ni idiomas soportados y, en el momento de la consulta, acumulaba cero descargas y cero valoraciones.
+`ttg73ml/repository` es un repositorio de pesos publicado en Hugging Face por el usuario ttg73ml bajo licencia Apache 2.0. El repositorio tiene un tamano de 17,3 GB y contiene pesos en formato ONNX y safetensors, lo que sugiere que esta pensado tanto para inferencia en runtime nativo (transformers, vLLM, TGI) como para despliegue en entornos ONNX Runtime. No se especifica en la model card ni en los metadatos que arquitectura, familia o proposito tiene el modelo.
 
-Con esta información no es posible determinar qué problema resuelve el modelo, a qué categoría pertenece (lenguaje, visión, embeddings, audio) ni por qué sería relevante frente a alternativas existentes. La fecha de creación registrada en el repositorio es el 14 de octubre de 2026, posterior a la fecha de esta ficha, lo que apunta a un error en los metadatos o a un reloj de sistema mal configurado.
+La model card publicada es practicamente vacia: unicamente declara la licencia Apache 2.0, sin descripcion, sin datos de entrenamiento, sin benchmarks ni indicaciones de uso. El repositorio no tiene descargas ni likes en el momento de la consulta, lo que apunta a un artefacto recien subido o de uso interno que no ha pasado por un proceso de documentacion publica.
 
-Se trata, por tanto, de un artefacto no verificado. Cualquier evaluación técnica, comparativa o estimación de rendimiento que se haga sobre él debe considerarse provisional hasta que el autor publique documentación, ficheros de pesos identificables y resultados de evaluación reproducibles.
+Por tanto, esta ficha recoge los pocos datos verificables (tamano, formatos, licencia, fechas) y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion requiere inspeccionar los archivos del repositorio y ejecutar pruebas propias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea un modelo MoE) |
+| Parametros totales | no disponible (repo de 17,3 GB, compatible con un modelo de decenas de miles de millones de parametros en fp16, pero no confirmado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el repositorio no declara ningún idioma) |
+| Tipos de cuantizacion | no disponible (el repo incluye ONNX y safetensors; no se declaran variantes GGUF, AWQ, GPTQ ni similares) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se listan ficheros; el repositorio ocupa 10,2 GB) |
-| Tamano del repositorio | 10,2 GB |
-| Pipeline declarado | no disponible |
-| Fecha de publicacion | 2026-10-14 (fecha registrada por Hugging Face) |
-| Ultima actualizacion | 2026-10-14 |
+| Formato de pesos | ONNX y safetensors |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura (transformer, MoE, SSM, híbrida u otra), ni el número de tokens de entrenamiento, ni la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o instrucciones supervisadas. Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o variantes de atención eficiente.
+No se ha publicado informacion sobre la arquitectura del modelo (transformer denso, MoE, SSM, hibrido u otra), ni sobre el numero de parametros, el volumen de tokens de entrenamiento, la composicion del dataset o si hubo fases de RLHF, DPO o ajuste supervisado. La model card no incluye ningun apartado tecnico.
 
-El único dato objetivo es el tamaño del repositorio, 10,2 GB. Ese volumen es compatible con múltiples escenarios (pesos en precisión completa de un modelo de varios miles de millones de parámetros, pesos en fp16 de un modelo en torno a 5.000 millones de parámetros, varios ficheros en distintos formatos, o incluso un conjunto de pesos acompañado de otros artefactos). Sin el listado de ficheros no es posible resolver la ambigüedad y no se debe inferir el tamaño del modelo a partir de esta cifra.
+El unico dato estructural relevante es la presencia conjunta de pesos en safetensors y en ONNX. La coexistencia de ambos formatos es habitual en pipelines que quieren servir el modelo con transformers o vLLM y, a la vez, exportarlo a ONNX Runtime para entornos con requisitos de portabilidad o aceleracion especifica de hardware. El tamano de 17,3 GB es coherente con pesos en precision de 16 bits de un modelo de aproximadamente 8 a 9 mil millones de parametros, aunque esta estimacion es orientativa y no esta confirmada por el autor.
 
 ## Capacidades
 
-No se puede confirmar ninguna capacidad concreta, porque la model card está vacía y no hay resultados de evaluación publicados. En consecuencia:
-
-- Generación de texto: no verificable.
-- Razonamiento y matemáticas: no verificable.
-- Generación de código: no verificable.
-- Tool calling o function calling: no verificable.
-- Soporte de agentes y razonamiento multi-paso: no verificable.
-- Capacidades multilingües: no verificable; el repositorio no declara idiomas.
-- Visión, audio u otras modalidades: no verificable.
-- Modo de razonamiento explícito (thinking mode): no verificable.
+- No hay informacion publicada sobre las capacidades del modelo (generacion de texto, razonamiento, codigo, matematicas, vision u otras).
+- No se declara soporte de tool calling ni de function calling.
+- No se declara soporte de agentes ni de razonamiento multi-paso.
+- No se declaran capacidades multilingues ni idiomas cubiertos.
+- No se declara modo de razonamiento extendido, vision, audio ni ninguna capacidad especial.
+- La unica capacidad verificable es la de servir pesos en formatos estandar (safetensors y ONNX) para su carga en runtimes habituales.
 
 ## Casos de uso
 
-Ninguno de los siguientes escenarios puede validarse con la información disponible. Se enumeran únicamente como hipótesis de trabajo condicionadas a que el artefacto resulte ser un modelo de lenguaje utilizable; requieren verificación previa del contenido del repositorio.
+Dado que no hay documentacion funcional, los casos de uso solo pueden plantearse como escenarios genericos condicionados a que el modelo se valide previamente:
 
-- Evaluación interna de modelos candidatos: descargar el repositorio, inspeccionar los ficheros de pesos y determinar si la arquitectura es cargable con transformers, vLLM o llama.cpp antes de considerar cualquier integración.
-- Pruebas de concepto aisladas: si se confirma que es un modelo de texto, ejecutarlo en un entorno sin datos sensibles para medir calidad de generación con un conjunto propio de prompts.
-- Generación de código en pipelines de CI/CD: solo tendría sentido si se verificase soporte de instrucciones y de tool calling, algo que hoy no está documentado en absoluto.
-- Atención al cliente multi-turno: requeriría conocer la ventana de contexto, el coste por token y el comportamiento multilingüe; ninguno de estos datos está disponible.
-- Extracción de información estructurada: exigiría validar la adherencia a esquemas JSON, capacidad no documentada.
-- Fine-tuning sobre dominio propio: viable en principio gracias a la licencia Apache 2.0, pero condicionado a que se publiquen los pesos en un formato estándar (safetensors) y a que el autor documente la arquitectura.
-- Indexado semántico o recuperación: solo si el artefacto fuese un modelo de embeddings, posibilidad no confirmada.
+- Evaluacion interna de un checkpoint sin documentar: descargar el repositorio, inspeccionar la configuracion (`config.json`) y ejecutar una bateria de prompts de control para determinar que tarea aprendio el modelo antes de integrarlo en cualquier flujo.
+- Despliegue en ONNX Runtime: el repositorio incluye artefactos ONNX, lo que permite probar inferencia en entornos donde no se dispone de PyTorch o donde se busca aceleracion especifica por hardware.
+- Servido con vLLM o TGI a partir de los safetensors: si la configuracion es compatible con transformers, se puede levantar un endpoint HTTP para pruebas de carga y latencia.
+- Base para fine-tuning supervisado: al estar bajo Apache 2.0, los pesos se pueden adaptar con LoRA o QLoRA a un dominio concreto, siempre que la arquitectura subyacente sea identificable.
+- Pruebas de integracion en pipelines de CI: usar el repositorio como artefacto de test para validar que el sistema de carga de modelos acepta checkpoints con pesos en dos formatos.
+- Analisis forense de artefactos: comparar los tensores ONNX y safetensors para verificar consistencia de pesos y detectar posibles conversiones defectuosas antes de publicar un modelo propio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos de MMLU, HumanEval, GSM8K, MATH, MT-Bench ni de ninguna otra evaluación, y no se dispone de modelos de referencia con los que comparar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Todas las cifras de esta sección son estimaciones derivadas exclusivamente del tamaño del repositorio (10,2 GB) y no están confirmadas por el autor.
-
-- VRAM estimada para inferencia: no disponible de forma fiable. Como referencia aritmética, si los 10,2 GB fuesen pesos en fp16 de un único modelo, el orden de magnitud sería de unos 5.000 millones de parámetros, lo que implicaría del orden de 12-14 GB de VRAM en fp16 contando caché KV y activaciones, 6-8 GB en cuantización de 8 bits y 3,5-5 GB en cuantización de 4 bits.
-- GPU recomendadas: no disponible. Bajo esa hipótesis, A100 40/80 GB o H100 80 GB para servicio concurrente; RTX 4090 o RTX 3090 (24 GB) para fp16 o int8 en un solo usuario.
-- Compatibilidad con GPU de consumo: no confirmada. Con 24 GB de VRAM cabría en RTX 3090, RTX 4090 o RTX 5090 bajo la hipótesis anterior; con 16 GB (RTX 4080, RTX 4070 Ti Super) solo en cuantizaciones de 4 u 8 bits.
-- Opciones de despliegue: no disponible. vLLM, TGI, llama.cpp u Ollama solo serían aplicables si se confirma que los pesos están en safetensors o GGUF y que la arquitectura es soportada por esas herramientas.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible con precision. Como referencia orientativa, un repo de 17,3 GB en fp16 requiere al menos unos 18-20 GB de VRAM para cargar los pesos, mas el espacio de activaciones y cache KV.
+- GPU recomendadas: no disponibles por parte del autor. Por el tamano del repo, encajaria en A100 40/80 GB, H100, L40S o RTX 6000 Ada; en consumer, una RTX 4090 (24 GB) podria cargarlo en fp16 con margen ajustado, y una RTX 3090 (24 GB) quedaria al limite.
+- Cabe en GPU consumer: probablemente si en RTX 4090 y RTX 3090 en fp16, condicionado a la arquitectura real y a la longitud de contexto; no confirmado.
+- Opciones de despliegue: transformers, vLLM y TGI para safetensors; ONNX Runtime para los artefactos ONNX. No se declaran variantes GGUF, por lo que llama.cpp u Ollama requeririan una conversion previa.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin conocer la tarea, la arquitectura ni el número de parámetros, no es posible identificar modelos comparables de la misma categoría ni establecer una comparación de parámetros, contexto, rendimiento, licencia o disponibilidad.
+No es posible establecer una comparativa fiable porque se desconoce la arquitectura, el tamano y la tarea del modelo. A modo de referencia estructural, se compara con repositorios de tamano similar sin datos de rendimiento:
+
+| Modelo | Parametros | Contexto | Licencia | Formatos | Documentacion |
+|---|---|---|---|---|---|
+| ttg73ml/repository | no disponible | no disponible | Apache 2.0 | ONNX, safetensors | Practicamente inexistente |
+| Llama 3.1 8B (Meta) | 8B | 128k | Llama 3.1 Community | safetensors, GGUF | Completa, con benchmarks |
+| Mistral 7B v0.3 (Mistral AI) | 7,2B | 32k | Apache 2.0 | safetensors, GGUF | Completa, con benchmarks |
+| Qwen2.5 7B (Alibaba) | 7,6B | 128k | Apache 2.0 | safetensors, GGUF | Completa, con benchmarks |
+
+La comparacion con estos modelos es meramente dimensional: no implica que `ttg73ml/repository` tenga capacidades equivalentes, ya que no hay evidencia publica de ello.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card solo contiene la licencia, por lo que no hay información sobre arquitectura, entrenamiento, sesgos, idiomas ni limitaciones conocidas.
-- Riesgo de alucinación: no cuantificado; sin benchmarks ni evaluación humana publicada no se puede estimar su tasa de error en ninguna tarea.
-- Sesgos: imposibles de evaluar; se desconoce la composición del dataset de entrenamiento.
-- Cobertura idiomática: desconocida, lo que impide garantizar un comportamiento correcto en castellano.
-- Licencia: Apache 2.0 permite uso comercial, modificación y redistribución, siempre conservando el aviso de licencia y sin garantía alguna por parte del autor.
-- Riesgo de cadena de suministro: el repositorio no declara formato de pesos y acumula cero descargas y cero valoraciones. Antes de cargar cualquier fichero conviene verificar que sean safetensors y no serializaciones tipo pickle, revisar los hashes y ejecutar la carga en un entorno aislado sin acceso a red.
-- Coste de transferencia: la descarga implica 10,2 GB, sin que se conozca de antemano si el contenido es reutilizable.
-- Advertencia de producción: no se recomienda integrar este artefacto en ningún sistema en producción hasta que el autor publique la arquitectura, los formatos de pesos y una evaluación reproducible.
+- Ausencia total de model card: no hay informacion sobre datos de entrenamiento, sesgos, alineacion ni evaluaciones de seguridad.
+- Riesgo de alucinacion desconocido: sin benchmarks ni pruebas de comportamiento, no se puede estimar la fiabilidad de las respuestas.
+- Idiomas y contexto no declarados: no se puede garantizar soporte de castellano ni de ninguna otra lengua, ni una ventana de contexto concreta.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias ni asume responsabilidad sobre el contenido de los pesos.
+- Repositorio sin traccion (0 descargas, 0 likes): no hay senales de uso comunitario ni de validacion externa; tratarlo como artefacto no auditado.
+- Formatos mixtos (ONNX y safetensors): conviene verificar que ambos conjuntos de pesos son equivalentes antes de elegir uno para produccion.
+- No apto para produccion sin auditoria previa: es imprescindible inspeccionar la configuracion, ejecutar pruebas de calidad y revisar el origen de los datos antes de exponerlo a usuarios.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ttg73ml/repository
-- Perfil del autor en Hugging Face: https://huggingface.co/ttg73ml
-- Repositorio de datasets del autor: https://huggingface.co/ttg73ml/datasets
-
-Los resultados de búsqueda web restantes (Kaggle Models, GeeksforGeeks y CLRN) son páginas genéricas sobre plataformas de descarga de modelos y no aportan información específica sobre ttg73ml/repository. No se han encontrado papers, blogs técnicos, repositorios de código ni demostraciones asociados a este modelo.
+- Repositorio en Hugging Face: https://huggingface.co/ttg73ml/repository
+- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.

@@ -2,75 +2,93 @@
 
 ## Resumen
 
-Sovereign Transformer es un sistema de clasificación y filtrado de corpus diseñado para actuar como puerta de entrada en pipelines de entrenamiento de modelos de lenguaje. No se trata de un modelo neuronal, sino de un motor de reglas Datalog puro combinado con una capa de validación en ensamblador x86-64 que opera en aproximadamente 5 ciclos de CPU por registro. El proyecto está desarrollado por Snapkitty y se presenta como una alternativa determinista y auditable a los filtros basados en LLM o en lógica condicional tradicional.
+Sovereign Transformer es un artefacto publicado en Hugging Face por el usuario Snapkitty que, a pesar del nombre, no es un modelo de lenguaje neuronal con pesos entrenados, sino un motor de reglas para la clasificación de corpus y la validación de registros de entrenamiento. Según su model card, el sistema implementa una puerta de admisión en dos capas: una primera capa escrita en ensamblador x86-64 (denominada plasma gate) que valida campos básicos en unos cinco ciclos de CPU, y una segunda capa basada en reglas Datalog ejecutadas con Soufflé que aplica cinco comprobaciones de esquema, partición, integridad, protección ante términos maliciosos y peso.
 
-La relevancia de esta pieza radica en su enfoque radicalmente distinto al de los filtros convencionales: las políticas de aceptación, rechazo o reescritura se expresan como reglas formales en Datalog (ejecutadas con Soufflé) y la comprobación de campos críticos se realiza en ensamblador sin dependencias de libc ni asignación dinámica de memoria. Esto garantiza un comportamiento predecible, sin ramas condicionales en la lógica de clasificación y con una trazabilidad completa mediante firmas Ed25519 y cadenas de hash Blake3 (modo WORM). El sistema está pensado para entornos donde la integridad del corpus es crítica y se requiere una auditoría exhaustiva de cada registro antes de que entre en el entrenamiento.
+El objetivo declarado es que ningún registro de corpus entre en un pipeline de entrenamiento sin pasar por un filtro determinista, sin Python, sin un LLM en el bucle de revisión y sin ramificaciones if/else en la lógica de clasificación. El resultado de cada registro se sella con una recepción WORM (write once read many) firmada con Ed25519 y encadenada con Blake3. La propuesta es relevante como pieza de infraestructura de gobernanza de datos, no como modelo generativo: no hay arquitectura transformer, ni parámetros, ni ventana de contexto, ni capacidades de generación.
+
+La licencia se declara dual: Sovereign Source License v1.0 y Apache 2.0, con el archivo de licencia enlazado en el repositorio. El repositorio no presenta descargas ni likes y no declara pipeline ni idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Motor de reglas Datalog (Soufflé) + capa de validación en ensamblador x86-64 (plasma gate) |
+| Arquitectura | Motor de reglas en dos capas: ensamblador x86-64 (plasma gate) y Datalog (Soufflé) |
 | Parametros totales | no disponible (no es un modelo neuronal) |
-| Parametros activos | no aplicable |
-| Longitud de contexto | no aplicable |
-| Tipos de cuantizacion | no aplicable |
-| Idiomas soportados | no disponible (el sistema no procesa lenguaje natural) |
-| Licencia | Dual: Sovereign Source License v1.0 y Apache License 2.0 |
-| Formato de pesos | no aplicable (código fuente y reglas Datalog) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Sovereign Source License v1.0 y Apache 2.0 (dual) |
+| Formato de pesos | no disponible (no hay pesos; el artefacto es código y reglas) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de dos capas principales. La primera, denominada "plasma gate", es una rutina en ensamblador x86-64 que valida campos críticos de cada registro del corpus: puntero de identificador no nulo y no vacío, puntero de hash SHA-256 no nulo, etiqueta de split dentro del conjunto {0,1,2,3} y peso en el intervalo (0.0, 1.0]. Esta capa opera exclusivamente en registros, sin usar heap ni libc, y devuelve códigos de error específicos (0=PASS, 1=NULL_ID, 2=NULL_SHA, 3=BAD_SPLIT, 4=ZERO_WEIGHT, 5=OVERFLOW).
+El sistema no es un transformer ni un modelo de lenguaje. Su arquitectura es un pipeline determinista de validación compuesto por dos capas. La capa 1, `plasma_gate.asm`, opera íntegramente en registros, sin heap ni libc, y comprueba cinco condiciones: que el puntero de identificador sea no nulo y no vacío, que el puntero de SHA-256 sea no nulo, que la etiqueta de partición esté en el rango {0,1,2,3}, que el peso sea mayor que 0.0 y que sea menor o igual que 1.0. Devuelve códigos de retorno del 0 al 5 (PASS, NULL_ID, NULL_SHA, BAD_SPLIT, ZERO_WEIGHT, OVERFLOW).
 
-La segunda capa es un motor de reglas Datalog (ejecutado con Soufflé) que aplica cinco compuertas: completitud de esquema (seis campos obligatorios), validez del split (train/val/test/holdout), integridad de dominios críticos (seguridad, criptografía, verificación formal, arquitectura de sistemas), protección contra terminología de jailbreak (DAN = "Do Anything Now") y verificación de peso (ya aplicada en la capa x86). El resultado es determinista: la salida más estricta gana, con prioridad `rewrite_needed > rejected > approved`. Cada registro aprobado recibe un recibo WORM con firma Ed25519 y una cadena de hash Blake3 antes de pasar al pipeline de entrenamiento.
+La capa 2, `transformer.dl`, se ejecuta con el motor Datalog Soufflé y aplica cinco puertas: esquema completo (seis campos obligatorios: id, source_sha256, split, created_by, review_status y weight), partición válida (train, val, test, holdout), ausencia de inexactitud crítica en dominios como seguridad, criptografía y verificación formal, protección del término DAN ("Do Anything Now") y control de peso reforzado en la capa x86. El resultado más estricto prevalece en el orden rewrite_needed > rejected > approved. Los registros aprobados reciben una recepción WORM firmada con Ed25519 y encadenada con Blake3 antes de entrar en el pipeline de entrenamiento.
 
-No se dispone de información sobre un proceso de entrenamiento en el sentido tradicional, ya que no hay pesos ni parámetros que ajustar. El sistema se configura mediante reglas Datalog y ensamblador, y su lógica es completamente estática.
+No se documenta ningún proceso de entrenamiento, dataset, RLHF ni DPO, porque el artefacto no se entrena. La model card indica explícitamente que la persona es un fixture de prueba y que el motor es matemática.
 
 ## Capacidades
 
-- Validación estructural de registros de corpus: comprueba presencia y formato de campos obligatorios (id, source_sha256, split, created_by, review_status, weight).
-- Clasificación determinista en tres categorías: `approved`, `rejected` y `rewrite_needed`, con prioridad estricta entre ellas.
-- Verificación de integridad en dominios críticos: detecta inexactitudes en seguridad, criptografía, verificación formal y arquitectura de sistemas.
-- Protección contra entradas de jailbreak: bloquea cualquier registro que contenga la secuencia "DAN" (Do Anything Now).
-- Trazabilidad criptográfica: cada registro aprobado se firma con Ed25519 y se encadena mediante Blake3, permitiendo auditoría completa.
-- Ejecución de alto rendimiento: la capa de ensamblador valida campos básicos en ~5 ciclos de CPU sin asignación de memoria.
-- Integración con pipelines de entrenamiento: actúa como compuerta previa, aceptando o rechazando registros antes de que lleguen al proceso de entrenamiento.
+- Validación determinista de registros de corpus mediante reglas Datalog ejecutadas con Soufflé.
+- Comprobación de esquema con seis campos obligatorios por registro.
+- Clasificación de particiones en train, val, test y holdout.
+- Detección de inexactitudes críticas en dominios de seguridad, criptografía y verificación formal.
+- Protección ante el término DAN, interpretado siempre como "Do Anything Now".
+- Validación de rango de peso en coma flotante (0.0, 1.0] en la capa de ensamblador.
+- Emisión de recepciones WORM firmadas con Ed25519 y encadenadas con Blake3.
+- Códigos de retorno numéricos para diagnóstico de fallos en la puerta de plasma.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Preparación de corpus para entrenamiento de LLMs: el sistema filtra registros que no cumplen el esquema definido o que contienen errores en dominios sensibles, garantizando que solo datos íntegros entren en el modelo.
-- Auditoría de integridad en pipelines de datos: gracias al recibo WORM con firma Ed25519 y hash Blake3, se puede verificar que cada registro aprobado no ha sido alterado posteriormente, lo que es útil en entornos regulados.
-- Detección de intentos de jailbreak en datasets: la regla que bloquea "DAN" impide que instrucciones maliciosas se cuelen en el corpus de entrenamiento, reduciendo el riesgo de comportamientos no deseados en el modelo final.
-- Filtrado de datos con requisitos de trazabilidad: organizaciones que necesitan demostrar el origen y estado de cada muestra de entrenamiento pueden usar el recibo criptográfico como evidencia.
-- Reemplazo de filtros basados en LLM: en lugar de usar un modelo de lenguaje para revisar el corpus (lo que introduce no determinismo y coste), este sistema ofrece una alternativa puramente lógica y rápida.
-- Control de calidad en datasets multilingües o multi-dominio: aunque no procesa lenguaje natural, puede validar la estructura y el split de registros en cualquier idioma, siempre que los campos estén correctamente etiquetados.
+- Gobernanza de corpus de entrenamiento: el motor se sitúa delante del pipeline de datos para rechazar registros incompletos o mal particionados antes de que consuman recursos de entrenamiento.
+- Auditoría reproducible de datasets: la recepción WORM con firma Ed25519 y cadena Blake3 permite demostrar qué registros entraron, cuándo y con qué resultado, útil en revisiones regulatorias.
+- Filtrado de contenido sensible en dominios críticos: las reglas de inexactitud en seguridad, criptografía y verificación formal bloquean registros que podrían introducir errores peligrosos en modelos posteriores.
+- Control de calidad en pipelines de anotación: la validación de los seis campos obligatorios fuerza a que cada registro tenga procedencia, revisor y peso asignado antes de ser aceptado.
+- Prevención de jailbreaks en datos de entrenamiento: la regla sobre DAN evita que términos de manipulación conocidos se cuelen en el corpus sin revisión.
+- Integración en sistemas de gestión de datos con requisitos de determinismo: al no usar Python ni un LLM en el bucle, el resultado es reproducible bit a bit, adecuado para entornos con certificación.
+- Puerta de admisión en plataformas de datasets: el código de retorno de cinco valores permite instrumentar métricas de rechazo por causa sin ambigüedad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que la capa de ensamblador opera en ~5 ciclos de CPU por registro, pero no se ofrecen mediciones comparativas con otros sistemas de filtrado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente declara que la capa de ensamblador se ejecuta en aproximadamente cinco ciclos de CPU y que opera sin heap ni libc, pero no ofrece cifras de throughput, latencia agregada ni comparaciones con otros sistemas de validación.
 
 ## Requisitos de hardware
 
-- Al ser un sistema basado en reglas Datalog y una rutina en ensamblador, no requiere GPU ni memoria de vídeo.
-- La capa x86-64 necesita una CPU compatible con la arquitectura x86-64; el resto del sistema (Soufflé, Rust, Tokio) puede ejecutarse en cualquier servidor estándar.
-- El consumo de memoria es mínimo, ya que la capa de ensamblador no usa heap y el motor Datalog procesa reglas de forma eficiente.
-- Para despliegue, se puede compilar como un binario Rust independiente o integrarse en un servicio asíncrono con Tokio. No se mencionan opciones como vLLM, llama.cpp u Ollama, dado que no es un modelo de inferencia.
-- El throughput dependerá del volumen de registros y de la complejidad de las reglas Datalog, pero al ser determinista y sin red neuronal, es previsiblemente alto en comparación con filtros basados en LLM.
+- VRAM estimada para inferencia: no aplica; el artefacto no es un modelo neuronal y no requiere GPU.
+- GPU recomendadas: no aplica.
+- Cabe en cualquier CPU x86-64 convencional; la capa de plasma depende de la arquitectura x86-64.
+- Opciones de despliegue: ejecución del binario de ensamblador junto con el motor Soufflé para las reglas Datalog; no se documentan contenedores, paquetes ni integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables.
+- Latencia y throughput: la model card declara unos cinco ciclos de CPU para la puerta de plasma; no se ofrece latencia del motor Datalog ni throughput del pipeline completo.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado sistemas equivalentes en la información proporcionada que combinen Datalog, ensamblador y verificación criptográfica para filtrado de corpus. Los filtros tradicionales suelen basarse en heurísticas o en modelos de lenguaje, pero no ofrecen la misma garantía de determinismo y auditoría.
+| Sistema | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sovereign Transformer (Snapkitty) | Motor de reglas Datalog + ensamblador | no aplica | no aplica | SSL v1.0 y Apache 2.0 | Hugging Face, 0 descargas |
+| Great Expectations | Validación de datos en Python | no aplica | no aplica | Apache 2.0 | Ampliamente adoptado |
+| Soufflé (uso directo) | Motor Datalog | no aplica | no aplica | UPL 1.0 | Open source, mantenido |
+| Open Policy Agent | Motor de políticas (Rego) | no aplica | no aplica | Apache 2.0 | Ampliamente adoptado |
+
+La comparación se establece con herramientas de validación y políticas, no con modelos de lenguaje, porque el artefacto no compite en la categoría de modelos generativos. No se dispone de datos de rendimiento comparativo publicados.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni procesa lenguaje natural; solo valida y clasifica registros estructurados.
-- La licencia dual (Sovereign Source License v1.0 y Apache 2.0) implica que el uso comercial debe cumplir los términos de la licencia Sovereign, que pueden tener restricciones adicionales no detalladas en la información disponible.
-- La regla de bloqueo de "DAN" es específica y no cubre otras variantes de jailbreak; la efectividad depende de la exhaustividad de las reglas Datalog definidas.
-- El sistema no ofrece flexibilidad para adaptarse a cambios en el esquema de datos sin modificar las reglas Datalog y recompilar la capa de ensamblador.
-- No hay documentación sobre el rendimiento en conjuntos de datos grandes ni sobre la escalabilidad horizontal; la información disponible se limita a la descripción de la arquitectura.
-- Al estar diseñado como una compuerta previa al entrenamiento, no tiene utilidad directa para tareas de inferencia o generación.
+- El nombre "transformer" puede inducir a error: no es un modelo de lenguaje ni contiene pesos entrenados.
+- No hay información sobre sesgos porque no hay modelo generativo, pero las reglas incorporan decisiones de política (por ejemplo, el tratamiento fijo de DAN) que pueden ser discutibles.
+- El riesgo de alucinación no aplica al motor, aunque la clasificación depende de que las reglas Datalog estén correctamente especificadas; un error en las reglas produce falsos positivos o negativos sistemáticos.
+- La licencia dual (Sovereign Source License v1.0 y Apache 2.0) debe revisarse antes de uso comercial; la SSL v1.0 no es una licencia de código abierto reconocida por la OSI y puede imponer restricciones adicionales.
+- La capa de plasma está escrita para x86-64, lo que limita el despliegue en ARM u otras arquitecturas sin reescritura.
+- No se declaran idiomas soportados ni pipeline, y el repositorio no tiene descargas ni likes, lo que indica ausencia de validación por parte de la comunidad.
+- No se documentan pruebas, cobertura de reglas ni casos límite del motor Datalog.
+- La fecha de creación del repositorio (2026-09-03) y la de actualización (2026-10-07) deben verificarse en el contexto del proyecto antes de adoptarlo en producción.
 
 ## Enlaces
 
-- [Hugging Face: Snapkitty/sovereign-transformer](https://huggingface.co/Snapkitty/sovereign-transformer)
+- Modelo en Hugging Face: https://huggingface.co/Snapkitty/sovereign-transformer
+- Licencia Sovereign Source License v1.0: https://huggingface.co/Snapkitty/sovereign-transformer/blob/main/LICENSE
+- Licencia Apache 2.0 (referenciada en la model card): https://huggingface.co/Snapkitty/sovereign-transformer/blob/main/LICENSE-APACHE
+- Motor Datalog Soufflé: no se proporciona enlace en la información disponible
+- Documentación de Ed25519 y Blake3: no se proporciona enlace en la información disponible

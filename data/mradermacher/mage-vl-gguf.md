@@ -2,49 +2,52 @@
 
 ## Resumen
 
-Mage-VL es un modelo de vision-lenguaje (VLM) desarrollado por Microsoft, distribuido en este repositorio en formato GGUF por el cuantizador mradermacher. El modelo base, microsoft/Mage-VL, esta orientado a la comprension de imagenes y video, con especial enfasis en video en streaming, segun indican las etiquetas de la model card. Este repositorio proporciona unicamente las cuantizaciones estaticas en GGUF para facilitar la inferencia en hardware de consumo mediante llama.cpp y herramientas compatibles.
+Mage-VL es un modelo de lenguaje y visión (vision-language model) desarrollado por Microsoft, publicado originalmente en el repositorio `microsoft/Mage-VL`. Está disenado para tareas multimodales que combinan comprension de imagenes y video con generacion de texto, e incluye capacidades de comprension de video en streaming segun las etiquetas de su model card. Con aproximadamente 4.400 millones de parametros, se situa en el rango de los modelos pequenos y medianos, lo que lo hace viable para despliegue en hardware de consumo.
 
-El modelo cuenta con aproximadamente 4.410 millones de parametros (4,41 mil millones), lo que lo situa en la categoria de VLMs de tamano medio, aptos para despliegue en GPU de consumo con cuantizaciones de 4 a 8 bits. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales significativas. El repositorio tiene un tamano de 40,7 GB, correspondiente al conjunto de todas las cuantizaciones publicadas.
+La version aqui documentada es una cuantizacion GGUF realizada por mradermacher, que permite ejecutar el modelo con llama.cpp y herramientas compatibles en equipos con recursos limitados. El repositorio ofrece un amplio abanico de cuantizaciones estaticas (desde Q2_K hasta f16) junto con el proyector multimodal (mmproj) necesario para el procesamiento de imagenes y video.
 
-La relevancia de esta ficha radica en que permite evaluar rapidamente la viabilidad de desplegar un VLM de Microsoft en entornos locales con formato GGUF, algo especialmente util para proyectos que requieren procesamiento de video o imagenes sin depender de APIs en la nube. No obstante, la informacion publicada en este repositorio es limitada: se trata de una cuantizacion, no de la model card original, por lo que muchos detalles tecnicos del modelo base no estan disponibles aqui.
+Su relevancia actual radica en la combinacion de tres factores: tamano contenido (4,4B parametros), licencia Apache 2.0 permisiva para uso comercial y soporte de video en streaming, una capacidad poco comun en modelos de este tamano. La disponibilidad de cuantizaciones GGUF facilita su evaluacion rapida por parte de desarrolladores e investigadores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de vision-lenguaje multimodal) |
-| Parametros totales | 4.411.424.256 (4,41 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | vision-language model (transformers), multimodal con proyector mmproj |
+| Parametros totales | 4.411.424.256 (aproximadamente 4,4B) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS; ademas mmproj en Q8_0 y f16 |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la informacion proporcionada. Las etiquetas indican que se trata de un modelo multimodal de vision-lenguaje (vision-language-model) con capacidades de comprension de video y streaming. El modelo base es microsoft/Mage-VL, del cual este repositorio es una cuantizacion.
+Segun la informacion disponible, Mage-VL es un modelo multimodal de tipo vision-language construido sobre una arquitectura transformer. El repositorio GGUF incluye un proyector multimodal separado (mmproj) en formatos Q8_0 y f16, lo que confirma la separacion entre el codificador visual y el modelo de lenguaje, un patron habitual en los VLM actuales. Las etiquetas del modelo indican capacidades de comprension de video y de video en streaming, lo que sugiere un entrenamiento orientado a secuencias visuales temporales ademas de imagenes estaticas.
 
-El proceso de cuantizacion fue realizado por mradermacher con quantize_version 2 y output_tensor_quantised 1, generando cuantizaciones estaticas (no ponderadas ni con imatrix en el momento de la publicacion). Se incluyen archivos mmproj separados (Q8_0 y f16) necesarios para el procesamiento multimodal en llama.cpp. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal en la informacion proporcionada. El modelo base es `microsoft/Mage-VL`, y esta version es una cuantizacion estatica realizada por mradermacher; existe ademas una variante con cuantizaciones ponderadas/imatrix en `mradermacher/Mage-VL-i1-GGUF`.
 
 ## Capacidades
 
-- Comprension de imagenes: el modelo puede procesar y describir contenido visual, segun su naturaleza de vision-language model.
-- Comprension de video y streaming: las etiquetas del repositorio indican capacidades de video-understanding y streaming, orientadas a analisis de secuencias de video.
-- Generacion de texto conversacional: la etiqueta conversational sugiere soporte para dialogos multi-turno.
-- Procesamiento multimodal en formato GGUF: compatible con llama.cpp y herramientas derivadas mediante los archivos mmproj.
-- Idiomas: soporte documentado unicamente para ingles.
-- Tool calling, agentes, thinking mode, audio: no disponible en la informacion proporcionada.
+- Generacion de texto y comprension de imagenes (vision-language).
+- Comprension de video, incluyendo video en streaming segun las etiquetas del modelo.
+- Conversacion multimodal multi-turno (etiqueta `conversational`).
+- Procesamiento de entradas visuales mediante el proyector mmproj.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de video en local: el modelo puede procesar secuencias de video para tareas de descripcion o comprension, aprovechando sus capacidades de video-understanding y su formato GGUF para ejecucion en hardware propio sin depender de servicios en la nube.
-- Descripcion de imagenes en pipelines de accesibilidad: integrable en herramientas que generen texto alternativo para imagenes, con la ventaja de que el formato GGUF permite desplegarlo en servidores modestos.
-- Moderacion de contenido visual: clasificacion y descripcion de imagenes o fotogramas de video en sistemas de revision, con la licencia Apache 2.0 facilitando su integracion en productos comerciales.
-- Prototipado de asistentes multimodales: desarrollo de chatbots que acepten imagenes como entrada, usando llama.cpp u Ollama para iterar rapidamente en local.
-- Investigacion en comprension de video: experimentacion academica con modelos de vision-lenguaje sin requerir GPUs de datacenter, gracias a las cuantizaciones Q4 y Q5.
-- Procesamiento por lotes de imagenes en entornos con recursos limitados: uso de cuantizaciones Q3 o Q2 para clasificacion o etiquetado masivo donde la precision exacta no sea critica.
-- Despliegue en edge computing: el tamano de 4,4 mil millones de parametros permite ejecucion en dispositivos con GPU integrada o de gama media usando cuantizaciones bajas.
+- Analisis de imagenes en aplicaciones de accesibilidad: el modelo puede describir el contenido de una imagen y responder preguntas sobre ella, integrándose en herramientas que asisten a personas con discapacidad visual.
+- Moderacion de contenido visual: clasificacion y descripcion de imagenes o fotogramas de video para detectar contenido inapropiado en plataformas, aprovechando el soporte multimodal y el tamano reducido para despliegue en servidores modestos.
+- Comprension de video en streaming: el modelo puede procesar flujos de video continuos para tareas de vigilancia, monitorizacion o resumen de eventos en tiempo real, una capacidad poco frecuente en modelos de 4,4B.
+- Asistente de documentacion tecnica: generacion de descripciones de diagramas, capturas de pantalla y graficos en documentacion, con la ventaja de poder ejecutarse en local con cuantizaciones Q4_K_M (2,8 GB).
+- Prototipado rapido de pipelines multimodales: gracias a las cuantizaciones GGUF y a llama.cpp, un investigador puede desplegar el modelo en una estacion de trabajo con GPU de consumo para validar hipotesis antes de escalar a modelos mayores.
+- Extraccion de informacion de imagenes en entornos con requisitos de privacidad: al poder ejecutarse completamente en local, es adecuado para procesar documentos escaneados o imagenes medicas sin enviar datos a servicios externos.
+- Chatbot de atencion al cliente con soporte visual: el modelo puede gestionar conversaciones multi-turno donde el usuario adjunta capturas de pantalla o fotos de productos, aunque limitado al ingles.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3-4 GB con Q4_K_M (para los pesos del modelo), mas el archivo mmproj (0,5-0,8 GB) y el contexto KV cache; en la practica, entre 5 y 7 GB para uso comodo con contexto moderado.
-- Cuantizaciones altas: f16 requiere aproximadamente 9 GB solo para pesos; Q8_0 en torno a 5 GB; Q6_K alrededor de 4 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 para mayor throughput; A100 o H100 para despliegues de alta concurrencia.
-- Cabe en GPU de consumo: si, en la mayoria de GPUs con 8 GB o mas usando cuantizaciones Q4 o Q5; con Q2/Q3 podria caber en 6 GB.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF y mmproj (LM Studio, koboldcpp). No se indica compatibilidad con vLLM o TGI en formato GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 2,5-3 GB con Q4_K_M (2,8 GB de pesos), alrededor de 4-5 GB con Q8_0 (4,8 GB) y unos 9-10 GB con f16 (8,9 GB). Hay que anadir el proyector mmproj (0,5-0,8 GB) para tareas multimodales.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para mayor throughput; A100 o H100 no son necesarias dado el tamano del modelo.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU con 6 GB o mas de VRAM usando cuantizaciones Q4_K_M o inferiores. Las cuantizaciones Q2_K (1,9 GB) permiten incluso ejecucion en GPUs de 4 GB.
+- Opciones de despliegue: llama.cpp, Ollama (mediante importacion del GGUF), y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, transformers con aceleracion CUDA.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Mage-VL (este repo, GGUF) | 4,41 mil millones | no disponible | Apache 2.0 | GGUF | VLM con video y streaming |
-| Modelos VLM de ~4B comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de comparacion en la informacion proporcionada |
+| Mage-VL (esta ficha) | 4,4B | no disponible | Apache 2.0 | GGUF, safetensors | Video en streaming, solo ingles |
+| Qwen2-VL-2B | 2B | 32K (segun documentacion publica) | Apache 2.0 | safetensors, GGUF | Multilingue, vision |
+| InternVL2-2B | 2B | no disponible | MIT | safetensors | Vision-language |
+| SmolVLM | 2B | no disponible | Apache 2.0 | safetensors, GGUF | Vision-language ligero |
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con alternativas concretas.
+La comparativa se ofrece a titulo orientativo; los datos de los modelos alternativos provienen de documentacion publica y no de la informacion proporcionada en esta ficha. Mage-VL destaca por su soporte de video en streaming, mientras que alternativas como Qwen2-VL ofrecen mayor cobertura multilingue.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles segun la model card; el rendimiento en castellano no esta documentado y probablemente sea limitado.
-- Es una cuantizacion estatica sin imatrix; las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad, especialmente en tareas multimodales.
-- No se dispone de datos sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria del funcionamiento de estas cuantizaciones.
-- La model card original de microsoft/Mage-VL no esta incluida; para detalles de contexto, entrenamiento y limitaciones debe consultarse el repositorio base.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base original.
-- El procesamiento de video en streaming puede requerir recursos de memoria adicionales no reflejados en las estimaciones de VRAM para texto.
+- Sesgos conocidos: no documentados en la informacion disponible; como todo modelo entrenado con datos web, es probable que herede sesgos de esos datos.
+- Riesgo de alucinacion: presente como en cualquier modelo generativo; la generacion de descripciones visuales puede contener detalles inexactos no presentes en la imagen o el video.
+- Limitaciones de idioma: el modelo solo soporta ingles segun la model card; el rendimiento en castellano no esta garantizado.
+- Limitaciones de contexto: la longitud de contexto no esta documentada, lo que dificulta planificar cargas de trabajo con entradas largas o videos extensos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `microsoft/Mage-VL` y de los componentes visuales.
+- Caveats para produccion: las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior. El repositorio tiene pocas descargas (625) y ningun like, por lo que la validacion comunitaria es escasa.
+- Las cuantizaciones son estaticas; para mayor calidad puede considerarse la variante imatrix en `mradermacher/Mage-VL-i1-GGUF`.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Mage-VL-GGUF
 - Modelo base: https://huggingface.co/microsoft/Mage-VL
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Mage-VL-GGUF
-- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Mage-VL-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Mage-VL-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Analisis de cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests

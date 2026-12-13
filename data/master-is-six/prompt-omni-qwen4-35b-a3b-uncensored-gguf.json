@@ -5,7 +5,7 @@
   "author": "master-is-six",
   "url": "https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF",
   "created_at": "2026-12-05T06:33:52.000Z",
-  "updated_at": "2026-12-12T09:27:03.000Z",
+  "updated_at": "2026-12-12T16:04:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -44,7 +44,7 @@
     "conversational"
   ],
   "likes": 5,
-  "downloads_30d": 36767,
+  "downloads_30d": 40102,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

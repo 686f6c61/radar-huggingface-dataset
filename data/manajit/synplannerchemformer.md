@@ -2,58 +2,49 @@
 
 ## Resumen
 
-SynplannerChemformer es un checkpoint publicado en Hugging Face por el usuario Manajit con fecha de creacion del 2 de octubre de 2026. Se trata de un repositorio de 0,5 GB con licencia MIT y sin model card sustantiva: la unica informacion declarada por el autor es la propia licencia, sin descripcion del modelo, datos de entrenamiento, arquitectura ni resultados. El repositorio no declara pipeline de Hugging Face, no especifica idiomas soportados y cuenta con 0 descargas y 1 like en el momento de la consulta.
+SynplannerChemformer es un repositorio de artefactos publicado por el usuario Manajit en Hugging Face que agrupa checkpoints de modelos Chemformer y conjuntos de datos de reacciones químicas en bruto, orientados a flujos de trabajo de planificación sintética (retrosíntesis) dentro del proyecto Chemformer. No se trata de un modelo de lenguaje generativo de propósito general, sino de un contenedor de pesos y datos para tareas de química computacional: predicción de reacciones, extracción de plantillas de transformación y planificación de rutas sintéticas.
 
-El nombre del checkpoint sugiere una vinculacion con dos lineas de trabajo consolidadas: SynPlanner, una herramienta de planificacion sintetica asistida por ordenador desarrollada por el Laboratoire de Chemoinformatique, y Chemformer, el paradigma de transformers preentrenados aplicados a quimica computacional. Ninguna de estas dos relaciones esta confirmada por el autor, y la ficha que sigue se limita a separar los datos verificables del contexto del ecosistema en el que probablemente se inscribe.
+El contenido principal es un checkpoint en formato `.ckpt` (Lightning) acompañado de su `hparams.yaml`, ubicado en `models/uncertain`, junto con tres familias de datasets: AbSynth, USPTO-MIT y USPTO-SynPlanner. El repositorio conserva además directorios marcadores de posición para futuros checkpoints (`uspto_mit` y `uspto_synplanner/{random,harsh}`) que aún no contienen pesos.
 
-El interes de este tipo de modelos reside en el problema que aborda el area: la generacion de moleculas con accesibilidad sintetica garantizada. Trabajos como SynFormer (PNAS, 2024) demuestran que generar rutas sinteticas completas en lugar de moleculas aisladas mejora la tractabilidad de los disenos. Sin embargo, en el caso de SynplannerChemformer no hay evidencia publicada que permita validar si implementa este enfoque ni con que resultados.
+Su relevancia es acotada y muy específica: sirve como base reproducible para experimentos de retrosíntesis con Chemformer, pero la documentación es incompleta (el checkpoint principal no declara dataset, split ni condiciones de reactivos), no hay pipeline definido, no hay idiomas declarados y las descargas registradas son cero. El tamaño total del repositorio es de 1,1 GB y la licencia declarada es MIT, con matices sobre los términos de uso de los datasets de origen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Chemformer (transformer encoder-decoder para química, según el proyecto Chemformer); detalles del checkpoint no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no hay indicios de que sea una arquitectura MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
-| Pipeline de Hugging Face | no disponible |
-| Tamanio del repositorio | 0,5 GB |
-| Descargas | 0 |
-| Fecha de creacion | 2026-10-02 |
+| Tipos de cuantizacion | no disponible (checkpoint en formato `.ckpt` de PyTorch Lightning) |
+| Idiomas soportados | no disponible (modelo orientado a notación química SMILES, no a lenguaje natural) |
+| Licencia | MIT (la declaración MIT original se preserva en `models/uncertain/README.md`; los datasets conservan sus propios términos de uso y cita) |
+| Formato de pesos | `.ckpt` (PyTorch Lightning) + `hparams.yaml`; no se publican safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los resultados de busqueda disponibles. El autor no documenta el tipo de red (transformer, MoE, SSM o hibrida), el numero de parametros, la longitud de contexto, el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se especifica si el modelo parte de un preentrenamiento previo o si se ha ajustado sobre un checkpoint existente.
+La información disponible no detalla la arquitectura interna del checkpoint. Por el nombre del repositorio y la estructura de artefactos, se trata de un modelo Chemformer, es decir, un transformer encoder-decoder entrenado para tareas de química como la predicción de productos de reacción a partir de reactivos (forward reaction prediction) o la retrosíntesis. El checkpoint `models/uncertain/last.ckpt` va acompañado de `hparams.yaml`, que contendría la configuración de entrenamiento, pero su contenido no se ha publicado en la información proporcionada.
 
-El unico contexto tecnico disponible proviene de proyectos relacionados encontrados en la busqueda web. SynFormer emplea una arquitectura transformer escalable combinada con un modulo de difusion para la seleccion de bloques de construccion, y se entrena muestreando de forma uniforme rutas sinteticas del espacio quimico sintetizable simulado a partir de plantillas de reaccion y listas de building blocks. SynPlanner, por su parte, es una herramienta de planificacion retrosintetica con soporte para agentes basados en el formato Agent Skills. Se desconoce si SynplannerChemformer reutiliza alguno de estos componentes.
+No se documentan el número de tokens de entrenamiento, la composición del dataset usado para el checkpoint, ni si hubo ajuste por RLHF o DPO (poco probable en este dominio). Los datasets incluidos sí están descritos: USPTO-MIT con 409.035 filas de entrenamiento, 30.000 de validación y 40.000 de test (variante `MIT_separated` sin aumento de datos); USPTO-SynPlanner con 973.640 reacciones originales en `uspto_synplan_old` y 851.479 registros que soportan plantillas retenidas tras filtrado de extracción y popularidad ≥3 en `uspto_synplan_final`; y AbSynth como CSV en bruto cuya receta de importación permanece sin verificar. El SHA-256 del checkpoint es `649e40511d6632d64e405432d7397d3b9fdb41434442e48e88eba658524f43d1`.
 
 ## Capacidades
 
-Dado que la model card esta vacia, no hay capacidades confirmadas. Las siguientes lineas son hipotesis condicionadas al nombre del checkpoint y al ecosistema en el que se enmarca, y no deben tratarse como hechos verificados:
-
-- Generacion de rutas sinteticas o planes retrosinteticos, si el modelo sigue el enfoque de SynPlanner.
-- Prediccion de reacciones quimicas o seleccion de reactivos, si incorpora el paradigma Chemformer.
-- Procesamiento de representaciones moleculares en notacion SMILES o grafos, no confirmado.
-- Soporte de tool calling o function calling: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento explicito (thinking mode), vision o audio: no disponible.
+- Predicción de reacciones químicas y retrosíntesis (por la naturaleza Chemformer del checkpoint; no verificado en la información disponible).
+- Extracción y aplicación de plantillas de transformación retrosintética (documentado en `uspto_synplan_final` con `rules_extraction.yaml`).
+- Trabajo con notación SMILES y datos tabulares de reacciones.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso en lenguaje natural.
+- No se documentan capacidades multilingües.
+- No se documentan modos especiales (thinking, visión, audio).
 
 ## Casos de uso
 
-Los siguientes escenarios son plausibles si el modelo cumple la funcion que sugiere su nombre, pero no estan respaldados por documentacion del autor. Se listan como evaluacion potencial, no como capacidades confirmadas:
-
-- Planificacion retrosintetica en descubrimiento de farmacos: el modelo podria recibir una molecula objetivo y proponer una o varias rutas de sintesis con reactivos comerciales, reduciendo el tiempo de un quimico medicinal en la fase de priorizacion de candidatos.
-- Filtrado de accesibilidad sintetica en pipelines de generacion molecular: integrado como modulo de scoring tras un generador de moleculas, permitiria descartar candidatos cuyo coste sintetico sea prohibitivo antes de pasar a sintesis real.
-- Seleccion de bloques de construccion en entornos con catalogos comerciales limitados: si incorpora un modulo de eleccion de building blocks, podria restringir las propuestas a compuestos efectivamente disponibles en el inventario de la organizacion.
-- Asistencia a quimicos de proceso en escalado: apoyo en la identificacion de rutas alternativas cuando una ruta principal falla por disponibilidad de reactivos o condiciones de seguridad.
-- Automatizacion de laboratorios de sintesis (self-driving labs): conexion con planificadores de ejecucion robotica para generar secuencias de reacciones ejecutables y verificar la coherencia quimica de cada paso.
-- Curacion y enriquecimiento de bases de datos de reacciones: uso del modelo para completar o validar entradas incompletas en repositorios internos de quimica.
-- Educacion y formacion en sintesis organica: generacion de rutas de referencia para comparar con las propuestas por estudiantes, siempre con supervision experta.
+- Reproducción de experimentos de retrosíntesis: usar el checkpoint `models/uncertain/last.ckpt` junto con los datasets USPTO-MIT o USPTO-SynPlanner para replicar flujos Chemformer; adecuado porque el repositorio incluye los datos en bruto y las recetas de preparación documentadas.
+- Extracción de plantillas de reacción: emplear `rules_extraction.yaml` y `passed_reactions.smi.zip` para derivar reglas de transformación a partir de reacciones filtradas por popularidad ≥3; útil para construir bases de conocimiento retrosintético.
+- Evaluación comparativa de modelos de reacción: entrenar o evaluar sobre la variante `MIT_separated` (409.035/30.000/40.000) para obtener métricas reproducibles frente a otros modelos de predicción de reacciones.
+- Planificación sintética asistida: integrar las plantillas extraídas en un planificador de rutas que proponga descomposiciones retrosintéticas de moléculas objetivo.
+- Investigación en química computacional: servir como punto de partida para estudiar el efecto del filtrado de datos (973.640 frente a 851.479 reacciones) en la calidad de las plantillas.
+- Archivado y trazabilidad de artefactos: usar `artifacts.json` con tamaños y hashes SHA-256 para garantizar reproducibilidad en publicaciones o pipelines internos.
 
 ## Benchmarks y rendimiento
 
@@ -61,42 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No hay datos oficiales de requisitos. Las siguientes estimaciones se derivan unicamente del tamanio del repositorio (0,5 GB) y deben tratarse como orientativas:
-
-- El repositorio de 0,5 GB sugiere un checkpoint de tamanio pequeno o medio. En precision de 32 bits, 0,5 GB equivalen aproximadamente a 125 millones de parametros; en 16 bits, a unos 250 millones. La cifra real depende del formato de pesos, que no se especifica.
-- VRAM estimada para inferencia: del orden de 1 a 2 GB en cuantizacion de 8 bits o inferior, y de 0,5 a 1 GB en fp16 para un modelo de esa escala, sin contar el overhead del runtime ni las estructuras auxiliares.
-- Cabe previsiblemente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090 y cualquier GPU con 8 GB o mas. Tambien seria viable en CPU para inferencia por lotes pequenos.
-- Para entrenamiento o ajuste fino, se recomendarian GPU con al menos 16-24 GB (RTX 4090, A5000, L40S) si se entrena el modelo completo, o menos si se aplica LoRA.
-- Opciones de despliegue: no confirmadas. Si los pesos estan en safetensors, serian compatibles con transformers, vLLM o TGI; si estan en GGUF, con llama.cpp u Ollama. Ninguna de estas opciones esta declarada por el autor.
+- VRAM estimada para inferencia: no disponible (no se declaran parámetros ni tamaño del checkpoint más allá del repositorio de 1,1 GB, que incluye datos y pesos).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinada; el tamaño del checkpoint sugiere que podría caber en GPUs de consumo, pero no se confirma.
+- Opciones de despliegue: el formato `.ckpt` de PyTorch Lightning requiere cargarlo con PyTorch/Lightning; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLMs, no a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparativa es limitada porque las especificaciones de SynplannerChemformer no estan publicadas. Se incluyen proyectos del mismo dominio encontrados en la busqueda web.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SynplannerChemformer | no disponible | no disponible | no disponible | MIT | Hugging Face (0 descargas) |
+| Chemformer (original, Molecular AI) | no disponible en la información | no disponible | no disponible | no disponible | no disponible |
+| RXNMapper / otros modelos de reacción | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Dominio | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Manajit/SynplannerChemformer | Quimica / planificacion sintetica (presunto) | no disponible | no disponible | no disponible | MIT | Hugging Face, 0,5 GB, sin documentacion |
-| SynFormer | Generacion en espacio quimico sintetizable | Transformer con modulo de difusion | no disponible en la busqueda | no disponible en la busqueda | no disponible en la busqueda | GitHub wenhao-gao/synformer y paper en PNAS |
-| SynPlanner | Planificacion retrosintetica asistida por ordenador | no disponible en la busqueda | no disponible en la busqueda | no disponible en la busqueda | no disponible en la busqueda | GitHub Laboratoire-de-Chemoinformatique/SynPlanner |
-| Chemformer | Quimica computacional (referencia general del ambito) | Transformer preentrenado | no disponible en la busqueda | no disponible en la busqueda | no disponible en la busqueda | Publicacion de AstraZeneca, no incluida en la busqueda |
+No se dispone de datos comparativos verificables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion de arquitectura, datos de entrenamiento, evaluacion ni limitaciones declaradas por el autor.
-- Imposibilidad de verificar capacidades: cualquier uso en produccion requeriria una evaluacion propia previa, incluida la validacion de que el modelo hace lo que su nombre sugiere.
-- Riesgo de alucinacion quimica: en modelos generativos aplicados a quimica, la produccion de rutas o moleculas invalidas, con valencias incorrectas o reactivos inexistentes, es un fallo caracteristico y no se puede descartar sin evaluacion.
-- Sesgo de dominio: si el entrenamiento se ha limitado a un conjunto de plantillas de reaccion y catalogos de building blocks concretos, las propuestas estaran sesgadas hacia ese subespacio quimico.
-- Idiomas y contexto: sin datos. No se puede asumir soporte multilingue ni una ventana de contexto determinada.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero al no haber documentacion adicional no se puede confirmar si existen restricciones sobre los datos de entrenamiento o sobre los pesos derivados.
-- Estado del repositorio: 0 descargas y 1 like indican que el checkpoint no ha sido validado por la comunidad. No existe evidencia de uso en produccion ni de reproducibilidad.
-- Fecha de creacion inusual: el repositorio figura como creado el 2026-10-02, fecha posterior a la actualidad en muchos entornos de consulta, lo que sugiere un posible error de metadatos o una publicacion programada.
+- El checkpoint principal no documenta dataset, split ni condiciones de reactivos, por lo que no puede asignarse a un benchmark concreto.
+- Los directorios `models/uspto_mit` y `models/uspto_synplanner/{random,harsh}` son marcadores de posición vacíos; no contienen pesos.
+- La receta de importación del dataset AbSynth permanece sin verificar.
+- Los datasets de origen conservan sus propios términos de uso y cita, que pueden ser más restrictivos que la licencia MIT del repositorio.
+- No hay pipeline declarado, ni idiomas, ni resultados de benchmarks, lo que dificulta evaluar su calidad antes de usarlo.
+- Riesgo de alucinación y sesgos: no evaluables en la información disponible; en dominio químico, el riesgo principal es generar reacciones o rutas no válidas químicamente.
+- Cero descargas y un solo like indican ausencia de validación por la comunidad.
+- Para uso comercial, verificar la licencia MIT del checkpoint y, por separado, los términos de cada dataset.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Manajit/SynplannerChemformer
-- SynFormer (GitHub): https://github.com/wenhao-gao/synformer
-- SynFormer (paper PNAS): https://www.pnas.org/doi/10.1073/pnas.2415665122
-- SynFormer (PDF PNAS): https://www.pnas.org/doi/pdf/10.1073/pnas.2415665122
-- SynFormer (arXiv): https://arxiv.org/abs/2410.03494
-- SynPlanner (GitHub): https://github.com/Laboratoire-de-Chemoinformatique/SynPlanner
+- Repositorio en Hugging Face: https://huggingface.co/Manajit/SynplannerChemformer
+- Fuente original de datos USPTO-MIT (MolecularTransformerData): https://ibm.box.com/v/MolecularTransformerData

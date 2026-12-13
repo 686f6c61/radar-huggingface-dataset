@@ -2,83 +2,97 @@
 
 ## Resumen
 
-Noctorne-12B-i1-GGUF es una recopilación de cuantizaciones en formato GGUF del modelo Noctorne-12B, publicada por el usuario mradermacher bajo su colección habitual de quants. El modelo base, alojado por priyansupanda, no dispone de model card pública en la información consultada, por lo que los detalles sobre arquitectura, datos de entrenamiento y capacidades no están documentados por el autor original. La relevancia de esta publicación radica en que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y derivados, algo imposible con los pesos completos.
+Noctorne-12B-i1-GGUF es una coleccion de cuantizaciones GGUF del modelo Noctorne-12B, publicada por el usuario mradermacher. El modelo original lo desarrolla priyansupanda y esta orientado a roleplay, narracion, escritura creativa y conversacion sin censura. Esta version no es un modelo nuevo, sino una redistribucion optimizada para inferencia local mediante llama.cpp y herramientas compatibles.
 
-El repositorio se creó el 10 de diciembre de 2026 y, en el momento de la consulta, no registra descargas ni likes. El tamaño del repo aparece como 0.0 GB y el dato de parámetros totales en safetensors es de 3.719.336, una cifra que no concuerda con la denominación "12B" del nombre del modelo y que probablemente corresponda a un tensor parcial o a un error de metadatos. Se recomienda tratar ese dato con cautela.
+El modelo base cuenta con 11.907.350.576 parametros (aproximadamente 12B) y esta etiquetado con la arquitectura gemma4, lo que sugiere que deriva de la familia Gemma. La licencia declarada es Apache 2.0. El repositorio incluye cuantizaciones con imatrix (metodo i1), que suelen ofrecer mejor calidad por bit que las cuantizaciones estaticas equivalentes.
 
-La licencia no está indicada y no se han publicado idiomas soportados ni pipeline asociado. Todo apunta a un modelo derivado de la familia Mistral o similar por el tamaño nominal de 12B, pero no hay confirmación en la información disponible.
+La relevancia de esta publicacion es practica: permite ejecutar un modelo de 12B en hardware de consumo con perdidas controladas de calidad, ofreciendo desde variantes de 3,1 GB (IQ1_S) hasta 9,9 GB (Q6_K). La model card menciona que es un modelo de vision, aunque los ficheros mmproj, si existen, se alojan en el repositorio estatico hermano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, sin confirmar) |
-| Parametros totales | 3.719.336 segun safetensors (no concuerda con el nombre "12B"; dato no fiable) |
-| Parametros activos | no disponible |
+| Arquitectura | gemma4 (segun tags del autor) |
+| Parametros totales | 11.907.350.576 (~12B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_XS, IQ4_NL (small), Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix/weighted quants) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | en (segun la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (con fichero imatrix opcional para crear cuantizaciones propias) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base Noctorne-12B. La model card del repositorio GGUF solo documenta el proceso de cuantización: se trata de cuantizaciones con matriz de importancia (imatrix) generadas a partir de los pesos del modelo original de priyansupanda. Los metadatos internos indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que el punto de partida fueron pesos en formato Hugging Face convertidos a GGUF.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo original en la informacion proporcionada. Los tags indican "gemma4", lo que apunta a una variante de la familia Gemma de Google, pero no se confirma el numero de capas, dimensiones ocultas, tipo de atencion ni si emplea tecnicas como atencion lineal o decodificacion especulativa. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-El tag `nicoboss` aparece en los metadatos, lo que sugiere el uso de la herramienta de cuantización desarrollada por ese autor. No hay información sobre volumen de tokens de entrenamiento, composición del dataset, técnicas de alineación (RLHF, DPO) ni innovaciones arquitectónicas. La omisión de `mmproj` en las cuantizaciones (`skip_mmproj: 1`) indica que no se ha incluido proyector multimodal, lo que apunta a un modelo puramente de texto, aunque no puede confirmarse.
+Lo que si es verificable es el proceso de cuantizacion: mradermacher ha generado cuantizaciones ponderadas mediante imatrix (marcadas con el prefijo i1), que emplean una matriz de importancia calculada sobre un corpus para asignar mas bits a los tensores mas sensibles. La model card indica que las cuantizaciones IQ suelen ser preferibles a las no-IQ de tamano similar. El fichero imatrix.gguf (0,1 GB) se incluye para que otros usuarios puedan generar sus propias cuantizaciones.
 
 ## Capacidades
 
-- Generación de texto: capacidad presumible por tratarse de un modelo de lenguaje de 12B nominales, aunque no está documentada.
-- Razonamiento y código: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible; la ausencia de `mmproj` sugiere que no hay visión.
+- Generacion de texto creativo: roleplay, narracion y escritura creativa, segun los tags del autor.
+- Conversacion multi-turno: etiquetado como conversational, orientado a dialogos sostenidos.
+- Modo sin censura: el tag uncensored indica que el modelo no aplica filtros de contenido en la generacion.
+- Capacidad de vision: la model card indica que es un modelo de vision, aunque los ficheros mmproj se alojan en el repositorio estatico.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo se declara ingles (en).
+- Capacidades especiales (thinking mode, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en hardware de consumo: al ofrecerse en cuantizaciones desde Q2_K hasta Q6_K, el modelo puede ejecutarse en equipos con GPU de gama media mediante llama.cpp u Ollama, siempre que el usuario valide previamente la calidad del modelo base.
-- Experimentación con cuantizaciones: útil para comparar el impacto de distintas cuantizaciones (IQ2 frente a Q4_K_M, por ejemplo) sobre la perplejidad y la calidad de generación en un mismo modelo.
-- Prototipado rápido de asistentes conversacionales: si el modelo base rinde aceptablemente, las variantes Q4_K_M o Q5_K_M permiten desplegar un chatbot local sin depender de APIs externas.
-- Evaluación comparativa de modelos de 12B: sirve como punto de comparación frente a otras familias del mismo tamaño en tareas de generación y razonamiento, una vez validado el modelo original.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente, los datos no salen del equipo, lo que encaja en escenarios con datos sensibles.
-- Integración en pipelines de generación por lotes: con llama.cpp server o vLLM (si se convierte a otro formato), puede procesar lotes de texto para tareas de resumen o clasificación, sujeto a validación previa.
+- Roleplay conversacional local: el modelo esta entrenado y etiquetado especificamente para roleplay, por lo que puede mantener personajes coherentes en sesiones largas. Las cuantizaciones Q4_K_M (7,5 GB) permiten ejecutarlo en GPUs de consumo con 8-12 GB de VRAM.
+- Escritura creativa asistida: para generar borradores de relatos, dialogos o ficcion, el tag creative-writing y la ausencia de censura permiten explorar generos y tonos que otros modelos rechazan.
+- Narracion interactiva y juegos de texto: la combinacion de storytelling y conversational encaja en motores de ficcion interactiva que requieren respuestas coherentes turno a turno.
+- Prototipado de chatbots sin filtros: util para investigacion sobre comportamiento de modelos sin alineacion restrictiva, evaluando sesgos y riesgos en entornos controlados.
+- Despliegue en hardware limitado: las variantes IQ2/IQ3 (3,7-5,8 GB) permiten ejecutar un modelo de 12B en equipos con 6-8 GB de VRAM o en CPU con llama.cpp, a costa de calidad.
+- Fine-tuning o experimentacion con cuantizaciones propias: el fichero imatrix incluido permite generar cuantizaciones personalizadas con llama.cpp para ajustar el equilibrio tamano/calidad.
+- Generacion de contenido multimodal (si se usa el mmproj del repo estatico): la model card indica que es un modelo de vision, por lo que podria procesar imagenes junto a texto, aunque no se detallan las capacidades concretas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para un modelo de 12B, las cuantizaciones Q4_K_M requieren en torno a 7-8 GB de VRAM; Q6_K alrededor de 10-11 GB; Q2_K en torno a 4-5 GB. Estas cifras son estimaciones basadas en el tamaño nominal, no en datos confirmados del modelo.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090, A100 o H100 para las cuantizaciones más altas y contextos largos.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB o superiores con cuantizaciones Q4 y Q5.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui; vLLM y TGI requerirían convertir los pesos a safetensors (no incluidos en este repo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (aproximada, segun tamano del fichero GGUF mas overhead de contexto):
+  - i1-IQ1_S (3,1 GB): ~4 GB de VRAM.
+  - i1-IQ2_M (4,5 GB): ~5,5 GB de VRAM.
+  - i1-IQ3_M (5,8 GB): ~7 GB de VRAM.
+  - i1-Q4_K_M (7,5 GB): ~9 GB de VRAM.
+  - i1-Q5_K_M (8,6 GB): ~10 GB de VRAM.
+  - i1-Q6_K (9,9 GB): ~11,5 GB de VRAM.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para las cuantizaciones Q4-Q6; A100 o H100 no son necesarias para un modelo de este tamano, pero permitirian ejecutar Q6_K con contexto largo y alto throughput.
+- Cabe en GPU de consumo: si. Las variantes IQ2 e IQ3 caben en GPUs de 6-8 GB; Q4_K_M en 8-12 GB; Q6_K en 12-16 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. El tag endpoints_compatible sugiere compatibilidad con endpoints tipo OpenAI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Noctorne-12B-i1-GGUF | 12B nominales (dato safetensors no fiable) | no disponible | no disponible | GGUF en HF |
-| Mistral Nemo 12B | 12B | 128k | Apache 2.0 | safetensors y GGUF |
-| Gemma 2 9B | 9B | 8k | Gemma license | safetensors y GGUF |
-| Qwen2.5 14B | 14B | 128k | Apache 2.0 | safetensors y GGUF |
-
-La comparativa se ofrece como referencia de categoría; no hay datos de rendimiento de Noctorne-12B que permitan una comparación cuantitativa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Noctorne-12B-i1-GGUF | ~12B | no disponible | Apache 2.0 | GGUF (i1) | Roleplay, creativo, sin censura, vision segun model card |
+| Noctorne-12B (original) | ~12B | no disponible | Apache 2.0 | safetensors | Pesos completos, requiere GPU de mayor VRAM |
+| Noctorne-12B-GGUF (estatico) | ~12B | no disponible | Apache 2.0 | GGUF estatico | Mismo modelo, cuantizaciones sin imatrix; aloja mmproj |
+| Alternativas de rol sin censura de ~12B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Model card del modelo base inexistente o no accesible: no se puede verificar qué contiene el modelo ni cómo se entrenó.
-- El dato de parámetros en safetensors (3.719.336) contradice el nombre "12B"; podría tratarse de un tensor parcial o de un error de metadatos.
-- Licencia no especificada: no se recomienda uso comercial sin aclaración previa con el autor del modelo base.
-- Riesgo de alucinación y sesgos: desconocido, al no haber documentación ni evaluaciones publicadas.
-- Idiomas soportados sin confirmar.
-- Repositorio sin descargas ni validación comunitaria: no hay evidencia de que las cuantizaciones hayan sido probadas por terceros.
-- Las cuantizaciones de baja precisión (IQ1, IQ2) pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso serio.
+- Modelo sin censura: el tag uncensored implica que puede generar contenido sensible, ofensivo o inapropiado. No es apto para produccion orientada al publico sin capas de moderacion externas.
+- Riesgo de alucinacion: no se documentan evaluaciones de factualidad; en tareas de conocimiento general puede inventar datos.
+- Idioma: solo se declara ingles. El rendimiento en castellano no esta verificado y probablemente sea inferior.
+- Contexto: no se especifica la longitud de contexto, lo que impide garantizar conversaciones largas o documentos extensos.
+- Vision: aunque la model card indica que es un modelo de vision, los ficheros mmproj no estan en este repositorio; deben descargarse del repositorio estatico, y no se detallan las capacidades reales.
+- Cuantizaciones de muy baja calidad: las variantes IQ1 e IQ2 (3,1-4,5 GB) degradan notablemente la coherencia; el autor las describe como "for the desperate" o "mostly desperate".
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base y sus datos de entrenamiento pueden tener restricciones adicionales no reflejadas en esta ficha; conviene verificar el repositorio original.
+- Fecha de creacion inusual (2026-12-10): conviene verificar la procedencia y vigencia del repositorio antes de integrarlo en pipelines de produccion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Noctorne-12B-i1-GGUF
+- Repositorio Hugging Face (esta ficha): https://huggingface.co/mradermacher/Noctorne-12B-i1-GGUF
 - Modelo base: https://huggingface.co/priyansupanda/Noctorne-12B
+- Cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Noctorne-12B-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Noctorne-12B-i1-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png

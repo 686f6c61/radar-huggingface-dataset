@@ -2,108 +2,106 @@
 
 ## Resumen
 
-Pi0.5-SO101-PickPlace es una política robótica específica de tarea derivada de `lerobot/pi05_base` (Pi0.5, el modelo vision-language-action de Physical Intelligence distribuido por LeRobot) y ajustada por simaai sobre 769 demostraciones del conjunto SO-101 Grey Eraser Pick-and-Place. El modelo resuelve una única tarea de manipulación: colocar una goma de borrar gris en una cesta blanca con un brazo seguidor SO-101 de seis grados de libertad. La relevancia no está en el modelo en sí, sino en el formato de entrega: no es un checkpoint de PyTorch, sino un *bundle* compilado y desplegable para el SiMa.ai Modalix DevKit, con grafos compilados en precisión W8A16 y atención compartida en BF16.
+Pi0.5-SO101-PickPlace es una política robótica de tipo vision-language-action (VLA) publicada por simaai, derivada mediante fine-tuning del modelo base lerobot/pi05_base. El modelo está especializado en una única tarea de manipulación: recoger una goma de borrar gris y depositarla en una cesta blanca con un brazo robótico SO-101. El resultado se distribuye en dos formatos: un bundle compilado para el SiMa.ai Modalix DevKit y el checkpoint fuente en PyTorch listo para cargarse con LeRobot.
 
-El repositorio ocupa 5,0 GB e incluye 38 grafos compilados (un grafo de visión, 18 de entrada de prefijo, uno de atención compartida, 17 de salida de prefijo y uno de experto de acción), junto con el plan de ejecución, constantes de runtime, tokenizador, tabla de embeddings, estadísticas de normalización, observaciones de referencia y activos de lanzamiento del SO-101. No contiene el checkpoint de entrenamiento ni el dataset.
+La relevancia de esta ficha no está en el modelo en sí, sino en el flujo de despliegue que documenta: compilación de una política Pi0.5 a grafos W8A16 con atención en BF16 para un acelerador de borde, con validación de fidelidad numérica frente a la salida de referencia. Es un ejemplo práctico de cómo llevar un VLA de 17,6 GB de repositorio a un dispositivo embebido con latencias de inferencia en torno a 334 ms.
 
-Se trata, por tanto, de un artefacto de despliegue de robótica de borde (edge robotics), no de un modelo de propósito general: no admite conversación libre, no procesa lenguaje natural arbitrario como tarea nueva y su validación se limita a la configuración física de referencia. La licencia heredada es Gemma, lo que condiciona su uso comercial y redistribución.
+El checkpoint se entrenó hasta el paso 20.000 sobre 769 demostraciones del dataset SO-101 Grey Eraser Pick-and-Place. La arquitectura subyacente es la de Pi0.5 (transformer VLA con difusión de acciones), aunque la model card no detalla el número de parámetros ni la longitud de contexto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (Pi0.5) compilada en grafos; bundle de inferencia para SiMa.ai Modalix |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | Pi0.5 (vision-language-action con difusión de acciones), base lerobot/pi05_base |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | W8A16 (atención compartida en BF16) |
-| Idiomas soportados | no disponible (las instrucciones de tarea se expresan en texto, pero no se documenta cobertura multilingüe) |
-| Licencia | Gemma (heredada de `lerobot/pi05_base`); el código de PoLiMa es Apache-2.0 |
-| Formato de pesos | Bundle compilado propietario (38 grafos), no safetensors ni GGUF |
-| Checkpoint de entrenamiento | Paso 20.000 |
+| Tipos de cuantizacion | W8A16 con atención en BF16 (bundle compilado); checkpoint fuente en BF16 |
+| Idiomas soportados | no disponible (modelo orientado a instrucciones de tarea, no a diálogo) |
+| Licencia | gemma (heredada de lerobot/pi05_base); el código PoLiMa es Apache-2.0 |
+| Formato de pesos | safetensors (checkpoint fuente); bundle compilado con 64 grafos para Modalix |
+| Salida | 50 acciones x 6 articulaciones por inferencia |
 | Pasos de denoising | 10 |
-| Salida de acciones | 50 acciones × 6 articulaciones |
-| Robot objetivo | SO-101 follower con 6 motores STS3215 (IDs 1–6) |
-| Cámaras | Logitech C920 cenital + cámara USB de muñeca, 640×480 MJPG a 30 fps |
-| Runtime de referencia | ModelSDK 2.1.3, LLiMa 0.4.0 |
-| Dataset de ajuste | 769 demostraciones de SO101-GreyEraser-PickPlace (colección completa: 961 episodios, 272.853 frames) |
+| Checkpoint de entrenamiento | paso 20.000 |
+| Toolchain de compilación | Model Compiler 3.0.0.2, Palette SDK 3.0.0.2, LLiMa 0.6.2 |
+| ID del bundle | pi05-so101-grey-eraser-pickplace-20k-w8a16-fb509ec9 |
+| Tamano del repositorio | 17,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Pi0.5 es una política vision-language-action que combina un codificador visual, un prefijo de lenguaje (atención compartida entre visión y texto) y un experto de acción que genera secuencias de acciones mediante denoising iterativo. En este bundle, esa arquitectura se materializa en 38 grafos compilados: el prefijo se divide en 18 grafos de entrada y 17 de salida, más un grafo de visión, uno de atención compartida y uno de experto de acción. La inferencia ejecuta 10 pasos de denoising para producir 50 acciones de 6 articulaciones.
+El modelo parte de lerobot/pi05_base, una política VLA que combina un backbone de visión-lenguaje con un cabezal de difusión que genera secuencias de acciones. En este fine-tuning, el cabezal produce 50 acciones de 6 articulaciones por inferencia, aplicando 10 pasos de denoising. La model card no especifica el número de parámetros del backbone ni la composición exacta del dataset de preentrenamiento de Pi0.5; esos datos deben consultarse en la model card del modelo base.
 
-El ajuste fino se realizó sobre 769 demostraciones del dataset SO-101 Grey Eraser Pick-and-Place, derivadas de una colección de 961 episodios y 272.853 frames capturados con la configuración física de referencia (cámara cenital a 49 cm sobre la mesa, cesta a unos 32 cm del extremo del brazo). No se documentan en la información disponible detalles sobre composición del dataset, uso de RLHF/DPO ni innovaciones de entrenamiento adicionales. La innovación técnica destacable es la compilación del grafo completo para un acelerador de borde con cuantización mixta W8A16, verificada contra el checkpoint de PyTorch con un margen de fidelidad declarado.
+El entrenamiento se realizó sobre 769 demostraciones del dataset Priyakarna/SO101-GreyEraser-PickPlace, que contiene en total 961 episodios y 272.853 fotogramas. Se alcanzó el paso 20.000, y el checkpoint publicado excluye intencionadamente el estado del optimizador y los metadatos específicos de la máquina de entrenamiento. No se documenta en la información disponible si hubo RLHF, DPO u otras fases de alineación posteriores al fine-tuning supervisado.
+
+La innovación técnica destacable es el pipeline de compilación: la política se convierte en 64 grafos ejecutables en el Modalix DevKit con cuantización W8A16 y atención en BF16, usando Model Compiler 3.0.0.2, Palette SDK 3.0.0.2 y LLiMa 0.6.2. El bundle incluye tokenizador, tabla de embeddings y assets de runtime del SO-101.
 
 ## Capacidades
 
-- Generación de acciones de manipulación robótica: 50 acciones consecutivas de 6 articulaciones por petición de inferencia.
-- Percepción visual multi-cámara: procesa simultáneamente vista cenital y vista de muñeca a 640×480 y 30 fps.
-- Condicionamiento por instrucción de texto: una instrucción nueva puede seleccionar comportamiento ya aprendido por el checkpoint ajustado, pero no enseña una tarea nueva en tiempo de ejecución.
-- Ejecución de una tarea concreta de pick-and-place: colocar la goma de borrar gris en la cesta blanca.
-- Inferencia de baja latencia en hardware de borde: 358,5 ms p50 en el runtime Modalix de referencia.
-- Verificación numérica offline: reproducción de fixtures empaquetadas sin cámaras ni movimiento del robot.
-- No soporta tool calling, function calling, razonamiento multi-paso genérico, matemáticas, generación de código ni diálogo multilingüe: no es un LLM de propósito general.
+- Control robótico de pick-and-place: genera trayectorias de 50 acciones x 6 articulaciones para un brazo SO-101.
+- Ejecución de una tarea concreta: recoger una goma de borrar gris y colocarla en una cesta blanca.
+- Condicionamiento por instrucción: una nueva instrucción puede seleccionar comportamientos aprendidos durante el fine-tuning, pero no enseña tareas nuevas en tiempo de ejecución.
+- Inferencia en dispositivo de borde: el bundle compilado se ejecuta en el SiMa.ai Modalix DevKit sin GPU dedicada.
+- Carga en PyTorch: el checkpoint fuente se puede cargar con `PI05Policy.from_pretrained` de LeRobot para inferencia, reentrenamiento o recompilación.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo thinking.
 
 ## Casos de uso
 
-- Despliegue de referencia en SiMa.ai Modalix: el bundle permite arrancar un servidor de inferencia en el DevKit con `polima deploy` y validar la cadena completa de compilación sin necesidad de reentrenar ni reconvertir el modelo.
-- Validación de pipelines de compilación VLA: los 38 grafos y las fixtures de ocho casos permiten comprobar la fidelidad numérica W8A16 frente al checkpoint de PyTorch (MAE de acción 0,016 global, 0,037 en el peor paso) antes de tocar hardware físico.
-- Demostración de pick-and-place en laboratorio: con un SO-101 calibrado, la cámara C920 cenital y la cámara de muñeca en el encuadre de entrenamiento, el modelo ejecuta la tarea de colocar la goma en la cesta con latencias de ~359 ms p95.
-- Benchmark de latencia en robótica de borde: sirve como referencia reproducible para medir *prefill* visión-lenguaje (202,39 ms) y denoising (155,26 ms por 10 pasos) en el acelerador Modalix.
-- Base para ajuste fino de tareas análogas: al derivar de `lerobot/pi05_base`, el flujo de entrenamiento puede replicarse con nuevos datasets de demostraciones SO-101 y recompilarse para el mismo runtime.
-- Integración en entornos de investigación con WSL: el host de despliegue puede ser Linux o WSL en Windows con SSH, rsync y la CLI de Hugging Face, lo que facilita montar el banco de pruebas desde una estación de trabajo convencional.
-- Estudio de degradación por cuantización: la comparación entre el bundle W8A16 y el checkpoint original permite analizar el impacto de la cuantización mixta en políticas de acción continuas.
+- Automatización de pick-and-place en línea de montaje: el modelo genera directamente las 50 acciones articulares necesarias para trasladar una pieza de una posición a una cesta, integrándose en una celda SO-101 con dos cámaras USB.
+- Despliegue en robótica de borde: el bundle compilado permite ejecutar la política en el Modalix DevKit con latencia p50 de 334,1 ms, adecuado para ciclos de control que no requieren respuesta en tiempo real estricto.
+- Prototipado de flujos VLA en hardware embebido: sirve como referencia de compilación de Pi0.5 a W8A16 con validación de fidelidad numérica antes de mover el robot.
+- Reentrenamiento sobre un nuevo objeto o geometría: partiendo del checkpoint fuente, se puede hacer fine-tuning con un dataset propio y recompilar con el toolchain de SiMa.ai.
+- Validación de pipelines de despliegue: el fixture de ocho casos y el comando `polima run --fixture --repeat 20` permiten verificar la inferencia compilada sin riesgo de movimiento físico.
+- Investigación en políticas VLA de imitación: el par checkpoint más bundle facilita comparar la salida PyTorch con la salida compilada y medir el impacto de la cuantización W8A16.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
-|---|---|
-| Latencia p50 del servidor de modelo | 358,5 ms |
-| Latencia p95 del servidor de modelo | 359,1 ms |
-| Latencia p99 del servidor de modelo | 360,3 ms |
-| Prefill visión-lenguaje combinado | 202,39 ms |
-| 10 pasos de denoising | 155,26 ms |
-| MAE de acción global (fidelidad W8A16 vs. PyTorch) | 0,016 |
-| MAE de acción en el peor paso temporal | 0,037 |
-| Tasa de éxito física controlada | no registrada |
+La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros), ya que se trata de una política robótica y no de un modelo de lenguaje. Los únicos datos numéricos disponibles son las métricas de fidelidad de la inferencia compilada frente a la referencia, medidas en el DevKit de referencia con SDK 3.0.0.2 tras cinco calentamientos y 30 planes medidos:
 
-Las mediciones corresponden a 20 peticiones medidas tras tres calentamientos en el runtime Modalix de referencia. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ni comparativas con otras políticas sobre la misma tarea.
+| Metrica | Valor |
+|---|---|
+| Latencia p50 | 334,1 ms |
+| Latencia p95 | 334,3 ms |
+| Latencia p99 | 334,4 ms |
+| Similitud coseno frente a referencia | 0,999920 |
+| Error absoluto medio normalizado | 0,0263 |
+| Error absoluto maximo normalizado | 0,1176 |
+
+El fixture empaquetado de ocho casos superó la validación de fidelidad en dispositivo compilado. La model card advierte explícitamente de que esta prueba no mueve el robot ni mide la tasa de éxito física de la tarea.
 
 ## Requisitos de hardware
 
-- Acelerador: SiMa.ai Modalix DevKit con almacenamiento NVMe y runtime compatible; el bundle está compilado específicamente para esta plataforma y no es portable a GPU convencional.
-- Host de despliegue: Linux o WSL en Windows, con SSH, rsync y la CLI de Hugging Face.
-- Software: ModelSDK 2.1.3 y LLiMa 0.4.0 como versiones de referencia; checkout de PoLiMa en el host y en el DevKit.
-- Robot: SO-101 follower con seis motores STS3215 (IDs 1–6), montado y alimentado, calibrado antes del primer uso.
-- Cámaras: Logitech C920 cenital y cámara USB de muñeca conectadas al DevKit, con encuadre idéntico al de entrenamiento.
-- VRAM estimada: no aplica; no se documenta consumo de memoria del acelerador.
-- GPU recomendadas (A100, H100, RTX 4090): no aplica, el artefacto no se ejecuta en GPU.
-- Throughput: no disponible más allá de las latencias por petición indicadas.
+- Despliegue de referencia: SiMa.ai Modalix DevKit con Palette SDK 3.0.0.2 y LLiMa 0.6.2; PoLiMa con soporte de SDK 3.0 y Pi0.5.
+- Robot: SO-101 follower con dos cámaras USB que coincidan con las vistas de entrenamiento.
+- Inferencia en PyTorch: no se especifica VRAM requerida; el repositorio completo ocupa 17,6 GB, por lo que se necesita una GPU con memoria suficiente para el checkpoint en BF16 (no cuantificado en el dato disponible).
+- GPU de consumo: no disponible en la información proporcionada.
+- Opciones de despliegue: `polima deploy` para el bundle en Modalix; LeRobot `PI05Policy.from_pretrained` para PyTorch. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
+- Latencia medida: p50/p95/p99 de 334,1/334,3/334,4 ms en el DevKit de referencia con el fixture de ocho casos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tarea | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pi0.5-SO101-PickPlace (este) | VLA compilado para Modalix | Pick-and-place de goma gris en cesta | no disponible | Gemma | Bundle de 5,0 GB en Hugging Face |
-| lerobot/pi05_base | VLA base en PyTorch | Política generalista preentrenada | no disponible | Gemma | Checkpoint en Hugging Face |
-| Otras políticas SO-101 ajustadas por tarea | VLA ajustado | Tareas específicas sobre SO-101 | no disponible | variable | no disponible |
+| Pi0.5-SO101-PickPlace (este) | no disponible | no disponible | Pick-and-place SO-101 | gemma | Hugging Face, bundle Modalix |
+| lerobot/pi05_base | no disponible | no disponible | VLA generalista base | gemma | Hugging Face |
+| Otros fine-tunings de Pi0.5 para SO-101 | no disponible | no disponible | Manipulación SO-101 | variable | no disponible en la información |
 
-No se dispone de datos de rendimiento comparables entre estas alternativas en la información proporcionada; la comparación se limita a formato de entrega, plataforma objetivo y licencia.
+No se dispone de datos de benchmarks comparables entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especificidad física: la política está ligada al robot, objeto, cesta, iluminación y encuadres de cámara de referencia; cambios de geometría, encuadre, iluminación o calibración alteran el comportamiento.
-- Sin generalización de tarea: una instrucción de texto nueva solo selecciona comportamiento ya aprendido; no permite enseñar una tarea distinta en tiempo de ejecución.
-- Sin tasa de éxito medida: la operación física se verificó en el setup de referencia, pero no se registró una tasa de éxito controlada, por lo que no hay garantía cuantificada de fiabilidad en producción.
-- Dependencia de plataforma: el bundle solo se ejecuta en SiMa.ai Modalix con el runtime y las versiones de ModelSDK/LLiMa indicadas; no hay pesos en safetensors ni GGUF para otros backends.
-- Licencia Gemma: uso comercial y redistribución sujetos a los términos de la licencia Gemma heredada de `lerobot/pi05_base`; es obligatorio revisarlos antes de cualquier despliegue productivo.
-- Riesgo de alucinación motora: como política generativa con denoising, puede producir trayectorias plausibles pero incorrectas ante observaciones fuera de distribución; requiere supervisión y paradas de seguridad en el robot.
-- Idiomas y sesgos: no se documenta cobertura lingüística ni análisis de sesgos; la instrucción de texto es un canal secundario y no validado más allá de la tarea de referencia.
-- Contenido del repositorio: no incluye checkpoint de entrenamiento ni dataset, lo que impide reproducir el ajuste fino solo con este artefacto.
+- Especialización extrema: la política es específica del robot de referencia, el objeto (goma gris), la cesta, las vistas de cámara y la calibración concretas. Cambios de geometría, encuadre, iluminación o calibración pueden alterar el comportamiento.
+- Sin generalización de tarea: una instrucción nueva solo selecciona comportamientos ya aprendidos durante el fine-tuning; no permite enseñar una tarea nueva en tiempo de ejecución.
+- Validación incompleta: el fixture de fidelidad no mueve el robot ni mide la tasa de éxito física, por lo que no hay evidencia publicada de rendimiento real en la tarea.
+- Licencia Gemma: heredada de lerobot/pi05_base; deben revisarse sus términos antes de uso comercial o redistribución. El código PoLiMa tiene licencia Apache-2.0 separada.
+- Dependencia de toolchain propietario: el bundle requiere Modalix DevKit, Palette SDK 3.0.0.2 y LLiMa 0.6.2; no es portable a otro hardware sin recompilación.
+- Idiomas y sesgos: no se documentan capacidades multilingües ni análisis de sesgos; el modelo no está pensado para interacción lingüística abierta.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de trayectorias incorrectas ante entradas fuera de distribución.
+- Cero tracción pública: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/simaai/Pi0.5-SO101-PickPlace
 - Modelo base: https://huggingface.co/lerobot/pi05_base
-- Dataset de ajuste: https://huggingface.co/datasets/Priyakarna/SO101-GreyEraser-PickPlace/tree/bfd7c1831092adfb0f02273e390d86bad193d419
-- Licencia Gemma (referenciada en la model card del base): https://huggingface.co/lerobot/pi05_base
+- Dataset de entrenamiento: https://huggingface.co/datasets/Priyakarna/SO101-GreyEraser-PickPlace/tree/bfd7c1831092adfb0f02273e390d86bad193d419
+- Guía de instalación de PoLiMa: https://github.com/sima-neat/polima/blob/v0.4.0/docs/install.md
+- Guía de configuración del SO-101: https://github.com/sima-neat/polima/blob/v0.4.0/examples/so101/README.md

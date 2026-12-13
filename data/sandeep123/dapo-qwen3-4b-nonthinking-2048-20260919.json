@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Orts- und Stadtpläne - INNSBRUCK.info",
-      "url": "https://www.innsbruck.info/destination/reisetipps/orts-und-stadtplaene.html",
-      "snippet": "Sie finden auf dieser Seite den Stadtplan von Innsbruck sowie die Ortspläne der übrigen Region. Die Karten im PDF-Format gibt es …"
-    },
-    {
-      "title": "Stadtplan der Stadt Innsbruck - Falk.de",
-      "url": "https://www.falk.de/stadtplan/innsbruck",
-      "snippet": "Stadtplan Innsbruck mit Sehenswürdigkeiten, Unterkünften und einer Adresssuche für Innsbruck. Aktuelle Karte mit hilfreichen …"
-    },
-    {
-      "title": "STADTPLAN INNSBRUCK ️ Dein Plan für die Innenstadt Innsbruck",
-      "url": "https://www.innsbruck-altstadt.com/stadtplan/",
-      "snippet": "Online Stadtplan Innsbruck oder gedruckt auf Papier? Mit dieser Google Karte von Innsbruck hast du einen guten Überblick über die …"
-    },
-    {
-      "title": "Unser Stadtplan",
-      "url": "https://m.unser-stadtplan.de/Stadtplan/Innsbruck/map/Stadtplan-Innsbruck.map",
-      "snippet": "Laden Sie sich unsere App „Unser Stadtplan“ kostenlos auf Ihr Smartphone und nutzen Sie unsere aktuellen und detaillierten …"
-    },
-    {
-      "title": "Stadtplan für Innsbruck mit Straßen und Häusern",
-      "url": "https://innsbruck.aufstadtplan.de/",
-      "snippet": "Innsbruck auf einer interaktiven Karte mit Straßennamen und Hausnummern. Eine detaillierte Innsbruck Stadtplan mit Straßen, …"
-    }
-  ]
+  "sources": []
 }

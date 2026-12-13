@@ -5,7 +5,7 @@
   "author": "ScaleAI",
   "url": "https://huggingface.co/ScaleAI/Nemotron-3.5-Lightning-30B-A3B-DeepResearch",
   "created_at": "2026-11-23T21:03:44.000Z",
-  "updated_at": "2026-12-02T00:03:02.000Z",
+  "updated_at": "2026-12-12T18:54:10.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -2,73 +2,83 @@
 
 ## Resumen
 
-`Snapkitty/sovereign-apollo` es un repositorio que documenta el proyecto "Sovereign Apollo", una reconstrucción multi-lenguaje del Apollo Guidance Computer (AGC) de las misiones Apolo, basada en fuentes históricas y verificada formalmente. No se trata de un modelo de lenguaje ni de un sistema de IA entrenado, sino de un conjunto de programas, pruebas y demostraciones matemáticas que emulan o reimplementan los algoritmos del ordenador de guiado original. El autor, identificado como Snapkitty (y en la narrativa como Ahmad Parr), orquesta siete sistemas de IA (Claude, Kimi, Gemini, Grok, Nova Parr/GPT, Perplexity y otros) para generar código en lenguajes tan dispares como FORTRAN 77, Fortran 2018, APL, R, Ada/SPARK, Idris 2, Lean 4, OpenQASM 3.0, PTX/SASS, Forth y Rust.
+Sovereign Apollo es un repositorio publicado en Hugging Face bajo el identificador Snapkitty/sovereign-apollo que, segun su model card, contiene una reconstruccion multilingue y formalmente verificada de los sistemas del Apollo Guidance Computer (AGC) original de 1969. No se trata de un modelo de lenguaje en el sentido habitual: el autor lo presenta como un proyecto de ingenieria en el que distintos sistemas de IA (Claude, Meta, Kimi, Gemini, Grok, Nova Parr y Perplexity) generaron implementaciones en TypeScript, FORTRAN 77, Fortran 2018, R, APL, Ada/SPARK, Idris 2, Lean 4, OpenQASM 3.0 y PTX/SASS.
 
-La relevancia del proyecto radica en su enfoque de "reconstrucción formal" más que de simulación: cada componente debe cumplir invariantes matemáticas demostradas, como las pruebas Lean 4 con "cero sorry" (sin agujeros de demostración). El repositorio incluye una tabla de atribuciones por capa, un diagrama de arquitectura y una narrativa que explica cómo se coordinaron los distintos modelos de IA. A pesar de su ambición, el repositorio no ofrece un modelo descargable ni pesos; es un artefacto de código y documentación. En cuanto a disponibilidad, el repositorio tiene 0 descargas, 0 likes, sin licencia declarada y sin idiomas especificados.
+El repositorio tiene un tamano de 0.0 GB y cero descargas, lo que sugiere que no contiene pesos de modelo descargables ni artefactos de inferencia. Las etiquetas (hardware, ada, fortran, python) y la ausencia de pipeline apuntan a un proyecto de codigo y documentacion, no a un checkpoint entrenado. La licencia es la Sovereign Source License v1.0, una licencia propia del autor, no una licencia open source estandar.
+
+Por tanto, esta ficha debe interpretarse como una evaluacion de un artefacto de software/documentacion alojado en Hugging Face, no de un modelo de IA con parametros, contexto o capacidades de generacion. Cualquier dato sobre arquitectura neuronal, entrenamiento o benchmarks no esta disponible en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio de código multi-lenguaje, no un modelo de IA) |
+| Arquitectura | No disponible (no es un modelo neuronal; el repositorio contiene implementaciones en TypeScript, FORTRAN 77, Fortran 2018, R, APL, Ada/SPARK, Idris 2, Lean 4, OpenQASM 3.0 y PTX/SASS) |
 | Parametros totales | No disponible |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | No disponibles (el código usa FORTRAN, Fortran, APL, R, Ada, Idris, Lean, OpenQASM, PTX, Forth, Rust, TypeScript) |
-| Licencia | No disponible (la model card menciona "Sovereign Source v1.0" como insignia, pero no se detalla el texto legal) |
-| Formato de pesos | No aplica (no hay pesos; el contenido son fuentes de código y documentación) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Sovereign Source License v1.0 (license_name: sovereign-source-license; license: other) |
+| Formato de pesos | No disponible (el repositorio no contiene pesos; tamano de 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado con datos. El repositorio contiene múltiples implementaciones independientes que reconstruyen el comportamiento del AGC original (Luminary 099, 1969). Cada capa tiene su propio lenguaje y propósito: una línea base en TypeScript con 16 entregables y reproducción determinista; un puerto a FORTRAN 77 con 19 módulos y ~1100 líneas; un intérprete completo en Fortran 2018 que emula la ALU de complemento a uno, las funciones trigonométricas de Hastings y el evaluador POLY; un despachador en APL que implementa las instrucciones DANZIG/INDJUMP/DOSTORE como una máquina de estados indexada por vectores; un paquete de mecánica orbital en R con propagador de Kepler, elementos de órbitas medias (MEE), matriz de transición de estado y armónicos esféricos; una máquina de estados BURNBABY en FORTRAN 77; una arquitectura GPU en PTX/SASS que mapea la aritmética de complemento a uno a núcleos tensor de CUDA sm_80; verificación en Ada SPARK con contratos fantasma; y pruebas formales en Idris 2 y Lean 4. El entrenamiento, si se puede llamar así, consistió en que cada modelo de IA generó código bajo la supervisión de un humano, con bucles de investigación vía Perplexity para contrastar contra el Virtual AGC, el libro de Battin y las fuentes ensamblador originales.
+La informacion disponible no describe una arquitectura de red neuronal ni un proceso de entrenamiento. El contenido del repositorio, segun la model card, es una reconstruccion del AGC organizada por capas: una linea base en TypeScript (atribuida a Claude, 16 entregables con replay determinista e inyeccion de fallos), un port a FORTRAN 77 (atribuido a Meta, 19 modulos y unas 1100 lineas de codigo, con `sovapol.exe` y una linea temporal de mision de 22 eventos), un interprete completo del AGC en Fortran 2018 (atribuido a Kimi, con ALU en complemento a uno, trigonometria de Hastings, evaluador POLY y EAC), mecanica orbital en R (atribuido a Ahmad, con propagador de Kepler, MEE, STM, covarianza y armonicos esfericos), un dispatcher en Dyalog APL (atribuido a Gemini, con DANZIG/INDJUMP/DOSTORE como maquina de estados indexada en arrays), una maquina de estados BURNBABY en FORTRAN 77 (atribuida a Grok, con tabla Janet y secuencia de ignicion TIG-35→30→5→0→IGNITION), una capa de GPU en PTX/SASS/Forth/Rust (atribuida a Nova Parr, mapeando la aritmetica en complemento a uno del AGC a tensor cores CUDA sm_80), verificacion en Ada 2012/SPARK (DMPSUB con contratos ghost y prueba de cadena de acarreo), fisica orbital en Fortran 2018 (correccion de Kepler, integrador simplectico Forest-Ruth de cuarto orden y ENCKE), un "Parrgorithm" en Idris 2 (puerta dura SR5 con `RegisterDP28` portando `bounded_prf`, sin `believe_me`), pruebas en Lean 4 (`thrust_requires_astronaut` y `thrust_at_tig_zero`, con cero sorry) y un circuito de ignicion cuantico en OpenQASM 3.0 (variante cuantica de BURNBABY con QRNG de la ANU y colapso de funcion de onda).
+
+No se proporcionan datos sobre volumen de entrenamiento, composicion de dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones de inferencia como decodificacion especulativa o atencion lineal, porque el artefacto no es un modelo entrenado. La unica innovacion tecnica documentada es la propia reconstruccion multilingue y la verificacion formal en Lean 4 e Idris 2.
 
 ## Capacidades
 
-- Reconstrucción funcional del Apollo Guidance Computer: emula la ALU de 15 bits en complemento a uno, el sistema de interrupciones, las instrucciones de salto (DANZIG, INDJUMP) y el almacenamiento de datos (DOSTORE).
-- Verificación formal: incluye demostraciones en Lean 4 con "cero sorry" para propiedades como `thrust_requires_astronaut` y `thrust_at_tig_zero`, y un "hard gate" en Idris 2 con prueba de acotación (`bounded_prf`) sin usar `believe_me`.
-- Mecánica orbital: implementa propagación de Kepler, elementos de órbitas medias, matriz de transición de estado, covarianza y armónicos esféricos J2-J4 en R.
-- Ejecución en GPU: mapeo de la aritmética del AGC a núcleos tensor CUDA sm_80 mediante PTX/SASS, con un ejecutivo en Forth y una ABI CURRY.
-- Simulación de misión: línea de tiempo de 22 eventos en FORTRAN 77 y reproducción determinista con inyección de fallos en TypeScript.
-- Variante cuántica: circuito de ignición BURNBABY en OpenQASM 3.0, con generación de números aleatorios cuánticos (ANU QRNG) para el proceso de ullage y colapso de función de onda.
-- Soporte multi-lenguaje: el código fuente está escrito en más de diez lenguajes, lo que permite estudiar la misma lógica desde paradigmas distintos (imperativo, funcional, array, verificación).
+- No es un modelo generativo: no se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingues en el sentido de procesamiento de lenguaje natural.
+- El repositorio contiene codigo y pruebas formales en multiples lenguajes (TypeScript, FORTRAN 77, Fortran 2018, R, APL, Ada/SPARK, Idris 2, Lean 4, OpenQASM 3.0, PTX/SASS).
+- Incluye, segun la model card, pruebas de determinismo y comparacion diferencial (22/22 MATCH, DETERMINISM OK) sobre el port en FORTRAN 77.
+- Incluye pruebas formales en Lean 4 sin sorry y una puerta dura en Idris 2 sin `believe_me`.
 
 ## Casos de uso
 
-- Educación en sistemas de guiado espacial: el repositorio sirve como material didáctico para entender cómo funcionaba el AGC, con implementaciones legibles en múltiples lenguajes que permiten comparar estilos y paradigmas.
-- Investigación en verificación formal: las pruebas Lean 4 e Idris 2 demuestran propiedades críticas de un sistema de control; pueden usarse como ejemplo de cómo aplicar asistentes de prueba a software de misión crítica.
-- Estudio de portabilidad de código legacy: el puerto de FORTRAN 77 a Fortran 2018 y la interpretación del ensamblador original muestran técnicas de migración y emulación de sistemas antiguos.
-- Desarrollo de emuladores educativos: el intérprete en Fortran 2018 puede integrarse en proyectos de emulación de hardware retro para fines académicos o de museo.
-- Análisis de mecánica orbital con R: el paquete de propagación de órbitas y cálculo de covarianza puede reutilizarse en cursos de astrodinámica o en herramientas de análisis de misiones.
-- Experimentación con computación cuántica: el circuito OpenQASM 3.0 de ignición ofrece un caso de uso no trivial para estudiar la implementación de máquinas de estado en lógica cuántica.
-- Documentación de ingeniería de IA multi-agente: la narrativa de "siete IA coordinadas" es un caso de estudio sobre cómo orquestar distintos modelos (Claude, Kimi, Gemini, Grok, GPT, Perplexity) para resolver un problema complejo de ingeniería inversa.
+- Estudio de la arquitectura del AGC: el repositorio permite examinar una reimplementacion documentada de la ALU en complemento a uno, la trigonometria de Hastings y el evaluador POLY, util para investigadores de historia de la computacion.
+- Verificacion formal como referencia docente: las pruebas en Lean 4 e Idris 2 sirven como ejemplo practico de especificacion y prueba de invariantes en sistemas criticos.
+- Comparacion de paradigmas de lenguaje: las implementaciones en FORTRAN 77, Fortran 2018, APL, R, Ada/SPARK e Idris 2 permiten contrastar como se expresa el mismo algoritmo en lenguajes con modelos de tipos y ejecucion muy distintos.
+- Reutilizacion de la mecanica orbital en R: el propagador de Kepler, el MEE, el STM y la covarianza pueden servir como base para simulaciones orbitales docentes, sujeto a la licencia.
+- Experimentacion con mapeo a GPU: la capa PTX/SASS que mapea la aritmetica del AGC a tensor cores CUDA sm_80 puede interesar a quienes estudian emulacion de hardware historico sobre aceleradores modernos.
+- Circuitos cuanticos didacticos: el circuito OpenQASM 3.0 de ignicion puede usarse como ejemplo de traduccion de una maquina de estados clasica a un circuito cuantico, con las cautelas propias de la simulacion.
+- Auditoria de licencia y procedencia: el proyecto es un caso de estudio sobre el uso de licencias no estandar y sobre la atribucion de codigo generado por multiples sistemas de IA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona en la model card que la línea base TypeScript pasa una prueba diferencial con 22/22 coincidencias y que las pruebas Lean 4 tienen "cero sorry", pero no se proporcionan métricas cuantitativas comparables (MMLU, HumanEval, GSM8K, etc.). No hay datos de latencia ni throughput porque no es un modelo de inferencia.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica mencionada es la comparacion diferencial del port en FORTRAN 77 (22/22 MATCH, DETERMINISM OK), que no constituye un benchmark de modelo.
 
 ## Requisitos de hardware
 
-- No aplica como modelo de IA: no hay pesos que cargar ni inferencia que ejecutar.
-- Para ejecutar el código fuente se necesitan compiladores e intérpretes de los lenguajes implicados: gfortran (Fortran 2018), Dyalog APL (comercial), R, GNAT (Ada), Idris 2, Lean 4, Qiskit (para OpenQASM), CUDA toolkit (para la parte PTX/SASS) y un compilador de TypeScript.
-- La parte GPU (PTX/SASS) requiere una GPU NVIDIA con arquitectura sm_80 (por ejemplo, A100, RTX 3080/3090, RTX 4000 series) para ejecutar el mapeo de la ALU del AGC sobre núcleos tensor.
-- El resto de componentes se ejecutan en CPU estándar; no hay requisitos de memoria especificados.
+- No aplica VRAM de inferencia: el repositorio no contiene pesos de modelo (0.0 GB).
+- Para ejecutar el port en FORTRAN 77 se requiere un compilador de FORTRAN 77 y un entorno capaz de ejecutar `sovapol.exe`; no se detallan requisitos adicionales.
+- Para el interprete en Fortran 2018 se requiere un compilador compatible con Fortran 2018.
+- Para las pruebas en Lean 4 e Idris 2 se requiere el toolchain correspondiente de cada lenguaje; no se especifican versiones.
+- Para la capa PTX/SASS se requiere toolchain de CUDA con soporte para sm_80 (arquitectura Ampere), segun la model card.
+- Para el circuito OpenQASM 3.0 se requiere un simulador o SDK compatible con OpenQASM 3.0; no se especifica cual.
+- No se documentan opciones de despliegue tipo vLLM, llama.cpp, Ollama o TGI, ni latencia o throughput, porque no hay modelo que servir.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe una categoría estándar de "modelos" comparable porque este repositorio no es un modelo de lenguaje ni un sistema de IA generativa. Podría compararse con otros proyectos de emulación del AGC (como Virtual AGC), pero no se dispone de datos de dichos proyectos en la información proporcionada.
+No disponible. No se conocen en la informacion proporcionada proyectos comparables de reconstruccion formal del AGC con estas caracteristicas, ni alternativas de la misma categoria (modelo de lenguaje) porque el artefacto no es un modelo.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no puede generar texto, código ni realizar razonamiento; es un conjunto de programas y pruebas.
-- Sin licencia clara: la insignia "Sovereign Source v1.0" no está acompañada del texto legal, por lo que no se puede determinar si el uso comercial está permitido.
-- Sin mantenimiento ni soporte: el repositorio tiene 0 descargas y 0 likes; no hay evidencia de actividad posterior a la creación (septiembre de 2026).
-- Dependencia de herramientas propietarias: Dyalog APL es comercial, y la parte de GPU requiere CUDA y hardware específico; esto limita la reproducibilidad en entornos sin esas herramientas.
-- Las afirmaciones de verificación formal ("cero sorry", "22/22 MATCH") son declaraciones del autor y no han sido auditadas de forma independiente.
-- Riesgo de alucinación en la documentación: la narrativa sobre la coordinación de siete IA es una historia no verificable; podría contener imprecisiones sobre las capacidades reales de los modelos mencionados.
-- El tamaño del repositorio es 0.0 GB, lo que sugiere que el contenido podría estar vacío o que la métrica no se ha actualizado; no se puede confirmar que los archivos existan realmente.
+- No es un modelo de IA: no debe evaluarse ni desplegarse como tal; carece de pesos, tokenizador y pipeline.
+- El repositorio tiene 0.0 GB, lo que sugiere que el contenido real puede estar en el repositorio de GitHub enlazado y no en Hugging Face.
+- La licencia Sovereign Source License v1.0 es una licencia propia del autor, no una licencia open source reconocida; el uso comercial y la redistribucion deben revisarse en el texto de la licencia antes de cualquier adopcion.
+- No se declaran idiomas soportados ni sesgos, al no tratarse de un modelo de lenguaje.
+- Riesgo de alucinacion no aplica al artefacto en si, pero la model card contiene afirmaciones no verificadas de forma independiente (por ejemplo, la atribucion de capas a distintos sistemas de IA) que conviene contrastar con el codigo fuente.
+- La verificacion formal declarada (cero sorry en Lean 4, sin `believe_me` en Idris 2) solo cubre las propiedades enunciadas; no garantiza la correccion global del sistema.
+- No hay evidencia de mantenimiento, issues resueltos ni uso por terceros (0 descargas, 0 likes), por lo que la madurez del proyecto es baja.
+- Las fechas de creacion (2026-09-03) y actualizacion (2026-10-13) son posteriores a la fecha habitual de consulta; conviene verificar su coherencia con el repositorio de GitHub.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Snapkitty/sovereign-apollo
-- Enlaces internos de la model card (no son URLs completas): `fortran1978/`, `fortran2018/`, `apl/`, `r/`, `ada/`, `idris/`, `burnbaby/lean/`, `burnbaby/qasm/`, `burnbaby/`, `../LICENSE`
+- Hugging Face: https://huggingface.co/Snapkitty/sovereign-apollo
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/sovereign-apollo
+- Licencia: https://huggingface.co/Snapkitty/sovereign-apollo/blob/main/LICENSE
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, demos o documentacion adicional.

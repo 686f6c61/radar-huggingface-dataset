@@ -2,77 +2,94 @@
 
 ## Resumen
 
-El repositorio `Snapkitty/quantum-kernel` no contiene un modelo de inteligencia artificial convencional (como un modelo de lenguaje o una red neuronal), sino un pipeline completo de clasificación mediante *quantum kernel* con máquinas de vectores de soporte (SVM), implementado desde cero por el autor Snapkitty. El proyecto, denominado "Quantum Kernel Engine", prescinde de librerías estándar como Qiskit, Cirq o PennyLane, y construye manualmente cada capa: descomposición de puertas cuánticas, un IR intermedio (QuantumIR), generación de OpenQASM 3.0 dirigido al hardware IBM Heron r3, un ejecutor en Rust y técnicas de mitigación de errores como Zero Noise Extrapolation (ZNE) y Direct Fidelity Estimation (DFE).
+"Quantum Kernel Engine" (publicado en Hugging Face como `Snapkitty/quantum-kernel`) no es un modelo de lenguaje: es un repositorio de código que implementa un pipeline completo de *quantum kernel SVM* (máquina de vectores de soporte con kernel cuántico) construido desde cero, sin depender de Qiskit, Cirq ni PennyLane. Lo desarrolla el usuario Snapkitty y el código fuente vive en GitHub (`SNAPKITTYWEST/quantum-kernel`). El objetivo es compilar mapas de características cuánticos a OpenQASM 3.0 nativo para hardware IBM Heron r3, con mitigación de errores en circuito (ZNE) y estimación directa de fidelidad (DFE).
 
-La relevancia del proyecto radica en su enfoque de auditoría y transparencia: el IR documenta explícitamente las pérdidas semánticas durante la compilación, y la generación de código cuántico se realiza sin dependencias externas, permitiendo ejecución en entornos limitados (sandboxes, móviles). Sin embargo, al tratarse de un pipeline de computación cuántica y no de un modelo de ML, los parámetros tradicionales (número de parámetros, contexto, cuantización) no son aplicables. El repositorio tiene 0 descargas y 0 likes, y su tamaño es 0.0 GB, lo que sugiere que el código puede estar vacío o no estar correctamente subido.
+El repositorio incluye un compilador propio ("MetaQASM") que descompone manualmente las puertas al conjunto nativo RZ/SX/CX, una representación intermedia en JSON ("QuantumIR v0.1") que documenta explícitamente las pérdidas semánticas de la bajada, y un ejecutor en Rust con simulador de vector de estado. También incorpora una extensión topológica que mapea datos clásicos a trenzas (TDA → braid map → lattice surgery).
+
+Es relevante por su enfoque de "dependencias cero" y auditabilidad criptográfica, pero conviene subrayar que el repositorio aparece con 0 descargas, 0 likes y un tamaño de 0.0 GB, por lo que no hay evidencia de uso ni de validación externa en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de quantum kernel (feature map + IR + OpenQASM 3.0 + ejecutor Rust) |
-| Parametros totales | no disponible (no es un modelo de red neuronal) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Pipeline de computación cuántica (feature map + SWAP test/DFE + SVM); no es un modelo neuronal |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (no aplica) |
 | Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible (la model card menciona BSL-1.1 \| AGPL-3.0 \| MPL-2.0, pero no se confirma en el campo oficial) |
-| Formato de pesos | no aplica (el repositorio contiene código fuente en Go, Julia, Python y Rust) |
+| Idiomas soportados | no disponible (no aplica) |
+| Licencia | snapkitty-tri-license (BSL-1.1 / AGPL-3.0 / MPL-2.0 según el badge del README) |
+| Formato de pesos | no disponible (el repo contiene código: Go, Julia, Python, Rust, JSON, OpenQASM 3.0) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline se compone de varias etapas: primero, un *feature map* definido en Julia con Yao.jl transforma datos clásicos en un circuito cuántico `U_Phi(x)` mediante rotaciones y entrelazamiento. A continuación, el circuito se convierte a un IR intermedio plano (QuantumIR v0.1) en formato JSON, que registra explícitamente las operaciones no soportadas (pérdida de paralelismo, metadatos de diferenciación automática, anidamiento de bloques). Posteriormente, un compilador "MetaQASM" genera OpenQASM 3.0 utilizando únicamente las puertas nativas de IBM Heron r3: RZ, SX y CX. Todas las demás puertas se descomponen manualmente (por ejemplo, `H = RZ(pi/2) * SX * RZ(pi/2) * SX * RZ(pi/2)`).
+El pipeline parte de datos clásicos en R^d y aplica un mapa de características `U_Phi(x) = prod_l [U_ent * U_rot(x)]` (implementado en Julia con Yao.jl). Ese circuito se baja a "QuantumIR v0.1", un JSON plano y secuencial con una lista obligatoria de elementos `unsupported` (por ejemplo, paralelismo KronBlock serializado, parámetros diferenciables eliminados, anidamiento ChainBlock aplanado). Después, el compilador MetaQASM emite OpenQASM 3.0 nativo para IBM Heron r3 usando solo RZ, SX y CX, con descomposiciones manuales de RY, H, CZ y X.
 
-La mitigación de errores se integra en el circuito mediante ZNE: se ejecutan múltiples versiones con factores de ruido escalados y se extrapola a ruido cero con interpolación de Lagrange. La estimación de fidelidad usa DFE con solo n qubits (frente a los 2n+1 del SWAP test), empleando medición en mitad del circuito y reinicio condicional. La selección de bases de Pauli se alimenta de un generador de números aleatorios cuánticos de la Universidad Nacional Australiana (ANU QRNG), basado en fluctuaciones de vacío. No se menciona entrenamiento de pesos de red; el modelo se limita a construir kernels cuánticos y a entrenar un SVM clásico sobre los valores de similitud estimados.
+La mitigación de errores se hace en circuito: ZNE con un factor de ruido como variable clásica y estiramiento de CX, y extrapolación de Richardson por interpolación de Lagrange en ruido cero. La estimación de fidelidad usa DFE con solo n qubits (frente a 2n+1 del SWAP test), con medición a mitad de circuito, reset condicional y rotación de base Pauli elegida con el generador cuántico de números aleatorios de la ANU (fluctuaciones de vacío). El ejecutor en Rust incluye simulador de vector de estado y genera un "KernelReceipt" criptográfico (SHA-256 + Ed25519). No hay datos de entrenamiento en el sentido de modelos de ML: el "entrenamiento" es el ajuste clásico del SVM sobre la matriz de kernel estimada.
 
 ## Capacidades
 
-- Clasificación binaria mediante kernel cuántico: el pipeline estima el producto interno entre estados cuánticos y lo usa como kernel para una SVM.
-- Descomposición de puertas cuánticas a un conjunto nativo (RZ/SX/CX) sin transpiladores externos.
-- Generación de OpenQASM 3.0 con soporte para variables clásicas y bucles (usados en ZNE).
-- Mitigación de errores integrada en el circuito (ZNE con extrapolación de Richardson).
-- Estimación de fidelidad directa (DFE) con medición intermedia y reinicio condicional.
-- Uso de aleatoriedad verdaderamente cuántica (ANU QRNG) para selección de bases.
-- Emisión de recibos criptográficos (SHA-256 + Ed25519) para auditoría de ejecución.
-- Extensión topológica: mapeo de persistencia homológica (TDA) a generadores de trenzas de Artin y cirugía de red (lattice surgery), aunque esta parte aparece incompleta en la documentación.
+- Compilación de circuitos cuánticos a OpenQASM 3.0 nativo para IBM Heron r3 (RZ/SX/CX).
+- Descomposición manual de puertas (RY, H, CZ, X) sin transpilador externo.
+- Representación intermedia JSON con lista explícita de semántica no soportada.
+- Mitigación de errores en circuito mediante ZNE y extrapolación de Richardson.
+- Estimación directa de fidelidad (DFE) con n qubits y medición a mitad de circuito.
+- Generación de aleatoriedad cuántica real vía ANU QRNG para selección de bases Pauli.
+- Simulación de vector de estado en Rust y ejecución de "hello world" de 5 qubits en Go.
+- Emisión de recibos criptográficos auditables (SHA-256 + Ed25519).
+- Extensión topológica: TDA (Vietoris-Rips, códigos de persistencia H0/H1), mapeo a generadores de Artin, movimientos de Markov y lattice surgery.
+- No soporta generación de texto, razonamiento, código, visión ni tool calling: no es un LLM.
 
 ## Casos de uso
 
-- Investigación en computación cuántica: permite estudiar pipelines de kernel cuántico sin depender de librerías comerciales, ideal para entornos académicos con recursos limitados.
-- Educación y formación: al estar construido desde cero y documentar las pérdidas semánticas, sirve como material didáctico para entender la compilación de circuitos cuánticos.
-- Prototipado en sandboxes: el código Python está diseñado para ejecutarse en entornos restringidos (Kimi, Replit), lo que facilita pruebas rápidas sin infraestructura local.
-- Evaluación de hardware cuántico real: el generador MetaQASM apunta a IBM Heron r3, permitiendo enviar circuitos a ese hardware específico.
-- Auditoría de circuitos: el IR explícito y los recibos criptográficos permiten verificar qué transformaciones se aplicaron, útil en entornos donde se requiera trazabilidad.
-- Experimentación con mitigación de errores: las técnicas ZNE y DFE implementadas pueden servir de referencia para comparar estrategias de corrección en kernels cuánticos.
+- Investigación en kernels cuánticos: usar el pipeline para estimar matrices de kernel y entrenar SVMs sobre datos clásicos, comparando con kernels clásicos en problemas pequeños (5 qubits en el demo).
+- Prototipado en sandbox sin dependencias: el README indica que corre en Kimi, Replit o local, lo que permite probar el flujo Yao → IR → QASM3 sin instalar Qiskit ni Cirq.
+- Auditoría de compilación cuántica: el QuantumIR con lista `unsupported` y el KernelReceipt permiten trazar qué se perdió en la bajada y verificar la integridad del resultado.
+- Estudio de mitigación de errores: el ZNE en circuito con variable clásica de ruido sirve para experimentar con extrapolación a ruido cero en hardware real o simulado.
+- Enseñanza de compiladores cuánticos: las descomposiciones manuales a RZ/SX/CX y la emisión de OpenQASM 3.0 son material didáctico concreto.
+- Experimentos de topología aplicada: la extensión TDA → braid → lattice surgery permite explorar mapeos de datos a operaciones topológicas en heavy-hex.
+- Verificación de aleatoriedad: el uso de ANU QRNG frente a PRNG es un caso de estudio sobre fuentes de entropía en algoritmos cuánticos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una demo animada (5 qubits, SWAP test, SVM) pero no proporciona métricas numéricas de precisión, velocidad ni comparaciones con otros métodos.
+No se han publicado resultados de benchmarks en la informacion disponible. El README menciona un demo de 5 qubits con ruido de disparo, pero no aporta métricas de fidelidad, precisión de clasificación ni tiempos.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de VRAM ni de GPU, ya que no es un modelo de inferencia de redes neuronales.
-- Para ejecutar el simulador en Go (5 qubits) se necesita un entorno con Go instalado; el coste computacional es bajo (simulación de estado vectorial).
-- El pipeline en Julia requiere Julia y las dependencias de Yao.jl; puede ejecutarse en una máquina convencional.
-- Para ejecutar en hardware real IBM Heron r3 se necesita acceso a un dispositivo IBM Quantum con la topología heavy-hex correspondiente.
-- El ejecutor en Rust compila y se ejecuta de forma nativa; no se indican requisitos de memoria.
-- Opciones de despliegue: local (Go, Julia, Python, Rust) o en sandboxes con soporte para estos lenguajes. No se mencionan herramientas como vLLM, llama.cpp u Ollama, que son específicas de modelos de lenguaje.
+- No requiere GPU: el ejecutor es un simulador de vector de estado en Rust y el demo usa 5 qubits.
+- El consumo de memoria del simulador escala exponencialmente con el número de qubits (2^n amplitudes); con 5 qubits es trivial, pero no hay datos publicados de escalado.
+- Para ejecución en hardware real se apunta a IBM Heron r3 (acceso vía IBM Quantum), aunque el repo no incluye credenciales ni integración de envío.
+- Opciones de despliegue: Go (`go run main.go`), Julia con Yao.jl (`julia quantum_kernel.jl`), Python (`qir_to_openqasm3.py`) y sandboxes tipo Kimi o Replit.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos comparables en el sentido de pipelines de quantum kernel de código abierto con las mismas características (sin dependencias, con IR explícito y mitigación de errores integrada). Herramientas como Qiskit, Cirq o PennyLane ofrecen funcionalidades similares pero con enfoques distintos (dependencias pesadas, transpiladores automáticos). No se dispone de datos de rendimiento para establecer comparaciones cuantitativas.
+| Proyecto | Enfoque | Dependencias | Licencia | Madurez |
+|---|---|---|---|---|
+| Quantum Kernel Engine (este) | Kernel SVM cuántico, compilador propio a Heron | Cero | Tri-license (BSL-1.1 / AGPL-3.0 / MPL-2.0) | 0 descargas, 0 likes |
+| Qiskit (IBM) | SDK completo de circuitos y transpilación | Muchas | Apache 2.0 | Ampliamente usado |
+| PennyLane (Xanadu) | Diferenciación automática de circuitos | Varias | Apache 2.0 | Ampliamente usado |
+| Cirq (Google) | Framework de circuitos para hardware de Google | Varias | Apache 2.0 | Ampliamente usado |
+
+No hay datos de rendimiento comparativo disponibles para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA generativa ni de lenguaje; no puede procesar texto, imágenes ni realizar razonamiento simbólico.
-- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0.0 GB, lo que sugiere que el código puede estar vacío o incompleto en Hugging Face.
-- La licencia no está confirmada en el campo oficial; la model card menciona BSL-1.1, AGPL-3.0 y MPL-2.0, pero su aplicabilidad es incierta.
-- Depende de hardware cuántico real o de simuladores; los resultados pueden verse afectados por ruido y errores de decoherencia.
-- El pipeline está orientado a kernels cuánticos de pocos qubits (el ejemplo usa 5); escalar a más qubits requiere simuladores más potentes o hardware real.
-- La extensión topológica (TDA, trenzas, lattice surgery) parece estar en fase de desarrollo y no se documenta su validación.
-- No hay garantías de soporte ni mantenimiento por parte del autor.
+- No es un modelo de lenguaje ni un modelo de ML entrenado: no genera texto, código ni responde preguntas.
+- El repositorio muestra 0 descargas y 0 likes, sin evidencia de validación por terceros.
+- El tamaño del repo es 0.0 GB, lo que sugiere que el contenido puede no estar realmente alojado o que la métrica no se ha actualizado.
+- La licencia "snapkitty-tri-license" es personalizada; el badge indica BSL-1.1, AGPL-3.0 y MPL-2.0, pero las condiciones exactas de uso comercial deben verificarse en `LICENSE.tri`.
+- El README afirma "dependencias cero", aunque el pipeline Julia usa Yao.jl y requiere instanciar el proyecto con Pkg.
+- Los resultados del demo de 5 qubits incluyen ruido de disparo y no constituyen una validación de escalabilidad.
+- El uso de ANU QRNG introduce dependencia de un servicio externo de entropía.
+- No hay información sobre sesgos, alucinación ni limitaciones idiomáticas porque no aplica a un motor de kernels cuánticos.
+- La extensión topológica (TDA → braid → lattice surgery) se describe de forma conceptual; no se aportan resultados experimentales.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Snapkitty/quantum-kernel
-- No se proporcionan otros enlaces (papers, blogs, demos) en la información disponible.
+- Hugging Face: https://huggingface.co/Snapkitty/quantum-kernel
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/quantum-kernel
+- Licencia: https://huggingface.co/Snapkitty/quantum-kernel/blob/main/LICENSE.tri
+- OpenQASM 3.0: https://openqasm.com/
+- IBM Quantum (Heron r3): https://quantum.ibm.com/
+- ANU QRNG: https://qrng.anu.edu.au/

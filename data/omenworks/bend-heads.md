@@ -2,87 +2,89 @@
 
 ## Resumen
 
-OmenWorks/bend-heads es un artefacto publicado en Hugging Face cuyo propósito no es un modelo de lenguaje al uso, sino una arquitectura de despliegue basada en "cabezas" (heads) intercambiables sobre una misma copia cargada de un modelo base. Según la model card, la idea central es que "una cabeza no es un modelo, sino la pequeña interfaz que convierte un modelo base cargado en un modo" de decisión estructurada. El usuario elige un modelo por tamaño (`bend-4b`, y por extensión otros tamaños) y luego selecciona una cabeza, cambiando de modo sin recargar nada en memoria.
+`OmenWorks/bend-heads` no es un modelo de lenguaje con pesos publicados, sino un repositorio de soporte que describe una arquitectura de "cabezas" (heads) intercambiables sobre un modelo base cargado. La propuesta del autor es que un mismo modelo base, una vez cargado en memoria, pueda cambiar de "modo" (decisiones estructuradas de una familia concreta) sin necesidad de recargar pesos, simplemente sustituyendo la cabeza que actúa como interfaz. El repositorio se presenta explícitamente como un mapa de soporte ("no weights yet"), es decir, documentación de qué cabezas están integradas y con qué nivel de paridad numérica respecto a sus referencias.
 
-El repositorio lista cuatro cabezas: `kev-native` (modo de decisión propio del base, incluido con `bend-4b`), `clef-flash` (familia Clef de Cloudflare), `jev-r2` (familia Jev de TypeSafe) y `clef-omni` (release omni de Cloudflare del 2026-10-09, aún en cola). La regla declarada es que cualquier interfaz entrenada sobre un base soportado (se mencionan explícitamente los bases de la familia Qwen) carga y se ejecuta sin trabajo específico por cabeza.
+Las cabezas descritas pertenecen a familias de terceros: `kev-native` (modo de decisión nativo del base `bend-4b`), `clef-flash` (familia Clef de Cloudflare), `jev-r2` (familia Jev de TypeSafe) y `clef-omni` (release omni de Cloudflare del 2026-10-09). El autor reporta verificaciones de paridad numérica (diferencias de probabilidad y ejecuciones byte-idénticas) como criterio de admisión, lo que sitúa el proyecto en una fase de validación de infraestructura más que de publicación de un modelo entrenado.
 
-La relevancia del artefacto es conceptual y de ingeniería: propone un patrón de memoria compartida para servir múltiples modos de decisión sobre un único modelo cargado, con "recibos de paridad" numéricos como criterio de admisión. Sin embargo, el repositorio no publica pipeline, licencia, idiomas, tamaño de contexto ni benchmarks de capacidad, y sus cifras de descargas y likes son cero en el momento de la consulta, por lo que se trata de un artefacto muy preliminar.
+La relevancia actual del repositorio es limitada para quien busque un modelo listo para usar: no hay pesos, no hay pipeline declarado, no hay licencia especificada y no hay datos de entrenamiento ni benchmarks de capacidad. Su interés es fundamentalmente arquitectónico, como propuesta de diseño para motores de inferencia que multiplexan modos sobre una única copia del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (se describe un sistema de cabezas intercambiables sobre un base; se mencionan bases de la familia Qwen) |
-| Parametros totales | No disponible (la nomenclatura `bend-4b` sugiere del orden de 4.000 millones, sin confirmar) |
-| Parametros activos | No aplica segun la informacion disponible (no se declara MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se menciona ejecucion en int8 en la ruta GPU de `clef-flash`) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | No disponible (se menciona un "motor Bend" como runtime de ejecucion) |
+| Arquitectura | no disponible (el repositorio describe cabezas de interfaz sobre modelos base de la familia Qwen, sin detallar la arquitectura del base) |
+| Parametros totales | no disponible (se menciona `bend-4b` como modelo base de una familia por tamano, sin cifra de parametros) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se menciona una ruta GPU con int8 y una ruta MLX, sin catalogo de cuantizaciones) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (el repositorio no contiene pesos) |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura del modelo base (transformer, MoE, hibrido u otra), ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si hubo RLHF, DPO u otra fase de alineamiento. Tampoco se especifica el formato de pesos ni el pipeline de Hugging Face. Lo unico que se afirma es que el sistema consta de un modelo base por tamano y de cabezas que actuan como interfaces entrenadas que habilitan modos de decision estructurada.
+El repositorio no documenta el entrenamiento de ningún modelo. Lo que describe es un esquema de composición: un modelo base de una familia por tamaño (`bend-4b`, y por extensión otros tamaños) se carga una sola vez y sobre él se montan cabezas entrenadas que convierten esa carga en un "modo" de decisión estructurada. La regla explícita del autor es que una cabeza en "forma cableada" (una interfaz entrenada sobre un base soportado, incluidos los bases de la familia Qwen) es la forma que el runtime ya carga, mientras que una arquitectura de cabeza genuinamente nueva requiere un port.
 
-La innovacion declarada es operativa, no arquitectonica del modelo: intercambio de cabezas sobre una unica copia cargada. Los "recibos de paridad" funcionan como puerta de calidad. Para `kev-native` se cita SYS1-DUAL con 28/28 goldens byte-identicos y un consumo de un solo proceso de 6.491 MiB frente a 12.597 MiB del baseline de dos copias. Para `clef-flash` se reporta una paridad |Δp| de 0,0092 frente a la referencia tras corregir un error de conexion, ruta GPU en int8 con ≤0,013 y top-1 24/24, y una ruta MLX funcional. Para `jev-r2` se citan 313/313 ejecuciones byte-precision con un |dp| maximo de 2,2e-6. Se menciona un documento `SUPPORT-MAP.md` con el mapa regenerado y etiquetado por fuente.
+El material aporta métricas de verificación de implementación, no de calidad de modelo. Para `clef-flash` se reporta una paridad de |Δp| = 0.0092 frente a la referencia tras corregir un problema de conexión, una ruta GPU con int8 ≤0.013 y top-1 de 24/24, y en el caso Clef Flash 9B sobre RTX 3090 con SYS1-DUAL, 28/28 decisiones byte-idénticas sobre 24 goldens con chat en el mismo proceso, usando 6.491 MiB frente a 12.597 MiB con dos motores residentes. Para `jev-r2` se reportan 313/313 ejecuciones byte-precisas con |dp| máximo de 2.2e-6. Para `kev-native` se indica que 12 ejecuciones de una misma petición de decisión en el motor de teléfono/Mac fueron byte-idénticas, y se advierte de que una sesión que mezcle chat y decisiones aún no ha sido validada. `clef-omni` está en cola y no se ha ejecutado.
 
 ## Capacidades
 
-- Declaracion explicita de "modos de decision estructurada" por familia, gestionados mediante cabezas intercambiables.
-- Chat y decisiones desde una unica carga en el caso de `kev-native` ("Chat + decisions from one load").
-- Interoperabilidad con bases de la familia Qwen segun la regla de "wired shape".
-- Ejecucion en motor propio ("Bend engine"), con rutas GPU (int8) y MLX citadas para `clef-flash`.
-- No se declaran capacidades de tool calling, agentes, vision, audio, matemáticas ni multilingüismo.
-- No se documenta un "modo thinking" ni decodificacion especulativa.
+- Cambio de modo sin recarga: la propuesta central es alternar entre cabezas de decisión sobre una única copia cargada del modelo base.
+- Decisiones estructuradas: cada cabeza corresponde a una familia de decisiones concretas (`kev-native`, `clef-flash`, `jev-r2`, `clef-omni`).
+- Chat y decisiones en el mismo proceso: documentado para `clef-flash` en la configuración SYS1-DUAL, con 28/28 decisiones byte-idénticas sobre 24 goldens.
+- Ejecución en dos rutas de motor: se mencionan una ruta GPU con int8 y una ruta MLX.
+- Reproducibilidad numérica como capacidad verificable: paridad |Δp| y ejecuciones byte-idénticas como criterio de admisión de cabezas.
+- Generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling, agentes y multilingüismo: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Servicio de multiples modos de decision sobre un unico modelo cargado: un operador podria mantener una sola copia del base en memoria y alternar entre modos de decision de distintas familias sin recargar, reduciendo el uso de VRAM segun las cifras reportadas (6.491 MiB frente a 12.597 MiB en el baseline de dos copias).
-- Investigacion en interfaces ligeras de control: el patron de cabeza entrenada sobre un base congelado sirve para estudiar como una interfaz de pocos parametros cambia el comportamiento de decision sin reentrenar el modelo completo.
-- Validacion de portabilidad entre runtimes: las rutas GPU int8 y MLX citadas permiten comprobar la reproducibilidad numerica de una misma cabeza en distintos backends.
-- Evaluacion de paridad numerica en pipelines de despliegue: los recibos byte-precision (`jev-r2`, 313/313) y los goldens de `kev-native` son utiles como pruebas de regresion al integrar nuevos backends.
-- Pruebas de concepto con bases de la familia Qwen: la regla de "wired shape" indica que un base soportado puede adoptar cabezas existentes sin trabajo por cabeza, lo que facilita prototipos rapidos de modos de decision.
-- Investigacion sobre escalado por tamano: el esquema "un modelo por tamano" permite comparar el mismo conjunto de cabezas a lo largo de tamanos de base, aunque el repositorio solo menciona explicitamente `bend-4b`.
+- Evaluación de arquitecturas de multiplexación de modos: el repositorio sirve para estudiar si un motor de inferencia puede servir varias familias de decisiones desde una sola carga, midiendo el ahorro de memoria reportado (6.491 MiB frente a 12.597 MiB con dos motores residentes en el caso Clef Flash 9B sobre RTX 3090).
+- Verificación de paridad en ports de cabezas: los receipts de `jev-r2` (313/313 ejecuciones byte-precisas, |dp| máximo 2.2e-6) sirven como plantilla de criterio de aceptación para validar una implementación nueva frente a su referencia.
+- Diseño de runtimes con presupuesto de VRAM ajustado: la comparación de memoria entre una copia con cabeza intercambiable y dos motores residentes es directamente aplicable a despliegues en una sola GPU consumer o de gama profesional.
+- Integración de familias de terceros: el mapa indica qué cabezas están cableadas (`clef-flash`, `jev-r2`), cuál es nativa (`kev-native`) y cuál está pendiente (`clef-omni`), lo que permite planificar qué familia adoptar según el estado de soporte.
+- Validación de sesiones mixtas chat y decisión: el propio autor señala que la sesión mixta de `kev-native` no está validada, lo que convierte este punto en un caso de prueba pendiente antes de llevar el esquema a producción.
+- Referencia para documentación de soporte de motores: el formato de receipts etiquetados por modelo medido (`SUPPORT-MAP.md`) es reutilizable como plantilla de trazabilidad en proyectos de inferencia que integran múltiples cabezas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta recibos de paridad numerica, que no miden calidad de tarea:
+No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos numéricos del repositorio son métricas de paridad de implementación, recogidas en la tabla siguiente.
 
-| Prueba | Cabeza | Resultado reportado |
+| Metrica | Cabeza / modelo medido | Valor |
 |---|---|---|
-| SYS1-DUAL (goldens) | `kev-native` | 28/28 byte-identicos; 6.491 MiB (un proceso) frente a 12.597 MiB (baseline dos copias) |
-| Paridad frente a referencia | `clef-flash` | \|Δp\| 0,0092 tras corregir un error de conexion |
-| Ruta GPU int8 | `clef-flash` | ≤0,013; top-1 24/24 |
-| Ruta MLX | `clef-flash` | Ejecuta (sin cifras de paridad publicadas) |
-| Ejecuciones byte-precision | `jev-r2` | 313/313; \|dp\| maximo 2,2e-6 |
-| Release omni Cloudflare | `clef-omni` | No ejecutada aun; en cola |
+| Paridad de probabilidad tras corrección de conexión | `clef-flash` | \|Δp\| 0.0092 frente a referencia |
+| Paridad en ruta GPU int8 | `clef-flash` | ≤0.013; top-1 24/24 |
+| Decisiones byte-idénticas (SYS1-DUAL, 24 goldens) | Clef Flash 9B · RTX 3090 | 28/28 |
+| Memoria de tarjeta, una copia con cabeza | Clef Flash 9B · RTX 3090 | 6.491 MiB |
+| Memoria de tarjeta, dos motores residentes | Clef Flash 9B · RTX 3090 | 12.597 MiB |
+| Ejecuciones byte-precisas | `jev-r2` | 313/313; \|dp\| máximo 2.2e-6 |
+| Repeticiones idénticas de una petición de decisión | `kev-native` (motor teléfono/Mac) | 12 ejecuciones byte-idénticas |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con caracter general. La model card reporta 6.491 MiB para un unico proceso con SYS1-DUAL sobre `bend-4b`, frente a 12.597 MiB del baseline de dos copias.
-- GPU recomendadas: no disponibles. Se citan rutas de ejecucion en GPU (int8) y MLX (Apple Silicon) para `clef-flash`, sin especificar modelos de tarjeta.
-- Compatibilidad con GPU de consumo: no confirmada. Las cifras de ~6,5 GiB sugeririan encaje en GPU consumer con 8 GB o mas, pero no se declara oficialmente.
-- Opciones de despliegue: motor propietario "Bend engine"; se mencionan rutas GPU y MLX. No se citan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible para el modelo base; el único dato concreto es el consumo de 6.491 MiB en una RTX 3090 con Clef Flash 9B y una copia con cabeza intercambiable.
+- GPU recomendadas: RTX 3090 es la única GPU mencionada explícitamente en las mediciones.
+- Cabe en GPU consumer: sí, según el caso medido de Clef Flash 9B en RTX 3090 (6.491 MiB); no hay datos para otros tamaños de la familia `bend-*`.
+- Opciones de despliegue: el repositorio menciona el "Bend engine" y una ruta MLX; no se citan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; solo se reporta reproducibilidad (ejecuciones byte-idénticas) y paridad numérica, no velocidad.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables en la informacion proporcionada. El artefacto no es un modelo de lenguaje con arquitectura y parametros publicos, sino un esquema de cabezas intercambiables, por lo que la comparacion directa con LLM convencionales (por parametros, contexto y benchmark) no es posible con los datos disponibles. No disponible.
+No disponible. El repositorio no publica pesos ni resultados de capacidad, por lo que no es comparable en parámetros, contexto o rendimiento con modelos de la misma categoría. La única comparación interna que aporta el autor es de consumo de memoria entre su esquema de una copia con cabeza intercambiable y dos motores residentes.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de licencia declarada, lo que impide determinar si el uso comercial esta permitido.
-- Sin pipeline, idiomas, contexto ni formato de pesos publicados: no es viable planificar un despliegue en produccion solo con esta ficha.
-- Cero descargas y cero likes en el momento de la consulta; sin comunidad ni validacion externa conocida.
-- Los "recibos de paridad" acreditan reproducibilidad numerica, no calidad de las decisiones ni ausencia de alucinacion.
-- La propia model card reconoce que una cabeza con arquitectura nueva requiere un port especifico ("dias, no una reescritura"), por lo que la promesa de "sin trabajo por cabeza" solo aplica a la forma ya soportada.
-- `clef-omni` figura en cola y no se ha ejecutado; su funcionamiento no esta verificado.
-- La informacion sobre alineamiento, sesgos y seguridad es inexistente; no hay datos para evaluar riesgo de alucinacion ni sesgos sistematicos.
-- Los resultados de la busqueda web no aportan informacion relevante sobre este artefacto: las referencias encontradas tratan de Anthropic, de rankings generales de LLM, de Omen AI (empresa de analisis de fluidos) y de HP OMEN (gaming), sin relacion con OmenWorks/bend-heads.
+- El repositorio no contiene pesos: no es un modelo descargable ni ejecutable por sí mismo.
+- No se declara licencia, lo que impide evaluar el uso comercial.
+- No hay pipeline, idiomas ni formatos de pesos declarados en la ficha de Hugging Face.
+- Las cifras de paridad están medidas en cabezas concretas y modelos concretos; el propio autor advierte de que los resultados de una cabeza no son resultados de otra.
+- La sesión mixta de chat y decisiones con `kev-native` no ha sido validada ("has not been gated yet").
+- `clef-omni` no se ha ejecutado: está en cola.
+- Una arquitectura de cabeza genuinamente nueva requiere un port; no basta con el esquema de carga existente.
+- No hay información sobre sesgos, riesgo de alucinación ni comportamiento multilingüe, al no existir modelo publicado.
+- Cualquier uso en producción exige primero obtener los pesos del modelo base y las cabezas, que este repositorio no proporciona.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OmenWorks/bend-heads
-- Referencia a `SUPPORT-MAP.md` citada en la model card (sin URL publica disponible)
-- No se han encontrado papers, blogs, repositorios ni demos asociados en la busqueda web.
+- Repositorio en Hugging Face: https://huggingface.co/OmenWorks/bend-heads
+- `SUPPORT-MAP.md` (referenciado en la model card, ruta relativa dentro del repositorio): no disponible como URL directa en la información proporcionada
+- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada

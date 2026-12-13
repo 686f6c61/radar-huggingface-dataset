@@ -44,16 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "catt-bench/mt5-small-ftrace-retrain · Hugging Face",
-      "url": "https://huggingface.co/catt-bench/mt5-small-ftrace-retrain",
-      "snippet": "Archive of every mT5-small model trained for the FTRACE-TREx attribution experiments. Each run is its own subfolder with final_model/ (step 60,000), its training_config.json, manifest.json (checkpoints and training curve) and train_log.jsonl."
-    },
-    {
-      "title": "catt-bench (CATT) – Datasets - Hugging Face",
-      "url": "https://huggingface.co/catt-bench/datasets",
-      "snippet": "Org profile for CATT on Hugging Face, the AI community building the future."
-    }
-  ]
+  "sources": []
 }

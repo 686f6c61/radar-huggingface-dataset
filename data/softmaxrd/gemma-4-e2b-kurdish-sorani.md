@@ -1,102 +1,104 @@
 # SoftMaxRD/Gemma-4-E2B-Kurdish-Sorani
 
 ## Resumen
+Gemma-4-E2B-Kurdish-Sorani es un ajuste fino del modelo multimodal google/gemma-4-E2B-it desarrollado por SoftMax Research & Development Division, orientado a dotar de competencia real en kurdo central (sorani, código `ckb`) a un modelo originalmente centrado en inglés. La version v3 corrige las carencias de la v2 mediante un pipeline de tres etapas: preentrenamiento continuado (CPT) en kurdo sorani, ajuste supervisado (SFT) equilibrado y optimizacion por preferencias (DPO) conservadora, con fusion sin perdida en pesos nativos bf16 que preserva la arquitectura multimodal de Gemma 4 (vision, audio y proyecciones PLE).
 
-Gemma-4-E2B-Kurdish-Sorani es un ajuste fino del modelo multimodal `google/gemma-4-E2B-it` especializado en kurdo central (sorani, código ISO `ckb`), desarrollado por SoftMax Research & Development Division. El objetivo es resolver la escasa cobertura del sorani en los modelos abiertos de gran tamano: el modelo base tiende a mezclar ortografia arabe y persa, producir prestamos corruptos y generar traducciones artificiales. Este ajuste corrige esos problemas mediante un pipeline de dos etapas sobre un dataset propio de 11 tipos de tarea en sorani.
+El modelo parte de un backbone Gemma 4 de aproximadamente 5.104 millones de parametros totales, con ventana de contexto no especificada en la informacion disponible, y se distribuye tambien en GGUF cuantizados (Q4_K_M y Q8_0) calibrados con una imatrix especifica de sorani. Su relevancia radica en que el kurdo sorani es un idioma de bajos recursos con escasa cobertura en modelos fundacionales, y este ajuste demuestra mejoras medibles y verificadas en comprension, matematicas y generacion en dicho idioma sin degradar el rendimiento en codigo.
 
-El modelo parte de una arquitectura Gemma 4 con 5.104.297.539 parametros totales (pesos en `bf16`) y capacidades de entrada imagen-texto, aunque el entrenamiento se ha centrado en texto conversacional. El pipeline combina un SFT completo con QLoRA de rango 64 sobre 75.448 ejemplos y un posterior alineamiento DPO sobre 8.207 pares de preferencia. El resultado se distribuye en pesos `safetensors` fusionados, adaptadores PEFT LoRA y cuantizaciones GGUF Q8_0 y Q4_K_M listas para `llama.cpp` y Ollama.
-
-Su relevancia actual radica en que demuestra que un ajuste fino cuidadoso sobre un modelo pequeno (E2B) puede llevar la perdida de evaluacion de mas de 3,20 a 0,979 y eliminar por completo la deriva ortografica arabe, con un coste de entrenamiento de apenas 6 GB de VRAM en una RTX 4060. Es una referencia practica para quien necesite desplegar un asistente en sorani en hardware de consumo.
+La ficha se basa exclusivamente en la model card y los metadatos publicados por el autor; los datos de benchmarks proceden de la suite interna de 200 preguntas del propio autor, no de evaluaciones independientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal Gemma 4 (base `google/gemma-4-E2B-it`) |
-| Parametros totales | 5.104.297.539 (5,10 mil millones) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card (el ejemplo de `llama-server` usa `-c 16384`) |
-| Tipos de cuantizacion | BF16 (pesos fusionados), GGUF Q8_0, GGUF Q4_K_M, PEFT LoRA `r=64, α=128` |
-| Idiomas soportados | kurdo central/sorani (`ckb`), ingles (`en`) |
+| Arquitectura | Transformer multimodal (Gemma 4), con proyecciones PLE (per-layer embeddings) y soporte de vision y audio |
+| Parametros totales | 5.104.297.539 (aprox. 5,1 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (pesos nativos fusionados), GGUF Q4_K_M y Q8_0 (calibrados con imatrix de sorani); embeddings/output en Q6_K para el Q4_K_M |
+| Idiomas soportados | kurdo central/sorani (`ckb`) e ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (BF16 fusionado), GGUF (Q8_0, Q4_K_M), `adapter_model.safetensors` (PEFT LoRA) |
+| Formato de pesos | safetensors (BF16) y GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo conserva la arquitectura nativa de Gemma 4 E2B, un transformer multimodal con proyecciones de embedding por capa (PLE) y capacidad de procesar imagen, texto y audio. El ajuste se realizo con QLoRA (r=32, alpha=64) sobre las 10 proyecciones lineales de lenguaje de las 35 capas (q/k/v/o/gate/up/down, ademas de per_layer_input_gate, per_layer_projection y per_layer_model_projection), con las PLE descargadas a CPU durante el entrenamiento, y posterior fusion sin perdida en bf16.
 
-El modelo hereda la arquitectura Gemma 4 del checkpoint `google/gemma-4-E2B-it`, con 5,10 mil millones de parametros y soporte de entrada imagen-texto segun el tag `image-text-to-text`. El ajuste se realiza en dos etapas documentadas con metricas verificadas. La primera es un SFT completo (`sft_v2`) con QLoRA de rango 64 y alpha 128, lo que activa 96,6 millones de parametros entrenables en las 35 capas del decodificador, con la tabla PLE descargada a CPU y enmascaramiento de perdida solo en la respuesta. Se usan 75.448 ejemplos de entrenamiento y 386 de evaluacion, `max_seq_len=768`, una epoca y LR coseno de 1.0e-4, alcanzando una perdida de entrenamiento de 3,21 a 0,983 y de evaluacion de 1,380 a 0,979.
-
-La segunda etapa es un DPO (`dpo_v2`) sobre 8.207 pares de preferencia en sorani orientados a corregir la deriva ortografica arabe/persa, la morfologia rota y el lenguaje de traduccion artificial. Se usa `β=0.1`, LR coseno de 1.5e-5, una epoca y margenes de referencia SFT precalculados, con una perdida DPO media de 0,0633 (pasos finales de 0,013 a 0,018). El adaptador resultante se fusiona sin perdida en pesos `bf16` nativos. El entrenamiento completo cupo en una unica RTX 4060 de 8 GB (6,06 GB de pico en SFT, 5,77 GB en DPO), lo que subraya la eficiencia del pipeline.
+El pipeline consta de tres etapas. La etapa 1 (CPT) uso 9,83 millones de tokens de kurdo sorani (Wikipedia limpia, STEM, historia y politica equilibrados, fineweb2_ckb literario y un 19% de replay en ingles y codigo), con empaquetado mediante attention sink `<bos>`, y redujo la perplejidad de validacion de 61,9 a 10,05. La etapa 2 (SFT v3.1) empleo 26.226 filas limpias multidominio con enmascaramiento exacto solo de la respuesta del asistente (`<|turn>model\n`) y `enable_thinking=False`. La etapa 3 (DPO conservador) uso 5.537 pares de preferencia en sorani con beta=0,15 y learning rate 1,5e-5 durante 120 pasos, alcanzando una precision de recompensa del 97,79%. La cuantizacion GGUF se calibro con una imatrix de sorani (PPL 9,54 +/- 0,23 sobre 40 fragmentos).
 
 ## Capacidades
-
-- Generacion de texto conversacional en kurdo sorani estandar, con ortografia normalizada (`ە ێ ۆ ڵ ڕ وو`) y sin caracteres arabes sin normalizar (`ي/ك/ة`).
-- Traduccion ingles a sorani con fraseo natural, evitando el lenguaje de traduccion artificial.
-- Razonamiento matematico paso a paso en sorani, con aritmetica correcta verificada en los ejemplos de la model card.
-- Correccion orografica y normalizacion de texto sorani caracter a caracter.
-- Entrada multimodal imagen-texto heredada del modelo base Gemma 4 E2B (segun el pipeline `image-text-to-text` y la clase `AutoModelForImageTextToText`), aunque el ajuste se ha validado sobre texto.
-- Conversacion multi-turno con plantilla de chat (`apply_chat_template`) y rol de sistema.
-- Capacidad de razonamiento del modelo base Gemma 4, que puede desactivarse con `--reasoning off` en `llama.cpp` para obtener respuestas directas en sorani.
-- Soporte de tool calling y function calling: no documentado en la model card.
-- Capacidades de agente y razonamiento multi-paso: no documentadas especificamente para este ajuste.
+- Generacion de texto conversacional en kurdo sorani e ingles.
+- Razonamiento y respuesta a preguntas de opcion multiple en dominios de politica, quimica, fisica e historia.
+- Matematicas de nivel diverso (90% de acierto en la suite interna de 10 preguntas).
+- Generacion de codigo Python con explicacion en sorani (100% de acierto en la suite interna).
+- Comprension lectora y QA con recuperacion aumentada (RAG), incluida abstencion ante preguntas sin respuesta (100% en la suite interna).
+- Capacidades multimodales heredadas de Gemma 4: vision y audio (la model card indica que se preserva la arquitectura completa).
+- Soporte de etiquetas think (modo de razonamiento) desactivado durante el entrenamiento (`enable_thinking=False`); no se detalla su comportamiento en inferencia.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-
-- Atencion al cliente en sorani: el modelo mantiene conversaciones multi-turno con contexto conversacional y respuestas en ortografia estandar, adecuado para centros de contacto de la region del Kurdistan iraqui que necesiten un asistente local sin depender de APIs externas.
-- Traduccion de documentacion tecnica del ingles al sorani: el ajuste corrige el lenguaje de traduccion artificial y la mezcla de arabe, por lo que sirve para localizar manuales, guias y contenido web con calidad revisable por un hablante nativo.
-- Normalizacion y correccion orografica de corpus: dado su rendimiento caracter a caracter en la prueba de proofreading, puede integrarse en pipelines de limpieza de texto sorani antes de indexar o entrenar otros modelos.
-- Tutoria educativa en matematicas: los ejemplos muestran resolucion aritmetica paso a paso en sorani (division, multiplicacion, conversion de unidades), util para asistentes escolares o de refuerzo.
-- Despliegue en hardware de consumo: con la GGUF Q4_K_M de 3,2 GB o la Q8_0 de 4,7 GB y unos 3,3 GB de VRAM en Q8_0, puede ejecutarse en portatiles y equipos con GPU modesta mediante Ollama o `llama.cpp`, lo que facilita prototipos y demos offline.
-- Asistente local con privacidad de datos: al ejecutarse en Ollama con un unico comando (`ollama create` + `ollama run`), permite procesar texto en sorani sin enviar datos a servicios en la nube.
-- Base para nuevos ajustes: el adaptador LoRA de 185 MB y los pesos fusionados en `bf16` permiten continuar el entrenamiento o especializar el modelo en dominios concretos (legal, medico, administrativo) partiendo de un checkpoint ya alineado en sorani.
+- Atencion al cliente en kurdo sorani: el modelo mantiene conversaciones multi-turno en sorani y puede combinarse con RAG sobre documentacion interna; su buen rendimiento en QA fundamentada y abstencion (95% y 100% en la suite interna) lo hace adecuado para entornos donde no debe inventar respuestas.
+- Asistente educativo en sorani: resuelve preguntas de fisica, quimica, historia y politica con precision verificada en la suite del autor (73,3% global en opcion multiple, 100% en politica), util para plataformas de estudio en idioma kurdo.
+- Generacion de codigo con explicacion bilingue: produce codigo Python y lo explica en sorani, lo que facilita la formacion de desarrolladores kurdoparlantes y la documentacion tecnica localizada.
+- Traduccion y localizacion de contenido: util para traducir material tecnico o divulgativo entre ingles y sorani, con la advertencia de que la suite de trampas de traduccion del autor solo cubre 2 preguntas.
+- Procesamiento de documentos con RAG: responde preguntas fundamentadas sobre corpus recuperados en sorani y se abstiene cuando la respuesta no esta en el contexto, lo que reduce alucinaciones en pipelines de recuperacion.
+- Despliegue en edge o entornos con recursos limitados: la version GGUF Q4_K_M permite ejecutar el modelo en hardware modesto y en navegador (el autor menciona WebAssembly para su variante de 0,8B, no para este modelo), adecuado para aplicaciones offline en regiones con conectividad limitada.
+- Analisis multimodal de imagenes o audio con salida en sorani: al preservar la arquitectura de vision y audio de Gemma 4, puede describir o responder sobre contenido visual o sonoro en kurdo, aunque no se aportan metricas de estas capacidades.
 
 ## Benchmarks y rendimiento
+Resultados de la suite interna de 200 preguntas del autor (`sorani_bench_200.jsonl`), en bf16, temperatura 0,2 y `max_new_tokens=512`, comparando v2 y v3:
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). Los datos de rendimiento disponibles son metricas internas del pipeline de entrenamiento y de inferencia:
-
-| Metrica | Base `google/gemma-4-E2B-it` | Preview 8k SFT | v2 78k SFT + DPO |
+| Metrica | v2 | v3 (actual) | Delta |
 |---|---|---|---|
-| Perdida de evaluacion (`sft_v2`) | > 3,20 | 1,326 | 0,979 |
-| Caracteres arabes sin normalizar (`ي/ك/ة`) | presentes | reducidos | 0 |
-| Traduccion EN a sorani | mezcla arabe y prestamos corruptos | frases torpes | sorani natural |
-| Razonamiento matematico en sorani | sin sentido | aritmetica erronea | 100% correcto paso a paso |
-| Correccion orografica | alucinaciones | normalizacion limpia | exacta caracter a caracter |
-| Velocidad de inferencia (RTX 4060) | Q8_0 base | ~74 tok/s | ~66–74 tok/s en Q8_0 con 3,3 GB de VRAM |
+| Perplejidad de validacion CPT en sorani | 61,9 | 10,05 | 6,2x menor |
+| Precision global en opcion multiple (60 preguntas) | 56,7% | 73,3% | +16,6% |
+| Politica y civismo (15 preguntas) | 80,0% | 100,0% | +20,0% |
+| Quimica (15 preguntas) | 53,3% | 73,3% | +20,0% |
+| Fisica (15 preguntas) | 46,7% | 66,7% | +20,0% |
+| Historia (15 preguntas) | 46,7% | 53,3% | +6,6% |
+| Matematicas diversas (10 preguntas) | 60,0% | 90,0% | +30,0% |
+| Codigo Python con explicacion en sorani (10 preguntas) | 100,0% | 100,0% | sin cambio |
+| Comprension lectora y RAG combinados (20 preguntas) | 90,0% | 95,0% | +5,0% |
+| QA fundamentada (15 preguntas) | 93,3% | 93,3% | sin cambio |
+| Abstencion ante preguntas sin respuesta (5 preguntas) | 80,0% | 100,0% | +20,0% |
+| Tasa de truncamiento a mitad de frase (200 preguntas) | 21,5% | 10,0% | 2,15x menor |
+| Trampas de traduccion (2 preguntas) | 100,0% | 100,0% | sin cambio |
 
-No se han publicado resultados de benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: unos 3,3 GB con la GGUF Q8_0 en `llama-server` (dato medido por el autor en una RTX 4060), aproximadamente 2,5 GB con Q4_K_M, y alrededor de 10 GB para inferencia en `bf16` con `transformers` (pesos de 9,6 GB).
-- GPU recomendadas: RTX 4060 de 8 GB validada por el autor para entrenamiento e inferencia; cualquier GPU consumer con 6 GB o mas es suficiente para las GGUF cuantizadas. Para `bf16` se recomienda una GPU de 12 GB o superior (RTX 3060 12 GB, RTX 4070 Ti, A10, L4).
-- Cabe en GPU de consumo: si, en RTX 4060, RTX 3060, RTX 4070 y similares con las cuantizaciones GGUF; el entrenamiento documentado cupo en 6,06 GB de pico.
-- Opciones de despliegue: `transformers` (`AutoModelForImageTextToText`), `llama.cpp` (`llama-server` con `-ngl 999 -c 16384 --jinja -fa on --reasoning off`), Ollama mediante los Modelfiles incluidos. vLLL y TGI no estan documentados en la model card.
-- Latencia y throughput: aproximadamente 66–74 tok/s en Q8_0 sobre RTX 4060 segun el autor; no hay datos publicados para otras GPU.
+- VRAM estimada para inferencia en BF16: aproximadamente 10,2 GB solo para pesos (9.736 MB), mas overhead de activaciones y cache KV; se recomienda al menos 16 GB para comodidad.
+- GGUF Q8_0: en torno a 5,4 GB de pesos; cabe en GPUs consumer de 8 GB o mas.
+- GGUF Q4_K_M: en torno a 3,1 GB de pesos; cabe en GPUs consumer de 6-8 GB y en sistemas con memoria unificada.
+- GPU recomendadas: RTX 3070 (usadas por el autor para el entrenamiento), RTX 4090, A100 o H100 para BF16 de alta concurrencia.
+- Opciones de despliegue: transformers (safetensors), llama.cpp y Ollama (GGUF, con imatrix de sorani); vLLM y TGI no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en sorani | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-E2B-Kurdish-Sorani | 5,10 mil millones | no disponible | Ajuste sorani (SFT + DPO) sobre Gemma 4 E2B | Apache 2.0 | Hugging Face, GGUF, Ollama |
-| google/gemma-4-E2B-it | no disponible | no disponible | Modelo base multimodal multilingue | Gemma (terminos de Google) | Hugging Face |
-| Modelos especializados en sorani de otros autores | no disponible | no disponible | Ajustes de traduccion o conversacion | variable | no disponible |
-
-No se dispone de datos de benchmarks comparativos con otros ajustes en sorani en la informacion proporcionada. La comparacion con el modelo base se limita a las metricas internas de la model card (perdida de evaluacion, deriva ortografica y velocidad de inferencia).
+| Gemma-4-E2B-Kurdish-Sorani v3 (este) | 5,1B | no disponible | 73,3% MCQ global; 100% codigo; 90% matematicas; 95% RAG | Apache 2.0 | Hugging Face, GGUF |
+| SoftMaxRD/Qwen3.5-2B-Kurdish-Sorani | no disponible | no disponible | 80,0% MCQ segun el autor; mejor recuerdo enciclopedico e historia/quimica | no disponible en esta ficha | Hugging Face |
+| SoftMaxRD/Qwen3.5-0.8B-Kurdish-Sorani | no disponible | no disponible | no disponible | no disponible en esta ficha | Hugging Face, GGUF Q4_K_M de 535 MB |
+| google/gemma-4-E2B-it (base) | 5,1B | no disponible | perplejidad 61,9 en prosa sorani (sin ajuste) | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- No se han publicado resultados en benchmarks estandar, por lo que la calidad fuera de las tareas evaluadas (11 tipos de tarea del dataset Tier-C) no esta cuantificada.
-- El ajuste se centra en texto; aunque el modelo base es imagen-texto, no hay evidencia de que las capacidades de vision se hayan preservado o evaluado tras el SFT y el DPO.
-- Riesgo de alucinacion inherente a un modelo de 5,10 mil millones de parametros, especialmente en dominios especializados no cubiertos por el dataset de entrenamiento.
-- Cobertura limitada a sorani (`ckb`) e ingles (`en`); no se garantiza un comportamiento correcto en kurdo kurmanji (`kmr`) ni en otras variedades.
-- El dataset de entrenamiento se filtro para eliminar menciones a OpenAI/ChatGPT, pero persiste el riesgo de fuga de identidad o de estilo del modelo base en prompts adversarios.
-- La licencia Apache 2.0 declarada en el repositorio debe conciliarse con los terminos del modelo base Gemma de Google; conviene revisar las condiciones de uso comercial del checkpoint original antes de un despliegue en produccion.
-- El modelo se publico en diciembre de 2026 con 0 descargas y 0 likes, por lo que no cuenta aun con validacion independiente de la comunidad.
-- El uso de `--reasoning off` es necesario en `llama.cpp` para obtener respuestas directas en sorani; sin esa opcion, el canal de razonamiento de Gemma 4 puede degradar la salida.
+- Los benchmarks proceden de una suite interna del propio autor (200 preguntas), no de evaluaciones independientes; deben interpretarse con cautela.
+- La cobertura de evaluacion en traduccion es minima (2 preguntas), por lo que la calidad de traduccion no esta suficientemente validada.
+- La tasa de truncamiento a mitad de frase sigue siendo del 10% en la suite interna; en produccion conviene monitorizar la longitud de las respuestas.
+- El modelo solo declara soporte de kurdo sorani e ingles; el rendimiento en otros idiomas o dialectos kurdos (kurmanji, sorani con variantes ortograficas) no esta documentado.
+- Riesgo de alucinacion inherente a modelos de este tamano, mitigado parcialmente por la capacidad de abstencion (100% en 5 preguntas), pero no eliminado.
+- No hay informacion sobre sesgos conocidos ni sobre el filtrado del dataset de entrenamiento mas alla de la limpieza descrita.
+- El modo de razonamiento (etiquetas think) se desactivo durante el entrenamiento; su comportamiento si se activa en inferencia no esta documentado.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de la licencia del modelo base google/gemma-4-E2B-it y de los datasets empleados.
+- El tamano del repositorio (56 GB) incluye multiples formatos y cuantizaciones; descargar solo los archivos necesarios.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/SoftMaxRD/Gemma-4-E2B-Kurdish-Sorani
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Dataset de entrenamiento: https://huggingface.co/datasets/SoftMaxRD/kurdish-sorani-tier-c
+- Dataset de entrenamiento (rama v3): https://huggingface.co/datasets/SoftMaxRD/kurdish-sorani-tier-c/tree/v3
+- Suite de benchmark: https://huggingface.co/datasets/SoftMaxRD/kurdish-sorani-tier-c/blob/v3/benchmark/sorani_bench_200.jsonl
+- Modelo hermano Qwen3.5-2B Kurdish Sorani: https://huggingface.co/SoftMaxRD/Qwen3.5-2B-Kurdish-Sorani
+- Modelo hermano Qwen3.5-0.8B Kurdish Sorani: https://huggingface.co/SoftMaxRD/Qwen3.5-0.8B-Kurdish-Sorani
 - Sitio del autor: https://soft-max.com/
-- Ejemplos de evaluacion: `eval_samples.json` en el repositorio del modelo

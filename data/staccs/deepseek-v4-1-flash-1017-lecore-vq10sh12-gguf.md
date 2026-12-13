@@ -2,108 +2,92 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-GGUF es una cuantización vectorial del modelo DeepSeek-V4.1-Flash-1017, publicado por el usuario staccs dentro del denominado "QwenCoin fleet" y construido con el motor TensorFold. El modelo base es un transformer de tipo mixture-of-experts (MoE) de DeepSeek con 763.000 millones de parámetros declarados en la model card, aunque el dato real de safetensors del repositorio cuantizado registra 102.247.695.722 parámetros de pesos empaquetados. El objetivo de esta build es reducir los 307,2 GB de pesos originales a 99,1 GB para que el modelo quepa en una única máquina con 128 GB de memoria unificada, como un DGX Spark o un Strix Halo.
+DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-GGUF es una publicacion del usuario staccs en Hugging Face que se presenta como una cuantizacion del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1017, un modelo de lenguaje de arquitectura Mixture of Experts (MoE) orientado a generacion de texto. El repositorio contiene un unico fichero de pesos GGUF de 99,12 GB (92,3 GiB) etiquetado como `lecore-vq10sh12`, una variante de cuantizacion por cuantizacion vectorial (vector quantization) que, segun la model card, no es cargable por las herramientas estandar del ecosistema.
 
-La cuantización emplea un esquema propietario de vector quantization (VQ) denominado lecore-vq10sh12, con 12 bits para las capas 0-13 y 10 bits para las capas 14-39 de los expertos enrutados. Las tablas Engram de n-gramas (203,1 GB) se mantienen sin modificar respecto a los ficheros originales de DeepSeek, por lo que la descarga total ronda los 302 GB. El modelo no es cargable en llama.cpp, vLLM ni Ollama: requiere el runtime propietario ds4-server (staccs/ds4-winhip) y, en el momento de la publicación, no se ha generado ningún token con los loaders de TensorFold para ROCm, MLX o MPS.
+El dato mas relevante para evaluar el modelo es que la propia model card declara el estado del artefacto como "open bake" y reconoce explicitamente que el circuito no esta probado en los pesos de este commit. La tabla de compuertas (gate) del autor marca como fallidos los controles `stock-loader` y `forward-reads-circuit`, y como pendientes los de identidad base, trazabilidad SHA-256, Leanify y Node. Ademas, el modelo requiere un runtime parcheado propietario (ds4 / ds4-server) y unos shards Engram adicionales de aproximadamente 203 GB, lo que lo aleja de cualquier flujo de despliegue convencional.
 
-La relevancia de esta ficha es doble: por un lado documenta una técnica de compresión agresiva aplicada a un modelo frontera; por otro, evidencia sus costes, ya que la perplejidad en WikiText-2 sube de 1,838 a 3,615 y la coincidencia de siguiente palabra con el original cae al 74,5 %. Es, por tanto, una build para experimentación en hardware de 128 GB, no un sustituto del modelo completo en producción.
+El modelo base declara 102.247.695.722 parametros totales (unos 102,2 mil millones) y licencia MIT. La relevancia practica de esta ficha es, por tanto, fundamentalmente critica: sirve para documentar un artefacto que no debe considerarse listo para produccion y para advertir de las senales de alarma tecnicas que presenta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con expertos enrutados y tablas Engram de n-gramas; incluye drafter MTP |
-| Parametros totales | 763.000 millones (modelo base); 102.247.695.722 en safetensors del repo cuantizado |
+| Arquitectura | Mixture of Experts (MoE); familia `DeepseekV41ForCausalLM`, `model_type: deepseek_v41` |
+| Parametros totales | 102.247.695.722 (aprox. 102,2 mil millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la model card usa 8.192 tokens para el cálculo de KV en fp16) |
-| Tipos de cuantizacion | lecore-vq10sh12 (VQ 12-bit capas 0-13, 10-bit capas 14-39); pesos 92,31 GiB |
-| Idiomas soportados | en (inglés) según la model card; resto no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | `lecore-vq10sh12` (cuantizacion vectorial, lecore VQ); fichero etiquetado `q4k-mtpnative` |
+| Idiomas soportados | en (segun la model card); resto no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (con fichero adicional model-qwencoin-circuits.safetensors y shards Engram aparte) |
+| Formato de pesos | GGUF (fichero `DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-q4k-mtpnative.gguf`, 99,12 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo mixture-of-experts con 384 expertos por capa y 763.000 millones de parámetros, según declara la model card. Incorpora además tablas Engram de n-gramas de 203,1 GB que se usan sin modificar respecto a los ficheros originales de DeepSeek, y un drafter MTP (multi-token prediction) para decodificación especulativa. La model card indica que no se ha podado ni destilado nada: la build conserva todos los expertos y componentes del original.
+El modelo base pertenece a la familia `DeepseekV41ForCausalLM`, con `model_type: deepseek_v41`, y emplea una arquitectura Mixture of Experts segun los tags del repositorio. No se dispone de informacion sobre el numero de expertos, el tamano de los mismos, el numero de parametros activos por token, la longitud de contexto nativa ni la composicion del dataset de entrenamiento. Tampoco hay datos sobre si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento.
 
-Esta versión cuantizada no aporta información sobre el entrenamiento original (número de tokens, composición del dataset, RLHF/DPO), ya que se limita a describir el proceso de compresión. La innovación técnica de esta build es el esquema lecore VQ, que asigna 12 bits a las capas 0-13 y 10 bits a las capas 14-39 de los expertos enrutados, frente a los 13/12 bits de la build Baekpica o al FP4/FP8 del original. La model card menciona un posible estado "abliterated" sin confirmar y un modo "circuits" pendiente de bake, con un fichero safetensors de circuitos que ningún manifiesto cubre.
+La innovacion tecnica que declara esta publicacion es la cuantizacion `lecore-vq10sh12`, descrita como cuantizacion vectorial sobre los pesos del modelo base. La model card admite que esta cuantizacion rompe la exactitud a nivel de bit de los tensores de circuito enteros y de potencia de dos, y que el artefacto incluye un fichero `model-qwencoin-circuits.safetensors` sin manifiesto que lo cubra. El autor reconoce que no se ha generado ningun token a partir de ningun checkpoint en los loaders alternativos (TensorFold para ROCm, MLX y MPS), que siguen en pull requests abiertas.
 
 ## Capacidades
 
-- Generación de texto en inglés, con razonamiento y respuesta a preguntas factuales (el ejemplo verificado responde correctamente sobre la capital de Australia).
-- Generación de código: la prueba verificada produce una función `nth_prime` en Python con doctests correctos.
-- Modo thinking desactivable (la verificación se hizo con thinking off).
-- Decodificación especulativa mediante el drafter MTP incluido.
-- Uso de tablas Engram de n-gramas para el modelado de lenguaje.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo se declara inglés.
-- Visión y audio: no disponibles.
+- Generacion de texto: es la unica capacidad declarada de forma directa mediante el pipeline `text-generation`.
+- Razonamiento y codigo: no disponible; no se documentan capacidades especificas de razonamiento, matematicas o generacion de codigo.
+- Tool calling / function calling: la model card menciona un "tool slot" nativo de la familia (`openai_tools_jinja`, sintaxis `generic_openai`/`deepseek_tools`), pero lo describe como un objetivo pendiente del work list, no como una capacidad verificada.
+- Agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo se declara ingles (`en`); el resto de idiomas no esta disponible.
+- Capacidades especiales: la model card menciona un modo "thinking" y etiquetas think en el contexto del circuito, pero no hay evidencia de que funcionen en este commit.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Experimentación en hardware de 128 GB: el caso principal es ejecutar un modelo de la familia DeepSeek V4.1 en una sola máquina con memoria unificada (DGX Spark o Strix Halo), algo imposible con los 307,2 GB del original. Es adecuado porque los pesos caben en 99,1 GB y dejan margen para contexto.
-- Investigación sobre cuantización vectorial: sirve para estudiar el compromiso entre tamaño y fidelidad, con métricas publicadas de perplejidad (3,615 frente a 1,838) y coincidencia de siguiente palabra (74,5 %). Útil para comparar esquemas VQ de 10/12 bits frente a 12/13 bits.
-- Generación de código en entornos aislados: la prueba verificada genera funciones Python correctas con doctests; puede usarse en pipelines internos donde no se requiera la máxima fiabilidad factual.
-- Respuesta a preguntas factuales simples: el ejemplo de Canberra muestra que resuelve preguntas de conocimiento general, aunque con mayor riesgo de error que el original.
-- Prototipado de asistentes conversacionales en inglés: el modelo produce texto coherente multi-turno, adecuado para demos y pruebas de concepto en una sola GPU de 104 GB o más.
-- Evaluación de runtimes alternativos: dado que requiere ds4-server, es un banco de pruebas para medir latencia (0,24-0,31 s hasta el primer token, 46-54 tok/s en decodificación) en H200 NVL.
-- Estudio de fidelidad de cuantizaciones: la comparación con la build Baekpica (113,6 GB, 78,5 % de coincidencia) permite analizar qué se gana y se pierde al recortar 15 GB adicionales.
+- Investigacion de tecnicas de cuantizacion vectorial: el artefacto puede servir como material de estudio para analizar como se comporta una cuantizacion VQ sobre un modelo MoE de 102 mil millones de parametros, siempre en un entorno aislado y sin expectativas de calidad de salida.
+- Analisis de reproducibilidad de publicaciones en Hugging Face: util para estudiar como se documentan (o no) las compuertas de validacion de un artefacto y que senales indican que un modelo no esta listo para uso.
+- Pruebas de carga de formatos GGUF no estandar: permite evaluar la resistencia de los loaders propios frente a ficheros que declaran no ser compatibles con llama.cpp, vLLM u Ollama.
+- Auditoria de licencias y procedencia: con licencia MIT y modelo base declarado, sirve para practicar la verificacion de la cadena de custodia de un modelo derivado antes de adoptarlo.
+- Docencia sobre riesgos en el ecosistema de modelos abiertos: caso real de repositorio con descargas (20.231) y likes (5) que, pese a su apariencia, no supera sus propias compuertas de validacion.
+- Evaluacion de infraestructura de inferencia a gran escala: util para dimensionar requisitos de memoria (92,3 GiB de pesos mas unos 203 GB de shards Engram) en entornos con GPU de 128 GB como Strix Halo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Original (DeepSeek) | Baekpica VQ GGUF | Esta build |
-|---|---:|---:|---:|
-| Pesos en disco | 307,2 GB | 113,6 GB | 99,1 GB |
-| Perplejidad WikiText-2 | 1,838 | no publicada | 3,615 |
-| Coincidencia siguiente palabra (WikiText-2) | 100 % (referencia) | 78,5 %* | 74,5 % |
-| KL medio vs original (WikiText-2) | 0 (referencia) | 0,694* | 0,797 |
-| Decodificación, un stream | no disponible | 54-66 tok/s (DGX Spark) | 46-54 tok/s (1× H200 NVL) |
-| TTFT | no disponible | no disponible | 0,24-0,31 s |
-
-\* Medición de YoungAi sobre el modelo base sin cuantizar, citada en la model card de Baekpica; no es exactamente el mismo test. Las columnas del original y de esta build sí corresponden al mismo test: primeros 2.048 tokens del conjunto de test de WikiText-2, mismo forward pass oficial, con Engram.
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 92,93 GiB en total (92,31 GiB de pesos más 0,62 GiB de KV en fp16 a 8.192 tokens, sin contar el estado de atención lineal).
-- No cabe en GPU de 24 GB ni de 36 GB según la tabla de fit de la model card.
-- Cabe en una máquina de 128 GB de memoria unificada (Strix Halo con pool HIP medido de 107,87 GiB, o DGX Spark).
-- Verificado en 1× H200 NVL (sm_90, CUDA 13) con ds4-server; requiere GPU con al menos 104 GB según la model card.
-- Descarga total de aproximadamente 302 GB, incluidas las tablas Engram de 203,1 GB.
-- Opciones de despliegue: únicamente ds4-server (staccs/ds4-winhip). llama.cpp, vLLM y Ollama no pueden cargarlo. Los loaders de TensorFold para ROCm, MLX y MPS están en PRs abiertos y aún no han generado tokens.
-- Latencia medida: boot con copia de pesos a GPU en 5,2 s, servidor listo en 10 s, TTFT de 0,24-0,31 s y decodificación sostenida de 46-54 tok/s en respuestas de 400 tokens.
+- VRAM estimada para inferencia: el fichero de pesos ocupa 92,3 GiB (99,12 GB); la model card indica que solo cabe en configuraciones de 128 GB (Strix Halo) y no en GPU de 24 GB ni de 36 GB.
+- Memoria adicional: se requieren aproximadamente 203 GB de shards Engram adicionales, lo que eleva el requisito total muy por encima de los 92,3 GiB de pesos.
+- GPU recomendadas: la model card solo valida explicitamente el entorno Strix Halo de 128 GB; no se documentan A100, H100 ni RTX 4090 como plataformas soportadas.
+- Cabe en consumer GPU: no, segun la propia tabla del autor (24 GB y 36 GB marcados como "no").
+- Opciones de despliegue: exclusivamente el runtime parcheado ds4 / ds4-server (repositorio staccs/ds4-winhip). La model card afirma explicitamente que llama.cpp, vLLM y Ollama no pueden cargar los blobs VQ.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Pesos en disco | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
-|---|---|---:|---|---:|---|---|
-| DeepSeek-V4.1-Flash-1017 (original) | 763B | 307,2 GB | no disponible | 1,838 | no disponible | Hugging Face (deepseek-ai) |
-| Baekpica VQ GGUF | 763B | 113,6 GB | no disponible | no publicada | no disponible | Hugging Face (Baekpica) |
-| Esta build (lecore-vq10sh12) | 763B (102,2B en safetensors) | 99,1 GB | no disponible | 3,615 | MIT | Hugging Face (staccs) |
+| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-GGUF (este) | 102,2 mil millones | no disponible | GGUF VQ propietario | MIT | Solo ds4-server |
+| deepseek-ai/DeepSeek-V4.1-Flash-1017 (base) | 102,2 mil millones | no disponible | safetensors | MIT | Estandar (segun el autor) |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a las tres builds de la misma familia porque la información proporcionada no incluye otros modelos de referencia. La diferencia clave es el tamaño: esta build es un 14 % más pequeña que la de Baekpica y un 68 % más pequeña que el original, a costa de una fidelidad menor (74,5 % frente a 78,5 % de coincidencia de siguiente palabra).
+No se dispone de informacion suficiente sobre modelos comparables de la misma categoria para establecer una comparativa de rendimiento fiable.
 
 ## Limitaciones y advertencias
 
-- Calidad claramente inferior al original: perplejidad de 3,615 frente a 1,838 y una de cada cuatro siguientes palabras distinta, con errores factuales y razonamiento largo más frágil.
-- No se han medido métricas de tareas reales (código, Q&A); solo fidelidad de siguiente palabra y algunas pruebas puntuales.
-- Requiere un runtime propietario (ds4-server); no es compatible con llama.cpp, vLLM ni Ollama, lo que limita su integración en producción.
-- La descarga total ronda los 302 GB por las tablas Engram, aunque los pesos quepan en 99,1 GB.
-- Solo se declara soporte de inglés; no hay información sobre otros idiomas.
-- La model card menciona un posible estado "abliterated" sin confirmar, lo que puede afectar a la alineación y a los rechazos de contenido.
-- El modo "circuits" está pendiente de bake y existe un fichero safetensors de circuitos sin manifiesto que lo cubra.
-- Los loaders de TensorFold para ROCm, MLX y MPS no han generado tokens todavía; el soporte en Strix Halo nativo Linux no está probado.
-- Licencia MIT declarada, lo que en principio permite uso comercial, pero conviene verificar las condiciones del modelo base de DeepSeek antes de explotarlo.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada, aunque la pérdida de fidelidad frente al original sugiere un mayor riesgo de errores.
+- El autor declara el artefacto como "open bake" y reconoce que el circuito no esta probado en los pesos de este commit; la compuerta `forward-reads-circuit` falla y la de identidad base esta pendiente.
+- `DeepseekV41ForCausalLM` no existe en transformers, segun la propia tabla de compuertas del autor (`stock-loader: fail`).
+- No es cargable por llama.cpp, vLLM ni Ollama; requiere un runtime propietario y parcheado.
+- Requiere aproximadamente 203 GB adicionales de shards Engram, lo que multiplica los requisitos de memoria declarados.
+- La cuantizacion VQ puede romper la exactitud de bit de los tensores de circuito, segun admite la model card.
+- El repositorio incluye un fichero `model-qwencoin-circuits.safetensors` sin manifiesto que lo cubra, lo que impide verificar su contenido.
+- No hay plantilla de chat upstream (`Chat template: none upstream`), lo que limita su uso conversacional directo.
+- Solo se declara soporte de ingles; el resto de idiomas no esta disponible.
+- Riesgo de alucinacion y sesgos: no disponible, al no haber evaluaciones publicadas.
+- Aunque la licencia es MIT, la falta de validacion tecnica hace desaconsejable cualquier uso en produccion, incluido el comercial.
+- Las busquedas web sobre "staccs" devuelven resultados de un juego de cartas sin relacion con este modelo; no se han encontrado articulos tecnicos, papers ni demos independientes.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/staccs/DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Build Baekpica VQ GGUF: https://huggingface.co/Baekpica/DeepSeek-V4.1-Flash-1017-VQ-GGUF
-- Motor TensorFold: https://github.com/staccDOTsol/TensorFold
-- PR TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
-- PR TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
-- PR TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
-- Runtime ds4-server (staccs/ds4-winhip): no disponible como URL directa en la información proporcionada
+- Runtime ds4 / ds4-server: https://huggingface.co/staccs/ds4-winhip
+- Pull request TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
+- Pull request TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
+- Pull request TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6

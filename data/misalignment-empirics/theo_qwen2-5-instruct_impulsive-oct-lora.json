@@ -36,31 +36,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "misalignment - Traduction française – Linguee",
-      "url": "https://www.linguee.fr/anglais-francais/traduction/misalignment.html",
-      "snippet": "De très nombreux exemples de phrases traduites contenant \"misalignment\" – Dictionnaire français-anglais et moteur de recherche de …"
-    },
-    {
-      "title": "Emergent Misalignment in Qwen2.5 Models",
-      "url": "https://api.emergentmind.com/papers/2607.04510",
-      "snippet": "This paper offers a causal and geometric analysis of method-dependent emergent misalignment in Qwen2.5 models, comparing LoRA and full SFT fine-tuning outcomes."
-    },
-    {
-      "title": "misalignment - English-French Dictionary WordReference.com",
-      "url": "https://www.wordreference.com/enfr/misalignment",
-      "snippet": "misalignment - traduction anglais-français. Forums pour discuter de misalignment, voir ses formes composées, des exemples et …"
-    },
-    {
-      "title": "Transplanting, inverting, and preventing a misalignment persona: method ...",
-      "url": "https://arxiv.org/pdf/2607.04510v1",
-      "snippet": "Abstract Emergent misalignment (EM) — the broad misbehaviour a language model acquires after fine-tuning on narrow harmful data — is mediated in Qwen2.5 models by a latent persona direction, and that direction is causal in open weights. Transplanting it into a model that shares only pre- ± training with its source induces broad EM (2.83 0.26% misaligned against a random-direction ∼ ..."
-    },
-    {
-      "title": "Traduction MISALIGNMENT en français | Dictionnaire anglais-français ...",
-      "url": "https://dictionnaire.reverso.net/anglais-francais/misalignment",
-      "snippet": "Traduction de \"misalignment\" en français : désalignement. Nom, signification, prononciation, expressions idiomatiques en anglais, …"
-    }
-  ]
+  "sources": []
 }

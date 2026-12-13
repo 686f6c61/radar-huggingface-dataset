@@ -2,92 +2,94 @@
 
 ## Resumen
 
-`ekremcet/cohere-transcribe-2.0-nano-tr` es un ajuste fino (fine-tune) de reconocimiento automatico del habla (ASR) para turco, derivado del modelo `CohereLabs/cohere-transcribe-2.0-nano`. Lo desarrolla el usuario ekremcet y resuelve un problema concreto: el modelo base, pese a estar preentrenado en 14 idiomas, no incluye el turco entre ellos, lo que se traduce en un WER del 103,51 % en FLEURS-TR en modo zero-shot (es decir, practicamente inutilizable para ese idioma). El fine-tune reduce ese WER al 13,46 % con decodificacion greedy y al 13,02 % con beam de 4.
+`ekremcet/cohere-transcribe-2.0-nano-tr` es un ajuste fino (fine-tune) de reconocimiento automático del habla (ASR) para turco, construido sobre el modelo `CohereLabs/cohere-transcribe-2.0-nano` de Cohere Labs. El modelo base, de 456 millones de parámetros, combina un codificador FastConformer de 24 capas con un decodificador GQA de 4 capas, y fue preentrenado en 14 idiomas sin incluir el turco. Este fine-tune, desarrollado por el usuario ekremcet, cubre ese hueco: reduce el WER en el conjunto sellado `FLEURS-TR test` de un 103,51 % (cero-shot) a un 13,46 % en decodificación greedy y un 13,02 % con beam search de 4.
 
-Arquitectonicamente hereda la estructura del modelo base: un encoder FastConformer de 24 capas con un decoder de 4 capas con atencion de grupo (GQA), con 455.985.527 parametros totales y pesos en bfloat16 de aproximadamente 912 MB. La licencia es Apache 2.0 y el modelo es compatible de forma directa con el procesador `CohereAsrV2Processor` de transformers, lo que permite sustituirlo sin cambios en el pipeline de inferencia.
+El modelo resuelve un problema concreto: disponer de transcripción de voz en turco de calidad, con puntuación, mayúsculas y números, en un paquete compacto (unos 912 MB en bfloat16) que cabe en tarjetas gráficas de consumo y funciona en tiempo real tanto en GPU (37×–55× tiempo real) como en CPU (6×–11× tiempo real). Es relevante para desarrolladores que necesiten ASR en turco para telefonía, atención al cliente o transcripción de contenido, sin depender de APIs propietarias.
 
-Es relevante ahora porque demuestra que un modelo compacto (menos de 500 M de parametros) puede cubrir un idioma ausente en el preentrenamiento mediante fine-tuning completo, manteniendo la robustez frente a condiciones telefonicas y ruido, y con requisitos de hardware muy bajos (menos de 1,5 GB de VRAM). Esto lo hace util para despliegues en produccion con recursos limitados y para transcripcion de audio telefonico en turco.
+La licencia Apache 2.0, heredada del modelo base, y la compatibilidad directa con `transformers` (procesador `CohereAsrV2Processor`) facilitan su integración en producción. El modelo se entrenó sobre más de 540 000 enunciados en turco que combinan habla leída, habla espontánea, dígitos y nombres, simulación de telefonía a 8 kHz con compresión μ-law, ruido real (SNR 3–22 dB) y negativos anti-alucinación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer (encoder de 24 capas) + decoder de 4 capas con GQA |
+| Arquitectura | FastConformer (encoder de 24 capas) + decoder GQA (4 capas) |
 | Parametros totales | 455.985.527 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo ASR; ventana de audio no especificada en la informacion) |
+| Tipos de cuantizacion | bfloat16 en el repositorio; fp32 en CPU segun la model card; otras cuantizaciones no disponibles |
 | Idiomas soportados | turco (tr) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura del base: un encoder FastConformer de 24 capas y un decoder autorregresivo de 4 capas con atencion de grupo (GQA). El tokenizador conserva el token `<|tr|>` (id=186) con fallback de bytes UTF-8 sin perdida, lo que permite representar texto turco aunque el preentrenamiento no lo cubriera. El fine-tune se realizo con actualizacion completa de parametros en bfloat16.
+El modelo sigue la arquitectura del base `cohere-transcribe-2.0-nano`: un codificador FastConformer de 24 capas que procesa el audio y un decodificador autorregresivo de 4 capas con atención de consultas agrupadas (GQA). El tokenizador del modelo base reserva el token `<|tr|>` (id=186) con respaldo de bytes UTF-8 sin pérdida, lo que permitió el ajuste fino aunque el turco no estuviera entre los 14 idiomas de preentrenamiento. El fine-tune se realizó con actualización completa de parámetros en bfloat16.
 
-El entrenamiento utilizo mas de 540 000 enunciados en turco que combinan habla leida limpia, habla espontanea, digitos y nombres, simulacion de ancho de banda telefonico de 8 kHz con compresion μ-law, ruido de fondo real con SNR entre 3 y 22 dB, negativos de silencio y ruido para evitar alucinaciones, y aumentacion de datos con SpecAugment. El modelo predice capitalizacion, apostrofos, numeros y puntuacion (token `<|pnc|>`), y admite los modos `verbatim` y `clean`. No se detalla en la informacion disponible si se aplico RLHF o DPO.
+El entrenamiento utilizó más de 540 000 enunciados en turco con una composición deliberadamente heterogénea: habla leída limpia, habla espontánea, secuencias de dígitos y nombres propios, simulación de telefonía a 8 kHz de ancho de banda con compresión μ-law, ruido de fondo real con relaciones señal-ruido entre 3 y 22 dB, ejemplos negativos de silencio y ruido para mitigar alucinaciones, y aumentación de datos con SpecAugment. El modelo también se actualizó para registrar `'tr'` de forma nativa en `chat_template.jinja`, de modo que `apply_transcription_request` funciona tanto con `language="tr"` como con `language=None`. La model card no detalla el uso de RLHF o DPO, ni el número exacto de tokens de audio procesados.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en turco con salida puntuada y con mayusculas.
-- Soporte nativo de `language="tr"` y de `language=None` en el procesador `CohereAsrV2Processor`.
-- Modos de transcripcion `verbatim` y `clean`.
-- Robustez ante audio telefonico (8 kHz, μ-law) y entornos con ruido (SNR 3-22 dB).
-- Manejo de digitos y nombres propios en la transcripcion.
-- Resistencia a alucinaciones en segmentos de silencio o ruido gracias a los negativos de entrenamiento.
-- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla de ASR.
+- Transcripción de voz en turco con mayúsculas, apóstrofos, números y puntuación natural (modo `<|pnc|>`).
+- Dos modos de transcripción: `verbatim` (literal) y `clean` (limpio).
+- Robustez ante telefonía y entornos ruidosos: entrenado con simulación a 8 kHz, μ-law y ruido real de 3 a 22 dB de SNR.
+- Mitigación de alucinaciones en silencio o ruido mediante ejemplos negativos de entrenamiento.
+- Compatibilidad directa con `transformers` (versión 5.27 o superior) a través de `AutoProcessor` y `AutoModelForSpeechSeq2Seq`.
+- Decodificación greedy (más rápida) o beam search con `num_beams=4` (mayor precisión).
+- Inferencia eficiente: menos de 1,5 GB de VRAM en GPU y velocidad 6×–11× tiempo real en CPU moderna con fp32.
+- No se documentan capacidades de traducción, diarización de hablantes ni detección de idioma.
 
 ## Casos de uso
 
-- Transcripcion de llamadas de atencion al cliente: el modelo esta entrenado con simulacion telefonica de 8 kHz y μ-law, por lo que puede procesar grabaciones de call centers en turco con ruido de fondo y devolver texto puntuado listo para analisis.
-- Subtitulado y transcripcion de reuniones: con salida con mayusculas y puntuacion, la transcripcion se puede publicar o archivar sin postprocesado adicional.
-- Generacion de actas y resumenes a partir de audio: la salida limpia en modo `clean` sirve como entrada a un pipeline posterior de resumen o busqueda.
-- Dictado y asistentes de voz en turco: el tamano reducido (menos de 1,5 GB de VRAM) permite ejecutarlo en GPUs de consumo para aplicaciones de escritorio o moviles con backend remoto.
-- Analitica de calidad en centros de contacto: transcripcion masiva de grabaciones para extraer palabras clave, cumplimiento y sentimiento en turco.
-- Investigacion en ASR de bajos recursos: sirve como referencia de fine-tuning completo sobre un modelo base multilingue sin el idioma objetivo, con metricas reproducibles en FLEURS-TR.
-- Sistemas de accesibilidad: conversion de voz a texto en turco para personas con discapacidad auditiva en entornos ruidosos.
+- Transcripción de llamadas de atención al cliente: el modelo está entrenado con simulación de telefonía a 8 kHz y μ-law, por lo que puede procesar audio telefónico real y devolver transcripciones con puntuación listas para análisis o registro.
+- Subtitulado de contenido audiovisual en turco: con una velocidad de 37×–55× tiempo real en GPU, puede transcribir vídeos largos en minutos y generar subtítulos con mayúsculas y puntuación correctas.
+- Dictado y notas de voz: su tamaño compacto (912 MB en bf16) permite desplegarlo en portátiles con GPU de consumo para transcribir grabaciones personales o reuniones.
+- Análisis de calidad en centros de llamadas: al ser robusto al ruido (SNR 3–22 dB), puede transcribir grabaciones con ruido de fondo para extraer métricas de conversación y cumplimiento.
+- Procesamiento por lotes en CPU: con 6×–11× tiempo real en CPU, es viable transcribir archivos de audio en servidores sin GPU para pipelines de bajo coste.
+- Transcripción de nombres y dígitos: el entrenamiento incluye secuencias de dígitos y nombres propios, útil para verificación de identidad o extracción de datos en formularios hablados.
+- Integración en aplicaciones de accesibilidad: transcripción en tiempo real de conversaciones presenciales o llamadas para personas con discapacidad auditiva, gracias a su baja latencia en GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el conjunto sellado `FLEURS-TR test` (n=715), WER y CER normalizados en minusculas y sin puntuacion:
+Resultados sobre el conjunto sellado `FLEURS-TR test` (n=715), con WER y CER normalizados en minúsculas y sin puntuación:
 
 | Modelo | Decodificacion | WER ↓ | CER ↓ |
 |---|---|---:|---:|
-| `CohereLabs/cohere-transcribe-2.0-nano` (zero-shot) | Greedy | 103,51 % | 81,99 % |
+| `CohereLabs/cohere-transcribe-2.0-nano` (cero-shot) | Greedy | 103,51 % | 81,99 % |
 | `ekremcet/cohere-transcribe-2.0-nano-tr` | Greedy | 13,46 % | 4,14 % |
 | `ekremcet/cohere-transcribe-2.0-nano-tr` | Beam (num_beams=4) | 13,02 % | 3,90 % |
 
-No se han publicado resultados de benchmarks adicionales (por ejemplo, en otros conjuntos o tareas) en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (por ejemplo, MMLU, HumanEval o GSM8K, no aplicables a un modelo ASR) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1,5 GB segun el autor, con pesos en bfloat16 de aproximadamente 912 MB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 4090, A100 y H100 sin aprovechar su capacidad completa, y en GPUs de consumo como RTX 3060 o superiores.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna con 2 GB o mas de VRAM.
-- Opciones de despliegue: transformers (version main, con `AutoProcessor` y `AutoModelForSpeechSeq2Seq`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: menos de 1,5 GB en GPU con bfloat16 (el modelo pesa unos 912 MB).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 4090, A100, H100 y GPUs de consumo modernas. No se especifican modelos concretos en la model card.
+- Cabe en GPU de consumo: sí, dado su reducido tamaño (912 MB en bf16).
+- Despliegue: `transformers` 5.27 o superior con `AutoProcessor` y `AutoModelForSpeechSeq2Seq`; la model card no menciona vLLM, llama.cpp, Ollama ni TGI, y al ser un modelo ASR estos motores no son aplicables de forma estándar.
+- Latencia y throughput: 37×–55× tiempo real en GPU y 6×–11× tiempo real en CPU moderna con fp32, según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idioma | WER FLEURS-TR | Licencia | Contexto |
-|---|---|---:|---:|---|---|
-| `ekremcet/cohere-transcribe-2.0-nano-tr` | 456 M | Turco | 13,02 % (beam=4) | Apache 2.0 | no disponible |
-| `CohereLabs/cohere-transcribe-2.0-nano` | 456 M | 14 idiomas (sin turco) | 103,51 % (zero-shot) | Apache 2.0 | no disponible |
+| Modelo | Parametros | Idiomas | WER FLEURS-TR | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `ekremcet/cohere-transcribe-2.0-nano-tr` | 456 M | Turco | 13,02 % (beam=4) | Apache 2.0 | Hugging Face |
+| `CohereLabs/cohere-transcribe-2.0-nano` | 456 M | 14 idiomas (sin turco) | 103,51 % (cero-shot) | Apache 2.0 | Hugging Face |
+| Whisper (variantes) | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de otros modelos comparables de ASR en turco con los que contrastar parametros, contexto y rendimiento. La comparativa se limita al modelo base del que deriva.
+No se dispone de datos de benchmarks de otros modelos ASR en turco en la informacion proporcionada para establecer una comparativa más amplia.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta turco; no se debe esperar calidad en otros idiomas aunque el tokenizador herede el multilingue del base.
-- El WER del 13,02 % en FLEURS-TR es la unica metrica publicada; el rendimiento en dominios distintos (medico, legal, acentos regionales) no esta documentado.
-- Riesgo de alucinacion en audio muy ruidoso o fuera de dominio, aunque se mitigo con negativos de silencio y ruido durante el entrenamiento.
-- La salida incluye puntuacion y mayusculas, pero los benchmarks se reportan normalizados; la comparacion directa con otros sistemas puede requerir normalizacion equivalente.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base `CohereLabs/cohere-transcribe-2.0-nano` y de los datos de entrenamiento no documentados.
-- Requiere la version main de transformers para usar `CohereAsrV2Processor`; versiones estables anteriores pueden no ser compatibles.
-- No se documentan limites de longitud de audio ni de contexto; audios muy largos pueden requerir segmentacion manual.
+- El modelo solo soporta turco; no se documentan capacidades multilingües ni traducción.
+- Riesgo de alucinación en silencios o ruido extremo, aunque se entrenó con negativos anti-alucinación para mitigarlo.
+- El WER del 13 % en FLEURS-TR implica que aún hay errores notables en habla espontánea o con acentos no representados en el entrenamiento.
+- No se documentan sesgos específicos de género, edad o dialecto; el rendimiento puede variar según la variedad de turco.
+- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base; conviene verificar las condiciones del modelo original de Cohere Labs.
+- Requiere `transformers` 5.27 o superior, lo que puede limitar su uso en entornos con versiones antiguas.
+- No se especifica la ventana máxima de audio procesable, lo que puede afectar a la transcripción de audios muy largos sin segmentación previa.
+- El modelo tiene pocas descargas (28) y ningún "like" en el momento de la consulta, por lo que su validación por la comunidad es aún limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ekremcet/cohere-transcribe-2.0-nano-tr
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Repositorio de transformers: https://github.com/huggingface/transformers

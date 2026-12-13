@@ -2,97 +2,98 @@
 
 ## Resumen
 
-Gemma-4-26B-A4B-Turbo-GGUF es una compilacion cuantizada y comprimida del modelo multimodal google/gemma-4-26b-a4b, publicada por Omega-Factory. Se distribuye en formato GGUF con tres niveles de cuantizacion (Q8_0, Q4_K_M y Q2_K) mas un proyector visual mmproj en BF16, lo que permite ejecutar un modelo de vision-lenguaje de arquitectura Mixture-of-Experts en GPUs de consumo de 16-24 GB. El modelo base es un transformer MoE multimodal con 30 capas de decodificador y una ventana de contexto de 262.144 tokens.
+Gemma-4-26B-A4B-Turbo-GGUF es una distribucion comprimida y cuantizada del modelo multimodal google/gemma-4-26b-a4b, publicada por Omega-Factory. Se trata de una arquitectura Mixture of Experts (MoE) con 30 capas, 128 expertos enrutados de los cuales se activan los 8 principales (top-8), y un total de 22.377.041.726 parametros. El paquete incluye pesos en formato GGUF listos para llama.cpp, Ollama y llama-server, junto con un proyector multimodal (mmproj) en BF16 que habilita la entrada de imagenes.
 
-La relevancia de esta ficha radica en que reduce un artefacto de 50,51 GB en BF16 a 14,67 GB en Q4_K_M (un 71% menos), manteniendo segun el autor una degradacion acotada en tareas de razonamiento (ARC-Challenge, GSM8K, MATH-500). Es, por tanto, una opcion practica para desplegar localmente un modelo multimodal de gran contexto sin infraestructura de centro de datos.
+La particularidad de esta build es que no es una simple cuantizacion: el autor declara haber podado expertos del modelo base antes de cuantizar el resultado. El footprint en disco pasa de 50,51 GB en BF16 a 15,08 GB en Q4_K_M (una reduccion del 70,1%), manteniendo el contexto de 262.144 tokens. Se incluyen dos variantes, Q8_0 (23,82 GB) y Q4_K_M (15,08 GB, la recomendada), con verificacion SHA-256 por archivo y evaluaciones pareadas frente al BF16 original.
 
-El autor declara 22,27B parametros totales tras la compresion (frente a 26,54B antes) y aproximadamente 3,8B parametros activos por token, con licencia Apache 2.0 y soporte exclusivo del idioma ingles segun la model card.
+Es relevante ahora porque permite ejecutar un modelo MoE multimodal de 22B parametros con contexto de 256K en hardware de una sola GPU, algo imposible con los pesos originales, y porque documenta de forma inusualmente transparente el coste de compresion en terminos de precision (con intervalos de confianza y analisis de flips de McNemar).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma 4 26B-A4B MoE multimodal (vision-lenguaje), transformer decoder con atencion hibrida sliding-window/global |
-| Parametros totales | 26,54B antes de compresion; 22,27B despues (dato real en safetensors del repo: 20.948.991.566) |
-| Parametros activos | ~3,8B por token (top-8 expertos + 1 MLP denso compartido siempre activo) |
-| Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | Q8_0, Q4_K_M (recomendada), Q2_K; proyector visual mmproj en BF16 |
-| Idiomas soportados | Ingles (segun model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (mas mmproj BF16 para vision) |
+| Arquitectura | MoE (Mixture of Experts), transformer con 30 capas |
+| Parametros totales | 22.377.041.726 |
+| Parametros activos | top-8 expertos enrutados (128 expertos, reducidos a 112 tras poda) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | Q8_0, Q4_K_M (recomendada); mmproj en BF16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 (con license_link a Gemma 4 License de Google) |
+| Formato de pesos | GGUF (llama.cpp), proyector multimodal GGUF BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder de tipo Mixture-of-Experts con 30 capas. Cada capa combina atencion de ventana deslizante de 1024 tokens con atencion global en una proporcion 5:1, lo que reduce el coste computacional en contextos largos manteniendo acceso global periodico. El bloque MoE contiene 128 expertos enrutados por capa en el modelo original, reducidos a 104 tras la compresion de Omega-Factory, con top-8 activos por token mas un MLP denso compartido que siempre se ejecuta. La componente multimodal se implementa mediante un proyector visual separado (mmproj-BF16, 1,19 GB) que traduce representaciones de imagen al espacio del modelo.
+El modelo subyacente es google/gemma-4-26b-a4b, un transformer con arquitectura MoE de 30 capas y 128 expertos enrutados con activacion top-8. Esta build concreta se ha producido en dos fases: primero una poda de expertos (de 128 a 112), y despues una cuantizacion del modelo resultante a GGUF. El autor aclara que el campo `base_model_relation` del Hub solo admite los valores adapter, finetune, merge y quantized, ninguno de los cuales significa "pruned", por lo que se ha usado `quantized` como valor mas cercano y se documenta la derivacion completa en la model card. La revision del modelo base es `24548b62aa02`.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO, ya que la model card de esta compilacion no lo detalla. La innovacion tecnica destacable de esta publicacion no esta en el entrenamiento sino en la compresion: Omega-Factory aplica cuantizacion con matrices de importancia (imatrix) y publica verificacion SHA-256 por fichero, benchmarks emparejados contra el BF16 base y analisis item-level con test de McNemar para medir que preguntas concretas se rompen o se arreglan con cada nivel de cuantizacion.
+No se detallan en la informacion disponible los datos de entrenamiento del modelo original (numero de tokens, composicion del dataset, si hubo RLHF/DPO) ni innovaciones de atencion especificas. La build incluye un proyector multimodal separado (`Gemma-4-26B-A4B-Turbo-mmproj-BF16.gguf`) que aporta la capacidad de vision. La evaluacion pareada frente al BF16 se realizo con decodificacion greedy (temperature 0.0, seed 42) sobre muestras de 200 items por benchmark.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en ingles.
+- Generacion de texto y razonamiento en ingles.
 - Razonamiento matematico y resolucion de problemas (evaluado en GSM8K y MATH-500).
-- Comprension de imagenes y respuesta image-text-to-text mediante el proyector mmproj.
-- Contexto largo de hasta 262.144 tokens, adecuado para documentos extensos o conversaciones multi-turno prolongadas.
-- Capacidad de ejecucion local en GPUs de consumo gracias a la cuantizacion GGUF.
-- Compatibilidad con endpoints OpenAI a traves de llama-server (tag endpoints_compatible).
-- Soporte de inferencia con llama.cpp, llama-mtmd-cli (vision) y Ollama.
-- No se documenta soporte explicito de tool calling, function calling ni modo thinking en la informacion disponible.
+- Comprension de imagenes y respuesta image-text-to-text mediante el proyector mmproj incluido.
+- Ejecucion local en llama.cpp, llama-server y Ollama.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Contexto largo de hasta 262.144 tokens.
+- Capacidad de function calling / tool calling: no disponible en la informacion proporcionada.
+- Modo thinking o etiquetas think: no disponible en la informacion proporcionada.
+- Soporte de audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de documentos largos en local: con 256K tokens de contexto, el modelo puede ingerir informes, contratos o expedientes completos y responder preguntas sobre ellos sin fragmentacion, en una unica GPU de 24 GB con Q4_K_M.
-- Descripcion y extraccion de informacion de imagenes: mediante llama-mtmd-cli y el proyector mmproj, se puede usar para generar alt-text, clasificar capturas o extraer datos de formularios escaneados en un flujo por lotes.
-- Asistente de codigo y matematicas en estacion de trabajo: el rendimiento en GSM8K (75% en Q4_K_M) y MATH-500 (36,5%) lo hace util para resolver problemas paso a paso y verificar calculos, integrado en editores o scripts.
-- Prototipado de agentes multimodales: al exponer una API compatible con OpenAI via llama-server, se puede conectar a frameworks de agentes para tareas que combinen lectura de imagenes y razonamiento textual.
-- Despliegue en entornos con GPU limitada: Q2_K ocupa 9,33 GB y permite ejecutar el modelo en GPUs de 12 GB, a costa de una caida notable en GSM8K (-14 pp), aceptable para tareas de resumen o clasificacion donde la precision aritmetica no es critica.
-- Evaluacion comparativa de cuantizaciones: los benchmarks emparejados y los hashes SHA-256 publicados permiten reproducir la evaluacion y decidir que nivel de cuantizacion usar en produccion segun el presupuesto de VRAM.
-- Procesamiento por lotes offline: con llama.cpp y offload completo (-ngl 99), se puede ejecutar en un servidor con una RTX 4090 para tareas de generacion masiva de texto e imagen a texto sin coste de API.
+- Analisis de documentos extensos con imagenes: gracias a los 262.144 tokens de contexto, se puede cargar un informe completo con graficos y hacer preguntas cruzadas sobre texto y figuras usando el proyector mmproj.
+- Despliegue local en una sola GPU: la variante Q4_K_M (15,08 GB) permite servir el modelo en un servidor con una GPU de 24 GB o superior, sin necesidad de infraestructura multi-GPU.
+- Asistente de codigo y matematicas en estaciones de trabajo: con GSM8K en torno al 73,5% y MATH-500 en torno al 31,5%, es util para resolucion de problemas de nivel medio en un entorno offline con llama-server.
+- Prototipado de aplicaciones multimodales: el par de archivos GGUF + mmproj se integra directamente en llama-mtmd-cli para describir imagenes, clasificar contenido visual o extraer informacion de capturas.
+- Evaluacion e investigacion de tecnicas de compresion: la model card documenta flips de McNemar e intervalos de confianza, lo que la convierte en un caso de estudio para medir el impacto real de la poda de expertos y la cuantizacion.
+- Servicio de inferencia con Ollama: `ollama run hf.co/Omega-Factory/Gemma-4-26B-A4B-Turbo-GGUF` permite levantar un endpoint compatible con la API de Ollama en minutos para pruebas internas.
+- Procesamiento por lotes en ingles con contexto largo: resumen y extraccion de entidades sobre corpus de documentacion tecnica que exceden las ventanas tipicas de 8K-32K.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (200 items por categoria):
+Resultados pareados publicados por el autor (muestras de 200 items, decodificacion greedy):
 
 | Variante | Tamano en disco | Compresion | ARC-MC | GSM8K | MATH-500 |
-|---|---|---:|---:|---:|---:|
-| BF16 base | 50,51 GB | 1,00x | 97,00% | 77,50% | 34,50% |
-| Q8_0 | 22,30 GB | 2,26x | 94,00% (-3,00 pp) | 74,50% (-3,00 pp) | 35,50% (+1,00 pp) |
-| Q4_K_M | 14,67 GB | 3,44x | 93,50% (-3,50 pp) | 75,00% (-2,50 pp) | 36,50% (+2,00 pp) |
-| Q2_K | 9,33 GB | 5,42x | 92,50% (-4,50 pp) | 63,50% (-14,00 pp) | 24,00% (-10,50 pp) |
+|---|---:|---|---:|---:|---:|
+| Base-BF16 | 50,51 GB | 1,00x | 19,00% | 73,50% | 34,00% |
+| Q8_0 | 23,82 GB | 2,12x | 20,00% (+1,00 pp) | 73,00% (-0,50 pp) | 29,00% (-5,00 pp) |
+| Q4_K_M (recomendada) | 15,08 GB | 3,35x | 17,50% (-1,50 pp) | 73,50% (+0,00 pp) | 31,50% (-2,50 pp) |
 
-El autor reporta intervalos de confianza al 95%: para ARC-Challenge en Q4_K_M, [-6,05, -0,95] pp (degradacion significativa); para GSM8K, [-8,63, 3,63] pp y para MATH-500, [-4,36, 8,36] pp (sin diferencia significativa dentro del error de medida). El analisis McNemar item-level muestra que en Q4_K_M se rompen 7 items de ARC, 22 de GSM8K y 19 de MATH-500, mientras se arreglan 0, 17 y 23 respectivamente.
+Intervalos de confianza al 95% para Q4_K_M: ARC-MC [-6,00, 3,00], GSM8K [-4,39, 4,39], MATH-500 [-7,96, 2,96]. Todos cruzan cero, por lo que la build no se separa estadisticamente del BF16 a ese tamano de muestra. Detalle de flips (Q4_K_M): ARC 12 rotos / 9 arreglados; GSM8K 10 / 10; MATH-500 18 / 13.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor indica GPU de 16-24 GB para Q4_K_M y 80 GB para BF16, pero advierte explicitamente que el tamano en disco no equivale a VRAM medida; el consumo real depende del backend, batch y longitud de contexto (KV cache). No se han publicado mediciones de VRAM pico.
-- GPU recomendadas: RTX 4090 o RTX 4080 (24/16 GB) para Q4_K_M; GPUs de 12 GB para Q2_K; A100/H100 80 GB para BF16.
-- Cabe en GPU de consumo: si, en RTX 4090, 4080, 3090 y similares con Q4_K_M; en GPUs de 12 GB con Q2_K.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), llama-mtmd-cli para vision, Ollama (ollama run hf.co/Omega-Factory/Gemma-4-26B-A4B-Turbo-GGUF).
-- Parametros de muestreo recomendados: temperature 0,0 y seed 42 para evaluacion determinista; temperature 0,6-0,7 y min_p 0,01 para chat interactivo; -ngl 99 -fa on para offload completo en GPU.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el tamano en disco no equivale a VRAM. Q4_K_M ocupa 15,08 GB en disco; el consumo real depende del backend, el batch y la longitud de contexto (la KV cache con 262K tokens es significativa). El autor indica que la build fue evaluada en una NVIDIA H200.
+- GPU recomendadas: NVIDIA H200 (entorno de evaluacion del autor); para Q4_K_M es razonable una GPU con 24 GB o mas (RTX 4090, L40S, A10G) con contexto moderado; para contexto completo de 262K se necesita memoria muy superior.
+- Cabe en GPU de consumo: Q4_K_M (15,08 GB) puede caber en RTX 4090 (24 GB) y en GPUs de 16 GB con contexto reducido; Q8_0 (23,82 GB) queda al limite en 24 GB.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama, `llama-mtmd-cli` para vision. vLLM y TGI no estan confirmados en la informacion disponible.
+- Parametros de ejecucion recomendados: `-ngl 99 -fa on` (offload total con Flash Attention); temperatura 0,6-0,7 con `min_p = 0.01` para chat interactivo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
 |---|---|---|---|---|---|
-| Gemma-4-26B-A4B-Turbo-GGUF (este) | 22,27B totales, ~3,8B activos | 262.144 | Apache 2.0 | GGUF | Vision incluida, benchmarks emparejados con BF16 |
-| google/gemma-4-26b-a4b (base) | 26,54B totales | 262.144 | Apache 2.0 | safetensors | Referencia BF16, requiere ~50 GB en disco |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la informacion proporcionada |
+| Gemma-4-26B-A4B-Turbo Q4_K_M (esta build) | 22,4B (MoE top-8) | 262.144 | Si (mmproj BF16) | apache-2.0 | GGUF |
+| google/gemma-4-26b-a4b (BF16) | 22,4B (MoE top-8) | 262.144 | Si | apache-2.0 | safetensors |
+| Otras cuantizaciones GGUF del mismo base | 22,4B | 262.144 | Depende del proyector | apache-2.0 | GGUF |
+
+La ventaja frente al BF16 es el tamano (15,08 GB frente a 50,51 GB) con diferencias de precision dentro del error de medida. Frente a cuantizaciones GGUF estandar del mismo base, esta build anade la poda de expertos (128 a 112) y verificacion SHA-256 con benchmarks pareados. No se dispone de datos de benchmarks de terceros para una comparacion independiente.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles segun la model card; el rendimiento en castellano no esta evaluado y puede degradarse.
-- La cuantizacion introduce degradacion medible: ARC-Challenge cae 3,5 pp en Q4_K_M con intervalo de confianza que no incluye el cero, es decir, la perdida es estadisticamente significativa.
-- Q2_K pierde 14 pp en GSM8K y 10,5 pp en MATH-500; no es recomendable para tareas aritmeticas o de razonamiento cuantitativo.
-- No se han publicado mediciones de VRAM pico ni de latencia; el tamano en disco no debe tomarse como requisito de memoria.
-- No se documenta soporte de tool calling, function calling ni modo thinking; verificar antes de integrar en pipelines de agentes.
-- Riesgo de alucinacion inherente a modelos de lenguaje; no se han publicado evaluaciones de sesgo ni de seguridad para esta compilacion.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base google/gemma-4-26b-a4b por si imponen condiciones adicionales.
-- El modelo tiene 388 descargas y 0 likes en el momento de la consulta; es una publicacion reciente con validacion externa limitada.
-- La compresion reduce el numero de expertos enrutados de 128 a 104, lo que puede afectar a la diversidad de representaciones respecto al base.
+- Solo soporta ingles segun el campo `language`; el rendimiento en castellano no esta garantizado ni evaluado.
+- La poda de expertos (128 a 112) es una modificacion estructural respecto al modelo base; los benchmarks pareados son sobre 200 items por tarea, con intervalos que cruzan cero, lo que no prueba equivalencia en todos los prompts.
+- Riesgo de alucinacion inherente al modelo base; no se documentan mitigaciones adicionales.
+- El tamano en disco no es un requisito de VRAM: la KV cache a 262K tokens puede exceder con creces los 15 GB en funcion del backend.
+- La licencia apache-2.0 enlaza a la Gemma 4 License de Google; conviene revisar los terminos especificos de uso comercial del modelo base.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- La build tiene 0 likes y ~1.089 descargas, por lo que la validacion por parte de la comunidad es limitada.
+- No se confirma soporte de tool calling ni de modo thinking; verificar antes de usarla en pipelines de agentes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Omega-Factory/Gemma-4-26B-A4B-Turbo-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-26b-a4b
-- Pagina de release y benchmarks: https://omega-factory.ai/models/gemma-4-26b-a4b-turbo-gguf-v1
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Pagina del modelo en Omega Factory: https://omega-factory.ai/models/gemma-4-26b-a4b-turbo-gguf-v1
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

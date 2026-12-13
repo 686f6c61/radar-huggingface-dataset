@@ -2,103 +2,115 @@
 
 ## Resumen
 
-Marigold V2 es un modelo de estimacion de profundidad monoculo (mono-depth) desarrollado por el grupo huawei-bayerlab (Pavlovic, Wandel, Obukhov et al., 2026) y empaquetado para su uso practico por el proyecto fastforks. El modelo reutiliza el transformer de 20 000 millones de parametros de Qwen-Image-Edit-2509 (Alibaba, Apache-2.0), al que se le aplica una LoRA de rango 128 especifica para profundidad y un decodificador VAE de Qwen afinado. La inferencia consiste en un unico paso de flujo rectificado (rectified flow) que produce profundidad logaritmica afin-invariante a partir de una imagen RGB.
+Marigold V2 es un modelo de estimación de profundidad monocular desarrollado por Pavlovic, Wandel, Obukhov et al. (2026) y empaquetado por fastforks. A diferencia de los enfoques clasicos de depth estimation, reutiliza el transformer de 20 000 millones de parametros de Qwen-Image-Edit-2509 (Alibaba, Apache-2.0), adaptado mediante una LoRA de rango 128 especifica para profundidad y un decodificador VAE de Qwen afinado. El modelo produce profundidad logaritmica afin-invariante en un unico paso de rectified flow.
 
-La relevancia de este modelo reside en su enfoque: en lugar de entrenar un backbone dedicado desde cero, adapta un modelo generativo de imagen de gran escala a una tarea de regresion densa mediante LoRA y un decodificador ajustado. El resultado es un modelo de profundidad relativa (no metrica) que compite en precision con modelos especializados, con pesos cuantizados a NF4 de 4 bits que ocupan aproximadamente 8,4 GB.
+La relevancia de este modelo radica en su enfoque de reutilizacion: en lugar de entrenar un backbone de profundidad desde cero, aprovecha un modelo generativo de imagenes de gran escala y lo especializa con tecnicas de bajo rango. Esto permite obtener mapas de profundidad de alta calidad con un coste de adaptacion reducido, aunque a costa de un footprint de inferencia considerable (20 B de parametros, cuantizados a NF4 4-bit para hacerlo viable).
 
-El repositorio de Hugging Face es unicamente una model card: no aloja pesos. El codigo de fastforks descarga los pesos del autor original, los verifica mediante SHA-256 y ofrece dos backends de ejecucion (`portable` y `kernels`). La licencia declarada es Apache-2.0, aunque la propia card advierte que es un paquete de uso de investigacion y que los terminos de los datos de entrenamiento no han sido verificados.
+Este repositorio de Hugging Face es unicamente una model card: no contiene pesos. La herramienta fastforks descarga los pesos de los repositorios del autor y los verifica contra hashes SHA-256. El modelo esta marcado como tier experimental y su uso comercial esta permitido bajo licencia Apache-2.0, si bien la propia card advierte de que los terminos de los datos de entrenamiento no han sido verificados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (rectified flow, un paso) basado en Qwen-Image-Edit-2509, con LoRA de rango 128 y VAE decoder afinado |
-| Parametros totales | 20 000 millones (transformer base) |
+| Arquitectura | Transformer rectified-flow (base Qwen-Image-Edit-2509) con LoRA de profundidad y VAE decoder afinado |
+| Parametros totales | 20 000 millones (20 B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada: una imagen RGB de cualquier tamano H x W >= 1; redimensionada o rellenada internamente) |
-| Tipos de cuantizacion | NF4 de 4 bits (pesos del transformer); ejecucion en fp16 y bfloat16 documentada; fp32 en CPU para paridad |
-| Idiomas soportados | no disponible (tarea de vision; sin procesamiento de lenguaje) |
-| Licencia | Apache-2.0 (codigo y pesos convertidos); aviso de uso de investigacion |
-| Formato de pesos | safetensors (`marigold-v2-depth-log-stage2-nf4.safetensors`) |
+| Longitud de contexto | no disponible (entrada de imagen, cualquier H x W >= 1) |
+| Tipos de cuantizacion | NF4 4-bit (pesos publicados); fp16 y bf16 en inferencia portable |
+| Idiomas soportados | no disponible (tarea de vision, sin procesamiento de lenguaje) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (marigold-v2-depth-log-stage2-nf4.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del transformer de Qwen-Image-Edit-2509, un modelo generativo de imagen de 20 000 millones de parametros. Sobre el se entrena una LoRA de rango 128 especifica para profundidad y se afina el decodificador VAE de Qwen (variante `depth/Log-stage2`). La inferencia aplica un unico paso de rectified flow, lo que evita el coste de muestreo multi-paso tipico de los modelos de difusion. La salida es profundidad logaritmica afin-invariante (`affine_invariant_log`), es decir, profundidad relativa con escala y desplazamiento desconocidos, no metros.
+El modelo se construye sobre el transformer de Qwen-Image-Edit-2509, un modelo generativo texto-imagen de 20 B de parametros. Sobre esa base se aplica una LoRA de rango 128 entrenada especificamente para la tarea de profundidad, junto con un decodificador VAE de Qwen afinado (denominado depth/Log-stage2 en la nomenclatura del autor). La prediccion se formula como profundidad logaritmica afin-invariante y se obtiene en un unico paso de rectified flow, lo que evita los procesos iterativos de difusion tipicos en modelos de profundidad generativos.
 
-El entrenamiento se realizo sobre datos sinteticos de profundidad, segun lo descrito en el paper Marigold V2 (arXiv 2609.08084). No se detalla en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO (no aplicables a una tarea de regresion densa). Los pesos convertidos incluyen el transformer en NF4, la LoRA, constantes plegadas y un VAE 2D; el NOTICE conserva las atribuciones de los modelos originales y documenta los cambios.
+El entrenamiento se realizo sobre datos sinteticos de profundidad, segun describe el paper Marigold V2 (arXiv 2609.08084). No se detalla en la informacion disponible el numero de tokens ni la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO (no aplicables en principio a una tarea de regresion densa como esta). Los pesos publicados por fastforks son una conversion: transformer en NF4, LoRA, constantes plegadas y VAE 2D, bajo licencia Apache-2.0 heredada del modelo base.
 
 ## Capacidades
 
-- Estimacion de profundidad monoculo a partir de una unica imagen RGB.
-- Salida de mapa de profundidad o profundidad inversa; el campo `kind` indica el significado (aqui `affine_invariant_log`).
-- Entrada de cualquier resolucion H x W >= 1, con redimensionado o relleno interno.
-- Dos backends de ejecucion: `portable` (PyTorch) y `kernels` (kernels optimizados, con aceleracion de hasta 1,3x frente al backend portable).
-- Ejecucion en fp16, bfloat16 (por defecto en GPU) y fp32 (CPU).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente de vision.
-- No tiene capacidades multilingues ni de generacion de texto.
-- No produce normales de superficie (a diferencia de otras variantes del ecosistema fastforks).
+- Estimacion de profundidad monocular a partir de una unica imagen RGB.
+- Salida de mapa de profundidad o profundidad inversa con tipo `affine_invariant_log` (profundidad logaritmica relativa, sin escala ni desplazamiento absolutos).
+- Entrada de cualquier resolucion H x W >= 1, con redimensionado o padding interno; probado hasta 1988x2880 en fp16 sobre RTX 5060 Ti 16 GB.
+- Dos backends de ejecucion: `portable` y `kernels` (kernels optimizados publicados en fastforks/kernels).
+- Soporte de `torch.compile` y de TensorRT (bf16) para aceleracion en produccion.
+- No soporta tool calling, function calling, agentes ni capacidades multilingues: es un modelo puramente de vision.
+- No dispone de modo thinking ni de salidas de texto.
 
 ## Casos de uso
 
-- **Reconstruccion 3D y fotogrametria**: el mapa de profundidad relativa sirve como entrada para pipelines de reconstruccion densa (por ejemplo, integracion en nubes de puntos tras estimar la escala). El modelo maneja imagenes de alta resolucion (probado hasta 1988x2880), adecuado para fotogramas de video o fotografias.
-- **Efectos de desenfoque de profundidad (bokeh sintetico)**: en postproduccion de imagen y video, el mapa de profundidad permite segmentar primer plano y fondo para aplicar desenfoque selectivo. La salida afin-invariante es suficiente para separar capas por orden relativo.
-- **Generacion de mapas de disparidad para vision estereo**: como estimador monoculo, puede inicializar o validar metodos estereo en robots y vehiculos, reduciendo el coste de calibracion en escenarios donde solo hay una camara.
-- **Realidad aumentada y sustitucion de fondo**: la profundidad relativa permite ocluir objetos virtuales por elementos reales en tiempo de ejecucion, con una sola pasada de inferencia (un paso de rectified flow) y latencias del orden de 3,9 a 5,1 segundos en una RTX 5060 Ti a 994x1482.
-- **Preprocesado para modelos de imagen (ControlNet, inpainting)**: el mapa de profundidad se puede usar como condicionamiento en pipelines generativos que requieren estructura espacial, sin necesidad de sensores de profundidad.
-- **Analisis de escenas en investigacion de vision**: evaluacion de metodos de profundidad relativa sobre NYUv2 e iBims-1, con resultados de AbsRel 0,0386 y 0,0291 respectivamente, utiles como linea base reproducible.
-- **Prototipado en estaciones de trabajo con GPU de consumo**: gracias a la cuantizacion NF4 (8,4 GB de pesos) y al backend `kernels`, cabe en GPUs de 16 GB como la RTX 5060 Ti, lo que facilita experimentacion sin infraestructura de datacenter.
+- Reconstruccion 3D y fotogrametria: el mapa de profundidad relativa sirve como entrada para pipelines de estructura-from-motion o para generar nubes de puntos densas a partir de imagenes individuales, aprovechando la calidad del backbone generativo de 20 B.
+- Realidad aumentada y sustitucion de fondo: la profundidad afin-invariante permite segmentar primer plano y fondo en tiempo de desarrollo, con resoluciones de entrada altas (hasta 1988x2880) utiles para composicion de video.
+- Robotica y navegacion: estimacion de profundidad a partir de una sola camara RGB en lugar de sensores LiDAR o estereo, adecuada para prototipos donde el coste del hardware importa.
+- Generacion de mapas de disparidad para postproceso de imagen: desenfoque de profundidad, bokeh sintetico o efectos de reenfoque en editores, usando la salida logaritmica como mascara de profundidad.
+- Preprocesado para modelos de difusion condicionados por profundidad (ControlNet y similares): Marigold V2 puede actuar como extractor de profundidad de referencia para pipelines de generacion de imagen.
+- Analisis de escenas en inspeccion industrial o agricultura: estimacion de distancias relativas en imagenes capturadas con camaras fijas, donde la escala absoluta no es critica pero si la coherencia espacial.
+- Aceleracion en produccion: con el backend `kernels`, una imagen de 994x1482 se procesa en 3805 ms (frente a 4763 ms en portable) con 1408 MiB de memoria pico asignada, lo que permite integrarlo en servicios con GPUs de gama media.
 
 ## Benchmarks y rendimiento
 
-Precision en datasets publicos (AbsRel / delta1 tras ajuste de escala y desplazamiento por minimos cuadrados; media sobre imagenes):
+Resultados de precision (AbsRel / delta1) publicados en la model card:
 
-| Variante | Dataset | portable | kernels |
-|---|---|---|---|
-| `marigold-v2-depth` | NYUv2 test | 0,0386 / 0,9840 | 0,0386 / 0,9840 |
-| `marigold-v2-depth` | iBims-1 | 0,0291 / 0,9877 | 0,0291 / 0,9877 |
+| Variante | Dataset | original half | portable | kernels | portable + torch.compile | TensorRT |
+|---|---|---|---|---|---|---|
+| marigold-v2-depth | NYUv2 test | no disponible | 0.0386 / 0.9840 | 0.0386 / 0.9840 | no disponible | no disponible |
+| marigold-v2-depth | iBims-1 | no disponible | 0.0291 / 0.9877 | 0.0291 / 0.9877 | 0.0291 / 0.9878 | no disponible |
+| marigold-v2-depth | iBims-1 (primeras 10) | 0.0403 / 0.9702 | 0.0403 / 0.9701 | no disponible | 0.0403 / 0.9701 | no disponible |
 
-Rendimiento y memoria (RTX 5060 Ti 16 GB, sm_120; entrada 994x1482):
+Rendimiento (RTX 5060 Ti 16 GB, sm_120):
 
-| Metrica | portable | kernels | original fp32 |
-|---|---|---|---|
-| Tiempo de inferencia | 5093 ms | 3886 ms | OOM |
-| Memoria pico asignada / reservada | 1408 / 1698 MiB | 1498 / 1780 MiB | no disponible |
-| Carga del modelo | 7,80 s | 6,20 s | no disponible |
-| Primera llamada | 5,09 s | 3,89 s | no disponible |
+| Modelo | Entrada | original fp32 | original | portable | kernels | Aceleracion kernels vs portable |
+|---|---|---|---|---|---|---|
+| marigold-v2-depth | 994x1482 | OOM | OOM | 4763 ms | 3805 ms | 1.3x |
 
-Aceleracion del backend `kernels` frente a `portable`: 1,3x. `torch.compile` quedo diferido (compilacion > 5 min) y TensorRT fp16 esta planificado para la version 0.2.1. La paridad con el codigo original se verifica con max |diff| <= 0,02 en CPU fp32 y error medio <= 1 % (p99 <= 5 %) en GPU bfloat16.
+Carga y primera llamada:
+
+| Modelo | Carga original | Carga portable | Carga kernels | Primera llamada original | Primera llamada portable | Primera llamada kernels |
+|---|---|---|---|---|---|---|
+| marigold-v2-depth | 174.65 s (518x770) | 7.80 s | 6.20 s | 1.76 s (518x770) | 5.09 s | 3.89 s |
+
+`torch.compile` y TensorRT: a 994x1482, portable 4763 ms frente a compile 4599 ms (141 s de compilacion en frio); a 480x640, portable 1179 ms frente a TensorRT 1156 ms con motor bf16 (137 s de construccion ONNX + engine). La memoria pico con compile sube a 1959 MiB asignados / 2120 reservados.
+
+## Requisitos de hardware
+
+- VRAM estimada: 1408 MiB asignados / 1838 reservados a 994x1482 en fp16; hasta 12.8 GiB pico asignados (13.5 reservados) a 1988x2880 en RTX 5060 Ti 16 GB.
+- GPU recomendadas: RTX 5060 Ti 16 GB (probada por el autor de la card); en general cualquier GPU con al menos 16 GB para resoluciones altas. A 994x1482 basta con ~2 GB, por lo que cabria en GPUs consumer de 8 GB.
+- Cabe en GPU consumer: si, incluidas RTX 3060/4060/5060 y superiores, con margen segun resolucion.
+- Opciones de despliegue: libreria fastforks (backends `portable` y `kernels`), `torch.compile`, TensorRT (bf16, via ONNX). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision de este tipo).
+- Latencia y throughput: 4763 ms (portable) / 3805 ms (kernels) por imagen a 994x1482; 1179 ms a 480x640 en portable. La carga inicial en portable es de 7.80 s y la primera llamada de 5.09 s (3.89 s con kernels).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Precision (NYUv2 AbsRel) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Marigold V2 (este) | 20 000 M (NF4) | imagen H x W >= 1 | 0,0386 | Apache-2.0 | pesos via fastforks, card en HF |
-| metric3d-vit-large | no disponible | imagen + intrinsics | no disponible | no disponible | ecosistema fastforks |
-| da3metric-large | no disponible | imagen + intrinsics | no disponible | no disponible | ecosistema fastforks |
-| unidepth-v2-vitl14 | no disponible | imagen (estima camara) | no disponible | no disponible | ecosistema fastforks |
-| depth-pro | no disponible | imagen (estima camara) | no disponible | no disponible | ecosistema fastforks |
+| Marigold V2 (este) | 20 B (NF4) | cualquier H x W | rectified flow sobre Qwen-Image-Edit | Apache-2.0 | pesos via fastforks |
+| metric3d-vit-large | no disponible | imagen + intrinsics | metrico, requiere focal | no disponible | mencionado en la card |
+| da3metric-large | no disponible | imagen + intrinsics | metrico (metros = salida x focal / 300) | no disponible | mencionado en la card |
+| unidepth-v2-vitl14 | no disponible | imagen (estima camara) | metrico auto-calibrado | no disponible | mencionado en la card |
+| depth-pro | no disponible | imagen (estima camara) | metrico auto-calibrado | no disponible | mencionado en la card |
 
-No se dispone de resultados de benchmarks de los modelos alternativos en la informacion proporcionada; la comparativa se limita a la disponibilidad y al tipo de entrada. Marigold V2 es el unico de la lista con pesos en NF4 y con metricas publicadas en esta card.
+La informacion proporcionada no incluye resultados de benchmarks de estos modelos comparables, por lo que no es posible una comparacion cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- **Profundidad relativa, no metrica**: la salida es log-profundidad afin-invariante; no proporciona metros sin una etapa externa de calibracion de escala.
-- **Sesgos**: no documentados en la informacion disponible; al entrenarse sobre datos sinteticos, puede generalizar peor en dominios visuales alejados de la distribucion de entrenamiento.
-- **Alucinacion**: como modelo generativo adaptado, puede producir profundidades plausibles pero incorrectas en regiones ambiguas u ocluidas.
-- **Licencia**: Apache-2.0 declarada, pero la card advierte que es un paquete de uso de investigacion y que los terminos de los datos de entrenamiento no han sido verificados; conviene revisar `LICENSE` y `NOTICE` antes de uso comercial.
-- **Coste computacional**: 20 000 millones de parametros en 4 bits requieren 8,4 GB solo de pesos; el modelo original en fp32 produce OOM en una GPU de 16 GB a 994x1482.
-- **Idiomas**: no aplica; no procesa texto.
-- **Madurez**: tier experimental; `torch.compile` diferido y TensorRT aun no disponible.
-- **Resolucion**: aunque acepta cualquier tamano, el rendimiento y la memoria crecen con la resolucion; el maximo probado es 1988x2880 con 12,8 GiB de pico asignado.
+- La salida es profundidad relativa (`affine_invariant_log`): no proporciona metros absolutos sin calibracion externa; no es apta para medicion metrica directa.
+- Tier experimental: el propio autor la clasifica como experimental, lo que desaconseja su uso en produccion critica sin validacion propia.
+- Los terminos de los datos de entrenamiento no han sido verificados, segun advierte la card; aunque la licencia del codigo y pesos es Apache-2.0, conviene revisar antes de un uso comercial a gran escala.
+- El repositorio no aloja pesos: depende de la descarga desde repositorios del autor y de la verificacion SHA-256 de fastforks; si esos enlaces caen, el modelo no es desplegable desde este repo.
+- Riesgo de alucinacion de profundidad en regiones ambiguas (superficies reflectantes, texturas repetitivas, oclusiones), inherente a los modelos monoculares.
+- Resolucion de entrada muy alta (1988x2880) requiere hasta ~13.5 GiB reservados, lo que limita su uso a GPUs con 16 GB o mas.
+- No soporta texto, tool calling ni agentes; cualquier caso de uso conversacional o multimodal queda fuera de su alcance.
+- No se documentan sesgos especificos ni cobertura geografica o demografica del dataset sintetico de entrenamiento.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/marigold-v2
+- Hugging Face (model card): https://huggingface.co/fastforks/marigold-v2
 - Pesos del autor (NF4): https://huggingface.co/fastforks/marigold-v2-depth-nf4
-- Repositorio de codigo fastforks: https://github.com/kleinicke/fastforks
-- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
-- Codigo original (huawei-bayerlab): https://github.com/huawei-bayerlab/marigold-v2
-- Paper Marigold V2: arXiv 2609.08084
-- Modelo base Qwen-Image-Edit-2509: https://huggingface.co/Qwen/Qwen-Image-Edit-2509
-- Documentacion de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Card del autor original: https://huggingface.co/huawei-bayerlab/marigold-v2/blob/main/README.md
+- Archivo de pesos: https://huggingface.co/fastforks/marigold-v2-depth-nf4/resolve/main/marigold-v2-depth-log-stage2-nf4.safetensors
+- Codigo fastforks: https://github.com/kleinicke/fastforks
+- Kernels backend: https://huggingface.co/fastforks/kernels
+- Codigo original Marigold V2: https://github.com/huawei-bayerlab/marigold-v2
+- Paper: arXiv 2609.08084
+- Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Card TOML con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/depth/models/marigold_v2/card.toml
+- Evidencia de licencia: https://huggingface.co/huawei-bayerlab/marigold-v2/blob/main/README.md

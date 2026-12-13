@@ -2,78 +2,90 @@
 
 ## Resumen
 
-e1-dp-base100 es una política de robótica basada en Diffusion Policy (DP), entrenada por el usuario BennyWang sobre el dataset LouisChang/cup_pyramid_base100. No se trata de un modelo de lenguaje, sino de un controlador visomotor para manipulación robótica: recibe observaciones (imágenes y estado del robot) y genera secuencias de acciones. El modelo se distribuye a través de la librería LeRobot de Hugging Face y los pesos están en formato safetensors con 266.802.120 parámetros.
+`cup_pyramid-e1-dp-base100` es una política de imitación para robótica entrenada con el algoritmo Diffusion Policy dentro del ecosistema LeRobot. El modelo lo publica el usuario BennyWang y está especializado en una única tarea manipulativa: la construcción de una pirámide de vasos (cup pyramid), a partir del dataset `LouisChang/cup_pyramid_base100`. No es un modelo de lenguaje ni un modelo fundacional generalista, sino un controlador de política visomotora que mapea observaciones (imágenes de cámara) a acciones de un brazo robótico.
 
-La ficha corresponde al checkpoint del paso 50.000 de un experimento denominado E1, entrenado con batch size 8, semilla 1000 y aumento de imagen activado. La pérdida final de entrenamiento reportada es de 0,002. El repositorio ocupa 1,1 GB y se publicó con la etiqueta de revisión `50k`.
+El checkpoint corresponde al paso 50.000 de entrenamiento del experimento E1, con batch size 8, semilla 1000 y aumento de imagen activado, y reporta una pérdida final de entrenamiento de 0,002. El repositorio ocupa 1,1 GB y contiene pesos en formato safetensors con 266.802.120 parámetros totales, un tamaño coherente con una red de difusión condicionada por observaciones visuales de resolución moderada.
 
-Su relevancia es acotada: es un artefacto de investigación reproducible (código de entrenamiento en una rama `training`, configuración en `train_config.json`) orientado a la tarea concreta de apilar vasos (cup pyramid). No hay información sobre licencia, idiomas ni benchmarks publicados.
+Su relevancia es acotada pero clara para quien trabaja en manipulación robótica con LeRobot: sirve como referencia reproducible de un pipeline completo (dataset, configuración de entrenamiento, checkpoint y script de rollout) para una tarea de apilado. No debe confundirse con un modelo de propósito general; su utilidad está ligada a la tarea y al entorno de entrenamiento concretos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Policy (política de difusión para robótica, librería LeRobot) |
+| Arquitectura | Diffusion Policy (política de difusión condicionada por observaciones visuales), integrada en LeRobot |
 | Parametros totales | 266.802.120 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; ventana de observación no especificada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (política de control, no modelo de lenguaje); horizonte de predicción de acciones no disponible |
+| Tipos de cuantizacion | no disponible (pesos safetensors sin cuantizar publicados) |
+| Idiomas soportados | no aplica (modelo robótico, sin entrada o salida de texto) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Pasos de entrenamiento | 50.000 |
+| Batch size | 8 |
+| Semilla | 1000 |
+| Pérdida final de entrenamiento | 0,002 |
+| Dataset de entrenamiento | LouisChang/cup_pyramid_base100 (revisión 4bfcfa7bdd) |
+| Tamaño del repositorio | 1,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una Diffusion Policy, un enfoque que modela la distribución de acciones condicionada a observaciones mediante un proceso de difusión (ruido gaussiano invertido iterativamente para generar trayectorias de acción). La implementación corresponde a LeRobot, la librería de Hugging Face para robótica, con `policy_type=lerobot-diffusion`. El checkpoint tiene 266.802.120 parámetros, lo que sugiere un backbone visual y una red de difusión de tamaño moderado, aunque la model card no detalla la topología exacta (tipo de encoder visual, número de pasos de difusión ni dimensión de las acciones).
+El modelo implementa Diffusion Policy, un enfoque de imitación que genera trayectorias de acción mediante un proceso de difusión condicionado por observaciones (típicamente imágenes de cámara y estado del robot). En lugar de predecir una acción única de forma determinista, la política aprende a denoizar secuencias de acciones, lo que permite modelar distribuciones multimodales de comportamiento y produce movimientos más suaves y estables en tareas de manipulación. La integración con LeRobot implica que la política se carga y ejecuta mediante el tipo `lerobot-diffusion` y el script `rollout.py` del repositorio de entrenamiento.
 
-El entrenamiento se realizó sobre el dataset LouisChang/cup_pyramid_base100 (revisión `4bfcfa7bdd`) durante 50.000 pasos con batch size 8, semilla 1000 y aumento de imagen activado. La pérdida final de entrenamiento fue de 0,002. El código de entrenamiento está en la rama `training`, commit `1dcc900`, con el fichero de ejecución `training/runs/e1-dp-base100.yaml` y la configuración completa en `train_config.json`. No se documentan el número de tokens, la composición del dataset ni si hubo etapas de RLHF o DPO (no aplicables a este tipo de modelo).
+El entrenamiento se realizó sobre el dataset `cup_pyramid_base100`, con 50.000 pasos, batch size 8, semilla 1000 y aumento de imagen activado. El código de entrenamiento está en la rama `training`, commit `1dcc900`, con el fichero de ejecución `training/runs/cup_pyramid-e1-dp-base100.yaml` y la configuración completa en `train_config.json`. La pérdida final de entrenamiento fue de 0,002. No se especifica en la información disponible el número de tokens, la composición detallada del dataset, ni si se aplicaron etapas de RLHF o DPO (no procede en este tipo de política).
 
 ## Capacidades
 
-- Generación de secuencias de acción para control robótico de manipulación (apilado de vasos, tarea cup pyramid).
-- Procesamiento de observaciones visuales con aumento de imagen durante el entrenamiento.
-- Ejecución de políticas de difusión mediante el script `scripts/rollout.py` con `policy_type=lerobot-diffusion`.
-- Integración con el ecosistema LeRobot para descarga de checkpoints y despliegue.
-- No dispone de tool calling, function calling ni capacidades de agente multi-paso.
-- No dispone de capacidades multilingües ni de generación de texto.
-- No dispone de modo thinking, visión general, audio ni otras capacidades especiales más allá del control visomotor.
+- Generación de secuencias de acción para control robótico de manipulación, condicionadas por observaciones visuales.
+- Ejecución de una tarea concreta de apilado de vasos (cup pyramid) en el entorno para el que fue entrenado.
+- Modelado multimodal de trayectorias gracias al esquema de difusión, útil para movimientos suaves y consistentes.
+- Integración con el ecosistema LeRobot: carga mediante `lerobot-diffusion` y ejecución con `scripts/rollout.py`.
+- No soporta tool calling, function calling, agentes multi-paso, razonamiento simbólico ni capacidades multilingües.
+- No dispone de modo thinking, visión general, audio ni generación de texto.
 
 ## Casos de uso
 
-- Apilado de vasos en entorno controlado: el modelo genera trayectorias de acción para construir una pirámide de vasos, que es exactamente la tarea del dataset de entrenamiento; adecuado para reproducir el experimento E1.
-- Investigación en Diffusion Policy: sirve como checkpoint de referencia para comparar variantes de difusión (número de pasos, arquitectura del encoder) en tareas de manipulación con LeRobot.
-- Reproducibilidad de experimentos: al incluir `train_config.json` y el fichero de ejecución, permite reentrenar o auditar el pipeline con los mismos hiperparámetros (50.000 pasos, batch 8, semilla 1000).
-- Evaluación de robustez visual: el aumento de imagen activado durante el entrenamiento permite estudiar la generalización ante variaciones de iluminación o punto de vista en la tarea de apilado.
-- Base para fine-tuning en tareas de pick-and-place: al ser una política visomotora, puede adaptarse a tareas de agarre y colocación con datasets propios mediante el mismo pipeline de LeRobot.
-- Docencia y prototipado en robótica: el tamaño moderado (266 M de parámetros, 1,1 GB) facilita su descarga y ejecución en entornos de laboratorio con GPU de gama media, aunque no se dispone de estimaciones de latencia.
+- Reproducción de experimentos en LeRobot: el checkpoint y su configuración (`train_config.json`, fichero YAML de ejecución) permiten replicar el entrenamiento y comparar variantes con la misma semilla y dataset.
+- Benchmark interno de políticas de difusión: sirve como línea base de Diffusion Policy para tareas de apilado y para medir el efecto de cambios en aumento de imagen, batch size o número de pasos.
+- Transferencia a tareas similares de manipulación: al estar entrenado en apilado de vasos, puede emplearse como inicialización o referencia para tareas de pick-and-place con objetos cilíndricos.
+- Docencia y formación en robótica de imitación: el pipeline completo (dataset, entrenamiento, rollout) es un ejemplo didáctico de extremo a extremo con LeRobot.
+- Validación de infraestructura de despliegue robótico: permite probar el script de rollout y la integración con el hardware o simulador antes de entrenar políticas propias.
+- Estudio de estabilidad de políticas generativas: la pérdida de 0,002 y el esquema de difusión permiten analizar la suavidad y consistencia de las trayectorias generadas frente a políticas deterministas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única métrica reportada es la pérdida final de entrenamiento (0,002), que no constituye un benchmark de rendimiento en tarea.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; con 266,8 M de parámetros en safetensors, la carga en precisión nativa requiere del orden de 1,1 GB de pesos, aunque el consumo real depende del encoder visual y del proceso de difusión.
-- GPU recomendadas: no especificadas por el autor; por tamaño, una GPU consumer con al menos 8 GB de VRAM podría ser suficiente, pero no está confirmado.
-- ¿Cabe en GPU consumer?: probablemente sí por tamaño de pesos, aunque no hay confirmación oficial.
-- Opciones de despliegue: LeRobot con `scripts/rollout.py` y `policy_type=lerobot-diffusion`; descarga mediante `hf download` con la revisión `50k`.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 266,8 M de parámetros y pesos safetensors en FP32 el peso ronda 1,07 GB, por lo que en FP16 cabría en torno a 0,55 GB solo de pesos, más el coste de activaciones y del proceso de difusión (varias pasos de denoización por acción).
+- GPU recomendadas: no disponibles; por tamaño, cualquier GPU consumer con 8 GB o más debería poder alojar los pesos, aunque el rendimiento real depende del número de pasos de difusión y de la resolución de las observaciones.
+- Cabe en GPU consumer: probablemente sí, dado el tamaño del modelo, aunque no hay confirmación del autor.
+- Opciones de despliegue: LeRobot con `policy_type=lerobot-diffusion` y `scripts/rollout.py`; el resto de opciones (vLLM, llama.cpp, Ollama, TGI) no aplican a este tipo de política.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (políticas de difusión para robótica) con parámetros, contexto o rendimiento verificables.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| cup_pyramid-e1-dp-base100 | 266,8 M | no aplica | Apilado de vasos (Diffusion Policy) | no disponible | Hugging Face (LeRobot) |
+| Otras políticas Diffusion Policy en LeRobot | no disponible | no aplica | Manipulación diversa | variable | Hugging Face (LeRobot) |
+| Políticas ACT en LeRobot | no disponible | no aplica | Manipulación diversa | variable | Hugging Face (LeRobot) |
+
+No se dispone de datos comparativos de rendimiento entre este checkpoint y alternativas de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente para la tarea cup pyramid sobre un único dataset; la generalización a otras tareas no está demostrada.
-- La licencia no está disponible, lo que impide confirmar si se permite uso comercial.
-- No se documentan sesgos, pero al ser un modelo visomotor puede heredar sesgos del dataset de demostraciones (condiciones de iluminación, posiciones de cámara, tipos de vasos).
-- Riesgo de fallo fuera de distribución: cambios en el entorno, objetos distintos o configuraciones de robot diferentes pueden degradar el rendimiento.
-- No hay benchmarks ni evaluación en robot real publicada; la pérdida de entrenamiento de 0,002 no garantiza éxito en despliegue.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validación por la comunidad.
-- La fecha de creación indicada (2026-12-10) es futura respecto a la información habitual; conviene verificar la integridad del repositorio antes de usarlo en producción.
+- Modelo altamente especializado: entrenado únicamente para la tarea de pirámide de vasos del dataset `cup_pyramid_base100`; no generaliza a otras tareas sin reentrenamiento o ajuste.
+- Sin licencia declarada: la ausencia de licencia impide asumir permisos de uso comercial; es necesario contactar con el autor antes de cualquier despliegue productivo.
+- Sin información sobre sesgos: no se documentan sesgos, pero al ser una política visual puede heredar sesgos del dataset (iluminación, posiciones de cámara, tipos de vasos, fondo).
+- Riesgo de fallo fuera de distribución: cambios en la cámara, la mesa, la iluminación o los objetos pueden degradar el comportamiento de forma impredecible.
+- Pérdida de entrenamiento de 0,002 sin métricas de éxito en entorno real: no hay evidencia publicada de tasa de éxito de la tarea.
+- Sin datos de idioma ni de texto: no es adecuado para tareas de NLP, generación de código ni razonamiento.
+- Repositorio pequeño (27 descargas, 0 likes) y reciente: poca validación comunitaria y escasa documentación adicional más allá de la model card.
+- El proceso de difusión implica múltiples pasos de denoización por acción, lo que puede aumentar la latencia frente a políticas deterministas; no se han publicado mediciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BennyWang/cup_pyramid-e1-dp-base100
-- Dataset: https://huggingface.co/datasets/LouisChang/cup_pyramid_base100
-- Librería LeRobot: https://github.com/huggingface/lerobot
+- Modelo en Hugging Face: https://huggingface.co/BennyWang/cup_pyramid-e1-dp-base100
+- Dataset de entrenamiento: https://huggingface.co/datasets/LouisChang/cup_pyramid_base100
+- LeRobot (ecosistema y librería): https://github.com/huggingface/lerobot

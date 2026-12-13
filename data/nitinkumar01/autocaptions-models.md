@@ -2,101 +2,93 @@
 
 ## Resumen
 
-`nitinkumar01/autocaptions-models` es un repositorio de Hugging Face que no contiene un modelo entrenado por su autor, sino un conjunto de conversiones al formato GGML de modelos de reconocimiento automatico de voz (ASR) de terceros, empaquetadas para su uso con `whisper.cpp`. Su proposito es servir como backend de inferencia offline para el plugin AutoCaptions de Adobe Premiere Pro, orientado a la generacion de subtitulos en Hinglish, hindi e ingles sin depender de servicios en la nube.
+AutoCaptions models no es un modelo entrenado por su autor, sino un repositorio de conversiones a formato GGML de modelos de reconocimiento automático del habla (ASR) de terceros, empaquetadas para su uso con whisper.cpp dentro del plugin AutoCaptions para Adobe Premiere Pro. El repositorio lo mantiene el usuario nitinkumar01 y su función es servir de CDN de pesos que el plugin descarga en la primera ejecución para generar subtítulos offline en hinglish, hindi e inglés. Los pesos no se modifican más allá de la conversión de formato.
 
-El repositorio agrupa tres artefactos: una conversion a GGML fp16 del modelo `Oriserve/Whisper-Hindi2Hinglish-Apex` (orientado a Hinglish), la version GGML de `openai/whisper-large-v3-turbo` y el detector de actividad de voz (VAD) Silero v6.2. En conjunto ocupan 3,2 GB. El autor indica explicitamente que los ficheros no se han modificado mas alla de la conversion de formato y que todo el credito corresponde a los autores originales.
+El paquete principal incluye tres ficheros: una conversión a GGML fp16 del modelo Oriserve/Whisper-Hindi2Hinglish-Apex (licencia Apache-2.0), el binario GGML de openai/whisper-large-v3-turbo (licencia MIT) y el modelo de detección de actividad de voz Silero VAD v6.2 en GGML (licencia MIT). Adicionalmente, en una carpeta separada `gpu-<hash>/` se distribuye un backend CUDA de ggml compilado para la versión del plugin junto con las DLL del runtime CUDA 12 y cuBLAS de NVIDIA.
 
-Es relevante para desarrolladores que necesiten transcripcion local y sin conexion de audio bilingueHindi/ingles en flujos de postproduccion de video, ya que evita el coste y la latencia de las APIs de ASR comerciales y permite ejecucion en CPU mediante `whisper.cpp`. Conviene tener en cuenta que se trata de un repositorio de distribucion (0 descargas y 0 likes en el momento de redactar esta ficha), no de un modelo con entrenamiento o evaluacion propios.
+Su relevancia es acotada: no aporta innovación en arquitectura ni en entrenamiento, sino que resuelve la distribución reproducible de artefactos ASR para un caso de uso muy concreto (subtitulado offline en entornos de edición de vídeo con mezcla de hindi e inglés). El tamaño total del repositorio es de 4,3 GB, coherente con incluir una conversión de un modelo Whisper de tamaño grande y el turbo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (familia Whisper); VAD Silero para segmentacion |
-| Parametros totales | `ggml-large-v3-turbo.bin`: ~809 millones (modelo base whisper-large-v3-turbo). `ggml-apex.bin`: no disponible. `ggml-silero-v6.2.0.bin`: no disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en tokens; la arquitectura Whisper procesa ventanas de audio de 30 segundos |
-| Tipos de cuantizacion | GGML fp16 para `ggml-apex.bin`; el resto en formato GGML (precision concreta no especificada) |
-| Idiomas soportados | Hindi (hi), ingles (en) y Hinglish (code-switching hindi-ingles) |
-| Licencia | Repositorio etiquetado como Apache-2.0, pero cada fichero conserva su licencia original: `ggml-apex.bin` Apache-2.0; `ggml-large-v3-turbo.bin` MIT; `ggml-silero-v6.2.0.bin` MIT |
-| Formato de pesos | GGML (`.bin`), compatible con `whisper.cpp` |
+| Arquitectura | Transformer encoder-decoder de tipo Whisper (modelos originales); conversión a GGML para whisper.cpp. Incluye además un modelo VAD (Silero) |
+| Parametros totales | no disponible (el repositorio no publica recuento de parámetros; depende de cada fichero: Apex deriva de un Whisper de tamaño grande, large-v3-turbo tiene 809 M en el modelo original) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s por segmento, propia de la arquitectura Whisper; el repositorio no lo documenta) |
+| Tipos de cuantizacion | GGML fp16 (fichero Apex); los demás ficheros se distribuyen en el formato GGML que genera whisper.cpp, sin detallar cuantización en la model card |
+| Idiomas soportados | hi (hindi), en (inglés); el modelo Apex está especializado en hinglish |
+| Licencia | Apache-2.0 para el repositorio; los componentes individuales tienen licencias propias (Apache-2.0 para Apex, MIT para Whisper y Silero VAD, CUDA EULA para las DLL de NVIDIA) |
+| Formato de pesos | GGML (`.bin`), más DLL de backend CUDA (`ggml-cuda.dll`, `cudart64_12.dll`, `cublas64_12.dll`, `cublasLt64_12.dll`) |
 
 ## Arquitectura y entrenamiento
 
-Los artefactos derivan de la familia Whisper, una arquitectura transformer secuencial de tipo encoder-decoder que convierte espectrogramas mel de audio en texto y que esta disenada para operar sobre ventanas de 30 segundos, con tareas multitarea (transcripcion, traduccion y prediccion de marcas de tiempo) condicionadas por tokens especiales. `ggml-large-v3-turbo` corresponde al modelo `openai/whisper-large-v3-turbo`, una variante optimizada del modelo grande que reduce el numero de capas del decodificador para acelerar la inferencia manteniendo buena parte de la calidad. `ggml-apex.bin` es una conversion del ajuste fino `Oriserve/Whisper-Hindi2Hinglish-Apex`, especializado en la transcripcion de habla con mezcla de hindi e ingles.
+El repositorio no entrena ningún modelo. Los ficheros principales son conversiones de formato de modelos Whisper: un encoder-decoder transformer con atención completa sobre ventanas de audio de 30 segundos, preprocesado log-Mel y decodificación autorregresiva de tokens de texto. El fichero `ggml-apex.bin` proviene de Oriserve/Whisper-Hindi2Hinglish-Apex, un ajuste fino de Whisper orientado a la transliteración y transcripción de habla mezclada hindi-inglés; `ggml-large-v3-turbo.bin` es la conversión estándar de whisper.cpp del modelo turbo de OpenAI, con 4 capas de decoder en lugar de 32 para reducir latencia. El tercer componente, `ggml-silero-v6.2.0.bin`, es un detector de actividad de voz que segmenta el audio antes de pasarlo al ASR.
 
-No se dispone de informacion sobre el numero de tokens de audio empleados, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO en los modelos originales. El autor del repositorio no aporta detalles de entrenamiento y se limita a la conversion de formato; los datos de entrenamiento corresponderian a los publicados por OpenAI y Oriserve en sus respectivas model cards. El componente Silero VAD v6.2 se emplea para detectar segmentos con voz y fragmentar el audio antes de la transcripcion, lo que reduce el procesamiento de silencios y mejora el alineado temporal de los subtitulos.
+No se documentan en la información disponible los datos de entrenamiento, el número de tokens, la composición del dataset ni si hubo RLHF o DPO en los modelos originales. La única intervención técnica del autor es la conversión a GGML fp16 y el empaquetado del backend CUDA (`ggml-cuda.dll`) compilado contra la versión concreta del plugin, junto con las DLL redistribuibles de CUDA 12 y cuBLAS.
 
 ## Capacidades
 
-- Reconocimiento automatico de voz (ASR) en hindi, ingles y habla mixta Hinglish.
-- Conversion de audio a texto con soporte de marcas de tiempo, util para generar subtitulos sincronizados.
-- Segmentacion de audio mediante deteccion de actividad de voz (Silero VAD), para aislar fragmentos con habla.
-- Inferencia totalmente offline: los ficheros se descargan una vez y se ejecutan en local con `whisper.cpp`.
-- Integracion como backend del plugin AutoCaptions para Adobe Premiere Pro.
-- Ejecucion en CPU mediante la implementacion GGML, sin requerir GPU dedicada.
-- Soporte de traduccion de voz (capacidad nativa de la arquitectura Whisper), aunque no se detalla su comportamiento en Hinglish.
-- No se ha documentado soporte de tool calling, function calling, razonamiento multi-paso ni modo de pensamiento (thinking mode), ya que no es un modelo conversacional.
+- Transcripción de voz a texto offline en hindi, inglés y habla mezclada hinglish.
+- Generación de subtítulos con marcas de tiempo por segmento, apta para postproducción de vídeo.
+- Detección de actividad de voz (VAD) mediante Silero v6.2 para recortar silencios y segmentar el audio antes de la transcripción.
+- Ejecución en CPU mediante whisper.cpp y aceleración en GPU NVIDIA mediante el backend CUDA incluido.
+- Funcionamiento sin conexión una vez descargados los pesos, sin llamadas a APIs externas.
+- No soporta tool calling, function calling, razonamiento multi-paso, visión, audio de entrada más allá de la transcripción ni modo thinking: es exclusivamente un pipeline ASR.
 
 ## Casos de uso
 
-- Subtitulado automatico de video en Hinglish: el modelo Apex permite transcribir contenido con mezcla de hindi e ingles y generar ficheros de subtitulos, un escenario habitual en produccion audiovisual de la India y comunidades bilingues.
-- Edicion y postproduccion en Adobe Premiere Pro: el plugin AutoCaptions consume estos ficheros GGML para insertar subtitulos directamente en la linea de tiempo, sin salir de la aplicacion ni enviar material a la nube.
-- Transcripcion offline de entrevistas y reuniones: al ejecutarse con `whisper.cpp` en local, resulta adecuado para material confidencial o entornos sin conectividad.
-- Generacion de subtitulos para plataformas (YouTube, redes sociales): `ggml-large-v3-turbo` ofrece un equilibrio entre precision y velocidad util para procesar catalogos de video por lotes.
-- Archivado y busqueda de contenido audiovisual: transcribir grandes volumenes de grabaciones para indexar el texto y permitir busqueda sobre el audio.
-- Doblaje y localizacion: la transcripcion con marcas de tiempo sirve de base para traduccion y posterior doblaje de contenido hindi-ingles.
-- Preamplificacion de pipelines de datos: usar la salida ASR como entrada para resumen, moderacion o generacion de metadatos.
-- Procesamiento en hardware modesto: gracias al VAD de Silero y a los formatos GGML, es viable en portatiles sin GPU para tareas de transcripcion de baja concurrencia.
+- Subtitulado automático en Adobe Premiere Pro: el plugin AutoCaptions descarga estos pesos y genera pistas de subtítulos sincronizadas sobre la línea de tiempo, sin subir el material a la nube, lo que es adecuado para contenido confidencial o con requisitos de privacidad.
+- Transcipción de contenido hindi-inglés para creadores: el modelo Apex está ajustado para habla mezclada, de modo que evita el fallo típico de los Whisper genéricos al alternar idiomas dentro de una misma frase.
+- Postproducción de entrevistas y podcasts en India: la combinación de VAD y ASR permite segmentar conversaciones largas y generar subtítulos revisables por el editor.
+- Archivado y búsqueda de material audiovisual: la transcripción offline permite indexar bibliotecas de vídeo sin depender de servicios externos y con coste marginal nulo por hora procesada.
+- Flujos de trabajo en máquinas sin GPU: whisper.cpp con los binarios GGML permite transcribir en CPU, útil en estaciones de edición sin tarjeta NVIDIA dedicada.
+- Aceleración en equipos con GPU NVIDIA: la carpeta `gpu-<hash>/` incluye el backend CUDA y las DLL de cuBLAS, de modo que el plugin puede usar la GPU para reducir el tiempo de transcripción en proyectos largos.
+- Integración en pipelines de subtitulado propios: al ser ficheros GGML estándar, pueden cargarse con whisper.cpp fuera del plugin, por ejemplo en scripts de procesamiento por lotes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de WER (word error rate), evaluaciones comparativas ni datos de latencia o throughput para los ficheros GGML distribuidos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de WER, latencia ni throughput para ninguno de los ficheros.
 
 ## Requisitos de hardware
 
-- Repositorio completo: 3,2 GB en disco para los tres ficheros GGML.
-- `ggml-large-v3-turbo.bin`: al ser una conversion de whisper-large-v3-turbo en fp16, se estima un uso de memoria del orden de 1,6-2 GB durante la inferencia (estimacion basada en el tamano tipico de este modelo; valor exacto no disponible).
-- `ggml-apex.bin`: no disponible el tamano ni los requisitos de memoria.
-- `ggml-silero-v6.2.0.bin`: detector VAD de muy baja huella, ejecutable en CPU sin requisitos apreciables.
-- CPU: al emplear `whisper.cpp`, los modelos pueden ejecutarse en CPU; el rendimiento depende del numero de nucleos y del soporte de instrucciones (AVX2, AVX512, NEON).
-- GPU opcionales: `whisper.cpp` admite aceleracion con CUDA, Metal (Apple Silicon) y Vulkan, entre otras. No se especifican GPU recomendadas concretas.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 4 GB de VRAM o mas para el modelo turbo en fp16, aunque no se aporta confirmacion oficial.
-- Opciones de despliegue: `whisper.cpp` (formato nativo de estos ficheros) y, a traves de el, integraciones como el plugin AutoCaptions. No se documentan despliegues con vLLM, TGI ni Ollama (orientados a modelos de lenguaje).
+- VRAM estimada: no disponible de forma explícita. Como referencia, una conversión fp16 de un Whisper de tamaño grande ronda los 3 GB de pesos, y large-v3-turbo en fp16 alrededor de 1,6 GB; el repositorio no confirma estos valores para sus ficheros concretos.
+- GPU recomendadas: cualquier GPU NVIDIA compatible con CUDA 12, ya que el pack incluye `cudart64_12.dll` y `cublas64_12.dll`; el autor no especifica modelos concretos.
+- GPU de consumo: previsiblemente viable en tarjetas con 4-8 GB de VRAM para los ficheros individuales, aunque no está confirmado en la documentación.
+- Despliegue: whisper.cpp (obligatorio para estos binarios GGML); no se documenta soporte para vLLM, TGI, llama.cpp ni Ollama, que no están orientados a ASR.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| autocaptions-models (este repo) | ~809 M (turbo) + Apex + VAD | hi, en (Hinglish) | GGML | Apache-2.0 / MIT segun fichero | Conversiones para `whisper.cpp`, orientadas a subtitulado |
-| openai/whisper-large-v3-turbo | ~809 M | Multilingue | safetensors / GGML | MIT | Modelo base original, sin ajuste especifico a Hinglish |
-| Oriserve/Whisper-Hindi2Hinglish-Apex | no disponible | hi, en (Hinglish) | safetensors | Apache-2.0 | Modelo de origen de `ggml-apex.bin`, especializado en Hinglish |
-| openai/whisper-large-v3 | ~1550 M | Multilingue | safetensors / GGML | MIT | Mayor tamano y, en general, mayor precision que turbo |
+| AutoCaptions models (este repo) | no disponible (hereda de Whisper large y turbo) | no disponible (ventanas de 30 s) | hi, en, hinglish | Apache-2.0 (repo); componentes MIT/Apache-2.0 | GGML |
+| openai/whisper-large-v3-turbo | 809 M | ventanas de 30 s | multilingüe (99 idiomas) | MIT | safetensors, GGML vía whisper.cpp |
+| Oriserve/Whisper-Hindi2Hinglish-Apex | no disponible (deriva de Whisper large) | ventanas de 30 s | hi, en, hinglish | Apache-2.0 | safetensors y conversiones |
+| Silero VAD v6.2 | no disponible (modelo pequeño de VAD) | no aplica (segmentos de audio) | independiente del idioma | MIT | GGML, ONNX, JIT |
 
-No se dispone de datos comparativos de rendimiento (WER) entre estas alternativas en la informacion proporcionada.
+La diferencia principal frente a los modelos originales es el empaquetado: este repositorio agrupa las conversiones y el backend CUDA listos para el plugin, mientras que los originales se distribuyen en safetensors y requieren conversión propia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado ni evaluado por el autor del repositorio: es un paquete de conversiones de formato sin metricas propias publicadas.
-- Riesgo de alucinacion y de errores de transcripcion inherentes a los modelos Whisper, especialmente en audio con ruido, acentos marcados o solapamiento de voces.
-- La especializacion en Hinglish depende del modelo Apex; no se documenta su calidad relativa frente a otros ajustes finos.
-- La arquitectura Whisper procesa ventanas de audio limitadas (del orden de 30 segundos), por lo que audios largos requieren segmentacion adicional (aqui cubierta por el VAD de Silero).
-- La licencia del repositorio se etiqueta como Apache-2.0, pero los ficheros incluidos tienen licencias distintas (Apache-2.0 y MIT); para uso comercial debe verificarse cada componente por separado.
-- El material de `Oriserve/Whisper-Hindi2Hinglish-Apex` y de `openai/whisper-large-v3-turbo` puede estar sujeto a condiciones adicionales de sus autores originales.
-- No se documentan sesgos especificos, pero los modelos ASR pueden presentar peor rendimiento en variedades dialectales o en hablantes no representados en sus datos de entrenamiento.
-- Repositorio sin traccion (0 descargas, 0 likes): no hay evidencia de uso en produccion ni soporte de mantenimiento.
-- Las fechas de creacion y actualizacion registradas (2026) son anomalas; conviene tratarlas con cautela.
+- No es un modelo propio: el autor solo convierte formatos; cualquier mérito o defecto de calidad recae en los modelos originales de Oriserve, OpenAI y Silero.
+- Sesgos: los heredados de Whisper en cuanto a acentos, variedades dialectales del hindi y calidad del audio; no se documentan evaluaciones al respecto.
+- Riesgo de alucinación: Whisper es propenso a generar texto inventado en segmentos con silencio o ruido; el VAD incluido mitiga parcialmente este problema, pero no lo elimina.
+- Cobertura de idiomas limitada a hindi e inglés; no es un modelo multilingüe general pese a derivar de Whisper.
+- Licencias mixtas: el repositorio es Apache-2.0, pero las DLL de NVIDIA se distribuyen bajo la CUDA EULA y solo como componentes de AutoCaptions, sin licencia para otros usos; verificar la licencia de cada fichero antes de reutilizarlo.
+- Los binarios están atados a la versión del plugin y al backend CUDA compilado; actualizar whisper.cpp o el plugin puede romper la compatibilidad del fichero `ggml-cuda.dll`.
+- Sin métricas publicadas de calidad (WER) ni de rendimiento, por lo que no es posible comparar objetivamente su precisión con alternativas.
+- Repositorio con cero descargas y cero likes en el momento de la consulta: sin validación comunitaria ni mantenimiento demostrado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/nitinkumar01/autocaptions-models
-- Modelo base OpenAI Whisper large-v3-turbo: https://huggingface.co/openai/whisper-large-v3-turbo
-- Modelo Oriserve Whisper-Hindi2Hinglish-Apex: https://huggingface.co/Oriserve/Whisper-Hindi2Hinglish-Apex
-- Repositorio whisper.cpp: https://github.com/ggml-org/whisper.cpp
+- Modelo original Apex: https://huggingface.co/Oriserve/Whisper-Hindi2Hinglish-Apex
+- Modelo original Whisper large-v3-turbo: https://huggingface.co/openai/whisper-large-v3-turbo
+- whisper.cpp: https://github.com/ggml-org/whisper.cpp
+- ggml: https://github.com/ggml-org/ggml
 - Silero VAD: https://github.com/snakers4/silero-vad
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
 - Licencia MIT de Whisper: https://github.com/openai/whisper/blob/main/LICENSE
 - Licencia MIT de Silero VAD: https://github.com/snakers4/silero-vad/blob/master/LICENSE
-
-Nota: la busqueda web asociada a esta ficha no devolvio resultados tecnicos relevantes sobre el modelo (unicamente dominios de contenido no relacionado), por lo que no se han podido incorporar enlaces adicionales de papers, blogs o demos.
+- CUDA EULA: https://docs.nvidia.com/cuda/eula/

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "tolgaeskii/Pinn-Bilge-9B-GGUF",
+  "slug": "tolgaeskii-pinn-bilge-9b-gguf",
+  "author": "tolgaeskii",
+  "url": "https://huggingface.co/tolgaeskii/Pinn-Bilge-9B-GGUF",
+  "created_at": "2026-12-13T05:57:08.000Z",
+  "updated_at": "2026-12-13T06:29:05.000Z",
+  "license": "bilge-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "gguf",
+    "turkish",
+    "llama.cpp",
+    "imatrix",
+    "bilge",
+    "quantized",
+    "text-generation",
+    "tr",
+    "base_model:BILGEM-AI/Bilge-9B-base",
+    "base_model:quantized:BILGEM-AI/Bilge-9B-base",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 20,
+  "trending_score": 0,
+  "parameters": 9031693312,
+  "parameters_human": "9.03B",
+  "storage_bytes": 5542330016,
+  "storage_human": "5.5 GB",
+  "context_length": 40960,
+  "base_model": "BILGEM-AI/Bilge-9B-base",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

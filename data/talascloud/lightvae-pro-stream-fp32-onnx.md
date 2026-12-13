@@ -2,90 +2,93 @@
 
 ## Resumen
 
-LightVAE-Pro-Stream-FP32-ONNX es una exportación a formato ONNX del decodificador causal LightVAE Pro, un VAE (autoencoder variacional) orientado a vídeo y derivado del checkpoint original lightx2v/LightVAE. El paquete lo publica TalasCloud como dos grafos ONNX (uno de arranque y otro de paso, "start" y "step") que comparten un único fichero externo de pesos en FP32. No se trata de un modelo de lenguaje: es un componente de un pipeline de generación o codificación de vídeo, pensado para integrarse como decodificador dentro de una cadena multimedia.
+LightVAE-Pro-Stream-FP32-ONNX es una exportación a formato ONNX del decodificador VAE causal LightVAE Pro, orientada a la decodificación de vídeo (frames Wan) sobre Windows y DirectML. El modelo base es lightx2v/LightVAE, y la exportación la publica TalasCloud como parte de su pipeline multimedia para koboldcpp. No se trata de un modelo generativo de lenguaje, sino de un componente de un pipeline de vídeo: un decodificador que convierte representaciones latentes en frames.
 
-La relevancia de esta publicación es de ingeniería más que de investigación: ofrece una ruta de despliegue en hardware modesto y en Windows. El autor declara como sistema objetivo una AMD Radeon RX 580 2048SP (Polaris, 8 GB) con una CPU Intel Xeon E5-2696 v3 (Haswell, AVX2), con soporte de DirectML a través de su runtime multimedia (koboldcpp-media-pipeline). Es, por tanto, una alternativa para ejecutar el decodificador LightVAE fuera del ecosistema CUDA habitual.
+La particularidad de esta variante es su estructura en dos grafos ONNX (`start.onnx` y `step.onnx`) que comparten un único fichero de pesos externo (`weights.bin`). El grafo de arranque procesa el primer frame y el grafo de paso procesa los siguientes de forma causal, lo que permite decodificación en streaming sin recalcular el estado completo en cada frame. Los pesos se mantienen en FP32 sin cuantizar.
 
-La información disponible es escasa: no hay model card técnica con arquitectura detallada, número de parámetros, resolución soportada ni benchmarks. El repositorio ocupa 1,4 GB y se publica bajo licencia Apache 2.0. Todo lo que sigue se limita a lo declarado por el autor o a lo deducible del propio formato de exportación; el resto se marca como no disponible.
+El objetivo declarado es ejecutar la decodificación en hardware modesto: una AMD Radeon RX 580 2048SP (Polaris, 8 GB) con un Intel Xeon E5-2696 v3 (Haswell, AVX2). El autor reporta una mejora de 33,04 s a 30,53 s en la decodificación de 17 frames Wan con salidas idénticas byte a byte. Es relevante para quienes despliegan pipelines de vídeo generativo en GPUs AMD antiguas sin soporte CUDA.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VAE causal para vídeo (decodificador LightVAE Pro); topología interna no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vídeo, no de texto) |
-| Tipos de cuantización | FP32 (exportación en precisión completa); no se publican otras variantes |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX FP32: dos grafos (start y step) más un fichero externo de tensores compartido; los tres deben mantenerse juntos |
-| Modelo base | lightx2v/LightVAE (revisión 4925ea978147b9de492d7a5fd4f9c6d1854ca1cc) |
-| Tamaño del repositorio | 1,4 GB |
-| Hardware objetivo declarado | Windows, AMD Radeon RX 580 2048SP (Polaris, 8 GB) + Intel Xeon E5-2696 v3 (Haswell, AVX2) |
-| Aceleración | DirectML en Windows mediante el runtime multimedia del autor |
-| Checksum | SHA-256 edaea90b63938dd646c0a48a060d8c0c7acb89457a74fa112d016d9d502fa5c1 |
+| Arquitectura | VAE causal para decodificacion de video (dos grafos ONNX: start y step) |
+| Parametros totales | no disponible (pesos FP32 de 1.384.604.064 bytes, aproximadamente 346 M parametros equivalentes) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesa frames de forma causal en streaming) |
+| Tipos de cuantizacion | FP32 unicamente (precision retenida, sin cuantizar) |
+| Idiomas soportados | no disponible (modelo de vision/video, no linguistico) |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX (dos grafos) con fichero externo de pesos `weights.bin` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es LightVAE, un VAE de tipo causal para vídeo según la propia model card ("causal LightVAE Pro decoder"). La exportación separa el grafo en dos etapas, "start" y "step", lo que sugiere un decodificador que procesa el vídeo de forma incremental: un primer paso de inicialización y pasos sucesivos sobre fotogramas o bloques temporales. Los pesos se mantienen en FP32 y se externalizan en un único fichero de tensores compartido por ambos grafos, una práctica habitual en ONNX para evitar duplicar el estado del modelo entre subgrafos.
+La arquitectura subyacente es un VAE causal (LightVAE Pro) diseñado para decodificar latentes de vídeo en frames, con procesamiento secuencial frame a frame. La exportación separa el cómputo en dos grafos: `start.onnx` (502.752 bytes) para el primer frame y `step.onnx` (518.044 bytes) para los frames sucesivos, compartiendo ambos el fichero `weights.bin` (1.384.604.064 bytes). Este esquema de dos grafos evita duplicar los pesos y habilita decodificación en streaming.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens o fotogramas vistos, la resolución nativa, el factor de compresión latente ni si hubo etapas de ajuste fino. Tampoco se documentan innovaciones técnicas más allá de la naturaleza causal del decodificador y de la mencionada división en grafos start/step. Cualquier afirmación adicional sobre el entrenamiento sería especulativa.
+No se dispone de información sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) en la información proporcionada. La exportación conserva la precisión FP32 del checkpoint original (revisión `4925ea978147b9de492d7a5fd4f9c6d1854ca1cc` de lightx2v/LightVAE). La innovación técnica destacable es el soporte de DirectML en Windows, que permite ejecutar la inferencia en GPUs AMD Polaris mediante ONNX Runtime.
 
 ## Capacidades
 
-- Decodificación de latentes de vídeo a fotogramas: es la función principal del componente, según la model card ("stream decoder in the media pipeline").
-- Procesamiento causal por pasos: el grafo "step" permite alimentar el decodificador de forma incremental, adecuado para streaming o generación por bloques.
-- Ejecución en FP32 sin pérdida de precisión respecto al checkpoint original, según declara el autor.
-- Compatibilidad con DirectML en Windows, lo que habilita GPUs AMD no soportadas por CUDA.
-- Integración en pipelines multimedia mediante el runtime koboldcpp-media-pipeline del autor.
-- No se documentan capacidades de texto, código, visión semántica, tool calling, agentes ni multilingüismo; no es un modelo de ese tipo.
+- Decodificación de latentes de vídeo a frames (frames Wan) de forma causal y en streaming.
+- Procesamiento secuencial con grafos separados de arranque y de paso, reutilizando un único fichero de pesos.
+- Ejecución en Windows mediante DirectML (ONNX Runtime) sobre GPU AMD Radeon RX 580.
+- Ejecución en CPU con instrucciones AVX2 (Haswell) como alternativa o complemento.
+- Integración en pipelines multimedia (koboldcpp-media-pipeline).
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
 
 ## Casos de uso
 
-- Decodificación de vídeo generado por modelos de difusión: el VAE convierte los latentes producidos por el modelo generativo en fotogramas; el formato ONNX permite insertarlo en pipelines multiplataforma.
-- Streaming de vídeo por bloques: la separación start/step encaja con una decodificación incremental, útil para previsualizaciones en tiempo real o para pipelines que no pueden mantener todo el vídeo en memoria.
-- Despliegue en equipos Windows con GPU AMD: el soporte DirectML y el hardware objetivo declarado (RX 580) permiten ejecutar el decodificador en estaciones de trabajo sin CUDA.
-- Prototipado e investigación en entornos con hardware limitado: al ser FP32 y ONNX, sirve como referencia de precisión frente a exportaciones cuantizadas.
-- Integración en herramientas de edición o postproducción: el runtime multimedia del autor actúa como capa de servicio para consumir el decodificador desde una aplicación.
-- Validación de pipelines de vídeo generativo: al mantener la precisión original, es útil para comparar resultados frente a variantes reducidas y aislar errores de cuantización.
+- Decodificación de vídeo generativo en GPUs AMD antiguas: permite convertir latentes Wan en frames sobre una RX 580 (Polaris) usando DirectML, un escenario donde CUDA no está disponible y las alternativas suelen requerir GPUs más modernas.
+- Pipeline de generación de vídeo en Windows: se integra en koboldcpp-media-pipeline como etapa de decodificación, manteniendo los tres ficheros juntos en el mismo directorio para que ONNX Runtime resuelva el fichero de pesos externo.
+- Procesamiento en streaming de secuencias largas: el esquema start/step permite decodificar frame a frame sin recalcular el estado completo, adecuado para vídeos de duración media en hardware limitado.
+- Despliegue en estaciones de trabajo con CPU Haswell y GPU Polaris: combina ejecución DirectML en GPU con soporte AVX2 en CPU, útil en equipos de gama media o reciclados.
+- Validación reproducible de pipelines: las salidas idénticas byte a byte reportadas por el autor permiten usar el modelo como referencia para comparar optimizaciones de rendimiento sin alterar resultados.
+- Prototipado de decodificadores VAE en ONNX: sirve como ejemplo de exportación de un VAE causal a dos grafos con pesos compartidos, reutilizable para otros componentes de un pipeline de vídeo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Tampoco se documentan métricas de latencia, throughput ni calidad de reconstrucción (PSNR, SSIM, FVD) para esta exportación.
+| Medicion | Hardware | Resultado |
+|---|---|---|
+| Decodificacion de 17 frames Wan (referencia) | RX 580 2048SP / Xeon E5-2696 v3 | 33,04 s |
+| Decodificacion de 17 frames Wan (LightVAE Pro Stream) | RX 580 2048SP / Xeon E5-2696 v3 | 30,53 s |
+| Igualdad de salidas | RX 580 2048SP / Xeon E5-2696 v3 | identicas byte a byte |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; no aplican a un decodificador de video.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; los pesos ocupan 1,4 GB en FP32 en el repositorio, por lo que el modelo en sí cabe holgadamente en 8 GB, pero el consumo real depende de la resolución y del número de fotogramas procesados, que no se documentan.
-- GPU recomendadas por el autor: AMD Radeon RX 580 2048SP (Polaris, 8 GB) como sistema objetivo.
-- GPU consumer: sí, cabe en GPUs de 8 GB según el hardware objetivo declarado; no se especifican otras.
-- Despliegue: ONNX Runtime con ejecución DirectML en Windows, a través del runtime koboldcpp-media-pipeline (release v2026.11.17-r5). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a un VAE de vídeo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: los pesos FP32 ocupan aproximadamente 1,38 GB; con overhead de ONNX Runtime y buffers de activación, se estima un uso de VRAM en el rango de 2 a 4 GB, aunque no se ha publicado una cifra oficial.
+- GPU objetivo declarada: AMD Radeon RX 580 2048SP (Polaris, 8 GB) mediante DirectML.
+- CPU objetivo declarada: Intel Xeon E5-2696 v3 (Haswell, AVX2).
+- Cabe en GPUs de consumo con al menos 4 GB de VRAM; el autor valida específicamente la RX 580 de 8 GB.
+- Opciones de despliegue: ONNX Runtime con proveedor DirectML en Windows; también es posible ejecución en CPU con ONNX Runtime (AVX2). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este componente.
+- Latencia y throughput: 17 frames en 30,53 s en el hardware de referencia, aproximadamente 1,8 s por frame; no se han publicado cifras para otro hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Formato | Precisión | Licencia | Notas |
+| Modelo | Tipo | Parametros | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TalasCloud/LightVAE-Pro-Stream-FP32-ONNX | VAE de vídeo causal | ONNX (start/step + pesos externos) | FP32 | Apache 2.0 | Exportación para DirectML/Windows; hardware objetivo RX 580 |
-| lightx2v/LightVAE | VAE de vídeo causal | Checkpoint original (formato no detallado) | No disponible | No disponible en la información | Modelo base del que deriva esta exportación |
-| Otras exportaciones ONNX de VAE de vídeo | VAE de vídeo | ONNX | Variable | Variable | No disponible en la información proporcionada |
+| TalasCloud/LightVAE-Pro-Stream-FP32-ONNX | VAE causal de video, exportacion ONNX | no disponible (pesos FP32 de 1,38 GB) | ONNX + pesos externos | apache-2.0 | Hugging Face |
+| lightx2v/LightVAE (modelo base) | VAE causal de video | no disponible | checkpoint original | no disponible en la informacion | Hugging Face |
+| Otros VAE de video (p. ej. los incluidos en pipelines de difusion de video) | VAE de video | no disponible | safetensors / PyTorch | variable | no disponible |
 
-No se dispone de datos de rendimiento ni de especificaciones de terceros que permitan una comparación cuantitativa fiable.
+No se dispone de datos de rendimiento comparativos con otras alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Información técnica muy limitada: no hay parámetros, resolución nativa, factor de compresión latente ni métricas de calidad; evaluar su idoneidad en producción exige pruebas propias.
-- Dependencia del runtime del autor: el soporte DirectML se canaliza a través de koboldcpp-media-pipeline, un proyecto personal; conviene revisar su mantenimiento y licencia antes de adoptarlo.
-- Gestión de ficheros: los dos grafos ONNX y el fichero externo de pesos deben mantenerse juntos y con los nombres esperados; un empaquetado incorrecto rompe la carga.
-- Precisión FP32: implica mayor uso de memoria y ancho de banda que variantes FP16 o cuantizadas; en GPUs de gama baja puede limitar resolución o número de fotogramas.
-- Sin garantías de calidad: no se publican evaluaciones de artefactos, coherencia temporal ni sesgos; los sesgos del modelo base (derivados de sus datos de entrenamiento, no documentados) se heredan.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y verificarse las condiciones del modelo base lightx2v/LightVAE, cuya licencia no se detalla en la información disponible.
-- Sin soporte declarado para CUDA, ROCm nativo ni otras plataformas; el autor solo menciona Windows y DirectML.
-- Repositorio sin descargas ni likes en el momento de la consulta: ecosistema de validación prácticamente inexistente.
+- No es un modelo de lenguaje ni un modelo generativo de propósito general: solo decodifica latentes de vídeo a frames.
+- Requiere mantener los tres ficheros (`start.onnx`, `step.onnx`, `weights.bin`) en el mismo directorio; si se separan, ONNX Runtime no podrá resolver el fichero de pesos externo.
+- Solo se distribuye en FP32; no hay variantes cuantizadas, lo que limita su uso en GPUs con poca VRAM.
+- El soporte DirectML está validado únicamente en Windows con una RX 580; el comportamiento en otras GPUs AMD, en Linux o en GPUs NVIDIA/Intel no está documentado.
+- El rendimiento reportado (30,53 s frente a 33,04 s) procede de una única medición del autor en un hardware concreto; no hay datos de latencia en otros entornos.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas porque el modelo no procesa texto.
+- La licencia apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base lightx2v/LightVAE, no indicada en la información disponible.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación externa de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TalasCloud/LightVAE-Pro-Stream-FP32-ONNX
+- Modelo en Hugging Face: https://huggingface.co/TalasCloud/LightVAE-Pro-Stream-FP32-ONNX
 - Modelo base: https://huggingface.co/lightx2v/LightVAE
 - Revisión del checkpoint original: https://huggingface.co/lightx2v/LightVAE/tree/4925ea978147b9de492d7a5fd4f9c6d1854ca1cc
-- Runtime multimedia (release v2026.11.17-r5): https://github.com/aktalascloud/koboldcpp-media-pipeline/releases/tag/v2026.11.17-r5
+- Evidencia de mediciones del worker: https://github.com/aktalascloud/koboldcpp-media-pipeline/blob/24a912c4c35ee6ad38deea62a46a58730fa3ee84/docs/evidence/lowlevel-media-20261118.json
+- Runtime multimedia (release): https://github.com/aktalascloud/koboldcpp-media-pipeline/releases/tag/v2026.11.17-r5

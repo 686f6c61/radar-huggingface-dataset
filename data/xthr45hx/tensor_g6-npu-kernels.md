@@ -2,99 +2,102 @@
 
 ## Resumen
 
-Tensor_G6-NPU-kernels es un repositorio de programas compilados para la NPU del Google Tensor G6 (presente en el Pixel 11), desarrollado por el usuario xThr45hx. No contiene pesos de modelo: es un conjunto de kernels de matmul int4 y de atención pensados para que el backend `GGML_G6NPU` de llama.cpp pueda ejecutar las multiplicaciones de pesos de cualquier modelo GGUF directamente sobre la NPU del dispositivo, sin necesidad de compilar un grafo específico por modelo.
+Tensor_G6-NPU-kernels es un repositorio de programas NPU (kernels) para el acelerador Google Tensor G6 del Pixel 11, publicado por el usuario xThr45hx bajo el paraguas del proyecto pixel-tensor-npu. No contiene pesos de modelo: es un conjunto de kernels y tablas de empaquetado de pesos que permiten al backend GGML_G6NPU de llama.cpp ejecutar las matmuls de cualquier modelo GGUF directamente sobre la NPU, sin un paso de compilación específico por modelo. Cada peso se empaqueta desde el GGUF a tiles int4 en tiempo de carga y se cachea en disco.
 
-El problema que resuelve es concreto: en lugar de recompilar la red para cada arquitectura, cada peso se empaqueta desde el GGUF a tiles int4 en tiempo de carga (y se cachea en disco), de modo que los kernels son agnósticos al modelo. Incluye tiles de 1024x2048 y 1024x3072 con escalas por fila, y programas de atención para head dim 64 y 128.
+El objetivo es acelerar la inferencia on-device en el Pixel 11 aprovechando el EdgeTPU en lugar de la CPU. El repositorio incluye programas de tiles int4 FMA para dimensiones 1024x2048 y 1024x3072, variantes con command list que encadenan operaciones de glue (RMSNorm, SwiGLU, rotación Hadamard) en el core de control RISC-V de la NPU, y programas de atención para head dim 64 y 128 con K en int8 y V en uint4.
 
-Es relevante para quienes trabajan en inferencia on-device en Android de gama alta: mide sobre un Pixel 11 Pro XL con Llama-3.2-3B-Instruct y muestra mejoras de throughput en prompt (149 frente a 75 t/s) y en generación sostenida frente a la CPU con Q4_0, aunque la NPU pierde en los primeros 128 tokens. El repositorio ocupa 0.0 GB y no incluye pesos.
+La relevancia actual está en que demuestra una vía práctica para inferencia de LLMs en dispositivos móviles con aceleración NPU real y sin recompilación por modelo, con ganancias medidas de hasta un 44 % en generación sobre Llama-3.2-3B y de hasta un 48 % sobre Llama-3.2-1B frente a la ruta sin encadenar, y con mejoras sustanciales en prompt processing frente a llama.cpp en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Kernels NPU compilados (int4 FMA tiles y atención) para Google Tensor G6 (`santafe_a0`); no es un modelo de lenguaje |
-| Parametros totales | no disponible (no contiene pesos) |
+| Arquitectura | Kernels NPU para Google Tensor G6 (EdgeTPU); tiles int4 FMA, programas de atención y command lists sobre core de control RISC-V |
+| Parametros totales | no disponible (no contiene pesos de modelo) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible como modelo; los programas de atención cubren 1024–16384 celdas (head dim 64) y 1024–4096 celdas (head dim 128, con segmentación de 4096 en CPU) |
-| Tipos de cuantizacion | int4 para pesos (tiles con escalas por fila); atención con K en int8 y V en uint4; acepta cualquier GGUF que llama.cpp pueda dequantizar, con Q8_0/F16 como entrada óptima |
+| Longitud de contexto | no disponible como modelo; atención soportada en segmentos de hasta 4096 celdas (head dim 128) y 1024-16384 celdas (head dim 64) |
+| Tipos de cuantizacion | int4 para pesos (empaquetado desde cualquier tipo que llama.cpp pueda dequantizar; Q8_0 y F16 dan el mejor int4); K de atención en int8, V en uint4 |
 | Idiomas soportados | no disponible |
 | Licencia | tensor-g6-npu-programs (other) |
-| Formato de pesos | no aplica (no incluye pesos); los programas usan ficheros `.g6i4` como tablas de layout y un `manifest.txt` |
+| Formato de pesos | GGUF (entrada); tablas .g6i4 para el layout de tiles; no incluye pesos |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene programas NPU compilados con el Tensor SDK de Google a partir de grafos escritos para este proyecto: tiles de capa fully-connected int4 (FMA `y = FC(x, w) + acc`, con `w` de 1024x2048 o 1024x3072 int4 y escalas por fila) y chunks de atención. Los tiles llevan un bucle de 212 bytes en su código de control DIVE que recorre toda la rejilla Q x P de un matmul en una sola llamada a la NPU y permite a la NPU acumular las rebanadas de K. Los ficheros `.g6i4` son tablas de layout de pesos que usa el empaquetador en C.
+No se trata de un modelo entrenado, sino de un conjunto de programas de bajo nivel para la NPU del Tensor G6. Los tiles int4 FMA implementan y = FC(x, w) + acc con w de 1024x2048 o 1024x3072 en int4 con escalas por fila, procesando 8 tokens por llamada en decodificación y 64 en prefill. Un bucle de 212 bytes en el código de control DIVE recorre toda la rejilla Q x P de una matmul en una sola llamada NPU y acumula las rebanadas K. La variante con command list (t4cmd_*, t4cmd2_*) permite encadenar varias rejillas de tiles y operaciones de glue escritas en C que corren en el core de control RISC-V (con float de precisión simple y vectores de 512 bits): RMSNorm por gamma, SwiGLU y la rotación Hadamard que esperan los tiles int4.
 
-No hay entrenamiento ni ajuste: es infraestructura de ejecución. El empaquetado de pesos desde GGUF a tiles int4 se hace en tiempo de carga y se cachea en `$HOME/.cache/g6npu` (primer carga de un modelo 3B en torno a 20 s, posteriores en torno a 3 s). La atención se ejecuta en la NPU a partir de 2048 tokens en caché (`G6NPU_ATTN_MIN`), con layouts kv de `kv | 8` y hasta 4 x (8 / kv) cabezas de query por cabeza kv (probados 8/32 con LFM2.5 y 8/24 con Llama-3.2-3B). La validación numérica reportada es cos 0.9999999 para los tiles frente a los mismos pesos int4 en float64, y cos >= 0.999995 para atención head dim 128 frente a float64.
+El encadenado agrupa por capa las operaciones o, gate|up, down y q|k|v de la capa siguiente en un único buffer, de modo que durante la generación se ejecuta o + residual, RMSNorm, gate|up, SwiGLU, down + residual, RMSNorm y q|k|v como una sola llamada NPU por capa. Los programas de atención cubren head dim 64 (8 lanes KV x 4 filas Q, 1024-16384 celdas) y head dim 128 (1024-4096 celdas, con contextos mayores segmentados y fusionados en CPU), con variantes L1_B1024 y L1_B2048 para atención de un token por debajo del segmento de 4096 celdas y layouts de 8 cabezas KV. No hay datos de entrenamiento ni de dataset porque no es un modelo.
 
 ## Capacidades
 
-- Ejecución de matmuls de pesos GGUF en la NPU del Tensor G6 sin compilación por modelo.
-- Tiles de decodificación (8 tokens por llamada) y de prefill (64 tokens por llamada).
-- Dos formas de tile (1024x2048 y 1024x3072), elegidas por peso según el tiempo estimado en NPU.
-- Programas de atención para head dim 64 y 128, con soporte de contextos largos mediante segmentos de 4096 celdas unidos en CPU.
-- Compatibilidad con cualquier tipo de peso que llama.cpp pueda dequantizar (Q8_0/F16 dan el mejor int4).
-- Caché en disco de tiles empaquetados, con control mediante `G6NPU_PACK_CACHE`.
-- No incluye capacidades de generación, tool calling, agentes ni multilingüismo por sí mismo: depende del modelo GGUF que se cargue.
+- Ejecución de matmuls de pesos en int4 sobre la NPU para cualquier modelo GGUF que llama.cpp pueda dequantizar, sin compilación por modelo.
+- Empaquetado y caché en disco de los tiles int4 en tiempo de carga (primer arranque de un modelo 3B en torno a 20 s, posteriores en torno a 3 s).
+- Encadenado de operaciones de glue (RMSNorm, SwiGLU, rotación Hadamard) en el core de control de la NPU, con una llamada NPU por capa en generación.
+- Atención sobre NPU a partir de 1024 tokens cacheados, con soporte de layouts de cabezas KV de 8 y hasta 4 x (8/kv) cabezas Q por cabeza KV (probados 8/32 en LFM2.5 y 8/24 en Llama-3.2-3B).
+- Soporte de decodificación (8 tokens por llamada) y prefill (64 tokens por llamada).
+- Compatibilidad con llama-server y el backend GGML_G6NPU de llama.cpp.
+- No incluye capacidades de generación propias: hereda las del modelo GGUF que se cargue.
 
 ## Casos de uso
 
-- Inferencia local en Pixel 11: cargar un GGUF de 3B con el backend `GGML_G6NPU` para ejecutar matmuls en NPU y reducir carga de CPU (40 % de CPU ocupada frente a 68 % con CPU pura en la medición reportada).
-- Asistentes on-device con contexto largo: con atención en NPU a partir de 2048 tokens, un prompt tipo needle de ~5k tokens pasa de 25.8 a 69.7 t/s de prompt y de 2.9 a 5.6 t/s de generación frente a atención en CPU.
-- Prototipado de backends NPU: sirve como referencia para integrar kernels int4 genéricos en llama.cpp sin recompilar por arquitectura.
-- Evaluación de rendimiento térmico: el uso de `OMP_WAIT_POLICY=passive` evita que los hilos CPU inactivos consuman ciclos durante las llamadas a NPU y calienten el terminal.
-- Despliegue de modelos pequeños en producción móvil: Llama-3.2-3B-Instruct en Q8_0 con generación media de 8.1 t/s y ejecución completa de 199 s frente a 307 s en CPU Q4_0.
-- Investigación de cuantización int4 en hardware: comparación directa de tiles int4 con escalas por fila frente a referencia float64 (cos 0.9999999).
+- Inferencia de LLM en el Pixel 11 sin conexión: cargar un GGUF (por ejemplo Llama-3.2-1B o 3B) y ejecutarlo con llama-server sobre la NPU para asistentes locales con latencias de 10-32 t/s en generación y 212-229 t/s en prompt.
+- Prototipado de modelos pequeños en móvil: probar distintos GGUF y cuantizaciones (Q8_0, F16) sin recompilar kernels, gracias al empaquetado int4 en tiempo de carga y a la caché en disco.
+- Investigación en aceleración NPU: usar los programas de tiles y de atención como base para estudiar el rendimiento del EdgeTPU en matmuls int4 y atención, con métricas de llamadas NPU y consumo.
+- Evaluación de encadenado de operadores: comparar rutas con y sin command list (G6NPU_CHAIN=0) para medir el impacto del glue en el core de control sobre la generación.
+- Desarrollo de backends GGML: integrar o extender el backend GGML_G6NPU en llama.cpp usando manifest.txt y las tablas .g6i4 como referencia de layout.
+- Benchmarking de dispositivos: reproducir las mediciones de t/s y de llamadas NPU por token para caracterizar el Tensor G6 en escenarios de batería y de carga.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en Pixel 11 Pro XL con Llama-3.2-3B-Instruct (GGUF Q8_0 de entrada) frente a llama.cpp CPU Q4_0, una ejecución continua de prompt needle de 822 tokens más 1536 tokens generados:
-
-| Metrica | NPU | CPU Q4_0 |
+| Escenario | NPU encadenado | CPU Q4_0 |
 |---|---|---|
-| Prompt | 149 t/s | 75 t/s |
-| Generacion, tokens 1–128 | 10.8 t/s | 12.4 t/s |
-| Generacion, tokens 129–1536 | 6.5–8.7 t/s | 4.3–6.6 t/s |
-| Generacion, media | 8.1 t/s | 5.3 t/s |
-| Ejecucion completa | 199 s | 307 s |
-| CPU ocupada (media) | 40 % | 68 % |
+| Prompt (822 tokens), t/s | 212-229 | 96-100 |
+| Generación, tokens 1-128, t/s | 12,6-13,3 | 12,1-12,5 |
+| Generación, tokens 1.409-1.536, t/s | 8,1-11,6 | 5,2-5,4 |
 
-Ráfagas en frío de 64 tokens: CPU Q4_0 18.0 t/s, NPU 12.5–13.2 t/s; prompt 184 frente a 97 t/s. Needle de ~5k tokens con atención en NPU frente a CPU: prompt 69.7 frente a 25.8 t/s, generación 5.6 frente a 2.9 t/s. Todas las needles respondidas correctamente.
+Otras mediciones reportadas en la model card (Pixel 11 Pro XL):
+
+| Modelo y prueba | Sin encadenar | Encadenado |
+|---|---|---|
+| Llama-3.2-3B, 822 prompt + 256 generados, t/s | 7,07 / 7,09 | 10,18 / 10,22 (+44 %) |
+| Llama-3.2-1B Q8_0, 822 prompt + 1.024 generados, t/s | 21,57 / 22,10 | 27,48 / 32,04 |
+| Llamadas NPU por ejecución (1B) | 83.817 | 34.713 |
+
+El texto generado con encadenado es byte-idéntico al no encadenado con los mismos tiles de 3072 y 2048 de ancho. Las operaciones de glue en el core de control coinciden con la CPU a cos 1.0000000 (RMSNorm + rotación en torno a 0,014 ms; SwiGLU + rotación de 8192 valores en torno a 0,064 ms). No se han publicado resultados de benchmarks de modelos (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Google Tensor G6 (Pixel 11); probado únicamente en Pixel 11 Pro XL.
-- No requiere VRAM de GPU de escritorio: la ejecución es en la NPU del SoC móvil.
-- Acceso al dispositivo: root o un uid de aplicación en la allowlist de EdgeTPU.
-- Compilación: llama.cpp con el backend `backends/ggml` (`GGML_G6NPU`) del repositorio de GitHub.
-- Variables de entorno relevantes: `G6NPU_KERNELS`, `G6NPU_ATTN`, `G6NPU_ATTN_MIN`, `G6NPU_PACK_CACHE`, `OMP_WAIT_POLICY=passive`.
-- Latencia: en torno a 0.3 ms fijos por llamada a NPU; 113 llamadas por token con Llama-3.2-3B, lo que limita la velocidad de generación.
-- No aplica a GPU de escritorio (A100, H100, RTX 4090) ni a despliegues vLLM, TGI u Ollama.
+- Dispositivo: Google Pixel 11 con Tensor G6 y acceso a la NPU (root o uid de app en la allowlist de EdgeTPU).
+- VRAM: no aplica; la memoria es la del dispositivo. El consumo medido con un worker OpenMP inactivo es de en torno a 2 W adicionales si no se usa -t 1.
+- GPU recomendadas: no aplica; el acelerador es la NPU del Tensor G6.
+- Cabe en GPU consumer: no aplica; el objetivo es on-device en el Pixel 11.
+- Despliegue: llama.cpp con el backend GGML_G6NPU y llama-server; variables G6NPU_KERNELS, G6NPU_ATTN, G6NPU_CHAIN, G6NPU_PACK_CACHE, G6NPU_ATTN_MIN, G6NPU_UCLAMP_MIN.
+- Ajustes recomendados: -t 1 para generación, -tb 4 para el prompt, -fa on, --no-repack; suelo de frecuencia uclamp.min 850 en el hilo de decodificación (mejora de 10,0-10,4 t/s a 7,7-8,4 t/s sin él en Llama-3.2-3B -t 1).
+- Latencia y throughput: los indicados en la tabla de benchmarks; el primer empaquetado de un modelo 3B tarda en torno a 20 s y los posteriores en torno a 3 s.
 
 ## Comparativa con modelos similares
 
 | Alternativa | Tipo | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tensor_G6-NPU-kernels | Kernels NPU int4 para Tensor G6 | Atención hasta 16384 celdas (head dim 64) | 8.1 t/s media con Llama-3.2-3B en Pixel 11 Pro XL | tensor-g6-npu-programs | Hugging Face, 0 descargas |
-| llama.cpp CPU (Q4_0) | Backend CPU genérico | Limitado por RAM del dispositivo | 5.3 t/s media en la misma prueba | MIT | Amplia |
-| LFM2.5-8B-A1B-Tensor_G6 | Programas NPU específicos por forma para LFM2.5-8B-A1B | no disponible | no disponible | no disponible | Hugging Face (mismo autor) |
+| Tensor_G6-NPU-kernels (este repo) | Kernels NPU para Tensor G6 | Segmentos de atención de hasta 4096 celdas (head dim 128) | 10,2 t/s gen (3B), 212-229 t/s prompt | tensor-g6-npu-programs | Hugging Face, 58 descargas |
+| llama.cpp en CPU (Q4_0) | Backend CPU | Limitado por el modelo GGUF | 12,1-12,5 t/s gen (primeros tokens), 96-100 t/s prompt | MIT (llama.cpp) | Amplia |
+| Backend GGML_G6NPU sin encadenar | Kernels NPU sin command list | Igual que este repo | 7,07 t/s gen (3B), hasta 48 % menos en 1B | tensor-g6-npu-programs | Incluido en el proyecto |
+
+No se dispone de datos de otros backends NPU comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No contiene pesos de modelo: es infraestructura de ejecución y no un modelo utilizable por sí mismo.
-- Solo probado en Pixel 11 Pro XL; no hay validación en otros dispositivos con Tensor G6.
-- Requiere root o pertenencia a la allowlist de EdgeTPU, lo que restringe el despliegue en aplicaciones de usuario final.
-- La licencia `tensor-g6-npu-programs` es de tipo "other"; debe revisarse el NOTICE antes de cualquier uso comercial.
-- El Tensor SDK de Google no se redistribuye y es necesario para recompilar los programas.
-- La velocidad de generación está acotada por el coste fijo de ~0.3 ms por llamada a NPU y por el número de llamadas por token.
-- En los primeros 128 tokens generados la NPU es más lenta que la CPU (10.8 frente a 12.4 t/s) y en ráfagas en frío también (12.5–13.2 frente a 18.0 t/s).
-- Los contextos largos con head dim 128 se segmentan en bloques de 4096 celdas y se unen en CPU, con la penalización correspondiente.
-- Sin datos de sesgos, alucinación o cobertura idiomática propios, ya que dependen del modelo GGUF cargado.
-- Repositorio sin descargas ni likes en el momento de la consulta; madurez y soporte comunitario no demostrados.
+- No contiene pesos de modelo: es infraestructura; el rendimiento depende del GGUF cargado.
+- Requiere acceso root o pertenecer a la allowlist de EdgeTPU; no es desplegable en cualquier app sin permisos.
+- La atención en NPU solo se activa a partir de 1024 tokens cacheados (G6NPU_ATTN_MIN) y los contextos largos en head dim 128 se segmentan en bloques de 4096 celdas fusionados en CPU.
+- El encadenado está pensado para modelos de ancho 3072 (t4cmd_*) y 2048 (t4cmd2_*); otros anchos no se benefician de la ruta encadenada.
+- Con más de un hilo en generación, un worker OpenMP inactivo consume en torno a 2 W y calienta el dispositivo; se recomienda -t 1.
+- Sin el suelo de frecuencia uclamp.min, los cores medios caen a en torno a 0,5 GHz durante las esperas de NPU y baja el throughput.
+- Licencia "other" (tensor-g6-npu-programs): es necesario revisar el NOTICE del repositorio antes de uso comercial o redistribución.
+- No hay información sobre sesgos, alucinación o cobertura idiomática porque no es un modelo de lenguaje.
+- No se han publicado benchmarks de calidad de modelo (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/xThr45hx/Tensor_G6-NPU-kernels
-- Repositorio GitHub del backend: https://github.com/xThr45hx-npu/pixel-tensor-npu
+- Repositorio del proyecto: https://github.com/xThr45hx-npu/pixel-tensor-npu
 - Licencia (NOTICE): https://github.com/xThr45hx-npu/pixel-tensor-npu/blob/main/NOTICE
-- Programas específicos para LFM2.5-8B-A1B: https://huggingface.co/xThr45hx/LFM2.5-8B-A1B-Tensor_G6

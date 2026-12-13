@@ -2,90 +2,87 @@
 
 ## Resumen
 
-TALOS-Unitree-G1-RL es un conjunto de políticas de aprendizaje por refuerzo (PPO y SAC) para el control motor de robots de Unitree, concretamente el humanoide G1 de 29 grados de libertad y el cuadrúpedo Go2. Lo desarrolla el colectivo de ingenieros TALOS, formado por estudiantes de la ENSTA Bretagne y profesionales de Safran, ArianeGroup y Schneider Electric, en el marco del Hackathon Robot Humanoide Defensa 2026 organizado por la AID y Agorize. No es un modelo de lenguaje: es un artefacto de robótica orientado a locomoción y navegación autónoma.
+TALOS-Unitree-G1-RL es un conjunto de políticas de aprendizaje por refuerzo (PPO y SAC) para el control motor y la navegación autónoma de dos robots comerciales de Unitree: el humanoide G1 (29 grados de libertad) y el cuadrúpedo Go2. Lo desarrolla el colectivo de ingenieros TALOS, formado por estudiantes de la ENSTA Bretagne, en el marco del Hackathon Robot Humanoide Defensa 2026 organizado por la AID y Agorize. El repositorio no contiene un modelo de lenguaje, sino pesos de políticas entrenadas en simulación (MuJoCo) y exportadas en formato ONNX para su despliegue sobre ROS 2.
 
-El repositorio agrupa tres políticas entrenadas en MuJoCo y exportadas presumiblemente a formato ONNX para su integración en pilas ROS2. Las tareas cubiertas son el ascenso de escaleras, el tránsito por escombros y pendientes de hasta 30 grados con el humanoide G1, y la patrulla rápida con mapeo SLAM 3D con el cuadrúpedo Go2. El contexto de aplicación es defensa y respuesta ante emergencias, lo que explica los escenarios de terreno degradado.
+El problema que aborda es la locomoción robusta en entornos no estructurados: ascenso de escaleras, cruce de escombros y pendientes de hasta 30 grados para el humanoide, y patrullaje rápido con cartografía SLAM 3D para el cuadrúpedo. Es relevante por su carácter abierto (licencia MIT) y por demostrar un flujo completo de entrenamiento en simulación y transferencia a hardware real de bajo coste dentro de un contexto de robótica de defensa.
 
-La relevancia actual del artefacto es limitada desde el punto de vista de la comunidad de IA generativa: no incluye pesos de lenguaje, no publica benchmarks y el número de descargas es cero en el momento de la consulta. Su interés reside en el ámbito de la robótica con aprendizaje por refuerzo y en la integración con ROS2, no en el ecosistema de modelos fundacionales.
+La información publicada es escasa: la model card describe tres artefactos ONNX y el contexto del hackathon, pero no detalla arquitecturas de red, hiperparámetros, número de pasos de entrenamiento ni métricas de rendimiento. Los datos que figuran a continuación reflejan exclusivamente lo disponible en la documentación del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Políticas de aprendizaje por refuerzo (PPO y SAC) para control motor; arquitectura de red no especificada en la model card |
+| Arquitectura | Políticas de aprendizaje por refuerzo (PPO y SAC) sobre redes neuronales; arquitectura exacta no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible; se distribuyen artefactos ONNX |
-| Idiomas soportados | fr, en (metadatos de la model card) |
+| Longitud de contexto | no aplica (política de control, no modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (exportación en ONNX; cuantización no documentada) |
+| Idiomas soportados | fr, en (documentación y metadatos; no aplica a la política) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`g1_stair_climb_ppo.onnx`, `g1_rubble_traversal_ppo.onnx`, `go2_recon_scout.onnx`) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-La model card describe políticas entrenadas con PPO y SAC, dos algoritmos estándar de aprendizaje por refuerzo profundo. El entorno de entrenamiento es MuJoCo, simulador físico de referencia para robótica con contacto. No se especifican la topología de las redes (número de capas, dimensiones de las observaciones o acciones), el número de pasos de entrenamiento, la composición de las recompensas ni el proceso de aleatorización de dominio empleado.
+El repositorio agrupa tres políticas diferenciadas: `g1_stair_climb_ppo.onnx` para el ascenso de escaleras del humanoide G1, `g1_rubble_traversal_ppo.onnx` para el cruce de escombros y pendientes de hasta 30 grados, y `go2_recon_scout.onnx` para patrullaje rápido y SLAM 3D del cuadrúpedo Go2. Las dos primeras emplean PPO (Proximal Policy Optimization) y el autor menciona SAC (Soft Actor-Critic) como familia de algoritmos utilizada en el proyecto, aunque no se especifica qué política concreta usa cada uno.
 
-Se distribuyen tres artefactos: una política de ascenso de escaleras para el G1, una de tránsito por escombros y pendientes de hasta 30 grados para el mismo robot, y una de patrulla y SLAM 3D para el Go2. La exportación a ONNX sugiere un objetivo de despliegue en tiempo real sobre ROS2, aunque la model card no documenta la interfaz de observación/acción ni los requisitos de integración.
+El entrenamiento se realiza en simulación con MuJoCo, según las etiquetas del repositorio, y el despliegue previsto es sobre ROS 2. No se documentan el número de pasos de entrenamiento, la composición de los dominios de entrenamiento, las técnicas de aleatorización de dominio ni si hubo ajuste fino en hardware real. Tampoco se detalla la topología de las redes (capas, unidades, entradas y salidas) ni el proceso de exportación a ONNX.
 
 ## Capacidades
 
 - Locomoción dinámica del humanoide Unitree G1 con 29 grados de libertad.
-- Ascenso de escaleras mediante la política `g1_stair_climb_ppo.onnx`.
-- Tránsito por escombros y pendientes de hasta 30 grados mediante `g1_rubble_traversal_ppo.onnx`.
-- Patrulla rápida en exteriores con el cuadrúpedo Unitree Go2 mediante `go2_recon_scout.onnx`.
-- Mapeo SLAM 3D con el Go2, según la descripción del autor.
-- Relay de telecomunicaciones con el Go2, según la descripción del autor (capacidad declarada, sin detalles técnicos).
-- Integración prevista con ROS2.
-- No incluye generación de texto, razonamiento, código, visión, tool calling ni capacidades multilingües en el sentido de los modelos de lenguaje.
+- Ascenso de escaleras mediante la política `g1_stair_climb_ppo`.
+- Cruce de escombros y circulación por pendientes de hasta 30 grados mediante `g1_rubble_traversal_ppo`.
+- Patrullaje rápido del cuadrúpedo Unitree Go2 con la política `go2_recon_scout`.
+- Cartografía SLAM 3D para el cuadrúpedo, según la descripción del autor.
+- Función de relais de telecomunicaciones atribuida al Go2 en el contexto del hackathon.
+- Integración con ROS 2 para el despliegue sobre los robots.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, visión, audio ni generación de texto: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Inspección de edificios colapsados: la política de tránsito por escombros permite al G1 desplazarse por superficies irregulares y pendientes de hasta 30 grados, lo que resulta adecuado para entornos de respuesta ante catástrofes donde el acceso humano es peligroso.
-- Exploración de plantas industriales con escaleras: la política de ascenso de escaleras del G1 facilita la patrulla de instalaciones con varios niveles, un escenario habitual en plantas de energía y refinerías.
-- Reconocimiento perimetral con el Go2: la política de patrulla rápida del cuadrúpedo sirve para vigilancia de perímetros extensos, aprovechando su velocidad y estabilidad en terreno abierto.
-- Cartografía 3D de zonas desconocidas: combinada con SLAM, la política del Go2 permite generar mapas tridimensionales de espacios interiores o ruinas antes de enviar personal.
-- Relay de comunicaciones en zonas sin cobertura: el Go2 puede actuar como nodo móvil de comunicaciones en escenarios de emergencia, según declara el autor, aunque no se documenta la implementación.
-- Simulación y evaluación de políticas en MuJoCo: los artefactos pueden reutilizarse como línea base para comparar algoritmos PPO y SAC en tareas de locomoción con el G1 y el Go2.
-- Formación e investigación en robótica con ROS2: el formato ONNX y la licencia MIT permiten integrar las políticas en proyectos académicos de control motor sin restricciones de uso comercial.
+- Inspección de infraestructuras dañadas: el humanoide G1 puede ascender escaleras y cruzar escombros en edificios colapsados, usando las políticas `g1_stair_climb_ppo` y `g1_rubble_traversal_ppo` para mantener la locomoción en terrenos irregulares.
+- Búsqueda y rescate en entornos de desastre: el cuadrúpedo Go2, con `go2_recon_scout`, puede patrullar zonas de acceso difícil y generar mapas SLAM 3D que orienten a los equipos humanos.
+- Exploración perimetral de instalaciones: el patrullaje rápido del Go2 permite cubrir perímetros de forma autónoma y repetible, con la política entrenada para desplazamientos ágiles en exterior.
+- Reconocimiento en pendientes pronunciadas: la política de cruce de escombros del G1 está entrenada para pendientes de hasta 30 grados, útil en taludes, obras y terreno montañoso.
+- Relais de comunicaciones en campo: el Go2 puede actuar como nodo móvil de telecomunicaciones en zonas sin cobertura, según la función descrita por el autor.
+- Investigación y docencia en robótica: al ser pesos ONNX con licencia MIT, sirven como base reproducible para estudiar transferencia simulación-real, PPO y SAC en MuJoCo con ROS 2.
+- Prototipado de pipelines de control: los tres artefactos pueden integrarse en un stack ROS 2 para comparar políticas de locomoción entre humanoide y cuadrúpedo en un mismo entorno simulado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de recompensa, tasas de éxito, velocidad de locomoción ni comparaciones con otras políticas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al tratarse de políticas de control motor exportadas a ONNX, la huella de memoria es previsiblemente reducida, pero no se publican dimensiones de red.
-- GPU recomendadas: no disponible. Para inferencia en tiempo real de políticas pequeñas suele bastar una GPU de gama media o incluso CPU, pero no hay datos que lo confirmen.
-- Compatibilidad con GPU de consumo: no confirmada por el autor.
-- Opciones de despliegue: ONNX Runtime como vía natural dado el formato de los artefactos; integración con ROS2 según los tags del repositorio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- VRAM estimada para inferencia: no disponible. Al tratarse de políticas de control exportadas a ONNX, el requisito depende del tamaño de las redes, que no se documenta; en la práctica suelen ser modelos pequeños ejecutables en CPU.
+- GPU recomendadas: no disponible. Para el entrenamiento en MuJoCo se suele requerir GPU, pero el autor no especifica modelos concretos.
+- Compatibilidad con GPU de consumo: no disponible. La inferencia ONNX de políticas de control suele caber en hardware de consumo, pero no hay confirmación del autor.
+- Opciones de despliegue: ONNX Runtime y ROS 2, según la documentación; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Robot | Licencia | Disponibilidad | Datos publicados |
+| Modelo | Tipo | Robots objetivo | Algoritmo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TALOS-Unitree-G1-RL | Políticas PPO/SAC en ONNX | Unitree G1 y Go2 | MIT | Hugging Face | No |
-| Políticas oficiales de Unitree (p. ej. repositorios de locomoción del G1) | Políticas RL | Unitree G1 | Variable según repositorio | Repositorios de Unitree | Parcial |
-| Isaac Lab / legged_gym | Frameworks de entrenamiento RL | Múltiples cuadrúpedos y humanoides | BSD-3 | GitHub | Sí (referencia de la comunidad) |
+| TALOS-Unitree-G1-RL | Políticas RL | Unitree G1 y Go2 | PPO / SAC | MIT | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos de rendimiento entre TALOS y estas alternativas, por lo que la comparación se limita a tipo de artefacto, licencia y disponibilidad.
+No se dispone de información sobre modelos equivalentes de locomoción para Unitree G1 o Go2 con los que establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no debe evaluarse con métricas de MMLU, HumanEval o GSM8K, ni emplearse para tareas de texto.
-- Ausencia total de documentación técnica: no se especifican arquitecturas de red, espacios de observación y acción, recompensas ni procedimiento de entrenamiento, lo que dificulta la reproducibilidad.
-- Sin benchmarks ni métricas de éxito publicadas; el rendimiento real en el robot físico no está verificado.
-- Cero descargas y cero likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- Riesgo de transferencia sim-to-real no cuantificado: no se documenta aleatorización de dominio ni validación en hardware.
-- Los escenarios de defensa y respuesta ante emergencias exigen validación de seguridad antes de cualquier despliegue operativo.
-- La licencia MIT permite uso comercial, pero la responsabilidad sobre el comportamiento del robot recae en el integrador.
-- Los metadatos declaran idiomas fr y en, pero esto se refiere a la documentación, no a capacidades del artefacto.
+- La documentación es muy escasa: no hay arquitecturas, hiperparámetros, métricas ni detalles de entrenamiento, lo que dificulta evaluar la calidad de las políticas.
+- No se documenta la brecha simulación-real ni si las políticas se han validado en hardware físico; el rendimiento en el robot real es incierto.
+- El entrenamiento se realiza en MuJoCo, por lo que los resultados pueden degradarse ante condiciones no modeladas (superficies, cargas, desgaste de actuadores).
+- El proyecto nace en un hackathon de defensa; conviene revisar el uso previsto y las implicaciones éticas antes de reutilizarlo.
+- La licencia MIT permite uso comercial, pero no se ofrece garantía alguna sobre el comportamiento de las políticas.
+- Los idiomas declarados (fr, en) se refieren a la documentación, no a capacidades del modelo.
+- No hay evidencia de sesgos en el sentido de modelos de lenguaje, pero sí posibles sesgos de dominio derivados de los escenarios de entrenamiento del hackathon.
+- Riesgo de alucinación no aplica: no es un modelo generativo de texto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phyl0x/TALOS-Unitree-G1-RL
+- Repositorio en Hugging Face: https://huggingface.co/Phyl0x/TALOS-Unitree-G1-RL
 - Hackathon Robot Humanoide Defensa 2026 (AID / Agorize): no disponible como enlace directo en la información proporcionada
-- Documentación de Unitree G1: no disponible en la información proporcionada
-- Documentación de Unitree Go2: no disponible en la información proporcionada
-- MuJoCo: no disponible como enlace en la información proporcionada
-- ROS2: no disponible como enlace en la información proporcionada
+- Documentación de MuJoCo: no disponible en la información proporcionada
+- Documentación de ROS 2: no disponible en la información proporcionada

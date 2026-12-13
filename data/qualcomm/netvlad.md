@@ -2,107 +2,106 @@
 
 ## Resumen
 
-NetVLAD es un modelo de reconocimiento visual de lugares (*visual place recognition*) desarrollado originalmente por Relja Arandjelovic y colaboradores, y publicado en el artículo "NetVLAD: CNN architecture for weakly supervised place recognition" (arXiv:1511.07247). La versión aquí documentada es la exportación optimizada que Qualcomm distribuye a través de su plataforma AI Hub Models, pensada para ejecutarse en dispositivos con chipset Snapdragon y aceleración por NPU. El modelo no es un LLM ni un transformer generativo: es una red convolucional de visión que produce un descriptor global de imagen para tareas de recuperación y localización.
+NetVLAD es un modelo de visión por computador para reconocimiento visual de lugares (*visual place recognition*), es decir, identificar en qué ubicación física se tomó una imagen comparándola con una base de datos de referencias geolocalizadas. Lo desarrolla Qualcomm como parte de su catálogo Qualcomm AI Hub Models, que distribuye pesos preexportados y optimizados para ejecutarse en la NPU de sus chipsets (Snapdragon y Dragonwing). El modelo original procede de la implementación de referencia de Nanne van Noord sobre el trabajo académico de Arandjelovic et al. (arXiv:1511.07247).
 
-El modelo parte de un backbone VGG-16 y añade una capa VLAD (Vector of Locally Aggregated Descriptors) diferenciable que agrega los descriptores locales densos en un vector compacto de 32.768 dimensiones, normalizado en L2. Ese descriptor permite hacer búsqueda por vecino más cercano entre imágenes tomadas bajo condiciones muy distintas (cambios de iluminación, estación, ángulo o presencia de oclusiones), lo que lo hace útil para localización visual, SLAM y robótica.
+Técnicamente no es un modelo generativo ni un transformer: es una CNN con backbone VGG-16 que agrega descriptores locales densos en un único descriptor VLAD de 32.768 dimensiones, normalizado en L2, mediante una asignación soft diferenciable a centroides aprendidos. Ese vector compacto permite recuperación por vecino más cercano entre imágenes tomadas bajo condiciones muy distintas (iluminación, estación, punto de vista).
 
-Su relevancia actual reside en la optimización para inferencia en el dispositivo: Qualcomm publica artefactos preexportados en ONNX, QNN_DLC y TFLite con cuantización `w8a8_mixed_int16`, con latencias de 3,16-12,49 ms en NPU según runtime y precisión. Esto permite desplegar reconocimiento de lugares en tiempo real en hardware móvil y embebido sin depender de la nube.
+Su relevancia actual es de despliegue: Qualcomm publica artefactos ONNX y QNN_DLC listos para inferencia en NPU con latencias de 7 a 42 ms según chipset, lo que lo hace útil para robótica, navegación asistida y localización en dispositivos de borde sin conexión.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN (VGG-16) + capa VLAD diferenciable |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | float y w8a8_mixed_int16 |
-| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de lenguaje) |
+| Arquitectura | CNN con backbone VGG-16 y capa de agregación NetVLAD (VLAD con asignación soft diferenciable) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen) |
+| Tipos de cuantización | float; w8a8_mixed_int16 |
+| Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | ONNX, QNN_DLC, TFLite (artefactos preexportados); PyTorch para el modelo fuente |
+| Formato de pesos | ONNX, QNN_DLC (además de pesos PyTorch en el repositorio original) |
 
 ## Arquitectura y entrenamiento
 
-NetVLAD combina un extractor convolucional VGG-16 con una capa de agregación VLAD. En lugar de un *pooling* global clásico, la capa VLAD asigna cada descriptor local a un conjunto de centroides aprendidos mediante una asignación suave diferenciable, y acumula los residuales respecto a cada centroide. El resultado es un descriptor global de 32.768 dimensiones que se normaliza en L2 y se usa directamente para recuperación por similitud (producto escalar o distancia euclídea).
+El modelo sigue el diseño original de NetVLAD: una red convolucional VGG-16 preentrenada extrae un mapa de descriptores locales densos de la imagen; sobre ese mapa, la capa NetVLAD calcula para cada uno de los K centroides aprendidos una asignación soft (softmax sobre las distancias) y acumula los residuales, produciendo una matriz K x D que se aplana y normaliza en L2. En esta implementación el descriptor resultante tiene 32.768 dimensiones. El entrenamiento original es débilmente supervisado: se usan pares de imágenes con etiquetas de proximidad geográfica (positivos y negativos) y una pérdida de ranking tipo triplet, sin necesidad de correspondencias pixel a pixel.
 
-El entrenamiento original es débilmente supervisado: se usan imágenes con etiquetas de ubicación aproximada (no correspondencias pixel a pixel) y una función de pérdida de ranking que empuja los descriptores de imágenes de la misma ubicación a ser cercanos y los de ubicaciones distintas a alejarse. La model card de Qualcomm no detalla el número de tokens, la composición exacta del dataset ni si hubo etapas de RLHF/DPO (no aplica a un modelo de visión). La innovación técnica destacable es precisamente la capa VLAD diferenciable, que permite entrenar de extremo a extremo un agregado tipo bolsa de palabras sin supervisión densa.
+Qualcomm no documenta en esta model card el número de tokens, la composición exacta del dataset ni si hubo ajuste adicional sobre los pesos originales; la ficha se limita a indicar que parte de la implementación de pytorch-NetVlad. La innovación destacable no está en el entrenamiento sino en el pipeline de despliegue: compilación con Qualcomm AI Hub Workbench (QAIRT 2.51), exportación a ONNX Runtime 1.30.0 y a QNN_DLC, y ejecución íntegra en NPU con precisión mixta w8a8/int16.
 
 ## Capacidades
 
-- Extracción de descriptores globales de imagen de 32.768 dimensiones, normalizados en L2.
-- Reconocimiento visual de lugares (*place recognition*) y recuperación de imágenes por similitud.
-- Robusta a cambios de iluminación, estación, punto de vista y oclusiones parciales, según el diseño del artículo original.
-- Clasificación de imágenes a nivel de pipeline (`image-classification` en Hugging Face), aunque su uso principal es la recuperación.
-- Inferencia acelerada por NPU en chipsets Qualcomm Snapdragon y Dragonwing.
-- Exportación a ONNX, QNN_DLC y TFLite con cuantización w8a8_mixed_int16.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente perceptivo.
-- No tiene capacidades multilingües ni de generación de texto.
+- Extracción de descriptores globales de imagen para reconocimiento visual de lugares.
+- Recuperación por similitud (nearest-neighbour) sobre descriptores de 32.768 dimensiones normalizados en L2.
+- Imagen clasificación a nivel de pipeline, orientada a tareas de *retrieval* y localización.
+- Robustez frente a cambios de iluminación, estación y punto de vista, según el diseño del NetVLAD original.
+- Ejecución en NPU de chipsets Qualcomm con latencias de milisegundos de un dígito en gama alta.
+- Soporte de exportación con pesos personalizados, formas de entrada personalizadas y configuraciones de dispositivo/runtime propias.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Localización visual en robótica móvil: el modelo genera un descriptor por imagen de cámara que se compara contra una base de datos de lugares conocidos, permitiendo estimar la posición del robot sin GPS en entornos interiores o urbanos.
-- SLAM y relocalización: integrado en un pipeline de SLAM visual, NetVLAD aporta el reconocimiento de bucle (*loop closure*) comparando descriptores globales de fotogramas actuales con mapas previos.
-- Realidad aumentada en móvil: al ejecutarse en NPU con latencias de 3-12 ms, permite anclar contenido virtual a ubicaciones reconocidas en tiempo real desde un smartphone Snapdragon.
-- Vehículos autónomos y asistencia a la conducción: reconocimiento de lugares para validar la posición del vehículo frente a mapas previos, con tolerancia a cambios de estación e iluminación.
-- Búsqueda visual de imágenes: indexación y recuperación de imágenes por similitud en catálogos, archivos fotográficos o bases de datos geolocalizadas.
-- Navegación asistida para personas con discapacidad visual: identificación de puntos de referencia conocidos a partir de la cámara del dispositivo, ejecutándose localmente en el terminal.
-- Inspección industrial y mantenimiento: comparación de imágenes de una misma instalación tomadas en momentos distintos para detectar cambios de estado o ubicación.
+- Localización de vehículos y robots: el descriptor VLAD permite consultar una base de datos de imágenes georreferenciadas y estimar la posición aproximada del vehículo; encaja en navegación autónoma por su latencia de 7-11 ms en Snapdragon 8 Elite.
+- Reidentificación de lugares en drones: con 19 ms en Snapdragon X Elite, se puede ejecutar en bucle cerrado sobre vídeo para corregir deriva de odometría visual.
+- Realidad aumentada anclada al entorno: reconocer la escena para superponer contenido sin GPS, usando la recuperación por vecino más cercano sobre descriptores compactos.
+- Sistemas de asistencia a la conducción en plataformas SA8295P/SA8650P: Qualcomm publica artefactos QNN_DLC para estos chipsets de automoción con latencias de ~36-40 ms, adecuadas para tareas de segundo plano.
+- Indexación y búsqueda de archivos fotográficos por ubicación: generar descriptores para una fototeca y agrupar imágenes del mismo sitio sin metadatos EXIF.
+- Robótica de bajo consumo en Dragonwing IQ-8275/IQ-9075: con 37-42 ms y un rango de memoria pico de 3-8 MB, es viable en dispositivos embebidos con presupuesto térmico y energético ajustado.
+- Detección de cambios en infraestructuras: comparar descriptores de imágenes de inspección tomadas en fechas distintas para señalar ubicaciones con alteraciones.
 
 ## Benchmarks y rendimiento
 
-La model card de Qualcomm no publica resultados de benchmarks de precisión (recall@N, MMLU, HumanEval, GSM8K u otros). Sí publica métricas de inferencia en dispositivo:
+La model card no publica métricas de calidad de recuperación (Recall@N, precisión de localización). Solo incluye una tabla de rendimiento de inferencia por chipset, que se reproduce parcialmente:
 
-| Modelo | Runtime | Precision | Chipset | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de computo |
-|---|---|---|---|---|---|---|
-| NetVLAD | ONNX | float | Snapdragon 8 Elite For Galaxy Mobile | 11,288 | 0 - 141 | NPU |
-| NetVLAD | ONNX | float | Qualcomm Dragonwing Q-8750 | 11,288 | 0 - 141 | NPU |
-| NetVLAD | ONNX | w8a8_mixed_int16 | Snapdragon 8 Elite For Galaxy Mobile | 3,211 | 0 - 144 | NPU |
-| NetVLAD | ONNX | w8a8_mixed_int16 | Qualcomm Dragonwing Q-8750 | 3,211 | 0 - 144 | NPU |
-| NetVLAD | QNN_DLC | float | Snapdragon 8 Elite For Galaxy Mobile | 12,49 | 4 - 143 | NPU |
-| NetVLAD | QNN_DLC | float | Qualcomm Dragonwing Q-8750 | 12,49 | 4 - 143 | NPU |
-| NetVLAD | QNN_DLC | w8a8_mixed_int16 | Snapdragon 8 Elite For Galaxy Mobile | 3,16 | 0 - 142 | NPU |
-| NetVLAD | QNN_DLC | w8a8_mixed_int16 | Qualcomm Dragonwing Q-8750 | 3,16 | 0 - 142 | NPU |
-| NetVLAD | TFLITE | float | Snapdragon 8 Elite For Galaxy Mobile | 11,272 | 0 - 145 | NPU |
-| NetVLAD | TFLITE | float | Qualcomm Dragonwing Q-8750 | 11,272 | 0 - 145 | NPU |
+| Runtime | Precisión | Chipset | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de cómputo |
+|---|---|---|---|---|---|
+| ONNX | float | Snapdragon 8 Elite Extreme Gen 6 Mobile | 7,164 | 4 - 148 | NPU |
+| ONNX | float | Snapdragon 8 Elite Gen 5 For Galaxy Mobile | 8,287 | 0 - 149 | NPU |
+| ONNX | float | Snapdragon X2 Elite | 10,529 | 4 - 4 | NPU |
+| ONNX | float | Snapdragon X Elite | 19,277 | 27 - 27 | NPU |
+| ONNX | float | Snapdragon 8 Gen 1 Mobile | 36,019 | 4 - 192 | NPU |
+| QNN_DLC | float | Snapdragon 8 Elite Gen 6 Mobile | 7,415 | 0 - 143 | NPU |
+| QNN_DLC | float | Snapdragon 8 Gen 1 Mobile | 35,893 | 0 - 187 | NPU |
+| QNN_DLC | float | Qualcomm Dragonwing IQ-8275 | 41,795 | 0 - 3 | NPU |
 
-No se han publicado resultados de benchmarks de precisión en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible; no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; el modelo está orientado a NPU móvil, no a GPU de escritorio.
-- GPU recomendadas: no se especifican; el despliegue objetivo son chipsets Qualcomm Snapdragon 8 Elite y Dragonwing Q-8750.
-- Cabe en hardware de consumo: sí, en dispositivos móviles y embebidos con NPU Qualcomm; no se documenta su ejecución en GPU de consumo tipo RTX 4090.
-- Opciones de despliegue: ONNX Runtime (1.30.0), QNN SDK (QAIRT 2.50) y TFLite; exportación personalizada mediante la librería `qai-hub-models` v0.66.0.
-- Latencia estimada: 3,16-12,49 ms por inferencia en NPU según runtime y precisión; memoria pico en torno a 141-145 MB.
-- Throughput estimado: no disponible.
+- Inferencia diseñada para NPU de chipsets Qualcomm; los artefactos publicados son ONNX y QNN_DLC, no GGUF.
+- VRAM estimada: no aplica en el sentido de GPU de escritorio; la memoria pico reportada oscila entre 0 y 192 MB según chipset y runtime.
+- Chipsets validados: Snapdragon 8 Elite Extreme Gen 6, 8 Elite Gen 6, 8 Elite Gen 5 For Galaxy, 8 Elite For Galaxy, 8 Gen 1, X2 Elite, X Elite; Dragonwing IQ-8275, IQ-9075, IQ-X7181, Q-8750, QCS8550; QCS8450; SA8650P, SA8255P, SA8295P.
+- No se documenta ejecución en GPU consumer (RTX 4090, etc.) ni en A100/H100; el modelo es de borde.
+- Opciones de despliegue: ONNX Runtime 1.30.0 con QAIRT 2.51, o QNN_DLC con QAIRT 2.51; exportación personalizada mediante la librería `qai_hub_models` (v0.68.0).
+- Latencia: de 7,16 ms (Snapdragon 8 Elite Extreme Gen 6) a 42,38 ms (Dragonwing IQ-8275) en los datos publicados.
+- Throughput: no disponible de forma explícita; puede estimarse a partir de la latencia por imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Dimensión del descriptor | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NetVLAD (Qualcomm) | no disponible | no aplica | Reconocimiento visual de lugares | MIT | Hugging Face + Qualcomm AI Hub |
-| Modelos de recuperación visual genéricos (p. ej. CLIP) | no disponible | no aplica | Recuperación imagen-texto | varía | Hugging Face |
-| Backbones de clasificación de imagen (p. ej. ResNet) | no disponible | no aplica | Clasificación de imagen | varía | Hugging Face |
+| NetVLAD (Qualcomm) | VGG-16 + NetVLAD | 32.768 | imagen | MIT | Hugging Face + Qualcomm AI Hub |
+| NetVLAD original (relja/netvlad) | VGG-16 + NetVLAD | 4.096 (configuración típica) | imagen | licencia del proyecto original | GitHub |
+| pytorch-NetVlad (Nanne) | VGG-16 + NetVLAD | configurable | imagen | no disponible | GitHub |
 
-No se dispone de datos de benchmarks comparativos en la información proporcionada; la comparación se limita a la categoría funcional.
+No se dispone en la información proporcionada de datos comparativos de rendimiento (Recall@N) frente a alternativas como CosPlace o EigenPlaces, por lo que la comparación cuantitativa de calidad queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al ser un modelo de visión entrenado con datasets de lugares, puede heredar sesgos geográficos y de composición de las imágenes de entrenamiento.
-- Riesgo de fallo en condiciones visuales extremas no representadas en el entrenamiento (nieve, noche, cambios estacionales severos).
-- No es un modelo de lenguaje: no admite prompts de texto, tool calling ni generación.
-- La licencia MIT se aplica a esta exportación; la implementación original de NetVLAD tiene su propia licencia en el repositorio de Relja Arandjelovic, que debe revisarse para uso comercial.
-- Los artefactos están optimizados para chipsets Qualcomm; el rendimiento en otras plataformas no está garantizado.
-- No se documentan métricas de precisión (recall@N) en la model card, por lo que la calidad de recuperación debe validarse en el dominio de despliegue.
-- El tamaño del descriptor (32.768 dimensiones) implica un coste de almacenamiento y búsqueda considerable en bases de datos grandes.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling; cualquier uso conversacional es inválido.
+- Dependencia de la base de datos de referencia: la calidad de la localización depende de la cobertura y actualidad de las imágenes georreferenciadas.
+- Sensibilidad a cambios extremos de apariencia (nieve, obras, vegetación estacional) no cuantificada en la model card.
+- No se documentan sesgos ni evaluación de equidad; al ser un modelo de recuperación visual, puede degradarse en entornos poco representados en el conjunto de referencia.
+- Riesgo de falsos positivos en recuperación: lugares visualmente similares pueden confundirse; conviene validar con umbrales de distancia y verificación geométrica posterior.
+- La licencia del repositorio es MIT, pero la licencia de la implementación original de NetVLAD se rige por el proyecto relja/netvlad; revisar compatibilidad antes de uso comercial.
+- Los artefactos publicados están atados a versiones concretas de QAIRT (2.51) y ONNX Runtime (1.30.0); cambios de versión pueden requerir reexportación.
+- No hay métricas de calidad publicadas en esta ficha; no debe asumirse un rendimiento de recuperación concreto sin evaluarlo en el dominio objetivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/qualcomm/NetVLAD
 - Página en Qualcomm AI Hub: https://aihub.qualcomm.com/models/netvlad
-- Repositorio de exportación: https://github.com/qualcomm/ai-hub-models/blob/v0.66.0/src/qai_hub_models/models/netvlad
-- Paper original: https://arxiv.org/abs/1511.07247
-- Implementación fuente en PyTorch: https://github.com/Nanne/pytorch-NetVlad
-- Licencia de la implementación original: https://github.com/relja/netvlad/blob/master/LICENCE
+- Repositorio de exportación (v0.68.0): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/netvlad
 - Workbench de Qualcomm AI Hub: https://workbench.aihub.qualcomm.com
-- Comunidad AI Hub Slack: https://aihub.qualcomm.com/community/slack
+- Implementación de referencia en PyTorch: https://github.com/Nanne/pytorch-NetVlad
+- Implementación original de NetVLAD: https://github.com/relja/netvlad
+- Licencia de la implementación original: https://github.com/relja/netvlad/blob/master/LICENCE
+- Paper original: https://arxiv.org/abs/1511.07247

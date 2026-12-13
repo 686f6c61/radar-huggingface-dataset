@@ -2,86 +2,104 @@
 
 ## Resumen
 
-YOLO26-Detection es un modelo de detección de objetos en tiempo real desarrollado por Ultralytics y optimizado por Qualcomm para su ejecución en dispositivos móviles y de borde con chipsets Snapdragon y Dragonwing. El modelo predice cajas delimitadoras y clases de objetos en imágenes, y está basado en la implementación de YOLO26 del repositorio de Ultralytics. Esta versión concreta, publicada en Hugging Face por Qualcomm, contiene scripts y configuraciones para exportar el modelo a formatos optimizados (ONNX, QNN_DLC) para su despliegue en hardware Qualcomm, pero no incluye los pesos pre-exportados debido a restricciones de licencia.
+YOLO26-Detection es un modelo de detección de objetos en tiempo real desarrollado por Ultralytics y redistribuido por Qualcomm para su despliegue optimizado en dispositivos con aceleración NPU. Se trata de la variante N (nano) de la familia YOLO26, con 2,4 millones de parámetros y una resolución de entrada de 640x640, lo que lo sitúa en la gama ultraligera orientada a inferencia en el borde (edge). El modelo predice cajas delimitadoras y clases de objetos sobre imágenes, y su relevancia actual radica en la compilación específica para los chipsets Snapdragon y Dragonwing de Qualcomm, con latencias que en algunos casos bajan de los 2 ms.
 
-El modelo tiene 2,4 millones de parámetros y un tamaño de 9,2 MB en precisión flotante, lo que lo hace extremadamente ligero y adecuado para aplicaciones embebidas. Su relevancia actual radica en la creciente demanda de modelos de visión por computador eficientes que puedan ejecutarse en dispositivos con recursos limitados, como smartphones, cámaras de vigilancia o sistemas de automatización industrial. Qualcomm AI Hub permite compilar y perfilar el modelo en una amplia gama de chipsets, con tiempos de inferencia que van desde 2,3 ms hasta 27 ms según la plataforma y la precisión.
+El repositorio de Hugging Face no contiene pesos pre-exportados por restricciones de licencia: Qualcomm distribuye únicamente la integración con su librería Qualcomm AI Hub Models, que permite compilar y exportar el modelo con pesos propios, formas de entrada personalizadas y configuraciones de dispositivo/runtime a medida. El modelo base es YOLO26-N, exportable a formatos ONNX y QNN_DLC para ejecución sobre la NPU Hexagon de los SoC Qualcomm.
+
+Esta ficha describe un modelo de visión por computador, no un modelo de lenguaje: no dispone de ventana de contexto, no genera texto y no soporta tool calling ni razonamiento multi-paso. Las métricas de rendimiento publicadas son tiempos de inferencia por dispositivo, no resultados de benchmarks de precisión (mAP).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26-N (red neuronal convolucional) |
+| Arquitectura | YOLO26 (detector de objetos de una etapa, familia Ultralytics), checkpoint YOLO26-N |
 | Parametros totales | 2,4 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | float (FP32), w8a16 (pesos de 8 bits, activaciones de 16 bits) |
-| Idiomas soportados | no disponible (no es modelo de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 640x640) |
+| Tipos de cuantizacion | float y w8a16 (pesos 8 bits, activaciones 16 bits) |
+| Idiomas soportados | no aplica (modelo de visión, sin capacidades lingüísticas) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | ONNX, QNN_DLC (no se distribuyen pesos pre-exportados; se generan mediante Qualcomm AI Hub) |
+| Formato de pesos | checkpoints PyTorch (Ultralytics); exportación a ONNX y QNN_DLC |
+| Resolucion de entrada | 640x640 |
+| Tamano del modelo | 9,2 MB (float); 3,2 MB (w8a16) |
+| Runtime | ONNX, QNN_DLC |
+| Unidad de computo principal | NPU (Hexagon) |
+| Tarea (pipeline) | object-detection |
 
 ## Arquitectura y entrenamiento
 
-YOLO26-Detection se basa en la arquitectura YOLO (You Only Look Once) de Ultralytics, concretamente en la variante YOLO26-N, que es la versión más ligera de la familia YOLO26. Se trata de una red neuronal convolucional (CNN) de una sola pasada que divide la imagen en una cuadrícula y predice simultáneamente las cajas delimitadoras y las probabilidades de clase. El modelo está diseñado para operar con una resolución de entrada de 640x640 píxeles.
+YOLO26 es un detector de objetos de una etapa de la familia YOLO mantenida por Ultralytics, en la línea de las arquitecturas YOLO contemporáneas (backbone convolucional, cuello de agregación de características y cabecera de predicción densa de cajas y clases). La variante aquí publicada es el checkpoint YOLO26-N, el más pequeño de la familia, con 2,4 M de parámetros y 9,2 MB en precisión float. La implementación de referencia se encuentra en el repositorio de Ultralytics (`ultralytics/models/yolo/detect`).
 
-No se dispone de información detallada sobre el proceso de entrenamiento, como el número de tokens (no aplica), la composición del dataset o el uso de técnicas de alineación (RLHF/DPO). El modelo se basa en la implementación oficial de Ultralytics, que utiliza un entrenamiento supervisado con datasets de detección de objetos como COCO, aunque no se confirma en la documentación proporcionada. Tampoco se mencionan innovaciones técnicas específicas más allá de la optimización para hardware Qualcomm mediante la compilación a QNN_DLC y la cuantización w8a16.
+No se dispone en la información proporcionada de detalles sobre el conjunto de datos de entrenamiento, el número de tokens o imágenes, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO (no aplicables a un detector). Tampoco se documentan innovaciones de decodificación especulativa ni mecanismos de atención lineal. La aportación específica de este repositorio es la cadena de exportación y compilación de Qualcomm AI Hub Workbench, que genera artefactos ONNX y QNN_DLC optimizados para la NPU de los SoC Snapdragon y Dragonwing, con soporte para cuantización w8a16.
 
 ## Capacidades
 
-- Detección de objetos en imágenes: predice cajas delimitadoras y clases para múltiples objetos en una sola inferencia.
-- Soporte para entrada de 640x640 píxeles, resolución estándar en modelos YOLO.
-- Optimización para ejecución en NPU de Qualcomm, con soporte para formatos ONNX y QNN_DLC.
-- Capacidad de exportación con pesos personalizados (fine-tuning) y formas de entrada personalizadas mediante Qualcomm AI Hub.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá de la visión.
-- No es un modelo de lenguaje, por lo que no tiene capacidades multilingües.
+- Detección de objetos: predicción de cajas delimitadoras y clases sobre imágenes de entrada de 640x640.
+- Inferencia en tiempo real sobre NPU: latencias por debajo de 2 ms en los chipsets de gama alta según la tabla de rendimiento publicada.
+- Exportación configurable: compilación con pesos propios (incluidos checkpoints afinados), formas de entrada personalizadas y configuraciones de dispositivo y runtime.
+- Ejecución en dos runtimes: ONNX (float y w8a16) y QNN_DLC (float), ambos sobre NPU.
+- Despliegue en Android y en plataformas Snapdragon/Dragonwing (móvil, PC y dispositivos embebidos/IoT).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
+- No dispone de modo de razonamiento (thinking) ni de etiquetas think.
 
 ## Casos de uso
 
-- Vigilancia y seguridad en tiempo real: el modelo puede analizar flujos de video en dispositivos de borde (cámaras IP, smartphones) para detectar personas, vehículos u objetos de interés. Su baja latencia (4-6 ms en Snapdragon 8 Gen 3) permite procesamiento en tiempo real sin necesidad de conexión a la nube.
-- Control de calidad industrial: en líneas de producción, YOLO26-Detection puede inspeccionar productos en una cinta transportadora, detectando defectos o piezas ausentes. Su tamaño reducido (9,2 MB) facilita su integración en PLCs o sistemas embebidos con recursos limitados.
-- Conteo de objetos y análisis de aforo: en entornos comerciales o de transporte, el modelo puede contar personas o vehículos en imágenes estáticas o video, ayudando a gestionar aforos o flujos de tráfico. La cuantización w8a16 reduce el uso de memoria a 3,2 MB, ideal para despliegues masivos.
-- Asistencia a la conducción (ADAS): en vehículos con chipsets Snapdragon, el modelo puede detectar peatones, señales de tráfico u obstáculos en tiempo real. Los tiempos de inferencia de 2,3-4 ms en Snapdragon 8 Elite permiten integrarlo en sistemas de alerta temprana.
-- Realidad aumentada: aplicaciones móviles que superponen información digital sobre objetos del mundo real pueden usar YOLO26-Detection para reconocer objetos y anclar contenido virtual. Su compatibilidad con Android y la optimización para NPU lo hacen adecuado para apps de consumo.
-- Automatización robótica: robots de servicio o drones pueden utilizar el modelo para navegar y evitar obstáculos, detectando objetos en su campo de visión. La posibilidad de exportar con pesos personalizados permite adaptarlo a entornos específicos.
+- Detección de objetos en aplicaciones Android en tiempo real: integrado mediante el runtime QNN sobre la NPU del Snapdragon, permite procesar fotogramas de cámara con latencias de 2-4 ms en gama alta, adecuado para apps de realidad aumentada o escaneo.
+- Visión artificial en dispositivos IoT y embebidos: sobre chipsets Dragonwing (por ejemplo QCS6490, IQ-8275), el modelo cabe en pocos MB y se ejecuta en NPU, lo que habilita detección continua en cámaras de vigilancia o sensores industriales con bajo consumo.
+- Automatización industrial y control de calidad: detección de defectos o piezas en líneas de producción usando checkpoints afinados con datos propios y exportados a QNN_DLC para el hardware disponible en planta.
+- Robótica y drones: la variante nano de 2,4 M de parámetros y 3,2 MB cuantizada permite ejecutar detección a bordo en plataformas con Snapdragon, liberando la CPU para la lógica de navegación.
+- Preprocesado en pipelines de analítica de vídeo: detección de personas, vehículos u objetos como primer estadio antes de un modelo más pesado, aprovechando la baja latencia para no convertirse en cuello de botella.
+- Prototipado y evaluación de hardware: el flujo de Qualcomm AI Hub Workbench permite perfilar el modelo en dispositivos alojados antes de comprometerse con un SoC concreto, comparando latencia y memoria pico entre chipsets.
+- Aplicaciones de accesibilidad: detección de obstáculos o reconocimiento de objetos en tiempo real en dispositivos móviles, con la inferencia en NPU para preservar batería.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona datos de rendimiento en diferentes chipsets de Qualcomm, medidos con ONNX y QNN_DLC. No se incluyen benchmarks estándar de detección (como mAP en COCO) en la información disponible. A continuación se muestran los tiempos de inferencia y uso de memoria para algunas configuraciones representativas:
+No se han publicado resultados de benchmarks de precisión (mAP, COCO) en la información disponible. La model card sí incluye una tabla de rendimiento de inferencia por dispositivo. Extracto representativo:
 
-| Runtime | Precision | Chipset | Inference Time (ms) | Peak Memory (MB) |
+| Chipset | Runtime | Precision | Tiempo de inferencia (ms) | Memoria pico (MB) |
 |---|---|---|---|---|
-| ONNX | float | Snapdragon 8 Elite Mobile | 4,246 | 0 - 175 |
-| ONNX | float | Snapdragon 8 Gen 3 Mobile | 6,293 | 5 - 206 |
-| ONNX | w8a16 | Snapdragon 8 Elite Mobile | 2,584 | 0 - 83 |
-| ONNX | w8a16 | Snapdragon 8 Gen 3 Mobile | 3,497 | 0 - 221 |
-| QNN_DLC | float | Snapdragon 8 Elite Mobile | 2,856 | 5 - 5 |
-| QNN_DLC | float | Snapdragon 8 Gen 3 Mobile | 3,346 | 0 - 177 |
+| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | w8a16 | 1,369 | 2 - 90 |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | QNN_DLC | float | 1,488 | 0 - 90 |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | w8a16 | 2,21 | 7 - 96 |
+| Snapdragon 8 Elite For Galaxy Mobile | QNN_DLC | float | 2,03 | 0 - 69 |
+| Snapdragon X2 Elite | QNN_DLC | float | 2,11 | 0 - 0 |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | float | 3,509 | 0 - 170 |
+| Snapdragon 8 Gen 3 Mobile | ONNX | w8a16 | 3,505 | 0 - 217 |
+| Snapdragon 8 Gen 1 Mobile | ONNX | w8a16 | 7,052 | 3 - 220 |
+| Dragonwing QCS6490 | ONNX | w8a16 | 20,779 | 5 - 10 |
+| Dragonwing Q-6690 | ONNX | w8a16 | 27,543 | 3 - 196 |
 
-No se han publicado resultados de benchmarks estándar (mAP, precisión) en la información disponible.
+La cuantización w8a16 reduce aproximadamente un 30-40 % el tiempo de inferencia frente a float en los mismos chipsets y disminuye la memoria pico en varios casos.
 
 ## Requisitos de hardware
 
-- El modelo está diseñado para ejecutarse en la NPU de chipsets Qualcomm (Snapdragon, Dragonwing). No se proporcionan requisitos para GPUs de escritorio.
-- VRAM estimada: el pico de memoria varía entre 0 y 224 MB según el chipset y la precisión. La cuantización w8a16 reduce significativamente el uso de memoria (por ejemplo, 2-2 MB en Snapdragon X2 Elite).
-- GPUs recomendadas: no aplica; el modelo se ejecuta en NPU de Qualcomm. Para desarrollo y pruebas, se puede usar CPU o GPU estándar, pero el rendimiento óptimo se obtiene en hardware Qualcomm.
-- Opciones de despliegue: Qualcomm AI Hub (compilación y perfilado), ONNX Runtime, QNN (Qualcomm Neural Network). No se mencionan vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje.
-- Latencia y throughput: los tiempos de inferencia van de 2,3 ms (Snapdragon 8 Elite Gen 5, w8a16) a 27,4 ms (Dragonwing Q-6690, w8a16). El throughput depende del lote y la resolución, pero no se proporcionan datos específicos.
+- VRAM: no aplica en el sentido de GPU de escritorio; el modelo está pensado para NPU integrada. El tamaño de pesos es de 9,2 MB (float) y 3,2 MB (w8a16), y la memoria pico observada en NPU oscila entre 0 y 220 MB según chipset y runtime.
+- GPU recomendadas: no se documentan GPU de escritorio; el objetivo son las NPU Hexagon de Snapdragon 8 Gen 1/3, Snapdragon 8 Elite (y variantes Gen 5/Gen 6), Snapdragon X/X2 Elite, Snapdragon 7 Gen 4 y los SoC Dragonwing (QCS6490, QCS8550, QCS8450, IQ-8275, IQ-9075, IQ-X7181, Q-6690, Q-7790, Q-8750).
+- GPU de consumo: irrelevante para el caso de uso; el modelo no se distribuye con artefactos listos para GPU de escritorio.
+- Despliegue: Qualcomm AI Hub Models (compilación y exportación), runtime QNN y ONNX Runtime con EP de QNN/Hexagon; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables).
+- Latencia y throughput: 1,37-3,5 ms en los Snapdragon de gama alta más recientes (ONNX w8a16 y QNN_DLC float), 3,3-8,3 ms en Snapdragon X/X2 Elite y 8 Gen 3, y 6,8-27,5 ms en los chipsets Dragonwing y Snapdragon 8 Gen 1.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos de detección de objetos (como YOLOv8, YOLOv9 o EfficientDet) en la información proporcionada. La comparativa no está disponible.
+No se dispone en la información proporcionada de datos de otros detectores (YOLOv8, YOLO11, RT-DETR, etc.) que permitan una comparación rigurosa de parámetros, contexto o precisión. Se indica, por tanto, "no disponible". Como referencia cualitativa, la familia YOLO26 de Ultralytics incluye variantes de mayor tamaño (S, M, L, X) que no se detallan aquí; esta ficha cubre únicamente la variante N optimizada por Qualcomm.
 
 ## Limitaciones y advertencias
 
-- Licencia AGPL-3.0: cualquier uso o modificación del modelo debe cumplir con los términos de esta licencia, que exige que las obras derivadas se distribuyan bajo la misma licencia. Esto puede ser restrictivo para aplicaciones comerciales propietarias.
-- No se distribuyen pesos pre-exportados: debido a restricciones de licencia, el repositorio no incluye los archivos de modelo listos para usar. Es necesario utilizar Qualcomm AI Hub para compilar y exportar el modelo con los pesos propios, lo que añade un paso adicional al flujo de trabajo.
-- Sesgos y alucinaciones: al ser un modelo de visión, no presenta alucinaciones de texto, pero puede tener sesgos en la detección de ciertas clases o condiciones de iluminación, dependiendo de los datos de entrenamiento (no especificados).
-- Limitaciones de contexto: no aplica, ya que no procesa secuencias de texto.
-- Dependencia de hardware Qualcomm: el modelo está optimizado para NPU de Qualcomm; su rendimiento en otras plataformas (GPU NVIDIA, CPU) no está documentado y puede ser significativamente inferior.
-- La resolución de entrada está fijada en 640x640; para otras resoluciones es necesario reexportar el modelo con configuraciones personalizadas.
+- Licencia AGPL-3.0: el uso comercial en productos propietarios exige cumplir las obligaciones de la AGPL (entre ellas, la publicación del código fuente de las modificaciones y de la obra derivada que interactúe por red). Evaluar con detenimiento antes de integrar en productos cerrados.
+- No se distribuyen pesos pre-exportados por restricciones de licencia: es necesario compilar y exportar con la librería de Qualcomm AI Hub Models y aportar los pesos propios.
+- Modelo puramente visual: no procesa texto, no tiene capacidades multilingües ni de razonamiento, y no admite tool calling ni agentes.
+- Sin datos publicados de precisión (mAP) en la información disponible; la tabla de rendimiento solo cubre latencia y memoria, no calidad de detección.
+- La variante N es la más pequeña de la familia: menor precisión esperada en objetos pequeños, escenas densas u oclusiones en comparación con variantes superiores.
+- Riesgo de falsos positivos y negativos inherente a los detectores de una etapa; requiere validación con datos del dominio de despliegue y posible ajuste fino.
+- Dependencia del ecosistema Qualcomm: el rendimiento óptimo se obtiene en NPU Hexagon; en otros hardware el rendimiento será el del runtime ONNX genérico.
+- Sesgos del dataset de entrenamiento de Ultralytics no documentados en la información disponible; pueden afectar a la equidad entre clases y demografías.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/qualcomm/YOLO26-Detection
-- Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/yolo26_det
-- Repositorio GitHub de Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/tree/main/src/qai_hub_models/models/yolo26_det
-- Implementación de Ultralytics YOLO26: https://github.com/ultralytics/ultralytics/tree/main/ultralytics/models/yolo/detect
+- Modelo en Hugging Face: https://huggingface.co/qualcomm/YOLO26-Detection
+- Implementación de referencia YOLO26-Detection (Ultralytics): https://github.com/ultralytics/ultralytics/tree/main/ultralytics/models/yolo/detect
+- Librería Qualcomm AI Hub Models (YOLO26-Detection): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/yolo26_det
+- Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
+- Registro en Qualcomm: https://myaccount.qualcomm.com/signup
+- Qualcomm (sitio corporativo): https://www.qualcomm.com/
+- Qualcomm en Wikipedia: https://en.wikipedia.org/wiki/Qualcomm

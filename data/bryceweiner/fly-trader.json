@@ -44,16 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "fly-trader/fly_trader at master · bryceweiner/fly-trader · GitHub",
-      "url": "https://github.com/bryceweiner/fly-trader/tree/master/fly_trader",
-      "snippet": "A fruit fly brain trained to trade memecoins. Contribute to bryceweiner/fly-trader development by creating an account on GitHub."
-    },
-    {
-      "title": "GitHub - bryceweiner/fly-trader: A fruit fly brain trained to trade ...",
-      "url": "https://github.com/bryceweiner/fly-trader",
-      "snippet": "A fruit fly brain trained to trade memecoins. Contribute to bryceweiner/fly-trader development by creating an account on GitHub."
-    }
-  ]
+  "sources": []
 }

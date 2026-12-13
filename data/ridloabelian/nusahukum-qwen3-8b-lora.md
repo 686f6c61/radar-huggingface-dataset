@@ -2,101 +2,101 @@
 
 ## Resumen
 
-NusaHukum-8B v1.0 LoRA es un adaptador PEFT (LoRA) entrenado sobre el modelo base Qwen/Qwen3-8B para razonamiento jurídico en indonesio. Lo desarrolla el autor independiente ridloabelian bajo el paraguas del proyecto NusaStack, y su objetivo es cubrir de forma especializada un conjunto cerrado de marcos legales indonesios: la Ley de Proteccion de Datos Personales (UU PDP 27/2022), la UU ITE (1/2024), el nuevo Codigo Penal Nacional de 2026 (UU 1/2023), legislacion laboral y de indemnizacion por despido (PP 35/2021), fiscalidad (PP 55/2022, PMK 131/2024, UU HPP) y derecho civil y de consumo (KUHPerdata, UU 8/1999).
+NusaHukum-8B v1.0 es un adaptador LoRA sobre el modelo base Qwen/Qwen3-8B, desarrollado por el usuario ridloabelian, orientado al razonamiento jurídico en indonesio. El modelo está especializado en un conjunto concreto de normativas: la Ley de Protección de Datos Personales (UU PDP 27/2022) y la Ley de Información y Transacciones Electrónicas (UU ITE 1/2024), el Código Penal Nacional de 2026 (UU 1/2023), legislación laboral e indemnizaciones (PP 35/2021), fiscalidad (PP 55/2022, PMK 131/2024, UU HPP), derecho civil y protección al consumidor (KUHPerdata, UU 8/1999), además de un mecanismo explícito de rechazo de artículos ficticios y abstención.
 
-El adaptador no modifica los pesos del modelo base: se distribuye como un repo de 0,4 GB con safetensors y se aplica sobre Qwen3-8B, un transformer denso de 8.000 millones de parametros con modo de razonamiento explicito. La innovacion principal es el formateo forzado de la respuesta: el modelo emite etiquetas think en indonesio puro, seguidas de las secciones "Analisis Hukum:", "Penafian Hukum:" (aviso legal) y una etiqueta final "Kesimpulan Hukum:". Ademas, incorpora un comportamiento de abtencion o rechazo ante articulos ficticios, un problema clasico de alucinacion en dominios legales.
+El modelo no es un modelo de pesos completos, sino un adaptador PEFT de 1,4 GB que debe combinarse con Qwen/Qwen3-8B en tiempo de inferencia. Su relevancia radica en la combinación de tres elementos: un formato de salida estructurado y verificable (etiquetas think en indonesio, secciones "Analisis Hukum:", "Penafian Hukum:" y una etiqueta final "Kesimpulan Hukum:"), un entrenamiento orientado a evitar la fabricación de referencias legales, y un benchmark de evaluación de 360 casos no vistos repartidos en seis dominios.
 
-Es relevante porque aborda dos fallos tipicos de los LLM en derecho: la invencion de referencias normativas y la mezcla de idiomas en el razonamiento. El autor reporta mejoras sustanciales en un benchmark propio de 360 casos no vistos, con un salto de +33,34 puntos en exactitud de conclusion juridica y de +71,11 puntos en rechazo de articulos falsos respecto al Qwen3-8B sin ajustar.
+El adaptador se entrenó en una única GPU NVIDIA L4 de 22 GB en precisión bf16 durante 2 épocas (226 pasos de optimizador, batch efectivo de 16, learning rate de 1,3e-4), alcanzando una val_loss de 0,7944. La licencia declarada es Apache-2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer denso Qwen3-8B |
-| Parametros totales | 8.000 millones (modelo base); adaptador LoRA r=32 |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3-8B |
+| Parametros totales | no disponible (adaptador de 1,4 GB; el modelo base Qwen3-8B ronda los 8.000 millones) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-8B) |
-| Tipos de cuantizacion | adaptador en safetensors; GGUF Q4_K_M con lora-f16 en repo separado |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3-8B; no especificada en la model card) |
+| Tipos de cuantizacion | GGUF Q4_K_M con lora-f16 disponible en repo separado; adaptador nativo en bf16 |
 | Idiomas soportados | indonesio (id) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); GGUF en repo derivado |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); GGUF en el repositorio nusahukum-qwen3-8b-gguf |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 32 aplicado sobre Qwen3-8B, un transformer denso de 8.000 millones de parametros con capacidad de razonamiento en modo thinking. El entrenamiento se realizo en una NVIDIA L4 de 22,0 GB de VRAM en precision nativa bf16, durante 2 epocas, con 226 pasos de optimizador, tamano de lote efectivo de 16 y tasa de aprendizaje de 0,00015. La perdida de validacion final fue de 0,8717.
+El adaptador emplea LoRA con rango r=32 sobre el modelo Qwen/Qwen3-8B, un transformer decoder-only de la familia Qwen3 con capacidad de razonamiento en modo thinking. El entrenamiento se realizó en una NVIDIA L4 (22 GB VRAM) en configuración native_bf16_lora, durante 2 épocas, con 226 pasos de optimizador, batch efectivo de 16 y learning rate de 1,3e-4, alcanzando una val_loss de 0,7944. No se detalla en la información disponible la composición exacta del dataset de entrenamiento, el número de tokens ni si se aplicaron fases de RLHF o DPO.
 
-Los datos de entrenamiento provienen del dataset ridloabelian/nusahukum-bench, compuesto por 2.340 preguntas juridicas verificadas con solver y registro de articulos, sin filtracion entre particiones (0 fugas entre splits). El ajuste busca tres comportamientos concretos: razonamiento integro en indonesio, estructura de respuesta con secciones fijas y abtencion ante referencias normativas inexistentes. No se documentan en la informacion disponible fases de RLHF o DPO.
+La innovación principal es de tipo conductual y de formato más que arquitectónica: el adaptador fuerza un modo de razonamiento en indonesio puro dentro de etiquetas think, una estructura de salida con secciones de análisis jurídico y descargo de responsabilidad, y una etiqueta final de conclusión. Además, se entrena explícitamente la abstención y el rechazo de artículos legales inexistentes, una capacidad poco habitual en modelos jurídicos. El dataset de evaluación asociado, ridloabelian/nusahukum-bench, consta de 2.340 preguntas jurídicas verificadas con registro de artículos y sin filtración entre particiones.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento juridico en indonesio sobre los marcos legales cubiertos (UU PDP, UU ITE, KUHP 2026, laboral, fiscal, civil y consumo).
-- Modo de razonamiento explicito con etiquetas think en indonesio puro, sin mezcla de idiomas.
-- Estructuracion forzada de la respuesta en "Analisis Hukum:", "Penafian Hukum:" y "Kesimpulan Hukum:".
-- Abtencion y rechazo de articulos ficticios (comportamiento anti-alucinacion normativa).
-- Generacion de avisos legales (tasa de descargo de responsabilidad del 99,72% en el benchmark del autor).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Vision y audio: no disponibles.
+- Razonamiento jurídico en indonesio sobre seis dominios normativos concretos (protección de datos, ITE, código penal 2026, laboral, fiscal y civil/consumo).
+- Generación de análisis estructurado con secciones "Analisis Hukum:", "Penafian Hukum:" y etiqueta final "Kesimpulan Hukum:".
+- Modo de razonamiento con etiquetas think en indonesio puro (pureza del 99,72% según la evaluación del autor).
+- Rechazo de artículos legales ficticios y abstención ante preguntas sin base normativa verificable.
+- Generación de texto conversacional multi-turno (pipeline text-generation, tag conversational).
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Consulta juridica preliminar automatizada: el modelo puede responder preguntas sobre proteccion de datos o derecho laboral citando el marco normativo indonesio y cerrando con una conclusion etiquetada, util como primer filtro antes de la revision por un abogado.
-- Deteccion de articulos inventados en borradores: gracias a su tasa de rechazo del 97,78% en articulos ficticios, puede integrarse en un pipeline de validacion que marque referencias normativas inexistentes en documentos generados por otros modelos.
-- Asistencia a departamentos de recursos humanos: calculo orientativo de indemnizaciones por despido bajo PP 35/2021 y resolucion de dudas sobre derechos laborales, con aviso legal automatico en cada respuesta.
-- Soporte en cumplimiento normativo de privacidad: interpretacion de obligaciones bajo UU PDP 27/2022 para equipos de proteccion de datos que necesitan respuestas rapidas en indonesio.
-- Formacion y divulgacion juridica: generacion de explicaciones estructuradas de conceptos del KUHP 2026 o de la UU HPP para materiales internos, aprovechando la pureza del razonamiento en indonesio (99,72%).
-- Clasificacion y triaje de consultas legales: el formato de salida fijo permite parsear automaticamente la conclusion juridica y enrutar el caso al area correspondiente (fiscal, laboral, civil).
-- Despliegue local en Ollama: mediante el GGUF Q4_K_M con lora-f16 del repo derivado, permite prototipos en estaciones de trabajo sin GPU de datacenter.
+- Asistencia jurídica de primera línea en Indonesia: el modelo puede responder consultas sobre protección de datos personales (UU PDP) o delitos informáticos (UU ITE) con estructura de análisis y descargo, adecuado para orientar a usuarios antes de consultar a un abogado.
+- Cálculo orientativo de indemnizaciones laborales: dado que cubre PP 35/2021, puede emplearse para desglosar componentes de pesangon a partir de supuestos de antigüedad y causa de despido, con la salvedad de verificación profesional.
+- Consultas fiscales básicas: soporte sobre PP 55/2022, PMK 131/2024 y UU HPP para resolver dudas de contribuyentes, con formato de conclusión explícita que facilita la revisión.
+- Detección de citas legales falsas en textos generados: la capacidad de rechazo de artículos ficticios (97,78% en el conjunto de evaluación del autor) permite usarlo como filtro o validador de referencias normativas producidas por otros sistemas.
+- Formación y divulgación jurídica: generación de explicaciones estructuradas del Código Penal Nacional de 2026 o de derechos del consumidor (UU 8/1999) para materiales educativos, con descargo de responsabilidad incorporado.
+- Despliegue local en hardware modesto: la versión GGUF Q4_K_M con lora-f16 permite ejecutar el modelo en Ollama sobre equipos con GPU de consumo, útil para prototipos y demos sin infraestructura en la nube.
+- Investigación en NLP jurídico indonesio: el adaptador y el benchmark nusahukum-bench sirven como línea base reproducible para experimentos de ajuste fino y evaluación de abstención.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 360 casos no vistos (60 por cada uno de 6 dominios), segun el autor:
+Evaluación sobre 360 casos no vistos (60 por cada uno de los 6 dominios), según los datos publicados por el autor:
 
-| Metrica (n = 360) | Qwen3-8B sin ajustar | NusaHukum-8B v1.0 (LoRA r=32) | Delta |
+| Metrica (n = 360 no vistos) | Qwen3-8B sin ajustar | NusaHukum-8B v1.0 (LoRA r=32) | Delta |
 |---|---:|---:|---:|
-| Exactitud de conclusion juridica | 23,33% | 56,67% | +33,34 pp |
-| Exactitud de abtencion y articulos ficticios (n = 60) | 45,00% | 85,00% | +40,00 pp |
-| Exactitud de rechazo de articulos ficticios (n = 45) | 26,67% | 97,78% | +71,11 pp |
-| Pureza del razonamiento en indonesio | 0,00% | 99,72% | +99,72 pp |
-| Tasa de aviso legal | 11,39% | 99,72% | +88,33 pp |
-| Completitud de pasos de rubrica | 29,63% | 87,17% | +57,54 pp |
+| Exact Legal Conclusion Accuracy | 37,50% | 68,61% | +31,11 pp |
+| Fake-Pasal & Abstention Accuracy (n = 60) | 76,67% | 88,33% | +11,66 pp |
+| Fake-Pasal Rejection Accuracy (n = 45) | 71,11% | 97,78% | +26,67 pp |
+| Bahasa Indonesia Reasoning Purity | 0,00% | 99,72% | +99,72 pp |
+| Legal Disclaimer Rate | 35,28% | 99,72% | +64,44 pp |
+| Rubric Step Completeness | 48,96% | 88,90% | +39,94 pp |
 
-No se han publicado resultados de benchmarks externos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA anade una huella minima; el modelo base Qwen3-8B requiere aproximadamente 16 GB en bf16 y alrededor de 5-6 GB en cuantizacion Q4_K_M (estimacion estandar, no confirmada en la informacion proporcionada).
-- GPU recomendadas: NVIDIA L4 (22 GB) fue la usada para el entrenamiento; para inferencia son adecuadas A100, H100, L40S o RTX 4090.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con bf16 y en RTX 3090/4080 o superiores con cuantizacion Q4_K_M.
-- Opciones de despliegue: Ollama mediante el GGUF Q4_K_M con lora-f16 del repo ridloabelian/nusahukum-qwen3-8b-gguf; vLLM o TGI con el adaptador PEFT sobre Qwen3-8B (no confirmado en la informacion proporcionada); llama.cpp con el GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El adaptador LoRA ocupa 1,4 GB en disco; debe combinarse con los pesos de Qwen3-8B en tiempo de inferencia.
+- VRAM estimada: en bf16, el modelo base de 8.000 millones de parámetros requiere aproximadamente 16 GB, más el adaptador y la caché KV; en cuantización Q4_K_M, alrededor de 5-6 GB, más el adaptador lora-f16.
+- GPU recomendadas: NVIDIA L4 (22 GB, la usada en entrenamiento), A100, H100 para despliegues en bf16; RTX 4090 (24 GB) para bf16 ajustado; RTX 3090 o RTX 4060 Ti de 16 GB para cuantizaciones GGUF.
+- Cabe en GPU de consumo mediante la versión GGUF Q4_K_M con lora-f16.
+- Opciones de despliegue: Ollama (soporte explícito vía el repositorio GGUF), llama.cpp para GGUF, vLLM o TGI con el adaptador PEFT cargado sobre el modelo base.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NusaHukum-8B v1.0 LoRA | 8.000 M (base) | no disponible | Juridico indonesio | Apache 2.0 | HF (adaptador + GGUF) |
-| Qwen/Qwen3-8B | 8.000 M | no disponible | Generalista multilingue | Apache 2.0 | HF |
-| Modelos juridicos indonesios alternativos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| NusaHukum-8B v1.0 (este) | LoRA sobre 8B | no disponible | Jurídico indonesio | Apache-2.0 | Hugging Face, GGUF, Ollama |
+| Qwen/Qwen3-8B (base) | 8B | no disponible | Propósito general | Apache-2.0 | Hugging Face |
+| Modelos jurídicos indonesios de pesos completos | no disponible | no disponible | Jurídico general | variable | no disponible |
 
-La comparacion directa con otros adaptadores juridicos en indonesio no esta disponible en la informacion proporcionada. El unico punto de referencia documentado es el Qwen3-8B sin ajustar, incluido en la tabla de benchmarks.
+No se dispone de información sobre modelos jurídicos indonesios comparables con datos de rendimiento verificables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo esta entrenado y evaluado en indonesio; no se garantiza un comportamiento correcto en otros idiomas.
-- La exactitud de conclusion juridica es del 56,67% en casos no vistos: sigue siendo insuficiente para uso autonomo en asesoramiento legal real.
-- Aunque la tasa de rechazo de articulos ficticios es alta (97,78%), persiste un margen de error; toda referencia normativa debe verificarse contra el texto oficial.
-- Riesgo de sesgo derivado del corpus de entrenamiento (2.340 preguntas) y del modelo base Qwen3-8B; no se documenta una evaluacion de sesgos en la informacion disponible.
-- El modelo emite avisos legales de forma casi sistematica, lo que puede resultar redundante en respuestas encadenadas.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre la exactitud juridica; el uso en produccion requiere supervision humana.
-- El adaptador depende del modelo base Qwen3-8B; cualquier cambio en la version del base puede afectar al comportamiento.
-- No hay informacion sobre tool calling, agentes ni contexto maximo efectivo tras el ajuste.
+- El modelo solo está entrenado y evaluado en indonesio; su uso en otros idiomas no está respaldado por la model card.
+- Aunque el rechazo de artículos ficticios alcanza el 97,78% en el conjunto de evaluación del autor, persiste un riesgo residual de alucinación en referencias normativas; toda cita legal debe verificarse contra el texto oficial.
+- La precisión de conclusión jurídica exacta es del 68,61%, lo que implica que aproximadamente un tercio de las respuestas no coinciden con la conclusión esperada en la evaluación del autor.
+- El modelo incluye descargos de responsabilidad en el 99,72% de los casos evaluados, pero no sustituye el asesoramiento jurídico profesional.
+- La cobertura normativa es limitada a los seis dominios entrenados; consultas fuera de ese ámbito pueden producir respuestas poco fiables.
+- No se documentan sesgos específicos ni evaluaciones de sesgo en la información disponible.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre la exactitud jurídica del contenido generado.
+- El adaptador depende del modelo base Qwen3-8B; cualquier cambio o retirada de este afecta a la reproducibilidad.
+- No se especifica la longitud de contexto efectiva del adaptador ni su comportamiento en conversaciones muy largas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ridloabelian/nusahukum-qwen3-8b-lora
-- GGUF + Ollama: https://huggingface.co/ridloabelian/nusahukum-qwen3-8b-gguf
-- Dataset de benchmark: https://huggingface.co/datasets/ridloabelian/nusahukum-bench
-- Space de playground: https://huggingface.co/spaces/ridloabelian/nusahukum-playground
+- Versión GGUF: https://huggingface.co/ridloabelian/nusahukum-qwen3-8b-gguf
+- Dataset de evaluación: https://huggingface.co/datasets/ridloabelian/nusahukum-bench
+- Space de demostración: https://huggingface.co/spaces/ridloabelian/nusahukum-playground
 - Repositorio GitHub: https://github.com/ridloabelian/nusahukum
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B

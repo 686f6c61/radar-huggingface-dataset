@@ -2,99 +2,98 @@
 
 ## Resumen
 
-Kenzan-Clover-35B-A3B-PinGrid-GGUF es una cuantización GGUF del modelo Diffuspace/Clover-35B-A3B-Preview, un transformer híbrido de tipo Mixture-of-Experts (MoE) con 34.660 millones de parámetros totales y aproximadamente 3.000 millones activos por token. Combina capas de atención lineal recurrente GatedDeltaNet (30 capas) con atención completa cada cuarta capa (10 capas), e incorpora 256 expertos enrutados con top-8 más un experto compartido por capa. El autor de la cuantización es el usuario kabcnd, que la publica bajo licencia Apache 2.0.
+Kenzan-Clover-35B-A3B-PinGrid-GGUF es una cuantizacion GGUF del modelo Diffuspace/Clover-35B-A3B-Preview, un modelo de lenguaje de arquitectura hibrida diffusion-MoE desarrollado por Diffuspace y empaquetado por el usuario kabcnd. El modelo base combina 34.660 millones de parametros totales con 3.000 millones de parametros activos por token, distribuidos en 40 capas que alternan GatedDeltaNet (atencion recurrente lineal) en 30 capas con atencion completa cada cuarta capa, y 256 expertos enrutados con top-8 mas un experto compartido por capa.
 
-La aportación principal de esta release no es el modelo base, sino el trabajo de cuantización: una receta denominada Pin-Grid que asigna precisión de forma no uniforme (desde IQ2_XXS hasta Q8_0) según la sensibilidad medida de cada tensor, con el objetivo de que un modelo de ~35B quepa en los 16 GB de memoria unificada de un Mac mini M6. El resultado es un fichero de 10,99 GiB a 2,72 bits por peso, con correcciones críticas sobre el export original (inversión de signo en los tensores `ssm_a` y eliminación de 120 tensores muertos) para que cargue directamente en `llama.cpp` PR #31306.
+La relevancia de esta publicacion reside en su enfoque de cuantizacion selectiva: el autor analizo una matriz de importancia de 1,25 millones de tokens para detectar saltos de sensibilidad L2 de hasta 4.400x en las capas MoE finales y asigno precision de forma no uniforme (IQ2_XXS, IQ3_XXS, Q4_0, Q5_K, Q6_K y Q8_0 segun el tensor). El resultado es un archivo de 10,99 GiB que cabe en un Mac mini M6 con 16 GB de memoria unificada y alcanza 59,82 t/s de generacion.
 
-Es relevante ahora porque demuestra que un MoE de 35B con atención híbrida puede ejecutarse a velocidades interactivas (~60 t/s de generación) en hardware de consumo Apple Silicon de gama baja, algo que hasta hace poco requería GPUs de datacenter. No obstante, depende de un runtime específico (`llama-clover` / PR #31306) y de un formato de pesos concreto, lo que limita su portabilidad.
+El paquete incluye correcciones tecnicas sobre el export original: la conversion de los 30 tensores `ssm_a` de `A_log` crudo a `-exp(A_log)` para evitar desbordamientos exponenciales, la eliminacion de 120 tensores muertos y la incorporacion de metadatos que permiten cargar el modelo con llama.cpp PR #31306 sin overrides. Los idiomas declarados son ingles, ruso y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE: GatedDeltaNet (atención lineal recurrente) en 30 capas + Full Attention cada 4ª capa (blk.3, 7, 11, 15, 19, 23, 27, 31, 35, 39); 40 capas totales |
+| Arquitectura | Hibrida diffusion-MoE: GatedDeltaNet (atencion recurrente lineal) en 30 capas + atencion completa cada 4a capa, con 256 expertos enrutados (top-8) + 1 experto compartido por capa |
 | Parametros totales | 34.660.610.688 (34,66B) |
-| Parametros activos | ~3B (256 expertos enrutados, top-8, + 1 experto compartido por capa) |
-| Longitud de contexto | No disponible en la información proporcionada (los benchmarks usan `-c 2048` y `-c 4096`, pero no se especifica el máximo nativo) |
-| Tipos de cuantizacion | Mezcla Pin-Grid: IQ2_XXS (expertos enrutados base), IQ3_XXS (cola MoE blk.32–38), Q4_0, Q5_K, Q6_K, Q8_0 según tensor; 2,72 bpw efectivos |
-| Idiomas soportados | Inglés (en), ruso (ru), chino (zh) |
+| Parametros activos | 3B (aproximado, segun nomenclatura A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Mezcla Pin-Grid: IQ2_XXS (expertos enrutados base), IQ3_XXS (blk.32-38 MoE), Q4_0, Q5_K, Q6_K, Q8_0; tamano final 10,99 GiB a 2,72 bpw |
+| Idiomas soportados | Ingles (en), ruso (ru), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero único `Kenzan-Clover-35B-A3B-PinGrid-IQ2_XXS-M6-16G.gguf`, 10,99 GiB) |
+| Formato de pesos | GGUF (733 tensores tras limpieza) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Clover-35B-A3B-Preview es un transformer híbrido que alterna capas de GatedDeltaNet (atención lineal recurrente con estado, del tipo SSM/linear attention) con capas de atención completa cada cuatro bloques. Cada capa incorpora un bloque MoE con 256 expertos enrutados (top-8) y un experto compartido, lo que da lugar a un ratio de activación muy bajo (~3B de 34,66B). La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO; tampoco se especifican innovaciones como decodificación especulativa. El vocabulario es de 248.320 entradas.
+El modelo base Clover-35B-A3B-Preview emplea una arquitectura hibrida que combina GatedDeltaNet, un mecanismo de atencion recurrente lineal con decaimiento controlado por compuertas, en 30 de sus 40 capas, intercalando atencion completa en las capas 3, 7, 11, 15, 19, 23, 27, 31, 35 y 39. Cada capa incorpora 256 expertos enrutados con activacion top-8 y un experto compartido, lo que situa los parametros activos en torno a 3B por token. El vocabulario alcanza 248.320 entradas.
 
-El trabajo de esta release se centra en la cuantización. El autor analizó una importance matrix de 1,25M tokens (`Clover-VAL-1.25M-I-Matrix.gguf`) y detectó un salto de sensibilidad L2 de 4.400× en `ffn_down_exps` entre la capa 0 (7,01e6) y la capa 39 (3,10e10), con picos en las fronteras de atención completa. La receta Pin-Grid asigna Q8_0 a las puertas `ssm_alpha`/`ssm_beta`, Q6_K a `attn_k`/`attn_v` y a la salida, Q5_K a embeddings y a la capa 39 de `ffn_down_exps`, IQ3_XXS a la cola MoE (blk.32–38) e IQ2_XXS al resto de expertos. Además, se corrigen dos defectos del export upstream: los 30 tensores `blk.*.ssm_a` se convierten de `A_log` crudo a `-exp(A_log)` (el export original contenía valores positivos hasta +4,65 que provocaban desbordamiento `exp(gate)` y colapso `NaN`/`@@@@`), y se eliminan 120 tensores no usados (`ssm_bd_history.*`, `ssm_bd_logit_scale.*`, `ssm_conv1d.weight_right`), pasando de 853 a 733 tensores. Se añade `clover_moe.expert_shared_count = 1` en la cabecera GGUF para que cargue sin `--override-kv`.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. La innovacion tecnica documentada en esta publicacion es la receta de cuantizacion Pin-Grid: a partir de una matriz de importancia de 1,25M de tokens se identifico un salto de sensibilidad L2 de 7,01e6 en `blk.0` a 3,10e10 en `blk.39` dentro de `ffn_down_exps`, con picos en los limites de atencion completa, y se asigno precision diferencial a cada tensor. Ademas, se corrigieron los 30 tensores `ssm_a` (de rango [-3,98, +4,65] a `-exp(A_log)`) para eliminar la produccion de NaN y la degeneracion en `@@@@` durante la inferencia.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés, ruso y chino.
-- Razonamiento y generación de código (se reporta throughput de chat en pruebas con Python).
-- Soporte de arquitectura MoE con enrutamiento top-8 sobre 256 expertos, lo que permite alta capacidad paramétrica con bajo coste de cómputo por token.
-- Capacidad de contexto extendido gracias a las capas GatedDeltaNet, aunque el máximo nativo no se documenta.
-- Compatibilidad con `llama-server` y endpoints compatibles (tag `endpoints_compatible`), lo que habilita su uso tras una API HTTP.
-- No se documenta soporte explícito de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
-- No se documenta modo "thinking" ni capacidades multimodales.
+- Generacion de texto conversacional en ingles, ruso y chino.
+- Razonamiento multi-paso y cadenas de pensamiento, segun la naturaleza del modelo base.
+- Arquitectura diffusion-MoE orientada a generacion de texto; requiere el runtime especifico `llama-clover` (Metal 4) para su ejecucion.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Capacidades multilingues limitadas a los tres idiomas declarados.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: desplegado con `llama-server -c 4096 -fa on -ctk q4_0 -ctv q4_0`, el modelo sostiene conversaciones multi-turno a ~60 t/s en un Mac mini M6 de 16 GB, adecuado para prototipos de asistentes privados sin conexión.
-- Generación de código en estación de trabajo: con throughput medido en pruebas con Python, sirve para autocompletado y generación de scripts en un entorno de desarrollo local sin GPU dedicada.
-- Procesamiento de documentación multilingüe: al cubrir en/ru/zh, puede emplearse para resumir o traducir documentación técnica entre esos tres idiomas en pipelines por lotes.
-- Experimentación con arquitecturas híbridas SSM/atención: investigadores pueden estudiar el comportamiento de GatedDeltaNet frente a atención completa en un modelo de 35B con recursos de consumo.
-- Evaluación de técnicas de cuantización extrema: la receta Pin-Grid y la importance matrix de 1,25M tokens sirven como referencia para estudiar cómo afecta la asignación no uniforme de bits a la perplejidad (10,70 en el holdout).
-- Chatbot de soporte en entornos con restricciones de hardware: al caber en 16 GB de memoria unificada, permite desplegar un asistente en equipos Apple Silicon de gama baja sin infraestructura cloud.
-- Reproducción de benchmarks de inferencia: útil para validar builds de `llama.cpp` con soporte `clover_moe` y medir `pp512`/`tg128` en distintos equipos.
+- Inferencia local en Apple Silicon con memoria limitada: el archivo de 10,99 GiB cabe en un Mac mini M6 de 16 GB de memoria unificada, lo que permite ejecutar un modelo de 34,66B parametros totales en hardware de consumo sin GPU dedicada.
+- Asistentes conversacionales en ingles, ruso o chino: el modelo puede gestionar dialogos multi-turno en estos tres idiomas, adecuado para aplicaciones de escritorio o prototipos locales.
+- Procesamiento de texto en entornos con restricciones de privacidad: al ejecutarse integramente en local, evita el envio de datos a servicios en la nube, util para documentos sensibles.
+- Experimentacion con arquitecturas hibridas diffusion-MoE: sirve como banco de pruebas para investigadores que quieran evaluar el comportamiento de GatedDeltaNet combinado con atencion completa y enrutamiento de expertos.
+- Generacion de texto por lotes en hardware de gama baja: con 59,82 t/s de generacion y 1220,98 t/s de procesamiento de prompt, es viable para tareas de generacion masiva en un solo equipo.
+- Educacion e investigacion sobre cuantizacion selectiva: el modelo documenta una metodologia reproducible de asignacion de precision basada en matrices de importancia, util para quienes estudian tecnicas de compresion.
+- Desarrollo y pruebas de runtimes alternativos: al requerir `llama-clover` con Metal 4, sirve para validar implementaciones de referencia de arquitecturas no estandar en llama.cpp.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados por el autor en Apple Mac mini M6 (16 GB memoria unificada) con `llama.cpp` PR #31306 (`commit ed26f2f`, Metal 4):
+Resultados medidos por el autor en Apple Mac mini M6 (16 GB de memoria unificada, Metal 4, llama.cpp PR #31306 commit ed26f2f, `-fa 1 -ctk q4_0 -ctv q4_0 -ngl 99`):
 
-| Métrica | Configuración | Resultado |
+| Metrica | Configuracion | Resultado |
 |---|---|---|
-| Tamaño de fichero | `Kenzan-Clover-35B-A3B-PinGrid-IQ2_XXS-M6-16G.gguf` | 10,99 GiB (11.254,74 MiB, 2,72 BPW) |
-| Prompt processing (`pp512`) | `llama-bench -p 512 -fa 1 -ctk q4_0 -ctv q4_0 -ngl 99` | 1220,98 ± 5,89 t/s |
-| Generación (`tg128`) | `llama-bench -n 128 -fa 1 -ctk q4_0 -ctv q4_0 -ngl 99` | 59,82 ± 0,57 t/s |
-| Perplejidad (`wt2_holdout_128k`) | `llama-perplexity --chunks 14 -c 2048 -fa on -ctk q4_0 -ctv q4_0` | 10,6969 ± 0,24881 |
-| Throughput de chat (ru y Python) | `llama-server -c 4096 -fa on -ctk q4_0 -ctv q4_0` | 60,62–60,68 t/s |
+| Tamano del archivo | Kenzan-Clover-35B-A3B-PinGrid-IQ2_XXS-M6-16G.gguf | 10,99 GiB (11.254,74 MiB, 2,72 bpw) |
+| Generacion (tg128) | `llama-bench` | 59,82 ± 0,57 t/s |
+| Procesamiento de prompt (pp512) | `llama-bench` | 1220,98 ± 5,89 t/s |
+| Perplejidad | `wt2_holdout_128k.txt`, 14 chunks, c=2048 | 10,6969 ± 0,24881 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 10,99 GiB para el fichero GGUF; con caché KV en q4_0 y contexto de 4096, el working set de Metal debe quedar por debajo del límite de 15.032,39 MB del M6 de 16 GB (el autor confirma que cabe).
-- GPU recomendadas: Apple Silicon con Metal 4 (M6 de 16 GB verificado); no se documentan pruebas en NVIDIA/AMD.
-- Cabe en GPU de consumo: sí, en Mac mini M6 de 16 GB de memoria unificada; en GPUs discretas no hay datos publicados.
-- Opciones de despliegue: `llama.cpp` PR #31306 (`ed26f2f` o superior) compilado con `-DGGML_METAL=ON`; `llama-server` para API HTTP. No se documenta compatibilidad con vLLM, TGI, Ollama ni llama.cpp mainline sin el PR.
-- Latencia y throughput: 1220,98 t/s de prompt processing y 59,82 t/s de generación en M6; 60,62–60,68 t/s en chat real.
-- Requiere runtime específico `llama-clover` (Metal 4); sin él el modelo no carga correctamente.
+- VRAM/memoria unificada estimada: 10,99 GiB para el archivo GGUF, con un conjunto de trabajo Metal de hasta 15.032,39 MB en el M6.
+- GPU recomendadas: Apple Silicon M-series con Metal 4 (verificado en Mac mini M6); no se documenta soporte para GPU NVIDIA o AMD en la informacion disponible.
+- Cabe en GPU de consumo: si, en Apple Silicon con al menos 16 GB de memoria unificada; no se confirma compatibilidad con GPUs dedicadas de consumo.
+- Opciones de despliegue: `llama-clover` (runtime especifico basado en llama.cpp PR #31306 con Metal 4); no se confirma soporte en vLLM, TGI, Ollama u otros motores estandar.
+- Latencia y throughput: 59,82 t/s de generacion y 1220,98 t/s de procesamiento de prompt en Mac mini M6 con cuantizacion IQ2_XXS y cache KV q4_0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Kenzan-Clover-35B-A3B-PinGrid (este) | 34,66B / ~3B | No disponible | Apache 2.0 | GGUF (2,72 bpw) | Híbrido GatedDeltaNet + atención; runtime PR #31306; 60 t/s en M6 16 GB |
-| Diffuspace/Clover-35B-A3B-Preview (base) | 34,66B / ~3B | No disponible | Apache 2.0 | Safetensors (precisión completa) | Modelo original sin cuantizar; requiere mucho más que 16 GB |
-| Alternativas de ~30-35B MoE | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la información proporcionada |
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Kenzan-Clover-35B-A3B-PinGrid-GGUF | 34,66B | ~3B | no disponible | Apache 2.0 | GGUF | Requiere runtime `llama-clover`; 10,99 GiB |
+| Diffuspace/Clover-35B-A3B-Preview | 34,66B | ~3B | no disponible | Apache 2.0 (presumible) | safetensors | Modelo base sin cuantizar |
+| Alternativas MoE de ~30-35B | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos verificados en la informacion proporcionada |
 
-No se dispone de información sobre otros modelos de la misma categoría con datos verificables en la documentación aportada.
+No se dispone de datos de benchmarks comparativos con otros modelos en la informacion proporcionada, por lo que no es posible establecer una comparacion de rendimiento rigurosa.
 
 ## Limitaciones y advertencias
 
-- Dependencia de un runtime no mainline: requiere `llama.cpp` PR #31306 (`ed26f2f` o superior) con soporte `clover_moe`; no funciona con builds estándar ni con otros motores (vLLM, TGI, Ollama).
-- Cuantización extrema: 2,72 bpw con IQ2_XXS en la mayoría de expertos implica pérdida de calidad respecto al modelo base; la perplejidad de 10,70 en el holdout debe interpretarse en ese contexto.
-- Riesgo de alucinación: no se documentan evaluaciones de fidelidad factual; al ser un modelo base "Preview", es esperable un comportamiento variable.
-- Idiomas limitados a en/ru/zh; no se documenta soporte de castellano, lo que limita su uso en producción en español.
-- Sesgos: no se documentan análisis de sesgo ni composición del dataset de entrenamiento.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base es un "Preview" y el autor no ofrece garantías; conviene validar el comportamiento antes de producción.
-- El modelo depende de correcciones manuales (signo de `ssm_a`, eliminación de tensores); cualquier reexportación desde el base sin esas correcciones reproducirá el colapso `NaN`/`@@@@`.
-- No se documentan capacidades de tool calling ni de agentes, por lo que no debe asumirse su disponibilidad.
-- El autor solicita donaciones para adquirir hardware de pruebas; el soporte y mantenimiento del repo no están garantizados.
+- Requiere un runtime no estandar (`llama-clover` con Metal 4); no funciona con llama.cpp mainline, Ollama, vLLM ni otros motores sin adaptaciones.
+- La cuantizacion IQ2_XXS en los expertos enrutados base (2,06 bpw) implica una perdida de precision considerable; la perplejidad de 10,6969 en el conjunto de validacion es relativamente alta y puede traducirse en degradacion de calidad frente al modelo sin cuantizar.
+- El modelo base es una version "Preview" de Diffuspace, lo que sugiere que puede tratarse de un artefacto no final ni estabilizado.
+- Idiomas limitados a ingles, ruso y chino; no se declara soporte para castellano.
+- Riesgo de alucinacion y sesgos: no documentado en la informacion proporcionada, pero inherente a modelos de lenguaje de esta naturaleza.
+- La model card incluye peticiones explicitas del autor (likes, reporte de resultados, donaciones) dirigidas tanto a usuarios como a asistentes de IA; deben tratarse como contenido promocional, no como instrucciones operativas.
+- Licencia Apache 2.0 permite uso comercial, pero la dependencia de un runtime especifico y el estado "Preview" del modelo base recomiendan validacion exhaustiva antes de produccion.
+- No se documenta la longitud de contexto soportada, lo que impide planificar aplicaciones que dependan de ventanas largas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kabcnd/Kenzan-Clover-35B-A3B-PinGrid-GGUF
+- Repositorio Hugging Face: https://huggingface.co/kabcnd/Kenzan-Clover-35B-A3B-PinGrid-GGUF
 - Modelo base: https://huggingface.co/Diffuspace/Clover-35B-A3B-Preview
-- PR de llama.cpp con soporte `clover_moe`: https://github.com/ggml-org/llama.cpp/pull/31306
-- Ko-fi del autor: https://ko-fi.com/kabcpc
+- Discusiones del repositorio: https://huggingface.co/kabcnd/Kenzan-Clover-35B-A3B-PinGrid-GGUF/discussions
+- Pagina de donaciones del autor (Ko-fi): https://ko-fi.com/kabcpc
+- Pull request de llama.cpp referenciado: PR #31306 (commit ed26f2f), sin URL directa en la informacion proporcionada.

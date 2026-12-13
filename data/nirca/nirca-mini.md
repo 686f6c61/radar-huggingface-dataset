@@ -1,105 +1,100 @@
 # nirca/nirca-mini
 
 ## Resumen
-Nirca Mini es un modelo de lenguaje decoder-only, afinado para chat, desarrollado por el usuario nirca y publicado en Hugging Face. Tiene unos 109 millones de parametros y se ha entrenado desde cero con pesos ternarios: los pesos de sus capas lineales valen -1, 0 o +1, con una escala y un sesgo por cada bloque de 128 pesos. No usa tokenizador; lee y escribe bytes directamente, con un vocabulario de 265 simbolos (los 256 valores de byte mas 9 tokens especiales).
 
-Su arquitectura combina recurrencia latente con mezcla de expertos: un unico bloque recurrente se repite entre 1 y 24 veces (media de 8 durante el entrenamiento), cada pasada enruta hacia el mismo pool compartido de 32 expertos (8 activos por token) y una cabeza de parada decide cuando detener el calculo. La ventana de contexto es de 2.048 bytes y el modelo solo maneja ingles.
+Nirca Mini es un modelo de lenguaje conversacional de aproximadamente 109 millones de parámetros, entrenado desde cero por el autor independiente nirca. Su rasgo más distintivo es que sus capas lineales usan pesos ternarios (-1, 0, +1) aprendidos mediante entrenamiento consciente de cuantización desde fases muy tempranas del entrenamiento, no cuantizados a posteriori. Además, opera directamente sobre bytes (265 tokens: 256 valores de byte más 9 tokens especiales), por lo que no necesita tokenizador.
 
-Es relevante por dos motivos: es un caso poco frecuente de entrenamiento consciente de cuantizacion ternaria desde fases tempranas (los pesos ternarios se aprenden, no se cuantizan a posteriori) y puede ejecutarse en el navegador mediante WebGPU. En contrapartida, no publica resultados de benchmarks, no declara licencia y su tamano lo situa en el terreno de la investigacion y la experimentacion, no en el de la produccion.
+La arquitectura es un transformer decoder-only con recurrencia latente y mezcla de expertos: un bloque recurrente se ejecuta entre 1 y 24 veces con una cabeza de halting aprendida (inspirada en PonderNet), y cada pasada enruta hacia un pool compartido de 32 expertos, de los cuales 8 están activos por token. El contexto es de 2.048 bytes y el ancho del modelo es 512 con 8 cabezas de atención y embeddings posicionales rotatorios.
 
-## Especificaciones tecnicas
+El modelo se publica de forma continua: cada nuevo checkpoint reemplaza el directorio `latest/`, y el checkpoint descrito corresponde al paso 123.009, con 4.612.237.558 tokens (bytes) vistos. Está pensado para investigación y experimentación con modelos pequeños, ternarios y recurrentes, así como para ejecución de chat en navegador vía WebGPU. Su relevancia actual radica en explorar formatos de pesos extremadamente compactos (2 bits por peso) y arquitecturas recurrentes con cómputo adaptativo en un tamaño que cabe en dispositivos muy modestos.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Decoder-only con recurrencia latente y mezcla de expertos (MoE) |
-| Parametros totales | ~109 millones |
-| Parametros activos | no disponible (8 expertos activos de 32 por token; el autor no publica el recuento de parametros activos) |
+| Arquitectura | Transformer decoder-only con recurrencia latente, mezcla de expertos y cabeza de halting (PonderNet) |
+| Parámetros totales | ~109 millones |
+| Parámetros activos | 8 expertos de 32 activos por token (no se especifica el reparto exacto de parámetros) |
 | Longitud de contexto | 2.048 bytes |
-| Tipos de cuantizacion | Pesos ternarios (-1, 0, +1) con escala y sesgo por bloque de 128 (layout afin de 2 bits de MLX). No se documentan otras cuantizaciones (GGUF, GPTQ, AWQ) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | no disponible (los datos de entrenamiento incluyen material bajo CC BY 4.0 y CC BY-NC-SA 4.0) |
-| Formato de pesos | safetensors (`model.safetensors` + `config.json`), con checkpoints versionados por tokens vistos |
-| Vocabulario | 265 tokens: 256 valores de byte y 9 tokens especiales |
-| Anchura del modelo | 512 |
-| Cabezas de atencion | 8, con embeddings posicionales rotatorios (RoPE) |
-| Expertos | 32 en un unico pool compartido, 8 activos por token |
-| Recurrencia | Un bloque repetido con parada aprendida, de 1 a 24 pasadas (media de 8 en entrenamiento) |
-| Formato de chat | ChatML (`<|im_start|>` / `<|im_end|>`) |
-| Objetivo de entrenamiento | Prediccion del siguiente byte; en conversaciones, perdida solo en los turnos del asistente |
-| Pasos de entrenamiento | 68.948 |
-| Tokens vistos | 1.773.819.035 (un token equivale a un byte) |
-| Tamano del repositorio | 2,4 GB (incluye todos los checkpoints publicados) |
-| Fechas del repositorio | Creado el 2026-10-08, actualizado el 2026-10-08 (segun los metadatos de Hugging Face) |
+| Tipos de cuantización | Pesos ternarios (-1, 0, +1) con escala y sesgo por bloque de 128 (layout afín de 2 bits de MLX); normas y algunas capas pequeñas en coma flotante |
+| Idiomas soportados | Inglés |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (pesos ternarios empaquetados) |
+| Ancho del modelo | 512 |
+| Cabezas de atención | 8 |
+| Embeddings posicionales | Rotatorios (RoPE) |
+| Vocabulario | 265 tokens (256 bytes + 9 especiales) |
+| Formato de chat | ChatML |
+| Pasadas recurrentes | 1 a 24 (media de 8 en entrenamiento) |
 
 ## Arquitectura y entrenamiento
-Nirca Mini es un transformer decoder-only con dos capas densas que se ejecutan una sola vez y un bloque recurrente que se ejecuta repetidamente. En cada pasada, el bloque enruta hacia el mismo pool compartido de 32 expertos; una cabeza de parada, inspirada en PonderNet (Banino et al., 2021), decide byte a byte si otra pasada cambiaria la respuesta, y la prediccion de cada pasada se pondera por la probabilidad de detenerse en ella. El modelo se inspira en mini-AGI (volotat) y empezo como un port de ese proyecto a MLX. Respecto al original, conserva los bytes sin tokenizador, la recurrencia latente, el pool compartido de expertos y la cabeza de parada, y cambia la cuantizacion a ternaria, el formato de chat a ChatML y el pool de expertos por uno fijo de 32 en lugar de uno que crece y se poda solo.
 
-El entrenamiento se hizo desde cero con entrenamiento consciente de cuantizacion ternaria desde el paso 14.655 (unos 29,5 millones de tokens), de modo que los pesos publicados son los aprendidos, no cuantizados despues. En total se vieron 1.773.819.035 bytes en 68.948 pasos, con perdida solo en los turnos del asistente desde el paso 61.181. Los datos incluyen un corpus abierto de preentrenamiento (el de mini-AGI), datasets abiertos de chat (HuggingFaceTB/smoltalk y open-thoughts/OpenThoughts-114k), un dataset abierto de razonamiento, conversaciones sinteticas generadas por modelos de pesos abiertos y un conjunto reducido de chats privados anonimizados, mas dos datasets aun no publicos. El flujo documentado incluye division por contenido (sin repartir una misma pregunta entre splits), filtro de longitud a 2.048 bytes, anonimizacion con marcadores tipados, descarte de conversaciones sinteticas que nombran identificadores de personas conocidas y descontaminacion mediante solapamiento de 8-gramas segun el criterio de PaLM.
+El modelo conserva de mini-AGI varios elementos: lectura y escritura a nivel de byte sin tokenizador, recurrencia latente, un pool compartido de expertos al que enruta cada pasada y una cabeza de halting. Las dos capas densas se ejecutan una sola vez; después, el bloque recurrente se repite, enrutando cada pasada hacia el mismo pool de 32 expertos, y la cabeza de halting decide por byte cuándo otra pasada no cambiaría la respuesta. La predicción de cada pasada se pondera por la probabilidad de detenerse en ella. Respecto a mini-AGI, Nirca cambia los pesos a ternarios, el ajuste a chats, el formato a ChatML y fija el pool de expertos en 32 en lugar de crecerlo y podarlo dinámicamente.
+
+El entrenamiento abarca 123.009 pasos y 4.612.237.558 tokens (un token equivale a un byte), con objetivo de predicción del siguiente byte y pérdida calculada solo sobre los turnos del asistente desde el paso 61.181. La cuantización consciente en ternario se aplica desde el paso 14.655 (29.497.375 tokens), es decir, durante el 99% de los tokens vistos. Los datos incluyen un corpus abierto de preentrenamiento, datasets abiertos de chat, un dataset abierto de razonamiento, chats sintéticos de modelos de pesos abiertos, un pequeño conjunto de chats privados anonimizados con placeholders y cuatro datasets aún no públicos. El flujo de datos aplica renderizado en ChatML, partición por contenido para evitar fugas entre splits, filtro de longitud a 2.048 bytes, anonimización, comprobación de identificadores, descontaminación con solapamiento de 8-gramas (test de PaLM) y pérdida solo en turnos del asistente.
 
 ## Capacidades
-- Generacion de texto conversacional en ingles con formato ChatML, con perdida entrenada especificamente sobre los turnos del asistente.
-- Procesamiento a nivel de byte: no depende de tokenizador, por lo que puede manejar texto ruidoso, secuencias de bytes arbitrarias y vocabularios fuera de distribucion sin errores de tokenizacion.
-- Computo adaptativo: el numero de pasadas del bloque recurrente varia entre 1 y 24 y la cabeza de parada lo ajusta por byte, de modo que las entradas sencillas consumen menos computo.
-- Mezcla de expertos dispersa: 8 de 32 expertos activos por token.
-- Ejecucion en navegador mediante WebGPU (demo publica).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte explicito de agentes, razonamiento multi-paso con herramientas, vision, audio ni modo de pensamiento.
-- Multilingue: no. Solo ingles declarado.
-- No se publican capacidades de razonamiento, codigo o matematicas medidas con benchmarks.
+
+- Generación de texto conversacional en inglés con formato ChatML.
+- Procesamiento a nivel de byte: no requiere tokenizador y puede leer y escribir cualquier secuencia de bytes.
+- Razonamiento multi-paso mediante recurrencia latente con cómputo adaptativo (1 a 24 pasadas según la cabeza de halting).
+- Mezcla de expertos con 8 expertos activos de 32 por token, lo que reduce el cómputo efectivo.
+- Ajuste a chats con pérdida en turnos del asistente.
+- Entrenamiento parcial sobre un dataset abierto de razonamiento (OpenThoughts-114k), lo que sugiere cierta capacidad de razonamiento, aunque no se documentan resultados.
+- Ejecución en navegador mediante WebGPU, con demo pública.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
 
 ## Casos de uso
-- Demostracion de chat en el navegador: el modelo esta pensado para cargarse via WebGPU sin instalacion, de modo que sirve para mostrar inferencia local de un modelo ternario en una pagina web.
-- Investigacion en cuantizacion ternaria: al haberse entrenado con QAT desde el paso 14.655, es un sujeto de estudio util para comparar pesos ternarios aprendidos frente a pesos cuantizados a posteriori.
-- Investigacion en recurrencia latente y parada adaptativa: el bloque recurrente con 1 a 24 pasadas y cabeza de parada permite experimentar con computo variable por token en un modelo de tamano reducido.
-- Experimentos con modelos byte-level: al no tener tokenizador y trabajar con 265 simbolos, sirve para estudiar generacion a nivel de byte y para prototipos donde un tokenizador BPE seria un estorbo.
-- Investigacion academica con recursos limitados: con ~109 millones de parametros y pesos ternarios, el ajuste fino y la inferencia caben en hardware modesto, incluido CPU o GPU integrada, lo que facilita reproducir experimentos.
-- Referencia metodologica de higiene de datos: el flujo documentado (splits por contenido, filtro de longitud, anonimizacion con marcadores, comprobacion de identificadores, descontaminacion por 8-gramas) puede reutilizarse como plantilla en otros proyectos.
-- Prototipos de interfaz conversacional: util para validar un producto de chat con un modelo pequeno antes de migrar a modelos mayores, asumiendo calidad limitada.
-- Evaluacion de despliegue en el cliente: sirve para medir latencia y consumo de memoria de un modelo ternario recurrente en navegador o en dispositivos con poca memoria.
+
+- Investigación sobre pesos ternarios: el modelo permite estudiar cómo se comporta un transformer con pesos de -1, 0 y +1 aprendidos mediante QAT desde fases tempranas, comparando con variantes cuantizadas a posteriori en términos de pérdida de validación y estabilidad.
+- Experimentación con recurrencia latente y halting adaptativo: sirve para analizar el reparto de pasadas por token y el efecto de la cabeza de halting en calidad y coste computacional, dado que el número de pasadas varía entre 1 y 24.
+- Chat en navegador sin backend: la demo WebGPU carga el checkpoint por URL y ejecuta la inferencia en el cliente, útil para prototipos de asistentes embebidos en páginas web sin infraestructura de servidor.
+- Estudio de modelos sin tokenizador: al operar sobre bytes, permite investigar tokenización implícita, robustez ante entradas arbitrarias y comportamiento multilingüe emergente (aunque solo se declara inglés).
+- Evaluación de mezcla de expertos en modelos pequeños: con 32 expertos y 8 activos por token, es un banco de pruebas para medir especialización de expertos y eficiencia de enrutamiento en un modelo de ~109M de parámetros.
+- Despliegue en hardware muy limitado: el tamaño del repo (0,2 GB) y los pesos de 2 bits permiten ejecutar el modelo en dispositivos con poca memoria, útil para demos educativas o entornos sin GPU dedicada.
+- Reproducción de pipelines de datos: la model card documenta en detalle el flujo (descontaminación por 8-gramas, anonimización, partición por contenido), lo que facilita replicar el proceso en otros proyectos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que aun no hay resultados de evaluacion publicados y que durante el entrenamiento solo se mide la perdida de validacion sobre conversaciones reservadas que no salen de la maquina que las puntua; esos valores no se publican.
+
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que aún no hay resultados de evaluación publicados y que durante el entrenamiento solo se mide la pérdida de validación sobre conversaciones retenidas que nunca salen de la máquina que las puntúa.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible como dato publicado. Estimacion propia a partir de los pesos declarados: 109 millones de parametros a 2 bits ocupan unos 27 MB, mas escalas y sesgos por bloque de 128 pesos (unos 3-4 MB adicionales) y las capas en coma flotante; el conjunto quedaria en torno a 30-40 MB de pesos.
-- Cache KV: con contexto de 2.048 bytes, anchura 512 y 8 cabezas, la cache es de unos pocos MB en fp16 (estimacion propia, no publicada por el autor).
-- GPU recomendadas: no disponible. Por tamano, cabe en cualquier GPU de consumo y en GPU integradas; no requiere A100, H100 ni RTX 4090. La demo oficial funciona sobre WebGPU, lo que implica compatibilidad con navegadores que exponen ese backend.
-- CPU: viable en CPU por el tamano del modelo, aunque no se publican cifras de latencia.
-- Opciones de despliegue: el formato es safetensors con layout afin de 2 bits de MLX, y la via documentada es la carga por URL de un directorio de checkpoint (`latest.json`, `latest/`, `checkpoints/<tokens>k/`) y la demo WebGPU. No se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni conversiones a GGUF.
-- Latencia y throughput: no disponible. No se publican mediciones de tokens por segundo ni de tiempo de respuesta.
+
+- VRAM estimada para inferencia: no disponible de forma oficial; con ~109M de parámetros en 2 bits, el peso de los pesos ronda las decenas de MB, y el repo completo ocupa 0,2 GB, por lo que la huella de memoria es muy reducida.
+- GPU recomendadas: no se especifican; por el tamaño, cualquier GPU con soporte WebGPU o MLX debería poder ejecutarlo.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU de consumo moderna e incluso en iGPU con WebGPU; no se detallan modelos concretos.
+- Opciones de despliegue: demo WebGPU oficial; el modelo se publica en formato MLX (layout afín de 2 bits) y safetensors, por lo que el soporte en vLLM, llama.cpp, Ollama o TGI no está documentado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Pesos | Tokenizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| nirca-mini | ~109 M (8 de 32 expertos activos por token) | 2.048 bytes | Ternarios (-1, 0, +1), QAT desde el paso 14.655 | Byte-level, 265 simbolos | no disponible | safetensors en Hugging Face y demo WebGPU |
-| mini-AGI (volotat) | no disponible en la informacion proporcionada | no disponible | no disponible (no ternarios, segun la model card de Nirca) | Byte-level | no disponible en la informacion proporcionada | Repositorio en GitHub |
-| Modelos densos de ~100-150 M con tokenizador BPE | ~100-150 M | no verificado en esta busqueda | fp16 / cuantizaciones de 4-8 bits | BPE | habitualmente permisiva | amplia, con soporte en llama.cpp y similares |
-| BitNet b1.58 (Microsoft) | ~2.000 M en la variante publicada | no verificado en esta busqueda | Ternarios (-1, 0, +1) | BPE | no verificado en esta busqueda | publicada en Hugging Face |
+| Modelo | Parámetros | Contexto | Pesos | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nirca Mini | ~109M | 2.048 bytes | Ternarios (2 bits) | no disponible | Hugging Face, demo WebGPU |
+| mini-AGI | no disponible | no disponible | no disponible | no disponible | Repositorio GitHub |
+| Modelos pequeños tipo SmolLM | no disponible en esta ficha | no disponible | no disponible | no disponible | no disponible |
 
-Nota: los datos de las filas comparativas distintas de nirca-mini y mini-AGI no proceden de la informacion proporcionada en esta busqueda y no se han verificado aqui; se incluyen solo como referencia de categoria.
+La comparación cuantitativa con alternativas no está disponible en la información proporcionada. El único pariente arquitectónico documentado es mini-AGI, del que Nirca deriva, pero no se ofrecen sus especificaciones numéricas para comparar parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
-- Licencia no declarada: el repositorio no indica licencia, y los datos de entrenamiento incluyen material bajo CC BY-NC-SA 4.0, lo que puede imponer restricciones no comerciales al uso derivado. No hay base clara para un uso comercial.
-- Procedencia de datos opaca: parte del entrenamiento proviene de chats privados anonimizados y de dos datasets aun no publicos, lo que dificulta auditar la composicion final del corpus.
-- Sin benchmarks: no hay ninguna medida publica de MMLU, HumanEval, GSM8K ni similares, por lo que el rendimiento real es desconocido.
-- Modelo muy pequeno: con ~109 millones de parametros y perdida de siguiente byte, es esperable un razonamiento superficial, baja robustez factual y una tasa de alucinacion alta en preguntas abiertas. El autor declara fuera de alcance cualquier uso en el que una respuesta erronea resulte inaceptable (texto truncado en la informacion disponible).
-- Contexto limitado: 2.048 bytes equivalen a un texto corto (del orden de unos cientos de palabras en ingles), insuficiente para conversaciones largas o documentos extensos.
-- Solo ingles: no hay soporte multilingue declarado, y al ser byte-level el comportamiento fuera del ingles no esta caracterizado.
-- Sin tool calling ni agentes: no se documenta integracion con herramientas, funciones ni razonamiento multi-paso con APIs.
-- Publicacion continua: el modelo se publica mientras entrena y cada checkpoint nuevo sustituye a `latest/`, por lo que los pesos y el comportamiento pueden cambiar sin versionado estable.
-- Trazabilidad incompleta del entrenamiento: el formato de pesos anterior al paso 14.655 no queda registrado en la model card.
-- Repositorio de 2,4 GB: incluye todos los checkpoints conservados, no solo el ultimo, lo que complica la descarga selectiva.
-- Ecosistema de despliegue limitado: el layout ternario de MLX no tiene soporte documentado en las herramientas habituales de servido (vLLM, TGI, llama.cpp, Ollama).
-- La propia model card se genera por programa a partir del registro del checkpoint (paso 68.948), por lo que puede quedar desactualizada respecto a los pesos publicados.
+
+- Solo se declara soporte de inglés; el comportamiento en otros idiomas no está documentado.
+- Contexto muy corto: 2.048 bytes, insuficiente para conversaciones largas o documentos extensos.
+- No hay resultados de benchmarks publicados, por lo que no se puede evaluar su calidad frente a alternativas.
+- Riesgo de alucinación inherente a un modelo pequeño entrenado con datos sintéticos y chats de modelos abiertos; no se documentan mitigaciones.
+- Sesgos conocidos: no documentados explícitamente; los datos incluyen chats privados anonimizados y textos bajo CC BY 4.0 y CC BY-NC-SA 4.0, lo que puede introducir sesgos de dominio y estilo.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; además, los datos de entrenamiento incluyen material CC BY-NC-SA 4.0 (no comercial), lo que puede condicionar el uso comercial del modelo.
+- El modelo se publica de forma continua y cada checkpoint reemplaza `latest/`, por lo que la reproducibilidad exacta de una versión concreta requiere fijar el checkpoint por tokens vistos.
+- Cuatro datasets de entrenamiento no son públicos, lo que limita la reproducibilidad completa.
+- El formato de pesos ternarios empaquetados y el layout MLX pueden no ser compatibles con runtimes de inferencia convencionales; el soporte fuera de la demo WebGPU no está documentado.
+- La model card está escrita por programa a partir del registro del checkpoint, y el propio autor marca como fuera de alcance cualquier uso donde se requiera fiabilidad.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/nirca/nirca-mini
-- Organizacion del autor: https://huggingface.co/nirca
-- Demo en navegador (WebGPU): https://tg-techie-agents.github.io/nirca-mini-webgpu/mini/
-- Proyecto mini-AGI, del que deriva la arquitectura: https://github.com/volotat/mini-AGI
+- Demo WebGPU: https://tg-techie-agents.github.io/nirca-mini-webgpu/mini/
+- Repositorio mini-AGI (inspiración arquitectónica): https://github.com/volotat/mini-AGI
 - Dataset HuggingFaceTB/smoltalk: https://huggingface.co/datasets/HuggingFaceTB/smoltalk
 - Dataset open-thoughts/OpenThoughts-114k: https://huggingface.co/datasets/open-thoughts/OpenThoughts-114k
-- PonderNet (Banino et al., 2021), citado por la cabeza de parada: https://arxiv.org/abs/2107.05407
-- PaLM (Chowdhery et al., 2022), origen del test de solapamiento de 8-gramas citado: https://arxiv.org/abs/2204.02311
-- Busqueda web: no se encontraron resultados relacionados con este modelo. Los resultados devueltos corresponden a un calculador de resistencia a la insulina (NIRCa) y al catalogo de modelos de NVIDIA NIM, sin relacion con nirca-mini.
+- Paper de PonderNet (Banino et al., 2021): no disponible en la información proporcionada
+- Paper del test de solapamiento de 8-gramas de PaLM: no disponible en la información proporcionada

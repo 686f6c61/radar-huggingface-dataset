@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OWASP GenAI LLM Top 10 2026 - OWASP Gen AI Security Project",
-      "url": "https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/",
-      "snippet": "OWASP Top 10 for LLM Applications 2026 is the latest community-driven guide to the most critical security risks facing applications powered by large language models. Developed by hundreds of AI security experts, this edition introduces updated rankings, expanded threat coverage, and new research grounded in thousands of real-world AI security incidents. The guide provides practical […]"
-    },
-    {
-      "title": "Yahoo! France | Mail, Météo, Recherche, Politique, Actualités, Finance ...",
-      "url": "https://fr.yahoo.com/",
-      "snippet": "Actualités, messagerie, cours boursiers, scores sportifs en temps réel et vidéos... Trouvez tout ce qu'il vous faut grâce à Yahoo !"
-    },
-    {
-      "title": "‎Google Gemini",
-      "url": "https://gemini.google.com/",
-      "snippet": "Meet Gemini, Google’s AI assistant. Get help with writing, planning, brainstorming, and more. Experience the power of generative AI."
-    },
-    {
-      "title": "Login - Sign in to Yahoo",
-      "url": "https://login.yahoo.com/",
-      "snippet": "Sign in to access the best in class Yahoo Mail, breaking local, national and global news, finance, sports, music, movies... You get …"
-    },
-    {
-      "title": "FinReport.ai | Accounting with Financial Clarity for Business Owners",
-      "url": "https://finreport.ai/",
-      "snippet": "Accounting with Financial Clarity for Business Owners Reporting that owners can act on. FinReport.ai combines accounting discipline with management-level insight. Powered by FPRO team and senior finance experts. Accounting + financial insights in one model, not disconnected services."
-    }
-  ]
+  "sources": []
 }

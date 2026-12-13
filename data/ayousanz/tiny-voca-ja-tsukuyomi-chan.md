@@ -2,111 +2,102 @@
 
 ## Resumen
 
-Tiny Voca Japanese P1 (つくよみちゃん) es un modelo de síntesis de voz (text-to-speech) en japonés, de un solo hablante, desarrollado por el usuario ayousanz como un ajuste fino del modelo inglés `n4ze3m/tiny-voca`. El modelo toma su voz del corpus libre «Tsukuyomi-chan Corpus» (CV. Rei Yumesaki) y está pensado para ejecutarse íntegramente en CPU, sin necesidad de GPU ni de claves de API. Con tan solo 4.589.131 parámetros y una frecuencia de muestreo de 24 kHz, se posiciona como una alternativa extremadamente ligera frente a sistemas TTS neuronales convencionales.
+Tiny Voca Japanese — Tsukuyomi-chan es un modelo de síntesis de voz (text-to-speech) en japonés de tamaño muy reducido, desarrollado por el usuario ayousanz a partir del modelo base n4ze3m/tiny-voca. Con 4,59 millones de parámetros y una salida de audio mono a 24 kHz, está diseñado para ejecutarse íntegramente en CPU, sin necesidad de GPU ni de claves de API, lo que lo hace adecuado para aplicaciones locales y de bajo consumo de recursos.
 
-La arquitectura no es un transformer generativo de texto, sino un pipeline acústico específico para TTS: convierte fonemas en duraciones, luego en prosodia (pitch, acento) y finalmente genera la señal de audio mediante un modelo source-filter. El frontend lingüístico emplea `pyopenjtalk-plus` 0.4.1.post10 para el G2P (grafema a fonema) en japonés, con 49 símbolos fonéticos y etiquetas HTS A1/A2/A3 más fronteras de frase acentual.
+El modelo adapta la arquitectura original de Tiny Voca al japonés mediante un front-end de procesamiento lingüístico basado en pyopenjtalk-plus, que extrae fonemas, acento y límites de frase. La voz sintetizada corresponde al personaje de material libre Tsukuyomi-chan (CV. Yumesaki Rei), y el modelo se distribuye con las condiciones de uso derivadas del corpus de dicho personaje, no como un modelo genérico de TTS.
 
-Su relevancia actual radica en que demuestra que es posible obtener TTS japonés de calidad razonable con un modelo de menos de 5 millones de parámetros que corre en tiempo real en CPU (RTF mediano de 0.0208 en PyTorch y 0.0341 en ONNX), lo que lo hace viable para aplicaciones de escritorio, prototipos y entornos sin aceleración hardware.
+Es relevante ahora porque demuestra que es viable obtener TTS japonés inteligible con un presupuesto de parámetros y memoria muy bajo: el paquete PyTorch ocupa 18,42 MB y el conjunto ONNX 21,88 MB, con un consumo de memoria residente de aproximadamente 483 MiB en PyTorch y 322 MiB en ONNX. Esto lo sitúa en el terreno de la inferencia en dispositivos modestos y en entornos sin acelerador dedicado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline TTS fonema → duración → prosodia → generación source-filter |
-| Parámetros totales | 4.589.131 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo TTS, no de lenguaje) |
-| Tipos de cuantización | No disponible (se distribuyen pesos PyTorch y ONNX en precisión original) |
-| Idiomas soportados | Japonés (ja) |
-| Licencia | `tsukuyomi-chan-corpus` (licencia propia del corpus, distinta de Apache-2.0 del código) |
-| Formato de pesos | PyTorch (`inference.pt`, 18,4 MB) y ONNX (`model.onnx` + `model.duration.onnx` + `model.weights.bin` + `model.json`, 21,88 MB en total) |
+| Arquitectura | Tiny Voca (no se detalla la topología interna en la información disponible) |
+| Parametros totales | 4,59 millones |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de TTS; procesa texto de entrada por frases) |
+| Tipos de cuantizacion | no disponible; se ofrecen pesos PyTorch y un conjunto ONNX |
+| Idiomas soportados | japonés (ja) |
+| Licencia | other, con nombre tsukuyomi-chan-corpus (condiciones derivadas del corpus de Tsukuyomi-chan) |
+| Formato de pesos | PyTorch (18,42 MB) y ONNX (conjunto de 21,88 MB) |
+| Frecuencia de muestreo | 24 kHz, mono |
+| Front-end lingüístico | pyopenjtalk-plus (fonemas, acento, límites de frase) |
+| Modelo base | n4ze3m/tiny-voca (Apache-2.0) |
+| Tamaño del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de TTS en cascada compuesta por cuatro etapas: conversión de fonemas a duraciones, modelado de prosodia (pitch y acento), y generación de audio mediante un esquema source-filter. El componente de prosodia, que es el que se ajustó en la fase final, contiene 795.203 parámetros. La entrada lingüística se construye con `pyopenjtalk-plus` 0.4.1.post10, con diccionario y lock fijados por hash, generando 49 símbolos fonéticos junto con etiquetas HTS A1/A2/A3 y fronteras de frase acentual como condicionamiento.
+La información disponible no detalla la topología interna de la red más allá de su pertenencia a la familia Tiny Voca, un diseño de TTS compacto orientado a CPU. El modelo base n4ze3m/tiny-voca es de código abierto bajo Apache-2.0, y esta variante japonesa reutiliza esa arquitectura incorporando un front-end específico para japonés: pyopenjtalk-plus se encarga de la conversión de texto a fonemas, la asignación de acento y la segmentación en límites de frase, que alimentan al sintetizador.
 
-El entrenamiento se realizó en dos fases sobre el Tsukuyomi-chan Corpus Vol.1 (77 muestras de entrenamiento y 9 de validación): primero una fase C2 con alineamiento corregido y condiciones japonesas inicializadas a cero durante 6.000 pasos, y después una fase P1 en la que solo se reentrenó la parte de prosodia (795.203 parámetros) durante 1.000 pasos adicionales con un peso de 2 en la pérdida pitch-delta. El entrenamiento se llevó a cabo en Vast.ai sobre Linux con una RTX 4090 y PyTorch CUDA. El modelo parte de la capa compatible del tiny-voca inglés publicado, pero los fonemas, el hablante y las condiciones de acento japonesas son nuevos. No se empleó RLHF ni DPO; es un ajuste supervisado sobre corpus de voz.
+No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO. El dato conocido es que la voz se entrena sobre el corpus de Tsukuyomi-chan (CV. Yumesaki Rei), un material de voz libre publicado por el personaje. La adaptación al japonés y los detalles técnicos se documentan en la rama research/japanese-tts del repositorio de GitHub del autor.
 
 ## Capacidades
 
-- Síntesis de voz en japonés a 24 kHz, mono, de un único hablante (Tsukuyomi-chan, CV. Rei Yumesaki).
-- Generación de audio a partir de texto plano con prosodia y acento japonés modelados explícitamente.
-- Ejecución en CPU con dos backends intercambiables: PyTorch y ONNX Runtime.
-- Interfaz web local incluida en el paquete para Windows: entrada de texto, generación, reproducción y guardado en WAV.
-- CLI (`Speak.ps1`) para generar WAV desde línea de comandos con selección de backend.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step (no es un modelo de lenguaje).
-- No dispone de modo thinking, visión ni audio de entrada.
-- Capacidad multilingüe limitada al japonés; no se documenta soporte de otros idiomas.
+- Síntesis de voz en japonés a partir de texto, con salida mono a 24 kHz.
+- Procesamiento lingüístico japonés mediante pyopenjtalk-plus: fonemas, acento y límites de frase.
+- Inferencia en CPU sin GPU ni claves de API.
+- Dos rutas de ejecución: PyTorch y ONNX.
+- Demo local con interfaz web en http://127.0.0.1:7860 para generar, reproducir y guardar audio en WAV.
+- No se documentan capacidades de clonación de voz, multilingüismo, control emocional ni tool calling, por lo que se consideran no disponibles.
 
 ## Casos de uso
 
-- Síntesis de voz para aplicaciones de escritorio en Windows: el paquete incluye un ZIP con script de arranque (`Start-TTS.cmd`) que levanta una interfaz web local; resulta adecuado porque no requiere GPU, API keys ni conexión a servicios externos.
-- Generación de avisos y locuciones pregrabadas: con un RTF de 0.0208 en PyTorch, un texto de 10 segundos de audio se genera en aproximadamente 0,2 segundos de CPU, lo que permite producir lotes de locuciones en pipelines por lotes.
-- Prototipado de asistentes conversacionales en japonés: al ser un modelo de 4,59 M de parámetros y 18,4 MB, se puede integrar en aplicaciones embebidas o de escritorio con requisitos de memoria muy bajos (unos 483 MiB de RSS en PyTorch y 322 MiB en ONNX).
-- Pruebas de integración continua de pipelines TTS: el binario ONNX de 3,3 MB y el checkpoint PyTorch de 18,4 MB permiten incluirlos en repositorios de test sin inflar el tamaño del proyecto.
-- Educación y experimentación con arquitecturas TTS: al ser un modelo pequeño con código y registros de entrenamiento publicados en GitHub, sirve para estudiar el pipeline fonema → duración → prosodia → audio en un caso real.
-- Generación de audio para contenido de personaje con licencia libre: el corpus Tsukuyomi-chan permite uso comercial y no comercial con condiciones, lo que facilita su uso en vídeos, podcasts o videojuegos indie que acepten los términos del corpus.
-- Evaluación comparativa de backends: permite medir latencia y consumo de memoria entre PyTorch y ONNX Runtime en el mismo hardware para decidir el despliegue.
+- Lectura de textos en aplicaciones locales: el modelo sintetiza japonés en CPU con un consumo de memoria de 322-483 MiB, por lo que puede integrarse en aplicaciones de escritorio que lean artículos o documentos sin depender de servicios en la nube.
+- Asistentes de voz sin conexión: al no requerir API ni GPU, encaja en asistentes embebidos o de escritorio que deban funcionar en redes aisladas o con requisitos de privacidad estrictos.
+- Accesibilidad: conversión de texto a voz para personas con discapacidad visual en entornos japoneses, con latencia RTF de 0,0208 en PyTorch sobre Ryzen 9 5900X a 4 hilos, lo que permite generar audio más rápido que tiempo real.
+- Prototipado de videojuegos y narrativa interactiva: el tamaño reducido (18,42 MB en PyTorch) permite empaquetar el modelo junto con el juego y generar diálogos de personaje con la voz de Tsukuyomi-chan.
+- Generación de avisos y locuciones automatizadas: integración en scripts que produzcan anuncios breves en japonés para sistemas de megafonía o aplicaciones de domótica, aprovechando la ruta ONNX para despliegues ligeros.
+- Investigación en TTS de bajo coste: sirve como referencia reproducible para estudiar adaptaciones de modelos compactos a nuevos idiomas y para comparar el rendimiento CPU de PyTorch frente a ONNX con las métricas RTF y RSS publicadas.
 
 ## Benchmarks y rendimiento
 
-| Implementación | RTF mediano en caliente | RSS del proceso | Activos de inferencia |
-|---|---:|---:|---:|
-| P1 PyTorch | 0,0208 | ~483 MiB | 18,42 MB |
-| P1 ONNX | 0,0341 | ~322 MiB | 21,88 MB / 4 archivos |
-| Piper (referencia) | 0,0362 | ~669 MiB | Condiciones de entrenamiento distintas |
+| Métrica | PyTorch | ONNX |
+|---|---|---|
+| RTF (tiempo de generación / duración del audio) | 0,0208 | 0,0341 |
+| Memoria residente (RSS) | ~483 MiB | ~322 MiB |
+| Tamaño de los artefactos | 18,42 MB | 21,88 MB |
 
-| Audio | Errores fonéticos / 698 | PER |
-|---|---:|---:|
-| Grabación original | 21 | 3,01 % |
-| E2 antiguo | 47 | 6,73 % |
-| D0 | 40 | 5,73 % |
-| P1 PyTorch | 21 | 3,01 % |
-| P1 ONNX | 23 | 3,30 % |
-| Piper | 82 | 11,75 % |
-
-Mediciones realizadas en Windows, Ryzen 9 5900X, Python 3.12.13, PyTorch 2.15.0+cpu y ONNX Runtime 1.32.0, con CPU a 4 hilos, 50 frases comunes, 3 warm-ups y dos pasadas en orden directo e inverso. El PER se calculó con large-v3 fijo, CUDA int8_float32, comparando etiquetas full-context de pyopenjtalk-plus sin silencios. No se han publicado resultados de MMLU, HumanEval ni GSM8K (no aplican a un modelo TTS).
+Medición sobre Ryzen 9 5900X con 4 hilos y 50 frases en modo warm, sin incluir la carga inicial. No se han publicado resultados de benchmarks de calidad subjetiva (MOS) ni comparativas con otros sistemas TTS en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; ejecución en CPU con ~322 MiB (ONNX) o ~483 MiB (PyTorch) de RSS.
-- GPU recomendadas: no aplica; el modelo está diseñado para CPU. El entrenamiento se realizó en RTX 4090, pero la inferencia no la necesita.
-- ¿Cabe en GPU de consumo? Sí, pero es innecesario; el modelo está optimizado para CPU.
-- Opciones de despliegue: runtime propio con PyTorch (`inference.pt`, cargado con `weights_only=True`) u ONNX Runtime (4 archivos en la misma carpeta). No es compatible con pipelines estándar de Transformers.
-- Latencia y throughput: RTF de 0,0208 (PyTorch) y 0,0341 (ONNX) en Ryzen 9 5900X a 4 hilos; el rendimiento en otro hardware puede variar.
-- El paquete Windows incluye `uv` para resolver dependencias Python desde un lock fijado; la ejecución es local y sin API keys.
+- VRAM: no aplica; el modelo está pensado para CPU. El consumo de memoria del sistema es de aproximadamente 483 MiB en PyTorch y 322 MiB en ONNX.
+- GPU recomendadas: no disponibles ni necesarias; no se documenta soporte de aceleración por GPU.
+- Cabe en cualquier equipo de consumo: el requisito es CPU con al menos 4 hilos para las cifras de RTF publicadas, además de Python 3.11 o superior, Git y uv.
+- Opciones de despliegue: ejecución local mediante el repositorio tiny-voca (rama research/japanese-tts) con el extra japanese y el grupo demo; ruta ONNX para integraciones más ligeras. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de TTS.
+- Latencia y throughput: RTF de 0,0208 en PyTorch y 0,0341 en ONNX sobre Ryzen 9 5900X a 4 hilos, lo que equivale a generar audio entre aproximadamente 29 y 48 veces más rápido que tiempo real en ese hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | RTF (CPU) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Idioma | Ejecución | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tiny Voca Japanese P1 | 4.589.131 | No aplica | 0,0208 (PyTorch) / 0,0341 (ONNX) | tsukuyomi-chan-corpus | Hugging Face + ZIP Windows |
-| Piper (referencia en la evaluación) | No disponible | No aplica | 0,0362 | No disponible | No disponible |
-| n4ze3m/tiny-voca (base inglesa) | No disponible | No aplica | No disponible | Apache-2.0 (código) | Hugging Face / GitHub |
+| Tiny Voca Japanese — Tsukuyomi-chan | 4,59 M | Japonés | CPU (PyTorch/ONNX) | tsukuyomi-chan-corpus | Hugging Face y GitHub |
+| n4ze3m/tiny-voca (base) | no disponible en la información | Inglés | CPU | Apache-2.0 | Hugging Face y GitHub |
+| Otros sistemas TTS japoneses (p. ej. estilos de la familia VOICEVOX o Piper) | no disponible | Japonés | CPU/GPU | variables | no disponible |
 
-La comparación con Piper se incluye solo como referencia de rendimiento en la evaluación del autor, con condiciones de entrenamiento distintas. No se dispone de datos de otros modelos TTS japoneses comparables en la información proporcionada.
+La información proporcionada solo permite comparar con el modelo base, del que se conoce la licencia Apache-2.0 y su orientación a inglés. No se dispone de datos de rendimiento de alternativas comparables en esta misma franja de tamaño, por lo que la comparativa cuantitativa se considera no disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo de un solo hablante y evaluación a pequeña escala: las 8 frases nuevas de diagnóstico proceden de casos que previamente fallaron en el alineamiento, con abundantes préstamos y nombres propios, por lo que no constituyen una muestra aleatoria.
-- Los errores de ASR no equivalen a errores reales del audio: un PER igual al de la grabación original no implica la misma calidad de voz.
-- No se han medido MOS, tasa de acierto acentual general en japonés ni naturalidad con múltiples evaluadores.
-- Existen fonemas no soportados y limitaciones en la división de textos largos; conviene revisar las salidas según el uso previsto.
-- La licencia `tsukuyomi-chan-corpus` impone restricciones específicas: prohíbe usar el audio generado para criticar o atacar a personas, para llamar a apoyar o rechazar posiciones políticas, religiosas o ideológicas concretas, para publicar contenido explícito sin zonificación, o para permitir la reutilización por terceros como material. El uso comercial y no comercial está permitido bajo estas condiciones y las oficiales del corpus.
-- El crédito es opcional; el autor sugiere «Tiny Voca Japanese P1：つくよみちゃん».
-- Las modificaciones y redistribuciones deben obligar a los usuarios a cumplir las condiciones oficiales del corpus y conservar este aviso y estas condiciones.
-- El modelo no es compatible con pipelines estándar de Transformers; requiere su runtime propio.
-- La ejecución ONNX Runtime Web / WASM en navegador no está verificada para esta versión japonesa.
-- El SHA256 de los pesos publicados es `9a3f0abe27054378151b750e593f27d5d8c8718e1f22db7145e93772ce550877`.
-- El juicio automático original se mantiene en «reject» pese a la validación manual posterior con «pass»; el autor documenta esta discrepancia en EVALUATION.json.
+- La licencia no es estándar: se aplican las condiciones del corpus de Tsukuyomi-chan, con restricciones específicas sobre el uso del audio generado.
+- Queda prohibido usar la salida para criticar o atacar a personas, para convocar apoyo o rechazo a posiciones políticas, religiosas o ideológicas concretas, o para publicar contenido de fuerte impacto sin zonificación.
+- No se permite redistribuir la salida de forma que terceros puedan reutilizarla, incluida la distribución o venta del audio como material y la creación de nuevos sistemas de síntesis con la voz de Tsukuyomi-chan.
+- Cualquier modificación o redistribución del modelo debe mantener la aplicación de las condiciones oficiales a las partes derivadas de Tsukuyomi-chan y obligar a los usuarios a conservar los avisos y condiciones.
+- El uso del diseño de personaje y las marcas se rige por la licencia de personaje, separada de la del modelo.
+- Solo soporta japonés; no hay soporte multilingüe documentado.
+- No se documentan evaluaciones de sesgos, robustez ante texto ambiguo ni tasas de alucinación o errores de pronunciación, por lo que la calidad en producción debe validarse con el dominio concreto.
+- Es un modelo no oficial del personaje; no está respaldado por los titulares de Tsukuyomi-chan.
+- El rendimiento publicado corresponde a un hardware concreto (Ryzen 9 5900X, 4 hilos); en CPUs más modestas el RTF será previsiblemente mayor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ayousanz/tiny-voca-ja-tsukuyomi-chan
-- Corpus Tsukuyomi-chan: https://tyc.rei-yumesaki.net/material/corpus/
-- Condiciones del corpus: https://tyc.rei-yumesaki.net/material/corpus/#terms3
-- Licencia de personaje: https://tyc.rei-yumesaki.net/about/terms/
-- Condición de licencia (sección 3): https://tyc.rei-yumesaki.net/about/terms/#condition3
-- Repositorio del autor (rama research/japanese-tts): https://github.com/ayutaz/tiny-voca/tree/research/japanese-tts
-- Implementación y modelo inglés original: https://github.com/n4ze3m/tiny-voca
-- pyopenjtalk-plus: https://github.com/tsukumijima/pyopenjtalk-plus
+- Repositorio de la adaptación japonesa: https://github.com/ayutaz/tiny-voca/tree/research/japanese-tts
+- Modelo base: https://huggingface.co/n4ze3m/tiny-voca
+- Repositorio del modelo base: https://github.com/n4ze3m/tiny-voca
+- Corpus de Tsukuyomi-chan: https://tyc.rei-yumesaki.net/material/corpus/
+- Condiciones de uso del corpus: https://tyc.rei-yumesaki.net/material/corpus/#terms3
+- Términos del personaje: https://tyc.rei-yumesaki.net/about/terms/
+- Condición específica de uso: https://tyc.rei-yumesaki.net/about/terms/#condition3
+- uv (gestor de entornos): https://docs.astral.sh/uv/
+- Git: https://git-scm.com/

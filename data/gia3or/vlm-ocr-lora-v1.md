@@ -2,80 +2,92 @@
 
 ## Resumen
 
-`gia3or/vlm-ocr-lora-v1` es un adaptador LoRA publicado en Hugging Face por el usuario `gia3or`, concebido como entrega para el concurso Hội thi Kỹ thuật AI 2026. El repositorio no contiene un modelo completo, sino un adaptador de bajo rango que se acopla a un VLM base de 2.500 millones de parametros o menos, orientado a una tarea muy concreta: leer imagenes de documentos administrativos y devolver un JSON estructurado.
+`gia3or/vlm-ocr-lora-v1` es un adaptador LoRA publicado en Hugging Face por el usuario `gia3or`, entrenado mediante SFT (supervised fine-tuning) sobre el modelo base `unsloth/Qwen2-VL-2B-Instruct-unsloth-bnb-4bit`. Por el nombre del repositorio y las etiquetas asociadas, el adaptador está orientado a tareas de OCR (reconocimiento óptico de caracteres) sobre un modelo de visión-lenguaje, es decir, a extraer texto de imágenes usando el backbone multimodal Qwen2-VL de 2 mil millones de parámetros en su variante Instruct cuantizada a 4 bits por Unsloth.
 
-El problema que aborda es la extraccion de informacion estructurada a partir de imagenes de documentos, dividida en dos subtareas: un escenario guiado por esquema (parte 1, donde se proporciona el esquema JSON de destino) y un escenario de induccion de esquema (parte 2, donde el modelo debe inferir la estructura a partir de la imagen). La evaluacion combina ambas con un peso de 0,4 y 0,6 respectivamente, lo que indica que la induccion de esquema es la parte mas critica del reto.
+El artefacto es exclusivamente un adaptador PEFT (LoRA), no un modelo completo: el repositorio ocupa prácticamente 0 GB y requiere cargar el modelo base para funcionar. Se entrenó con las librerías `transformers`, `trl`, `peft` y `unsloth`, lo que sugiere un flujo de fine-tuning ligero pensado para ejecutarse en GPU de consumo. La model card está prácticamente vacía (plantilla sin rellenar), por lo que la mayoría de especificaciones técnicas, datos de entrenamiento y evaluación no están documentados por el autor.
 
-La relevancia del artefacto es acotada: se trata de un adaptador de competicion, no de un modelo de proposito general. No se especifica el modelo base, no hay datos publicados de benchmarks y el repositorio tiene cero descargas y cero likes en el momento de la consulta. Resulta util como referencia de pipeline (formato de datos, scorer, integracion con vLLM) mas que como modelo listo para produccion.
+Su relevancia es acotada: se trata de un experimento de fine-tuning comunitario, con 256 descargas y sin likes, útil como referencia para quien quiera replicar un pipeline de OCR con LoRA sobre Qwen2-VL-2B, pero sin garantías de calidad, licencia clara ni evaluación publicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre un VLM base no especificado (transformer multimodal con encoder de vision y decoder de lenguaje) |
-| Parametros totales | Restriccion del concurso: ≤ 2.500 millones (incluyendo el modelo base); el adaptador LoRA en si tiene un numero de parametros no disponible |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer multimodal Qwen2-VL-2B-Instruct |
+| Parametros totales | No disponible (el adaptador LoRA es un subconjunto; el modelo base tiene 2B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el pipeline menciona carga mediante vLLM con `--enable-lora`; no se detallan cuantizaciones) |
-| Idiomas soportados | No disponible; la documentacion esta en vietnamita y el escenario del concurso es vietnamita, pero no se declara el conjunto de idiomas del modelo |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2-VL-2B soporta contexto largo, pero el autor no lo documenta) |
+| Tipos de cuantizacion | El modelo base referenciado esta en bnb-4bit; el adaptador en si se distribuye en precision de entrenamiento (no especificada) |
+| Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | Adaptador LoRA (formato de pesos concreto no disponible); se espera compatibilidad con vLLM mediante `--enable-lora` |
+| Formato de pesos | Pesos PEFT (adapter_model, safetensors presumiblemente); no se especifica en la informacion |
+| Libreria | peft 0.21.2 |
+| Modelo base | unsloth/Qwen2-VL-2B-Instruct-unsloth-bnb-4bit |
+| Pipeline | text-generation |
+| Tamano del repo | 0.0 GB |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, es decir, una actualizacion de bajo rango sobre las matrices de un VLM preentrenado que no se distribuye en este repositorio. La model card no identifica el modelo base, por lo que no es posible determinar la arquitectura exacta del encoder visual ni del decoder. El entrenamiento se realiza en Google Colab o Kaggle mediante el notebook `train_colab.ipynb` incluido en el repositorio, con un pipeline de datos propio del equipo.
+El adaptador se aplica sobre Qwen2-VL-2B-Instruct, un transformer multimodal de la familia Qwen2-VL que combina un encoder visual con un decoder de lenguaje y soporta entrada de imágenes junto a texto. El fine-tuning se realizó con LoRA (low-rank adaptation) mediante SFT, usando el stack Unsloth + TRL + PEFT, lo que permite entrenar solo un pequeño conjunto de matrices de bajo rango congelando el resto de los pesos del modelo base. El modelo base está cuantizado a 4 bits (bnb-4bit) en la versión de Unsloth, lo que reduce los requisitos de VRAM durante el entrenamiento.
 
-Los datos de entrenamiento siguen un contrato JSONL con los campos `sample_id`, `task` (`part1_schema_guided` o `part2_schema_induction`), `image_path`, `schema_json` (solo en la parte 1, `null` en la parte 2), `ground_truth_json` (como cadena, no como objeto) y `difficulty` (L1, L2, L3). No se indica el volumen de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable es de proceso, no de arquitectura: el prompt de inferencia debe coincidir exactamente con el prompt de entrenamiento, y en la parte 1 el `user_prompt_template` debe incluir el marcador `{schema}`.
+No se dispone de información sobre el dataset de entrenamiento (número de ejemplos, composición, idiomas, fuentes de imágenes), hiperparámetros (rango LoRA, alpha, learning rate, épocas), ni sobre si hubo etapas de RLHF o DPO. La model card no documenta ningún detalle técnico ni innovación destacable más allá del propio uso de LoRA sobre un VLM cuantizado.
 
 ## Capacidades
 
-- Extraccion de campos desde imagenes de documentos y serializacion a JSON valido.
-- Modo guiado por esquema: recibe un esquema JSON y rellena sus campos con los valores leidos de la imagen.
-- Modo de induccion de esquema: infiere la estructura del documento sin esquema previo y genera el JSON correspondiente.
-- Manejo explicito del valor `null`, con regla de evaluacion estricta (solo coincide con `null`; inventar un valor cuenta como falso positivo).
-- Procesamiento de tablas, con emparejamiento tipo Hungarian en la evaluacion.
-- Integracion con vLLM mediante `--enable-lora` para servir el adaptador.
-- No se declaran capacidades de tool calling, function calling, razonamiento multi-paso, agentes, vision general, audio ni modo de razonamiento explicito.
+- Reconocimiento óptico de caracteres (OCR) sobre imágenes, presumiblemente el objetivo principal del fine-tuning según el nombre del repositorio.
+- Generación de texto condicionada por imagen y texto, heredada del modelo base Qwen2-VL-2B-Instruct.
+- Comprensión de imágenes y documentos escaneados en la medida en que el modelo base lo permita.
+- Capacidades multimodales del backbone Qwen2-VL (descripción de imágenes, respuesta a preguntas visuales), aunque el adaptador puede haber especializado el comportamiento hacia OCR.
+- Soporte de tool calling y function calling: no documentado para este adaptador; el modelo base Qwen2-VL-Instruct tiene soporte limitado, pero no hay confirmación en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no documentadas.
+- Modo thinking, visión, audio u otras capacidades especiales: no documentadas para el adaptador.
 
 ## Casos de uso
 
-- Digitalizacion de formularios administrativos: el adaptador recibe la imagen del documento y un esquema JSON predefinido, y devuelve los campos rellenos listos para insertar en una base de datos, reduciendo el trabajo de transcripcion manual.
-- Extraccion de datos de facturas y recibos: con un esquema fijo de campos (emisor, fecha, importe, lineas de detalle), el modo guiado por esquema permite poblar sistemas de contabilidad sin definir un parser distinto por proveedor.
-- Procesamiento de tablas en documentos escaneados: la evaluacion con emparejamiento Hungarian sugiere que el modelo esta entrenado para reproducir filas y columnas, util en extractos bancarios o inventarios en papel.
-- Induccion de esquema para documentos desconocidos: en la parte 2 el modelo genera la estructura sin plantilla previa, lo que sirve para explorar lotes de documentos heterogeneos y descubrir que campos contienen antes de disenar un esquema definitivo.
-- Preprocesado para pipelines RAG sobre archivos fisicos: convertir imagenes de documentos en JSON estructurado antes de indexar el contenido en un sistema de recuperacion.
-- Evaluacion comparativa de VLMs pequenos: el repositorio incluye `scorer.py` con las reglas oficiales del concurso (ANLS ≥ 0,9 con Levenshtein, coincidencia exacta para cadenas de menos de 10 caracteres), lo que permite reutilizarlo como banco de pruebas para otros adaptadores sobre la misma tarea.
-- Prototipado rapido en Colab o Kaggle: el notebook de entrenamiento y evaluacion permite reproducir el ciclo completo con recursos gratuitos, util para equipos que quieren validar un enfoque LoRA antes de invertir en infraestructura.
+- Digitalización de documentos escaneados: el adaptador puede emplearse para extraer texto de facturas, formularios o PDFs rasterizados, aprovechando el encoder visual del modelo base y la especialización OCR del LoRA.
+- Extracción de datos estructurados de imágenes: lectura de tablas, recibos o etiquetas para convertirlos en JSON o CSV, siempre que el fine-tuning haya cubierto ese formato (no verificado).
+- Procesamiento por lotes de imágenes en pipelines internos: al estar basado en un modelo de 2B cuantizado a 4 bits, es viable ejecutarlo en GPU de consumo para tareas de OCR a pequeña y media escala.
+- Prototipado rápido de sistemas de lectura automática: sirve como punto de partida para equipos que quieran evaluar LoRA + Qwen2-VL-2B antes de invertir en un modelo mayor.
+- Investigación sobre fine-tuning eficiente de VLMs: el repositorio documenta el stack (Unsloth, TRL, PEFT) y puede usarse como referencia para replicar experimentos de SFT con LoRA.
+- Asistencia en accesibilidad: lectura en voz alta de texto contenido en imágenes o capturas de pantalla, integrado en aplicaciones que necesiten transcripción visual.
+- Preprocesado en pipelines de RAG documental: conversión de documentos escaneados a texto antes de indexarlos en un sistema de recuperación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe las reglas de puntuacion del concurso (0,4 × P1 + 0,6 × P2, con P1 = Value F1 y P2 = 0,3 × F1_schema + 0,7 × F1_pair) pero no incluye puntuaciones obtenidas por este adaptador.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision, ya que no se identifica el modelo base. Para un VLM de hasta 2.500 millones de parametros en precision FP16 se necesitan aproximadamente 5 GB solo para los pesos, mas el coste del encoder visual y la cache KV; en cuantizacion de 8 bits el peso baja a unos 2,5 GB y en 4 bits a unos 1,3 GB, sin contar overhead.
-- GPU recomendadas: no disponibles. Por el limite de 2.500 millones de parametros, el modelo deberia caber en GPUs de consumo con 8-16 GB de VRAM, pero no se confirma en la documentacion.
-- Cabe en GPU de consumo: probablemente si, dado el limite de tamano del concurso, aunque el modelo base concreto no se especifica.
-- Opciones de despliegue: vLLM con `--enable-lora` es la via documentada y validada por el checklist del concurso. No se mencionan llama.cpp, Ollama ni TGI.
+- VRAM estimada: el modelo base Qwen2-VL-2B en 4 bits requiere aproximadamente 2-4 GB de VRAM para inferencia; el adaptador LoRA añade una sobrecarga mínima (decenas de MB). Cifras orientativas, no confirmadas por el autor.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para el modelo base cuantizado; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 6 GB o más, dado el tamaño del backbone en 4 bits.
+- Opciones de despliegue: transformers + PEFT (carga del adaptador sobre el modelo base), vLLM con soporte de adaptadores LoRA, TGI con adaptadores; llama.cpp/Ollama no soportan directamente adaptadores PEFT de este tipo sin conversión.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no identifica el modelo base ni ofrece puntos de comparacion con otros adaptadores o VLMs de la misma categoria. Como referencia de categoria, la tarea se situa en el espacio de modelos de extraccion documental de menos de 3.000 millones de parametros, pero no hay datos objetivos para establecer una tabla comparativa fiable.
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| gia3or/vlm-ocr-lora-v1 | LoRA sobre 2B | No disponible | Adaptador OCR sobre VLM | No disponible | Hugging Face, 256 descargas |
+| Qwen2-VL-2B-Instruct (base) | 2B | Contexto largo (documentado por Qwen) | VLM completo | Apache 2.0 (según Qwen) | Hugging Face, ampliamente usado |
+| Otros adaptadores OCR comunitarios sobre Qwen2-VL | Variable | Variable | LoRA | Variable | Hugging Face |
+
+No se dispone de datos de rendimiento del adaptador que permitan una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo autonomo: es un adaptador LoRA y requiere el modelo base, que no se especifica, para poder ejecutarse.
-- No se declara licencia, lo que impide determinar si el uso comercial esta permitido.
-- No se declaran idiomas soportados; la documentacion y el escenario del concurso son vietnamitas, y el rendimiento en castellano u otros idiomas es desconocido.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni validacion por parte de la comunidad.
-- El prompt de inferencia debe coincidir exactamente con el prompt de entrenamiento; cualquier desviacion degrada la salida, segun el propio checklist del autor.
-- La regla de evaluacion penaliza la invencion de valores: un campo inventado cuenta como falso positivo, por lo que el riesgo de alucinacion en campos ausentes es un problema directo de metricas, no solo de calidad.
-- No hay informacion sobre sesgos, volumen de datos de entrenamiento ni procedencia del dataset, lo que impide evaluar la robustez ante dominios distintos al del concurso.
-- El artefacto esta disenado para una competicion concreta con un contrato de datos cerrado; su generalizacion a documentos fuera de ese contrato no esta demostrada.
-- No se han publicado benchmarks, por lo que no es posible comparar su calidad con alternativas.
+- La model card está vacía: no hay información sobre dataset, hiperparámetros, evaluación ni uso previsto, lo que impide validar su calidad.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; además, la licencia del modelo base (Qwen2-VL) debe respetarse por separado.
+- Riesgo de alucinación inherente al modelo base: puede generar texto que no aparece en la imagen, especialmente en documentos de baja calidad o con tipografías complejas.
+- Idiomas soportados no documentados: no hay garantía de buen rendimiento en castellano u otros idiomas distintos de los que cubra el fine-tuning.
+- Sesgos: no documentados; hereda los sesgos del modelo base y del dataset de entrenamiento, que se desconoce.
+- Al ser un adaptador LoRA, requiere cargar el modelo base `unsloth/Qwen2-VL-2B-Instruct-unsloth-bnb-4bit`, lo que añade dependencias (Unsloth, bitsandbytes) y complejidad de despliegue.
+- Sin evaluación publicada: no hay métricas de precisión OCR (CER, WER) que permitan recomendar su uso en producción.
+- Fecha de creación en el repositorio (2026-12-10) y escaso historial: proyecto de autor individual, sin mantenimiento documentado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/gia3or/vlm-ocr-lora-v1
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/gia3or/vlm-ocr-lora-v1
+- Modelo base: https://huggingface.co/unsloth/Qwen2-VL-2B-Instruct-unsloth-bnb-4bit
+- Paper de referencia citado en la model card (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ML: https://mlco2.github.io/impact#compute

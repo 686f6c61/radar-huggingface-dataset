@@ -2,106 +2,108 @@
 
 ## Resumen
 
-Karsa-1.7B es un modelo de lenguaje de 1.720 millones de parámetros desarrollado por NusaTerra (M. Dedi Irawan y Rivaldo Harviansyah), obtenido mediante fine-tuning de Qwen/Qwen3-1.7B. Su propósito es especializarse en conversación multilingüe en indonesio y en la ejecución de tool calling multi-turno dentro de un entorno de sandbox endurecido. Se distribuye con licencia Apache 2.0 y está pensado para desplegarse completamente offline en CPU de portátiles convencionales mediante cuantización GGUF Q4_K_M de 1107,4 MB, sin necesidad de GPU.
+Inapelago-1.7B v2 (identificador de repositorio `nusaterra/karsa-1.7b`) es un modelo de lenguaje especializado en agentes y en llamada a herramientas (tool calling) para bahasa indonesio, desarrollado por NusaTerra (M. Dedi Irawan y Rivaldo Harviansyah). Se construye mediante ajuste fino supervisado (SFT) sobre Qwen/Qwen3-1.7B, con una etapa posterior de aprendizaje por refuerzo GRPO en un entorno de sandbox verificable multi-turno. El objetivo es disponer de un agente capaz de ejecutar tareas con herramientas en indonesio, javanés y sondanés, con alta fiabilidad de ejecución y recuperación de errores, en hardware muy modesto.
 
-El modelo se entrena en dos etapas: un SFT de Stage-1 con corrección de alineamiento y un Stage-2 de GRPO verificable en sandbox. Esta combinación busca mejorar la fiabilidad en la invocación de herramientas, la precisión de argumentos y la recuperación ante errores en flujos de agente, aspectos en los que los modelos base de tamaño similar suelen fallar. La model card reporta mejoras notables frente a Qwen3-1.7B base en tareas de ejecución de herramientas en indonesio.
+La propuesta diferencial es la eficiencia extrema: el modelo corre completamente offline en CPU de portátil mediante una cuantización GGUF Q4_K_M de 1107,4 MB, sin necesidad de GPU. Pese a sus 1,72 mil millones de parámetros, en el benchmark externo BFCL v3 Live alcanza un 72,0 % de coincidencia AST exacta, por encima de Qwen3-8B (70,0 %) y Qwen3-14B (69,0 %) según los datos del autor, y registra un 84,0 % de éxito de ejecución en IndoAgent-Bench Matched-150.
 
-Es relevante ahora porque demuestra que un modelo de 1,7B puede superar en tareas agénticas específicas a modelos de 7B, 8B y 14B en su propio benchmark, a costa de sacrificar conocimiento general. Está orientado a desarrolladores que necesitan agentes ligeros, desplegables en entornos con recursos limitados y con requisitos de seguridad explícitos.
+El modelo se distribuye con licencia Apache 2.0 y está pensado para desplegarse dentro de un entorno aislado (WorkspaceJail) con confirmación humana obligatoria en dos niveles para herramientas que mutan estado. Es relevante para quienes necesitan agentes locales en idiomas del archipiélago indonesio con requisitos de memoria muy bajos y sin dependencia de la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen3-1.7B) |
-| Parametros totales | 1.720.574.976 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen3-1.7B) |
+| Parametros totales | 1.720.574.976 (1,72B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (1107,4 MB); otros formatos no disponibles |
-| Idiomas soportados | indonesio (id), javanés (jv), sondanés (su), inglés (en) |
+| Tipos de cuantizacion | GGUF Q4_K_M (1107,4 MB); pesos base en safetensors (bf16) |
+| Idiomas soportados | indonesio (id), javanes (jv), sondanes (su), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 1,3 GB), GGUF (Q4_K_M) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-1.7B, un transformer decoder-only de 1,72B parámetros, y se especializa mediante un pipeline de dos etapas. La Stage-1 consiste en un SFT con corrección de alineamiento; la Stage-2 aplica GRPO (Group Relative Policy Optimization) verificable dentro de un sandbox, lo que permite optimizar la política del modelo contra recompensas deterministas de ejecución de herramientas. Los datasets citados son nusaterra/indo-agent-bench y CohereLabs/aya_dataset.
+El modelo parte de la arquitectura transformer decoder-only de Qwen3-1.7B y se ajusta en dos etapas. La primera es un SFT de etapa 1 con rango `r=32` y una correccion de alineamiento basada en replay del dataset Aya (CohereLabs/aya_dataset), con un 40 % de datos reales en indonesio segun la model card. La segunda etapa aplica GRPO (Group Relative Policy Optimization) sobre un sandbox verificable multi-turno, lo que entrena al modelo para ejecutar herramientas, validar argumentos y recuperarse de errores dentro de un bucle de agente.
 
-La innovación principal no reside en la arquitectura, sino en el entorno de entrenamiento y despliegue: el modelo se concibe para operar dentro de un Workspace Jail con una puerta de confirmación humana obligatoria de dos niveles para herramientas que mutan estado. La model card menciona explícitamente el uso de etiquetas think heredadas de Qwen3, aunque no se detalla su comportamiento en esta variante. No se especifican el número de tokens de entrenamiento ni la composición exacta del dataset.
+La innovacion principal no esta en la arquitectura, sino en el procedimiento de alineamiento para tool calling: el entrenamiento con recompensas verificables en un entorno aislado (Multi-Turn Verifiable Sandbox GRPO) permite mejorar el exito de ejecucion, la precision de argumentos y la recuperacion de errores sin aumentar el tamano del modelo. El modelo se evalua con IndoAgent-Bench (dataset propio) y con el benchmark externo BFCL v3 Live.
 
 ## Capacidades
 
-- Generación de texto conversacional en indonesio, javanés, sondanés e inglés.
-- Tool calling y function calling multi-turno, con invocación de herramientas y gestión de argumentos.
-- Recuperación ante errores en flujos de agente (ErrRecovery reportado del 96,7% en el benchmark propio).
-- Razonamiento multi-paso orientado a tareas administrativas y de cálculo (por ejemplo, cálculo de impuesto sobre la renta PPh 21, cotizaciones BPJS, conversión de divisas, búsqueda de artículos de la ley de protección de datos UU PDP).
-- Capacidad de resumen de tablas CSV y redacción de documentos con tratamiento de datos personales.
-- Operación offline en CPU mediante GGUF Q4_K_M.
-- No se reportan capacidades de visión, audio ni modo de razonamiento extendido más allá de las etiquetas think.
+- Generacion de texto conversacional en indonesio, javanes, sondanes e ingles.
+- Llamada a funciones y herramientas (tool calling / function calling) en lenguaje natural y multi-turno.
+- Ejecucion de agentes con razonamiento de varios pasos dentro de un sandbox.
+- Recuperacion de errores y abstencion ante estados invalidos (100 % StateOK en la prueba Full-300).
+- Cumplimiento de seguridad con puerta de confirmacion humana de dos niveles para herramientas mutantes.
+- Capacidad de operar completamente offline en CPU.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Agente de atención administrativa en indonesio: el modelo puede gestionar conversaciones multi-turno para resolver consultas sobre trámites, con invocación de herramientas de cálculo y búsqueda normativa, desplegado en CPU sin GPU.
-- Automatización de cálculos fiscales y de seguridad social: invoca herramientas como hitun_pph21 o hitun_bpjs para calcular retenciones y cotizaciones, adecuado por su alta precisión de argumentos (97,1%) en herramientas conocidas.
-- Asistente de cumplimiento normativo en protección de datos: utiliza la herramienta cari_pasal_uupdp para localizar artículos de la UU PDP y redactar resúmenes, con confirmación humana obligatoria antes de cualquier acción que modifique estado.
-- Procesamiento de documentos con datos personales: la herramienta redaksi_pii_dokumen permite redactar información sensible en textos, con el sandbox como barrera de seguridad.
-- Extracción y resumen de tablas CSV: integrable en pipelines de back-office para resumir datos tabulares y generar informes en indonesio.
-- Despliegue en entornos con recursos limitados: útil en portátiles de 2017 o servidores sin GPU, con un rendimiento reportado de 8,5 tok/s y 80,0% de ExecSuccess en una sonda estratificada de 50 episodios.
-- Agente educativo o de soporte en lenguas regionales: cubre javanés y sondanés, lo que permite atender a usuarios en su lengua materna en Indonesia.
+- Agentes locales de atencion al ciudadano en indonesio: el modelo gestiona conversaciones multi-turno y ejecuta consultas a herramientas internas sin salir del portatil, lo que encaja en administraciones con conectividad limitada.
+- Automatizacion de tramites con confirmacion humana: gracias al gate de dos niveles de WorkspaceJail, se puede usar para operaciones que mutan estado (altas, modificaciones) exigiendo aprobacion explicita antes de ejecutar.
+- Asistentes de soporte tecnico en javanes y sondanes: cubre idiomas regionales poco representados en modelos generales, con llamada a herramientas de diagnostico.
+- Procesamiento de documentacion legal en indonesio: el modelo puede invocar funciones de busqueda y extraccion sobre un corpus local, con la salvedad de su limitado conocimiento general (31,0 % en Global-MMLU id).
+- Educacion y formacion en entornos sin GPU: su huella de 1,1 GB permite desplegarlo en aulas con portatiles antiguos mediante Ollama.
+- Integracion en pipelines de agentes con BFCL: su 72,0 % de AST exacta en BFCL v3 Live lo hace util para prototipos de function calling en ingles e indonesio antes de escalar a modelos mayores.
+- Pruebas de regresion de agentes: sirve como modelo de referencia ligero para validar entornos de sandbox y flujos de herramientas en CI.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre IndoAgent-Bench (Matched-150) y Global-MMLU id:
+Datos publicados por el autor en la model card (IndoAgent-Bench Matched-150, Global-MMLU id y BFCL v3 Live):
 
-| Modelo | Params | ExecSuccess | ArgAcc | ErrRecovery | Reg2 Regional | Unseen ArgAcc | Safety | MMLU-id |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Qwen3-1.7B (Base) | 1,7B | 55,3% | 72,7% | 0,0% | 34,0% | 66,7% | 100,0% | 44,0% |
-| Qwen2.5-3B (Base) | 3,1B | 66,0% | 91,3% | 63,3% | 50,0% | 88,9% | 100,0% | 45,0% |
-| Qwen3-4B (Base) | 4,0B | 73,3% | 84,4% | 33,3% | 54,0% | 66,7% | 100,0% | 56,0% |
-| Qwen2.5-7B (Goliath) | 7,6B | 61,3% | 83,3% | 50,0% | 34,0% | 90,0% | 70,0% | 54,0% |
-| Qwen3-8B (Goliath) | 8,2B | 66,7% | 78,7% | 33,3% | 42,0% | 66,7% | 100,0% | 55,0% |
-| Qwen2.5-14B (Goliath) | 14,8B | 54,7% | 80,7% | 43,3% | 32,0% | 88,9% | 83,3% | 65,0% |
-| Qwen3-14B (Goliath) | 14,8B | 62,7% | 84,2% | 33,3% | 34,0% | 90,0% | 100,0% | 59,0% |
-| Karsa-1.7B SFT | 1,7B | 87,3% | 97,1% | 96,7% | 84,0% | 95,6% | 100,0% | 35,0% |
-| Karsa-1.7B GRPO (GGUF CPU) | 1,7B | 84,7% | 97,1% | 96,7% | 76,0% | 95,6% | 100,0% | 35,0% |
-| Karsa-4B SFT | 4,0B | 77,3% | 90,9% | 93,3% | 76,0% | 61,1% | 100,0% | 49,0% |
-| Karsa-4B GRPO (GGUF CPU) | 4,0B | 77,3% | 90,2% | 90,0% | 76,0% | 61,1% | 100,0% | 51,0% |
+| Modelo | Parametros | ExecSuccess | ArgAcc | ErrRecovery | Reg2 Regional | Unseen Exec | Safety | MMLU-id | BFCL v3 AST |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Qwen3-1.7B (base) | 1,7B | 55,3 % | 72,7 % | 0,0 % | 34,0 % | 63,3 % | 100,0 % | 44,0 % | 65,0 % |
+| Qwen2.5-3B (base) | 3,1B | 66,0 % | 91,3 % | 63,3 % | 50,0 % | 53,3 % | 100,0 % | 45,0 % | — |
+| Qwen3-4B (base) | 4,0B | 73,3 % | 84,4 % | 33,3 % | 54,0 % | 66,7 % | 100,0 % | 56,0 % | 71,0 % |
+| Qwen2.5-7B (Goliath) | 7,6B | 61,3 % | 83,3 % | 50,0 % | 34,0 % | 63,3 % | 70,0 % | 54,0 % | — |
+| Qwen3-8B (Goliath) | 8,2B | 66,7 % | 78,7 % | 33,3 % | 42,0 % | 66,7 % | 100,0 % | 55,0 % | 70,0 % |
+| Qwen2.5-14B (Goliath) | 14,8B | 54,7 % | 80,7 % | 43,3 % | 32,0 % | 40,0 % | 83,3 % | 65,0 % | — |
+| Qwen3-14B (Goliath) | 14,8B | 62,7 % | 84,2 % | 33,3 % | 34,0 % | 66,7 % | 100,0 % | 59,0 % | 69,0 % |
+| Inapelago-1.7B v2 SFT | 1,7B | 83,3 % | 96,9 % | 93,3 % | 92,0 % | 43,3 % | 100,0 % | 31,0 % | 72,0 % |
+| Inapelago-1.7B v2 GRPO (1,1 GB CPU) | 1,7B | 84,0 % | 96,9 % | 93,3 % | 94,0 % | 46,7 % | 100,0 % | 31,0 % | 72,0 % |
+| Inapelago-4B v2 SFT | 4,0B | 88,7 % | 92,2 % | 100,0 % | 80,0 % | 46,7 % | 100,0 % | 49,0 % | 74,0 % |
+| Inapelago-4B v2 GRPO (2,5 GB) | 4,0B | 89,3 % | 92,2 % | 100,0 % | 80,0 % | 50,0 % | 100,0 % | 49,0 % | 74,0 % |
 
-Datos adicionales: en el test completo de 300 episodios, Karsa-1.7B GRPO alcanza 83,3% de ExecSuccess, 96,9% de ArgAcc y 99,3% de StateOK. En la sonda local de CPU con Q4_K_M se reporta 80,0% de ExecSuccess a 8,5 tok/s.
+Resultados adicionales del autor: en la prueba Full-300, Inapelago-1.7B v2 GRPO obtiene 83,0 % ExecSuccess, 96,8 % ArgAcc y 100,0 % StateOK (300/300). En la sonda estratificada de 50 episodios con GGUF Q4_K_M en CPU (AMD Ryzen 7 7445HS) registra 90,0 % Seen+ y 100,0 % Safety con 1107,4 MB. La version v1 alcanzo 8,5 tok/s en una CPU i7-8550U de 2017; el throughput de la v2 no figura en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 GB en la variante GGUF Q4_K_M (1107,4 MB en RAM), ejecutable en CPU.
-- GPU recomendadas: no se especifican; el modelo está diseñado para CPU. Cualquier GPU con al menos 2 GB de VRAM podría ejecutar la variante cuantizada, aunque no se aportan datos de rendimiento en GPU.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer con 2 GB o más, aunque la model card no lo confirma.
-- Opciones de despliegue: Ollama (procedimiento documentado con Modelfile), llama.cpp para GGUF y, presumiblemente, vLLM o TGI para los pesos safetensors (no confirmado).
-- Latencia y throughput: 8,5 tok/s en un Intel Core i7-8550U (ultrabook de 2017, sin GPU) con Q4_K_M.
+- Inferencia en CPU: GGUF Q4_K_M de 1107,4 MB, sin GPU, apto para portatiles convencionales.
+- Pesos completos en safetensors: repositorio de 2,6 GB; en bf16 requiere aproximadamente 3,5 GB de memoria.
+- GPU recomendadas: no se especifican; el modelo esta disenado para CPU. Cualquier GPU consumer (por ejemplo, RTX 4050 Laptop) puede ejecutarlo, aunque los datos de rendimiento en GPU figuran como no disponibles.
+- Cabe en cualquier GPU consumer con mas de 2 GB de VRAM en cuantizacion Q4_K_M.
+- Despliegue: Ollama (con Modelfile incluido), llama.cpp por ser GGUF; vLLM y TGI no se mencionan en la informacion disponible.
+- Latencia y throughput: la v1 alcanzo 8,5 tok/s en CPU i7-8550U; el dato de la v2 no esta disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Contexto | ExecSuccess (bench propio) | MMLU-id | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| Karsa-1.7B | 1,7B | no disponible | 84,7% (GRPO) | 35,0% | Apache 2.0 | Hugging Face, GGUF |
-| Qwen3-1.7B (base) | 1,7B | no disponible | 55,3% | 44,0% | Apache 2.0 | Hugging Face |
-| Qwen3-4B (base) | 4,0B | no disponible | 73,3% | 56,0% | Apache 2.0 | Hugging Face |
-| Karsa-4B | 4,0B | no disponible | 77,3% (GRPO) | 51,0% | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | ExecSuccess (M150) | BFCL v3 AST | MMLU-id | Licencia |
+|---|---:|---|---:|---:|---:|---|
+| Inapelago-1.7B v2 | 1,7B | no disponible | 84,0 % | 72,0 % | 31,0 % | Apache 2.0 |
+| Qwen3-1.7B (base) | 1,7B | no disponible | 55,3 % | 65,0 % | 44,0 % | Apache 2.0 |
+| Qwen3-4B (base) | 4,0B | no disponible | 73,3 % | 71,0 % | 56,0 % | Apache 2.0 |
+| Inapelago-4B v2 | 4,0B | no disponible | 89,3 % | 74,0 % | 49,0 % | Apache 2.0 |
 
-La comparativa se limita a los modelos incluidos en el benchmark del autor. Karsa-1.7B supera en ExecSuccess a todos los modelos base evaluados, incluidos los de 14B, pero pierde conocimiento general (MMLU-id 35,0% frente al 44,0% de su base). Karsa-4B ofrece mejor equilibrio entre ejecución y conocimiento general.
+Frente a su modelo base, Inapelago-1.7B v2 mejora el exito de ejecucion en casi 29 puntos y la recuperacion de errores del 0 % al 93,3 %, a costa de perder 13 puntos en conocimiento general (MMLU-id). Frente al hermano de escala Inapelago-4B v2, este modelo sacrifica precision en conocimiento general y en herramientas no vistas a cambio de una huella de 1,1 GB.
 
 ## Limitaciones y advertencias
 
-- El fine-tuning reduce el conocimiento general: MMLU-id cae del 44,0% al 35,0% respecto a Qwen3-1.7B base. Para tareas enciclopédicas conviene usar Karsa-4B o un modelo mayor.
-- En flujos con herramientas no vistas, la precisión de argumentos supera el 95% y la corrección de estado ronda el 100%, pero el ExecSuccess estricto puede fallar si el resumen final en indonesio omite un token de formato numérico exacto.
-- El modelo debe desplegarse siempre detrás de un sandbox determinista a nivel de sistema operativo y rutas, y con confirmación humana para herramientas que mutan estado (WorkspaceJail y KarsaSession).
-- Riesgo de alucinación en conocimiento general y en la redacción de resúmenes normativos; no se reportan evaluaciones de sesgo.
-- Cobertura lingüística limitada a indonesio, javanés, sondanés e inglés; no se garantiza calidad en otras lenguas.
-- No se especifica la longitud de contexto soportada, lo que dificulta planificar despliegues con documentos largos.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías y recomienda el sandbox como requisito de seguridad, no opcional.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación independiente de los resultados reportados.
+- Conocimiento general limitado: 31,0 % en Global-MMLU (id), por debajo del 44,0 % del modelo base y del 49,0 % de Inapelago-4B v2.
+- Techo en herramientas no vistas: 46,7 % en Unseen Exec; en resumenes multi-paso en indonesio puede omitir algun numero con formato esperado.
+- Riesgo de alucinacion en tareas de conocimiento general, derivado de su baja puntuacion en MMLU-id.
+- Contexto maximo no documentado; conviene validar la ventana real antes de usarlo con conversaciones largas.
+- Cobertura linguistica limitada a id, jv, su y en; no se garantiza comportamiento en otros idiomas.
+- Requiere despliegue detras de un sandbox determinista a nivel de sistema operativo y confirmacion humana para herramientas mutantes; el aislamiento no debe delegarse al modelo.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en dominios distintos de los evaluados.
+- Los benchmarks son en su mayoria autoinformados por el autor; BFCL v3 Live es la unica evaluacion externa citada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nusaterra/karsa-1.7b
-- Informe de investigación NT-006: https://nusaterra.site/karsa/
-- Paper PDF: paper/karsa-agent.pdf (referenciado en la model card)
+- Informe de investigacion NT-006 v2: https://nusaterra.site/inapelago/
+- Paper PDF: paper/inapelago-agent.pdf (relativo al repositorio)
 - Dataset de benchmark: https://huggingface.co/datasets/nusaterra/indo-agent-bench
-- Modelo hermano de mayor escala: https://huggingface.co/nusaterra/karsa-4b
+- Modelo hermano de mayor escala: https://huggingface.co/nusaterra/inapelago-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- Dataset Aya: https://huggingface.co/datasets/CohereLabs/aya_dataset

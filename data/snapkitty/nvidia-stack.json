@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI Models | NVIDIA Developer",
-      "url": "https://developer.nvidia.com/ai-models",
-      "snippet": "Explore and deploy top AI models built by the community, accelerated by NVIDIA&#x27;s AI inference platform, and run on NVIDIA-accelerated infrastructure."
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=snapkitty",
-      "snippet": "Explore machine learning models. 6 Base only Inference AvailableInference Edit filters Sort: Trending Active filters: snapkitty Clear all"
-    },
-    {
-      "title": "Models | Try NVIDIA NIM APIs",
-      "url": "https://build.nvidia.com/models",
-      "snippet": "Experience the leading models to build enterprise generative AI apps now."
-    },
-    {
-      "title": "Products — SnapKitty OS",
-      "url": "https://collectivekitty.com/products",
-      "snippet": "One desktop for your entire AI stack. Route prompts across models, run Forge code tournaments, search your local vault, and manage SnapKitty OS — from one signed Windows application."
-    },
-    {
-      "title": "SnapKitty Downloads — Sovereign OS Ecosystem",
-      "url": "https://collectivekitty.com/downloads",
-      "snippet": "Downloads Center Every component is downloadable, verifiable, and sovereign. No cloud lock-in. No vendor dependency. Built by one human + AI in days — what 16-27 engineers would take 12-24 months to build."
-    }
-  ]
+  "sources": []
 }

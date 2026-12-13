@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Kromoss es un fine-tune completo del modelo de difusion MOSS-Image-Base, desarrollado por el usuario lodestones y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo de generacion de imagenes texto-a-imagen que reutiliza la misma arquitectura, pipeline de inferencia, codificador de texto (Qwen3.5-9B) y VAE (decodificador pequeno de FLUX.2) que MOSS-Image-SFT, por lo que funciona como reemplazo directo en los flujos de trabajo existentes. El modelo resuelve la generacion de imagenes fotorrealistas y estilizadas a partir de descripciones textuales en ingles, con soporte para resolucion de 1024 px.
+Kromoss es un modelo de difusion texto-a-imagen desarrollado por el usuario lodestones, consistente en un fine-tune completo del modelo base OpenMOSS-Team/MOSS-Image-Base a resolucion de 1024 px. Emplea la misma arquitectura, pipeline de inferencia, codificador de texto (Qwen3.5-9B) y VAE (decodificador pequeno de FLUX.2) que MOSS-Image-SFT, por lo que funciona como sustituto directo en flujos existentes. El modelo resuelve la generacion de imagenes fotorrealistas e ilustrativas de alta resolucion a partir de descripciones textuales en ingles.
 
-El modelo tiene 5.082.308.624 parametros y un repositorio de 262,1 GB que incluye multiples checkpoints, LoRAs de destilacion y pesos en distintos formatos. La version recomendada actual es Kromoss v3 (denominada OPD-priming, actualizacion 69800 EMA), entrenada con subtitulos generados por GLM y prompts de layout con cajas delimitadoras de MOSS, que se empareja con una LoRA DMD de 8 pasos para generacion rapida con CFG 1.
+El checkpoint principal recomendado es la version v3, denominada OPD-priming (actualizacion 69800 con pesos EMA), entrenada con leyendas generadas por GLM y prompts de maquetacion con cajas delimitadoras de MOSS. Se distribuye junto con LoRAs de destilacion DMD que permiten generar imagenes en 4-8 pasos con CFG 1, reduciendo drasticamente el coste de inferencia frente a los 50 pasos y CFG 3 del flujo estandar.
 
-Su relevancia actual radica en que ofrece un fine-tune de alta calidad sobre una arquitectura reciente (MOSS-Image) con soporte nativo en ComfyUI, versiones cuantizadas int8 (W8A8) de 5,4 GB y LoRAs de destilacion que permiten inferencia en 4-8 pasos, lo que reduce drasticamente los requisitos de computo frente a los 50 pasos del modelo base.
+Con 5.082 millones de parametros, licencia Apache 2.0 y mas de 49.000 descargas, Kromoss se posiciona como una alternativa abierta y comercialmente permisiva en la categoria de difusion de alta resolucion, apoyada en un codificador de texto de gran tamano (Qwen3.5-9B) que aporta comprension semantica avanzada de las instrucciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion (transformer) basado en MOSS-Image, con codificador de texto Qwen3.5-9B y VAE FLUX.2 small decoder |
-| Parametros totales | 5.082.308.624 |
+| Arquitectura | Modelo de difusion (transformer) con codificador de texto Qwen3.5-9B y VAE FLUX.2 small decoder; pipeline MOSS-Image |
+| Parametros totales | 5.082.308.624 (transformer de difusion; el codificador de texto y el VAE se distribuyen por separado) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat16, int8 W8A8 (ConvRot) |
+| Longitud de contexto | no disponible (prompt de texto; sin ventana de contexto declarada) |
+| Tipos de cuantizacion | bf16 (principal); W8A8 int8 ConvRot (ficheros `*_int8_convrot*.safetensors`, ~5,4 GB) |
 | Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (diffusers y single-file para ComfyUI) |
+| Formato de pesos | safetensors (formato diffusers `transformer/` y ficheros unicos para ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-Kromoss es un fine-tune completo (full fine-tune) de MOSS-Image-Base a 1024 px. Mantiene la arquitectura del modelo base: un transformer de difusion con proyecciones qkv fusionadas, codificador de texto Qwen3.5-9B y VAE derivado del decodificador pequeno de FLUX.2. El transformer y el codificador de texto operan en bfloat16, mientras que el VAE y el ruido inicial usan float32. La version raiz del repositorio (carpeta `transformer/` y `diffusion_models/kromoss_bf16.safetensors`) corresponde a la actualizacion 11000 del fine-tune anterior, con pesos EMA y 704.000 imagenes de entrenamiento.
+Kromoss es un fine-tune completo de MOSS-Image-Base a 1024 px. Mantiene la arquitectura del modelo base: un transformer de difusion con 168 capas lineales de bloque (`proj.{qkv,o,ffn_up_gate,ffn_down}`), un codificador de texto Qwen3.5-9B para la comprension del prompt y un VAE basado en el decodificador pequeno de FLUX.2 para la decodificacion latente a pixeles. El transformer y el codificador de texto operan en bfloat16, mientras que el VAE y el ruido inicial usan float32.
 
-La version recomendada, Kromoss v3 (OPD-priming, actualizacion 69800 EMA), fue entrenada con subtitulos generados por GLM y prompts de layout con cajas delimitadoras de MOSS. El repositorio incluye dos LoRAs de destilacion de 8 pasos: `8-steps-dmd-lora` (destilacion DMD en espacio de datos) y `8-steps-dmd2-lora` (que anade la etapa GAN de DMD2 contra imagenes reales). Ademas, la LoRA `opd-priming-8-steps-dmd-lora_cfg-static_32000` esta destilada directamente del checkpoint OPD-priming con CFG estatico, permitiendo generacion en 8 o 4 pasos con CFG 1 y scheduler euler/simple con shift 5. El repositorio incluye un script `convert_to_comfy.py` que convierte cualquier carpeta `transformer/` de diffusers de MOSS-Image al formato single-file de ComfyUI.
+El entrenamiento de la version anterior (actualizacion 11000) se realizo sobre 704.000 imagenes con pesos EMA. La version v3 (OPD-priming, actualizacion 69800) se entreno con leyendas generadas por GLM y prompts de maquetacion con cajas delimitadoras de MOSS. La innovacion principal es la destilacion mediante LoRAs DMD (data-space DMD y DMD2 con etapa GAN) que permiten inferencia en 4-8 pasos con CFG 1 y sin rama negativa, frente a los 50 pasos con CFG 3 del flujo no destilado. El LoRA recomendado `opd-priming-8-steps-dmd-lora_cfg-static_46000` alcanza una puntuacion de 28,39 (8 pasos) y 28,33 (4 pasos) en PartiPrompts-100 con CLIP ViT-L/14.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen a resolucion de 1024x1024 píxeles.
-- Generacion rapida con LoRAs de destilacion DMD: 8 pasos (o 4 pasos con la LoRA cfg-static) frente a los 50 pasos del modelo base.
-- Soporte de prompts de layout con cajas delimitadoras (bounding-box layout prompts) en la version v3.
-- Compatibilidad directa con ComfyUI mediante pesos single-file en formato bf16 e int8.
-- Compatibilidad con diffusers mediante `DiffusionPipeline` y el custom pipeline `pipeline_moss_image`.
-- Soporte de CFG (classifier-free guidance) con `uncond_skip_layers` configurable.
-- Generacion determinista mediante semilla (`torch.Generator`).
-- Capacidades multilingues: solo ingles.
+- Generacion de imagenes texto-a-imagen a resolucion de 1024x1024 px.
+- Comprension avanzada de prompts gracias al codificador de texto Qwen3.5-9B.
+- Soporte de prompts de maquetacion con cajas delimitadoras (bounding-box layout prompts) heredado del entrenamiento v3.
+- Generacion rapida en 4-8 pasos mediante LoRAs DMD destilados, con CFG 1.
+- Generacion de mayor calidad en 50 pasos con CFG 3 mediante el flujo estandar.
+- Compatibilidad con ComfyUI nativo y con diffusers (`MOSSImagePipeline`).
+- Soporte de cuantizacion int8 W8A8 ConvRot para despliegue con menor huella de memoria.
+- Capacidad de actuar como sustituto directo de MOSS-Image-SFT en flujos existentes.
+- No soporta tool calling, agentes ni razonamiento multi-paso (es un modelo de difusion, no un LLM conversacional).
 
 ## Casos de uso
 
-- Generacion de ilustraciones para articulos y blogs: el modelo produce imagenes de 1024 px a partir de descripciones textuales, adecuado para cabeceras y material visual de publicaciones tecnicas.
-- Prototipado rapido de conceptos visuales: con la LoRA de 8 pasos y CFG 1, se pueden generar variantes en pocos pasos, lo que permite iterar sobre ideas de diseno en segundos.
-- Creacion de assets para videojuegos y aplicaciones: la licencia Apache 2.0 permite uso comercial de las imagenes generadas y la integracion en pipelines de produccion.
-- Generacion de imagenes con composicion controlada: la version v3 acepta prompts de layout con cajas delimitadoras, util para maquetas donde se requiere posicionar elementos en zonas concretas.
-- Despliegue en entornos con GPU de consumo: la version int8 W8A8 de 5,4 GB y las LoRAs de destilacion reducen los requisitos de VRAM y el numero de pasos, permitiendo inferencia en tarjetas consumer.
-- Integracion en flujos de ComfyUI: los pesos single-file se cargan directamente con el nodo Load Diffusion Model y se combinan con el codificador de texto Qwen3.5-9B y el VAE FLUX.2 en los workflows nativos de MOSS-Image.
-- Fine-tunes derivados: al ser un reemplazo directo de MOSS-Image-SFT y mantener el mismo layout de repositorio, sirve como base para nuevos fine-tunes que pueden convertirse al formato ComfyUI con `convert_to_comfy.py`.
+- Generacion de ilustraciones para articulos y blogs: el modelo produce imagenes de 1024 px coherentes con descripciones detalladas en ingles, adecuado para contenido editorial que requiere calidad visual sin coste de licencia.
+- Creacion de assets para videojuegos y aplicaciones: con los LoRAs DMD de 4-8 pasos se pueden generar variaciones de personajes y escenarios en lote con latencia reducida, integrándose en pipelines automatizados.
+- Prototipado rapido de conceptos de diseno: la generacion en 4 pasos con CFG 1 permite iterar sobre ideas visuales en segundos, util en fases de exploracion creativa.
+- Maquetacion controlada por cajas: los prompts de layout con bounding boxes permiten posicionar elementos en la imagen, util para composiciones publicitarias o infografias.
+- Generacion de imagenes de producto y mockups: el modelo maneja texto en la imagen (como demuestra el ejemplo del cartel "KROMOSS"), lo que sirve para pruebas de packaging y carteleria.
+- Despliegue en produccion con ComfyUI: los ficheros unicos bf16 o int8 se cargan directamente en ComfyUI con los workflows de Comfy-Org, facilitando la integracion en estudios de generacion de imagen.
+- Investigacion en destilacion de difusion: los LoRAs DMD y las ablaciones publicadas en `experimental/` sirven como referencia para estudiar tecnicas de few-step generation.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
+| Metrica | Valor |
 |---|---|
-| PartiPrompts-100 CLIP ViT-L/14 (8 pasos, CFG 1, LoRA cfg-static_32000) | 28,38 |
-| PartiPrompts-100 CLIP ViT-L/14 (4 pasos, CFG 1, LoRA cfg-static_32000) | 28,36 |
+| PartiPrompts-100 CLIP ViT-L/14, 8 pasos, CFG 1 (`opd-priming-8-steps-dmd-lora_cfg-static_46000`) | 28,39 |
+| PartiPrompts-100 CLIP ViT-L/14, 4 pasos, CFG 1 (mismo LoRA) | 28,33 |
 
-Los datos corresponden a la version v3 (OPD-priming) emparejada con la LoRA `opd-priming-8-steps-dmd-lora_cfg-static_32000`. No se han publicado en la informacion disponible resultados de benchmarks para la version anterior (update 11000) ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks adicionales (FID, MMLU, HumanEval u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; la version int8 W8A8 ocupa 5,4 GB en disco y la version bf16 requiere mas memoria, pero no se especifica la VRAM total necesaria (incluye transformer, codificador de texto Qwen3.5-9B y VAE).
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU consumer: la existencia de versiones int8 de 5,4 GB y LoRAs de 4-8 pasos sugiere viabilidad en GPU consumer, pero no se confirma el modelo concreto ni la VRAM necesaria.
-- Opciones de despliegue: diffusers (con `pipeline_moss_image` y `trust_remote_code=True`), ComfyUI (soporte nativo en master actual), formato single-file para `models/diffusion_models/`.
-- Latencia y throughput estimados: no disponible; se sabe que la generacion puede reducirse a 4-8 pasos frente a 50, lo que reduce el coste computacional proporcionalmente.
+- VRAM estimada: el transformer de 5.082 millones de parametros en bf16 ocupa aproximadamente 10 GB; sumando el codificador de texto Qwen3.5-9B (unos 18 GB en bf16) y el VAE, el pipeline completo en bf16 requiere del orden de 28-30 GB de VRAM.
+- La version int8 ConvRot del transformer reduce el peso a unos 5,4 GB, lo que rebaja el total del pipeline.
+- GPU recomendadas: A100 40/80 GB, H100, L40S para el pipeline completo en bf16; RTX 4090 (24 GB) puede requerir offloading del codificador de texto o el uso de la variante int8.
+- En GPU de consumo: cabe en RTX 4090 con cuantizacion int8 y gestion de memoria; en tarjetas de 16 GB o menos sera necesario offloading a CPU.
+- Opciones de despliegue: diffusers (`MOSSImagePipeline`), ComfyUI nativo (soporte en master actual), con ficheros unicos bf16 o int8.
+- Latencia y throughput: no disponibles de forma oficial; con LoRAs DMD de 8 pasos la generacion es sustancialmente mas rapida que el flujo de 50 pasos, pero no se publican cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kromoss | 5.082.308.624 | no disponible | Apache 2.0 | Hugging Face (diffusers, ComfyUI) |
-| MOSS-Image-SFT (OpenMOSS-Team) | no disponible | no disponible | no disponible | Hugging Face |
-| MOSS-Image-Base (OpenMOSS-Team) | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Resolucion | Contexto/prompt | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kromoss | 5.082 M (transformer) + Qwen3.5-9B | 1024 px | texto en ingles | Apache 2.0 | Hugging Face, ComfyUI |
+| MOSS-Image-SFT (base) | misma arquitectura | 1024 px | texto en ingles | segun model card del base | Hugging Face |
+| FLUX.2 (referencia de VAE) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativos entre Kromoss y MOSS-Image-SFT/Base en la informacion proporcionada. Kromoss se presenta como un fine-tune completo de MOSS-Image-Base con el mismo layout que MOSS-Image-SFT, por lo que es un reemplazo directo de este ultimo.
+No se dispone de datos de rendimiento comparativos con otros modelos de difusion en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay capacidades multilingues confirmadas.
-- Riesgo de alucinacion visual: como modelo generativo, puede producir imagenes que no correspondan fielmente al prompt, especialmente en composiciones complejas o texto dentro de la imagen.
-- Sesgos conocidos: no se documentan en la informacion disponible, pero al entrenarse con 704.000 imagenes y subtitulos generados por GLM, puede heredar sesgos de esos datos.
-- La version recomendada (OPD-priming) debe emparejarse con su LoRA especifica (`opd-priming-8-steps-dmd-lora_*`); usar la LoRA equivocada con el checkpoint incorrecto degrada los resultados.
-- Las LoRAs de 8 pasos requieren CFG 1, scheduler euler/simple, shift 5 y strength 1; no usan rama negativa.
-- El repositorio es muy grande (262,1 GB) e incluye multiples checkpoints y archivos experimentales; es necesario seleccionar cuidadosamente los archivos.
-- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales sobre los datos de entrenamiento.
-- No se especifican requisitos minimos de VRAM ni latencias, lo que dificulta la planificacion de despliegues en produccion.
+- Solo soporta ingles como idioma de prompt; el rendimiento con otros idiomas no esta garantizado.
+- Riesgo de alucinacion visual: puede generar texto ilegible o elementos incoherentes en imagenes complejas.
+- Sesgos presentes en los datos de entrenamiento (704.000 imagenes) que pueden reflejarse en las generaciones.
+- El flujo estandar requiere 50 pasos con CFG 3, lo que implica mayor coste computacional; la generacion rapida depende de los LoRAs DMD, que deben emparejarse con el checkpoint correcto (el LoRA OPD-priming no funciona con el checkpoint de la actualizacion 11000).
+- El codificador de texto Qwen3.5-9B eleva considerablemente los requisitos de VRAM del pipeline completo.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base MOSS-Image-Base.
+- El repositorio ocupa 284,1 GB, lo que exige planificacion de almacenamiento al descargar todas las variantes.
+- No es un modelo conversacional ni soporta tool calling; su uso esta limitado a generacion de imagen.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lodestones/Kromoss
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
 - MOSS-Image-SFT: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
-- Pesos para ComfyUI: https://huggingface.co/Comfy-Org/MOSS-Image
-- Carpeta experimental (ablaciones y LoRAs): https://huggingface.co/lodestones/Kromoss/tree/main/experimental
+- Ficheros ComfyUI de referencia: https://huggingface.co/Comfy-Org/MOSS-Image
+- Ablaciones y checkpoints experimentales: https://huggingface.co/lodestones/Kromoss/tree/main/experimental

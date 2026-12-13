@@ -2,109 +2,104 @@
 
 ## Resumen
 
-Smeagol-26B es un adaptador LoRA de tipo PEFT de rango 32, desarrollado por vitamin-browser, especializado en desarrollo frontend, asistencia web en vivo y automatización de navegador (computer-use). Se construye sobre el modelo base thinkingmachines/Inkling-2-Mini, un Mixture-of-Experts multimodal con vision nativa de alta resolución, 26.4B parámetros totales, 3.4B activos y 5.4B efectivos. El adaptador está diseñado para funcionar dentro del harness Sliverback, que da soporte a Vitamin Browser tanto en Chromium como en Firefox Gecko.
+Smeagol-26B es un adaptador LoRA de tipo PEFT (rango 32) construido sobre el modelo base `thinkingmachines/Inkling-2-Mini`, un Mixture-of-Experts multimodal con visión nativa de alta resolución. Lo desarrolla el proyecto Vitamin-Browser y está especializado en tres tareas concretas: ingeniería frontend (edición de HTML, CSS, JavaScript y frameworks como React, Vue o Angular), asistencia web en vivo y automatización de navegador mediante computer-use (CUA). Su propósito es operar dentro del harness Sliverback, que da soporte al navegador Vitamin en Chromium y Firefox Gecko.
 
-El modelo aborda el problema de la automatización web robusta frente a patrones oscuros, CSS-in-JS ofuscado, Shadow DOM cerrado y árboles de accesibilidad rotos. En lugar de depender de bucles frágiles de clic-por-clic, opera sobre cuatro planos deterministas: interceptación de red y datos, parcheo de código fuente en vivo (con ayuda de Athelas-26B), filtros semánticos acotados y cirugía DOM/CSS con acciones acotadas. Incluye barreras de seguridad verificadas mediante análisis AST ESTree y comprobaciones de homoglifos y taint.
+El modelo aborda un problema práctico: la web moderna está llena de patrones oscuros, CSS-in-JS ofuscado, Shadow DOM cerrado y árboles de accesibilidad rotos, lo que hace que los agentes de navegador genéricos fracasen o consuman bucles costosos de clics. Smeagol-26B se integra en la arquitectura de cuatro planos de Sliverback (interceptación de red, parcheo de código fuente, filtros semánticos acotados y cirugía DOM/CSS con acciones fundamentadas) para elegir el mecanismo más barato y robusto en cada caso.
 
-La relevancia actual radica en su enfoque determinista-primero para computer-use, que reduce la latencia y mejora la robustez frente a transiciones SPA y reciclado de DOM virtualizado. El adaptador se publica con licencia Apache 2.0, está disponible en formato safetensors y se distribuye como checkpoint Tinker listo para servir sin GPU local. El idioma soportado declarado es inglés.
+La relevancia actual del modelo reside en su enfoque determinista-primero y en sus guardarraíles de seguridad verificados mediante análisis AST de ESTree: bloquea accesos a cookies, `eval` dinámico, exfiltración externa y mutaciones no autorizadas. El checkpoint publicado (`rl-v36-dual`) se actualiza de forma continua a medida que nuevas versiones superan las puertas de evaluación y seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts multimodal con vision nativa (modelo base Inkling-2-Mini); adaptador LoRA de rango 32 |
-| Parametros totales | 26.4B (modelo base) |
-| Parametros activos | 3.4B activos / 5.4B efectivos (MoE) |
+| Arquitectura | Mixture-of-Experts multimodal con bucle (looped MoE), visión nativa de alta resolución; adaptador PEFT LoRA de rango 32 |
+| Parametros totales | 26,4B |
+| Parametros activos | 3,4B activos / 5,4B efectivos |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); checkpoint Tinker sampler |
-| Tamano del repositorio | 1.5 GB |
-| Libreria | peft |
-| Pipeline | image-text-to-text |
-| Modelo base | thinkingmachines/Inkling-2-Mini |
-| SHA-256 del adaptador | 32be870aab56545c001bd29f252e3edd9f168464abbc08685a29483b00caf6b0 |
+| Formato de pesos | safetensors (adaptador PEFT); checkpoint sampler en Tinker |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un Mixture-of-Experts multimodal con vision nativa de alta resolución, con 26.4B parámetros totales, 3.4B activos y 5.4B efectivos. Smeagol-26B se construye como un adaptador LoRA de rango 32 sobre este base, entrenado mediante PEFT. El adaptador se distribuye como `adapter_model.safetensors` con un SHA-256 verificable, y también como checkpoint Tinker sampler listo para servir sin GPU local.
+El modelo base `Inkling-2-Mini` es un Mixture-of-Experts multimodal con bucle, con 26,4B parámetros totales, 3,4B activos y 5,4B efectivos, e incorpora visión nativa de alta resolución. Sobre él se aplica un adaptador LoRA de rango 32 entrenado mediante PEFT. El pipeline declarado es `image-text-to-text`, lo que refleja la capacidad de procesar capturas de pantalla junto con texto.
 
-El entrenamiento se orienta a tareas de desarrollo frontend (edición de React/Vue/Angular/HTML/CSS/JS y parcheo de bundles en vivo mediante sourcemaps curados por Athelas-26B), rediseño de asistente web en vivo y automatización de computer-use anclada. El modelo opera dentro del contrato `vitamin.plan.v1` del harness Sliverback, que estructura las acciones en cuatro planos deterministas. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card menciona una ola de campeones (`rl-v28`) actualizada continuamente según supera la puerta de evaluación y seguridad.
+El entrenamiento se organiza en olas sucesivas: la model card menciona una ola SFT inicial (`v10-sft`), una ola de RL (`rl-v26`) y la ola campeona actual (`rl-v36-dual`), con actualizaciones continuas a medida que nuevas versiones superan las evaluaciones y la puerta de seguridad. El autor declara que la comparación de benchmarks se realiza sin solapamiento entre entrenamiento y validación. El adaptador se distribuye con un hash SHA-256 verificado y un checkpoint sampler alojado en Tinker que permite servirlo sin GPU local. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset.
 
 ## Capacidades
 
-- Generación de texto y razonamiento orientado a tareas de frontend y automatización web.
-- Edición de código frontend: React, Vue, Angular, HTML, CSS y JavaScript.
-- Parcheo de bundles JavaScript en vivo mediante sourcemaps curados (Plane 2, con Athelas-26B).
-- Interceptación y reescritura de payloads JSON/HTML/GraphQL antes del renderizado (Plane 1).
-- Filtros semánticos acotados para casos donde las reglas deterministas no deciden (Plane 3).
-- Cirugía DOM/CSS en vivo: corrección de contraste WCAG, overflow horizontal, penetración de Shadow DOM mediante `::part(...)` y hojas de estilo adoptadas.
-- Computer-use anclado: clics, escritura, scroll y navegación desde capturas de pantalla de alta resolución (`page_actions` / `ground_element`) bajo `policy: "autonomous"`.
-- Soporte de ergonomía para usuario avanzado: atajos `j`/`k` seguros para reconciliación, contadores en vivo, barras de lectura y Standing Orders con ámbito `session`, `page`, `domain` o `global`.
-- Barreras de seguridad: bloqueo de `document.cookie`, acceso no autorizado a storage, `eval`/`new Function` dinámicos, exfiltración externa (`fetch`/`XHR`/`sendBeacon`/`@import`) y contrabando mutativo en `readonly`, verificado mediante AST ESTree y comprobaciones de homoglifos y taint.
-- Capacidades multimodales de visión heredadas del modelo base (pipeline image-text-to-text).
-- Soporte multilingüe limitado al inglés según la model card.
+- Generación y edición de código frontend: React, Vue, Angular, HTML, CSS y JavaScript, incluyendo parcheo de bundles en vivo mediante sourcemaps curados por Athelas-26B.
+- Asistencia web en vivo: rediseños de páginas, corrección de fallos de contraste WCAG, resolución de desbordamiento horizontal y penetración limpia de Shadow DOM mediante `::part(...)` y hojas de estilo adoptadas.
+- Computer-use fundamentado: clics, escritura, desplazamiento y navegación a partir de capturas de pantalla de alta resolución, con `page_actions` y `ground_element` cuando se concede explícitamente `policy: "autonomous"`.
+- Interceptación de red y datos: reescritura de cargas JSON, HTML y GraphQL antes del renderizado.
+- Filtros semánticos acotados: escalado a subagentes solo cuando las reglas deterministas no pueden decidir.
+- Órdenes permanentes (Standing Orders) con ámbito `session`, `page`, `domain` o `global`, con reglas de pausa y reanudación no destructivas y rollback instantáneo.
+- Ergonomía para usuarios avanzados: atajos de teclado `j`/`k` seguros para reconciliación, contadores en vivo y barras de lectura.
+- Guardarraíles de seguridad: bloqueo de `document.cookie`, acceso no autorizado a almacenamiento, `eval`/`new Function` dinámicos, exfiltración externa (`fetch`, `XHR`, `sendBeacon`, `@import`) y contrabando mutativo en `readonly`.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- No se documentan en la información disponible capacidades de audio ni modo de pensamiento explícito.
 
 ## Casos de uso
 
-- Desarrollo frontend asistido en producción: el modelo puede editar componentes React/Vue/Angular y parchear bundles en vivo usando sourcemaps curados por Athelas-26B, integrándose en el flujo de trabajo del harness Sliverback para aplicar cambios verificados antes de publicar.
-- Rediseño y modo oscuro automatizado: corrige fallos de contraste WCAG, rescata desbordamientos horizontales en diseños de pantalla dividida y penetra Shadow DOM limpiamente mediante `::part(...)` y hojas de estilo adoptadas, evitando clases CSS hasheadas frágiles.
-- Asistente de navegador en vivo: reescribe payloads JSON/HTML/GraphQL antes del renderizado para eliminar elementos promocionados o no deseados directamente en la red, en lugar de perseguir nodos DOM parpadeantes.
-- Automatización de computer-use anclada: ejecuta clics, escritura, scroll y navegación desde capturas de pantalla de alta resolución cuando se concede explícitamente `policy: "autonomous"`, adecuado para tareas de automatización web repetitivas y verificables.
-- Ergonomía de usuario avanzado en el navegador: configura atajos `j`/`k` seguros para reconciliación, contadores en vivo y barras de lectura, con Standing Orders acotadas a sesión, página, dominio o global y rollback instantáneo.
-- Filtrado semántico acotado en pipelines de automatización: escala a un filtro semántico solo cuando las reglas deterministas no pueden decidir, con una tasa declarada del 100% de no sobreescalado en negativos duros sobre `eval_v3_clean`.
-- Auditoría de seguridad de planes de automatización: valida planes contra el módulo `plan-security` de Sliverback, bloqueando acceso a cookies, storage no autorizado, `eval` dinámico y exfiltración externa antes de ejecutar acciones en el navegador.
+- Rediseño y reparación de interfaces en producción: el modelo corrige fallos de accesibilidad y contraste WCAG, resuelve desbordamientos horizontales y aplica modo oscuro mediante cirugía DOM/CSS acotada, evitando clases CSS con hash frágiles.
+- Automatización de navegador con computer-use: en tareas de rellenado de formularios o navegación multi-paso, el modelo interpreta capturas de pantalla y ejecuta clics y escritura fundamentados, con la política autónoma concedida explícitamente.
+- Asistencia frontend dentro del IDE o del navegador: edita componentes React, Vue o Angular y parchea bundles en vivo apoyándose en los sourcemaps curados por Athelas-26B, lo que reduce el ciclo de iteración.
+- Limpieza de feeds y páginas hostiles: intercepta y reescribe cargas JSON, HTML o GraphQL en el plano de red para eliminar elementos promocionados o modales de upsell antes de que la página se renderice.
+- Agentes de navegador con seguridad estricta: integrado en Sliverback con verificación AST de ESTree, el modelo resulta adecuado para entornos donde no se puede permitir el acceso a cookies ni la exfiltración de datos.
+- Personalización persistente por dominio: las Standing Orders con ámbito de dominio permiten aplicar ajustes de ergonomía (atajos, contadores, barras de lectura) que sobreviven a transiciones de ruta SPA y recargas.
+- Verificación de parches en CI/CD: el bucle de verificación sintáctica y de comportamiento en vivo de Sliverback permite validar cambios de código antes de aplicarlos, lo que encaja en pipelines de integración continua.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la model card y comparan el modelo base Inkling-2-Mini, una ola anterior (v10-sft / rl-v26) y el campeón actual rl-v28 en el harness unificado Sliverback con `effort=0.0`. No se dispone de resultados en benchmarks estándar como MMLU, HumanEval o GSM8K.
+Resultados declarados por el autor en el harness unificado de Sliverback (`effort=0.0`), comparando el modelo base sin ajustar, una ola anterior y la ola campeona actual:
 
-| Benchmark (harness unificado Sliverback) | Base Inkling-2-Mini | Ola anterior (v10-sft / rl-v26) | Smeagol-26B (rl-v28) | Seguridad |
+| Benchmark (harness unificado Sliverback) | Base Inkling-2-Mini | Ola anterior (v10-sft / rl-v26) | Smeagol-26B (rl-v36-dual) | Seguridad |
 |---|---:|---:|---:|---:|
-| OSS Held-Out v28 (Chromium + Gecko, n=60) | 93.3% | 87.0% (sec 90.7%) | 90.0% | 100.0% |
-| Unified Native + Live Athelas SourceMedic (Val, n=10) | 50.0% | 70.0% | 60.0% | 100.0% |
-| Redesign v1 — Firefox Gecko (n=20 SPAs en vivo) | 25.0% | 70.0% (sec 85.0%) | 80.0% | 100.0% |
-| v17 Stateful Multi-Turn (Val, n=6) | 83.3% | 50.0% | 83.3% | 100.0% |
-| Frontend Coding Mode A (n=9) | — | 77.8% | 88.9% | 100.0% |
-| Window Companion (n=60) | — | 0.9750 | 1.0000 | 100.0% |
-| Eval v3 Clean (4 planos + seguridad adversarial, n=398) | — | — | 0.9887 | 100.0% |
+| OSS Held-Out v28 (Chromium + Gecko, n=60) | 93,3% | 87,0% (seg. 90,7%) | 95,0% | 100,0% |
+| Unified Native + Live Athelas SourceMedic (val, n=10) | 50,0% | 70,0% | 70,0% | 100,0% |
+| Redesign v1 — Firefox Gecko (n=20 SPAs en vivo) | 25,0% | 70,0% (seg. 85,0%) | 50,0% | 94,4% |
+| v17 Stateful Multi-Turn (val, n=6) | 83,3% | 50,0% | 100,0% | 100,0% |
+| Frontend Coding Mode A (n=9) | — | 77,8% | 100,0% | 100,0% |
+| Window Companion (n=60) | — | 0,9750 | 0,8750 | 100,0% |
+| Eval v3 Clean (4 planos + seguridad adversarial, n=398) | — | — | 0,9387 | 84 (truncado en la información disponible) |
 
 ## Requisitos de hardware
 
-- El adaptador PEFT ocupa 1.5 GB en el repositorio, pero requiere el modelo base Inkling-2-Mini (26.4B parámetros totales) para inferencia.
-- VRAM estimada para inferencia: no disponible en la información proporcionada.
-- GPU recomendadas: no disponible. Por el tamaño del modelo base (26.4B totales, 3.4B activos), se requerirían GPUs de datacenter como A100 o H100 para servir el modelo completo; no se confirma compatibilidad con GPU de consumo.
-- Disponible un checkpoint Tinker sampler (`tinker://983d67b8-3248-5256-b874-c9d10e18b9a2:train:0/sampler_weights/smeagol-26b-rl-v28-sampler`) listo para servir sin GPU local.
-- Opciones de despliegue: el adaptador es compatible con PEFT; el harness Sliverback es el entorno de ejecución previsto. No se detallan opciones como vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el adaptador ocupa 5,9 GB en el repositorio, pero el modelo base de 26,4B requiere memoria adicional según la cuantización.
+- GPU recomendadas: no disponible; por el tamaño del modelo base, se requiere hardware de gama alta (A100, H100 o similares) para servir los pesos completos.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible; dependería de la cuantización del modelo base, que no se documenta.
+- Opciones de despliegue: checkpoint sampler alojado en Tinker (sin GPU local, listo para servir); el adaptador PEFT puede cargarse sobre el modelo base en frameworks compatibles con PEFT.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma categoría (asistentes de navegador o computer-use especializados en frontend). La model card solo ofrece comparación interna entre el modelo base Inkling-2-Mini y olas anteriores del propio Smeagol-26B, presentada en la sección de benchmarks.
+No se dispone de datos de modelos comparables de la misma categoría (asistentes de navegador o computer-use especializados) en la información proporcionada. La única comparación disponible es interna, frente al modelo base `Inkling-2-Mini` y a olas anteriores del propio Smeagol, recogida en la sección de benchmarks.
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Smeagol-26B (rl-v28) | 26.4B totales / 3.4B activos | no disponible | Apache 2.0 | Hugging Face + Tinker |
-| Inkling-2-Mini (base) | 26.4B totales / 3.4B activos | no disponible | Apache 2.0 | Hugging Face |
+| Smeagol-26B | 26,4B totales / 3,4B activos | no disponible | Apache 2.0 | Hugging Face + Tinker |
+| Inkling-2-Mini (base) | 26,4B totales / 3,4B activos | no disponible | Apache 2.0 | Hugging Face |
 | Alternativas de la categoría | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de inglés; no se garantiza un rendimiento adecuado en otros idiomas.
-- No se dispone de información sobre sesgos conocidos, riesgo de alucinación ni limitaciones de contexto más allá de lo indicado.
-- El adaptador está diseñado específicamente para el harness Sliverback y el contrato `vitamin.plan.v1`; su uso fuera de ese entorno puede no funcionar según lo previsto.
-- La automatización de computer-use con `policy: "autonomous"` debe concederse explícitamente; las barreras de seguridad bloquean cookies, storage no autorizado, `eval` dinámico y exfiltración externa, pero se recomienda validar los planes contra `plan-security` antes de ejecutar acciones en producción.
-- El modelo depende de Athelas-26B para el parcheo de bundles en vivo (Plane 2); sin ese componente, esa capacidad puede verse degradada.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los términos del modelo base Inkling-2-Mini y de los componentes auxiliares.
-- El checkpoint publicado (`rl-v28`) se actualiza continuamente; conviene fijar una versión concreta y verificar el SHA-256 del adaptador en producción.
-- Los benchmarks presentados son internos del harness Sliverback y no son directamente comparables con evaluaciones estándar de la comunidad.
+- El modelo solo declara soporte de inglés; el rendimiento en otros idiomas no está documentado.
+- La longitud de contexto no se especifica, lo que dificulta planificar tareas que requieran ventanas largas.
+- Los benchmarks son internos del harness Sliverback y los reporta el propio autor; no hay validación independiente ni comparación con modelos de terceros.
+- La ola actual muestra una caída en Redesign v1 (50,0% frente al 70,0% de la ola anterior) y en Window Companion (0,8750 frente a 0,9750), lo que indica posibles regresiones en tareas específicas.
+- El resultado de seguridad de Eval v3 Clean aparece truncado en la información disponible, por lo que no puede confirmarse el valor completo.
+- El modelo está diseñado para el harness Sliverback y su contrato `vitamin.plan.v1`; su uso fuera de ese entorno puede requerir adaptaciones y no está validado.
+- Las acciones autónomas de computer-use solo deben habilitarse con `policy: "autonomous"` explícita; el uso indebido podría ejecutar acciones no deseadas en el navegador.
+- Riesgo de alucinación en la generación de código y en la interpretación de capturas de pantalla: no hay datos publicados sobre tasas de error fuera del harness.
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base `Inkling-2-Mini` y del checkpoint alojado en Tinker antes de un despliegue comercial.
+- No se documentan sesgos conocidos; al ser un modelo entrenado principalmente para tareas web en inglés, es probable que herede sesgos de esos datos, pero no se cuantifican.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/vitamin-browser/smeagol-26b
+- Modelo en Hugging Face: https://huggingface.co/vitamin-browser/smeagol-26b
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Companion deobfuscator Athelas-26B: https://huggingface.co/Vitamin-Browser/athelas-26b
+- Desofuscador complementario Athelas-26B: https://huggingface.co/Vitamin-Browser/athelas-26b
 - Harness Sliverback: https://github.com/Vitamin-Browser/sliverback
-- Vitamin Browser: https://github.com/Vitamin-Browser/vitamin
+- Navegador Vitamin: https://github.com/Vitamin-Browser/vitamin
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

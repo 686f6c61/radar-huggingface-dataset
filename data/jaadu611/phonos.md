@@ -2,107 +2,88 @@
 
 ## Resumen
 
-Phonos es un sistema de restauracion de voz neuronal publicado por el usuario Jaadu611 en Hugging Face. Se presenta como un modelo "ultra-compacto" orientado a la eliminacion de ruido de fondo, la desreverberacion acustica y la sintesis de armonicos de alta frecuencia, con salida a 44,1 kHz. El paquete completo ocupa 78,7 MB, lo que supone una reduccion del 88,9 % respecto a los 595,9 MB del modelo original del que deriva, segun la model card.
+Phonos es un sistema de restauracion de voz neuronal presentado por el desarrollador independiente Jaadu611 (usuario de Hugging Face) bajo licencia MIT. Se distribuye como un checkpoint cuantizado de 78,7 MB que implementa extension de ancho de banda hasta 44,1 kHz, desreverberacion acustica y reparacion de distorsion severa sobre grabaciones de voz degradadas. El modelo se publica como pipeline `audio-to-audio` y esta pensado para recuperacion forense y postproduccion de audio telefonico o de radio.
 
-La arquitectura declarada combina un ResUNet cuantizado en NF4/FP8 con un vocoder neuronal TFGAN, y se distribuye con la libreria propia `phonos` y un CLI (`cli.py enhance`) alojado en GitHub. El modelo se evalua sobre el conjunto de test de VoiceBank-DEMAND a 16 kHz (824 enunciados), con PESQ wideband de 2,392 y STOI de 0,8834.
+La propuesta tecnica se apoya en el framework VoiceFixer de Haohe Liu et al. (Interspeech 2022), sobre el que el autor anade una cuantizacion mixta selectiva NF4/FP8, un mecanismo de excitacion armonica de alta frecuencia y una inferencia autonoma sin dependencias externas. El resultado es un checkpoint extremadamente compacto que, segun la model card, se ejecuta en menos de 950 MB de VRAM a 11,8 veces tiempo real en GPUs de consumo.
 
-Es relevante por su perfil de despliegue: menos de 950 MB de VRAM en pico y un rendimiento declarado de 11,8x tiempo real en una RTX 3050 Laptop, lo que lo situa en el segmento de restauracion de audio ejecutable en hardware de consumo. No obstante, la informacion publica es escasa: no hay paper, no hay repositorio de pesos estandar y la fecha de creacion del repositorio (2026-11-19) es posterior a la fecha actual, lo que conviene verificar antes de cualquier uso en produccion.
+Su relevancia actual reside en la relacion entre calidad de restauracion y coste computacional: la mayoria de los restauradores de voz de alta fidelidad requieren varios GB de VRAM y no caben en equipos de campo o en flujos de trabajo con muchos archivos. Phonos propone un compromiso agresivo de cuantizacion para habilitar procesamiento masivo en hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResUNet cuantizado en NF4/FP8 + vocoder neuronal TFGAN |
+| Arquitectura | VoiceFixer (framework de restauracion neuronal de voz), con cuantizacion mixta NF4/FP8 |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo audio-to-audio, no autoregresivo) |
-| Tipos de cuantizacion | NF4 y FP8 (mixta, segun model card) |
-| Idiomas soportados | no disponible (procesamiento de senal, independiente del idioma) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio, no de texto) |
+| Tipos de cuantizacion | mixta NF4/FP8 (checkpoint de 78,7 MB) |
+| Idiomas soportados | ingles (segun metadatos de la model card) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (la model card no especifica safetensors, GGUF ni checkpoint PyTorch) |
-| Tamano del paquete | 78,7 MB |
-| Frecuencia de muestreo de salida | 44,1 kHz |
-| VRAM pico | < 950 MB |
-| Rendimiento | 11,8x tiempo real en RTX 3050 Laptop GPU |
-| Dataset de entrenamiento/evaluacion | JacobLinCool/VoiceBank-DEMAND-16k |
-| Metricas declaradas | PESQ, STOI |
-| Pipeline | audio-to-audio |
+| Formato de pesos | no disponible (checkpoint de 78,7 MB; el repositorio ocupa 0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura hibrida compuesta por un ResUNet (red convolucional con conexiones residuales y skip connections tipo U-Net) y un vocoder neuronal basado en TFGAN (Time-Frequency GAN). El ResUNet operaria sobre representaciones tiempo-frecuencia para suprimir ruido y reverberacion, mientras que el vocoder TFGAN se encargaria de la sintesis de armonicos de alta frecuencia y de la reconstruccion de la forma de onda a 44,1 kHz. La cuantizacion mixta NF4/FP8 es la responsable de la reduccion de tamano de 595,9 MB a 78,7 MB.
+Phonos hereda la arquitectura de VoiceFixer, un sistema de restauracion de voz que combina un analisis espectral de la senal con un modelo neuronal generativo para reconstruir las componentes degradadas. Sobre esa base, el autor incorpora tres contribuciones propias: cuantizacion mixta selectiva NF4/FP8 para reducir el checkpoint a 78,7 MB, un mecanismo de excitacion de presencia armonica de alta frecuencia que sintetiza los armonicos perdidos por encima del corte de banda, y una capa de inferencia autonoma sin dependencias.
 
-No se especifica en la informacion disponible el numero de tokens ni de horas de audio empleadas en el entrenamiento, la composicion exacta del dataset mas alla de VoiceBank-DEMAND, ni si se aplicaron tecnicas de RLHF, DPO o fine-tuning perceptivo. Tampoco se detalla el esquema de cuantizacion (si es post-entrenamiento o QAT) ni la herramienta utilizada para generarla (bitsandbytes, GPTQ, etc.). La innovacion declarada es la compresion extrema manteniendo una frecuencia de muestreo de 44,1 kHz, superior a los 16 kHz habituales en los benchmarks de restauracion de voz.
+La model card no detalla el volumen de datos de entrenamiento, la composicion del corpus, ni si se aplicaron etapas de ajuste fino con RLHF o DPO (tecnicas propias del modelado de lenguaje, no directamente aplicables a restauracion de audio). Tampoco se especifica si el modelo parte de pesos preentrenados de VoiceFixer o si se reentrena desde cero. Toda esta informacion figura como no disponible.
 
 ## Capacidades
 
-- Restauracion de voz: eliminacion de ruido de fondo estacionario y no estacionario.
-- Desreverberacion acustica: reduccion de la cola reverberante en grabaciones en recinto.
-- Sintesis de armonicos de alta frecuencia: reconstruccion de contenido espectral por encima del corte tipico de 16 kHz hasta 44,1 kHz.
-- Procesamiento audio-a-audio: entrada y salida en forma de onda, sin texto intermedio.
-- Recuperacion forense: orientado segun la model card a recuperacion de grabaciones degradadas.
-- Ejecucion en hardware de consumo: menos de 950 MB de VRAM en pico.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales mas alla del audio.
-- No se documenta soporte multilingue explicito; al operar sobre senal acustica, el comportamiento seria en principio independiente del idioma, pero no hay evaluacion que lo confirme.
+- Extension de ancho de banda hasta 44,1 kHz: sintetiza armonicos de alta frecuencia ausentes en grabaciones limitadas a 4-8 kHz (telefonia, radio).
+- Desreverberacion acustica: deconvoluciona respuestas de impulso de sala con tiempos de reverberacion superiores a 0,8 s.
+- Reparacion de recorte de forma de onda (declipping): corrige saturaciones de tope plano.
+- Restauracion de distorsion severa: orientado a recuperacion forense de audio degradado.
+- Inferencia ultrarrapida: 11,8 veces tiempo real en GPU de consumo.
+- Ejecucion con huella de memoria reducida: menos de 950 MB de VRAM.
+- Procesamiento de audio a audio (pipeline `audio-to-audio`).
+- Interfaz de linea de comandos incluida en el repositorio de GitHub.
 
 ## Casos de uso
 
-- Limpieza de grabaciones de entrevistas y podcasts: el modelo procesa la forma de onda completa y devuelve audio a 44,1 kHz, adecuado para publicacion directa sin remuestreo posterior.
-- Restauracion de archivos historicos o forenses: la combinacion de desreverberacion y supresion de ruido permite recuperar inteligibilidad en grabaciones degradadas, con STOI de 0,8834 como referencia de preservacion de inteligibilidad.
-- Preprocesado para ASR: aplicar Phonos antes de un sistema de reconocimiento de voz reduce el ruido de entrada; conviene validar el impacto en WER porque la metrica publicada es STOI, no WER.
-- Videollamadas y teleconferencia: con 11,8x tiempo real en una RTX 3050 Laptop, el modelo puede ejecutarse en un portatil con GPU de gama media para limpiar el microfono en tiempo real.
-- Produccion musical y doblaje: la salida a 44,1 kHz evita el remuestreo que imponen los modelos de restauracion a 16 kHz, lo que simplifica la integracion en cadenas de postproduccion.
-- Despliegue en el borde o en contenedores ligeros: el paquete de 78,7 MB y el pico de VRAM inferior a 950 MB permiten empaquetarlo en imagenes Docker pequenas o en equipos sin GPU dedicada de gran capacidad.
-- Transcripcion de reuniones: limpieza previa de pistas de audio multi-participante antes de pasar el resultado a un motor de diarizacion y transcripcion.
+- Recuperacion forense de grabaciones telefonicas: el modelo puede procesar audio limitado a banda telefonica (4 kHz) y sintetizar armonicos hasta 22,05 kHz para mejorar la inteligibilidad en pericias, con la advertencia de que la reconstruccion es sintetica y no evidencia original.
+- Restauracion de archivos de radio historicos: grabaciones con corte de banda y saturacion pueden pasar por el pipeline `audio-to-audio` para recuperar presencia espectral y eliminar recorte de forma de onda.
+- Limpieza de audio para transcripcion automatica: aplicar Phonos como preprocesado antes de un ASR reduce reverberacion y distorsion, lo que puede mejorar la tasa de error de palabra en entornos reverberantes.
+- Postproduccion de podcast y video: eliminacion de eco de sala en grabaciones caseras con T60 superior a 0,8 s sin necesidad de hardware dedicado.
+- Procesamiento por lotes en equipos modestos: con menos de 950 MB de VRAM y 11,8x tiempo real, un portatil con GPU de consumo puede restaurar horas de audio en minutos.
+- Despliegue en entornos con recursos limitados: el checkpoint de 78,7 MB permite distribuir el modelo en dispositivos de borde o contenedores ligeros para restauracion en tiempo casi real.
+- Preprocesado en pipelines de datos de voz: normalizar la calidad de un corpus heterogeneo antes de entrenar otros modelos de voz.
 
 ## Benchmarks y rendimiento
 
-Evaluacion declarada sobre VoiceBank-DEMAND (824 enunciados, 16 kHz):
-
-| Metrica | Phonos | Baseline con ruido | Mejora |
-|---|---|---|---|
-| PESQ (wideband) | 2,392 | 2,159 | +0,233 |
-| STOI | 0,8834 | no disponible | no disponible |
-| Tiempo de evaluacion (824 archivos) | 154,5 s | no disponible | no disponible |
-| Throughput | 11,8x tiempo real (RTX 3050 Laptop) | no disponible | no disponible |
-
-No se han publicado resultados de benchmarks comparativos con otros modelos de restauracion de voz (Demucs, FRCRN, CMGAN, DeepFilterNet, etc.) en la informacion disponible. Tampoco se aportan cifras de PESQ en banda estrecha, SI-SDR, DNSMOS ni evaluaciones a 44,1 kHz, que es precisamente la frecuencia de salida declarada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente declara metricas de eficiencia: checkpoint de 78,7 MB, menos de 950 MB de VRAM y 11,8 veces tiempo real en GPU de consumo. No se aportan valores de PESQ, STOI, SI-SDR ni comparaciones objetivas de calidad de restauracion.
 
 ## Requisitos de hardware
 
-- VRAM estimada en inferencia: menos de 950 MB en pico, segun la model card.
-- GPU recomendada por el autor: RTX 3050 Laptop como referencia de rendimiento (11,8x tiempo real).
-- Cabe en GPU de consumo: si, con ese pico de VRAM cualquier GPU con 2 GB o mas deberia ser suficiente; no se documentan pruebas en GTX 1050, RTX 2060, RTX 3060, RTX 4090, A100 ni H100.
-- Despliegue: el autor proporciona un CLI propio (`python cli.py enhance input.wav -o restored_studio.wav`) y la libreria `phonos`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un modelo audio-a-audio convolucional.
-- Latencia y throughput: 11,8x tiempo real en RTX 3050 Laptop; 154,5 s para procesar 824 archivos en la evaluacion del benchmark.
-- CPU: no se documenta rendimiento en CPU ni en Apple Silicon.
+- VRAM estimada para inferencia: menos de 950 MB segun la model card.
+- GPU recomendadas: no se especifican modelos concretos; el autor indica "consumer GPUs".
+- Cabe en GPU de consumo: si, dado el requisito de menos de 950 MB de VRAM, es compatible con practicamente cualquier GPU dedicada moderna e incluso con GPUs integradas con memoria compartida suficiente.
+- Opciones de despliegue: la model card solo documenta la CLI del repositorio de GitHub (`cli.py`) y la libreria `phonos`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de audio.
+- Latencia y throughput: 11,8 veces tiempo real en GPU de consumo, segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Frecuencia de salida | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Phonos (Jaadu611) | no disponible (78,7 MB cuantizado) | 44,1 kHz | audio-a-audio | MIT | Hugging Face + GitHub |
-| DeepFilterNet | no disponible en esta ficha | 48 kHz | audio-a-audio | MIT/Apache (segun version) | GitHub + Hugging Face |
-| FRCRN (ModelScope) | no disponible en esta ficha | 16 kHz | audio-a-audio | Apache 2.0 (segun version) | ModelScope |
-| CMGAN | no disponible en esta ficha | 16 kHz | audio-a-audio | MIT (segun repositorio) | GitHub |
+| Phonos | no disponible (checkpoint 78,7 MB) | no aplica | 11,8x tiempo real, <950 MB VRAM | MIT | Hugging Face y GitHub |
+| VoiceFixer (Liu et al., 2022) | no disponible | no aplica | no disponible en esta ficha | no disponible en esta ficha | GitHub y pesos publicos |
+| Otros restauradores de voz | no disponible | no aplica | no disponible | no disponible | no disponible |
 
-La comparacion cuantitativa no es posible con la informacion disponible: Phonos publica PESQ 2,392 y STOI 0,8834 sobre VoiceBank-DEMAND, pero no se aportan las cifras equivalentes de los modelos alternativos en el material consultado. La diferencia principal declarada es la salida a 44,1 kHz frente a los 16 kHz habituales en la literatura de restauracion de voz.
+La comparativa se limita a VoiceFixer, del que Phonos deriva, porque la informacion proporcionada no incluye datos de otros sistemas de restauracion de voz comparables. No se dispone de cifras de calidad objetiva para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La fecha de creacion del repositorio (2026-11-19) es posterior a la actual; conviene verificar la autenticidad y vigencia del modelo antes de integrarlo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validacion independiente.
-- No hay paper, informe tecnico ni repositorio de evaluacion reproducible publicados; los benchmarks son unicamente los que declara el autor.
-- La evaluacion se realiza a 16 kHz (VoiceBank-DEMAND), mientras que el modelo declara salida a 44,1 kHz; no se aporta ninguna metrica a 44,1 kHz, por lo que la calidad en la banda alta no esta cuantificada.
-- No se especifica el formato de pesos ni el procedimiento de carga fuera de la libreria `phonos`; la portabilidad a otros runtimes (ONNX, TensorRT, Core ML) no esta documentada.
-- La cuantizacion NF4/FP8 puede introducir artefactos en pasajes con relacion senal-ruido muy baja o con componentes musicales; no se documenta ninguna evaluacion subjetiva (MOS) que lo descarte.
-- Riesgo de alucinacion espectral: como todo modelo generativo de audio, puede sintetizar armonicos inexistentes en la grabacion original, lo que es problematico en contextos forenses donde la fidelidad probatoria es requisito.
-- No hay informacion sobre sesgos por idioma, acento, edad o sexo del hablante, ni sobre el rendimiento en idiomas distintos del ingles del dataset VoiceBank.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; conviene revisar la licencia del dataset VoiceBank-DEMAND por si impone restricciones adicionales al uso de los pesos derivados.
-- No se documenta el comportamiento en audio de mas de un canal, en tasas de muestreo distintas de 16 kHz ni en fragmentos de duracion arbitraria.
+- La extension de banda es sintetica: los armonicos reconstruidos por encima del corte original no son evidencia forense valida y no deben presentarse como recuperacion de informacion original.
+- No se han publicado evaluaciones objetivas de calidad (PESQ, STOI), por lo que la mejora real frente a VoiceFixer original no esta cuantificada.
+- El modelo esta etiquetado para ingles; no hay informacion sobre su comportamiento en otros idiomas ni sobre sesgos asociados al corpus de entrenamiento.
+- Riesgo de artefactos y alucinacion espectral: la excitacion armonica puede introducir componentes que no existian en la senal original.
+- La model card no documenta el corpus de entrenamiento, lo que impide evaluar sesgos demograficos o de dominio.
+- Licencia MIT: permite uso comercial y modificacion, pero el usuario debe verificar las obligaciones de atribucion derivadas de VoiceFixer y de sus dependencias.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente por parte de la comunidad.
+- No se especifica el formato exacto de los pesos ni la compatibilidad con frameworks estandar de inferencia de audio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jaadu611/phonos
-- Repositorio GitHub indicado en la model card: https://github.com/jaadu611/phonos
-- Dataset de evaluacion: https://huggingface.co/datasets/JacobLinCool/VoiceBank-DEMAND-16k
+- Hugging Face: https://huggingface.co/Jaadu611/phonos
+- Repositorio GitHub: https://github.com/jaadu611/phonos
+- VoiceFixer (framework base): https://github.com/haoheliu/voicefixer
+- Paper de VoiceFixer (Liu et al., Interspeech 2022): no disponible en la informacion proporcionada.

@@ -2,105 +2,89 @@
 
 ## Resumen
 
-code-q3_1p7b-nobuf es un artefacto de investigación publicado por el usuario RL-Forgetting-Experiments-3: un ajuste por RL (GRPO) sobre Qwen/Qwen3-1.7B-Base orientado a generación de código y entrenado con 320 problemas del dataset MBPP. No se trata de un modelo listo para producto, sino de la rama "sin replay buffer" de un estudio controlado sobre olvido catastrófico durante el RL de código. La misma ejecución existe con y sin buffer de replay SFT, y ambas se evalúan sobre MBPP+ a lo largo del entrenamiento.
+`code-q3_1p7b-nobuf` es un modelo derivado de `Qwen/Qwen3-1.7B-Base` mediante aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization) sobre un subconjunto de 320 problemas del dataset MBPP orientados a generación de código. Lo publica el colectivo de investigación RL-Forgetting-Experiments-3 como parte de un estudio sobre olvido catastrófico durante el entrenamiento con RL en tareas de código. La variante "nobuf" corresponde al brazo experimental sin buffer de repetición de experiencias (sin SFT-replay buffer), que se compara con una variante hermana entrenada con un buffer de 128 rollouts pasados y peso lambda=0.1.
 
-El repositorio no contiene un único modelo, sino 27 checkpoints completos en formato Hugging Face, uno por subcarpeta `global_step_<N>/`, siguiendo una rejilla de evaluación de paso 30 (30, 60, 90, ... 780) más el punto final en 800. Eso explica los 69,1 GB de tamaño del repo pese a que el modelo subyacente tiene alrededor de 1700 millones de parámetros.
+El interés del modelo es fundamentalmente metodológico más que práctico: no es un modelo de propósito general afinado para producción, sino un artefacto de investigación que documenta cómo evoluciona el rendimiento en MBPP+ a lo largo de 800 pasos de entrenamiento. El repositorio incluye 27 checkpoints completos en formato Hugging Face, uno por cada paso de la rejilla de evaluación (pasos 30 a 780 en intervalos de 30, más el paso final 800), lo que permite estudiar la dinámica de aprendizaje y el olvido de capacidades previas.
 
-La relevancia del artefacto es metodológica: permite estudiar cómo evoluciona el rendimiento en código y cómo se degrada el conocimiento previo a lo largo de 800 pasos de GRPO, con y sin mezcla de datos SFT, usando una evaluación más estricta que el MBPP original (la suite completa de tests de MBPP+, que según el autor penaliza entre 8 y 10 puntos de pass@1 frente a los 3 asserts clásicos).
+La arquitectura subyacente es la de Qwen3-1.7B-Base, un transformer denso de 1.700 millones de parámetros con licencia Apache 2.0. El modelo resultante hereda esa licencia permisiva, lo que facilita su uso en investigación y en prototipos comerciales, aunque el tamaño del repositorio (109,7 GB) refleja la acumulación de todos los checkpoints y no el tamaño de un único modelo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, heredada del modelo base Qwen3-1.7B-Base (no se detalla en la model card) |
-| Parametros totales | Aproximadamente 1,7 mil millones (derivados del modelo base; no se declara cifra exacta en la model card) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (la model card solo indica una longitud de respuesta de 3072 tokens durante el entrenamiento) |
-| Tipos de cuantizacion | No disponible (solo se publican pesos en precision completa) |
-| Idiomas soportados | No disponibles (el campo de idiomas no esta informado en Hugging Face) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer denso (heredada de Qwen3-1.7B-Base) |
+| Parámetros totales | 1.700 millones (1,7B) |
+| Parámetros activos | No aplicable (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantización | No disponible (pesos publicados en safetensors sin cuantización declarada) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (checkpoints completos en subcarpetas `global_step_<N>/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-1.7B-Base, un transformer decoder-only denso de aproximadamente 1,7 B de parámetros. Sobre esa base se aplica un ajuste por aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization), no un SFT clásico: el autor no describe cambios en la arquitectura, de modo que la innovación es exclusivamente de procedimiento de entrenamiento, no estructural.
+El modelo parte de `Qwen/Qwen3-1.7B-Base`, un transformer decoder-only denso de 1,7B parámetros. Sobre esa base se aplica GRPO, un algoritmo de optimización de política sin crítico que estima la ventaja relativa dentro de un grupo de rollouts generados para el mismo prompt. La configuración declarada es de 8 rollouts por prompt, batch de 64, learning rate del actor de 1e-6 y longitud máxima de respuesta de 3072 tokens. La recompensa es binaria y se calcula ejecutando el programa generado contra las aserciones de la tarea correspondiente.
 
-Los detalles de entrenamiento están explícitos en la model card. Se usan 320 problemas de MBPP, separados tanto de MBPP+ (378 problemas) como del split de test canónico de MBPP (276), de forma que ambos conjuntos quedan disponibles para evaluar sin contaminación. La configuración de GRPO es: 8 rollouts por prompt, batch de 64, learning rate del actor de 1e-6 y longitud de respuesta de 3072 tokens. La recompensa es binaria y se obtiene ejecutando el programa generado contra los asserts de la tarea.
-
-La variable experimental de esta rama concreta es la ausencia de buffer de replay. La rama con buffer mezcla 128 rollouts pasados por paso con peso lambda=0,1, muestreados mediante el criterio `hard_cooldown`. La comparación entre ambas ramas es precisamente el objeto del estudio sobre olvido catastrófico.
+Los datos de entrenamiento son 320 problemas de MBPP, seleccionados de forma que quedan fuera tanto de MBPP+ (378 problemas) como del split de test canónico de MBPP (276 problemas), de modo que ambos conjuntos siguen siendo evaluables sin contaminación. El brazo "nobuf" no utiliza buffer de repetición: a diferencia de la variante con buffer, que reintroduce 128 rollouts pasados por paso con peso lambda=0.1 muestreados mediante `hard_cooldown`, este modelo entrena únicamente con los rollouts frescos de cada iteración. El entrenamiento se extiende hasta el paso 800, y los checkpoints se guardan en la rejilla de evaluación de paso 30 más el punto final.
 
 ## Capacidades
 
-- Generación de código en Python orientada a resolución de problemas algorítmicos: el entrenamiento se realizó íntegramente sobre MBPP con recompensa por ejecución correcta.
-- Razonamiento paso a paso implícito para tareas de programación, derivado del proceso de RL sobre rollouts largos (hasta 3072 tokens de respuesta).
-- Producción de programas autoejecutables con firmas de función y `asserts` de verificación, ya que el reward se basa en la ejecución del código generado.
-- Trazabilidad experimental: 27 checkpoints intermedios que permiten analizar la evolución de capacidades a lo largo del entrenamiento.
-- Capacidades multilingües: no confirmadas en la información disponible.
-- Tool calling / function calling: no disponible (no se menciona en la model card).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no se menciona).
-- Modo thinking, visión o audio: no disponible.
-- Comportamiento esperado de olvido catastrófico: es una característica estudiada del modelo, no una capacidad deseada; se anticipa degradación de conocimiento general respecto a la base.
+- Generación de código en Python: el modelo está optimizado mediante RL para resolver problemas del estilo MBPP, que consisten en implementar funciones a partir de una descripción en lenguaje natural.
+- Razonamiento algorítmico básico: la señal de recompensa por ejecución favorece programas que pasan las aserciones, lo que entrena la resolución correcta de casos límite sencillos.
+- Generación de texto general: conserva la capacidad del modelo base Qwen3-1.7B-Base, aunque el estudio se centra en medir su posible degradación.
+- Soporte de tool calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles; el modelo base Qwen3-1.7B-Base no incluye visión ni audio.
 
 ## Casos de uso
 
-- Estudio de olvido catastrófico en RL de código: comparar directamente esta rama sin buffer contra la rama con buffer de replay paso a paso, para cuantificar cuánto conocimiento previo se pierde en cada configuración y en qué momento del entrenamiento ocurre.
-- Reproducción de experimentos de GRPO: la configuración completa (8 rollouts, batch 64, lr 1e-6, longitud de respuesta 3072, reward binario por ejecución) está documentada, lo que permite replicar o variar el setup en una base de 1,7 B asequible en una sola GPU.
-- Análisis de trayectorias de entrenamiento: los 27 checkpoints permiten trazar curvas de pass@k frente a pasos y detectar puntos de inflexión, mesetas o degradaciones abruptas del rendimiento en código.
-- Baseline para nuevas estrategias de mitigación del olvido: cualquier técnica propuesta (replay, regularización, LoRA selectivo, mezcla de datos) puede medirse contra esta rama no-buffer como referencia inferior.
-- Validación de protocolos de evaluación en código: útil para comprobar la diferencia entre evaluar con los 3 asserts originales de MBPP y con la suite completa de MBPP+, cuantificada por el autor en 8-10 puntos de pass@1.
-- Investigación sobre reward basado en ejecución: sirve para estudiar problemas prácticos del reward binario ejecutado, como el colapso de diversidad de rollouts o la explotación de casos triviales.
-- Docencia y divulgación sobre RL para LLM: los checkpoints intermedios permiten mostrar en un aula cómo evoluciona un modelo de código paso a paso sin necesidad de clúster multi-GPU.
+- Estudio del olvido catastrófico: el modelo es un artefacto de investigación diseñado para comparar la curva de rendimiento en MBPP+ con y sin buffer de repetición. Se usaría cargando checkpoints intermedios (`global_step_30` a `global_step_800`) y evaluando cada uno sobre MBPP+ para trazar la evolución del pass@k.
+- Reproducción de experimentos de RL para código: la configuración declarada (GRPO, 8 rollouts, batch 64, lr 1e-6, recompensa por ejecución) permite replicar el pipeline y contrastar resultados con el brazo con buffer.
+- Análisis de la degradación de capacidades generales: al conservar los pesos del modelo base Qwen3-1.7B, se puede evaluar en tareas de lenguaje general y comparar con el checkpoint original para cuantificar el olvido inducido por el RL.
+- Generación de funciones Python en entornos controlados: para prototipos internos donde se necesite completar funciones sencillas a partir de docstrings, el checkpoint final (`global_step_800`) ofrece un modelo de 1,7B parámetros con licencia Apache 2.0 y despliegue ligero.
+- Investigación sobre estabilidad del entrenamiento RL: los 27 checkpoints permiten estudiar la varianza entre pasos y detectar colapsos o regresiones durante el entrenamiento.
+- Base para experimentos de continuación: al ser un modelo pequeño y con licencia permisiva, sirve como punto de partida para probar otras variantes de RL (DPO, PPO, GRPO con distintas recompensas) en código.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la information disponible. La model card describe el protocolo de evaluación (MBPP+ con 378 problemas, n=160 muestras, temperatura 0,6, top_p 0,95, pass@k insesgado) pero no incluye cifras de pass@1 ni de pass@k para ninguno de los checkpoints.
+La model card describe la metodología de evaluación (MBPP+, 378 problemas, n=160 muestras, temperatura 0.6, top_p 0.95, pass@k no sesgado) y advierte de que puntuar contra la suite completa de MBPP+ es entre 8 y 10 puntos más estricto en pass@1 que las 3 aserciones originales de MBPP. Sin embargo, no se incluyen resultados numéricos de benchmarks en la información proporcionada.
 
-Como referencia metodológica, el autor advierte que evaluar contra la suite de tests completa de MBPP+ es sustancialmente más estricto que los 3 asserts originales de MBPP, con una diferencia de aproximadamente 8-10 puntos de pass@1 a la baja.
-
-| Benchmark | Resultado |
-|---|---|
-| MBPP+ (378 problemas, pass@k insesgado) | No publicado en la informacion disponible |
-| MBPP (asserts originales) | No publicado en la informacion disponible |
-| MMLU, HumanEval, GSM8K u otros | No evaluados en la informacion disponible |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp16/bf16, alrededor de 3,5-4 GB de pesos, más overhead de KV cache y activaciones, lo que sitúa la inferencia práctica en el rango de 4-6 GB. En fp32, aproximadamente 7 GB.
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM. Una RTX 3060 Ti, RTX 4060 Ti, RTX 3070 o superior es suficiente para inferencia en fp16. Una RTX 4090 o A100/H100 queda sobredimensionada para el modelo en sí, pero es útil para el pipeline de evaluación con muchas muestras (n=160 por checkpoint).
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU de consumo modernas con 8 GB o más. También en Apple Silicon con memoria unificada mediante MLX o llama.cpp, y potencialmente en GPUs integradas con cuantización agresiva, si bien el repositorio solo publica pesos sin cuantizar.
-- Requisito de almacenamiento: el repositorio completo ocupa 69,1 GB debido a los 27 checkpoints. Conviene descargar únicamente la subcarpeta `global_step_<N>/` que se necesite con `subfolder` en `from_pretrained`.
-- Opciones de despliegue: `transformers` de forma nativa (con `subfolder`), vLLM o TGI para servido de alto throughput tras convertir el checkpoint, llama.cpp/Ollama si se generan cuantizaciones GGUF a partir de los safetensors publicados.
-- Latencia y throughput: no disponible en la información proporcionada (no hay mediciones publicadas).
+- VRAM estimada para inferencia: un modelo de 1,7B parámetros en FP16 requiere aproximadamente 3,4 GB de pesos, más overhead de activaciones y KV cache; en cuantización de 8 bits rondaría 1,7-2 GB y en 4 bits alrededor de 1 GB. Estas cifras son estimaciones por tamaño, no datos publicados por el autor.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM puede alojar el modelo en FP16 con contexto moderado; una RTX 4090, A100 o H100 ofrece margen amplio para batches grandes.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070, RTX 4080 y RTX 4090, siempre en FP16 o cuantizado.
+- Opciones de despliegue: transformers (cargando el subfolder del checkpoint), vLLM, TGI, llama.cpp u Ollama tras conversión a GGUF. El formato publicado es safetensors, por lo que para llama.cpp habría que convertir previamente.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Orientacion | Benchmarks publicados |
+| Modelo | Parámetros | Contexto | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| code-q3_1p7b-nobuf | ~1,7 B (estimado por el nombre y el modelo base) | No disponible | apache-2.0 | RL con GRPO sobre MBPP, estudio de olvido | No disponibles |
-| Qwen/Qwen3-1.7B-Base | ~1,7 B | No disponible en esta busqueda | apache-2.0 | Modelo base generalista de los mismos autores | Consultar su model card (no verificado aqui) |
-| Qwen2.5-Coder-1.5B | ~1,5 B | No disponible en esta busqueda | apache-2.0 | Generacion de codigo generalista | No verificado en esta busqueda |
-| DeepSeek-Coder-1.3B | ~1,3 B | No disponible en esta busqueda | Licencia propia de DeepSeek (consultar) | Generacion de codigo generalista | No verificado en esta busqueda |
+| code-q3_1p7b-nobuf | 1,7B | No disponible | GRPO sobre MBPP (sin buffer) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-1.7B-Base | 1,7B | No disponible | Preentrenamiento base | Apache 2.0 | Hugging Face |
+| Variante con buffer del mismo estudio | 1,7B | No disponible | GRPO sobre MBPP con replay buffer | Apache 2.0 | No disponible en la información |
 
-La comparación con alternativas de la misma categoría debe hacerse con cautela. Los tres modelos citados son modelos generalistas de propósito definido, mientras que code-q3_1p7b-nobuf es un artefacto experimental optimizado para un único conjunto de problemas y para el estudio de una hipótesis concreta sobre olvido catastrófico. No es un competidor directo de ninguno de ellos en términos de uso general.
+La comparación más directa es con el modelo base Qwen3-1.7B-Base, del que este checkpoint deriva y que sirve como referencia para medir el olvido. La variante hermana con buffer de repetición, mencionada en la model card, es el otro brazo del estudio, pero no se dispone de su identificador ni de sus resultados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de producción: es una colección de checkpoints de un estudio de investigación, sin evaluación de seguridad, sin alineamiento con preferencias humanas y sin optimización para robustez en entornos reales.
-- Sesgos conocidos: no se documentan análisis de sesgo, toxicidad ni representación demográfica. Al entrenarse exclusivamente sobre 320 problemas de MBPP, el modelo hereda la distribución, el estilo y los posibles sesgos de ese dataset.
-- Riesgo de alucinación elevado en dominios fuera de código: la especialización sobre MBPP puede degradar el conocimiento general del modelo base, que es precisamente el fenómeno que se estudia. No debe asumirse que conserva las capacidades conversacionales o de conocimiento factual de Qwen3-1.7B-Base.
-- Sobreajuste al dominio de entrenamiento: 320 problemas de MBPP es un conjunto muy reducido. Es probable un sobreajuste a los patrones de esos problemas y una transferencia limitada a código de producción, otros lenguajes o problemas de mayor complejidad.
-- Limitaciones de contexto e idioma: la model card no declara ventana de contexto ni idiomas soportados; el único dato asociado es la longitud máxima de respuesta de 3072 tokens durante el entrenamiento.
-- Riesgo de seguridad en la ejecución: la recompensa se calculó ejecutando código generado automáticamente contra asserts. Reproducir ese pipeline implica ejecutar código no verificado, por lo que debe hacerse siempre en un entorno aislado (sandbox, contenedor sin red, permisos restringidos).
-- Licencia: apache-2.0, que permite uso comercial y modificación con atribución y conservación del aviso de licencia. Conviene verificar además las condiciones del modelo base Qwen3-1.7B-Base, también apache-2.0 según los tags del repositorio.
-- Almacenamiento: los 69,1 GB del repositorio completo pueden ser un problema en entornos con disco limitado; descargar solo los checkpoints necesarios.
-- Fecha y contexto del artefacto: el repositorio se creó el 1 de octubre de 2026 y no registra descargas ni "likes", por lo que carece de validación por parte de la comunidad hasta la fecha.
+- Modelo de investigación: no está diseñado ni validado para uso en producción; su propósito es estudiar el olvido durante el RL.
+- Riesgo de olvido catastrófico: precisamente el fenómeno que se estudia; es esperable que las capacidades generales del modelo base se hayan degradado tras 800 pasos de GRPO sin buffer de repetición.
+- Sesgos: no se documentan análisis de sesgo en la información proporcionada; al heredar el modelo base, puede reproducir sesgos presentes en Qwen3-1.7B-Base.
+- Alucinación: no hay evaluación específica de alucinación; en generación de código, el modelo puede producir programas sintácticamente válidos pero incorrectos.
+- Dominio limitado: el entrenamiento se restringe a 320 problemas de MBPP, por lo que la generalización a otros estilos de código o lenguajes no está garantizada.
+- Idiomas: no se declaran idiomas soportados; el modelo base es multilingüe, pero el ajuste RL se hizo sobre descripciones en inglés de MBPP.
+- Licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento del modelo en aplicaciones reales.
+- Tamaño del repositorio: 109,7 GB por la acumulación de 27 checkpoints; descargar el repo completo es costoso y conviene usar `subfolder` para obtener solo el checkpoint deseado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/RL-Forgetting-Experiments-3/code-q3_1p7b-nobuf
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B-Base
-- Dataset MBPP+: no se proporciona enlace en la informacion disponible
-- Dataset MBPP: no se proporciona enlace en la informacion disponible
-- Paper del estudio sobre olvido catastrófico: no disponible
-- Repositorio de código del experimento: no disponible
-- Demo: no disponible
+- Dataset MBPP: no disponible en la información proporcionada
+- Benchmark MBPP+: no disponible en la información proporcionada
+- Paper o blog del estudio: no disponible en la información proporcionada

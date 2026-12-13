@@ -2,84 +2,103 @@
 
 ## Resumen
 
-ZGCM-1.5-27B-MXFP4 es una versión cuantizada del modelo multimodal ZGCM-1.5-27B, publicada por el usuario zgcagi. Se distribuye como un checkpoint de 26.403.179.760 parámetros (unos 26,4 mil millones) en formato safetensors con cuantización MXFP4 para pesos y FP8 dinámico por token para activaciones en la mayoría de proyecciones, lo que reduce el peso de la descarga a 18,99 GB. La arquitectura declarada en los metadatos es `qwen3_5`, por lo que hereda la familia de transformers de Qwen 3.5, aunque la model card no detalla la composición interna.
+ZGCM-1.5-27B-MXFP4 es la version cuantizada oficial del modelo multimodal ZGCM-1.5-27B, desarrollado por el ZGCM Team del Zhongguancun Academy y el Zhongguancun Institute of Artificial Intelligence. Se trata de un modelo de agente multimodal que acepta texto e imagenes, con soporte para respuestas en streaming y llamadas a herramientas (tool calls). La version MXFP4 reduce el peso a 18,99 GB, lo que permite inferencia en una unica GPU H100 de 80 GB mediante el stack de inferencia propietario ZGCM-Infer.
 
-El objetivo principal de esta ficha es servir el modelo en una única GPU H100 de 80 GB con un contexto por defecto de 262.144 tokens compartidos entre entrada y salida. El modelo acepta texto e imágenes, soporta streaming y tool calls, y expone una API compatible con OpenAI a través del repositorio ZGCM-Infer, que requiere vLLM 0.31.0 y los kernels Humming 0.1.16.
+El modelo parte de una arquitectura Qwen3.5 (segun el tag `qwen3_5`) con 26.403.179.760 parametros totales (aproximadamente 26,4 mil millones) y una ventana de contexto por defecto de 262.144 tokens, compartida entre entrada y salida. La cuantizacion combina pesos MXFP4 empaquetados con activaciones FP8 de escala dinamica por token (W4A8) en 340 proyecciones, mientras que otras 61 proyecciones emplean W8A16. El resultado se distribuye en formato safetensors mediante compressed-tensors.
 
-Su relevancia radica en la combinación de un contexto muy largo (256K), capacidades multimodales y un esquema de cuantización W4A8 que permite desplegarlo en hardware de un solo nodo sin renunciar a precisión significativa. No obstante, el modelo tiene cero descargas y cero likes en el momento de la consulta, y la información pública sobre entrenamiento, benchmarks y evaluación es muy limitada.
+La relevancia de esta release radica en que demuestra un esquema de cuantizacion mixta W4A8 orientado a despliegue en una sola GPU para un modelo de 27B con capacidades multimodales y de agente, acompanado de un tech report (arXiv:2612.09708), un repositorio de inferencia dedicado y un dataset de entrenamiento publico. La licencia Apache 2.0 facilita su adopcion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5 (transformer, detalles internos no disponibles) |
-| Parametros totales | 26.403.179.760 (26,4 B) |
-| Parametros activos | no disponible (no se declara MoE) |
-| Longitud de contexto | 262.144 tokens (entrada y salida compartidos) |
-| Tipos de cuantizacion | MXFP4 en pesos con FP8 dinámico por token (W4A8) en 340 proyecciones; W8A16 en 61 proyecciones |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors, 8-bit) |
+| Arquitectura | Qwen3.5 (tag `qwen3_5`), transformer multimodal image-text-to-text |
+| Parametros totales | 26.403.179.760 (~26,4B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens (por defecto, compartidos entre entrada y salida) |
+| Tipos de cuantizacion | MXFP4 + FP8 (W4A8) en 340 proyecciones; W8A16 en 61 proyecciones; formato compressed-tensors |
+| Idiomas soportados | en, zh |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (compressed-tensors), 8-bit |
+| Tamano del repo | 19,0 GB (pesos cuantizados 18,99 GB) |
+| Modelo base | zgcagi/ZGCM-1.5-27B |
+| Dataset de entrenamiento | zgcagi/ZGCM-1.5-Data |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica la arquitectura como `qwen3_5`, lo que sitúa al modelo en la familia Qwen 3.5 de transformers densos, aunque no se especifica si incorpora atención lineal, decodificación especulativa u otras innovaciones. El checkpoint distribuido no es el modelo original, sino una receta de cuantización: los pesos se empaquetan en MXFP4 y las activaciones se calculan en FP8 con escala dinámica por token para 340 proyecciones, mientras que 61 proyecciones permanecen en W8A16. Esta mezcla busca preservar la precisión en las capas más sensibles sin disparar el uso de memoria.
+El modelo se basa en la familia Qwen3.5, segun el tag de arquitectura, y se presenta como un modelo multimodal de agente que procesa entrada de texto e imagen y produce salida de texto. No se especifica en la informacion disponible si emplea mezcla de expertos (MoE), atencion lineal u otras innovaciones de arquitectura; los parametros totales (26,4B) no vienen acompanados de un dato de parametros activos, lo que sugiere una arquitectura densa, aunque no puede confirmarse.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF, DPO o ajuste por preferencias. Tampoco se documentan detalles sobre el entrenamiento multimodal (pares imagen-texto, resolución de entrada o tokenizador visual). Toda la información técnica disponible se limita al esquema de cuantización y a los requisitos de despliegue.
+En cuanto al entrenamiento, la model card referencia un dataset propio (zgcagi/ZGCM-1.5-Data) y un tech report (arXiv:2612.09708), pero no detalla el numero de tokens, la composicion del corpus ni si se aplicaron fases de RLHF o DPO. La innovacion tecnica destacable de esta release concreta es el esquema de cuantizacion mixta: 340 proyecciones con pesos MXFP4 empaquetados y activaciones FP8 con escala dinamica por token, y 61 proyecciones en W8A16, servidas mediante el stack ZGCM-Infer sobre vLLM 0.31.0 con kernels Humming 0.1.16.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con ventanas de hasta 262.144 tokens.
-- Procesamiento de imágenes junto con texto (entrada multimodal), según la model card.
-- Soporte de tool calling / function calling a través del endpoint compatible con OpenAI.
-- Streaming de respuestas.
-- Integración con vLLM 0.31.0 y kernels Humming 0.1.16 para inferencia optimizada.
-- Capacidades multilingües: no confirmadas en la información disponible.
-- Modo de razonamiento extendido (thinking): no confirmado en la información disponible.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Procesamiento de imagenes junto con texto (pipeline image-text-to-text).
+- Soporte de tool calling / function calling, segun la model card.
+- Capacidades de agente: el modelo se describe como "multimodal agent model", orientado a tareas de software engineering, uso de herramientas, investigacion y tareas de workspace.
+- Respuestas en streaming.
+- Capacidades multilingues limitadas a ingles y chino (en, zh).
+- Ventana de contexto larga de 262.144 tokens para entradas extensas y conversaciones prolongadas.
 
 ## Casos de uso
 
-- Análisis de documentos largos con imágenes: el contexto de 262.144 tokens permite procesar informes extensos, contratos o expedientes con figuras intercaladas en una sola pasada, sin fragmentación manual.
-- Asistencia técnica sobre manuales y diagramas: el modelo puede recibir capturas de pantalla o esquemas junto con la consulta del usuario y responder con referencias al texto del manual, aprovechando la ventana larga.
-- Automatización de soporte al cliente multi-turno: con tool calling y streaming, se puede integrar en un backend compatible con OpenAI para gestionar conversaciones con historial extenso y llamadas a sistemas internos (CRM, ticketing).
-- Procesamiento de imágenes médicas o industriales asistido: aunque no se documenta el dominio de entrenamiento, la entrada multimodal permite clasificar o describir imágenes junto con contexto textual; requiere validación específica antes de producción.
-- Generación y revisión de código en pipelines: el soporte de tool calls permite conectar el modelo a ejecutores de tests, linters o APIs de CI/CD, y el contexto largo facilita revisar repositorios completos.
-- Extracción de información estructurada de PDFs escaneados: combinando OCR previo y entrada de imagen, el modelo puede devolver JSON con campos extraídos, útil en backoffice financiero o legal.
-- Despliegue en una sola H100: al ocupar 18,99 GB de descarga y caber en 80 GB de VRAM, es adecuado para entornos on-premise con requisitos de soberanía de datos y un solo nodo.
+- Agentes de software engineering: el modelo esta evaluado en tareas de ingenieria de software y puede integrarse en flujos de trabajo que requieren lectura de repositorios, generacion de parches y uso de herramientas, aprovechando su soporte de tool calling y su contexto de 256K tokens.
+- Automatizacion de tareas de workspace: con 262.144 tokens de contexto puede procesar documentos extensos, multiples archivos o historiales largos de conversacion en una sola ventana, adecuado para asistentes de productividad.
+- Analisis de documentos con imagenes: al aceptar entrada image-text-to-text, sirve para extraer informacion de capturas, diagramas o documentos escaneados combinados con instrucciones textuales.
+- Despliegue en una sola GPU: con 18,99 GB de pesos cuantizados cabe en una H100 80 GB y permite servir un endpoint OpenAI-compatible con el stack ZGCM-Infer, util para prototipos y entornos con recursos limitados.
+- Asistentes conversacionales bilingues en y zh: para productos dirigidos a mercados de habla inglesa y china, con conversaciones multi-turno y streaming de respuestas.
+- Pipelines de investigacion y analisis: las tareas de research y workspace mencionadas en la evaluacion encajan con flujos de busqueda, sintesis y uso de herramientas en entornos de investigacion.
+- Integracion via API compatible con OpenAI: el endpoint `http://127.0.0.1:8000/v1` con nombre de modelo `zgcm-1.5` permite sustituir backends existentes en aplicaciones que ya usan el formato OpenAI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card enlaza a 24 resultados de evaluación en el repositorio ZGCM-Infer, pero no se incluyen cifras en el material proporcionado, por lo que no se presentan tablas comparativas.
+La model card indica que existen resultados de evaluacion en 24 benchmarks W4A8 que cubren software engineering, uso de herramientas, research y tareas de workspace, medidos con esta release cuantizada, activaciones FP8 por token y contexto de 256K sobre ocho H100 (TP2 x DP4). Sin embargo, los valores numericos concretos no se incluyen en la informacion proporcionada; solo se enlaza al repositorio ZGCM-Infer.
+
+No se han publicado resultados de benchmarks numericos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint pesa 18,99 GB; con overhead de activaciones, KV cache para 262.144 tokens y kernels, se recomienda una GPU de 80 GB para aprovechar el contexto completo.
-- GPU recomendadas: NVIDIA H100 80 GB (objetivo declarado del despliegue). No se documenta soporte para A100, RTX 4090 u otras.
-- Cabe en GPU de consumo: no confirmado; el contexto máximo de 256K y los kernels Humming sugieren que no está pensado para GPUs de 24 GB.
-- Opciones de despliegue: vLLM 0.31.0 con kernels Humming 0.1.16 a través del repositorio ZGCM-Infer. No se documenta soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Endpoint: API compatible con OpenAI en `http://127.0.0.1:8000/v1`, nombre de modelo `zgcm-1.5`.
+- VRAM estimada para inferencia: aproximadamente 19 GB solo para pesos; el consumo real es mayor por activaciones, cache KV y overhead del runtime. Con contexto de 262.144 tokens la cache KV puede ser significativa.
+- GPU recomendadas: H100 80 GB para el despliegue de referencia en una sola GPU; la evaluacion oficial se realizo en ocho H100 (TP2 x DP4).
+- GPU de consumo: no hay confirmacion de que quepa en GPU consumer; 19 GB de pesos exceden la VRAM de la mayoria de tarjetas consumer (por ejemplo, 24 GB de una RTX 4090 quedaria muy justo y sin margen para cache KV a contexto largo).
+- Opciones de despliegue: ZGCM-Infer (repositorio oficial) sobre vLLM 0.31.0 con kernels Humming 0.1.16; endpoint OpenAI-compatible en `http://127.0.0.1:8000/v1`, nombre de modelo `zgcm-1.5`. No se mencionan soporte para llama.cpp, Ollama ni TGI.
+- Software requerido: Linux, PyTorch con CUDA, vLLM 0.31.0, Humming 0.1.16, Hugging Face CLI para descarga.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (multimodal de ~27B con contexto de 256K) ni datos de rendimiento que permitan una comparación rigurosa.
+No se dispone de datos de rendimiento numericos de este modelo ni de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ZGCM-1.5-27B-MXFP4 | ~26,4B | 262.144 tokens | Apache 2.0 | Hugging Face (safetensors, MXFP4/W8A16) |
+| ZGCM-1.5-27B (base) | ~26,4B | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas de misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo con cero descargas y cero likes: no hay evidencia pública de uso ni validación por parte de la comunidad.
-- La model card no documenta el proceso de entrenamiento, los datos utilizados ni evaluaciones de sesgo; el riesgo de sesgos y alucinaciones no puede cuantificarse.
-- El esquema de cuantización W4A8 puede degradar la precisión frente al modelo original; no se publican métricas de degradación.
-- El contexto de 262.144 tokens compartido entre entrada y salida exige planificación cuidadosa del presupuesto de tokens en producción.
-- Dependencia de versiones muy concretas (vLLM 0.31.0, kernels Humming 0.1.16); cambios de versión pueden romper el despliegue.
-- Licencia apache-2.0 permite uso comercial, pero al ser una cuantización de un modelo base no se detalla la licencia del modelo original ni posibles restricciones heredadas.
-- Idiomas soportados no confirmados; el rendimiento en castellano no está verificado.
-- No se documenta soporte para llama.cpp u otros runtimes ligeros, lo que limita el despliegue fuera de entornos con H100.
+- Idiomas: solo se declaran ingles y chino; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo de alucinacion: no se documentan tasas de alucinacion ni evaluaciones de fidelidad; como modelo generativo, es susceptible a errores factuales, especialmente en tareas de agente con herramientas.
+- Cuantizacion: al ser una release W4A8, puede presentar degradacion respecto al modelo base en tareas sensibles a la precision; los benchmarks reportados corresponden a esta version cuantizada, pero no se ofrecen comparaciones con el modelo sin cuantizar.
+- Dependencia de software: requiere vLLM 0.31.0 y kernels Humming 0.1.16 especificos, lo que limita la portabilidad a otros stacks de inferencia.
+- Contexto largo: la ventana de 262.144 tokens se comparte entre entrada y salida; el uso intensivo de contexto incrementa el consumo de memoria de cache KV.
+- Licencia: Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales sobre los datos de entrenamiento ni sobre el uso de las imagenes.
+- Sesgos: no se documentan sesgos conocidos en la informacion disponible.
+- Madurez: el modelo tiene pocas descargas y likes (51 descargas, 1 like en el momento de la consulta), lo que sugiere una adopcion temprana y menor validacion comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/zgcagi/ZGCM-1.5-27B-MXFP4
+- Modelo en Hugging Face: https://huggingface.co/zgcagi/ZGCM-1.5-27B-MXFP4
+- Modelo base: https://huggingface.co/zgcagi/ZGCM-1.5-27B
+- Dataset de entrenamiento: https://huggingface.co/datasets/zgcagi/ZGCM-1.5-Data
 - Repositorio de inferencia: https://github.com/zgcagi/ZGCM-Infer
-- Guía de despliegue en una H100: https://github.com/zgcagi/ZGCM-Infer#deploy-on-one-h100
-- Tutorial de despliegue en chino: https://github.com/zgcagi/ZGCM-Infer/blob/main/docs/deploy-per-token.md
-- Resultados de evaluación (24 benchmarks): https://github.com/zgcagi/ZGCM-Infer#evaluation-results
-- Proyecto ZGCM-1.5: https://github.com/zgcagi/ZGCM-1.5
+- Guia de despliegue en una H100: https://github.com/zgcagi/ZGCM-Infer#deploy-on-one-h100
+- Guia de despliegue en chino: https://github.com/zgcagi/ZGCM-Infer/blob/main/docs/deploy-per-token.md
+- Resultados de evaluacion W4A8: https://github.com/zgcagi/ZGCM-Infer#evaluation-results
+- Tech report: https://arxiv.org/abs/2612.09708
+- Pagina del proyecto: https://zgcagi.github.io/ZGCM-1.5/
+- Codigo de entrenamiento: https://github.com/zgcagi/ZGCM-1.5
+- Video de introduccion: https://zgcagi.github.io/ZGCM-1.5/#video
+- Poster: https://zgcagi.github.io/ZGCM-1.5/poster/
+- Comunidad WeChat: https://huggingface.co/zgcagi/ZGCM-1.5-27B#wechat-community

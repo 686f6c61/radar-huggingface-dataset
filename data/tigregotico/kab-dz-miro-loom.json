@@ -20,13 +20,13 @@
     "orthography2ipa",
     "text-to-speech",
     "kab",
-    "base_model:Phoonnx/phoonnx_kab-DZ_miro_o2i",
-    "base_model:quantized:Phoonnx/phoonnx_kab-DZ_miro_o2i",
+    "base_model:OpenVoiceOS/phoonnx_kab-DZ_miro_o2i",
+    "base_model:quantized:OpenVoiceOS/phoonnx_kab-DZ_miro_o2i",
     "license:apache-2.0",
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 693,
+  "downloads_30d": 706,
   "trending_score": 0,
   "parameters": 15634371,
   "parameters_human": "15.6M",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenVoiceOS-Model-Exports/kab-DZ-miro-loom",
+  "renamed_at": "2026-12-13T06:35:58.779Z",
   "benchmarks": [],
   "sources": []
 }

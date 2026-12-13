@@ -2,88 +2,106 @@
 
 ## Resumen
 
-El modelo `Hybrid-Sensitivity-Weighted-Quantization-Z-Image-Hybrid-ConvRot-NVFP4` es un conjunto de cuatro archivos de pesos cuantizados para modelos de difusión texto-imagen de la familia Z-Image Turbo, desarrollado por el usuario ussoewwin. Aplica una técnica de cuantización híbrida denominada HSWQ (Hybrid-Sensitivity-Weighted Quantization) que combina capas en INT8 nativo con capas convertidas a NVFP4 (formato de coma flotante de 4 bits de NVIDIA), seleccionadas mediante análisis de sensibilidad e importancia de trayectoria. El objetivo es reducir el consumo de VRAM entre un 53 % y un 58 % respecto al modelo original en FP16, manteniendo una fidelidad visual alta (SSIM entre 0,97 y 0,99).
+Hybrid-Sensitivity-Weighted-Quantization (HSWQ) para Z-Image Hybrid ConvRot NVFP4 es un conjunto de pesos cuantizados de modelos de difusion Z-Image Turbo, publicados por el usuario ussoewwin bajo el identificador `ussoewwin/Hybrid-Sensitivity-Weighted-Quantization-Z-Image-Hybrid-ConvRot-NVFP4`. No se trata de un modelo entrenado desde cero, sino de una familia de checkpoints derivados del modelo base `Tongyi-MAI/Z-Image-Turbo` y de trece fine-tunes comunitarios de Civitai (Moody Pro Mix, Moody Real Mix, DarkBeast 7X, unStable Revolution, GonzaLomo ZPop, Diving-Z-Image Turbo, BEYOND REALITY, entre otros), convertidos a un esquema de cuantizacion hibrido NVFP4 sobre un UNet ConvRot INT8 nativo.
 
-Estos modelos están pensados para su uso en ComfyUI mediante un nodo personalizado específico, y se basan en los checkpoints Moody Pro Mix y Moody Real Mix creados por catlover1937, cuantizados a partir de versiones concretas de Z-Image Turbo (zit v1.3, Collector's Edition, v7.0 y XHS Edition). La relevancia de esta publicación radica en que permite ejecutar modelos de difusión de alta calidad en GPUs con memoria limitada, sin sacrificar de forma apreciable la calidad de las imágenes generadas, y facilita su integración en flujos de trabajo de producción creativa.
+El problema que resuelve es el consumo de VRAM en la inferencia de modelos de difusion de alta fidelidad: el autor declara un ahorro de aproximadamente 53-58 % de memoria respecto a los pesos originales, manteniendo la fidelidad de imagen y evitando las bifurcaciones de trayectoria que aparecen en cuantizaciones agresivas convencionales. La tecnica consiste en partir de un UNet ConvRot INT8 completo y aplicar un "metodo inverso": convertir a NVFP4 las capas de menor impacto en la trayectoria, en orden ascendente de impacto, de modo que solo las capas mas sensibles permanecen en INT8.
 
-El repositorio tiene un tamaño de 65,6 GB en total (los cuatro archivos .safetensors), y se distribuye bajo una licencia "other" que en la práctica hereda las condiciones CreativeML Open RAIL++-M de los modelos base. No se especifican parámetros totales ni detalles de arquitectura interna más allá de la estructura de UNet propia de Z-Image Turbo.
+La relevancia actual es practica: permite ejecutar fine-tunes fotorealistas de Z-Image Turbo en GPUs con VRAM limitada dentro de ComfyUI, mediante un nodo personalizado del mismo autor. El repositorio ocupa 172,8 GB porque agrupa los trece safetensors en un unico espacio, no porque cada checkpoint tenga ese tamano. La libreria declarada es `nunchaku` y la licencia es "other", heredada de los terminos de Civitai de cada modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UNet de difusión (Z-Image Turbo) con capas ConvRot, cuantización híbrida INT8 + NVFP4 |
+| Arquitectura | UNet de difusion (modelo base Z-Image Turbo) con cuantizacion hibrida ConvRot INT8 + NVFP4 |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de generación de imágenes) |
-| Tipos de cuantizacion | NVFP4 (híbrido con INT8 nativo) |
-| Idiomas soportados | no disponible (modelo visual, sin procesamiento de texto explícito) |
-| Licencia | other (derivada de CreativeML Open RAIL++-M para los modelos base) |
-| Formato de pesos | safetensors |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo text-to-image, no aplica ventana de contexto de texto) |
+| Tipos de cuantizacion | NVFP4 hibrido con capas ConvRot INT8 preservadas; variantes nv80, nv90, nv99, nv100, nv110 segun checkpoint |
+| Idiomas soportados | no disponible |
+| Licencia | other (terminos de Civitai por modelo base; Apache-2.0 en el base Z-Image Turbo) |
+| Formato de pesos | safetensors (13 archivos) |
+| Libreria de inferencia | nunchaku |
+| Modelo base | Tongyi-MAI/Z-Image-Turbo |
+| Tamano del repositorio | 172,8 GB (conjunto completo) |
+| Pipeline | text-to-image |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un UNet de difusión de la familia Z-Image Turbo, optimizado para generación de imágenes fotorrealistas. La cuantización se realiza post-entrenamiento mediante el método HSWQ, que en lugar de aplicar una conversión uniforme a baja precisión, analiza la sensibilidad de cada capa y su importancia en la trayectoria de muestreo. El proceso descrito en la documentación indica que se parte de un UNet completamente cuantizado a INT8 con capas ConvRot, y luego se convierten a NVFP4 aquellas capas cuyo impacto en la calidad es menor, en orden ascendente de impacto. Esto produce un modelo híbrido donde las capas críticas permanecen en INT8 y las menos críticas usan NVFP4, logrando un equilibrio entre compresión y fidelidad.
+El modelo subyacente es Z-Image Turbo, un modelo de difusion texto-a-imagen de Tongyi-MAI. Sobre el se aplican fine-tunes comunitarios de Civitai orientados a estetica fotorealista y a distintos estilos (retrato, realismo, "asian utopian", etc.). El trabajo de HSWQ no reentrena el modelo: parte de un UNet ya cuantizado a ConvRot INT8 nativo y aplica una conversion selectiva a NVFP4 capa por capa.
 
-No se proporcionan datos sobre el dataset de entrenamiento del modelo base ni sobre el proceso de entrenamiento original de Z-Image Turbo. La cuantización es una técnica de compresión que no requiere reentrenamiento, aunque sí un calibrado basado en análisis de sensibilidad. La implementación se apoya en la librería Nunchaku y en el trabajo previo del equipo Nunchaku sobre SVDQ (cuantización basada en descomposición en valores singulares), que se reconoce explícitamente en los créditos.
+La innovacion tecnica es el criterio de sensibilidad por impacto en la trayectoria. En lugar de cuantizar uniformemente, el autor ordena las capas por su impacto medido en la trayectoria de muestreo y convierte a NVFP4 en orden ascendente de impacto (el "metodo inverso"), dejando en INT8 las capas criticas. El resultado es un modelo hibrido con dos precisiones conviviendo en el mismo UNet. El sufijo numerico de cada checkpoint (nv80, nv90, nv100, nv110) indica el nivel de agresividad de la mezcla. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni sobre el uso de RLHF o DPO, ya que el autor no entrena el modelo base.
 
 ## Capacidades
 
-- Generación de imágenes fotorrealistas a partir de texto, gracias a la arquitectura Z-Image Turbo.
-- Soporte para ControlNet, lo que permite un control fino sobre la composición, pose, profundidad u otros condicionamientos.
-- Integración nativa con ComfyUI mediante el nodo personalizado `ComfyUI-HSWQ-Loader-and-Tools`, que carga los pesos cuantizados sin necesidad de conversiones adicionales.
-- Alta fidelidad visual con SSIM entre 0,97 y 0,99 respecto al modelo original en FP16, según las pruebas publicadas.
-- Reducción significativa del uso de VRAM (53–58 %), lo que permite ejecutar el modelo en GPUs con menos memoria.
-- Compatibilidad con el formato NVFP4, optimizado para GPUs NVIDIA recientes (arquitecturas Hopper y posteriores).
-- Cuatro variantes distintas del mismo esquema de cuantización, cada una basada en un checkpoint diferente de Moody Pro Mix o Moody Real Mix, ofreciendo diferentes estilos y ajustes estéticos.
+- Generacion de imagenes texto-a-imagen de alta fidelidad, con enfasis en resultados fotorealistas segun el fine-tune elegido.
+- Compatibilidad con ControlNet, segun los tags del repositorio.
+- Integracion en ComfyUI mediante el nodo personalizado ComfyUI-HSWQ-Loader-and-Tools.
+- Ejecucion con ahorro de VRAM de aproximadamente 53-58 % frente a los pesos sin cuantizar.
+- Preservacion de la fidelidad de imagen y eliminacion de bifurcaciones de trayectoria, segun el autor.
+- Varios niveles de cuantizacion (nv80 a nv110) para ajustar el equilibrio entre calidad y memoria.
+- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades de vision o audio: es exclusivamente un modelo de generacion de imagenes.
 
 ## Casos de uso
 
-- Generación de imágenes en equipos con GPUs de gama media: gracias al ahorro de VRAM, un modelo que originalmente requería 12–16 GB puede ejecutarse en tarjetas con 8 GB o menos, lo que permite a creadores individuales usar Z-Image Turbo sin necesidad de hardware profesional.
-- Producción de arte conceptual y diseño gráfico: los modelos Moody Pro Mix y Moody Real Mix están ajustados para estilos fotorrealistas y artísticos, por lo que son adecuados para generar bocetos, ilustraciones y visualizaciones en flujos de trabajo de diseño.
-- Integración en pipelines de ComfyUI para automatización: el nodo loader específico permite incorporar estos pesos en grafos complejos de ComfyUI, combinándolos con ControlNet, LoRA u otros nodos para generar variaciones controladas.
-- Experimentación con cuantización de modelos de difusión: el repositorio incluye documentación y scripts para reproducir el proceso de cuantización, lo que lo convierte en una referencia para investigadores interesados en técnicas de compresión como NVFP4 o SVDQ.
-- Despliegue en entornos con restricciones de memoria: servicios de inferencia en la nube o servidores con GPUs compartidas pueden beneficiarse de la reducción de VRAM para servir más solicitudes concurrentes.
-- Creación de contenido para redes sociales y marketing: la generación rápida de imágenes de alta calidad con un solo modelo cuantizado permite producir material visual para campañas, publicaciones o avatares sin depender de servicios externos.
+- Generacion de retratos fotorealistas en equipos de consumo: usar los checkpoints Moody Real Mix o BEYOND REALITY con el loader HSWQ permite obtener imagenes de estudio en GPUs de 12-16 GB que no podrian cargar el modelo en BF16.
+- Ilustracion de estilo asiatico contemporaneo: el checkpoint 2127 Z Image Asian Utopian v4.0 Turbo esta afinado para ese registro estetico y la cuantizacion nv100 mantiene el detalle facial.
+- Produccion de contenido para redes sociales: el checkpoint GonzaLomo ZPop insta2 (nv80) prioriza velocidad y bajo consumo, adecuado para lotes grandes de imagenes cuadradas.
+- Flujos con ControlNet en ComfyUI: al soportar ControlNet, el modelo puede usarse para img2img guiado por pose o profundidad en pipelines de diseno grafico.
+- Prototipado rapido de conceptos visuales: la variante nv110 de Moody Real Mix reduce aun mas la VRAM, util para iterar bocetos en portatiles con GPU discreta.
+- Fine-tuning artistico sobre el resultado: los checkpoints DarkBeast 7X y BEYOND REALITY tienen licencia Civitai permisiva (sin credito, uso comercial completo, derivados permitidos), lo que facilita su uso como base en proyectos comerciales.
+- Render por lotes en servidores modestos: al reducir la huella de memoria, se pueden ejecutar varias instancias en paralelo en una sola GPU de 24 GB.
 
 ## Benchmarks y rendimiento
 
-La única métrica publicada en la model card es la comparación de SSIM y tamaño de archivo frente al modelo original en FP16:
-
-| Modelo | SSIM (promedio) | Tamaño de archivo | Compatibilidad |
-| :--- | :--- | :--- | :--- |
-| Original FP16 | 1,0000 | 100 % | Alta |
-| **HSWQ Z-Image Hybrid ConvRot NVFP4** | 0,97–0,99 | 60 % (FP16 mixto) | Alta (ComfyUI NVFP4) |
-
-No se han publicado resultados de benchmarks adicionales (como FID, CLIP score o tiempos de inferencia) en la información disponible. El repositorio GitHub menciona un archivo de resultados de benchmark (`benchmark_zi_nvfp4.md`), pero su contenido no se ha incluido en la documentación proporcionada.
+El autor publica tablas de benchmark en el repositorio GitHub (`benchmark result/benchmark_zi_nvfp4.md`), pero no se han incluido los valores numericos en la informacion proporcionada. No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se especifica un valor exacto, pero el ahorro del 53–58 % sugiere que un modelo que requería ~12 GB en FP16 podría funcionar con ~5–6 GB en esta versión cuantizada. Sin embargo, al ser un conjunto de cuatro archivos de diferentes tamaños, la VRAM necesaria varía según la variante.
-- GPU recomendadas: se requieren GPUs NVIDIA compatibles con NVFP4, es decir, arquitectura Hopper (H100) o Blackwell (B200, RTX 50 series). No se garantiza el funcionamiento en GPUs más antiguas (Ampere, Turing) debido a la falta de soporte nativo para FP4.
-- Compatibilidad con GPU de consumo: las RTX 50 series (Blackwell) son las únicas tarjetas de consumo que soportan NVFP4 de forma nativa. Para otras GPUs, podría ser necesario usar emulación o convertir los pesos, lo que anularía parte de la ventaja de tamaño.
-- Opciones de despliegue: ComfyUI con el nodo personalizado `ComfyUI-HSWQ-Loader-and-Tools` es el método principal. También se puede usar la librería Nunchaku directamente en scripts de Python.
-- Latencia y throughput: no se han publicado datos concretos. Se espera que la inferencia sea más rápida que en FP16 debido al menor ancho de banda de memoria requerido, pero esto depende de la implementación y del hardware.
+- VRAM estimada: el autor declara un ahorro de 53-58 % respecto a los pesos originales; no se especifica la VRAM absoluta por checkpoint.
+- GPU recomendadas: no disponible de forma explicita; por el rango de ahorro, cabe esperar GPUs de gama media-alta (RTX 3060 12 GB, RTX 4070, RTX 4090) y profesionales (A100, H100) para lotes grandes.
+- Cabe en GPU de consumo: si, segun el objetivo declarado de gestion estricta de VRAM.
+- Opciones de despliegue: ComfyUI con el nodo ComfyUI-HSWQ-Loader-and-Tools; libreria nunchaku. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusion).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre otros modelos cuantizados de Z-Image Turbo con NVFP4 o técnicas similares. La comparación más directa es con el modelo original en FP16, que se muestra en la tabla de benchmarks. Otras cuantizaciones comunes (FP8, INT8) podrían ofrecer un ahorro menor pero con mayor compatibilidad, aunque no se han encontrado datos publicados para Z-Image Turbo. Por tanto, la comparativa se limita a la tabla de la model card.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HSWQ Z-Image Hybrid ConvRot NVFP4 | no disponible | no aplica | NVFP4 + INT8 hibrido | other (Civitai por base) | Hugging Face |
+| Z-Image Turbo (base) | no disponible | no aplica | BF16/FP16 original | Apache-2.0 | Hugging Face |
+| nunchaku-sdxl (SVDQ) | no disponible | no aplica | SVDQ INT4 | segun modelo base | Hugging Face |
+| Fine-tunes originales de Civitai | no disponible | no aplica | FP16/BF16 | terminos Civitai | Civitai |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia "other": aunque los modelos base usan CreativeML Open RAIL++-M, la licencia del repositorio es "other", lo que obliga a revisar los términos exactos antes de un uso comercial. El autor indica que se debe adherir a las licencias originales de los modelos base.
-- Dependencia de hardware específico: NVFP4 solo es soportado de forma nativa por GPUs NVIDIA Hopper y Blackwell. En GPUs más antiguas, el modelo no funcionará o requerirá conversión, perdiendo la ventaja de tamaño.
-- Posible degradación en casos extremos: aunque el SSIM es alto (0,97–0,99), puede haber pérdidas sutiles en texturas finas, detalles de alta frecuencia o escenas con iluminación compleja.
-- Sin garantía de calidad en todos los estilos: al ser derivados de checkpoints específicos (Moody Pro Mix, Moody Real Mix), el comportamiento puede variar según el prompt y el estilo deseado.
-- No se proporcionan datos sobre sesgos o alucinaciones visuales; al ser un modelo de generación de imágenes, puede producir contenido no deseado o inexacto en ciertos contextos.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica que no ha sido validado por la comunidad; se recomienda probar antes de usarlo en producción.
+- La licencia es "other" y cada checkpoint hereda los terminos de Civitai de su modelo base: algunos prohiben derivados (Moody Pro Mix, unStable Revolution, Copax TimeLess) y otros permiten uso comercial completo (DarkBeast 7X, BEYOND REALITY). Es imprescindible revisar el termino concreto antes de un uso comercial.
+- El modelo base Z-Image Turbo es Apache-2.0, pero los fine-tunes anaden restricciones adicionales que prevalecen.
+- Riesgo de artefactos y perdida de fidelidad en las capas convertidas a NVFP4, especialmente en las variantes nv110; el autor afirma eliminarlas, pero no se aportan metricas verificables en la informacion disponible.
+- Requiere hardware compatible con NVFP4 (GPUs NVIDIA Blackwell o superior para aceleracion nativa); en arquitecturas anteriores la ventaja puede reducirse.
+- Dependencia de un nodo de ComfyUI mantenido por un unico autor, con riesgo de abandono o incompatibilidad futura.
+- No soporta texto, codigo, razonamiento ni agentes: su unico dominio es la generacion de imagenes.
+- Sesgos esteticos y de representacion heredados de los datasets de los fine-tunes de Civitai, no documentados.
+- El repositorio de 172,8 GB agrupa trece checkpoints; la descarga completa es costosa y conviene bajar solo el safetensors necesario.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization-Z-Image-Hybrid-ConvRot-NVFP4
-- Repositorio GitHub del proyecto HSWQ: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization
-- Guía de cuantización para Z-Image Hybrid NVFP4: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization/blob/main/md/How%20to%20quantize%20Z%20Image%20-%20Hybrid%20NVFP4.md
-- Nodo de ComfyUI para cargar los modelos: https://github.com/ussoewwin/ComfyUI-HSWQ-Loader-and-Tools
-- Resultados de benchmark publicados: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization/blob/main/benchmark%20result/benchmark_zi_nvfp4.md
-- Repositorio original de Nunchaku (SVDQ): https://huggingface.co/nunchaku-tech/nunchaku-sdxl
-- Página de catlover1937 en Civitai (creador de los modelos base): https://civitai.com/user/catlover1937
+- Hugging Face: https://huggingface.co/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization-Z-Image-Hybrid-ConvRot-NVFP4
+- Repositorio tecnico: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization
+- Guia de cuantizacion: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization/blob/main/md/How%20to%20quantize%20Z%20Image%20-%20Hybrid%20NVFP4.md
+- Nodo ComfyUI: https://github.com/ussoewwin/ComfyUI-HSWQ-Loader-and-Tools
+- Benchmarks: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization/blob/main/benchmark%20result/benchmark_zi_nvfp4.md
+- Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
+- Nunchaku SDXL (referencia): https://huggingface.co/nunchaku-tech/nunchaku-sdxl
+- Moody Pro Mix: https://civitai.red/models/620406
+- Moody Real Mix: https://civitai.red/models/621441
+- DarkBeast 7X: https://civitai.red/models/2242173
+- unStable Revolution ZIT: https://civitai.red/models/2193942
+- GonzaLomo ZPop: https://civitai.red/models/2192562
+- Diving-Z-Image Turbo: https://civitai.red/models/2276359
+- BEYOND REALITY: https://civitai.red/models/1090420
+- 2127 Z Image Asian Utopian: https://civitai.red/models/2247533
+- Copax TimeLess: https://civitai.red/models/118111
+- UnstableBastard: https://civitai.red/models/2135695
+- Zimage Turbo by Stable Yogi: https://civitai.red/models/2221503

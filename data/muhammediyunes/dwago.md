@@ -1,85 +1,87 @@
 # muhammediyunes/dwago
 
 ## Resumen
-dwago es un modelo de clasificación de texto publicado por el usuario muhammediyunes en Hugging Face. Según los metadatos, tiene 30.337.921 parámetros, se etiqueta como entrenado desde cero (`trained-from-scratch`), se distribuye como pesos abiertos aunque con acceso restringido y está orientado a inferencia de lenguaje natural, clasificación de intenciones, moderación y toma de decisiones. La información disponible no detalla la arquitectura interna, la longitud de contexto ni el conjunto de entrenamiento.
 
-Por su tamaño, se sitúa en la categoría de clasificadores pequeños de aproximadamente 30 M de parámetros, lo que en principio permite despliegues con requisitos de cómputo moderados, incluidos CPU y GPUs de gama de consumo. Los idiomas declarados son `multilingual` y `en`, sin que se especifique la cobertura real ni la calidad por idioma. El repositorio ocupa 0,2 GB y ofrece pesos en PyTorch, safetensors y ONNX.
+Dwago es un modelo de clasificación de texto desarrollado por el usuario independiente muhammediyunes y publicado en Hugging Face bajo el identificador `muhammediyunes/dwago`. Está entrenado desde cero (trained-from-scratch) y orientado a tareas de inferencia de lenguaje natural (NLI), clasificación de intenciones, moderación de contenido y toma de decisiones. Con aproximadamente 30,3 millones de parámetros, se sitúa en la gama de modelos compactos tipo encoder, adecuado para despliegues con recursos limitados y baja latencia.
 
-Su relevancia práctica está en tareas de etiquetado y enrutamiento dentro de pipelines de NLP, donde un clasificador compacto puede reducir coste frente a un modelo generativo. Sin embargo, el acceso es `gated`, la licencia `dwago-evaluation-license` no es estándar y no se han publicado benchmarks ni documentación sobre datos, sesgos o rendimiento. Debe tratarse, por tanto, como un candidato experimental hasta disponer de una evaluación técnica completa.
+El modelo se distribuye en formato PyTorch con pesos safetensors (tamaño de repositorio de 0,8 GB) y declara soporte multilingüe con especial énfasis en inglés. Su acceso está restringido (gated): es necesario aceptar las condiciones en la página de Hugging Face antes de poder descargarlo. La licencia, denominada `dwago-evaluation-license`, es una licencia propia ("other") que no equivale a las licencias open source estándar, por lo que conviene revisar sus términos antes de cualquier uso comercial.
 
-## Especificaciones técnicas
-| Parámetro | Valor |
+La relevancia de este modelo radica en su enfoque especializado: en lugar de competir como modelo generativo generalista, se posiciona como un clasificador pequeño y entrenado específicamente para tareas de decisión y moderación. No obstante, la información pública disponible es muy escasa (0 descargas, 0 likes en el momento de la consulta) y no se han publicado detalles sobre arquitectura interna, dataset de entrenamiento ni resultados de benchmarks, lo que limita seriamente su evaluación rigurosa.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 30.337.921 |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo encoder de clasificación de texto, entrenado desde cero) |
+| Parametros totales | 30.337.921 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible; no se documentan checkpoints cuantizados oficiales |
-| Idiomas soportados | `multilingual`, `en` (según metadatos; cobertura no detallada) |
-| Licencia | `dwago-evaluation-license` (licencia `other`; acceso `gated`) |
-| Formato de pesos | safetensors, ONNX, PyTorch |
-| Tamaño del repositorio | 0,2 GB |
-| Pipeline | `text-classification` |
-| Acceso | restringido (`gated`); requiere aceptar condiciones en Hugging Face |
-| Descargas / likes | 0 / 0 |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | multilingual, en |
+| Licencia | dwago-evaluation-license (licencia propia, etiquetada como "other") |
+| Formato de pesos | safetensors, PyTorch |
 
 ## Arquitectura y entrenamiento
-La información disponible no especifica la arquitectura del modelo. No se indica si se trata de un transformer, una CNN, un modelo lineal o una arquitectura híbrida; tampoco se documentan el número de capas, la dimensión oculta, el mecanismo de atención ni la longitud máxima de secuencia. El único dato estructural verificable es el recuento de 30.337.921 parámetros y el tag `trained-from-scratch`, que sugiere un entrenamiento desde cero y no un fine-tuning declarado de un modelo preentrenado, aunque no se detalla el procedimiento.
 
-Tampoco hay información sobre volumen de tokens, composición del dataset, idiomas de entrenamiento, técnicas de alineación como RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. Al ser un modelo de clasificación, la salida esperada son etiquetas o probabilidades por clase, no texto generativo. Cualquier afirmación sobre su calidad, robustez o sesgos requeriría la model card completa o una evaluación independiente, que no se ha publicado en la información disponible.
+No se dispone de información publicada sobre la arquitectura interna del modelo. Los metadatos indican que está implementado en PyTorch, que se distribuye con pesos safetensors y que ha sido "trained-from-scratch", es decir, no es un fine-tuning de un modelo base conocido, sino un entrenamiento desde inicialización aleatoria. El pipeline declarado es `text-classification`, con etiquetas de tarea que incluyen inferencia de lenguaje natural, clasificación de intenciones, moderación y toma de decisiones. Por el número de parámetros (30,3 M), encaja en la familia de encoders compactos tipo BERT-small o DistilBERT, aunque no se confirma la arquitectura exacta.
+
+Tampoco se han publicado datos sobre el volumen de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas como decodificación especulativa o atención lineal. Al ser un modelo de clasificación, no aplica la decodificación generativa. Cualquier afirmación adicional sobre el proceso de entrenamiento sería especulativa y no se incluye aquí.
 
 ## Capacidades
-- Clasificación de texto: el pipeline declarado es `text-classification`, por lo que asigna etiquetas o probabilidades a una entrada textual.
-- Inferencia de lenguaje natural (NLI): el tag `natural-language-inference` indica uso previsto para tareas de implicación, contradicción o neutralidad, aunque no se detallan las clases exactas.
-- Clasificación de intenciones: el tag `intent-classification` apunta a enrutamiento de consultas en asistentes conversacionales o sistemas de atención al cliente.
-- Moderación de contenido: el tag `moderation` sugiere clasificación de textos según categorías de riesgo o política, sin que se documenten las taxonomías.
-- Apoyo a la toma de decisiones: el tag `decision-making` indica uso como componente de clasificación para reglas o flujos de decisión, no razonamiento generativo.
-- Capacidades multilingües: se declaran `multilingual` y `en`, pero no se especifica la lista de idiomas ni la calidad por lengua.
-- Exportación a ONNX: el tag `onnx` facilita el despliegue en ONNX Runtime.
-- No documentado: no hay evidencia de generación de texto, código, matemáticas, visión, audio, tool calling, function calling, agentes, razonamiento multi-paso ni modo `thinking`.
+
+- Clasificación de texto: tarea principal del modelo, con etiquetas declaradas para NLI, clasificación de intenciones y moderación de contenido.
+- Inferencia de lenguaje natural (NLI): determinación de relaciones entre pares de frases (implicación, contradicción, neutralidad), según los tags del repositorio.
+- Clasificación de intenciones: útil para enrutamiento de consultas en asistentes y sistemas de diálogo.
+- Moderación de contenido: etiquetado de textos según categorías de riesgo, según los tags declarados.
+- Toma de decisiones: tag que sugiere uso como componente de clasificación en pipelines de decisión automatizada.
+- Multilingüe con foco en inglés: los metadatos declaran `multilingual` y `en`, aunque no se detalla la lista de idiomas ni la cobertura real.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo "thinking"; al ser un clasificador, estas capacidades no aplican.
 
 ## Casos de uso
-- Moderación de comentarios en foros o prensa: usar el clasificador como filtro previo a la publicación para asignar una puntuación de riesgo y derivar los casos dudosos a revisión humana. Su tamaño contenido permite ejecutarlo junto al servicio web, aunque requiere calibrar umbrales con datos propios.
-- Enrutamiento de intenciones en chatbots: clasificar la consulta del usuario y dirigirla al flujo, departamento o modelo generativo adecuado. Un modelo de 30 M de parámetros reduce el coste por turno frente a invocar un LLM en cada petición.
-- Validación de respuestas en pipelines RAG: utilizar la capacidad declarada de NLI para comprobar si una respuesta se sigue de un pasaje recuperado y filtrar posibles inconsistencias antes de mostrarla. Es un uso adecuado por el tag `natural-language-inference`, pero sin benchmarks no puede garantizarse su fiabilidad.
-- Triaje de tickets de soporte: clasificar solicitudes por categoría, urgencia o intención para asignarlas al equipo correspondiente. El modelo puede ejecutarse por lotes en ONNX Runtime y procesar textos cortos con coste computacional bajo.
-- Etiquetado de contenido en catálogos y reseñas: asignar categorías o etiquetas a descripciones y opiniones en inglés y otros idiomas declarados. Es adecuado para volúmenes altos donde un modelo grande sería innecesario.
-- Prefiltro de seguridad antes de llamar a un LLM: detectar intenciones o contenido no permitido en formularios y APIs antes de enviar la petición a un modelo generativo. Su tamaño permite incluirlo en la ruta crítica sin un coste elevado.
-- Evaluación de pipelines de clasificación: emplear el modelo como componente o baseline en experimentos de evaluación, teniendo en cuenta que la licencia se denomina de evaluación y el acceso es restringido.
+
+- Moderación de comentarios en plataformas: el modelo puede clasificar textos entrantes en categorías de riesgo antes de publicarlos, aprovechando su tamaño reducido para procesar grandes volúmenes con coste bajo.
+- Enrutamiento de intenciones en chatbots: clasificar la consulta del usuario en una intención predefinida permite derivar la conversación al flujo o servicio adecuado sin invocar un modelo generativo grande.
+- Filtrado de spam y abuso en foros: integrado como paso previo a la publicación, clasifica mensajes sospechosos para revisión humana, reduciendo la carga de moderadores.
+- Detección de contradicciones en bases de conocimiento: usando la tarea NLI, comparar pares de afirmaciones para señalar inconsistencias en documentación o FAQs.
+- Clasificación de tickets de soporte: asignar automáticamente categorías (facturación, técnico, reclamación) a partir del texto del ticket, con latencia baja en CPU.
+- Preetiquetado en pipelines de anotación: generar etiquetas preliminares que los anotadores humanos revisan, acelerando la construcción de datasets supervisados.
+- Componente de decisión en sistemas embebidos: al tener 30 M de parámetros, puede ejecutarse en dispositivos con recursos limitados para clasificación local sin conexión.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. Tampoco se aportan métricas de clasificación como accuracy, F1, precisión, recall o AUC, ni comparaciones con otros modelos.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- Memoria de pesos estimada a partir de 30.337.921 parámetros: aproximadamente 121 MB en FP32, 61 MB en FP16 y 30 MB en INT8. Es un cálculo teórico y no implica que existan checkpoints oficiales en esas precisiones.
-- VRAM estimada para inferencia: orientativamente inferior a 1 GB para lote 1 y secuencias cortas en FP16 o INT8, adicional al overhead del runtime. No hay mediciones publicadas.
-- GPU recomendadas: no se especifican. Por tamaño, cabe previsiblemente en GPUs de consumo como GTX 1650, RTX 3050 o RTX 4090; A100 o H100 no son necesarias.
-- CPU: el modelo es susceptible de ejecutarse en CPU para cargas moderadas, especialmente con exportación ONNX.
-- Despliegue: PyTorch y ONNX Runtime son las opciones documentadas por los tags. No se confirma compatibilidad con Hugging Face Transformers, vLLM, llama.cpp, Ollama o TGI; para un clasificador pequeño estos runtimes no son habituales salvo soporte específico.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: con 30,3 M de parámetros en fp32, los pesos ocupan aproximadamente 121 MB; en fp16, unos 61 MB; en int8, unos 30 MB. La memoria adicional depende del tamaño de lote y de la longitud de secuencia.
+- GPU recomendadas: cualquier GPU moderna es suficiente; una RTX 3060, RTX 4090, T4, A10 o A100 pueden ejecutarlo con holgura. Para lotes grandes, una GPU con más memoria mejora el throughput.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo con al menos 1-2 GB de VRAM libre, e incluso en CPU para inferencia por lotes moderados.
+- Opciones de despliegue: al ser un modelo PyTorch con safetensors, puede servirse con TorchServe, FastAPI + transformers, o exportarse a ONNX Runtime para inferencia optimizada. No se documentan variantes GGUF, por lo que llama.cpp/Ollama no están soportados de forma nativa sin conversión manual.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño, se espera latencia de milisegundos por lote en GPU y decenas de milisegundos en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
-No se dispone de resultados de rendimiento de dwago ni de una comparación cuantitativa publicada. Para no inventar cifras, solo se comparan los datos verificables; las alternativas se indican como familias de referencia, sin atribuir métricas que no se han evaluado frente a este modelo.
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dwago | 30.337.921 | no disponible | no disponible | `dwago-evaluation-license` | `gated` |
-| Clasificadores basados en DistilBERT | no disponible en esta ficha | no disponible | no comparado | varía según modelo | pública, según modelo |
-| Clasificadores basados en MiniLM | no disponible en esta ficha | no disponible | no comparado | varía según modelo | pública, según modelo |
+| dwago (muhammediyunes) | 30,3 M | no disponible | Clasificación de texto (NLI, intenciones, moderación) | dwago-evaluation-license (other, gated) | Hugging Face, acceso restringido |
+| DistilBERT base | 66 M | 512 tokens | Clasificación/generación encoder | Apache 2.0 | Hugging Face, abierto |
+| MiniLM-L6 | 22,7 M | 512 tokens | Clasificación/sentence embeddings | Apache 2.0 | Hugging Face, abierto |
+| DeBERTa-v3-small | 44 M | 512 tokens | Clasificación/NLI | MIT | Hugging Face, abierto |
+
+La comparación se limita a parámetros, contexto y licencia, ya que no hay benchmarks publicados de dwago que permitan contrastar rendimiento. Frente a las alternativas citadas, dwago presenta una licencia restrictiva y acceso gated, lo que reduce su atractivo frente a modelos abiertos con licencias permisivas, a menos que su rendimiento específico en las tareas declaradas lo justifique (extremo no verificable con la información disponible).
 
 ## Limitaciones y advertencias
-- Licencia no estándar: `dwago-evaluation-license` no permite asumir uso comercial, redistribución o producción sin revisar el texto completo. El nombre sugiere finalidad de evaluación, pero no se dispone de sus términos.
-- Acceso restringido: el repositorio es `gated` y requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la integración automatizada.
-- Sin benchmarks: no hay métricas de accuracy, F1 ni evaluaciones independientes; no se puede afirmar su calidad frente a alternativas.
-- Sin documentación de entrenamiento: se desconocen el dataset, el volumen de tokens, la composición lingüística y los posibles sesgos.
-- Idiomas: se declaran `multilingual` y `en`, pero no se detalla la cobertura. No debe asumirse un rendimiento adecuado en castellano sin validación específica.
-- Contexto desconocido: no se especifica la longitud máxima de entrada; no es recomendable usarlo con documentos largos sin comprobar el límite real.
-- Errores de clasificación: como todo clasificador, puede producir falsos positivos y falsos negativos. En moderación o seguridad no debería ser la única barrera.
-- Calibración desconocida: no se documenta si las probabilidades están calibradas, algo crítico si se usan umbrales automáticos.
-- Capacidad limitada: 30 M de parámetros es un tamaño reducido para tareas ambiguas o de razonamiento complejo.
-- Validación comunitaria nula: 0 descargas y 0 likes en los metadatos, sin evidencia de uso o revisión por terceros.
-- Decisiones de alto riesgo: no debe emplearse en salud, justicia, empleo o crédito sin una auditoría específica de sesgos, robustez y cumplimiento normativo.
+
+- Ausencia total de documentación técnica: no hay model card detallada, paper ni resultados de evaluación, lo que impide validar su calidad y comportamiento.
+- Sesgos conocidos: no disponibles; al entrenarse desde cero sin dataset documentado, el riesgo de sesgos no cuantificados es alto.
+- Riesgo de alucinación: al ser un clasificador, el riesgo se traslada a falsos positivos/negativos en las etiquetas, no a generación de texto; no obstante, la calibración es desconocida.
+- Limitaciones de contexto e idioma: se desconoce la longitud máxima de secuencia y la cobertura real multilingüe; el foco declarado es el inglés.
+- Restricciones de licencia: la `dwago-evaluation-license` es una licencia propia etiquetada como "other"; no se garantiza uso comercial libre y debe revisarse antes de producción.
+- Acceso gated: requiere aceptar condiciones en Hugging Face, lo que puede bloquear automatizaciones y despliegues en CI/CD sin gestión de tokens.
+- Madurez: 0 descargas y 0 likes en el momento de la consulta; sin comunidad ni soporte, el mantenimiento futuro es incierto.
+- Uso en producción: no recomendable sin una evaluación propia sobre datos representativos del dominio objetivo.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/muhammediyunes/dwago
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.
+
+- Modelo en Hugging Face: https://huggingface.co/muhammediyunes/dwago
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

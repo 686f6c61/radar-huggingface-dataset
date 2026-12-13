@@ -2,91 +2,92 @@
 
 ## Resumen
 
-Sabich-Parakeet-110M-sherpa-onnx-int8 es una version cuantizada a int8 del modelo de reconocimiento automatico del habla (ASR) Hebrish/Sabich-Parakeet-110M, empaquetada en formato ONNX para su uso con el runtime sherpa-onnx. El modelo esta disenado especificamente para escenarios de code-switching entre ingles (en) y hebreo (he), es decir, conversaciones en las que el hablante alterna entre ambos idiomas dentro de la misma frase. Su tamano reducido (110M parametros) y su cuantizacion int8 lo orientan a inferencia on-device y en entornos con recursos limitados.
+Sabich-Parakeet-110M-sherpa-onnx-int8 es una version cuantizada a int8 del modelo de reconocimiento automatico del habla (ASR) Hebrish/Sabich-Parakeet-110M, empaquetada en formato ONNX para su uso con la libreria sherpa-onnx. El modelo lo publica el usuario Hebrish y esta disenado especificamente para escenarios de code-switching entre ingles (en) y hebreo (he), es decir, conversaciones donde los hablantes alternan entre ambos idiomas dentro de una misma frase. Con unos 110 millones de parametros, su objetivo es la inferencia en dispositivo (on-device), sin depender de GPU ni de servicios en la nube.
 
-El modelo deriva de la familia Parakeet, una arquitectura de ASR basada en FastConformer (variante de Conformer con atencion por bloques) desarrollada originalmente por NVIDIA. La publicacion la realiza el usuario Hebrish, y el artefacto esta pensado para integrarse en aplicaciones que usan sherpa-onnx, la capa de despliegue de k2-fsa/next-gen Kaldi que permite ejecutar modelos ASR en C++, Python, Android, iOS y otras plataformas sin dependencias de PyTorch en tiempo de ejecucion.
+La relevancia de esta ficha radica en su caracter practico: se trata de un artefacto listo para produccion en entornos de bajos recursos, con pesos ya cuantizados y empaquetados para sherpa-onnx, lo que simplifica el despliegue en moviles, sistemas embebidos o aplicaciones de escritorio. Al derivar de la familia Parakeet (arquitectura de ASR de NVIDIA), hereda un diseno encoder-decoder optimizado para transcripcion, aunque en esta version el foco esta en la eficiencia y el tamano reducido mas que en maximizar precision.
 
-La relevancia de esta ficha radica en que cubre un nicho poco atendido: ASR bilingue en/he con despliegue ligero. No obstante, la informacion publica disponible es muy escasa (0 descargas, 0 likes, sin model card detallada ni benchmarks publicados), por lo que muchos campos de esta ficha se marcan como "no disponible". El acceso es restringido (gated) y requiere aceptar condiciones en Hugging Face.
+El acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia es CC-BY-4.0, lo que permite uso comercial con atribucion. No se dispone de informacion publica sobre volumen de descargas ni validacion de la comunidad (0 descargas y 0 likes en el momento de la consulta), por lo que debe tratarse como un artefacto reciente y poco contrastado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Parakeet (FastConformer, ASR); pesos exportados a ONNX int8 para sherpa-onnx |
-| Parametros totales | 110M (segun nombre del modelo) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Parakeet (encoder-decoder tipo transformer para ASR), exportada a ONNX |
+| Parametros totales | 110M (aproximado, segun el nombre del modelo) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | int8 (unica variante publicada en este repo) |
-| Idiomas soportados | en (ingles), he (hebreo); soporte de code-switching en/he |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | ONNX (int8), empaquetado para sherpa-onnx |
-| Tamano del repo | 0.1 GB |
-| Modelo base | Hebrish/Sabich-Parakeet-110M |
-| Acceso | Restringido (gated) |
+| Idiomas soportados | ingles (en), hebreo (he), con soporte de code-switching |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | ONNX (runtime sherpa-onnx) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a la familia Parakeet, basada en FastConformer: un transformer convolucional con atencion por bloques (block-wise attention) que reduce el coste computacional de la atencion sobre secuencias de audio largas. Los modelos Parakeet originales de NVIDIA emplean un encoder FastConformer seguido de un decoder CTC o RNN-T/Transducer; no se especifica en la informacion disponible cual de estas cabezas usa esta variante concreta. El modelo base tiene 110M parametros, lo que lo situa en la gama ligera.
+El modelo base Hebrish/Sabich-Parakeet-110M sigue el diseno Parakeet, una familia de modelos ASR de NVIDIA basada en una arquitectura encoder-decoder con atencion, pensada para transcripcion de audio a texto. Esta version concreta se distribuye como grafo ONNX cuantizado a int8, lo que reduce el peso del repo a aproximadamente 0,1 GB y permite ejecucion en CPU sin aceleracion dedicada. La cuantizacion int8 introduce una perdida de precision respecto al modelo en punto flotante, tipicamente pequena en tareas de ASR, pero no cuantificada en la informacion disponible.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del corpus (horas de audio en ingles, hebreo y mezcla), ni sobre si se aplicaron tecnicas de aumento de datos, especulacion o RLHF (poco habitual en ASR). Tampoco se documenta el proceso de cuantizacion a int8 ni el pipeline exacto de exportacion a ONNX. La innovacion principal del artefacto es el empaquetado para sherpa-onnx, que permite decodificacion en streaming y por lotes sin PyTorch.
+No se han publicado en la informacion proporcionada detalles sobre el numero de horas de audio de entrenamiento, la composicion del dataset, el uso de tecnicas de aumento de datos, ni si se aplico ajuste fino supervisado o preferencias (RLHF/DPO). El nombre "Sabich" y la mencion explicita a code-switching en/ he sugieren un ajuste especifico para conversaciones bilingues, pero no hay documentacion tecnica que lo confirme. Tampoco se detalla la innovacion arquitectonica concreta (por ejemplo, si emplea decodificacion especulativa o atencion lineal); se asume la del modelo base Parakeet, sin confirmacion.
 
 ## Capacidades
 
 - Reconocimiento automatico del habla (ASR) en ingles y hebreo.
-- Soporte de code-switching en/he: reconocimiento de utterances que alternan idiomas.
-- Inferencia on-device gracias al formato ONNX int8 y al runtime sherpa-onnx.
-- Ejecucion multiplataforma via sherpa-onnx (C++, Python, Android, iOS, etc.).
-- No se documenta soporte de tool calling, agentes, vision, audio generativo ni modo "thinking".
-- No se documenta deteccion de hablantes, diarizacion ni puntuacion/restauracion de mayusculas.
+- Soporte de code-switching: transcripcion de frases que mezclan ambos idiomas.
+- Inferencia en dispositivo (on-device) gracias al formato ONNX int8 y al runtime sherpa-onnx.
+- Ejecucion en CPU sin GPU, apta para moviles, Raspberry Pi y sistemas embebidos.
+- Integracion con el ecosistema sherpa-onnx (streaming y no streaming, segun configuracion).
+- No se documenta soporte de tool calling, agentes, vision, audio generativo ni modo de razonamiento explicito.
+- Capacidades multilingues limitadas a los dos idiomas declarados (en, he).
 
 ## Casos de uso
 
-- Transcripcion de reuniones bilingues en/he: el modelo puede transcribir conversaciones donde los participantes alternan entre hebreo e ingles, gracias a su entrenamiento especifico en code-switching.
-- Subtitulado en directo de contenido audiovisual israeli: util para plataformas que emiten contenido con mezcla de idiomas y necesitan subtitulos automaticos con baja latencia.
-- Asistentes de voz on-device: al ser un modelo de 110M parametros en int8, cabe en dispositivos moviles y permite dictado o comandos por voz sin enviar audio a la nube.
-- Transcripcion de notas de voz en aplicaciones de mensajeria: integrable via sherpa-onnx en apps Android/iOS para convertir audio en texto localmente.
-- Analisis de llamadas de atencion al cliente en centros bilingues: transcripcion por lotes de grabaciones para analitica y control de calidad.
-- Investigacion en ASR code-switching: como baseline ligero para experimentos academicos sobre mezcla en/he, dado su tamano reducido y licencia permisiva.
-- Sistemas embebidos y edge computing: despliegue en dispositivos con recursos limitados (Raspberry Pi, moviles) usando sherpa-onnx sin GPU.
+- Transcripcion de reuniones bilingues ingles-hebreo: el modelo puede procesar audio donde los participantes alternan idiomas, algo habitual en equipos internacionales con sede en Israel, sin necesidad de dos modelos separados.
+- Subtitulado en directo en aplicaciones de videollamada: al ejecutarse en CPU con sherpa-onnx, puede integrarse en el cliente y generar subtitulos sin enviar audio a la nube, reduciendo latencia y preservando privacidad.
+- Asistentes de voz en dispositivos moviles: el tamano de 0,1 GB y la cuantizacion int8 permiten empaquetar el modelo en una app Android o iOS para dictado y comandos de voz offline.
+- Transcripcion de notas de voz en aplicaciones de productividad: un usuario graba una nota mezclando ingles y hebreo y la app la transcribe localmente, sin coste de API ni conexion.
+- Accesibilidad para personas con discapacidad auditiva: generacion de subtitulos en tiempo real en entornos con recursos limitados (kioscos, pantallas informativas) donde no es viable desplegar GPU.
+- Investigacion en ASR code-switching: sirve como linea base ligera para experimentos academicos sobre mezcla de idiomas, al ser un artefacto reproducible y de bajo coste computacional.
+- Procesamiento por lotes de archivos de audio en servidores modestos: al no requerir GPU, se puede ejecutar en contenedores CPU para transcribir grandes volumenes de grabaciones historicas bilingues.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye WER (word error rate), CER, ni comparaciones con otros modelos en los conjuntos de evaluacion habituales (Common Voice, FLEURS, etc.).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; por el tamano (110M parametros, int8, ~0.1 GB de repo) se estima un consumo de memoria en el orden de cientos de MB, aunque no se confirma en la informacion.
-- GPU recomendadas: no disponible; el modelo esta orientado a CPU y edge, no a GPU de datacenter.
-- Cabe en consumer GPU: si, con margen amplio, aunque su diseno apunta a ejecucion en CPU.
-- Opciones de despliegue: sherpa-onnx (runtime principal), ONNX Runtime; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a ASR).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no aplica; el modelo esta pensado para CPU. En GPU, el consumo seria inferior a 1 GB, pero no es el escenario objetivo.
+- GPU recomendadas: no aplica; cualquier GPU moderna podria ejecutarlo, pero el diseno es para CPU.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer (por ejemplo, RTX 3060 en adelante), aunque no es necesario.
+- Cabe en CPU y dispositivos: si; el repo ocupa aproximadamente 0,1 GB, apto para moviles y SBC (Raspberry Pi 4/5, por ejemplo).
+- Opciones de despliegue: sherpa-onnx (runtime nativo), ONNX Runtime; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a ASR).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Idiomas | Formato | Licencia | Contexto |
 |---|---|---|---|---|---|
-| Sabich-Parakeet-110M-sherpa-onnx-int8 | 110M | en, he (code-switching) | ONNX int8 | cc-by-4.0 | no disponible |
-| Whisper small (OpenAI) | 244M | multilingue (99 idiomas) | safetensors, GGUF, ONNX | MIT | 30 s de audio |
-| Whisper base (OpenAI) | 74M | multilingue | safetensors, GGUF | MIT | 30 s de audio |
-| NVIDIA Parakeet TDT 0.6B v2 | 600M | en | NeMo, ONNX | CC-BY-4.0 | no disponible |
+| Sabich-Parakeet-110M-sherpa-onnx-int8 | 110M | en, he (code-switching) | ONNX int8 | CC-BY-4.0 | no disponible |
+| Whisper small (OpenAI) | 244M | multilingue (99 idiomas) | safetensors, GGUF, ONNX | MIT | 30 s de audio por ventana |
+| Whisper base (OpenAI) | 74M | multilingue | safetensors, GGUF, ONNX | MIT | 30 s de audio por ventana |
+| Parakeet-tdt-0.6b (NVIDIA) | 600M | en | NeMo, ONNX | CC-BY-4.0 | no disponible |
 
-La comparativa es aproximada: no se dispone de datos de rendimiento del modelo evaluado frente a estas alternativas. Whisper small y base ofrecen cobertura multilingue mas amplia pero no estan especializados en code-switching en/he; Parakeet TDT 0.6B v2 es de mayor tamano y solo ingles.
+La comparativa es orientativa: Whisper ofrece cobertura multilingue mucho mayor y licencia MIT, pero carece de ajuste especifico para code-switching en/he y su version base tiene mas parametros que este modelo. Parakeet-tdt-0.6b es de la misma familia pero considerablemente mayor y orientado a ingles. No se dispone de datos de rendimiento comparativo (WER) para este artefacto concreto.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo.
-- Informacion publica muy escasa: sin model card detallada, sin benchmarks y con 0 descargas registradas, lo que dificulta evaluar su calidad real.
-- Sesgos desconocidos: no se documenta la composicion del corpus ni posibles sesgos de acento, genero o dialecto.
-- Riesgo de alucinacion y errores de transcripcion: inherente a los modelos ASR, especialmente en audio ruidoso o con code-switching denso.
-- Limitaciones de idioma: solo en y he; no cubre otros idiomas ni variantes dialectales del hebreo de forma explicita.
-- Licencia cc-by-4.0: permite uso comercial con atribucion, pero conviene verificar las condiciones del modelo base y del acceso gated.
-- Formato ONNX int8: la cuantizacion puede degradar ligeramente la precision frente al modelo base en fp32/fp16; no se documenta el impacto.
-- No apto para tareas distintas de ASR (no hace traduccion, diarizacion ni comprension semantica).
+- Acceso restringido: el repositorio es gated; es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede limitar la reproducibilidad automatica.
+- Sin validacion publica: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion ni evaluaciones independientes.
+- Idiomas limitados: solo ingles y hebreo; no cubre castellano ni otras lenguas, por lo que no es adecuado para audiencias hispanohablantes sin un modelo adicional.
+- Cuantizacion int8: puede degradar la precision respecto al modelo en punto flotante, especialmente en audio con ruido o acentos marcados; no se han publicado mediciones de WER.
+- Riesgo de alucinacion en ASR: como todo modelo generativo de transcripcion, puede producir texto plausible pero incorrecto en segmentos de silencio o ruido.
+- Sesgos desconocidos: no hay documentacion sobre la demografia del dataset de entrenamiento ni sobre sesgos de acento, genero o dialecto.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion; es obligatorio citar al autor y conservar el aviso de licencia.
+- Sin soporte documentado de streaming: no se confirma si el grafo ONNX soporta modo streaming o solo transcripcion por segmentos completos.
+- Mantenimiento incierto: el autor es un particular (Hebrish) y no hay garantias de actualizaciones o soporte.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hebrish/Sabich-Parakeet-110M-sherpa-onnx-int8
 - Modelo base: https://huggingface.co/Hebrish/Sabich-Parakeet-110M
-- DOI: https://doi.org/10.57967/hf/11181
-- sherpa-onnx (runtime): https://github.com/k2-fsa/sherpa-onnx
+- DOI asociado: https://doi.org/10.57967/hf/11181
+- Runtime sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
 - Familia Parakeet (NVIDIA): https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
+- ONNX Runtime: https://onnxruntime.ai/

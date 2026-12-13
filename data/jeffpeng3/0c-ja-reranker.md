@@ -2,100 +2,114 @@
 
 ## Resumen
 
-0c-ja-reranker es un modelo de reranking especializado en desambiguación de homófonos para japonés, desarrollado por jeffpeng3 como componente del método de entrada (IME) 0C. Dado un conjunto de candidatos léxicos que comparten la misma lectura fonética y el contexto que rodea a un ancla, el modelo puntúa cada superficie candidata según su adecuación al contexto. Resuelve un problema clásico de la conversión kana-kanji: elegir la grafía correcta entre múltiples homófonos (por ejemplo, distintos kanji con idéntica lectura).
+0c-ja-reranker es un modelo de reranking especializado en japonés, desarrollado por jeffpeng3 dentro del proyecto 0C, un motor de método de entrada (IME) para japonés. Su función es resolver el problema de los homófonos: dado un contexto alrededor de una posición ancla y un conjunto de candidatos del diccionario que comparten la misma lectura fonética, el modelo puntúa cada superficie candidata en función de su adecuación al contexto. No es un modelo generativo, sino un encoder que produce un logit escalar por candidato.
 
-Arquitectura y escala: se trata de un transformer encoder de 8 capas, dimensión oculta 512 y 8 cabezas de atención, con una cabeza escalar sobre el slot del candidato, sumando 33.864.193 parámetros. El contexto de entrenamiento es de 120 tokens por lado (secuencia total de 244), con posiciones absolutas aprendidas. El checkpoint publicado es la variante *public-core*, con pesos bajo licencia MIT y entrenada exclusivamente sobre el corpus público de 0C, sin datos CC BY-SA, Mozc ni NEologd.
+Arquitectura y tamaño: se trata de un transformer encoder de 8 capas, dimensión oculta 512 y 8 cabezas de atención, con una cabeza escalar sobre el slot del candidato. Suma 33.864.193 parámetros. La ventana de despliegue es de 60 tokens por lado (secuencia de 124 posiciones), aunque el checkpoint se entrenó con 120 tokens por lado y posiciones absolutas aprendidas.
 
-Es relevante para desarrolladores que construyen IMEs o sistemas de normalización de texto japonés, porque ofrece un componente de reranking pequeño (34,2 MB en int8), desplegable en CPU con ONNX Runtime y con métricas de calidad publicadas (top-1 de 86,975 en validación y MRR de 0,9289 sobre 8.000 grupos). Su naturaleza acotada y su contrato tensorial explícito lo hacen fácil de integrar en pipelines de conversión existentes.
+Relevancia: el modelo se distribuye en formato ONNX (runtime onnxruntime) con cuantización int8 dinámica como archivo de producción, lo que permite inferencia en CPU con latencias de decenas de milisegundos por grupo de candidatos. Es relevante para quien construya IMEs o sistemas de corrección de texto japonés que necesiten desambiguar homófonos con contexto local, sin depender de un LLM grande.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (8 capas, D512, 8 cabezas) con cabeza escalar sobre el slot del candidato |
+| Arquitectura | Transformer encoder, 8 capas, d_model 512, 8 cabezas, cabeza escalar sobre el slot del candidato |
 | Parametros totales | 33.864.193 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 120 tokens por lado; secuencia total 244 (layout fijo de entrenamiento) |
-| Tipos de cuantizacion | fp32 (135,6 MB) e int8 dinámica (34,2 MB); int8 es el fichero de despliegue |
-| Idiomas soportados | Japonés (ja) |
-| Licencia | MIT (pesos y grafos ONNX); no relicencia el texto de entrenamiento, el tokenizador ni las fuentes léxicas |
-| Formato de pesos | ONNX (model.int8.onnx, fp32); tokenizador SentencePiece de 32.768 piezas (vocab.model, vocab.json) |
+| Longitud de contexto | 60 tokens por lado (secuencia 124 en despliegue); entrenado con 120 tokens por lado |
+| Tipos de cuantizacion | int8 dinámica (archivo de producción); fp32 no distribuido (referencia 39,57 ms batch-5) |
+| Idiomas soportados | japonés (ja) |
+| Licencia | CC BY-SA 4.0 |
+| Formato de pesos | ONNX (model.int8.onnx); vocabulario SentencePiece de 32.768 piezas (vocab.model, vocab.json) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder de 8 capas con dimensión oculta 512 y 8 cabezas de atención, al que se añade una cabeza escalar que lee el slot del candidato (índice 122 en la secuencia). Emplea posiciones absolutas aprendidas y fue entrenado con un layout fijo: `<bos>` en la posición 0, contexto izquierdo alineado a la derecha en 120 slots, `<eos>` en 121, candidato en 122, `<eos>` en 123 y contexto derecho alineado a la izquierda en 120 slots. El eje de secuencia es dinámico en el grafo, pero producción debe rellenar hasta 244; una secuencia menor de 123 no contiene slot de candidato.
+El modelo es un transformer encoder de 8 capas con dimensión 512 y 8 cabezas de atención, rematado por una cabeza escalar que puntúa el slot del candidato. El layout de entrada es específico: posición 0 para el token bos, 60 slots para contexto izquierdo alineado a la derecha, eos en la posición 61, el candidato en la 62, eos en la 63 y 60 slots para contexto derecho alineado a la izquierda, con relleno en id 0 y máscara de atención a 0. Las posiciones absolutas aprendidas se mantienen fijas en el grafo ONNX: el token izquierdo más cercano queda en la posición 120, el candidato en la 122 y el derecho más cercano en la 124. Alimentar el layout compacto con posiciones por defecto (arange) pierde unos 9 puntos de top-1.
 
-El entrenamiento se realizó únicamente sobre el corpus público de 0C (cinco fuentes: Aozora Bunko, e-Gov, KAKEN, SIP3 PDF y texto de patentes de la JPO, todas CC BY 4.0 o dominio público). Los grupos de candidatos se construyeron a partir de un paquete léxico público basado en UniDic 2025.12 (BSD-3-Clause, NINJAL), IPADic 2.7.0 (NAIST e ICOT) y validación de lecturas contra Unihan 18.0.0. No se menciona en la información disponible el uso de RLHF, DPO ni decodificación especulativa. La innovación principal es el diseño de layout con slot dedicado al candidato, que permite puntuar múltiples superficies en un solo forward pass por grupo.
+El checkpoint distribuido parte de pesos iniciales del núcleo público y se sometió a 2.000 pasos de fine-tuning sobre un corpus experimental CC BY-SA. La cuantización int8 es dinámica, sin conjunto de calibración. La paridad fp32 ONNX frente a PyTorch se verificó sobre 240 grupos del test combinado a secuencia 124 (1.091 filas de candidatos): ids de token idénticos y diferencia absoluta máxima de score de 2,98e-5, con argmax y ranking idénticos. La versión int8 no se declara paridad numérica exacta: diferencia máxima de score de 0,241 con el mismo top-1 y 0,0007 de diferencia de MRR en los grupos de paridad.
 
 ## Capacidades
 
-- Reranking de candidatos homófonos en japonés: puntúa cada superficie candidata según el contexto izquierdo y derecho que rodea al ancla.
-- Puntuación por lote: acepta `[batch, seq]` y devuelve un escalar float32 por fila, lo que permite evaluar un grupo completo de candidatos en una sola pasada.
-- Desambiguación contextual: usa hasta 120 tokens de contexto a cada lado del candidato.
-- Integración con tokenizador SentencePiece de 32.768 piezas (ids especiales: pad=0, unk=1, bos=2, eos=3).
-- Despliegue en CPU mediante ONNX Runtime, con cuantización int8 dinámica sin conjunto de calibración.
-- No soporta tool calling, function calling, agentes, visión, audio ni modo thinking; es un componente especializado de reranking, no un modelo generativo.
+- Puntuación de candidatos homófonos en contexto: recibe un grupo de superficies candidatas con la misma lectura y devuelve un logit por candidato; se compara dentro del grupo (mayor es mejor).
+- Desambiguación contextual en japonés para IME: selecciona la superficie correcta según el contexto izquierdo y derecho.
+- Reranking completo o con gating top-3: el gating puntúa solo los tres candidatos estadísticamente mejores, con un techo de cobertura top-1 del 98,21 % en el conjunto combinado y del 92,00 % en la sonda de estilo.
+- Inferencia por lotes: acepta batch de candidatos en un solo forward (batch 5 medido) o batch 1 por candidato.
+- Longitud de secuencia dinámica: acepta secuencias menores de 124, aunque solo reproduce las posiciones entrenadas para el prefijo; en producción conviene rellenar a 124.
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento; es un encoder de scoring, no un modelo generativo.
 - Capacidad multilingüe limitada al japonés.
 
 ## Casos de uso
 
-- Conversión kana-kanji en IME: el modelo recibe los tokens de contexto alrededor del cursor y el conjunto de superficies candidatas con la misma lectura, y devuelve la mejor opción; encaja directamente en el pipeline del IME 0C.
-- Desambiguación de homófonos en correctores ortográficos japoneses: permite elegir la grafía correcta en textos donde el contexto determina el kanji adecuado, con latencia de decenas de milisegundos por grupo en CPU.
-- Normalización de texto para pipelines de NLP: antes de tokenizar o indexar documentos japoneses, se puede resolver la ambigüedad de homófonos para mejorar la calidad de búsqueda.
-- Procesamiento de documentos escaneados con OCR japonés: tras el reconocimiento, el reranker puede corregir selecciones de kanji homófonos usando el contexto de la frase.
-- Sistemas de entrada en entornos sin GPU: al ejecutarse con ONNX Runtime en CPU (int8, 34,2 MB), es adecuado para aplicaciones de escritorio, móviles o servidores sin acelerador.
-- Evaluación de candidatos léxicos en herramientas de escritura: integración en editores que ofrecen sugerencias de kanji y necesitan ordenar candidatos por adecuación contextual.
-- Investigación en desambiguación léxica japonesa: sirve como baseline reproducible con métricas publicadas (top-1 y MRR) sobre el conjunto homophone-v1.
+- Conversión de entrada en IME japonés: integrar el modelo en el pipeline de conversión de kana a kanji para elegir entre homófonos según el contexto de la frase; sus 60 tokens por lado cubren el contexto local típico de una cláusula.
+- Corrección de texto japonés en producción: reranking de candidatos generados por un diccionario o un conversor base, usando los logits para reordenar la salida antes de mostrarla al usuario.
+- Autocompletado en editores y procesadores de texto: puntuar variantes de una misma lectura mientras el usuario escribe, con latencia de 21,52 ms mediana por grupo en CPU (batch 1, 3-8 candidatos).
+- Normalización de texto en pipelines de NLP: desambiguar homófonos antes de tareas posteriores como análisis morfológico o traducción, sin coste de GPU.
+- Despliegue en dispositivos sin GPU: el archivo int8 corre en CPU con ONNX Runtime, con un delta de RSS atribuible al modelo de 62,11 MB y arranque en frío de 86,47 ms en el host de exportación.
+- Filtrado de candidatos en sistemas de búsqueda o dictado por voz: reranking de transcripciones homófonas generadas por un ASR japonés antes de la entrega final.
+- Evaluación de conversores existentes: usar los scores como señal de calidad para comparar diccionarios o motores de conversión en un conjunto de prueba.
 
 ## Benchmarks y rendimiento
 
-Calidad sobre el conjunto `homophone-v1` (8.000 grupos por split):
+Conjunto de test combinado P2-23F, 16.000 grupos (8.000 del núcleo público + 8.000 CC BY-SA), métricas top-1 y MRR:
 
-| Split | Grupos | Top-1 | MRR | Top-1 aleatorio |
+| Modelo | top-1 | MRR | top-1 público | top-1 extra |
 |---|---:|---:|---:|---:|
-| validation | 8.000 | 86,975 | 0,9289 | 23,17 |
-| test | 8.000 | 86,400 | 0,9258 | 23,22 |
+| Este modelo, reranking completo | 85,36 | 0,9187 | 82,60 | 88,11 |
+| Este modelo, gating top-3 | 86,45 | 0,9242 | 83,98 | 88,93 |
+| Baseline trigram-left | 85,76 | 0,9188 | 84,76 | 86,75 |
+| Mismo checkpoint, contexto de 240 tokens | 85,92 | 0,9222 | 83,40 | 88,45 |
 
-Latencia con ONNX Runtime en CPU (8 hilos intra-op, secuencia 244, host NVIDIA GB10, carga media 8-10 durante la medición):
+Sonda de estilo de autoría, 400 frases cortas:
 
-| Modo | fp32 mediana | fp32 p95 | int8 mediana | int8 p95 |
-|---|---:|---:|---:|---:|
-| batch 1, por candidato | 25,663 ms | 26,406 ms | 15,704 ms | 16,466 ms |
-| batch 1, por grupo | 103,378 ms | 153,554 ms | 63,367 ms | 93,862 ms |
-| batch 5, un forward por grupo | 143,840 ms | 145,776 ms | 99,159 ms | 102,437 ms |
+| Género | Este modelo | Gating top-3 | Trigram-left |
+|---|---:|---:|---:|
+| Conversación | 69,29 | 72,86 | 55,71 |
+| Negocios | 75,38 | 73,08 | 62,31 |
+| Web | 80,00 | 79,23 | 63,08 |
+| Global | 74,75 | 75,00 | 60,25 |
 
-Paridad fp32 ONNX frente a PyTorch: 240 grupos de validación a secuencia 244 (1.065 filas de candidatos), diferencia absoluta máxima de 1,30e-5 (umbral 1e-4), argmax y ranking idénticos. int8: la escala de puntuaciones se desplaza (diferencia absoluta máxima 0,238), pero argmax y ranking se mantienen idénticos.
+Latencia en ONNX Runtime CPU, 8 hilos intra-op, secuencia 124, mediana y p95 por grupo en el host de exportación (NVIDIA GB10, CPU EP):
+
+| Métrica | Mediana | p95 |
+|---|---:|---:|
+| model.int8.onnx, batch 1 por grupo (3-8 candidatos) | 21,52 ms | 32,08 ms |
+| model.int8.onnx, batch 5 por grupo (un forward) | 23,16 ms | 23,36 ms |
+| batch 1 por candidato | 5,35 ms | 5,42 ms |
+
+Arranque en frío en proceso nuevo: 86,47 ms (creación de sesión 76,90 ms, primera inferencia 9,57 ms). RSS: 51,04 MB antes de cargar, 108,16 MB después, 113,16 MB tras inferencia; delta atribuible al modelo 62,11 MB. El host estaba compartido con otras tareas (load average 6,2), por lo que las cifras absolutas son conservadoras.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el despliegue de referencia, que es CPU con ONNX Runtime. En GPU, el modelo es lo bastante pequeño (135,6 MB fp32, 34,2 MB int8) para caber en cualquier GPU con al menos 1 GB de memoria libre.
-- GPU recomendadas: no se especifican en la información disponible; el autor midió en un host con NVIDIA GB10 usando el execution provider de CPU.
-- GPU de consumo: cabe holgadamente en cualquier GPU de consumo moderna (por ejemplo, RTX 3060 o superior), aunque no se han publicado mediciones en GPU.
-- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider probado), con ficheros `model.int8.onnx` y fp32; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: int8 en CPU, batch 1, aproximadamente 15,7 ms por candidato (mediana) y 63,4 ms por grupo; batch 5, 99,2 ms por grupo. Con 8 hilos intra-op y carga del host elevada, por lo que las cifras son conservadoras.
+- VRAM estimada: no aplica; el modelo se distribuye para CPU con ONNX Runtime. El delta de RSS atribuible al modelo es de 62,11 MB y el pico de RSS 113,16 MB.
+- GPU recomendadas: no se documentan; el modelo está exportado para CPUExecutionProvider. Cualquier GPU compatible con ONNX Runtime podría ejecutarlo, pero no hay datos de rendimiento en GPU.
+- Cabe en cualquier equipo consumer: el archivo int8 con 33,86 M de parámetros y 62 MB de delta de memoria es apto para portátiles y servidores modestos.
+- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider) con el archivo model.int8.onnx; requiere SentencePiece con el vocabulario de 32.768 piezas. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de encoder.
+- Latencia y throughput: 21,52 ms mediana por grupo con batch 1 (3-8 candidatos) y 23,16 ms con batch 5 en un solo forward; 5,35 ms por candidato en batch 1. El gating top-3 reduce el número de candidatos puntuados y por tanto el coste.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparaciones con otros rerankers japoneses en la información disponible. Las alternativas genéricas de reranking multilingüe (por ejemplo, rerankers basados en BERT multilingüe) no aparecen evaluadas en el conjunto `homophone-v1`, por lo que no es posible establecer una comparación cuantitativa fiable.
+| Modelo | Parámetros | Contexto | Top-1 combinado | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| 0c-ja-reranker (este modelo) | 33,86 M | 60 tokens por lado | 85,36 (86,45 con gating top-3) | CC BY-SA 4.0 | ONNX int8 en Hugging Face |
+| Baseline trigram-left (referencia interna del autor) | no disponible | no disponible | 85,76 | no disponible | no disponible |
+| Mismo checkpoint con contexto de 240 tokens | 33,86 M | 240 tokens por lado | 85,92 | CC BY-SA 4.0 | no disponible como archivo separado |
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| 0c-ja-reranker | 33,9 M | 120 tokens por lado | MIT | Reranking de homófonos japonés |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de otros rerankers japoneses comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: solo resuelve reranking de homófonos en japonés; no genera texto ni sirve para tareas generales.
-- Layout rígido: requiere el formato exacto de 244 posiciones con el candidato en el índice 122; secuencias más cortas de 123 no tienen slot de candidato y un prefijo más corto descarta contexto derecho.
-- Puntuaciones sin calibrar entre grupos: los scores son logits crudos y solo son comparables dentro de un mismo grupo de candidatos.
-- Idiomas: únicamente japonés; el tokenizador y el léxico están ligados al japonés escrito moderno.
-- Licencia: los pesos son MIT, pero esa licencia no cubre el texto de entrenamiento, el tokenizador ni las fuentes léxicas; se exige atribución al proyecto 0C y a los publicadores originales (NINJAL, NAIST, ICOT, Unicode Consortium y editores del corpus), sin implicar respaldo.
-- Riesgo de alucinación: al ser un modelo discriminativo de puntuación, el riesgo se manifiesta como selección incorrecta de candidato en contextos ambiguos o fuera de distribución, no como generación de texto inventado.
-- Sin datos publicados sobre sesgos demográficos o dialectales; el corpus es de japonés escrito moderno de fuentes públicas.
-- No se han publicado evaluaciones en GPU ni comparativas con otros rerankers; el rendimiento medido corresponde a un host concreto y carga elevada.
+- Modelo especializado: solo puntúa candidatos homófonos en japonés; no genera texto ni sirve para otras tareas de NLP.
+- Dependencia estricta del layout: usar posiciones por defecto en lugar de las posiciones absolutas del grafo pierde unos 9 puntos de top-1; hay que respetar el contrato de entrada (bos, contexto izquierdo alineado a la derecha, eos, candidato, eos, contexto derecho alineado a la izquierda, relleno con id 0 y máscara 0).
+- Secuencias menores de 124 solo reproducen las posiciones entrenadas para el prefijo; en producción conviene rellenar a 124.
+- La cuantización int8 no es paridad numérica exacta: diferencia máxima de score de 0,241 frente a fp32, con el mismo top-1 y 0,0007 de diferencia de MRR en los grupos de paridad.
+- El gating top-3 impone un techo de cobertura top-1 del 98,21 % en el conjunto combinado y del 92,00 % en la sonda de estilo; el top-1 con gating no puede superar esos valores.
+- Rendimiento inferior en estilo conversacional (69,29 top-1) frente a web (80,00) y negocios (75,38).
+- Licencia CC BY-SA 4.0: permite uso comercial con atribución y obligación de compartir bajo la misma licencia las obras derivadas; revisar implicaciones antes de integrar en productos propietarios.
+- Riesgo de alucinación no aplica en el sentido generativo, pero los scores son logits crudos y solo son comparables dentro de un mismo grupo de candidatos.
+- Las latencias publicadas se midieron en un host compartido con carga alta (load average 6,2) y con 8 hilos intra-op; pueden variar en otros entornos.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta; no hay evidencia de uso en producción por terceros.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jeffpeng3/0c-ja-reranker
-- Checkpoint derivado: https://huggingface.co/jeffpeng3/0c-ja-reranker-extra
-- Repositorio de entrenamiento 0C (referenciado en la model card, ruta `docs/reports/P2-23E-phase2.md`): no disponible como URL directa en la información proporcionada.
+- Informe de entrenamiento citado en la model card: docs/reports/P2-25C-extra-export.md (no se proporciona URL)
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la información disponible.

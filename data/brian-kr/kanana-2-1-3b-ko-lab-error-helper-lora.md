@@ -2,104 +2,101 @@
 
 ## Resumen
 
-Kanana-2-1.3B-KO-Lab-Error-Helper-LoRA es un adaptador LoRA de tipo SFT (supervised fine-tuning) desarrollado por el usuario Brian-kr sobre el modelo base kakaocorp/kanana-2-1.3b-instruct, un transformer decoder-only de 1.300 millones de parametros de Kakao. El adaptador no modifica la arquitectura del modelo base: se aplica como pesos adicionales sobre las proyecciones de atencion (q_proj, k_proj, v_proj, o_proj) para especializar al modelo en una tarea muy concreta.
+Kanana-2-1.3B-KO-Lab-Error-Helper-LoRA es un adaptador LoRA de tipo SFT (supervised fine-tuning) publicado por el usuario Brian-kr sobre el modelo base kakaocorp/kanana-2-1.3b-instruct, desarrollado por Kakao. Su proposito es acotado y practico: asistir en coreano a principiantes que encuentran errores durante practicas de Python, Jupyter, Linux y llama.cpp, indicando que comprobar o ejecutar a continuacion. No es un modelo generalista, sino un especialista de dominio entrenado para responder con una estructura fija de tres lineas: causa, comprobacion y solucion.
 
-La tarea que resuelve es la asistencia en coreano a principiantes que encuentran errores durante practicas de Python, Jupyter, Linux y llama.cpp. El modelo guia al usuario con un formato fijo de tres lineas (causa, comprobacion, solucion) en registro formal coreano (존댓말), y cuando la informacion es insuficiente pregunta por el dato que falta en lugar de inventar una solucion. Es relevante como ejemplo de adaptacion ligera y de bajo coste de un modelo pequeno a un dominio muy acotado, con un entrenamiento de solo 52 pasos y 5,51 GiB de VRAM maxima en una NVIDIA L40.
+El adaptador se apoya en un transformer decoder-only de 1.300 millones de parametros (Kanana-2-1.3B-Instruct) y anade 7,86 millones de parametros entrenables mediante LoRA sobre las proyecciones de atencion q_proj, k_proj, v_proj y o_proj. El entrenamiento se realizo en BF16 sobre una NVIDIA L40 en RunPod, con 4 epocas y 52 pasos, y un consumo maximo de memoria GPU de 5,51 GiB asignada por PyTorch.
 
-El adaptador tiene 7,86 millones de parametros entrenables, rango 16 y alfa 16 en la version distribuida, y esta pensado para cargarse junto al modelo base mediante PEFT. Su utilidad practica es limitada fuera del escenario de laboratorio descrito, pero ilustra bien como un SFT pequeno puede imponer un formato de respuesta estricto en un modelo de 1,3B.
+Su relevancia actual es doble: por un lado, demuestra un flujo de trabajo reproducible de ajuste fino de bajo coste sobre un modelo coreano abierto; por otro, documenta de forma inusualmente honesta un fenomeno de sensibilidad al formato de entrada (saltos de linea frente a espacios) que altera las respuestas, y que motivo un reentrenamiento completo con preguntas de una sola linea. La licencia aplicable es la Kanana Open License Agreement, con restricciones de uso y condiciones de redistribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (modelo base Kanana-2-1.3B-Instruct) |
-| Parametros totales | 7,86 millones de parametros entrenables en el adaptador; el modelo base tiene 1.300 millones |
+| Arquitectura | Transformer decoder-only (modelo base Kanana-2-1.3B-Instruct) + adaptador LoRA |
+| Parametros totales | 1.300 millones (modelo base); 7,86 millones entrenables en el adaptador |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada; la longitud maxima de entrenamiento fue de 512 tokens |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el modelo base admite las cuantizaciones que soporte su repo) |
+| Longitud de contexto | no disponible (el entrenamiento uso maximo 512 tokens) |
+| Tipos de cuantizacion | no disponible (adaptador publicado en safetensors; el modelo base admite las cuantizaciones habituales de Transformers, sin datos publicados) |
 | Idiomas soportados | coreano (ko) |
 | Licencia | Kanana Open License Agreement (license: other) |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Libreria | peft |
-| Rango LoRA | 16 |
-| Alfa LoRA | 32 en entrenamiento, 16 en la version distribuida |
-| Modulos adaptados | q_proj, k_proj, v_proj, o_proj |
-| Revision del modelo base | bf4786aa2a1908adce942d53976270132732f720 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre el modelo base Kanana-2-1.3B-Instruct, un transformer decoder-only de 1,3B parametros de Kakao. La tecnica es LoRA estandar: se congelan los pesos del modelo base y se entrenan matrices de baja dimension sobre las proyecciones de atencion q_proj, k_proj, v_proj y o_proj, con rango 16 y alfa 32 durante el entrenamiento (alfa 16 en la version final). El entrenamiento se realizo en una NVIDIA L40 en precision BF16, durante 4 epocas y 52 pasos, con una tasa de aprendizaje de 0,0002, longitud maxima de 512 tokens y semilla 71. El tiempo de entrenamiento fue de 23,3 segundos y el pico de memoria GPU asignada por PyTorch fue de 5,51 GiB. La perdida se calculo solo sobre los tokens de respuesta y la perdida de validacion final fue de 2,077.
+El adaptador se aplica sobre Kanana-2-1.3B-Instruct (revision `bf4786aa2a1908adce942d53976270132732f720`), un transformer decoder-only de 1.300 millones de parametros de Kakao. El ajuste fino emplea LoRA con rango 16, alpha 32 durante el entrenamiento y alpha 16 en inferencia, learning rate 0,0002, longitud maxima de 512 tokens y semilla 71. Las matrices adaptadoras se insertan en `q_proj`, `k_proj`, `v_proj` y `o_proj`. La perdida se calcula unicamente sobre los tokens de respuesta, y el entrenamiento consta de 4 epocas y 52 pasos en BF16 sobre una NVIDIA L40, con 23,2 segundos de tiempo de entrenamiento y 5,51 GiB de memoria GPU maxima.
 
-Los datos son 80 escenarios sinteticos de error construidos manualmente. Para entrenamiento se usaron 40 escenarios con cinco formulaciones de pregunta cada uno, lo que da 200 filas; validacion y test usan 20 escenarios separados cada uno. Los escenarios cubren rutas de ficheros, entornos virtuales y dependencias, disco y cache, y carga de modelos y estado del servidor. Los tipos de error se solapan entre los splits. El ajuste es de estilo y formato, no de conocimiento tecnico nuevo. El autor advierte de un problema observado con Transformers 5.27.0: con la cache de generacion activada aparecen tokens repetidos, por lo que la evaluacion se hizo con use_cache=False tanto en el modelo base como en el adaptador.
+Los datos son 80 escenarios sinteticos de error construidos manualmente. Para el entrenamiento se usan 40 escenarios con cinco variantes de formulacion cada uno, generando 200 filas; validacion y test emplean 20 escenarios independientes cada uno. Los temas cubren rutas, entornos virtuales y dependencias, disco y cache, carga de modelos y estado de servidores. Todas las preguntas de los tres conjuntos (240 en total) se reformularon a una sola linea tras detectar que la version original contenia saltos de linea y que ese detalle cambiaba las respuestas en 11 de 20 casos del test. El modelo se entreno con formato de respuesta fijo de tres lineas.
 
 ## Capacidades
 
-- Generacion de texto en coreano con registro formal (존댓말).
-- Asistencia a principiantes ante errores en Python, Jupyter, Linux y llama.cpp.
-- Respuesta con estructura fija de tres lineas: causa, comprobacion y solucion.
-- Peticion de informacion adicional cuando no hay evidencia suficiente para diagnosticar el error, en lugar de asumir un entorno.
-- Razonamiento de diagnostico limitado a los tipos de error vistos en entrenamiento (rutas, entornos virtuales, dependencias, disco, cache, carga de modelos, puertos).
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso mas alla de la secuencia causa-comprobacion-solucion.
-- No se documenta capacidad de vision ni de audio.
-- No se documenta modo de razonamiento extendido mas alla del formato de tres lineas.
+- Generacion de texto en coreano con registro formal (존댓말) y respuestas breves de tres lineas: causa, comprobacion y solucion.
+- Diagnostico de errores en practicas de Python, Jupyter, Linux y llama.cpp: rutas incorrectas, entornos virtuales, dependencias, disco y cache, carga de modelos y estado de servidores.
+- Peticion de informacion adicional cuando los datos del enunciado no bastan para identificar la causa, en lugar de inventar una solucion.
+- Instruccion explicita de no asumir entornos ni opciones de comando no verificados.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el diseno es de un unico turno de diagnostico.
+- Capacidades multilingues: solo coreano.
+- Capacidades especiales: ninguna adicional (sin vision, audio ni modo de razonamiento extendido).
 
 ## Casos de uso
 
-- Asistencia en laboratorios de formacion: el adaptador responde a alumnos que encuentran errores de rutas o de ejecucion de binarios con un formato uniforme de tres lineas, lo que facilita la correccion automatica de respuestas en un curso.
-- Soporte en foros o chats de principiantes de Python y Jupyter: integrado detras de un bot de ayuda, pide los datos que faltan (version, ruta, mensaje de error) antes de proponer una solucion, reduciendo respuestas genericas.
-- Diagnostico de errores de llama.cpp en entornos de practica: el modelo reconoce sintomas como ficheros no encontrados o puertos ocupados y propone comprobaciones concretas como ejecutar pwd o cambiar el puerto de un servidor.
-- Validacion de formato en pipelines docentes: como el adaptador impone una estructura estricta, se puede usar para generar respuestas de referencia o para comparar estilos de explicacion en materiales de formacion.
-- Prototipo de asistente de troubleshooting interno: sirve como base para evaluar si un modelo de 1,3B con un SFT pequeno puede cubrir un dominio acotado antes de invertir en un modelo mayor.
-- Demostracion de fine-tuning eficiente: el adaptador es un ejemplo reproducible de SFT con LoRA (52 pasos, 5,51 GiB de pico) que se puede usar en talleres sobre PEFT y modelos coreanos.
+- Asistente de soporte para alumnos en cursos de Python y ciencia de datos: el adaptador responde a errores tipicos de entorno (por ejemplo, ejecutar un binario desde el directorio raiz) con la secuencia causa-comprobacion-solucion, adecuada para un chat de ayuda en un LMS.
+- Ayuda integrada en terminal o bot de laboratorio: al recibir una pregunta de una sola linea con el mensaje de error y la ruta implicada, devuelve comandos concretos de verificacion; el modelo fue reentrenado especificamente para este formato de entrada.
+- Resolucion de problemas de llama.cpp: diagnostico de fallos de carga de modelos, rutas de ejecutables y estado del servidor, con sugerencias de comprobacion como ejecutar `--version` o `pwd`.
+- Soporte en entornos Jupyter: identificacion de problemas de kernel, dependencias y entornos virtuales, guiando al usuario sobre que comprobar antes de reinstalar paquetes.
+- Base para un sistema de triaje de incidencias docentes: clasificacion y primera respuesta automatica a errores recurrentes de estudiantes, con derivacion a un humano cuando falta informacion.
+- Prototipo de asistente interno para equipos noveles de infraestructura: respuestas acotadas y verificables sobre disco, cache y estado de servicios, utiles como primera linea antes de escalar a soporte tecnico.
+- Experimentacion y docencia sobre fine-tuning: el repositorio sirve como ejemplo reproducible de LoRA con PEFT, incluida la evaluacion de sensibilidad al formato de entrada.
 
 ## Benchmarks y rendimiento
 
-El autor publica una unica evaluacion sobre 20 filas de test no vistas, con decodificacion greedy, maximo de 160 tokens generados y cache de generacion desactivada. La metrica es el cumplimiento del formato de tres lineas (causa, comprobacion, solucion).
+Los unicos datos publicados son de conformidad de formato sobre 20 preguntas de test de una sola linea, con decodificacion greedy y maximo 160 tokens generados:
 
-| Modelo | Cumplimiento del formato de tres lineas |
+| Modelo | Conformidad con formato de tres lineas |
 |---|---:|
-| Kanana base (kakaocorp/kanana-2-1.3b-instruct) | 0/20 |
-| Kanana + este LoRA | 20/20 |
+| Kanana base (sin adaptador) | 0/20 |
+| LoRA en su primera version publica | 20/20 |
+| LoRA reentrenado con preguntas de una linea | 20/20 |
 
-El autor senala que la metrica solo mide la estructura de la respuesta, no la correccion tecnica. En la evaluacion cualitativa se observan fallos: en un caso de dos servidores usando el puerto 8000 el adaptador sugiere cambiar el segundo puerto, pero en un caso donde /health requiere GET recomienda POST, no detecta un desajuste de mayusculas en un nombre de fichero y en un caso de ficheros duplicados recomienda borrar el original sin comprobacion previa. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+Datos adicionales de la evaluacion: entre la primera version del LoRA y la reentrenada, el texto de respuesta difirio en 11 de 20 casos. En la pregunta sobre `/health`, la primera version recomendaba `GET` (correcto) y la reentrenada recomendaba `POST` (incorrecto). Tambien se registro un fallo al no detectar una discrepancia de mayusculas y minusculas en un nombre de fichero. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La perdida en una pregunta de validacion de una linea fue 2,086.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 1,3B en BF16 ocupa aproximadamente 2,6 GB de pesos; con el adaptador y el overhead de activaciones y cache KV el consumo real sera mayor. El autor reporta 5,51 GiB de pico durante el entrenamiento en BF16, lo que da una referencia del orden de magnitud.
-- GPU recomendadas: el autor entreno en una NVIDIA L40. Para inferencia, cualquier GPU con al menos 8 GB de VRAM deberia poder cargar el modelo base en BF16 o FP16; con cuantizacion de 4 bits el modelo base cabe en GPUs consumer de 6-8 GB.
-- Cabe en GPU consumer: si, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090, aunque no se han publicado mediciones especificas para este adaptador.
-- Opciones de despliegue: el autor documenta carga con transformers y peft (PeftModel.from_pretrained). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para el adaptador; al ser un LoRA sobre un modelo de 1,3B, seria necesario fusionar el adaptador con el modelo base o usar un servidor que soporte adaptadores PEFT.
-- Latencia y throughput: no disponibles. El autor solo reporta el tiempo de entrenamiento (23,3 s para 52 pasos).
-- Advertencia de despliegue: con Transformers 5.27.0 y la cache de generacion activada se observaron tokens repetidos; el autor recomienda desactivar la cache (use_cache=False).
+- VRAM estimada para inferencia: alrededor de 2,6 GB en BF16 solo para los pesos del modelo base de 1.300 millones de parametros; el adaptador anade unos 16 MB en BF16. Con cache KV y overhead del runtime, el consumo practico se situa en torno a 4-6 GB en BF16.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM en BF16; el entrenamiento se realizo en una NVIDIA L40. Para cuantizacion de 4 bits basta con GPUs de 4-6 GB.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores; en 4 bits es viable en GPUs de 6-8 GB.
+- Opciones de despliegue: Transformers + PEFT (flujo documentado por el autor), vLLM y TGI tras fusionar el adaptador con el modelo base, y llama.cpp/Ollama mediante conversion a GGUF del modelo fusionado. El autor advierte que con Transformers 5.27.0 y cache de generacion activada se observaron tokens repetidos, por lo que su evaluacion se ejecuto con `use_cache=False`.
+- Latencia y throughput: no disponibles; solo se publica el tiempo de entrenamiento (23,2 s para 52 pasos en L40).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kanana-2-1.3B-KO-Lab-Error-Helper-LoRA | 7,86 M en adaptador sobre base de 1,3B | no disponible (entrenado a 512 tokens) | SFT LoRA para errores de laboratorio en coreano | Kanana Open License | Hugging Face |
-| kakaocorp/kanana-2-1.3b-instruct (modelo base) | 1,3B | no disponible | Modelo instructivo general en coreano | Kanana Open License | Hugging Face |
-| Adaptadores LoRA comunitarios sobre modelos coreanos pequenos | variable | variable | Especializacion de dominio | variable | Hugging Face |
+| Kanana-2-1.3B-KO-Lab-Error-Helper-LoRA | 1,3B + 7,86M LoRA | no disponible | Diagnostico de errores en coreano, salida de tres lineas | Kanana Open License | Hugging Face, 31 descargas |
+| kakaocorp/kanana-2-1.3b-instruct (base) | 1,3B | no disponible | Instruccion general en coreano | Kanana Open License | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens | Instruccion general multilingue | Apache 2.0 | Hugging Face, ampliamente desplegado |
+| Llama-3.2-1B-Instruct | 1,2B | 128.000 tokens | Instruccion general multilingue | Llama 3.2 Community License | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con otros adaptadores de la misma categoria en la informacion proporcionada. La comparacion mas directa es con el modelo base, que obtiene 0/20 en la metrica de formato frente a 20/20 del adaptador.
+La comparacion con alternativas generalistas es desigual: el adaptador esta especializado en una tarea estrecha y en un solo idioma, mientras que los modelos citados ofrecen cobertura multilingue y contextos mucho mayores, a costa de no seguir el formato de diagnostico sin ejemplos. No se dispone de datos de rendimiento comparables en tareas estandar.
 
 ## Limitaciones y advertencias
 
-- El adaptador es un ajuste de estilo y formato entrenado con 80 escenarios sinteticos; no aporta conocimiento tecnico nuevo ni garantiza la correccion de los diagnosticos.
-- Se han observado errores tecnicos concretos en la evaluacion: recomendar POST donde se requiere GET, no detectar desajustes de mayusculas en nombres de fichero y sugerir borrar ficheros sin comprobacion.
-- El modelo solo esta entrenado y evaluado en coreano; no se documenta comportamiento en otros idiomas.
-- La longitud maxima de entrenamiento es de 512 tokens, lo que limita la complejidad de los errores que puede tratar.
-- Con Transformers 5.27.0 y cache de generacion activada aparecen tokens repetidos; es necesario desactivar la cache.
-- Licencia Kanana Open License: el uso y la redistribucion estan sujetos a las restricciones de la seccion 2.2 y a las condiciones de redistribucion de la seccion 3. Hay que revisar el fichero LICENSE antes de un uso comercial.
-- El autor advierte de que los comandos y rutas generados deben verificarse en el entorno real, ya que versiones distintas de sistema operativo o librerias pueden cambiar el resultado.
-- Riesgo de alucinacion en opciones de comandos y rutas no vistas durante el entrenamiento.
-- El repositorio no tiene descargas ni likes en el momento de la consulta y el tamano del repo es de 0,0 GB, lo que sugiere que los pesos pueden no estar completamente subidos o que el adaptador es muy pequeno.
+- Ambito muy restringido: solo cubre errores de practicas de Python, Jupyter, Linux y llama.cpp en coreano; fuera de ese dominio su utilidad es marginal.
+- Sensibilidad al formato de entrada documentada por el autor: la presencia de saltos de linea frente a espacios en la pregunta altera la respuesta; el reentrenamiento mitiga el problema para entradas de una linea, pero no lo elimina en general.
+- Errores factuales observados: recomendacion de `POST` en lugar de `GET` para `/health` y fallo al detectar diferencias de mayusculas en nombres de fichero.
+- Riesgo de alucinacion en comandos y rutas: el modelo puede generar opciones o rutas no verificadas; el autor recomienda comprobarlas en el entorno real.
+- Dependencia de versiones: los resultados de los comandos sugeridos pueden variar segun sistema operativo y versiones de librerias.
+- Problema de generacion con Transformers 5.27.0 y cache activada (tokens repetidos); requiere `use_cache=False` o validacion en la version concreta del runtime.
+- Idiomas: solo coreano; no se ha validado su comportamiento en castellano ni en otros idiomas.
+- Licencia: Kanana Open License Agreement con restricciones de uso (seccion 2.2) y condiciones de redistribucion (seccion 3); es imprescindible revisar el texto antes de un uso comercial.
+- Datos de entrenamiento sinteticos y de volumen reducido (40 escenarios de entrenamiento), lo que limita la cobertura de casos reales.
+- Sin resultados publicados en benchmarks estandar, por lo que no es posible comparar su calidad general con otros modelos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Brian-kr/Kanana-2-1.3B-KO-Lab-Error-Helper-LoRA
-- Modelo base: https://huggingface.co/kakaocorp/kanana-2-1.3b-instruct
-- Revision del modelo base usada: https://huggingface.co/kakaocorp/kanana-2-1.3b-instruct/tree/bf4786aa2a1908adce942d53976270132732f720
-- Licencia Kanana Open License: https://huggingface.co/Brian-kr/Kanana-2-1.3B-KO-Lab-Error-Helper-LoRA/blob/main/LICENSE
-- Aviso de copyright de Kakao: https://huggingface.co/Brian-kr/Kanana-2-1.3B-KO-Lab-Error-Helper-LoRA/blob/main/NOTICE
-- Libreria PEFT: https://github.com/huggingface/peft
+- Primera version publica del adaptador: https://huggingface.co/Brian-kr/Kanana-2-1.3B-KO-Lab-Error-Helper-LoRA/tree/df7417894698e9f6bdfc5a8dbb8a1a152b48e5f5
+- Modelo base: https://huggingface.co/kakaocorp/kanana-2-1.3b-instruct/tree/bf4786aa2a1908adce942d53976270132732f720
+- Configuracion y agregacion de la evaluacion: evaluation.json (en el repositorio del modelo)
+- Licencia: LICENSE (en el repositorio del modelo)
+- Aviso de copyright de Kakao: NOTICE (en el repositorio del modelo)

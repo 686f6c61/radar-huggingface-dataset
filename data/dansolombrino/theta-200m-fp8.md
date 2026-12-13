@@ -2,118 +2,110 @@
 
 ## Resumen
 
-Theta-200M-fp8 es una versión cuantizada en FP8 del modelo fundacional de redes neuronales Theta-200M, desarrollado por Weight Space Labs y distribuido por el usuario dansolombrino. No se trata de un modelo de lenguaje, sino de un autoencoder que aprende a proyectar los pesos de otras redes neuronales (por ejemplo, un ResNet-18 o un ViT) en un espacio latente diferenciable de 128 dimensiones, y a reconstruirlos de vuelta en redes funcionales. Resuelve el problema de manipular y optimizar pesos de modelos directamente en un espacio latente compacto, en lugar de trabajar con los millones de parámetros originales.
+Theta-200M-fp8 es la versión cuantizada en FP8 del modelo fundacional `weightspacelabs/theta-200M` de Weight Space Labs, publicada por el usuario dansolombrino. No es un modelo de lenguaje al uso: es un autoencoder que aprende a codificar los pesos de otras redes neuronales en un espacio latente diferenciable de 128 dimensiones, y a decodificarlos de vuelta en redes funcionales. Resuelve el problema de manipular y optimizar redes neuronales directamente en el espacio de pesos, sin necesidad de entrenarlas de nuevo desde cero.
 
-La relevancia de esta release concreta es la eficiencia: aplica cuantización FineGrained FP8 (bloques de 128×128 en formato E4M3) sobre el 93,12% de los parámetros (201,3 M de 216,2 M), reduciendo el peso en disco a 0,23 GB frente a los 0,86 GB del checkpoint FP32 original, es decir, una compresión de 3,74×. Mantiene una compatibilidad directa con el pipeline original `WeightSpacePipeline.from_pretrained(...)` y ofrece kernels fusionados propios para GPUs con tensor cores FP8 (Ada Lovelace, Hopper y Blackwell).
+La relevancia de esta release concreta está en la compresión: aplica cuantización FP8 E4M3 con granularidad de bloque 128×128 sobre el 93,12% de los parámetros (201,3 millones de los 216,2 millones totales), reduciendo el checkpoint de 0,86 GB en FP32 a 0,23 GB, un factor de 3,74×. El modelo mantiene compatibilidad directa con el pipeline original `WeightSpacePipeline.from_pretrained(...)` sin modificar el código de usuario.
 
-La arquitectura subyacente es un transformer encoder-decoder con `d_model=1024` y 8 capas en cada bloque, con un total de 216.198.784 parámetros. La cuantización preserva las capas de condicionamiento, E/S, AdaLN y el muestreador gaussiano en precisión completa o media para no romper la geometría latente.
+Arquitectura transformer con 8 capas de encoder y 8 de decoder, `d_model=1024` y un total de 216.198.784 parámetros. Está pensado para investigación en weight-space learning: reconstrucción de redes, refinamiento latente en 10 pasos y optimización de redes en espacio latente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (8 capas encoder + 8 capas decoder, `d_model=1024`) para reconstrucción de pesos en espacio latente |
+| Arquitectura | Transformer encoder-decoder (8 capas encoder + 8 capas decoder, `d_model=1024`) con sampler latente gaussiano de 128 dimensiones |
 | Parametros totales | 216.198.784 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; opera sobre ventanas de pesos de `window_size=2048`) |
-| Tipos de cuantizacion | FP8 E4M3 FineGrained block-128×128 (93,12% de parámetros); 21 capas lineales en FP32/BF16; releases hermanos: bf16, int8-w8a8, w4a16-autoround, nvfp4 |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP8 E4M3FN con granularidad de bloque 128×128 (FineGrainedFP8Config de Hugging Face); 64 lineales del core encoder/decoder cuantizados, 21 lineales de condicionamiento/I/O/AdaLN/sampler preservados en precisión completa o media |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (PyTorch, `library_name: pytorch`) |
+| Formato de pesos | safetensors (librería pytorch) |
 
 ## Arquitectura y entrenamiento
 
-Theta-200M es un modelo fundacional de pesos neuronales con arquitectura transformer encoder-decoder. El encoder proyecta ventanas de pesos (`window_size=2048`) a un latente diferenciable de 128 dimensiones; el decoder reconstruye pesos funcionales a partir de ese latente. Incluye módulos de condicionamiento y modulación AdaLN, proyecciones de señal LAPE y de descripción, y un muestreador gaussiano latente (`sampler.fc_mean`, `sampler.fc_std`). El modelo base fue entrenado por Weight Space Labs; la model card no detalla el número de tokens, la composición del dataset ni si hubo RLHF o DPO, por lo que esos datos se consideran no disponibles.
+El modelo base es un autoencoder transformer con 8 capas de encoder y 8 de decoder, dimensión de modelo 1024, que proyecta los pesos de una red neuronal arbitraria a un vector latente de 128 dimensiones mediante un sampler gaussiano (`sampler.fc_mean`, `sampler.fc_std`). El decoder reconstruye pesos funcionales a partir de ese latente, con módulos de condicionamiento AdaLN y proyecciones de señal LAPE/description para guiar la reconstrucción.
 
-Esta release aplica cuantización FineGrained FP8 E4M3 con bloques de 128×128 sobre las 64 capas lineales core de los bloques transformer (encoder y decoder). Las 21 capas lineales restantes se mantienen sin cuantizar: `input_layer`, `output_layer` y `position_embedding.mix` de encoder y decoder, todas las cabezas `adaln.linear` y `final_adaln.linear`, los módulos `signal_modules.*` y el muestreador gaussiano. La calibración es data-free (sin dataset de calibración) y aplica una comprobación `check_no_eval_leakage(...)` contra una lista de exclusión de redes de evaluación (zoos de ResNet-18 CIFAR-10/100, ViT CIFAR-10, GPT-2 LM1B, ViT-small, ResNet-18/50 de torchvision y una CNN pequeña de CIFAR-10) para garantizar cero filtración de evaluación.
+Esta release aplica cuantización FP8 E4M3FN data-free con bloques de 128×128 sobre los 64 lineales del core del transformer, manteniendo en precisión completa los 21 lineales sensibles (input/output layers, position embedding mix, cabezas AdaLN, módulos de señal y sampler). La calibración no requiere dataset y aplica una comprobación `check_no_eval_leakage(...)` contra una lista de exclusión de redes de evaluación (zoos ResNet-18 CIFAR-10/100, ViT CIFAR-10, GPT-2 LM1B, ViT-S, ResNet-18/50 de torchvision, smallcnn-cifar10) para garantizar cero filtración. Los kernels fusionados (`theta-kernels` v5) habilitan FP8 nativo en GPUs Ada Lovelace, Hopper y Blackwell, con fallback de dequantización a BF16 en Ampere y FP16 en Turing.
 
 ## Capacidades
 
-- Codificación de pesos de redes PyTorch en un latente diferenciable de 128 dimensiones.
-- Decodificación de latentes de vuelta a redes neuronales funcionales.
-- Refinamiento latente de 10 pasos sobre el latente codificado.
-- Optimización de redes en espacio latente (latent optimization) con gradientes.
-- Compatibilidad drop-in con `WeightSpacePipeline.from_pretrained(...)` de `wsl-theta`.
-- Inferencia numérica de alta fidelidad: coseno de decodificación 0,99976 y coseno de gradiente autograd 0,99964 frente a FP32.
-- Ejecución nativa en tensor cores FP8 en GPUs Ada Lovelace, Hopper y Blackwell mediante los kernels `theta-kernels`; fallback de dequantización a BF16 en Ampere.
-- No soporta tool calling, agentes, visión, audio ni generación de texto: su dominio es exclusivamente el espacio de pesos.
+- Codificación de pesos de redes PyTorch en un espacio latente diferenciable de 128 dimensiones.
+- Decodificación de latentes a redes neuronales funcionales.
+- Refinamiento latente en 10 pasos (Adam, `lr=0.05`) con recalibración de BatchNorm no etiquetada.
+- Optimización de redes directamente en espacio latente (hasta 5,70× más rápida que BF16 en GPUs Ada con kernels nativos FP8).
+- Reconstrucción de arquitecturas diversas: ResNet-18/50, ViT-S, GPT-2 (6 capas × 128).
+- Embeddings de modelo de 128 dimensiones para comparación y búsqueda entre redes.
+- Compatibilidad drop-in con `WeightSpacePipeline.from_pretrained(...)` sin modificar código.
+- No soporta tool calling, agentes, visión, audio ni generación de texto: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Compresión de checkpoints en pipelines de investigación: usar Theta para almacenar redes enteras como latentes de 128 dimensiones y reconstruirlas bajo demanda, reduciendo el almacenamiento en un factor de 3,74× respecto a FP32.
-- Edición de modelos en espacio latente: optimizar directamente el latente para ajustar el comportamiento de una red (por ejemplo, afinar un ResNet-18) sin tocar los pesos originales, aprovechando que el decoder produce redes funcionales.
-- Búsqueda y exploración de zoos de modelos: codificar un conjunto de redes (ResNet, ViT, GPT-2) en latentes y aplicar búsqueda por similitud o interpolación en el espacio de pesos.
-- Aprendizaje por transferencia entre arquitecturas: inicializar una red nueva decodificando un latente derivado de otra red relacionada, reduciendo el coste de entrenamiento desde cero.
-- Fine-tuning en espacio latente con bajo coste de memoria: con 1,24 GiB de VRAM pico en refinamiento de 10 pasos en RTX 4090, es viable iterar sobre muchas redes en una sola GPU consumer.
-- Investigación en weight-space learning: servir como componente fijo para estudiar geometría de pesos, destilación o meta-aprendizaje sin reentrenar el autoencoder.
-- Despliegue en producción de herramientas de análisis de modelos: integrar la codificación/decodificación en servicios que auditen o comparen checkpoints, con kernels FP8 nativos en GPUs modernas.
+- Búsqueda y recuperación de redes neuronales: usar los embeddings de 128 dimensiones para indexar checkpoints y encontrar arquitecturas o pesos similares mediante similitud coseno, con una preservación de embedding de 0,74–0,99 frente a FP32 según la red.
+- Compresión de repositorios de checkpoints: almacenar redes codificadas en el latente de Theta reduce el footprint en disco 3,74× frente a FP32, útil para zoos de modelos de investigación.
+- Refinamiento de redes preentrenadas sin datos etiquetados: el pipeline de 10 pasos con recalibración de BatchNorm permite recuperar precisión tras perturbaciones, con deltas de -0,3% de media en visión frente a la línea base FP32.
+- Optimización en espacio latente en producción: con kernels FP8 nativos en RTX 4090, L40S, H100 o B200 se obtiene hasta 5,70× de aceleración frente a BF16 en optimización latente, adecuado para pipelines de investigación que iteran sobre muchas redes.
+- Estudio de transferencia entre arquitecturas: el modelo reconstruye tanto ResNet como ViT y GPT-2, lo que permite experimentar con interpolación y manipulación de pesos entre familias.
+- Despliegue en hardware de gama media: el pico de VRAM de 5,10 GiB para refinamiento de 10 pasos cabe en GPUs consumer, y el fallback BF16/FP16 permite ejecutarlo en Ampere y Turing sin kernels FP8.
+- Investigación en weight-space learning: servir como base para estudiar geometría del espacio de pesos, ya que preserva la geometría latente al mantener sin cuantizar los módulos de condicionamiento y sampler.
 
 ## Benchmarks y rendimiento
 
-Fidelidad numérica frente a FP32 (RTX 4090, `window_size=2048`):
+Reconstrucción de 7 redes con 10 pasos de refinamiento latente, comparando línea base FP32 y versión cuantizada en el mismo harness:
 
-| Modo | Encode cosine | Decode cosine | Refine 10 pasos cosine | Gradiente autograd cosine | Error máx. abs. decode |
-|---|---:|---:|---:|---:|---:|
-| `fp8+kernels` | 0,99957 | 0,99976 | 0,99975 | 0,99966 | 0,3113 |
-| `fp8+kernels(fp8-bwd)` | 0,99957 | 0,99976 | 0,99975 | 0,99964 | 0,3113 |
+| Red | Métrica | Original | FP32 (paso 0 → 10) | FP8 (paso 0 → 10) | Δ refinado vs FP32 | R² pesos (paso 10) | Cos embedding 128-d vs FP32 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| ResNet-18, CIFAR-10 (no vista) | Top-1 ↑ | 85,5% | 78,5% → 80,1% | 78,2% → 80,0% | -0,2% | 0,8042 | 0,76933 |
+| ResNet-18, CIFAR-100 (no vista) | Top-1 ↑ | 74,0% | 58,9% → 62,2% | 58,6% → 61,7% | -0,5% | 0,8461 | 0,80163 |
+| ViT-S, CIFAR-10 (no vista) | Top-1 ↑ | 85,1% | 39,6% → 58,7% | 40,3% → 61,1% | +2,4% | 0,7776 | 0,81784 |
+| ResNet-18, ImageNet | Top-1 ↑ | 69,8% | 34,0% → 42,5% | 32,9% → 42,1% | -0,5% | 0,8775 | 0,81279 |
+| ResNet-50, ImageNet | Top-1 ↑ | 76,1% | 16,7% → 19,9% | 8,6% → 16,7% | -3,1% | 0,7740 | 0,74331 |
+| ViT-S, ImageNet | Top-1 ↑ | 79,9% | 0,1% → 0,1% | 0,1% → 0,1% | -0,0% | 0,8580 | 0,93584 |
+| GPT-2 (6L×128), LM1B (no vista) | NLL ↓ | 4,68 | 8,14 → 6,98 | 8,62 → 6,92 | -0,05 | 0,9408 | 0,98689 |
+| Media visión (6 redes) | Top-1 ↑ | 78,4% | 37,98% → 43,93% | 36,45% → 43,61% | -0,32% | — | — |
 
-Latencia y VRAM en RTX 4090 (`batch_size=2`, `window_size=2048`):
-
-| Modo | Encode (ms/win) | Decode (ms/win) | Refine 10 pasos (ms/win) | Latent opt (ms/win) | Speedup vs BF16 (enc / ref) | VRAM pico (GiB) |
-|---|---:|---:|---:|---:|---:|---:|
-| `fp32` | 16,29 | 16,54 | 424,5 | 42,33 | 0,23× / 0,24× | 2,58 |
-| `bf16` | 3,73 | 4,02 | 103,0 | 14,98 | 1,00× / 1,00× | 1,57 |
-| `bf16+compile` | 3,89 | 3,91 | 85,8 | 8,79 | 0,96× / 1,20× | 1,32 |
-| `fp8+kernels` | 3,14 | 4,09 | 104,4 | 16,88 | 1,19× / 0,99× | 1,15 |
-| `fp8+kernels(fp8-bwd)` | 2,81 | 3,59 | 94,6 | 18,62 | 1,33× / 1,09× | 1,24 |
-
-Latencia y VRAM en RTX 3090 Ti (`batch_size=2`, `window_size=2048`):
-
-| Modo | Encode (ms/win) | Decode (ms/win) | Refine 10 pasos (ms/win) | Latent opt (ms/win) | Speedup vs BF16 (enc / ref) | VRAM pico (GiB) |
-|---|---:|---:|---:|---:|---:|---:|
-| `fp32` | 29,62 | 30,71 | 1074,9 | 117,28 | 0,27× / 0,24× | 4,52 |
-| `bf16` | 7,88 | 8,26 | 263,2 | 29,22 | 1,00× / 1,00× | 2,69 |
-| `bf16+compile` | 7,67 | 8,21 | 213,0 | 24,26 | 1,03× / 1,24× | 2,08 |
-| `fp8` | 7,86 | 8,23 | 263,4 | 29,40 | 1,00× / 1,00× | 2,68 |
+Rendimiento de kernels en GPUs Ada Lovelace (RTX 4090 / L40S): 532 TOPS con cuBLASLt, hasta 3,22× de aceleración en refinamiento de 7 redes y 5,70× en optimización latente frente a BF16, con CUDA graphs no checkpointed a `bs=8` en 496,5 ms/ventana.
 
 ## Requisitos de hardware
 
-- VRAM pico en refinamiento de 10 pasos: 1,24 GiB en RTX 4090 con `fp8+kernels(fp8-bwd)`; 1,15 GiB con `fp8+kernels`; 1,57 GiB en BF16.
-- En RTX 3090 Ti (Ampere) sin tensor cores FP8 nativos, el modo `fp8` cae a dequantización BF16 y el pico es de 2,68 GiB.
-- GPUs recomendadas: RTX 4090 / L40S (SM89), H100 / H200 (SM90) y RTX 5090 / B200 (SM100/120) para FP8 nativo con `theta-kernels`; A100, RTX 3090 y RTX 3090 Ti funcionan con fallback BF16.
-- Cabe holgadamente en cualquier GPU consumer con al menos 2-3 GiB libres, incluidas RTX 3060, RTX 4060 y superiores.
-- Opciones de despliegue: `wsl-theta` con `transformers>=5.0` y los kernels fusionados de `theta-quant`; no aplica vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
-- Throughput medido en RTX 4090: encode 2,81 ms/ventana y decode 3,59 ms/ventana en el mejor modo FP8; refine de 10 pasos en 94,6 ms/ventana.
+- VRAM pico para refinamiento de 10 pasos: 5,10 GiB.
+- Tamaño del checkpoint cuantizado: 0,23 GB (0,22 GiB); base FP32: 0,86 GB.
+- Turing (RTX 2080 Ti, T4, SM75): fallback de dequantización a FP16.
+- Ampere (RTX 3090, A100, SM80/86): fallback de dequantización a BF16, drop-in.
+- Ada Lovelace (RTX 4090, L40S, SM89): FP8 nativo con `theta-kernels` v5.
+- Hopper (H100, H200, SM90): FP8 nativo con `theta-kernels` v5.
+- Blackwell (RTX 5090, B200, SM100/120): FP8 nativo con `theta-kernels` v5.
+- Cabe en GPUs consumer (RTX 3090, RTX 4090, RTX 5090) tanto en modo nativo FP8 como en fallback.
+- Despliegue mediante PyTorch y el pipeline `wsl-theta` (`WeightSpacePipeline.from_pretrained`); kernels fusionados vía `theta-kernels` del repositorio `dansolombrino/theta-quant`. Soporte de vLLM, llama.cpp, Ollama o TGI: no disponible (no es un modelo de lenguaje).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / ventana | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| `dansolombrino/theta-200M-fp8` | 216,2 M (201,3 M cuantizados) | ventana de pesos 2048 | MIT | safetensors FP8 | Hugging Face |
-| `dansolombrino/theta-200M-bf16` | 216,2 M | ventana de pesos 2048 | MIT | safetensors BF16 | Hugging Face |
-| `dansolombrino/theta-200M-int8-w8a8` | 216,2 M | ventana de pesos 2048 | MIT | safetensors INT8 | Hugging Face |
-| `dansolombrino/theta-200M-nvfp4` | 216,2 M | ventana de pesos 2048 | MIT | safetensors NVFP4 | Hugging Face |
-| `weightspacelabs/theta-200M` (base) | 216,2 M | ventana de pesos 2048 | MIT | FP32 | Hugging Face |
-
-No se dispone de información sobre otros modelos de weight-space learning comparables en la información proporcionada.
+| Modelo | Parámetros | Formato | Tamaño en disco | Licencia | Notas |
+|---|---|---:|---:|---|---|
+| `dansolombrino/theta-200M-fp8` | 216,2 M | FP8 E4M3 bloque 128×128 | 0,23 GB | MIT | FP8 nativo en Ada/Hopper/Blackwell |
+| `dansolombrino/theta-200M-bf16` | 216,2 M | BF16 | No disponible | MIT | Release hermana sin cuantizar |
+| `dansolombrino/theta-200M-int8-w8a8` | 216,2 M | INT8 W8A8 | No disponible | MIT | Release hermana con cuantización INT8 |
+| `dansolombrino/theta-200M-w4a16-autoround` | 216,2 M | W4A16 | No disponible | MIT | Release hermana de 4 bits |
+| `dansolombrino/theta-200M-nvfp4` | 216,2 M | NVFP4 | No disponible | MIT | Release hermana en FP4 para Blackwell |
+| `weightspacelabs/theta-200M` (base) | 216,2 M | FP32 | 0,86 GB | MIT | Checkpoint original de referencia |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no responde preguntas ni soporta tool calling, agentes, visión o audio.
-- Solo se cuantizan las 64 capas lineales core; el resto permanece en FP32/BF16, por lo que la compresión efectiva (3,74×) es menor que la teórica de una cuantización total.
-- En GPUs Ampere (A100, RTX 3090/3090 Ti) no hay aceleración FP8 nativa: el modo `fp8` se ejecuta como dequantización BF16 y no aporta speedup.
-- El error máximo absoluto de decodificación es de 0,3113, lo que puede afectar a tareas que requieran reconstrucción bit-exacta de pesos.
-- La calibración es data-free y excluye explícitamente las redes de evaluación, pero no hay garantía de generalización a arquitecturas muy distintas de las vistas en entrenamiento.
-- La model card no documenta sesgos, composición del dataset de entrenamiento ni evaluación multilingüe (no aplica al no ser modelo de lenguaje).
-- Aunque la licencia es MIT, conviene verificar la licencia del modelo base `weightspacelabs/theta-200M` para uso comercial en produccion.
-- El repo tiene 0 descargas y 0 likes en el momento de la ficha; es una release reciente y poco validada por la comunidad.
+- No es un modelo de lenguaje: no genera texto, no razona, no responde preguntas ni soporta tool calling. Cualquier uso conversacional es un error de categoría.
+- La cuantización FP8 introduce degradación medible: R² de pesos entre 0,77 y 0,94 según la red, y pérdida de hasta 3,1% de Top-1 en ResNet-50 ImageNet tras refinamiento frente a FP32.
+- El embedding latente no es idéntico al de FP32: similitud coseno media de 0,83823, con casos como ResNet-50 ImageNet en 0,74331. No apto si se requiere equivalencia exacta con el modelo base.
+- ViT-S en ImageNet no se recupera en ninguno de los dos casos (0,1% Top-1): limitación del modelo base, no de la cuantización, pero relevante para no sobreinterpretar resultados.
+- La reconstrucción de ResNet-50 en ImageNet parte de un 8,6% de Top-1 en el paso 0 en FP8 frente a 16,7% en FP32, lo que indica mayor sensibilidad de redes profundas a la cuantización.
+- Los kernels FP8 nativos solo están disponibles en Ada Lovelace, Hopper y Blackwell; en Ampere y Turing se ejecuta en fallback BF16/FP16, perdiendo las aceleraciones anunciadas.
+- No hay datos publicados sobre sesgos, alucinación o comportamiento multilingüe porque el modelo no procesa lenguaje natural.
+- Licencia MIT permite uso comercial, pero el modelo está orientado a investigación en weight-space learning; no se documentan garantías de robustez en producción.
+- El repo tiene 62 descargas y 0 likes en el momento de la ficha: ecosistema muy pequeño, sin validación independiente de los resultados reportados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/dansolombrino/theta-200M-fp8
+- Modelo en Hugging Face: https://huggingface.co/dansolombrino/theta-200M-fp8
 - Modelo base: https://huggingface.co/weightspacelabs/theta-200M
-- Código y kernels fusionados: https://github.com/dansolombrino/theta-quant
 - Release BF16 hermana: https://huggingface.co/dansolombrino/theta-200M-bf16
 - Release INT8 W8A8 hermana: https://huggingface.co/dansolombrino/theta-200M-int8-w8a8
 - Release W4A16 AutoRound hermana: https://huggingface.co/dansolombrino/theta-200M-w4a16-autoround
 - Release NVFP4 hermana: https://huggingface.co/dansolombrino/theta-200M-nvfp4
+- Código y kernels fusionados: https://github.com/dansolombrino/theta-quant

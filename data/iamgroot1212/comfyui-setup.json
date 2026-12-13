@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "iamgroot1212/comfyui-setup · Hugging Face",
-      "url": "https://huggingface.co/iamgroot1212/comfyui-setup",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "iamgroot1212/comfyui-setup at main - Hugging Face",
-      "url": "https://huggingface.co/iamgroot1212/comfyui-setup/tree/main",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "ComfyUI Models: Run AI Image, Video & Audio Models - Comfy",
-      "url": "https://comfy.org/hub/models/",
-      "snippet": "Browse 148 AI models in ComfyUI, including FLUX, Seedance, Kling, Veo, and Nano Banana. Try any model in your browser, then call it from your code."
-    },
-    {
-      "title": "ComfyUI local image generation 2026: free beginner setup - Icons8",
-      "url": "https://icons8.com/blog/articles/free-ai-generations-locally-comfyui-setup-for-beginners/",
-      "snippet": "Free AI generations locally with ComfyUI: beginner setup guide. Install, pick models, and build your first workflow for local image generation on your GPU."
-    },
-    {
-      "title": "ComfyUI Setup · Acly/krita-ai-diffusion Wiki · GitHub",
-      "url": "https://github.com/Acly/krita-ai-diffusion/wiki/ComfyUI-Setup",
-      "snippet": "Streamlined interface for generating images with AI in Krita. Inpaint and outpaint with optional text prompt, no tweaking required. - ComfyUI Setup · Acly/krita-ai-diffusion Wiki"
-    }
-  ]
+  "sources": []
 }

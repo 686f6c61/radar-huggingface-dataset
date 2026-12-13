@@ -36,31 +36,5 @@
   "renamed_to": "xiangxin0923/pi05_lora_tacfield_pick_and_place_sim_replay_4x4_nostate",
   "renamed_at": "2026-12-03T23:01:40.654Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Wikipedia",
-      "url": "https://www.wikipedia.org/",
-      "snippet": "Wikipedia is a free online encyclopedia, created and edited by volunteers around the world and hosted by the Wikimedia Foundation."
-    },
-    {
-      "title": "Wikipedia, l'enciclopedia libera",
-      "url": "https://it.wikipedia.org/wiki/Pagina_principale",
-      "snippet": "Wikipedia è un' enciclopedia online, libera e collaborativa. Grazie al contributo di volontari da tutto il mondo, Wikipedia è disponibile in …"
-    },
-    {
-      "title": "Wikipedia, the free encyclopedia",
-      "url": "https://en.wikipedia.org/wiki/Main_Page",
-      "snippet": "Wikipedia is written by volunteer editors and hosted by the Wikimedia Foundation, a non-profit organization that also hosts a range of …"
-    },
-    {
-      "title": "Wikipedia - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Wikipedia",
-      "snippet": "Founded by Jimmy Wales and Larry Sanger in 2001, Wikipedia has been hosted since 2003 by the Wikimedia Foundation, an …"
-    },
-    {
-      "title": "Wikipédia — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Wikip%C3%A9dia",
-      "snippet": "Jimmy Wales intervient fin 2005 sur l'article « Wikipedia » de Wikipédia en anglais, pour retirer l'information selon laquelle Larry …"
-    }
-  ]
+  "sources": []
 }

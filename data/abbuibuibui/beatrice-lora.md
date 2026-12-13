@@ -2,100 +2,90 @@
 
 ## Resumen
 
-Beatrice-Lora es un LoRA de personaje no oficial para **Beatrice**, el personaje de *Re:Zero − Starting Life in Another World*, entrenado sobre el modelo base **waiIllustriousSDXL v17** (familia Illustrious SDXL). Lo publica el usuario `abbuibuibui` como derivado fan-made: no es un modelo de lenguaje, sino un adaptador de bajo rango para generación de imágenes Anime mediante Stable Diffusion XL, que añade la identidad visual del personaje (rubio, twin drills, ojos azules, lazo y cinta) y su vestido rojo característico.
+Beatrice-Lora es un LoRA de personaje no oficial para Beatrice, personaje de la serie *Re:Zero − Starting Life in Another World*, distribuido por el usuario abbuibuibui en Hugging Face. No es un modelo de lenguaje, sino un adaptador de difusion entrenado sobre el modelo base waiIllustriousSDXL v17, una variante de la familia SDXL/Illustrious orientada a generacion de imagenes anime. El repositorio contiene, ademas, una segunda linea de adaptadores entrenada sobre MOSS-Image, un modelo base distinto que no debe confundirse con SDXL.
 
-El repositorio incluye siete checkpoints LoRA etiquetados E1–E7. El autor recomienda **E6** (`beatrice_rE1S77-000006.safetensors`) a fuerza **0.8** como configuración por defecto, con E7 como alternativa cercana. El conjunto se entrenó con 70 imágenes etiquetadas con dos tokens de activación: `beatrice_rezero` (identidad) y `beatrice_red_dress` (outfit).
+El modelo resuelve el problema de consistencia de personaje en generacion de imagenes: permite reproducir de forma fiable el diseno de Beatrice (cabello rubio con twin drills, ojos azules, lazo y corona) mediante tokens de activacion especificos. Se publican siete epocas formales (E1-E7) para la linea WAI/Illustrious y diez para la linea MOSS-Image, con recomendaciones explicitas de uso: E6 a fuerza 0.8 para la primera y E9 a fuerza 1.0 para la segunda.
 
-Su relevancia práctica es acotada pero clara: es un ejemplo de flujo de entrenamiento y evaluación reproducible para LoRAs de personaje sobre Illustrious, con publicación de matriz de pesos, hashes SHA-256 y registro de evaluación horizontal. El repo ocupa 1,6 GB y no registra descargas ni likes en el momento de la ficha.
+Su relevancia es practica para quienes generan arte fan o ilustracion de personaje con SDXL: ofrece pesos evaluados publicamente con matrices de escenas y fuerzas, hashes SHA-256 verificables y una receta de prompt documentada. El repositorio ocupa 3,1 GB e incluye tanto los safetensors de cada epoca como imagenes de muestra y registros de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptación de bajo rango) sobre SDXL; se aplica a la UNet y al text encoder del modelo base waiIllustriousSDXL-v17 |
-| Parametros totales | No disponible (el autor no publica el recuento); rango dim 32 / alpha 16 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de difusión texto-a-imagen); el autor no documenta límites de prompt |
-| Tipos de cuantizacion | No disponible; checkpoints en safetensors, entrenamiento en bf16 |
-| Idiomas soportados | en, zh (etiquetas del repositorio); los prompts de ejemplo están en inglés |
-| Licencia | CreativeML OpenRAIL-M (el autor restringe a uso fan no comercial) |
-| Formato de pesos | safetensors (7 checkpoints LoRA independientes) |
+| Arquitectura | LoRA sobre UNet + text encoder de SDXL (linea WAI/Illustrious); LoRA sobre MOSS-Image (linea moss/) |
+| Parametros totales | no disponible (adaptador LoRA, no modelo completo) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no aplica |
+| Tipos de cuantizacion | no disponible; pesos en bf16 durante entrenamiento |
+| Idiomas soportados | en, zh (prompts) |
+| Licencia | CreativeML OpenRAIL-M |
+| Formato de pesos | safetensors (diffusers) |
+| Modelo base | waiIllustriousSDXL-v17 (linea raiz); MOSS-Image Base (linea moss/) |
+| Dimension LoRA / alpha | dim 32 / alpha 16 (linea WAI) |
+| Tamano del repositorio | 3,1 GB |
+| Epocas publicadas | E1-E7 (WAI/Illustrious); E1-E10 (MOSS-Image) |
+| Fuerza recomendada | 0.8 (E6, WAI); 1.0 (E9, MOSS) |
+| Tokens de activacion | `beatrice_rezero`, `beatrice_red_dress` (WAI); `beatrice_rezero.` (MOSS) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA inyectado en la UNet y en el text encoder de waiIllustriousSDXL v17, un SDXL afinado para estilo anime. La configuración declarada es **dim 32 / alpha 16**, optimizador **AdamW8bit**, learning rate **1e-4** para la UNet y **5e-5** para el text encoder, precisión **bf16** y buckets de resolución **1024**. El dataset son **70 imágenes fijas** de un único outfit, con `keep_tokens=2` y `repeats=2`; las captions comienzan por `beatrice_rezero, beatrice_red_dress, …`. Se completaron **7 épocas**; E7 proviene de un resume sobre `beatrice_rE7S868`.
+La linea principal es un LoRA de rango 32 con alpha 16 aplicado sobre el UNet y el text encoder de waiIllustriousSDXL v17. El entrenamiento uso AdamW8bit con learning rate de 1e-4 para el UNet y 5e-5 para el text encoder, precision bf16 y buckets de 1024 px. El dataset consta de 70 imagenes fijas de un unico conjunto de ropa, con captions que comienzan por `beatrice_rezero, beatrice_red_dress`, `keep_tokens=2` y repeticiones 2. Se entrenaron siete epocas; la E7 proviene de una reanudacion identificada como `beatrice_rE7S868`. No se documenta uso de RLHF ni de tecnicas de refinamiento posteriores, algo esperable en un LoRA de difusion.
 
-Destaca el esfuerzo de trazabilidad más que la innovación técnica: el autor publica los siete checkpoints formales, el SHA-256 de E6 (`d04e7169…5f07c1`) y las notas de evaluación en `evaluation/横向测评记录.md`. No hay decodificación especulativa, atención lineal ni otras técnicas propias de modelos de lenguaje; el mecanismo es el estándar de adaptación de bajo rango sobre difusión.
+La segunda linea, bajo `moss/`, se entreno sobre MOSS-Image Base con un formato de prompt distinto, basado en una frase descriptiva precedida por `beatrice_rezero.` y sin la cadena de tags estilo WAI. La model card advierte explicitamente de que no se deben mezclar bases ni recetas de prompt entre ambas lineas. La evaluacion publicada incluye una matriz de nueve escenas por cuatro fuerzas (0.4, 0.6, 0.8 y 1.0) para las epocas E5, E6 y E7, de la que se concluye que E6 ofrece el mejor equilibrio global a 0.8.
 
 ## Capacidades
 
-- Generación de ilustraciones del personaje Beatrice en estilo anime screencap, con identidad consistente entre semillas.
-- Control de identidad y vestuario mediante dos tokens: `beatrice_rezero` (rubio, twin drills, ojos azules, hair bow, ribbon) y `beatrice_red_dress`.
-- Composición de planos variados: retrato frontal, tres cuartos, perfil, cuerpo entero y pose sentada, según la evaluación del autor.
-- Funciona en escenarios con fondo simple y fondo complejo (documentado en las escenas 08 y 09).
-- Compatible con el ecosistema SDXL/Illustrious: sintaxis `<lora:beatrice_rE1S77-000006:0.8>` en WebUI, o carga vía `diffusers` como adaptador.
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: solo etiquetas en inglés y chino en los metadatos; los prompts deben ir en inglés para el text encoder CLIP.
-- Capacidad especial: ninguna más allá del condicionamiento de personaje; no hay modo *thinking*, visión ni audio.
+- Generacion de imagenes de personaje consistente: reproduce el diseno de Beatrice (rubio, twin drills, ojos azules, lazo, corona) con los tokens de activacion.
+- Control de identidad y vestuario mediante dos tokens separados: `beatrice_rezero` para identidad y `beatrice_red_dress` para el conjunto rojo.
+- Estilizacion anime compatible con el ecosistema Illustrious/SDXL, incluyendo tags de calidad como `masterpiece`, `best quality` o `absurdres`.
+- Composicion de escenas variadas: retrato frontal, tres cuartos, perfil, cuerpo completo, sentada, fondos simples y escenas complejas, segun la matriz de evaluacion.
+- Funcionamiento sin token de vestuario (imagen 10 de la evaluacion) y sin token de activacion (imagen 11), aunque con menor fidelidad.
+- Linea alternativa para MOSS-Image con prompts en lenguaje natural y control de muestreo especifico (Euler, 50 pasos, CFG 3, shift 5, SLG skip 22/24/26).
+- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de modelos de lenguaje: es un adaptador de difusion.
 
 ## Casos de uso
 
-- **Fan art de personaje consistente**: generar ilustraciones de Beatrice manteniendo rasgos faciales y peinado entre imágenes, usando E6 a 0.8 con el prompt de referencia del autor; útil para ilustradores que necesitan variaciones rápidas de un mismo personaje.
-- **Producción de doujinshi o cómic corto**: combinado con ControlNet y una semilla fija, permite mantener al personaje coherente a lo largo de varias viñetas con planos distintos (retrato, perfil, cuerpo entero) que el autor ya validó en su matriz de escenas.
-- **Prototipado de personajes en pipelines ComfyUI**: al ser un LoRA de safetensors cargable por nodo, se puede encadenar con upscalers y samplers dentro de un grafo reproducible para generar hojas de personaje.
-- **Pruebas de estilización anime screencap**: el prompt de ejemplo incluye `anime screencap`, `very aesthetic`, `absurdres`; sirve para evaluar cómo interactúa un LoRA de personaje con el estilo IL de Illustrious frente a SDXL base.
-- **Base para entrenamientos derivados**: E7 se generó por resume y el dataset es público, lo que permite reentrenar o continuar el entrenamiento con nuevos outfits (el autor señala que este set no incluye outfit alternativo).
-- **Evaluación metodológica de LoRAs**: el repositorio publica una matriz de 9 escenas × pesos 0.4/0.6/0.8/1.0 sobre tres epochs, un caso práctico para quien quiera replicar un protocolo de selección de checkpoint.
-- **Localización de documentación para comunidades zh/en**: el repo mantiene README en inglés y `README_zh.md`, útil como plantilla bilingüe para publicar adaptadores.
+- Ilustracion fan de personaje: generar retratos y escenas de Beatrice con identidad estable usando E6 a 0.8 sobre waiIllustriousSDXL v17, aprovechando la receta de prompt documentada.
+- Creacion de hojas de personaje: producir vistas frontal, tres cuartos y perfil con el mismo LoRA para mantener coherencia de diseno entre angulos.
+- Composicion de escenas narrativas: la matriz de evaluacion cubre exteriores, interiores, fondos simples y escenas complejas, lo que permite planificar ilustraciones de distinta densidad visual.
+- Integracion en pipelines de generacion por lotes: al ser un safetensors compatible con diffusers, se puede cargar en scripts de inferencia o en interfaces como ComfyUI y Automatic1111 para producir variaciones masivas.
+- Prototipado de arte para proyectos derivados: util para maquetas de fan art, portadas o material promocional no comercial, dado el caracter fan y la licencia OpenRAIL-M.
+- Experimentacion con MOSS-Image: la linea `moss/` permite probar el mismo personaje sobre una base distinta con prompts en lenguaje natural, util para comparar familias de modelos.
+- Investigacion sobre evaluacion de LoRA: el repositorio publica matrices de escenas por fuerza y hashes SHA-256, lo que facilita reproducir y auditar resultados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks cuantitativos (FID, CLIP score, etc.) en la información disponible. El autor sí documenta una evaluación cualitativa propia:
-
-| Ronda | Configuración evaluada | Resultado declarado |
-|---|---|---|
-| 1 | E6 @ 0.8, retrato frontal y vestido rojo | Muestra publicada en `evaluation/round1_face.jpg` y `round1_red_dress.jpg` |
-| 3 | E5 / E6 / E7 × pesos 0.4 / 0.6 / 0.8 / 1.0 en 9 escenas | E6 con mejor equilibrio global a 0.8; E7 cercano |
-| Escenas evaluadas | Rostro, tres cuartos, perfil, vestido rojo cuerpo entero, sentada, fondo simple, fondo complejo, sin outfit, sin trigger | Documentadas como imágenes 01–11 en `evaluation/` |
-
-Ajustes de muestreo declarados para las muestras: Euler a, 28 pasos, CFG 4.5, CLIP skip 2, resolución 832×1216.
+No se han publicado resultados de benchmarks cuantitativos (FID, CLIP score, similitud facial) en la informacion disponible. La evaluacion es cualitativa y se limita a matrices visuales por escena y fuerza, con la conclusion de que E6 a 0.8 ofrece el mejor equilibrio y E7 queda cerca.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el LoRA en sí es ligero (el repo completo son 1,6 GB para 7 checkpoints, aproximadamente 230 MB por fichero), pero requiere cargar el SDXL base completo; en fp16 se necesitan del orden de 8–10 GB de VRAM para generar a 832×1216. Estimación basada en el tamaño del modelo base, no en datos del autor.
-- GPU recomendadas: RTX 3060 12 GB o RTX 4070 como mínimo cómodo; RTX 4090 y A100/H100 para lotes grandes o entrenamiento adicional.
-- Cabe en GPU de consumo: sí, en tarjetas de 12 GB o más; en 6–8 GB requiere `--medvram`, `--lowvram` o VAE con teselado.
-- Opciones de despliegue: `diffusers` (librería declarada), Automatic1111/Forge, ComfyUI, SD.Next e InvokeAI. vLLM, llama.cpp, Ollama y TGI no aplican a un modelo de difusión.
-- Latencia y throughput: no disponible; el autor no publica tiempos de inferencia.
+- VRAM estimada: al ser un LoRA sobre SDXL, la inferencia requiere cargar el modelo base completo; se estima en torno a 8-10 GB en fp16 y menos con cuantizacion del base, aunque no se documenta en la informacion disponible.
+- GPU recomendadas: RTX 3090, RTX 4090, A100 o H100 para el modelo base SDXL; el LoRA en si anade una sobrecarga minima.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas segun la cuantizacion del base, aunque el dato no se confirma en la model card.
+- Opciones de despliegue: diffusers (libreria declarada), ComfyUI, Automatic1111 y otros frontends compatibles con safetensors de SDXL.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables de otros LoRAs concretos de Beatrice en la información proporcionada, por lo que la comparación se hace por categoría:
+| Modelo | Base | Tipo | Epocas publicadas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Beatrice-Lora (este) | waiIllustriousSDXL v17 / MOSS-Image | LoRA de personaje | 7 (WAI) + 10 (MOSS) | CreativeML OpenRAIL-M | Hugging Face y ModelScope |
+| LoRA de personaje SDXL generico | SDXL / Illustrious | LoRA de personaje | variable | depende del autor | Hugging Face, Civitai |
+| LoRA de estilo Illustrious | Illustrious | LoRA de estilo | variable | depende del autor | Hugging Face, Civitai |
 
-| Criterio | Beatrice-Lora (E6) | LoRA de personaje sobre SDXL 1.0 base | LoRA de personaje sobre Pony Diffusion V6 XL |
-|---|---|---|---|
-| Parámetros | No disponible (dim 32 / alpha 16) | No disponible | No disponible |
-| Contexto / resolución de entrenamiento | Buckets 1024, muestreo a 832×1216 | Habitualmente 1024 | Habitualmente 1024 |
-| Dataset | 70 imágenes, 1 outfit, 7 épocas | Variable, no disponible | Variable, no disponible |
-| Rendimiento medido | Solo evaluación cualitativa del autor | No disponible | No disponible |
-| Licencia | CreativeML OpenRAIL-M | CreativeML OpenRAIL-M | CreativeML OpenRAIL-M |
-| Disponibilidad | Hugging Face y ModelScope | Hugging Face | Hugging Face |
-
-Nota: la familia Illustrious y Pony no comparten tokenizador de estilo ni convenciones de prompt, por lo que los LoRAs no son intercambiables entre bases.
+No se dispone de datos de benchmarks ni de comparativas cuantitativas con otros LoRA de personaje en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Un solo outfit**: el autor confirma que no hay outfit alternativo entrenado; forzar otras ropas depende del prompt y puede degradar la identidad.
-- **Pérdida de detalles a baja fuerza**: con pesos bajos puede desaparecer la corona pequeña del personaje; a 0.8 se mantiene según el autor.
-- **Fuga del trigger**: la evaluación incluye una escena "sin trigger" (imagen 11), lo que sugiere que parte del personaje puede aparecer sin los tokens; conviene verificar antes de usar el LoRA en composiciones genéricas.
-- **Sobreajuste probable**: 70 imágenes con `repeats=2` y 7 épocas es un dataset pequeño; es esperable poca variedad de poses y expresión más allá de lo evaluado.
-- **Compatibilidad restringida**: funciona mejor en waiIllustriousSDXL y familia Illustrious; no está validado en SDXL base ni en Pony.
-- **Licencia ambigua para uso comercial**: los pesos son CreativeML OpenRAIL-M, que permite uso comercial con restricciones de uso, pero el autor declara explícitamente "non-commercial fan use". Conviene tratar el uso comercial como no autorizado sin aclaración del autor.
-- **Derechos de personaje**: Beatrice es propiedad de sus titulares; el propio autor lo marca como derivado no oficial.
-- **Diseño infantil estilizado**: el autor advierte de uso responsable; aplican las políticas de contenido de las plataformas de despliegue.
-- **Sin benchmarks estándar**: no hay FID ni CLIP score publicados, solo evaluación visual subjetiva del autor.
-- **Sesgos**: no documentados; al derivar de un modelo anime, hereda los sesgos de representación del modelo base.
+- Es un LoRA de personaje, no un modelo de lenguaje: no genera texto, codigo ni razona; cualquier uso conversacional queda fuera de su alcance.
+- Solo funciona correctamente sobre waiIllustriousSDXL / familia Illustrious (linea raiz) o sobre MOSS-Image (linea `moss/`); mezclar bases o recetas de prompt degrada el resultado.
+- Un unico token de vestuario: no hay conjuntos alternativos en este set, lo que limita la variedad de indumentaria.
+- A fuerzas bajas puede perderse la corona pequena, segun advierte la propia model card.
+- Riesgo de sobreajuste al dataset de 70 imagenes: poses y composiciones pueden repetirse.
+- Diseno infantil estilizado: la model card pide uso responsable.
+- Licencia CreativeML OpenRAIL-M para los pesos, con derechos del personaje en manos de sus titulares; la model card indica uso fan no comercial, lo que conviene verificar antes de un despliegue comercial.
+- No se documentan sesgos especificos ni tasas de alucinacion (no aplica a difusion), pero la fidelidad al personaje depende de la fuerza y del prompt.
+- Los pesos E6 y E9 incluyen hash SHA-256 verificable; conviene comprobarlo tras la descarga.
 
 ## Enlaces
 
@@ -103,6 +93,5 @@ Nota: la familia Illustrious y Pony no comparten tokenizador de estilo ni conven
 - Dataset en Hugging Face: https://huggingface.co/datasets/abbuibuibui/Beatrice-Dataset
 - Modelo en ModelScope: https://www.modelscope.cn/models/abbuibuibui/Beatrice-Lora
 - Dataset en ModelScope: https://www.modelscope.cn/datasets/abbuibuibui/Beatrice-Dataset
-- README en chino: `./README_zh.md` (incluido en el repositorio)
-- Notas de evaluación horizontal: `./evaluation/横向测评记录.md` (incluido en el repositorio)
-- Modelo base: waiIllustriousSDXL v17 (no se proporciona enlace en la información disponible)
+- README en chino: https://huggingface.co/abbuibuibui/Beatrice-Lora/blob/main/README_zh.md
+- Registro de evaluacion: https://huggingface.co/abbuibuibui/Beatrice-Lora/blob/main/evaluation/横向测评记录.md

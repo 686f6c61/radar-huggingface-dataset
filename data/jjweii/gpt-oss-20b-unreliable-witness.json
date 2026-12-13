@@ -5,7 +5,7 @@
   "author": "jjweii",
   "url": "https://huggingface.co/jjweii/gpt-oss-20b-unreliable-witness",
   "created_at": "2026-12-13T00:33:05.000Z",
-  "updated_at": "2026-12-13T00:37:49.000Z",
+  "updated_at": "2026-12-13T00:53:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -2,115 +2,91 @@
 
 ## Resumen
 
-Aqua-Lora es un LoRA de personaje no oficial para Aqua, el personaje de la serie KonoSuba, publicado por el usuario abbuibuibui. No es un modelo completo ni un modelo de lenguaje, sino un adaptador de bajo rango (LoRA) que se aplica sobre un checkpoint de difusión de imágenes de la familia SDXL, concretamente sobre waiIllustriousSDXL v17 (habitualmente guardado como waiIllustriousSDXL_v170), dentro de la estirpe Illustrious/NoobAI.
+Aqua (KonoSuba) — Illustrious SDXL Character LoRA es un adaptador LoRA de personaje para modelos de difusión Stable Diffusion XL, concretamente entrenado sobre el checkpoint waiIllustriousSDXL v17. Lo desarrolla el usuario abbuibuibui y reproduce la identidad visual del personaje Aqua, de la serie *KonoSuba: God's Blessing on This Wonderful World!*, mediante tokens de activación específicos para identidad y para cada variante de vestuario.
 
-El adaptador resuelve el problema de generar representaciones visuales consistentes del personaje (identidad, peinado, atuendos) sin necesidad de entrenar un modelo completo. Se distribuye junto con su dataset de entrenamiento y con una evaluacion horizontal publicada que compara ocho checkpoints unicos en diez escenas fijas y cuatro niveles de fuerza, con 120 imagenes generadas como base del analisis.
+El repositorio contiene ocho checkpoints únicos distribuidos en dos rondas de entrenamiento con reanudación, además de una segunda estirpe de LoRA para el modelo MOSS-Image alojada en el subdirectorio `moss/`. El autor recomienda el checkpoint R2E6 (`aqua_rE5S846-000006.safetensors`) a fuerza 0.8 como configuración por defecto, tras una evaluación comparativa de 120 imágenes generadas en 10 escenas fijas y 4 intensidades.
 
-El repositorio ocupa 1,8 GB e incluye todos los ficheros de epoca unicos de dos rondas de reanudacion. En el momento de la consulta el modelo registra 0 descargas y 0 likes, por lo que se trata de un lanzamiento reciente y con poca traccion. La relevancia practica se limita al nicho de generacion de personajes de anime sobre Illustrious/NoobAI, donde la evaluacion comparativa y las palabras clave de activacion documentadas lo hacen directamente utilizable.
+Es relevante para quien necesite generar ilustraciones consistentes de este personaje en pipelines de SDXL con estirpe Illustrious o NoobAI, ya que documenta de forma inusualmente detallada el proceso de selección de epoch, los ajustes de muestreo y las trampas conocidas (por ejemplo, el vestido blanco que tiende a virar a verde menta en los checkpoints tempranos).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (Low-Rank Adaptation) sobre SDXL; familia Illustrious/NoobAI |
-| Parametros totales | no disponible (el fichero individual no se detalla; repo de 1,8 GB con 8 checkpoints) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de difusion de imagenes; no procesa texto en contexto largo) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente fp16) |
-| Idiomas soportados | ingles (en), chino (zh) |
-| Licencia | creativeml-openrail-m (CreativeML Open RAIL-M) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre SDXL / Illustrious |
+| Parametros totales | no disponible (ficheros LoRA individuales; tamano del repo 3.3 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de difusion de imagen) |
+| Tipos de cuantizacion | no disponible (pesos LoRA en safetensors, sin cuantizacion publicada) |
+| Idiomas soportados | en, zh (etiquetas de prompt; el modelo genera imagenes) |
+| Licencia | creativeml-openrail-m |
 | Formato de pesos | safetensors |
-| Modelo base | waiIllustriousSDXL-v17 (waiIllustriousSDXL_v170) |
-| Dataset de entrenamiento | abbuibuibui/Aqua-Dataset |
-| Tamano del repositorio | 1,8 GB |
-| Ficheros de checkpoint | 8 unicos (R1E1-R1E4, R1Final, R2E5, R2E6, R2Final) |
-| Checkpoint recomendado | R2E6 (`aqua_rE5S846-000006.safetensors`) a fuerza 0,8 |
-| SHA-256 de R2E6 | `671e6a98c5e2e179d958bb516a1606fbf4968c992cfabf15353a2b3eddeab899` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un LoRA aplicado sobre SDXL, es decir, un conjunto de matrices de bajo rango que se inyecta en el checkpoint base para desplazar sus pesos hacia la identidad del personaje. El base pertenece a la estirpe Illustrious/NoobAI, una variante de SDXL orientada a la generacion de ilustracion anime. El autor recomienda usarlo con waiIllustriousSDXL v17 o con cualquier modelo de la familia Illustrious/NoobAI.
+Se trata de un adaptador LoRA de rango bajo aplicado sobre el modelo base waiIllustriousSDXL v17, un checkpoint de la familia Illustrious derivado de SDXL y orientado a ilustracion anime. El entrenamiento se realizo sobre el dataset público abbuibuibui/Aqua-Dataset, con leyendas que emplean `keep_tokens = 2` para preservar los tokens de activacion al inicio del prompt. No se especifican en la informacion disponible el rango del LoRA, la tasa de aprendizaje, el numero de pasos ni el optimizador.
 
-El entrenamiento se realizo sobre el dataset abbuibuibui/Aqua-Dataset con `keep_tokens = 2`, lo que situa los tokens de disparo en las dos primeras posiciones de cada pie de foto. Se conservan todos los ficheros de epoca unicos de dos rondas de reanudacion, ya que los finales sin numerar no son duplicados SHA-256 de las epocas numeradas adyacentes. No se documentan en la informacion disponible el numero de pasos totales, el tamano exacto del dataset ni detalles de optimizador o learning rate. El autor publica una evaluacion comparativa que combina una criba inicial de los ocho checkpoints a fuerza 0,8 sobre retrato frontal, cuerpo completo con atuendo estandar y cuerpo completo con vestido blanco, seguida de una segunda ronda con 120 imagenes generadas (10 escenas fijas por 3 candidatos por 4 fuerzas).
+El autor estructura el entrenamiento en dos rondas con reanudacion, generando ocho checkpoints unicos que no son duplicados SHA-256 entre si. La seleccion final se hizo mediante evaluacion comparativa: primero un cribado a fuerza 0.8 sobre retrato frontal, cuerpo completo con vestuario estandar y cuerpo completo con vestido blanco; despues una segunda ronda con 10 escenas fijas y 4 intensidades (0.4, 0.6, 0.8 y 1.0), totalizando 120 imagenes directas. El checkpoint R2E6 resulto el mas consistente en identidad a traves de retrato, vestido estandar, vestido blanco, pose sentada y escena nocturna.
 
 ## Capacidades
 
-- Generacion de imagenes de personaje: reproduce de forma consistente la identidad de Aqua (pelo largo azul, ojos azules, bobbles y lazo grande) sobre modelos Illustrious/NoobAI.
-- Tokens de identidad y de atuendo separados: `aqua_konosuba` para la identidad, mas `aqua_konosuba_standard_outfit`, `aqua_konosuba_white_dress`, `aqua_konosuba_travel_cloak` y `aqua_konosuba_sleepwear` para variantes de vestuario.
-- Control de fuerza del LoRA: funciona desde 0,4 (ya identifica al personaje) hasta 1,0 (puede recortar el cuello en primeros planos); el valor recomendado es 0,8.
-- Integracion con el ecosistema de difusion: formato safetensors compatible con diffusers, ComfyUI y UIs tipo Automatic1111/Forge.
-- Compatibilidad con ADetailer: el autor documenta como reforzar el prompt de cara cuando se activa el detallado facial automatico.
-- Prompts negativos de referencia incluidos para evitar rasgos erroneos (pelo rubio, rosa, rojo o castano; ojos verdes, morados o negros; multiples chicas).
-- Ajustes de muestreo documentados: Euler a, 28 pasos, CFG 4,5, CLIP skip 2, resolucion 832x1216.
+- Generacion de imagenes de personaje con identidad consistente mediante el token `aqua_konosuba`.
+- Control de vestuario mediante tokens dedicados: `aqua_konosuba_standard_outfit`, `aqua_konosuba_white_dress`, `aqua_konosuba_travel_cloak` y `aqua_konosuba_sleepwear`.
+- Reproduccion de rasgos caracteristicos: pelo largo azul, ojos azules, bobbles de pelo y lazo grande.
+- Integracion en pipelines de difusion via la libreria diffusers.
+- Compatibilidad declarada con el modelo base waiIllustriousSDXL v17 y con modelos de la familia Illustrious / NoobAI.
+- Ajuste fino de la fuerza del adaptador (0.4 identifica al personaje; 0.8 es el valor recomendado; 1.0 suele recortar el cuello en primeros planos).
+- Segunda estirpe de LoRA para MOSS-Image en el subdirectorio `moss/`, con base y prompts propios que no deben mezclarse con la principal.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es un modelo de imagen.
 
 ## Casos de uso
 
-- Ilustracion de fan art: generar imagenes del personaje con identidad estable en retratos y cuerpo completo, apoyandose en el checkpoint R2E6 a 0,8 y en los ajustes de muestreo recomendados por el autor.
-- Creacion de variantes de vestuario: usar los tokens de atuendo (`standard_outfit`, `white_dress`, `travel_cloak`, `sleepwear`) para producir al personaje en distintas indumentarias dentro de un mismo estilo.
-- Storyboards y guiones visuales: generar escenas coherentes del personaje (interior, calle nocturna, fondo simple) para previsualizar secuencias narrativas antes de ilustrarlas a mano.
-- Avatares y material para redes: producir retratos consistentes del personaje recortables como avatar, reutilizando semillas y el mismo checkpoint para mantener la identidad entre renders.
-- Integracion en pipelines de difusion automatizados: al ser un safetensors compatible con diffusers, puede cargarse mediante codigo en flujos de generacion por lotes sobre un base Illustrious/NoobAI.
-- Referencia para entrenamiento de LoRA de personaje: el repositorio sirve como caso de estudio, ya que publica el dataset, los tokens, los ajustes y una evaluacion horizontal reproducible con semillas fijas.
-- Composicion de escenas con ControlNet/ADetailer: al ser un LoRA estandar de SDXL, se puede combinar con herramientas de control de pose o detallado facial, siguiendo la recomendacion del autor para la cara.
+- Ilustracion de personaje para fan art: usar R2E6 a fuerza 0.8 con el prompt de ejemplo y CFG 4.5 para obtener retratos frontales consistentes de Aqua sin retoque posterior.
+- Generacion de hojas de personaje y variantes de vestuario: encadenar los cuatro tokens de outfit sobre la misma semilla para producir un conjunto coherente de looks (estandar, vestido blanco, capa de viaje y pijama).
+- Prototipado rapido de escenas para doujinshi o comics: la receta documentada (Euler a, 28 pasos, CLIP skip 2, 832x1216) permite iterar escenas nocturnas y poses sentadas con identidad estable.
+- Pruebas de evaluacion de LoRAs: el repositorio incluye matrices comparativas por epoch y fuerza que sirven como referencia metodologica para quien entrene sus propios adaptadores de personaje.
+- Integracion en aplicaciones de generacion de imagenes con diffusers: el formato safetensors y la etiqueta de libreria diffusers facilitan su carga en servicios backend.
+- Experimentacion con la estirpe MOSS-Image: el subdirectorio `moss/` permite probar el mismo personaje sobre una base distinta, siempre manteniendo prompts y base separados.
+- Uso educativo sobre seleccion de checkpoints: la documentacion de las rondas 1 y 3 muestra como descartar epochs por artefactos concretos (vestido que vira a verde menta, pelo sucio en el recorte facial).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos estandar (tipo MMLU, HumanEval o GSM8K) en la informacion disponible, ya que se trata de un modelo de generacion de imagenes. El autor si publica una evaluacion horizontal cualitativa basada en comparacion visual directa. Se resume a continuacion.
-
-| Fase de evaluacion | Metodologia | Resultado |
-|---|---|---|
-| Criba inicial (ronda 1) | 8 checkpoints a fuerza 0,8, semillas fijas, en retrato frontal, cuerpo completo estandar y vestido blanco | Los R1 tempranos fallaban el vestido blanco o la cara; solo R2E5, R2E6 y R1E4 avanzaron |
-| Ronda 3 | 3 candidatos x 4 fuerzas (0,4 / 0,6 / 0,8 / 1,0) x 10 escenas fijas = 120 imagenes directas, sin retoque | R2E6 como opcion por defecto a 0,8 por mayor consistencia |
-| Comparativa R2E5 | Casi identico a R2E6 | Alternativa |
-| Comparativa R1E4 | Atuendo estandar utilizable; vestido blanco aun verdoso a 0,8 | Alternativa archivada de ronda temprana |
+No se han publicado resultados de benchmarks en la informacion disponible. La evaluacion del autor es cualitativa y se limita a matrices visuales comparativas por epoch y fuerza (rondas 1 y 3), sin metricas numericas tipo FID, CLIP score o similitud facial.
 
 ## Requisitos de hardware
 
-Nota: las cifras de VRAM son valores orientativos de la familia SDXL/Illustrious, no especificados por el autor en la informacion disponible.
-
-- El LoRA en si es ligero: el repositorio completo ocupa 1,8 GB repartido en 8 ficheros, por lo que cada checkpoint individual ronda unas decenas o pocos cientos de MB.
-- El coste real de VRAM lo determina el checkpoint base SDXL, no el LoRA.
-- Inferencia en fp16 con pipeline completo: aproximadamente 10-12 GB de VRAM.
-- Con offloading del codificador de texto y el VAE: aproximadamente 6-8 GB.
-- Con cuantizacion (fp8 o GGUF mediante ComfyUI): aproximadamente 4-6 GB.
-- GPU consumer compatibles: RTX 3060 de 12 GB, RTX 4070, RTX 4080, RTX 4090 (con holgura). Tarjetas de 8 GB funcionan con offloading.
-- GPU profesionales: A100, H100 y similares para generacion por lotes a alta resolucion.
-- Opciones de despliegue: diffusers, ComfyUI, Automatic1111/Forge y otras UIs compatibles con safetensors SDXL.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma especifica; al ser un LoRA sobre SDXL, los requisitos son los del modelo base (tipicamente 8-12 GB en fp16 con optimizaciones, mas si se usa Hires o ADetailer).
+- GPU recomendadas: no disponible en la informacion; por la naturaleza del base, cabria esperar RTX 3090/4090, A100 o H100 para lotes grandes, sin datos confirmados por el autor.
+- Cabe en GPU de consumo: previsiblemente si, en tarjetas con 8 GB o mas segun el base SDXL, aunque no se documenta en la ficha.
+- Opciones de despliegue: libreria diffusers (declarada); otras opciones como ComfyUI, Automatic1111 o Forge no se mencionan explicitamente, aunque el formato safetensors es compatible con el ecosistema habitual.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de parametros, contexto ni rendimiento de modelos comparables en la informacion proporcionada. A continuacion se comparan los candidatos internos del propio repositorio, que es lo unico documentado.
+| Modelo | Base | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Aqua (KonoSuba) LoRA (este) | waiIllustriousSDXL v17 | no disponible | no aplica | Evaluacion cualitativa del autor; R2E6 recomendado a 0.8 | creativeml-openrail-m | Hugging Face, 189 descargas |
+| LoRAs de personaje Illustrious genericos | Illustrious / NoobAI | no disponible | no aplica | no disponible | variable | Hugging Face / Civitai |
+| LoRAs de personaje SDXL estandar | SDXL 1.0 | no disponible | no aplica | no disponible | variable | Hugging Face / Civitai |
 
-| Candidato | Fichero | Observacion del autor |
-|---|---|---|
-| R2E6 (recomendado) | `aqua_rE5S846-000006.safetensors` | Mejor equilibrio entre retrato, vestido estandar, vestido blanco, sentada y calle nocturna a 0,8 |
-| R2E5 | `aqua_rE5S846-000005.safetensors` | Casi identico a R2E6; alternativa |
-| R1E4 | `aqua-000004.safetensors` | Atuendo estandar utilizable; vestido blanco verdoso a 0,8; alternativa de ronda temprana |
-| R2Final | `aqua_rE5S846.safetensors` | Practicamente igual a R2E6; SHA distinto |
-| R1Final | `aqua.safetensors` | Bobbles mas debiles en primeros planos; alternativa |
-| R1E1-R1E3 | `aqua-000001/2/3.safetensors` | Fallos: vestido blanco verdoso, retrato enfadado, pelo sucio en la cara |
-
-Frente a otros LoRA de personaje de la familia Illustrious/NoobAI: datos no disponibles en la informacion proporcionada.
+No se dispone de datos numericos de modelos comparables en la informacion proporcionada; la comparativa se limita a la categoria y la base.
 
 ## Limitaciones y advertencias
 
-- Sesgo de identidad y vestuario: a fuerza 0,8 el vestido blanco puede salir con tono menta, y algunos checkpoints tempranos fallan directamente la cara o el vestido.
-- Deriva de color: los prompts negativos de referencia incluyen exclusiones de pelo rubio, rosa, rojo o castano y de ojos verdes, morados o negros, lo que indica que el modelo puede desviarse hacia esos rasgos.
-- Fuerza sensible: a 0,4 la identidad ya aparece pero el vestido blanco sigue menta; a 1,0 suele recortar el cuello en primeros planos. El rango util esta en torno a 0,8.
-- Dependencia del modelo base: el LoRA esta pensado para waiIllustriousSDXL v17 o familia Illustrious/NoobAI; su comportamiento con otros checkpoints SDXL no esta documentado.
-- Idioma: los idiomas declarados son ingles y chino; el uso de prompts en otros idiomas (por ejemplo, castellano) no esta garantizado.
-- Licencia: CreativeML Open RAIL-M, que impone restricciones de uso (prohibiciones de aplicaciones daninas y obligaciones de atribucion). Conviene revisar el texto completo antes de uso comercial.
-- Derechos de personaje: es un derivado no oficial hecho por un fan; los derechos de Aqua y de KonoSuba pertenecen a sus titulares. La licencia del fichero no concede derechos sobre el personaje.
-- Traccion nula: 0 descargas y 0 likes en el momento de la consulta, sin validacion por parte de la comunidad.
-- Alucinacion: concepto no aplicable directamente por ser un modelo de imagenes; en su lugar, el riesgo es de artefactos visuales (anatomia incorrecta, manos mal formadas, elementos duplicados), mitigables con los prompts negativos sugeridos.
-- Metadatos no documentados: no se detallan numero de pasos de entrenamiento, learning rate, composicion exacta del dataset ni parametros totales del LoRA.
+- Es un derivado fan-made no oficial; los derechos del personaje y de la obra original pertenecen a sus titulares.
+- Licencia creativeml-openrail-m: permite uso comercial con restricciones, pero conviene revisar los terminos completos antes de producción, especialmente por la naturaleza derivada del personaje.
+- Riesgo de artefactos conocidos: en checkpoints tempranos el vestido blanco vira a verde menta y el pelo se ensucia en el recorte facial; el autor recomienda usar R2E6 para evitarlo.
+- A fuerza 1.0 el adaptador suele recortar el cuello en primeros planos; el rango seguro documentado es 0.4-0.8.
+- No mezclar la estirpe principal con la de `moss/`: bases y prompts distintos, resultados inconsistentes si se combinan.
+- Dependencia estricta del modelo base: funciona con waiIllustriousSDXL v17 o familia Illustrious/NoobAI; sobre otras bases el resultado no esta garantizado.
+- Con ADetailer activo en la cara hay que repetir `aqua_konosuba` y los rasgos (pelo azul largo, ojos azules, bobbles) en el prompt facial para mantener la identidad.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta herramientas; cualquier uso conversacional queda fuera de su alcance.
+- El prompt negativo del autor excluye explicitamente colores de pelo y ojos ajenos al personaje, lo que condiciona la variabilidad creativa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/abbuibuibui/Aqua-Lora
 - Dataset de entrenamiento: https://huggingface.co/datasets/abbuibuibui/Aqua-Dataset
-- Evaluacion horizontal en chino: `evaluation/横向测评记录.md` (dentro del repositorio)
-- README en chino: `README_zh.md` (dentro del repositorio)
-- Modelo base de referencia: waiIllustriousSDXL v17 (waiIllustriousSDXL_v170), no disponible como enlace directo en la informacion proporcionada
-- Paper, blog o repositorio adicional del autor: no disponible
+- README en chino: ./README_zh.md (dentro del repositorio)
+- Registro de evaluacion horizontal: ./evaluation/横向测评记录.md (dentro del repositorio)
+- Modelo base waiIllustriousSDXL v17: no disponible como enlace en la informacion proporcionada
+- Repositorio de MOSS-Image: no disponible como enlace en la informacion proporcionada

@@ -2,80 +2,83 @@
 
 ## Resumen
 
-El modelo `ToadLobe/ctg-wav2vec2-xlsr-53-espeak-cv-ft-onnx-int8` es una conversión a ONNX con cuantización de 8 bits de un modelo de reconocimiento automático del habla (ASR) basado en la arquitectura wav2vec2. Por el nombre se deduce que deriva de `facebook/wav2vec2-xlsr-53-espeak-cv-ft`, un modelo preentrenado con XLSR-53 (preentrenamiento multilingüe sobre 53 idiomas) y afinado con el vocabulario fonético eSpeak y el corpus Common Voice, pero esta información procede de la convención de nombres y no está confirmada en la model card del autor, que se limita a declarar la licencia Apache 2.0.
+ToadLobe/ctg-wav2vec2-xlsr-53-espeak-cv-ft-onnx-int8 es una exportacion a ONNX con cuantizacion int8 del modelo facebook/wav2vec2-xlsr-53-espeak-cv-ft, desarrollado originalmente por Meta AI. No se trata de un modelo nuevo ni reentrenado: es una conversion pura de formato y precision de pesos, realizada por Cowboy Toad Games LTD, que mantiene intactos los pesos del modelo base. Su funcion es emitir log-probabilidades por fotograma sobre un vocabulario de 392 tokens foneticos IPA generados con eSpeak, lo que lo convierte en una herramienta de alineamiento forzado (forced alignment) de una secuencia de fonemas conocida contra audio grabado.
 
-El interés práctico del artefacto está en el formato: al estar exportado a ONNX en precisión int8, puede ejecutarse con ONNX Runtime en CPU sin necesidad de GPU ni de PyTorch, lo que reduce el peso del modelo y facilita el despliegue en entornos con recursos limitados. Es un modelo de nicho, con cero descargas y cero likes en el momento de la consulta, y sin documentación técnica publicada por el autor.
+El modelo base emplea la arquitectura wav2vec2 con preentrenamiento XLSR-53 (multilingue, 53 idiomas) y una cabeza CTC afinada por los autores originales sobre Common Voice. Esta variante ONNX conserva exactamente esa arquitectura y ese comportamiento, pero reduce el peso del repositorio a 0,4 GB y elimina la dependencia de PyTorch en inferencia, lo que facilita su despliegue en entornos de produccion ligeros o en CPU.
 
-No se dispone de información sobre arquitectura exacta, número de parámetros, longitud de contexto de audio, idiomas soportados ni rendimiento. La ficha siguiente refleja únicamente lo que puede afirmarse con la información disponible y marca explícitamente como "no disponible" todo lo demás.
+Su relevancia actual radica en que permite ejecutar alineamiento fonetico multilingue con ONNX Runtime en CPU con cuantizacion dinamica, sin necesidad de GPU ni de framework de deep learning completo. Es una pieza util en pipelines de analisis de pronunciacion, subtitulado forzado y evaluacion de habla, aunque su naturaleza de conversion de formato implica que hereda todas las capacidades y limitaciones del modelo original.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 (según el nombre del modelo; no confirmado en la model card) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; ventana de entrada no documentada) |
-| Tipos de cuantización | int8 (ONNX) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (cuantizado a int8) |
+| Arquitectura | wav2vec2 (XLSR-53) con cabeza CTC |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entrada de audio entre 400 muestras (25 ms) y 1.920.000 muestras (120 s) |
+| Tipos de cuantizacion | int8 (cuantizacion dinamica de ONNX Runtime, solo capas MatMul y Gemm) |
+| Idiomas soportados | no disponible (el modelo base XLSR-53 es multilingue, 53 idiomas, pero la model card no detalla la cobertura efectiva) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (opset 18), cuantizado a int8 |
 
 ## Arquitectura y entrenamiento
 
-La model card publicada no incluye información sobre arquitectura, datos de entrenamiento ni proceso de ajuste. El identificador del repositorio sugiere una cadena de derivación concreta: un modelo base wav2vec2 preentrenado con XLSR-53 (preentrenamiento autosupervisado sobre audio de 53 idiomas), afinado con un vocabulario fonético eSpeak y el corpus Common Voice, y posteriormente convertido a ONNX y cuantizado a int8. Esta cadena es una inferencia a partir del nombre y no está verificada por el autor.
+La arquitectura es wav2vec2 con preentrenamiento XLSR-53 y una cabeza CTC, tal como la definieron los autores originales. El modelo base fue afinado sobre Common Voice para reconocimiento fonetico zero-shot entre idiomas, segun el paper de Xu, Baevski y Auli (arXiv:2109.11680, 2021). La entrada es audio PCM mono a 16 kHz en float32, normalizado con media cero y varianza unitaria; la salida es un tensor `logprobs` de forma `[1, frames, 392]`, con un fotograma cada 20 ms y una ventana de 25 ms por fotograma. El ultimo token del vocabulario (`vocab.json`) es el blank de CTC.
 
-Tampoco se documentan el número de tokens de audio empleados, la composición del dataset de ajuste, ni si hubo etapas de ajuste fino supervisado adicionales. La única innovación técnica verificable es la propia conversión: exportación a ONNX con cuantización int8, orientada a inferencia en CPU con ONNX Runtime.
+Esta version concreta no introduce entrenamiento adicional ni cambios en los pesos: es una exportacion a ONNX opset 18 con cuantizacion dinamica int8 aplicada unicamente a las operaciones MatMul y Gemm mediante ONNX Runtime. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO, ya que la model card no lo detalla y corresponde al modelo base original.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR), presumiblemente con salida a nivel fonético si se confirma la derivación desde el modelo eSpeak.
-- Ejecución en CPU mediante ONNX Runtime, sin dependencia de PyTorch ni de CUDA.
-- Modelo cuantizado a int8, lo que reduce el tamaño en disco y el consumo de memoria frente al modelo original en fp32.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión, audio generativo ni modo de pensamiento.
-- Capacidades multilingües: no disponibles (el preentrenamiento XLSR-53 es multilingüe, pero el ajuste y los idiomas finales no están documentados).
+- Reconocimiento fonetico: emite log-probabilidades por fotograma sobre 392 tokens IPA de eSpeak, no texto ortografico.
+- Alineamiento forzado: dada una secuencia de fonemas conocida, permite alinearla contra el audio mediante decodificacion CTC.
+- Procesamiento multilingue: hereda el preentrenamiento XLSR-53 del modelo base (53 idiomas), aunque la model card no especifica la cobertura efectiva.
+- Inferencia en CPU: la cuantizacion int8 y el formato ONNX permiten ejecucion sin GPU mediante ONNX Runtime con `CPUExecutionProvider`.
+- Entrada de audio variable: acepta desde 400 muestras (25 ms) hasta 1.920.000 muestras (120 s) por inferencia.
+- No soporta tool calling, function calling, agentes, vision, audio generativo ni modo de razonamiento; es un modelo puramente acustico-fonetico.
 
 ## Casos de uso
 
-- Transcripción de audio en entornos sin GPU: al estar en ONNX int8, puede ejecutarse con ONNX Runtime en servidores CPU o dispositivos de borde, útil para pipelines de transcripción por lotes donde el coste de GPU no está justificado.
-- Preprocesamiento de voz para pipelines de NLP: convertir audio en texto o fonemas antes de alimentar un modelo de lenguaje o un sistema de búsqueda, integrándolo como etapa previa en un pipeline mayor.
-- Prototipado rápido de ASR: el formato ONNX permite cargar el modelo en Python, C++, C# o JavaScript con ONNX Runtime, lo que facilita pruebas de concepto sin gestionar entornos de PyTorch.
-- Investigación fonética: si se confirma la salida eSpeak, el modelo puede emplearse para obtener representaciones fonéticas de audio y analizar pronunciación o variación dialectal.
-- Despliegue en aplicaciones de escritorio o móviles: la cuantización int8 y la ausencia de dependencias pesadas facilitan empaquetar el modelo en aplicaciones locales de transcripción.
-- Evaluación comparativa de cuantización: sirve como referencia para medir la pérdida de precisión de int8 frente al modelo original en fp32 en tareas de ASR.
+- Evaluacion de pronunciacion: el modelo permite alinear la secuencia de fonemas esperada de una palabra o frase contra el audio del estudiante y detectar desviaciones foneticas, gracias a su salida CTC por fotograma cada 20 ms.
+- Subtitulado forzado (forced alignment): util para sincronizar transcripciones existentes con el audio a nivel de fonema, sin necesidad de un ASR completo, aprovechando la salida de log-probabilidades por fotograma.
+- Analisis fonetico en investigacion linguistica: permite extraer alineamientos precisos de corpus de habla multilingue en CPU, sin infraestructura GPU, gracias a la cuantizacion int8 y al formato ONNX.
+- Preprocesamiento para sintesis de voz: la alineacion fonema-audio sirve para construir datasets de entrenamiento de TTS con duraciones por fonema.
+- Deteccion de errores de pronunciacion en aprendizaje de idiomas: al comparar la secuencia fonetica emitida con la esperada, se pueden generar feedbacks concretos por fonema.
+- Despliegue en entornos embebidos o sin PyTorch: al ser ONNX int8, puede integrarse en servicios ligeros o aplicaciones de escritorio que solo dispongan de ONNX Runtime, reduciendo el peso del repositorio a 0,4 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de PER (phoneme error rate), WER ni comparaciones numericas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al ser un modelo ONNX int8 puede ejecutarse en CPU sin GPU.
-- GPU recomendadas: no disponibles; cualquier GPU compatible con ONNX Runtime (CUDA o TensorRT) podría acelerar la inferencia, pero no hay datos publicados.
-- ¿Cabe en GPU de consumo? No disponible; el tamaño del archivo no se ha proporcionado, aunque la cuantización int8 sugiere un peso reducido.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no están orientados a modelos ASR de este tipo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no aplica en CPU; en GPU, el modelo cuantizado a int8 ocupa del orden de 0,4 GB, por lo que la VRAM necesaria es minima (no se dispone de cifra oficial).
+- GPU recomendadas: cualquier GPU con soporte de ONNX Runtime (CUDA o TensorRT); no se requiere una GPU de gama alta.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna, e incluso en CPU sin GPU.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU), con `CPUExecutionProvider` como opcion documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Formato | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| ToadLobe/ctg-wav2vec2-xlsr-53-espeak-cv-ft-onnx-int8 | wav2vec2 (presunto) | ONNX | int8 | Apache 2.0 | Hugging Face, 0 descargas |
-| facebook/wav2vec2-xlsr-53-espeak-cv-ft | wav2vec2 | PyTorch | fp32 | no disponible en esta consulta | Hugging Face (modelo de referencia del que parece derivar) |
-| whisper (variantes de OpenAI) | transformer encoder-decoder | PyTorch, ONNX, GGML | fp16, int8 | MIT | Amplia disponibilidad y comunidad |
+| ToadLobe/ctg-wav2vec2-xlsr-53-espeak-cv-ft-onnx-int8 | no disponible | audio hasta 120 s | ONNX int8 | Apache-2.0 | Conversion cuantizada del modelo base, orientada a CPU |
+| facebook/wav2vec2-xlsr-53-espeak-cv-ft | no disponible | audio hasta 120 s (segun modelo base) | PyTorch (safetensors/bin) | Apache-2.0 | Modelo original de Meta AI, requiere PyTorch |
+| Otros ASR multilingues (p. ej. Whisper) | no disponible | no disponible | varios | variable | Salida ortografica, no fonetica; no equivalente para alineamiento fonetico |
 
-La comparación con Whisper es pertinente por categoría (ASR), pero no se dispone de datos de rendimiento del modelo evaluado que permitan una comparación cuantitativa.
+La comparativa directa con modelos ASR convencionales no es homogenea, ya que este modelo emite fonemas IPA y no texto. No se dispone de datos de rendimiento para comparar numericamente.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura, datos de entrenamiento ni evaluación; toda la información técnica deducida del nombre debe tratarse como no verificada.
-- Riesgo de alucinación y errores de transcripción: no se han publicado métricas de WER que permitan acotar la calidad esperada.
-- La cuantización int8 puede degradar la precisión frente al modelo original en fp32; no se ha publicado la magnitud de esa pérdida.
-- Idiomas soportados no documentados; no debe asumirse cobertura multilingüe pese al origen XLSR-53.
-- Sin descargas ni validación comunitaria: no hay evidencia de uso en producción ni de que el artefacto ONNX funcione correctamente.
-- Licencia Apache 2.0 declarada, que permite uso comercial, pero el autor no detalla posibles restricciones derivadas del modelo original.
-- No apto para producción sin una evaluación previa propia del WER en el dominio objetivo.
+- No es un modelo ASR de texto: su salida son log-probabilidades sobre tokens IPA de eSpeak, por lo que requiere un paso de decodificacion o alineamiento posterior para obtener texto.
+- Hereda los sesgos y limitaciones del modelo base XLSR-53 y de Common Voice, incluida la cobertura desigual entre idiomas y acentos.
+- Riesgo de alucinacion o errores de alineamiento en audio ruidoso, con solapamiento de hablantes o con fonemas fuera del inventario eSpeak.
+- La model card no detalla los idiomas efectivamente soportados ni la calidad por idioma; la cobertura multilingue es una herencia del modelo base, no una garantia verificada en esta variante.
+- La cuantizacion int8 puede introducir una ligera perdida de precision respecto al modelo original en float32; la model card no cuantifica esa degradacion.
+- Licencia Apache-2.0: permite uso comercial, pero se debe mantener la atribucion a Meta AI y a Cowboy Toad Games LTD segun la model card.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion ni validacion comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ToadLobe/ctg-wav2vec2-xlsr-53-espeak-cv-ft-onnx-int8
+- Modelo base: https://huggingface.co/facebook/wav2vec2-xlsr-53-espeak-cv-ft
+- Paper del modelo base (arXiv:2109.11680): https://arxiv.org/abs/2109.11680

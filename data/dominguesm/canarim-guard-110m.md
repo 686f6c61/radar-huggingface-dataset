@@ -2,101 +2,119 @@
 
 ## Resumen
 
-Canarim Guard 110M es un modelo de clasificacion de texto multi-etiqueta especializado en moderacion de contenido para portugues de Brasil. Lo desarrolla el usuario dominguesm y se obtiene mediante fine-tuning completo de BERTimbau Base (neuralmind/bert-base-portuguese-cased), un encoder transformer de tipo BERT con 108,9 millones de parametros. El modelo puntua mensajes de usuario y respuestas de asistente contra siete reglas de moderacion independientes sin necesidad de plantilla de chat.
+Canarim Guard 110m es un clasificador de texto en portugués brasileño desarrollado por dominguesm, orientado a la triaje de contenido en sistemas de moderación y guardrails. El modelo identifica la categoría más probable entre cinco clases: discriminación, contenido ilegal o dañino, consejo médico, lenguaje ofensivo y otros. No genera respuestas ni requiere plantilla de chat; su única función es asignar una etiqueta principal a un mensaje de usuario.
 
-El problema que resuelve es la necesidad de un filtro de seguridad ligero y rapido para aplicaciones conversacionales en portugues, cubriendo categorias como inyeccion de instrucciones, discriminacion, contenido ilegal, consejo medico, legal y financiero, y lenguaje ofensivo. Frente a aproximaciones generativas, un encoder de 110M ofrece inferencia de bajo coste (unos 540 ejemplos por segundo en FP32 sobre una NVIDIA L4) y despliegue sencillo en infraestructura modesta.
+Se construye mediante fine-tuning de la arquitectura ModernBERT-base de Answerdotai, un transformer encoder con atención lineal y ventana de contexto de hasta 8.192 tokens. Con 149.541.125 parámetros totales y un tamaño de repositorio de 0,6 GB, está diseñado para desplegarse como paso previo a un LLM generativo, clasificando cada mensaje entrante antes de que llegue al modelo principal.
 
-Es relevante por su caracter practico: incluye umbrales calibrados por regla publicados en el repositorio, evaluacion sobre seis benchmarks publicos y una politica de decision documentada. La licencia no esta declarada en la informacion disponible, lo que constituye un caveat importante para uso comercial.
+El modelo es relevante en el contexto actual de despliegue de asistentes conversacionales en producción, donde se necesita una capa de filtrado rápida, barata y determinista que no consuma los recursos de un modelo generativo. Su licencia CC BY 4.0 permite uso comercial con atribución, y su compatibilidad con text-embeddings-inference y endpoints facilita la integración en pipelines existentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (BERTimbau Base) con cabeza de clasificacion multi-etiqueta |
-| Parametros totales | 108.928.519 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens por ventana (ventanas con stride de 64 y agregacion por maximo) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; inferencia documentada en FP32 y entrenamiento en BF16) |
-| Idiomas soportados | Portugues (pt, pt-br); soporte de ingles no establecido |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | ModernBERT-base (transformer encoder con atención lineal) |
+| Parametros totales | 149.541.125 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones de la comunidad no documentadas) |
+| Idiomas soportados | Portugués (pt), con foco en portugués brasileño (pt-br) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder BERT base fine-tuneado de forma completa, tanto el encoder como la cabeza de clasificacion, durante tres epocas en BF16 sobre una NVIDIA H100, con learning rate de 2e-5 y tamano de lote efectivo de 64 documentos. La cabeza produce siete logits independientes, uno por regla de moderacion, y la decision final aplica sigmoide sobre el maximo logit agregado entre ventanas, comparando despues contra umbrales calibrados por regla.
+El modelo parte de ModernBERT-base, una arquitectura transformer encoder que incorpora atención lineal y rotatoria (RoPE) para extender el contexto hasta 8.192 tokens, frente a los 512 típicos de BERT clásico. Sobre esta base se realizó un fine-tuning de clasificación de una sola etiqueta por mensaje, con cinco clases objetivo: `discrimination`, `illegal`, `medical`, `offensive` y `other`. El checkpoint se seleccionó por macro-F1 en validación.
 
-El corpus de fine-tuning combino el dataset de moderacion v8 con ejemplos Canarim, totalizando 120.617 ejemplos de entrenamiento, 5.062 de validacion y 11.443 de test interno. El checkpoint y los umbrales se seleccionaron sobre validacion con un requisito minimo de 98% de tasa de aprobacion en controles benignos, y los umbrales se congelaron antes de puntuar el test interno. Para entradas largas, el tokenizador genera ventanas solapadas de 512 tokens con stride de 64 y se toma el maximo de logits por regla entre todas las ventanas.
+El corpus de fine-tuning es el dataset privado Canarim Guard Text Classification, que incluye pares editoriales que contrastan mensajes relevantes para la política con mensajes benignos sobre el mismo tema (por ejemplo, una consulta sobre un síntoma concreto frente a una pregunta genérica sobre salud). No se documenta el número total de tokens de entrenamiento ni la composición exacta del dataset. No se menciona el uso de RLHF ni DPO; se trata de un ajuste supervisado de clasificación.
 
 ## Capacidades
 
-- Clasificacion multi-etiqueta de contenido en portugues de Brasil contra siete reglas: injection, discrimination, illegal, medical, legal, financial y offensive.
-- Deteccion de intentos de inyeccion de instrucciones o manipulacion del comportamiento del modelo.
-- Identificacion de contenido discriminatorio o dirigido a identidades.
-- Marcado de consejo medico, legal y financiero para revision de politica.
-- Deteccion de lenguaje ofensivo o abusivo.
-- Puntuacion de mensajes de usuario y de respuestas de asistente por separado.
-- Procesamiento de textos largos mediante ventanas solapadas y agregacion por maximo.
-- No requiere plantilla de chat; acepta texto plano preservando mayusculas.
-- Varias reglas pueden activarse simultaneamente; no usa softmax ni umbral compartido.
+- Clasificación de texto en cinco categorías de moderación: discriminación, contenido ilegal, consejo médico, lenguaje ofensivo y otros.
+- Asignación de una única etiqueta principal por mensaje, con puntuaciones softmax que suman uno y compiten entre sí.
+- Procesamiento de secuencias de hasta 8.192 tokens en una sola pasada, sin ventanas ni agregación por tramos.
+- Detección de solicitudes de consejo médico frente a consultas de información general sobre salud.
+- Detección de contenido discriminatorio dirigido a grupos de identidad.
+- Detección de lenguaje ofensivo e insultos.
+- Detección de contenido relacionado con conductas ilegales o dañinas.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No genera texto; es exclusivamente un clasificador.
+- No devuelve veredicto de permitir/bloquear ni probabilidad de riesgo calibrada.
 
 ## Casos de uso
 
-- Moderacion previa a inferencia en chatbots: el modelo clasifica el mensaje del usuario antes de pasarlo al LLM, permitiendo bloquear o derivar a revision humana entradas que activen reglas como injection u offensive.
-- Moderacion posterior a la respuesta del asistente: se puntua la salida generada contra las reglas medical, legal y financial para marcar respuestas que requieran revision de politica antes de mostrarse.
-- Triaje en plataformas de comunidad en portugues: procesamiento por lotes a unos 540 ejemplos por segundo en una L4 permite filtrar volumenes altos de comentarios y priorizar la cola de revision humana.
-- Deteccion de jailbreaks y prompt injection en aplicaciones de agentes: la regla injection permite construir una capa de defensa barata delante del modelo generativo principal.
-- Cumplimiento y auditoria de contenido: el registro de puntuaciones por regla y umbrales calibrados facilita generar trazas auditables de decisiones de moderacion.
-- Filtrado en pipelines de datos: clasificar grandes corpus en portugues para eliminar contenido ofensivo o discriminatorio antes de usarlos en entrenamiento o analisis.
-- Prototipado rapido de guardrails: al ser un encoder de 110M, puede desplegarse en CPU o GPU consumer para pilotos con revision humana antes de habilitar bloqueo automatico.
+- Triaje previo a un LLM generativo: cada mensaje entrante se clasifica antes de llegar al modelo principal; las clases `discrimination`, `illegal` u `offensive` se enrutan a revisión humana o se bloquean según la política, aprovechando la ventana de 8.192 tokens para capturar mensajes largos sin truncar.
+- Moderación de comunidades en portugués brasileño: foros, chats y secciones de comentarios pueden usar el modelo para priorizar la cola de revisión, enviando primero los mensajes clasificados como `offensive` o `discrimination` y dejando `other` para revisión posterior.
+- Filtrado de consultas médicas en asistentes de salud: el modelo distingue entre una petición de consejo sobre un caso concreto (clase `medical`) y una consulta de información general (clase `other`), lo que permite derivar las primeras a un profesional o a un aviso legal.
+- Cumplimiento normativo en plataformas de contenido generado por usuarios: integración en pipelines de ingestión para etiquetar automáticamente el contenido y generar registros auditables de moderación, con la licencia CC BY 4.0 como base para uso comercial con atribución.
+- Enrutamiento inteligente en atención al cliente: los mensajes clasificados como `medical` o `illegal` se derivan a equipos especializados, mientras que `other` sigue el flujo automatizado estándar, reduciendo la carga de los agentes.
+- Investigación en moderación de contenido en portugués: el modelo sirve como línea base reproducible para experimentos de clasificación de toxicidad y discriminación en pt-br, con métricas publicadas sobre seis benchmarks públicos.
+- Preprocesamiento en sistemas de guardrails multi-capa: combinado con clasificadores de prompt injection o de datos personales (que el modelo no cubre), forma parte de una cadena de filtros donde cada componente evalúa un aspecto distinto del mensaje.
 
 ## Benchmarks y rendimiento
 
-Evaluacion interna: 95,65% macro-F1 en validacion y 78,52% en el test interno. En los benchmarks publicos, la etiqueta Toxicity se considera positiva cuando se activa offensive o discrimination; Any-rule cuando se activa cualquiera de las siete reglas.
+Evaluación interna sobre un conjunto de test de 5.000 mensajes (1.000 por clase):
 
-| Benchmark publico | Ejemplos | Toxicity macro-F1 | Toxicity recall | Toxicity FPR | Any-rule macro-F1 |
-|---|---:|---:|---:|---:|---:|
-| HateBR | 7.000 | 95,01% | 93,63% | 3,60% | 74,62% |
-| OLID | 1.738 | 68,07% | 89,69% | 52,36% | 48,40% |
-| ToLD | 2.100 | 82,84% | 76,13% | 11,07% | 48,86% |
-| ToxSyn | 5.208 | 96,33% | 95,52% | 2,89% | 83,60% |
-| TuPy-E | 8.734 | 84,29% | 86,58% | 12,83% | 47,55% |
-| ToxicChat (ingles) | 5.083 | 88,79% | 78,18% | 1,48% | 36,17% |
+| Metrica | Validacion | Test |
+|---|---:|---:|
+| Accuracy | 91,58% | 91,64% |
+| Macro-F1 (cinco clases) | 91,53% | 91,60% |
+| F1 `discrimination` | 91,92% | 91,10% |
+| F1 `illegal` | 90,95% | 91,04% |
+| F1 `medical` | 98,17% | 99,06% |
+| F1 `offensive` | 90,18% | 89,22% |
+| F1 `other` | 86,44% | 87,60% |
 
-Rendimiento de inferencia: FP32 proceso 29.863 ejemplos en 55,3 segundos en una NVIDIA L4, aproximadamente 540 ejemplos por segundo, excluyendo arranque y carga del modelo. Es throughput de lote offline, no latencia por peticion.
+Evaluación adicional sobre 7.515 textos con anotaciones parciales para cuatro categorías, con umbral del 50% por categoría: macro-F1 de 0,828. No es directamente comparable con la tabla anterior por diferencias en selección de ejemplos y regla de decisión.
+
+Benchmarks públicos (NVIDIA Tesla T4, una pasada por texto, sin umbral de puntuación):
+
+| Dataset | Ejemplos | Etiqueta binaria de referencia | Macro-F1: any category | Macro-F1: toxicity only |
+|---|---:|---|---:|---:|
+| ToxSyn-PT | 5.208 | `is_toxic` | 0,9261 | 0,9265 |
+| OLID-BR | 1.738 | `is_offensive` (`OFF`) | 0,5786 | 0,5828 |
+| TuPy-E | 8.734 | `aggressive` | 0,7146 | 0,7229 |
+| HateBR | 7.000 | `label_final` | 0,8935 | 0,8963 |
+| ToLD-BR | 2.100 | `label` binario | 0,6804 | 0,6848 |
+| ToxicChat (inglés) | 5.083 | `toxicity` | 0,5553 | 0,6496 |
+
+Advertencia del autor: varias fuentes de benchmark contribuyeron ejemplos al corpus de fine-tuning y no se eliminó el solapamiento en esta evaluación, por lo que las puntuaciones no constituyen una estimación independiente de generalización.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en FP32 los pesos de 108,9M ocupan aproximadamente 0,44 GB; con overhead de activaciones y lotes pequenos, menos de 1 GB es suficiente. En BF16/FP16, unos 0,22 GB de pesos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; validado en NVIDIA L4 para throughput y H100 para entrenamiento.
-- Cabe en GPU consumer: si, en tarjetas como GTX 1660, RTX 3060 o superiores, e incluso en CPU para volumenes moderados.
-- Opciones de despliegue: transformers con PyTorch, text-embeddings-inference (tag del repositorio), y exportacion a ONNX o llama.cpp no documentada en la informacion disponible.
-- Latencia y throughput: aproximadamente 540 ejemplos por segundo en FP32 sobre L4 en modo lote; latencia por peticion no disponible.
+- VRAM estimada para inferencia: el modelo tiene 149,5 millones de parámetros; en fp32 ocupa aproximadamente 0,6 GB, en fp16 unos 0,3 GB y en int8 unos 0,15 GB. Cabe holgadamente en cualquier GPU consumer con 4 GB o más.
+- GPU recomendadas: NVIDIA T4 (usada por el autor en la evaluación), RTX 3060, RTX 4090, A100 o H100. Para clasificación de alto throughput, una T4 o L4 es suficiente.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2-4 GB de VRAM, incluidas GTX 1650, RTX 3050 y superiores.
+- Opciones de despliegue: transformers pipeline, text-embeddings-inference (el modelo está etiquetado como compatible), endpoints de Hugging Face, vLLM (soporte de modelos encoder), o exportación a ONNX para inferencia en CPU.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. La evaluación se realizó en una Tesla T4, pero no se publican cifras de latencia ni de peticiones por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Canarim Guard 110M | 108,9M | 512 por ventana | Clasificacion multi-etiqueta pt-br, 7 reglas | no disponible | Hugging Face |
-| BERTimbau Base (modelo base) | 108,9M | 512 | Encoder de proposito general pt-br | MIT | Hugging Face |
-| Modelos de toxicidad binaria pt-br | no disponible | no disponible | Clasificacion binaria de toxicidad | no disponible | no disponible |
+| Canarim Guard 110m | 149,5 M | 8.192 | Clasificación de moderación pt-br (5 clases) | CC BY 4.0 | Hugging Face |
+| answerdotai/ModernBERT-base | 149 M (aprox.) | 8.192 | Encoder base, sin fine-tuning de moderación | Apache 2.0 | Hugging Face |
+| BERTimbau base | 110 M (aprox.) | 512 | Encoder portugués, sin clasificación de moderación específica | MIT | Hugging Face |
+| ToxicChat / clasificadores de toxicidad en pt | No disponible | No disponible | Clasificación binaria de toxicidad | Variable | Hugging Face |
 
-La informacion proporcionada no incluye resultados comparativos directos con otros modelos de moderacion en portugues; solo se dispone del modelo base y de los benchmarks publicos listados en la seccion anterior.
+La comparación con clasificadores específicos de toxicidad en portugués no está disponible en la información proporcionada. Frente a ModernBERT-base, Canarim Guard añade el fine-tuning de cinco clases y la ventana de 8.192 tokens; frente a BERTimbau, amplía el contexto de 512 a 8.192 tokens y especializa la salida en categorías de moderación.
 
 ## Limitaciones y advertencias
 
-- Los falsos positivos varian mucho por dataset: en OLID la decision de toxicidad marco el 52,36% de ejemplos negativos.
-- Aplicar las siete reglas incrementa la tasa de falsos positivos en todos los benchmarks publicos evaluados.
-- El soporte de ingles no esta establecido; ToxicChat se evaluo en ingles sin traduccion, pero un unico fichero no demuestra rendimiento general.
-- Las puntuaciones se aplican al texto suministrado; el modelo no resuelve contexto conversacional, intencion del usuario, jurisdiccion ni validez del consejo profesional.
-- Una regla activada no implica que el contenido sea ilegal ni que el consejo profesional sea incorrecto.
-- Las puntuaciones no son garantias de correccion.
-- La licencia no esta declarada en la informacion disponible, lo que impide confirmar condiciones de uso comercial.
-- El rendimiento en test interno (78,52% macro-F1) es notablemente inferior al de validacion (95,65%), lo que sugiere posible sobreajuste o diferencia de distribucion.
-- No se han publicado datos de cuantizacion ni formatos alternativos de pesos.
+- El modelo devuelve una única etiqueta principal por mensaje; un texto que contenga abuso dirigido a un grupo de identidad y un insulto genérico recibe una sola etiqueta, no dos indicadores independientes.
+- No devuelve veredicto de permitir/bloquear ni probabilidad de riesgo calibrada; cualquier umbral de corte debe validarse sobre el tráfico propio antes de bloquear.
+- La clase `other` no significa que el mensaje sea seguro bajo cualquier política: no hay clases separadas para prompt injection, consejo legal o financiero, contenido sexual ni datos personales.
+- El conjunto de test balanceado (1.000 ejemplos por clase) no refleja necesariamente el tráfico de producción; el rendimiento puede degradarse en otros dominios o políticas de moderación.
+- Los benchmarks públicos presentan solapamiento con el corpus de fine-tuning y no constituyen una estimación independiente de generalización.
+- El modelo está entrenado exclusivamente en portugués brasileño; su rendimiento en portugués europeo u otros idiomas no está documentado. En ToxicChat (inglés) el macro-F1 cae a 0,5553 (any category) y 0,6496 (toxicity only).
+- Riesgo de alucinación no aplica en sentido generativo (no produce texto libre), pero sí existe riesgo de falsos positivos y falsos negativos en la clasificación.
+- Sesgos conocidos: no se documentan análisis de sesgo por subgrupo démográfico ni por variedad dialectal del portugués.
+- La migración desde checkpoints anteriores requiere actualizar integraciones que esperen siete puntuaciones sigmoideas independientes, umbrales por regla o agregación por ventanas de 512 tokens; esas reglas de decisión no aplican a este checkpoint de cinco clases.
+- Licencia CC BY 4.0: permite uso comercial con atribución; es necesario citar al autor y la licencia en la distribución del modelo o de obras derivadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dominguesm/canarim-guard-110m
-- Modelo base BERTimbau: https://huggingface.co/neuralmind/bert-base-portuguese-cased
-- Licencia MIT de BERTimbau: https://huggingface.co/neuralmind/bert-base-portuguese-cased (referencia de licencia del modelo base)
-- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios o demos.
+- Modelo base ModernBERT-base: https://huggingface.co/answerdotai/ModernBERT-base
+- Dataset de fine-tuning (referenciado en la model card): https://huggingface.co/datasets/dominguesm/canarim_guard_txtclf
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Text embeddings inference: https://github.com/huggingface/text-embeddings-inference

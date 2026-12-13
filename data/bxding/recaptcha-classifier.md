@@ -2,105 +2,104 @@
 
 ## Resumen
 
-RC1 (recaptcha-classifier) es un par de clasificadores de imagen ligeros disenados para resolver rejillas de imagenes de reCAPTCHA v2, identificando que celdas coinciden con una etiqueta objetivo (autobus, coche, semaforo, etc.). Lo desarrolla bxding y se publica bajo el identificador `bxding/recaptcha-classifier`. No es un modelo de lenguaje: es vision por computador pura, empaquetada en ONNX y pensada para ejecutarse localmente en CPU sin dependencias de GPU ni servicios externos.
+RC1 (recaptcha-classifier) es un par de modelos de visión por computador desarrollados por bxding para resolver rejillas de imágenes de reCAPTCHA v2. El primero, `grid9.onnx`, clasifica por separado cada una de las nueve celdas de una rejilla 3×3 usando un backbone MobileNetV4; el segundo, `grid16.onnx`, procesa la rejilla 4×4 completa en una sola pasada con un backbone ConvNeXt Tiny preentrenado con DINOv3. Ambos se distribuyen en formato ONNX y están pensados para ejecutarse localmente sobre CPU con ONNX Runtime, sin necesidad de GPU.
 
-El repositorio contiene dos modelos. `grid9.onnx` usa un backbone MobileNetV4 y clasifica por separado cada una de las nueve celdas de una rejilla 3x3 redimensionadas a 224x224. `grid16.onnx` usa un backbone ConvNeXt Tiny preentrenado con DINOv3 y procesa la rejilla 4x4 completa de una vez, redimensionada a 448x448. Ambos devuelven una probabilidad por celda y aplican un umbral calibrado (0,475 para grid9 y 0,45 para grid16) para seleccionar las celdas coincidentes.
+El modelo resuelve un problema muy concreto: dada una imagen de desafío y una etiqueta objetivo (autobús, coche, semáforo, etc.), devuelve una probabilidad por celda y selecciona aquellas que superan un umbral calibrado (0,475 para 3×3 y 0,45 para 4×4). Está entrenado sobre el dataset `bxding/recaptcha-67k` y su relevancia actual radica en que ofrece inferencia ligera y rápida en hardware muy modesto: aproximadamente 9 rejillas 3×3 por segundo en un VPS de 2 dólares con dos hilos de CPU.
 
-La relevancia es acotada pero concreta: demuestra que una tarea de vision clasica puede resolverse con modelos de pocos millones de parametros en hardware de gama muy baja (un VPS de 2 dolares procesa unas 9 rejillas 3x3 por segundo con dos hilos de CPU). El proyecto es de caracter educativo e investigador y no esta afiliado a Google ni a reCAPTCHA.
+Se trata de un modelo pequeño de clasificación de imágenes, no de un modelo de lenguaje: no genera texto ni razona de forma general. Su tamaño de repositorio es de 0,1 GB y su licencia es mixta, con MIT para el modelo 3×3 y la licencia DINOv3 para el modelo 4×4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN: MobileNetV4 (grid9) y ConvNeXt Tiny con DINOv3 (grid16) |
+| Arquitectura | CNN: MobileNetV4 (`mobilenetv4_conv_medium.e250_r384_in12k_ft_in1k`) para `grid9.onnx`; ConvNeXt Tiny (`convnext_tiny.dinov3_lvd1689m`) para `grid16.onnx` |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; el autor no documenta variantes cuantizadas) |
-| Idiomas soportados | no disponible (no procesa texto; las etiquetas de clase estan en ingles) |
-| Licencia | multiple: codigo y documentacion MIT; `grid9.onnx` MIT + Apache-2.0 (backbone MobileNetV4); `grid16.onnx` DINOv3 License |
-| Formato de pesos | ONNX (`.onnx`) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de 224×224 por celda en 3×3 y 448×448 para la rejilla completa en 4×4) |
+| Tipos de cuantizacion | no disponible (se distribuye en ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (no procesa texto; las etiquetas de destino están en inglés: bicycle, bus, car, etc.) |
+| Licencia | MIT para `grid9.onnx`; DINOv3 License para `grid16.onnx` (conjunto denominado mit-apache-2.0-dinov3) |
+| Formato de pesos | ONNX (`weights/grid9.onnx`, `weights/grid16.onnx`) y `config.json` |
 
 ## Arquitectura y entrenamiento
 
-`grid9.onnx` parte de `timm/mobilenetv4_conv_medium.e250_r384_in12k_ft_in1k`, una CNN MobileNetV4 preentrenada en ImageNet-12k y afinada en ImageNet-1k a 384 px. El modelo recibe las nueve celdas de una rejilla 3x3 como entradas independientes de 224x224 y clasifica cada una contra el conjunto de objetivos soportados. `grid16.onnx` parte de `timm/convnext_tiny.dinov3_lvd1689m`, un ConvNeXt Tiny con pesos inicializados mediante DINOv3 (autosupervisado sobre LVD-1689M), y procesa la rejilla 4x4 completa como una sola imagen de 448x448, lo que le permite usar contexto espacial entre celdas.
+`grid9.onnx` emplea MobileNetV4 en su variante conv medium, preentrenada en ImageNet-12k y afinada en ImageNet-1k, y recibe las nueve celdas de una rejilla 3×3 redimensionadas individualmente a 224×224. `grid16.onnx` utiliza ConvNeXt Tiny con pesos DINOv3 y procesa la rejilla 4×4 completa redimensionada a 448×448, lo que le permite aprovechar contexto espacial global entre celdas. Ambos modelos devuelven una probabilidad por celda y aplican un umbral almacenado en el propio archivo del modelo.
 
-El entrenamiento se realizo sobre el dataset `bxding/recaptcha-67k`, con un pipeline reproducible en `train.py` (uv, PyTorch, exportacion a ONNX). El autor no documenta el numero de tokens ni el volumen exacto de ejemplos de entrenamiento, pero si advierte que las etiquetas son generadas por modelos (Qwen para 3x3 y SAM 3 para 4x4) y revisadas parcialmente por Claude Opus 5.5, no por humanos. No se menciona RLHF ni DPO, logicamente, al no ser un modelo generativo. La innovacion destacable es la separacion en dos estrategias (por celda vs. rejilla completa) y el empaquetado ONNX con umbral calibrado embebido en el archivo.
+El entrenamiento se realizó sobre el dataset `bxding/recaptcha-67k`, conservando sus splits originales y excluyendo el split `excluded`. Las etiquetas de entrenamiento y de test son generadas por modelos: Qwen para las rejillas 3×3 y SAM 3 para las 4×4. El proceso de entrenamiento está documentado con scripts (`train.py prepare`, `train.py train`, `train.py export`) basados en `uv`, con soporte de GPU y AMP en CUDA. No se documenta el número de tokens ni de imágenes de entrenamiento, ni el uso de RLHF o DPO, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Clasificacion de imagenes por celda en rejillas reCAPTCHA v2 de 3x3 y 4x4.
-- Deteccion de objetivos concretos: bicicleta, autobus, coche, paso de cebra, boca de incendios, motocicleta, parquimetro, escaleras y semaforo (3x3); ademas chimenea, taxi y tractor (4x4).
-- Salida de probabilidad por celda y lista de celdas seleccionadas segun umbral.
-- Inferencia local en CPU con ONNX Runtime, sin GPU ni red.
-- Control del numero de hilos de CPU mediante `--threads`.
-- No soporta tool calling, agentes, razonamiento multi-paso, texto, audio ni modo thinking: es exclusivamente vision y clasificacion.
+- Clasificación de celdas en rejillas de reCAPTCHA v2 de 3×3 y 4×4.
+- Predicción de una probabilidad independiente por celda y selección automática mediante umbral calibrado.
+- Detección de objetivos como bicicleta, autobús, coche, paso de peatones, boca de incendios, motocicleta, parquímetro, escaleras, semáforo, chimenea, taxi y tractor, según el modelo.
+- Inferencia local en CPU con ONNX Runtime, sin dependencia de servicios en la nube.
+- Ejecución con control del número de hilos de CPU mediante el parámetro `--threads`.
+- Salida en JSON con probabilidades por celda y lista `selected_cells`.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión general, audio ni generación de texto.
 
 ## Casos de uso
 
-- Automatizacion de pruebas de integracion: verificar que un formulario web con reCAPTCHA v2 responde correctamente en entornos de staging controlados, usando `grid9.onnx` para rejillas 3x3 con un throughput de ~9 rejillas/s en un VPS de 2 dolares.
-- Investigacion sobre robustez de CAPTCHA: analizar que categorias son mas dificiles de clasificar (el autor reporta peor exactitud en escaleras, semaforos y motocicletas del modelo 4x4) para estudiar el diseno de desafios.
-- Generacion de datasets etiquetados: usar las predicciones como preetiquetado de grandes volumenes de capturas de rejilla, con revision posterior, dado el F1 de celda de 0,963 (3x3) y 0,946 (4x4) en el split de test.
-- Despliegue en dispositivos de bajos recursos: el modelo ONNX cabe en 0,1 GB de repositorio y corre en Raspberry Pi o VPS minimos con ONNX Runtime, util para prototipos de vision embebida.
-- Benchmark de backbones: comparar MobileNetV4 frente a ConvNeXt Tiny+DINOv3 en una tarea de clasificacion multietiqueta por celda, como referencia para elegir backbone en proyectos propios.
-- Educacion en vision por computador: ejemplo completo y reproducible de fine-tuning con timm, exportacion a ONNX y evaluacion con metricas de precision/recall/F1 por celda.
+- Automatización de pruebas de integración: simular la resolución de desafíos reCAPTCHA en entornos de test controlados para validar flujos de registro o login sin intervención manual.
+- Investigación en seguridad y accesibilidad: estudiar la robustez de los desafíos de imagen de reCAPTCHA v2 y analizar qué categorías resultan más difíciles de clasificar (el propio autor reporta peor exactitud en escaleras, semáforos y motocicletas).
+- Evaluación de modelos de visión: usar RC1 como referencia ligera para comparar backbones (MobileNetV4 frente a ConvNeXt Tiny con DINOv3) en una tarea de clasificación multietiqueta por celdas.
+- Despliegue en hardware de bajo coste: ejecutar la inferencia en un VPS de 2 dólares o en una Raspberry Pi con ONNX Runtime, gracias a su reducido tamaño y a su rendimiento de unas 9 rejillas 3×3 por segundo con dos hilos.
+- Generación de datasets sintéticos etiquetados: emplear las predicciones del modelo como etiquetador automático preliminar para ampliar corpus de imágenes de rejillas, con revisión posterior.
+- Docencia y demostraciones de visión por computador: ilustrar pipelines completos de preprocesado, inferencia ONNX, calibración de umbrales y evaluación por celda en un caso realista y de pequeño tamaño.
 
 ## Benchmarks y rendimiento
 
-Exactitud de los modelos ONNX publicados sobre el dataset `recaptcha-67k` (la metrica "exact" exige que todas las celdas coincidan con la etiqueta de referencia):
+Exactitud de los modelos ONNX publicados sobre el dataset `recaptcha-67k`. "Exact" significa que todas las predicciones de celdas coinciden con la etiqueta de referencia.
 
-| Modelo | Split | Rejillas | Exact | Precision celda | Recall celda | F1 celda |
+| Modelo | Split | Rejillas | Exact | Precisión por celda | Recuperación por celda | F1 por celda |
 |---|---|---:|---:|---:|---:|---:|
-| `grid9.onnx` | review | 300 | 81,0% | 0,978 | 0,948 | 0,963 |
-| `grid9.onnx` | test (600 aleatorias) | 600 | 82,5% | 0,976 | 0,958 | 0,967 |
-| `grid16.onnx` | review | 282 | 63,5% | 0,915 | 0,939 | 0,927 |
-| `grid16.onnx` | test (600 aleatorias) | 600 | 65,7% | 0,944 | 0,948 | 0,946 |
+| `grid9.onnx` | `review` | 300 | 81,0% | 0,978 | 0,948 | 0,963 |
+| `grid9.onnx` | `test` (600 aleatorias) | 600 | 82,5% | 0,976 | 0,958 | 0,967 |
+| `grid16.onnx` | `review` | 282 | 63,5% | 0,915 | 0,939 | 0,927 |
+| `grid16.onnx` | `test` (600 aleatorias) | 600 | 65,7% | 0,944 | 0,948 | 0,946 |
 
-Throughput en CPU (incluye carga y preprocesado de imagen):
+Rendimiento aproximado en CPU una vez cargado el modelo, incluyendo carga y preprocesado de imagen:
 
-| Maquina | Hilos CPU | Rejillas 3x3/s | Rejillas 4x4/s |
+| Máquina | Hilos de CPU | Rejillas 3×3/s | Rejillas 4×4/s |
 |---|---:|---:|---:|
 | Apple M2 Pro | 4 | ~10 | ~7 |
-| VPS de 2 dolares | 2 | ~9 | ~4 |
+| VPS de 2 dólares | 2 | ~9 | ~4 |
 
-Advertencia del autor: estas cifras miden concordancia con etiquetas generadas por modelos, no tasas de exito en desafios reales. Las etiquetas de `test` provienen de los mismos etiquetadores usados en entrenamiento (Qwen para 3x3, SAM 3 para 4x4); las de `review` fueron revisadas por Claude Opus 5.5. La coincidencia entre etiqueta automatica y revision fue del 81,3% en 3x3 y del 70,6% en 4x4.
+Estas cifras miden la concordancia con etiquetas generadas por modelos, no la tasa de superación de desafíos reales. Las etiquetas de `test` provienen de los mismos etiquetadores usados en entrenamiento (Qwen para 3×3 y SAM 3 para 4×4), y las de `review` fueron revisadas por Claude Opus 5.5, no por humanos. Las etiquetas automáticas originales coincidieron con la revisión de Claude en el 81,3% de las rejillas 3×3 y en el 70,6% de las 4×4.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; inferencia en CPU con ONNX Runtime.
-- GPU recomendadas: no aplica para inferencia. Para reentrenamiento, el autor indica que se usa GPU si esta disponible y `--amp` en CUDA para reducir memoria, sin especificar modelo concreto.
-- Cabe en cualquier CPU consumer: probado en Apple M2 Pro y en un VPS de 2 dolares con 2 hilos.
-- Despliegue: ONNX Runtime (Python 3.11+), con `onnxruntime`, `numpy` y `pillow`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: ~9 rejillas 3x3/s y ~4 rejillas 4x4/s en VPS de 2 dolares con 2 hilos; ~10 y ~7 respectivamente en M2 Pro con 4 hilos.
-- Almacenamiento: repositorio de 0,1 GB.
+- VRAM estimada para inferencia: no aplica; el modelo está diseñado para ejecutarse en CPU mediante ONNX Runtime.
+- GPU recomendadas: no son necesarias. Para entrenamiento se recomienda una GPU con CUDA (el autor menciona `--amp` para reducir memoria), pero no se especifican modelos concretos.
+- Cabe en cualquier GPU de consumo e incluso en CPU: el repositorio completo ocupa 0,1 GB.
+- Opciones de despliegue: ONNX Runtime con Python 3.11 o superior, junto con `numpy` y `pillow`. El script `predict_onnx.py` gestiona la inferencia y el parámetro `--threads` limita los hilos de CPU.
+- Latencia y throughput: aproximadamente 9 rejillas 3×3 por segundo y 4 rejillas 4×4 por segundo en un VPS de 2 dólares con dos hilos; unas 10 y 7 rejillas por segundo respectivamente en un Apple M2 Pro con cuatro hilos.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables publicados en la busqueda realizada. La comparativa interna entre los dos modelos del propio repositorio es la siguiente:
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia interna, los dos modelos del propio repositorio pueden compararse entre sí:
 
-| Modelo | Backbone | Entrada | Exact (test) | F1 celda (test) | Licencia |
-|---|---|---|---:|---:|---|
-| `grid9.onnx` | MobileNetV4 | 9 celdas de 224x224 | 82,5% | 0,967 | MIT + Apache-2.0 |
-| `grid16.onnx` | ConvNeXt Tiny + DINOv3 | rejilla 448x448 | 65,7% | 0,946 | DINOv3 License |
+| Modelo | Backbone | Entrada | Exact (test) | Licencia |
+|---|---|---|---|---|
+| `grid9.onnx` | MobileNetV4 conv medium | 9 celdas de 224×224 | 82,5% | MIT |
+| `grid16.onnx` | ConvNeXt Tiny (DINOv3) | Rejilla completa de 448×448 | 65,7% | DINOv3 License |
+
+No se han publicado comparaciones con otros clasificadores de reCAPTCHA en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Las metricas se calculan contra etiquetas generadas por modelos (Qwen, SAM 3) y revisadas por otro modelo (Claude Opus 5.5), no por humanos; la concordancia entre etiqueta automatica y revision es solo del 81,3% (3x3) y 70,6% (4x4), lo que limita la fiabilidad de las cifras.
-- El modelo 4x4 rinde claramente peor en exactitud (63,5-65,7%) y el propio autor lo reconoce en su roadmap.
-- Clases raras con muy pocos ejemplos: en 3x3 hay 14 rejillas de motocicleta, 7 de semaforo, 2 de parquimetro y 1 de escaleras; en 4x4, 7 de parquimetro, 13 de chimenea y 108 de taxi. El rendimiento en estas clases es poco fiable.
-- Exactitud mas baja en escaleras (10/18), semaforos (29/48) y motocicletas (52/86) del modelo 4x4 segun la revision.
-- No soporta puentes (bridge) todavia; esta en el roadmap.
-- Licencia mixta: `grid16.onnx` esta bajo DINOv3 License, que no es MIT; hay que revisar `NOTICE.md` antes de uso comercial. El codigo y `grid9.onnx` son MIT (este ultimo con Apache-2.0 del backbone).
-- El autor declara uso educativo e investigador y advierte que no esta afiliado a Google ni a reCAPTCHA; el uso contra servicios reales puede violar sus terminos de servicio y la legislacion aplicable.
-- Riesgo de alucinacion en sentido estricto no aplica (no genera texto), pero si hay riesgo de falsos positivos y negativos por celda, con umbrales fijados empiricamente que pueden no generalizar a dominios visuales distintos.
-- No hay soporte multilingue ni de texto: las etiquetas de objetivo estan en ingles.
+- Las métricas miden concordancia con etiquetas generadas por modelos, no la tasa real de superación de desafíos en producción.
+- El modelo 4×4 tiene una exactitud notablemente inferior (63,5% en `review` y 65,7% en `test`) y el autor reconoce que va por detrás de las etiquetas SAM 3 con las que se entrenó.
+- Varias categorías son muy raras en el dataset: en 3×3 hay 14 rejillas de motocicleta, 7 de semáforo, 2 de parquímetro y 1 de escaleras; en 4×4 hay 7 de parquímetro, 13 de chimenea y 108 de taxi. El rendimiento en estas clases es poco fiable.
+- Entre los objetivos 4×4 con al menos 10 rejillas revisadas, la concordancia exacta más baja se da en escaleras (10/18), semáforos (29/48) y motocicletas (52/86).
+- El modelo solo reconoce el conjunto cerrado de etiquetas documentado; no generaliza a categorías nuevas como puentes, que figuran en la hoja de ruta.
+- Licencia mixta: `grid9.onnx` es MIT, pero `grid16.onnx` se distribuye bajo la DINOv3 License, con posibles restricciones adicionales para uso comercial. Es necesario revisar `NOTICE.md` y `LICENSE-DINOv3.md`.
+- El autor declara que RC1 se creó con fines educativos y de investigación, no está afiliado a Google ni a reCAPTCHA, y el usuario es responsable de cumplir la legislación aplicable.
+- No se documentan sesgos específicos ni riesgos de alucinación en el sentido habitual de los modelos generativos, pero sí existe riesgo de falsos positivos y negativos en la selección de celdas por umbral.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bxding/recaptcha-classifier
 - Dataset: https://huggingface.co/datasets/bxding/recaptcha-67k
-- Aviso de licencias (NOTICE.md): https://huggingface.co/bxding/RC1/blob/main/NOTICE.md
+- Aviso de licencia: https://huggingface.co/bxding/RC1/blob/main/NOTICE.md
 - Backbone MobileNetV4: https://huggingface.co/timm/mobilenetv4_conv_medium.e250_r384_in12k_ft_in1k
 - Backbone ConvNeXt Tiny DINOv3: https://huggingface.co/timm/convnext_tiny.dinov3_lvd1689m
-- Licencia DINOv3 (referenciada en el repo): LICENSE-DINOv3.md
-- Licencia Apache-2.0 (referenciada en el repo): LICENSE-APACHE-2.0.txt

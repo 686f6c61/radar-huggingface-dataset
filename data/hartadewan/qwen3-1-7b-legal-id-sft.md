@@ -2,95 +2,94 @@
 
 ## Resumen
 
-El modelo `hartadewan/qwen3-1.7b-legal-id-sft` es un ajuste fino supervisado (SFT) del modelo base `Qwen/Qwen3-1.7B-Base` de Alibaba Qwen, desarrollado por el usuario independiente hartadewan. Se trata de un modelo de generación de texto orientado a instrucciones en indonesio, entrenado mediante QLoRA de 4 bits con doble cuantización sobre el dataset `Ichsan2895/alpaca-gpt4-indonesian`, y cuyos pesos se han fusionado a 16 bits con Unsloth. A pesar del sufijo "legal" en su nombre, la model card aclara explícitamente que el entrenamiento se realizó sobre instrucciones generales y no sobre un corpus jurídico.
+`hartadewan/qwen3-1.7b-legal-id-sft` es un ajuste fino supervisado (SFT) del modelo base `Qwen/Qwen3-1.7B-Base` de Alibaba Qwen, desarrollado por el usuario de Hugging Face hartadewan. El modelo está especializado en instrucciones en indonesio (código de idioma `id`) y se distribuye con licencia MIT. A pesar del sufijo "legal" en el nombre, la model card aclara explícitamente que el entrenamiento se realizó sobre instrucciones generales y no sobre un corpus jurídico.
 
-El modelo resuelve el problema de adaptar un transformer pequeño (1.720 millones de parámetros) al seguimiento de instrucciones en bahasa indonesio, un idioma con menor cobertura en los modelos abiertos de gran escala. Con 1,7 mil millones de parámetros, está pensado para despliegues con recursos limitados, inferencia en GPU de consumo y prototipado rápido de asistentes conversacionales en indonesio.
+El ajuste se llevó a cabo con QLoRA de 4 bits con doble cuantización sobre el dataset `Ichsan2895/alpaca-gpt4-indonesian` (47.513 ejemplos de entrenamiento y 2.442 de validación), y los pesos resultantes se fusionaron a 16 bits con Unsloth. El modelo tiene 1.720.574.976 parámetros (aproximadamente 1,7 mil millones), lo que lo sitúa en la categoría de modelos pequeños desplegables en hardware de consumo.
 
-Es relevante ahora por su carácter de experimento reproducible y transparente: el autor documenta dos configuraciones de entrenamiento (expA con learning rate 2e-4 y rango LoRA 16; expB con 5e-5 y rango 32), reporta las pérdidas de validación y justifica la elección de expA. La licencia es "other", con el modelo base en Apache-2.0 y el dataset en CC BY-SA 4.0, lo que obliga al usuario a verificar las obligaciones de licencia derivadas.
+Su relevancia radica en ser un ejemplo de ajuste fino eficiente y de bajo coste para un idioma con menor representación en los grandes modelos (indonesio), con un proceso documentado de comparación de hiperparámetros y una licencia permisiva que facilita su reutilización. No obstante, la información pública disponible sobre arquitectura detallada, contexto y benchmarks es muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3) |
-| Parametros totales | 1.720.574.976 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen3-1.7B-Base) |
-| Tipos de cuantizacion | Entrenamiento en QLoRA 4 bits con doble cuantizacion; pesos publicados fusionados a 16 bits; cuantizaciones GGUF/AWQ no disponibles en el repo |
-| Idiomas soportados | Indonesio (id); el modelo base soporta multilingue, pero el ajuste esta orientado a indonesio |
-| Licencia | other (modelo base Apache-2.0; dataset CC BY-SA 4.0 con atribucion a Ichsan2895) |
-| Formato de pesos | safetensors (repo de 3,5 GB, pesos en 16 bits) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-1.7B-Base); detalles específicos no disponibles |
+| Parametros totales | 1.720.574.976 (1,7 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Entrenado con QLoRA 4-bit (doble cuantizacion); pesos publicados fusionados a 16 bits; otras cuantizaciones no disponibles |
+| Idiomas soportados | Indonesio (`id`) |
+| Licencia | MIT (modelo ajustado); modelo base Apache-2.0; dataset CC BY-SA 4.0 |
+| Formato de pesos | Safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3-1.7B-Base` (revision `ea980cb0a6c2ae4b936e82123acc929f1cec04c1`), un transformer decoder-only denso de 1.720 millones de parámetros. Sobre esa base se aplicó un ajuste fino supervisado con QLoRA de 4 bits y doble cuantización, usando las librerías Unsloth y TRL. Los pesos resultantes se fusionaron a 16 bits para su publicación, de modo que el artefacto distribuido no requiere el adaptador LoRA por separado.
+El modelo parte de `Qwen/Qwen3-1.7B-Base` (revision `ea980cb0a6c2ae4b936e82123acc929f1cec04c1`), un transformer decoder-only de 1,7 mil millones de parámetros. Sobre esta base se aplicó un ajuste fino supervisado (SFT) mediante QLoRA de 4 bits con doble cuantización, utilizando la librería Unsloth para el entrenamiento y TRL. Los pesos LoRA se fusionaron posteriormente a 16 bits.
 
-El dataset de entrenamiento es `Ichsan2895/alpaca-gpt4-indonesian`, con 47.513 ejemplos de entrenamiento y 2.442 de validación, divididos mediante un split hash determinista. La pérdida se calcula únicamente sobre los tokens de respuesta del asistente, lo que es la práctica correcta para SFT conversacional. Se compararon dos experimentos: expA (learning rate 2e-4, rango LoRA 16) alcanzó una eval loss de 1,2645 en el paso 800, mientras que expB (learning rate 5e-5, rango LoRA 32) obtuvo 1,2784. Se seleccionó expA. No se documentan fases de RLHF ni DPO, ni innovaciones técnicas adicionales más allá del pipeline estándar de QLoRA con Unsloth.
+El dataset de entrenamiento es `Ichsan2895/alpaca-gpt4-indonesian`, con 47.513 ejemplos de entrenamiento y 2.442 de validación (partición determinista por hash). La función de pérdida se calculó únicamente sobre los tokens de la respuesta del asistente. Se documentan dos experimentos: `expA_lr2e-4_r16` (learning rate 2e-4, rango LoRA 16), con pérdida de evaluación de 1,2645 en el paso 800, y `expB_lr5e-5_r32` (learning rate 5e-5, rango LoRA 32), con pérdida de 1,2784. Se seleccionó el primero. No se documentan técnicas como RLHF, DPO ni decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional y seguimiento de instrucciones en indonesio, entrenado sobre el formato Alpaca-GPT4 traducido.
-- Respuesta a instrucciones de propósito general (explicaciones, resúmenes, redacción), no especializada en derecho pese a su nombre.
-- Formato conversacional compatible con `text-generation-inference` y `endpoints_compatible`, lo que facilita su despliegue como API.
-- Soporte multilingüe limitado y heredado del modelo base Qwen3; el ajuste fino refuerza el indonesio.
-- No se documenta soporte de tool calling, function calling, agentes, modo de razonamiento explícito ni capacidades de visión o audio en la información disponible.
-- No se documenta soporte de etiquetas think en la model card.
+- Generación de texto conversacional en indonesio, orientada a instrucciones generales.
+- Respuesta a instrucciones de tipo alpaca (pregunta-respuesta, explicaciones, tareas de escritura).
+- Formato conversacional (etiqueta `conversational` en los tags del repositorio).
+- Compatibilidad con text-generation-inference y endpoints compatibles según los tags del repositorio.
+- Capacidades multilingües: limitadas al indonesio según el campo `language` de la model card; no se documenta soporte de otros idiomas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional en indonesio para atención al cliente: el modelo puede gestionar diálogos multi-turno de dominio general; su tamaño de 1,7 B permite desplegarlo en una sola GPU de consumo con latencia baja para prototipos.
-- Generación de borradores de texto administrativo en indonesio: redacción de correos, resúmenes y respuestas a partir de instrucciones, útil en entornos con presupuesto de cómputo reducido.
-- Traducción asistida y reformulación: dado que el ajuste refuerza el indonesio, puede emplearse para parafrasear o adaptar textos en ese idioma, siempre con revisión humana.
-- Chatbot educativo o de soporte interno: integrable vía `text-generation-inference` en una API interna para responder preguntas frecuentes en indonesio.
-- Etiquetado y generación de datos sintéticos en indonesio: el modelo puede producir pares instrucción-respuesta para aumentar datasets de entrenamiento de otros modelos.
-- Base para ajustes posteriores específicos de dominio: al ser un checkpoint SFT fusionado en 16 bits, sirve como punto de partida para nuevos fine-tunes con LoRA sobre corpus especializados (por ejemplo, jurídicos, que es lo que sugiere su nombre).
-- Experimentación académica en eficiencia de ajuste: el autor documenta dos configuraciones con pérdidas de validación, lo que lo hace útil como referencia reproducible de QLoRA sobre modelos Qwen3 pequeños.
+- Asistentes conversacionales en indonesio: el modelo puede gestionar diálogos de instrucción general en indonesio, adecuado para prototipos de chatbots de atención al cliente en ese idioma, aunque la ventana de contexto no está documentada y debe validarse empíricamente.
+- Generación de contenido divulgativo en indonesio: redacción de explicaciones, resúmenes y textos de carácter general a partir de instrucciones, aprovechando el ajuste sobre el dataset alpaca en indonesio.
+- Investigación sobre ajuste fino eficiente: sirve como caso de estudio reproducible de SFT con QLoRA 4-bit y Unsloth sobre un modelo de 1,7 B, con hiperparámetros y pérdidas documentados.
+- Despliegue en hardware de consumo: al tener 1,7 B de parámetros, puede ejecutarse en GPUs de gama media o incluso en CPU con cuantización, útil para demos locales y entornos con recursos limitados.
+- Base para nuevos ajustes específicos de dominio: al estar bajo licencia MIT y con pesos en safetensors, puede servir como punto de partida para fine-tuning posterior en indonesio (por ejemplo, dominio jurídico real, ya que el nombre del modelo sugiere esa intención pero el entrenamiento no lo cubre).
+- Evaluación comparativa de modelos pequeños en lenguas de bajos recursos: útil en experimentos académicos que midan la calidad de instrucciones en indonesio frente a modelos base sin ajustar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta pérdidas de validación del entrenamiento:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta pérdidas de evaluación del entrenamiento:
 
-| Experimento | Configuracion | Eval loss mejor | Paso | Eval loss final |
-|---|---|---|---|---|
-| expA_lr2e-4_r16 | lr 2e-4, rango LoRA 16 | 1,2645 | 800 | 1,2645 |
-| expB_lr5e-5_r32 | lr 5e-5, rango LoRA 32 | 1,2784 | 800 | 1,2784 |
-
-No se proporcionan resultados de MMLU, HumanEval, GSM8K ni de evaluaciones en indonesio.
+| Experimento | Pérdida de evaluación mejor | Paso | Pérdida de evaluación final |
+|---|---|---|---|
+| expA_lr2e-4_r16 (seleccionado) | 1,2645 | 800 | 1,2645 |
+| expB_lr5e-5_r32 | 1,2784 | 800 | 1,2784 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en 16 bits (pesos publicados): aproximadamente 3,5 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, entre 4 y 6 GB según longitud de contexto y batch.
-- En cuantización de 8 bits: alrededor de 2 GB de pesos; en 4 bits (si se generan cuantizaciones GGUF propias): alrededor de 1,2 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para despliegues con mayor concurrencia; cabe holgadamente en cualquier GPU de consumo con 8 GB o más.
-- Despliegue: compatible con `text-generation-inference` (tag `endpoints_compatible`), transformers, y previsiblemente con vLLM y llama.cpp/Ollama si se generan cuantizaciones GGUF, aunque el repo solo publica safetensors en 16 bits.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño (1,7 B) se espera un throughput alto en GPU moderna, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: con pesos en 16 bits, aproximadamente 3,4 GB solo para los pesos (1,72 B × 2 bytes), más overhead de activaciones y KV cache; en cuantización de 8 bits, en torno a 1,7 GB; en 4 bits, alrededor de 0,9 GB. Estas cifras son estimaciones a partir del número de parámetros, no datos publicados.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para 16 bits con margen; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes y sobradas para este tamaño.
+- Cabe en GPU de consumo: sí, en la mayoría de GPUs consumer modernas (RTX 3060 12 GB o superiores) incluso en 16 bits; en 4 bits cabe en GPUs con 4-6 GB.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; llama.cpp, Ollama o vLLM no están documentados explícitamente en la información disponible, aunque al ser safetensors de un transformer estándar podrían ser viables previa conversión.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| hartadewan/qwen3-1.7b-legal-id-sft | 1,72 B | No disponible (heredado de Qwen3-1.7B-Base) | Indonesio (ajuste) | other (base Apache-2.0, dataset CC BY-SA 4.0) | Hugging Face, 87 descargas |
-| Qwen/Qwen3-1.7B-Base | 1,72 B | No disponible en esta ficha | Multilingue | Apache-2.0 | Hugging Face, ampliamente usado |
-| Qwen/Qwen3-1.7B (instruct) | 1,72 B | No disponible en esta ficha | Multilingue | Apache-2.0 | Hugging Face |
-| Modelos SFT en indonesio de tamano similar | Variable | Variable | Indonesio | Variable | No disponible |
+| hartadewan/qwen3-1.7b-legal-id-sft | 1,7 B | No disponible | Indonesio | MIT | SFT con QLoRA sobre alpaca-gpt4-indonesian |
+| Qwen/Qwen3-1.7B-Base | 1,7 B | No disponible en la informacion proporcionada | Multilingüe (según Qwen) | Apache-2.0 | Modelo base sin ajuste de instrucciones |
+| Modelos de instrucción en indonesio de tamaño similar | No disponible | No disponible | Indonesio | Variable | No se dispone de datos comparativos verificables en la información proporcionada |
 
-La comparativa de rendimiento con alternativas no está disponible porque no se han publicado benchmarks para este checkpoint. Frente al modelo base, la diferencia principal es el ajuste al formato conversacional en indonesio; frente a la versión instruct oficial de Qwen3, este modelo sacrifica cobertura multilingüe general a cambio de especialización en indonesio y de un pipeline de entrenamiento documentado y reproducible.
+No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Pese al sufijo "legal" del nombre, la model card aclara que se entrenó con instrucciones generales y no con un corpus jurídico; no debe usarse como asesoramiento legal y sus respuestas deben verificarse contra textos normativos oficiales.
-- Riesgo de alucinación inherente a un modelo de 1,7 B ajustado con SFT: puede inventar datos, citas o referencias, especialmente en dominios especializados.
-- Sesgos heredados del modelo base Qwen3 y del dataset Alpaca-GPT4 traducido al indonesio, que puede reflejar sesgos culturales y de estilo de la traducción automática.
-- Cobertura limitada fuera del indonesio: el ajuste fino puede degradar el rendimiento en otros idiomas respecto al modelo base.
-- Licencia "other": el modelo base es Apache-2.0, pero el dataset es CC BY-SA 4.0, lo que puede imponer obligaciones de atribución y compartir-igual en obras derivadas; el usuario debe verificar la compatibilidad para uso comercial.
-- No se documentan evaluaciones de seguridad, filtros de contenido ni alineación adicional (RLHF/DPO), por lo que puede generar contenido inapropiado sin salvaguardas.
-- Longitud de contexto no documentada en la model card; conviene consultar la del modelo base antes de usarlo en tareas de contexto largo.
-- Repo pequeño (87 descargas, 1 like) y sin mantenimiento comunitario amplio: menor fiabilidad a largo plazo que un modelo oficial.
+- El nombre incluye "legal", pero la model card aclara que el entrenamiento fue sobre instrucciones generales, no sobre un corpus jurídico; no debe usarse como asesoramiento legal y las respuestas deben verificarse contra la normativa oficial.
+- Riesgo de alucinación inherente a los modelos de 1,7 B ajustados con SFT; la pérdida de evaluación de 1,2645 no garantiza fidelidad factual.
+- Cobertura lingüística limitada al indonesio; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
+- Longitud de contexto no documentada; no se debe asumir una ventana larga sin validación empírica.
+- Sesgos: no se documentan evaluaciones de sesgo; el dataset alpaca-gpt4-indonesian puede arrastrar sesgos de los datos sintéticos generados por GPT-4.
+- Licencia: el modelo ajustado es MIT, pero el dataset es CC BY-SA 4.0 (atribución a Ichsan2895), lo que puede imponer obligaciones de atribución y compartir-al-igual sobre obras derivadas; el autor advierte que el usuario debe verificar las obligaciones de licencias derivadas.
+- El modelo base es Apache-2.0, compatible con uso comercial, pero la interacción con CC BY-SA 4.0 del dataset requiere revisión jurídica antes de un despliegue comercial.
+- Solo 157 descargas y 1 like en el momento de la consulta: ecosistema de validación muy reducido, sin informes independientes de calidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hartadewan/qwen3-1.7b-legal-id-sft
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B-Base
 - Dataset de entrenamiento: https://huggingface.co/datasets/Ichsan2895/alpaca-gpt4-indonesian
+- DOI asociado: https://doi.org/10.57967/hf/12350
 - Unsloth: https://github.com/unslothai/unsloth
 - TRL: https://github.com/huggingface/trl

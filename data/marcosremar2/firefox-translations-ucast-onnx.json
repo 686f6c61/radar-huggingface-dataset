@@ -74,16 +74,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "marcosremar2/opus-mt-ucast-onnx · Hugging Face",
-      "url": "https://huggingface.co/marcosremar2/opus-mt-ucast-onnx",
-      "snippet": "OPUS-MT tc-bible-big, ONNX int8 (ucast.me) ONNX Runtime int8 builds of three OPUS-MT translation models made by Helsinki-NLP (Language Technology Research Group, University of Helsinki). The ucast.me desktop app uses them for its optional cascade translation in Local mode: the speech recognizer writes the transcript and these models translate it, on the CPU."
-    },
-    {
-      "title": "marcosremar2 (marcos antonio) - Hugging Face",
-      "url": "https://huggingface.co/marcosremar2",
-      "snippet": "Interact seamlessly with AI via speech or text marcosremar2 5 days ago"
-    }
-  ]
+  "sources": []
 }

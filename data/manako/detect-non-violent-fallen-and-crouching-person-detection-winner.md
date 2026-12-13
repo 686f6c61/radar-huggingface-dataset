@@ -2,95 +2,95 @@
 
 ## Resumen
 
-Detect-non-violent-fallen-and-crouching-person-detection-winner es un modelo de deteccion de objetos en formato ONNX publicado por el usuario `manako` en Hugging Face. El modelo esta especializado en la deteccion de personas caidas (fallen person) en imagenes, excluyendo explicitamente escenarios violentos segun la nomenclatura del repositorio. Se trata de un artefacto derivado de un repositorio "ganador" (`Alexei999/kestrel-790`) convertido en elemento de libreria mediante un puente de subnet, lo que sugiere que forma parte de un pipeline de mineria de modelos (subnet) orientado a la seleccion de subredes con mejor rendimiento.
+Detect-non-violent-fallen-and-crouching-person-detection-winner es un modelo de deteccion de objetos en formato ONNX, publicado por el usuario manako en Hugging Face. Su proposito concreto es detectar personas caidas (fallen person) y, segun el nombre del repositorio, tambien personas en cuclillas, en contextos donde se busca descartar situaciones violentas. No es un modelo de lenguaje: es un detector visual pensado para integrarse en pipelines de vision por computador mediante ONNX Runtime.
 
-El modelo reporta un rendimiento MAP50 de 0,9446 sobre un benchmark sintetico fijo ejecutado el 9 de noviembre de 2026, con un tamanio de apenas 9,78 MB. Esta compacidad lo hace adecuado para despliegues en dispositivos con recursos limitados, aunque la informacion publica sobre arquitectura, datos de entrenamiento y licencia es practicamente inexistente.
+El modelo se presenta como la conversion de un "miner ganador" de la subred de Hugging Face. Segun la model card, procede del repositorio fuente `Alexei999/quartz-381` en la revision `9083b7e97952c95a962f8c03a847e5a5535e4b15`, y ha sido empaquetado como "library element" por el puente de la subred con SHA `ebcf9552f345de4dd3710bbec1f69ca21b666c0a`. El elemento del manifiesto asociado es `manak0/Detect-non-violent-fallen-and-crouching-person-detection`, con tipo de elemento `Detect` y objeto declarado `fallen person`.
 
-La relevancia del modelo radica en su nicho de aplicacion: deteccion de personas caidas en entornos de videovigilancia o monitorizacion, un caso de uso con demanda creciente en domotica, residencias geriatricas y seguridad laboral. Sin embargo, la ausencia de documentacion tecnica detallada y de licencia explicita limita su adopcion en produccion sin una evaluacion adicional por parte del integrador.
+La relevancia de este modelo es acotada pero practica: ofrece un detector especializado y ligero (el repositorio ocupa aproximadamente 0,1 GB y el artefacto pesa unos 9,78 MB) con una metrica de rendimiento declarada de mAP50 cercana a 0,945 en un benchmark sintetico. Resulta adecuado para prototipos de monitorizacion de personas caidas en entornos controlados, siempre que se validen sus limitaciones y la ausencia de licencia explicita.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo ONNX de deteccion de objetos) |
+| Arquitectura | no disponible (detector de objetos; arquitectura concreta no especificada) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Tipos de cuantizacion | no disponible (se distribuye como artefacto ONNX) |
+| Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (onnxruntime) |
-| Tamanio del repositorio | 0,0 GB (tamanio reportado del artefacto: 9,78 MB) |
-| Tipo de elemento | Detect |
-| Objeto detectado | fallen person (persona caida) |
-| Rendimiento MAP50 | 0,9446 (benchmark sintetico fijo) |
+| Formato de pesos | ONNX (runtime: onnxruntime) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo mas alla de que se distribuye como grafo ONNX ejecutable mediante onnxruntime. El campo `subnet:winner` en las etiquetas sugiere que el modelo fue seleccionado como subred ganadora dentro de un proceso de competicion o mineria de subredes, probablemente en el contexto de una subnet de Hugging Face orientada a la seleccion de modelos de deteccion. El repositorio de origen (`Alexei999/kestrel-790`, revision `118875777a6f819b5e250897cffb40a9548eb823`) y el puente de publicacion (`03f757784a33eb9e18890bf55a6e0fa0523ddbcf`) indican un pipeline automatizado de conversion y publicacion.
+No se dispone de informacion sobre la arquitectura interna del detector en la documentacion proporcionada. La model card unicamente indica que el tipo de elemento es `Detect`, que el objeto detectado es `fallen person` y que el runtime es `onnxruntime`. No se especifica si se trata de una familia YOLO, Faster R-CNN, SSD, DETR u otra, ni el backbone, el numero de parametros o la resolucion de entrada.
 
-No se especifican el numero de tokens de entrenamiento (no aplica, al ser vision), la composicion del dataset ni si se emplearon tecnicas de aumento de datos, destilacion o fine-tuning. El unico dato de evaluacion disponible proviene de un benchmark sintetico fijo (`synthetic_fixed`) con un resultado MAP50 de 0,9446 y un valor `E` de 0,0966, cuyo significado exacto no se detalla en la informacion proporcionada. El dataset de referencia asociado en la busqueda web menciona `synthetic_r2` con 164 imagenes y formato de anotacion `sam3_json_v1`, lo que apunta a un conjunto sintetico de validacion de pequena escala.
+Tampoco se detallan los datos de entrenamiento: no hay informacion sobre el numero de imagenes, la composicion del dataset, el uso de tecnicas de aumento de datos, ni sobre procesos de ajuste fino o validacion. Lo unico documentado es el origen del artefacto (repositorio `Alexei999/quartz-381`, revision concreta) y la existencia de un benchmark de tipo `synthetic_fixed` ejecutado el 2026-11-17, cuyo resultado se almacena en `benchmark/synthetic/7a111942-268c-45f2-bfc6-3c971e77fa5f.json`. No se describe ninguna innovacion tecnica adicional.
 
 ## Capacidades
 
-- Deteccion de personas caidas en imagenes (objeto `fallen person`).
-- Deteccion de personas en cuclillas segun la nomenclatura del titulo del repositorio, aunque la etiqueta oficial solo declara `fallen person`.
-- Exposicion como modelo ONNX, lo que permite inferencia en CPU y GPU via onnxruntime.
-- Integracion en pipelines de vision por computador mediante runtime ONNX estandar.
-- No se declara soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
-- No se declara modo thinking, vision generativa, audio ni ninguna capacidad multimodal mas alla de la deteccion de objetos.
+- Deteccion de personas caidas (`fallen person`) en imagenes, segun el objeto declarado en el manifiesto.
+- Deteccion de personas en cuclillas, a tenor del nombre del repositorio, aunque no se detalla en la model card.
+- Inferencia mediante ONNX Runtime, lo que permite despliegue en CPU y GPU con el runtime estandar de ONNX.
+- Artefacto ligero (aproximadamente 9,78 MB), apto para entornos con recursos limitados.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al no ser un modelo de lenguaje.
+- No se documentan modos especiales (thinking, vision general, audio) mas alla de la deteccion visual descrita.
 
 ## Casos de uso
 
-- Monitorizacion de residencias geriatricas: el modelo puede procesar fotogramas de camaras existentes para detectar personas caidas y disparar alertas al personal, aprovechando su pequeno tamanio (9,78 MB) para ejecucion en dispositivos edge.
-- Seguridad laboral en entornos industriales: integrado en un pipeline de videovigilancia, permite identificar caidas de operarios en zonas de riesgo y activar protocolos de emergencia.
-- Domotica y asistencia a personas mayores: desplegado en un mini-PC o dispositivo embebido con onnxruntime, puede monitorizar habitaciones y notificar a cuidadores ante una caida.
-- Analisis forense de video: procesamiento por lotes de grabaciones para localizar eventos de caida y facilitar revision humana posterior.
-- Control de aforo y seguridad en espacios publicos: combinado con otros detectores del mismo autor, permite filtrar falsos positivos de personas agachadas frente a caidas reales.
-- Integracion en sistemas de alarma comercial: como componente de un pipeline mayor de analitica de video, el modelo aporta la clase `fallen person` a un conjunto de detectores especializados.
+- Monitorizacion de personas mayores en residencias: el detector puede procesar fotogramas de camaras fijas para generar alertas cuando se identifica una persona caida, aprovechando su tamano reducido para ejecutarse en dispositivos de borde.
+- Seguridad en entornos industriales: integrado en un sistema de videovigilancia, permite marcar episodios de caida de operarios para revision posterior, con la salvedad de que debe validarse la tasa de falsos positivos en cada planta.
+- Analisis de grabaciones retrospectivas: al ser un modelo ONNX ligero, puede ejecutarse por lotes sobre archivos de video para etiquetar segmentos con posibles caidas y priorizar la revision humana.
+- Prototipos de asistencia domiciliaria: un dispositivo con camara y un runtime ONNX puede desplegar el detector localmente sin enviar video a la nube, reduciendo costes y preservando la privacidad.
+- Filtrado en datasets de vision: el detector puede usarse para excluir o marcar imagenes con personas caidas o en cuclillas en procesos de curacion de datos, evitando contenido no deseado en conjuntos de entrenamiento.
+- Investigacion en deteccion de eventos: sirve como linea base rapida para comparar detectores especializados en posturas corporales, dado su bajo coste computacional y su formato estandar ONNX.
+- Integracion en aplicaciones de robotica movil: un robot de servicio podria emplear el detector para identificar personas caidas en su entorno y solicitar asistencia, siempre que se valide en las condiciones de iluminacion y angulo reales.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| synthetic_fixed (2026-11-09) | MAP50 | 0,9446 |
-| synthetic_fixed (2026-11-09) | E | 0,0966 |
+La model card incluye una unica metrica declarada, procedente de un benchmark sintetico de tipo `synthetic_fixed` ejecutado el 2026-11-17:
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no es de lenguaje. Los unicos datos provienen del benchmark sintetico fijo registrado en la model card.
+| Metrica | Valor |
+|---|---|
+| Performance mAP50 | 0,9446 |
+| E (metrica auxiliar, definicion no disponible) | 0,0966 |
+| Tamano del artefacto | 9,783 MB |
+| Tipo de benchmark | synthetic_fixed |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparaciones con otros detectores. La metrica `E` no viene definida en la documentacion, por lo que no debe interpretarse sin contexto adicional.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB para inferencia, dado el tamanio del artefacto (9,78 MB) y el runtime ONNX.
-- GPU recomendadas: cualquier GPU compatible con onnxruntime (CUDA o TensorRT); para este tamanio, incluso GPUs de gama baja son suficientes.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer (GTX 1050, RTX 3050, RTX 4090) e incluso en CPU.
-- Opciones de despliegue: onnxruntime (CPU/CUDA/TensorRT), integracion en pipelines de vision personalizados; no se documenta soporte nativo para vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos de lenguaje).
+- VRAM estimada para inferencia: no disponible. Al tratarse de un modelo ONNX de aproximadamente 9,78 MB, es previsible que quepa en GPUs de gama baja e incluso en CPU, pero no se documentan requisitos oficiales.
+- GPU recomendadas: no disponibles. Por tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) deberia poder ejecutarlo con holgura, aunque no hay confirmacion oficial.
+- Cabe en GPU consumer: probablemente si, dado el tamano del artefacto, pero no esta verificado en la documentacion.
+- Opciones de despliegue: ONNX Runtime (runtime declarado); otras opciones como TensorRT, OpenVINO o ejecucion en CPU no se mencionan.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamanio | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Detect-non-violent-fallen-and-crouching-person-detection-winner | Deteccion ONNX | 9,78 MB | no aplica | MAP50 0,9446 (sintetico) | no disponible | Hugging Face |
-| Detect-animals-detection (manako) | Deteccion ONNX | no disponible | no aplica | no disponible | no disponible | Hugging Face |
-| Detectores de persona genericos (YOLO, RT-DETR) | Deteccion | variable | no aplica | variable | variable (AGPL o MIT) | Amplia |
+No se dispone de informacion suficiente para establecer una comparativa con otros detectores de personas caidas. La model card no incluye referencias a modelos alternativos ni resultados comparativos. Los campos de parametros, contexto y rendimiento de modelos similares no estan disponibles en la informacion proporcionada.
 
-La comparativa directa es limitada porque no se dispone de especificaciones tecnicas de los modelos alternativos dentro de la misma familia `manako`, ni de resultados de benchmarks comparables. Los detectores genericos como YOLO o RT-DETR cubren la clase `person` pero no la subclase especifica `fallen person`, por lo que no son sustitutos directos sin fine-tuning.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Detect-non-violent-fallen-and-crouching-person-detection-winner | no disponible | no aplica | mAP50 0,9446 (benchmark sintetico) | no disponible | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de licencia explicita: no se puede asumir uso comercial permitido sin consultar al autor.
-- Documentacion tecnica minima: no se especifican arquitectura, datos de entrenamiento, ni proceso de validacion, lo que impide evaluar robustez y sesgos.
-- Benchmark sintetico de pequena escala (164 imagenes segun la referencia del dataset): el MAP50 de 0,9446 puede no generalizar a condiciones reales de iluminacion, oclusion o angulos de camara.
-- Ambiguedad en la nomenclatura: el titulo menciona "crouching person" pero la etiqueta oficial solo declara `fallen person`, lo que puede generar confusion en la integracion.
-- Riesgo de falsos positivos y negativos en escenas con personas sentadas, agachadas o tumbadas por otras razones.
-- Modelo de vision sin capacidades de lenguaje: no apto para tareas de razonamiento, generacion de texto o dialogos.
-- Origen en un pipeline de subnet/mineria: la procedencia automatizada y la falta de revision humana documentada incrementan el riesgo de sesgos no identificados.
-- Sin informacion sobre latencia ni throughput, dificil planificar dimensionamiento de produccion.
+- Licencia no especificada: no se indica si el uso comercial esta permitido, lo que supone un riesgo legal para produccion.
+- Origen en una subred de mineria: el modelo procede de un "miner ganador" y ha sido convertido por un puente automatico; no hay garantia de validacion independiente ni de documentacion exhaustiva.
+- Benchmark sintetico: la unica metrica declarada (mAP50 0,9446) proviene de un benchmark de tipo `synthetic_fixed`, por lo que puede no reflejar el rendimiento en imagenes reales con iluminacion, oclusiones o angulos variados.
+- Ambito limitado: detecta personas caidas y, segun el nombre, en cuclillas; no se documentan otras clases ni capacidades generales de vision.
+- Riesgo de falsos positivos y negativos: no se han publicado matrices de confusion ni curvas precision-recall, por lo que la fiabilidad en produccion es desconocida.
+- Sesgos: no se dispone de informacion sobre la demografia del dataset de entrenamiento ni sobre posibles sesgos de genero, edad, etnia o contexto.
+- Sin soporte de texto: no es un modelo de lenguaje, por lo que no aplican capacidades de generacion, razonamiento o tool calling.
+- Idiomas: no aplica; cualquier metadato textual asociado al modelo no esta documentado.
+- Documentacion escasa: la model card es minima y no incluye instrucciones de uso, formato de entrada/salida ni ejemplos de inferencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/manako/Detect-non-violent-fallen-and-crouching-person-detection-winner
-- Repositorio de origen (winner): https://huggingface.co/Alexei999/kestrel-790
-- Manifiesto del elemento en scoredata: https://turbo.scoredata.me/manifest/9240451-1e719454fadcbe96b56540d71e6e1624c8929a1544f0a0cdc17bd0f806dcaf1f.yaml
-- Modelo hermano (detect-animals-detection): https://huggingface.co/manako/Detect-animals-detection
-- Web del autor (Manako): https://manako.ai/
+- Hugging Face: https://huggingface.co/manako/Detect-non-violent-fallen-and-crouching-person-detection-winner
+- Repositorio fuente del ganador: https://huggingface.co/Alexei999/quartz-381 (referenciado en la model card)
+- Manifiesto del elemento: `manak0/Detect-non-violent-fallen-and-crouching-person-detection` (referenciado en la model card)
+- Benchmark sintetico: `benchmark/synthetic/7a111942-268c-45f2-bfc6-3c971e77fa5f.json` (ruta interna citada en la model card)

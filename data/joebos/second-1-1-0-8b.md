@@ -2,104 +2,108 @@
 
 ## Resumen
 
-Second-1.1-0.8B es un modelo de lenguaje especializado en la generacion de comentarios en lenguaje natural sobre posiciones de ajedrez, desarrollado por el usuario joebos. Se trata de un fine-tuning del modelo base Qwen/Qwen3.5-0.8B, orientado especificamente a transformar evaluaciones y lineas calculadas por el motor Stockfish en explicaciones breves (de 2 a 4 frases) en ingles sencillo. El modelo no calcula ajedrez por si mismo: actua como capa de verbalizacion sobre hechos verificados por el motor.
+Second-1.1-0.8B es un modelo de lenguaje especializado en la generacion de comentarios de ajedrez en lenguaje natural, desarrollado por el usuario joebos y publicado en Hugging Face. Se trata de un ajuste fino (finetune) del modelo base Qwen/Qwen3.5-0.8B, con 752.393.024 parametros totales y un tamano de repositorio de 3.5 GB. Su proposito es convertir las evaluaciones y lineas optimas calculadas por Stockfish en explicaciones de 2 a 4 frases en ingles llano, de modo que el motor de ajedrez aporta los hechos verificados y el modelo se limita a verbalizarlos.
 
-El modelo tiene 752.393.024 parametros reales (segun los pesos en safetensors) y esta pensado para ejecutarse en el navegador o en hardware de gama baja, con una cuantizacion Q4_K_M de aproximadamente 508 MB. Su entrenamiento emplea tecnicas de reinforcement learning con recompensas verificables (GRPO y DAPO), lo que resulta coherente con un dominio donde la correccion de la salida puede comprobarse de forma objetiva.
+El modelo esta pensado para ejecutarse en el navegador o en hardware modesto: la cuantizacion Q4_K_M ocupa aproximadamente 508 MB, lo que permite integrarlo en una extension de Chrome/Edge para el repaso de partidas. Su entrenamiento emplea tecnicas de aprendizaje por refuerzo con recompensas verificables (GRPO y DAPO), lo que resulta coherente con un dominio donde la correccion de la evaluacion puede comprobarse de forma objetiva contra Stockfish.
 
-Es relevante por su enfoque de nicho: demuestra como un modelo sub-1B, entrenado con RL sobre recompensas verificables y acoplado a un motor de ajedrez externo, puede ofrecer comentarios de calidad en un entorno de inferencia local y ligero, con una licencia Apache 2.0 permisiva.
+La relevancia actual del modelo reside en su enfoque acotado y verificable: en lugar de competir en capacidades generales, resuelve una tarea concreta (el comentario post-partida) con un coste computacional minimo y una licencia permisiva Apache 2.0. La model card declara un uso estrictamente orientado al analisis posterior a la partida y al estudio, con bloqueo explicito durante partidas en vivo y puzles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5, tag `qwen3_5_text`) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3.5-0.8B, tag `qwen3_5_text`) |
 | Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el ejemplo de ejecucion usa `-c 1024`) |
-| Tipos de cuantizacion | GGUF Q4_K_M (publicado en repo separado); pesos originales en safetensors |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de ejecucion usa `-c 1024`) |
+| Tipos de cuantizacion | GGUF, con Q4_K_M disponible (aproximadamente 508 MB) |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors (repo principal), GGUF (repo `Second-1.1-0.8B-GGUF`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer de la familia Qwen3.5, y se afina como `finetune` sobre dicha base. La model card etiqueta el entrenamiento con GRPO y DAPO (variantes de optimizacion de politica con recompensas verificables), lo que sugiere un proceso de reinforcement learning donde la recompensa se calcula a partir de hechos comprobables (evaluacion de Stockfish, lineas mejores, correccion del veredicto y longitud objetivo). El sistema de recompensa se denomina "Reward v3" en los benchmarks publicados.
+El modelo es un ajuste fino del transformer decoder-only Qwen/Qwen3.5-0.8B, identificado con la arquitectura `qwen3_5_text` en los tags de Hugging Face. No se trata de una arquitectura MoE ni hibrida: es un modelo denso de aproximadamente 0,75 mil millones de parametros. La model card no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset de ajuste, aunque menciona el dataset `joebos/second-chess-bench-1.1` como material de evaluacion y de refuerzo.
 
-La innovacion tecnica principal no reside en la arquitectura, sino en el diseno del pipeline: Stockfish calcula la evaluacion y las mejores lineas, y el modelo se limita a verbalizarlas en 2 a 4 frases. El prompt de entrada es estructurado y se documenta un template "non-thinking" (sin modo de razonamiento extendido). No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+La innovacion tecnica destacable es el uso de aprendizaje por refuerzo con recompensas verificables: los tags indican GRPO y DAPO, tecnicas que optimizan el modelo contra una funcion de recompensa comprobable. En este caso, la verificabilidad proviene de Stockfish, que calcula la evaluacion y las mejores lineas; el modelo aprende a producir comentarios que respetan esos hechos y que ademas cumplen restricciones de formato, como la longitud en banda objetivo (2 a 4 frases) y la precision del veredicto. La model card menciona un template de prompt estructurado y no-thinking, documentado en el repositorio de GitHub.
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a comentario de ajedrez (post-partida y estudio).
-- Verbalizacion de evaluaciones y lineas de motor en lenguaje natural breve.
-- Clasificacion de veredicto de posicion (accuracy reportada del 99,48% en el testset interno).
-- Control de longitud de salida (100% de las respuestas dentro de la banda objetivo en el testset).
-- Inferencia local en navegador mediante `wllama` y en `llama.cpp`.
-- Integracion como extension de Chrome/Edge para revision de partidas.
-- Soporte de plantilla de prompt estructurada y modo no-thinking.
-- Capacidades de tool calling, agentes, vision o audio: no disponibles.
+- Generacion de texto en ingles orientada a comentarios de ajedrez: transforma evaluaciones y lineas de Stockfish en explicaciones de 2 a 4 frases.
+- Razonamiento sobre posiciones de ajedrez a partir de hechos verificados externamente, no de calculo propio del motor.
+- Formato de salida controlado: la evaluacion reporta un 100,0% de longitudes dentro de la banda objetivo.
+- Precision de veredicto elevada (99,48% en el testset congelado de 320 items).
+- Ejecucion local en navegador mediante `wllama` y en `llama.cpp` con cuantizacion Q4_K_M.
+- Integracion como servicio de generacion de texto en pipelines de `transformers`.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el diseno es de una sola pasada de verbalizacion.
+- Capacidades multilingues: limitadas al ingles segun el campo `language`.
+- Capacidades especiales: no dispone de vision, audio ni modo de razonamiento extendido; el template es explicitamente no-thinking.
 
 ## Casos de uso
 
-- Revision de partidas en navegador: la extension de Chrome/Edge usa el modelo para generar comentarios tras cada partida, apoyandose en Stockfish para los hechos y en el modelo para la redaccion, con un peso de descarga de unos 508 MB en Q4_K_M.
-- Estudio de posiciones concretas: el usuario introduce una posicion y el modelo explica en 2 a 4 frases por que una jugada es mejor, a partir de la evaluacion del motor.
-- Analisis post-partida automatizado en plataformas de ajedrez: el modelo puede integrarse en un flujo que reciba la evaluacion de Lichess/Stockfish y produzca un resumen legible para el jugador.
-- Herramienta educativa para principiantes: al limitarse a ingles sencillo y frases cortas, resulta adecuado para explicar conceptos tacticos basicos derivados del motor.
-- Despliegue en hardware de gama baja: al caber en cuantizacion Q4_K_M de ~508 MB, puede ejecutarse en portatiles sin GPU dedicada o en el propio navegador.
-- Prototipado de asistentes de dominio con RL verificable: sirve como ejemplo reproducible de como acoplar un motor determinista a un LLM pequeno para tareas donde la correccion es comprobable.
-- Filtrado de contenido en vivo: el diseno "fail closed" de la extension impide su uso en partidas en vivo y puzzles, lo que lo hace apto para entornos donde se exige juego limpio.
+- Repaso de partidas en el navegador: la extension de Chrome/Edge usa el modelo cuantizado (aproximadamente 508 MB en Q4_K_M) para generar comentarios post-partida sin enviar datos a un servidor, lo que encaja con el requisito de privacidad y de ejecucion local.
+- Analisis post-partida en plataformas de ajedrez: dado un volcado de evaluaciones de Stockfish, el modelo produce explicaciones legibles para jugadores aficionados, sustituyendo la lectura de variantes por lenguaje natural.
+- Estudio guiado de errores: el modelo puede describir por que una jugada fue imprecisa o un error, apoyandose en la evaluacion verificada y manteniendo la respuesta en 2 a 4 frases para no saturar al usuario.
+- Herramientas educativas de ajedrez: integrado en una interfaz de entrenamiento, permite generar feedback inmediato sobre posiciones concretas con bajo coste de inferencia en CPU.
+- Despliegue en entornos con recursos limitados: al caber en cuantizacion Q4_K_M en menos de 1 GB, puede ejecutarse en portatiles sin GPU dedicada mediante `llama.cpp` u Ollama.
+- Prototipado de asistentes de dominio acotado: sirve como referencia de como combinar un motor determinista (Stockfish) con un LLM pequeno para verbalizar resultados, patron reutilizable en otros dominios con recompensas verificables.
+- Evaluacion comparativa de modelos pequenos: el testset congelado `testset-1.1` y el rubric deevaluacion permiten medir variantes del modelo (por ejemplo, frente a `Second-1.1-2B`) en tareas de comentario factual.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en el testset congelado `testset-1.1` (320 items, Reward v3):
+Resultados publicados en la model card sobre el testset congelado `testset-1.1` (320 items, Reward v3):
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Hard-Fail Rate | 2,81% (9/320) |
+| Hard-Fail Rate | 2,81% (9 / 320) |
 | Mean Reward | 0,9519 |
 | Verdict Accuracy | 99,48% |
 | Length in Target Band | 100,0% |
-| Debiased Rubric (`gemini-3.8-flash`) | 3,54 / 5,0 (119W–122L–79T; 49,53% LC-WR frente a Second-1.1-2B) |
+| Debiased Rubric (gemini-3.8-flash) | 3,54 / 5,0 |
+| Comparacion rubric frente a Second-1.1-2B | 119W–122L–79T (49,53% LC-WR) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 508 MB en cuantizacion Q4_K_M; el repo principal en safetensors ocupa 3,5 GB.
-- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU. Cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) sobra para esta carga.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer e incluso en iGPU.
-- Opciones de despliegue: `llama.cpp` (`llama-cli -hf joebos/Second-1.1-0.8B-GGUF`), `wllama` para navegador, transformers con safetensors.
-- Latencia y throughput: no disponibles de forma cuantitativa; el ejemplo de ejecucion sugiere contexto de 1024 tokens y temperatura 0.0 para salidas deterministas.
+- VRAM estimada para inferencia: aproximadamente 508 MB con cuantizacion Q4_K_M; en precision completa (safetensors) el repositorio ocupa 3,5 GB, por lo que se recomienda al menos 4 GB de memoria.
+- GPU recomendadas: no se especifican en la informacion; por tamano, cualquier GPU consumer con 4 GB o mas (por ejemplo, GTX 1650, RTX 3050 en adelante) es suficiente para el modelo cuantizado.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna con la cuantizacion Q4_K_M; tambien puede ejecutarse en CPU.
+- Opciones de despliegue: `llama.cpp` (`llama-cli`), `wllama` para navegador, `transformers` con safetensors; Ollama y vLLM no se mencionan explicitamente en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el ejemplo de ejecucion usa `--temp 0.0` y contexto de 1024 tokens.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Second-1.1-0.8B | 752 M | no disponible | Comentario de ajedrez sobre hechos de Stockfish | Apache 2.0 | HF + GGUF + extension |
-| Second-1.1-2B | no disponible | no disponible | Misma familia, mayor tamano (referenciado en la model card) | no disponible | no disponible |
-| Qwen3.5-0.8B (base) | ~0,8 B | no disponible | LLM generalista | no disponible | HF |
+| Second-1.1-0.8B | 752 M | no disponible | Comentario de ajedrez con recompensas verificables | Apache 2.0 | Hugging Face, GGUF, extension de navegador |
+| Second-1.1-2B | no disponible | no disponible | Misma tarea, mayor tamano | no disponible | Referenciado en la model card como comparador |
+| Qwen/Qwen3.5-0.8B | no disponible | no disponible | Modelo base generalista | no disponible | Hugging Face |
 
-La unica comparacion directa documentada es frente a Second-1.1-2B, con un 49,53% de victorias en la rubrica debiased, lo que indica un rendimiento cercano pese a tener menos parametros.
+La comparativa con modelos de la misma categoria (LLM pequenos especializados en verbalizacion de analisis de ajedrez) es limitada: la informacion disponible solo permite contrastar con la variante Second-1.1-2B del mismo autor y con el modelo base Qwen3.5-0.8B. No se dispone de datos de rendimiento del modelo base ni de la variante de 2B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de un solo idioma (ingles); no soporta castellano de forma fiable.
-- Depende de Stockfish para la correccion de los hechos: sin el motor, el modelo no calcula ajedrez de forma fiable.
-- Riesgo de alucinacion si se usa fuera del pipeline previsto (verbalizacion de hechos verificados).
-- Uso restringido por diseno a revision post-partida y estudio; la extension falla de forma cerrada en partidas en vivo y puzzles.
-- Longitud de contexto no documentada; el ejemplo de ejecucion usa 1024 tokens, lo que limita entradas largas.
-- No dispone de tool calling, agentes, vision ni audio.
-- Sin datos publicados sobre sesgos, composicion del dataset de entrenamiento ni numero de tokens.
-- A pesar de la licencia Apache 2.0, el uso previsto es el comentario de ajedrez; conviene revisar el codigo de la extension para respetar las restricciones de juego limpio.
+- Dominio muy restringido: el modelo esta entrenado para comentar ajedrez a partir de hechos de Stockfish; su uso como modelo generalista no esta respaldado por la model card.
+- Idioma unico: solo ingles declarado; no se garantiza calidad en castellano ni en otros idiomas.
+- Dependencia de un motor externo: la correccion del comentario depende de que Stockfish aporte la evaluacion y las lineas; el modelo no calcula ajedrez por si mismo.
+- Riesgo de alucinacion: aunque el entrenamiento con recompensas verificables reduce errores factuales, el Hard-Fail Rate del 2,81% indica que una fraccion de salidas no supera las comprobaciones de calidad.
+- Uso restringido por diseno: la extension falla de forma cerrada durante partidas en vivo y puzles, y la model card declara que el modelo es solo para revision post-partida y estudio; usarlo para asistencia en vivo puede contravenir las normas de las plataformas de ajedrez.
+- Licencia Apache 2.0: permisiva para uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-0.8B y de las dependencias (Stockfish tiene su propia licencia GPL).
+- Sin datos de sesgos: no se han publicado evaluaciones de sesgo en la informacion disponible.
+- Contexto no documentado: la longitud maxima de contexto no se especifica; el ejemplo usa 1024 tokens, lo que limita entradas largas.
+- Fecha de publicacion futura en los metadatos (2026), lo que puede indicar datos de catalogo poco fiables; conviene verificar el repositorio antes de usarlo en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/joebos/Second-1.1-0.8B
-- GGUF: https://huggingface.co/joebos/Second-1.1-0.8B-GGUF
+- GGUF cuantizado: https://huggingface.co/joebos/Second-1.1-0.8B-GGUF
+- Dataset de benchmark y RL: https://huggingface.co/datasets/joebos/second-chess-bench-1.1
 - Demo web: https://huggingface.co/spaces/joebos/second-chess-demo
-- Extension Chrome/Edge: https://chromewebstore.google.com/detail/second-local-ai-chess-coa/ddckghabjikodlmagijjaljbdcebeglb
+- Extension de Chrome: https://chromewebstore.google.com/detail/second-local-ai-chess-coa/ddckghabjikodlmagijjaljbdcebeglb
 - Pagina del proyecto: https://kleinebossie.github.io/second
 - Codigo fuente y reportes de evaluacion: https://github.com/kleinebossie/second
 - Formato de prompt: https://github.com/kleinebossie/second/blob/main/docs/prompt_format.md
-- Reporte de evaluacion: https://github.com/kleinebossie/second/blob/main/eval/reports/Second-1.1-0.8B.md
-- Codigo de bloqueo de la extension: https://github.com/kleinebossie/second/blob/main/extension/src/lock.ts
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Informe de evaluacion del modelo: https://github.com/kleinebossie/second/blob/main/eval/reports/Second-1.1-0.8B.md
+- Logica de bloqueo en partidas en vivo: https://github.com/kleinebossie/second/blob/main/extension/src/lock.ts

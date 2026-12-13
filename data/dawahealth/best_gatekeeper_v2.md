@@ -2,92 +2,85 @@
 
 ## Resumen
 
-CerviTriage AI Gatekeeper v2 es un clasificador binario de imagenes desarrollado por el equipo de investigacion e innovacion de Dawa Health. Su funcion es actuar como filtro de validacion de entrada (gatekeeper) antes de un clasificador diagnostico de cancer de cuello uterino: determina si una imagen recibida es una colposcopia real del cervix o, por el contrario, una imagen que no corresponde a ese dominio. De esta forma, el modelo diagnostico solo procesa imagenes para las que fue disenado, evitando predicciones sin sentido sobre entradas fuera de distribucion.
+Gatekeeper es un clasificador binario de imágenes desarrollado por Dawa Health que determina si una imagen de entrada es una imagen de colposcopia válida antes de pasarla a su sistema de triaje CerviTriage AI. Se trata de un ResNet50 afinado (con las capas layer3 y layer4 descongeladas) que actúa como puerta de control de calidad, rechazando imágenes que no son de colposcopia para evitar predicciones espurias del modelo principal. El modelo se distribuye en formato ONNX y está pensado para desplegarse en el contexto de la aplicación de borde (edge) CerviTriage de Dawa Health.
 
-Tecnicamente es un ResNet-50 de torchvision con la capa final sustituida por una capa lineal de 2048 a 2 salidas, lo que da un total de aproximadamente 23,5 millones de parametros. Se distribuye como un state dict de PyTorch de 94,4 MB que se carga directamente sobre `torchvision.models.resnet50`. No es un modelo generativo ni un modelo de lenguaje: no tiene ventana de contexto, no procesa texto y no soporta tool calling.
+A diferencia de los modelos generativos, Gatekeeper es un modelo discriminativo de clasificación de imágenes con dos clases: `cervix` (imagen de colposcopia válida) y `not_cervix` (imagen inválida, que debe rechazarse y solicitar una nueva captura). Su relevancia radica en que resuelve un problema concreto de fiabilidad en pipelines médicos de cribado: garantizar que solo imágenes aptas lleguen al modelo de triaje, reduciendo falsos positivos y errores derivados de entradas no válidas.
 
-La relevancia del modelo es acotada y especifica: resuelve un problema de ingenieria de produccion en pipelines de triaje medico (rechazar entradas invalidas antes de la inferencia diagnostica). Es un modelo de investigacion, no validado clinicamente y explicitamente marcado por el autor como no apto para uso como dispositivo medico. Su licencia AGPL-3.0 impone obligaciones copyleft relevantes para uso comercial.
+El modelo tiene un tamaño de repositorio de 0,2 GB, se distribuye bajo licencia AGPL-3.0 y está etiquetado para el idioma inglés. No se dispone de información sobre el número de parámetros totales más allá de su base ResNet50, ni sobre el volumen o composición del dataset de entrenamiento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ResNet-50 (torchvision), capa final Linear(2048→2) |
-| Parametros totales | 23,5 millones |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no procesa texto) |
-| Tipos de cuantizacion | no disponible (solo se publica state dict PyTorch en fp32) |
-| Idiomas soportados | no disponible (no procesa lenguaje) |
-| Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch state dict (`.pth`) |
+| Arquitectura | ResNet50 (layer3 + layer4 descongeladas) |
+| Parámetros totales | no disponible (base ResNet50, ~25,6 M en la versión estándar) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de clasificación de imágenes) |
+| Tipos de cuantización | no disponible (se distribuye en ONNX; no se detallan variantes cuantizadas) |
+| Idiomas soportados | inglés (etiqueta `en` en la model card) |
+| Licencia | AGPL-3.0-only |
+| Formato de pesos | ONNX (`gatekeeper.onnx`, `gatekeeper_direct.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red neuronal convolucional ResNet-50 estandar de torchvision, con el backbone intacto y la capa totalmente conectada reemplazada por una proyeccion lineal de 2048 dimensiones a 2 clases (`cervix` y `not_cervix`). La entrada es una imagen RGB de 224 × 224 pixeles. El autor indica normalizacion ImageNet en el codigo de ejemplo, aunque marca ese punto como pendiente de confirmar. El framework es PyTorch y el modelo base es `microsoft/resnet-50` (Apache 2.0).
+Gatekeeper se basa en una red convolucional ResNet50 preentrenada en ImageNet y afinada para clasificación binaria. Del backbone original se descongelan las capas layer3 y layer4, lo que permite adaptar representaciones de alto nivel al dominio de la colposcopia manteniendo congeladas las capas iniciales. La entrada es una imagen RGB de 224 × 224 píxeles, normalizada con la media y desviación estándar de ImageNet, y la salida es un vector de probabilidades softmax de dos clases.
 
-El entrenamiento se realizo sobre el dataset publico de Kaggle `kudzie7/medsig-gatekeeper` (version 1), con 11.547 imagenes en total: 5.543 de la clase `cervix` (48,0%) y 6.004 de la clase `not_cervix` (52,0%). La clase positiva procede integramente del conjunto de entrenamiento del modelo CerviTriage de cinco clases (Negativo 1.445, CIN1 954, CIN2 980, CIN3 992, Positivo 1.172), y la mayoria son copias aumentadas (volteadas, con ruido, rotadas) de un conjunto menor de originales. La clase negativa se compone de imagenes de fuentes publicas: HyperKvasir (3.000, endoscopia gastrointestinal), HAM10000 (800, lesiones dermatoscopicas), ISIC 2019 (700, lesiones cutaneas), radiografias de torax con neumonia (600), MedMNIST v2 (504, 12 subconjuntos, reescaladas de 64 × 64 a 224 × 224), Tiny-ImageNet (250) y COCO 2017 (150). El dataset no incluye split predefinido; el split se realizo en el codigo de entrenamiento y el autor no confirma si fue agrupado por codigo de caso. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un clasificador de vision.
+No se dispone de información sobre el número de tokens de entrenamiento (no aplica), la composición del dataset, el uso de técnicas de aumento de datos, ni sobre si se aplicaron procesos de ajuste fino adicionales como RLHF o DPO (no aplicables a este tipo de modelo). La model card indica que el modelo se distribuye en formato ONNX y es compatible con Arduino Uno Q, lo que sugiere una orientación a despliegue en dispositivos de borde con recursos limitados. Se incluye una suite de tests automatizados con pytest y pytest-cov que cubre carga del modelo, forma de entrada (1×3×224×224), salida binaria, casos límite (imágenes en blanco, negro y gris), postprocesado softmax, puntuación de confianza y determinismo en CPU, con 20/20 tests superados y 100 % de cobertura según la model card (noviembre de 2026).
 
 ## Capacidades
 
-- Clasificacion binaria de imagenes: distingue entre imagen de colposcopia del cervix (`cervix`) y cualquier otra imagen (`not_cervix`).
-- Validacion de entrada en pipelines medicos: actua como filtro previo para evitar que un clasificador diagnostico reciba imagenes fuera de dominio.
-- Salida de probabilidades por clase mediante softmax, lo que permite fijar umbrales de rechazo ajustables.
-- Procesamiento de imagenes RGB a 224 × 224 pixeles con normalizacion ImageNet.
-- Inferencia en CPU o GPU (PyTorch, `torch.no_grad`).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generacion de texto, codigo, matematicas, vision general, audio ni modo thinking.
-- No tiene capacidades multilingues: no procesa lenguaje.
+- Clasificación binaria de imágenes: distingue entre imágenes de colposcopia válidas (`cervix`) e inválidas (`not_cervix`).
+- Control de calidad previo a inferencia: actúa como puerta de validación antes de pasar la imagen al modelo de triaje CerviTriage AI.
+- Salida con puntuación de confianza: proporciona probabilidades softmax que permiten umbralizar la decisión.
+- Preprocesado integrado documentado: redimensionado a 224×224 y normalización ImageNet.
+- Inferencia en CPU determinista: los tests validan reproducibilidad en CPU.
+- Compatibilidad con ONNX Runtime y despliegue en dispositivos de borde (mencionado Arduino Uno Q).
+- No soporta tool calling, agentes, razonamiento multi-paso, visión general, audio ni modo thinking; es un clasificador de imagen especializado.
 
 ## Casos de uso
 
-- Filtro previo en un pipeline de triaje de cancer cervical: el gatekeeper se ejecuta antes del clasificador CerviTriage y descarta imagenes que no son colposcopias, de modo que el diagnostico solo se emite sobre entradas validas.
-- Validacion de capturas en aplicaciones de cribado comunitario: en un flujo movil donde personal no especializado toma fotografias, el modelo rechaza capturas erroneas (por ejemplo, una foto de piel o de un objeto) y pide repetir la toma.
-- Control de calidad de datasets: al procesar lotes de imagenes de origen diverso, el modelo permite separar rapidamente las que pertenecen al dominio colposcopico de las que no, ayudando a curar conjuntos de entrenamiento.
-- Enrutamiento de imagenes medicas multimodales: en un sistema que recibe imagenes de distintas especialidades, el gatekeeper identifica cuales corresponden a colposcopia y las dirige al modulo adecuado.
-- Deteccion de entradas fuera de distribucion en produccion: monitorizar la proporcion de rechazos permite detectar cambios en el dispositivo de captura o en el protocolo de adquisicion antes de que degraden el clasificador diagnostico.
-- Pruebas de robustez y evaluacion de pipelines: sirve como componente de referencia para medir cuanto mejora la precision end-to-end de un sistema diagnostico al anadir una etapa de validacion de entrada.
-- Prototipado de investigacion en cribado asistido: al ser ligero (94,4 MB, 23,5 M de parametros) se puede desplegar en entornos con recursos limitados para experimentacion academica.
+- Control de calidad en pipelines de cribado de cáncer de cérvix: el modelo se coloca antes de CerviTriage AI para rechazar imágenes que no son de colposcopia y evitar predicciones sobre entradas no válidas.
+- Aplicaciones de captura guiada en dispositivos de borde: al integrarse en la app CerviTriage, puede indicar al usuario que recapture la imagen cuando la entrada no es válida, mejorando la calidad del dato en campo.
+- Despliegue en hardware de recursos limitados: su formato ONNX y su tamaño contenido permiten ejecutarlo en dispositivos de borde o en CPU sin GPU dedicada.
+- Filtrado previo en datasets de investigación: útil para descartar imágenes no pertinentes al construir o curar conjuntos de datos de colposcopia.
+- Integración en sistemas de telemedicina: como paso de validación automática antes de enviar imágenes a un especialista o a un modelo de triaje remoto.
+- Pruebas de regresión en CI/CD de pipelines médicos: la suite de tests incluida (20 tests, 100 % de cobertura) permite verificar que el modelo sigue comportándose de forma determinista tras cambios en el pipeline.
+- Módulo de validación en prototipos de investigación con Arduino Uno Q: la model card indica compatibilidad con esta plataforma, lo que facilita prototipos de bajo coste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una seccion de evaluacion con marcadores `[TO CONFIRM]` para accuracy, sensibilidad, especificidad de la clase `cervix`, matriz de confusion y conjunto de test utilizado. El propio autor advierte que, si el split no se agrupo por codigo de caso, las copias aumentadas de un mismo original podrian aparecer en train y test, lo que sobreestimaria el rendimiento real.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para el modelo (23,5 M de parametros, ~94 MB de pesos); el consumo real depende del tamano de lote y de las activaciones intermedias.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; tarjetas como RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo esta sobredimensionado para ellas.
-- Cabe holgadamente en GPU de consumo: GTX 1650, RTX 3050, RTX 4060 y superiores.
-- Tambien funciona en CPU: al ser una ResNet-50, la inferencia por imagen en CPU es viable para volumenes moderados.
-- Opciones de despliegue: PyTorch nativo (carga directa del state dict), TorchServe, ONNX Runtime tras exportacion, o integracion como modulo dentro de un servicio Python. No se publican pesos GGUF ni versiones para llama.cpp u Ollama, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repositorio (0,2 GB) y la arquitectura ResNet50 en ONNX, la huella de memoria es reducida y cabe holgadamente en GPU de consumo.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM es suficiente; no se especifican modelos concretos en la información disponible.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU de consumo moderna (p. ej. RTX 3060 o superior); no se detallan modelos concretos.
+- Opciones de despliegue: ONNX Runtime (documentado en la model card); compatible con Arduino Uno Q según la model card; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles; los tests validan inferencia en CPU determinista, pero no se publican cifras de latencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de este modelo ni de alternativas directamente comparables en la informacion proporcionada. La comparacion se limita a caracteristicas estructurales.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Se trata de un clasificador binario especializado en validación de imágenes de colposcopia, una tarea de nicho para la que no se identifican alternativas públicas en la información disponible.
 
-| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dawahealth/best_gatekeeper_v2 | 23,5 M | Clasificacion binaria colposcopia/no colposcopia | no aplica | AGPL-3.0 | Hugging Face |
-| microsoft/resnet-50 (base) | 25,6 M | Clasificacion ImageNet (1.000 clases) | no aplica | Apache-2.0 | Hugging Face / torchvision |
-| Clasificadores medicos de dominio especifico | no disponible | variable | no aplica | variable | no disponible |
-
-El modelo base `microsoft/resnet-50` es la referencia natural: misma familia arquitectonica, licencia permisiva y proposito general, frente al ajuste fino binario y de dominio medico de Dawa Health con licencia copyleft.
+| Gatekeeper (dawahealth/best_gatekeeper_v2) | no disponible (base ResNet50) | no aplica | no disponible | AGPL-3.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo medico: el autor indica explicitamente que es para investigacion y validacion interna, y que ningun clinico ha revisado sus decisiones contra un estandar de referencia.
-- No detecta enfermedad: solo valida que la imagen sea una colposcopia; no emite juicio sobre la salud del cervix.
-- Huecos en la clase negativa: el entrenamiento no incluye imagenes de laparoscopia, ecografia ni fotografias clinicas de vulva o vagina, que son precisamente las mas propensas a confundirse con colposcopia en la practica.
-- Fuente unica para la clase positiva: todas las imagenes de cervix provienen de un unico conjunto de entrenamiento, sin documentacion sobre variedad de centros, dispositivos e iluminacion; puede rechazar colposcopias genuinas tomadas con equipos desconocidos.
-- Copias aumentadas: la mayoria de las 5.543 imagenes de cervix son aumentos de un conjunto menor de originales, por lo que el numero de imagenes distintas reales es mucho menor.
-- Riesgo de fuga train/test: si el split no se agrupo por codigo de caso, el rendimiento reportado (cuando se publique) sobreestimaria el real.
-- Puntos sin confirmar en la model card: orden de los indices de clase, normalizacion ImageNet en entrenamiento, version del dataset usada en v2, tamanos del split y agrupacion por caso.
-- Licencia AGPL-3.0: distribuir el modelo, una version modificada o un producto que lo incluya obliga a liberar el codigo fuente bajo la misma licencia; esto puede ser incompatible con productos propietarios.
-- Sin capacidades de lenguaje: no aplica para tareas de texto, agentes o razonamiento.
-- Riesgo de sesgo por composicion del dataset: la clase negativa esta dominada por imagenes gastrointestinales y dermatologicas, lo que puede sesgar los falsos rechazos hacia esos dominios.
+- Modelo de nicho: solo distingue entre imágenes de colposcopia válidas e inválidas; no realiza diagnóstico ni triaje por sí mismo.
+- Sesgos conocidos: no se documentan en la model card; al estar entrenado presumiblemente con datos de un contexto concreto, podría generalizar peor en poblaciones o equipos de captura distintos.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos o falsos negativos en la clasificación (aceptar una imagen no válida o rechazar una válida).
+- Limitaciones de idioma: la model card etiqueta el modelo para inglés; no se documentan otros idiomas.
+- Restricciones de licencia: AGPL-3.0 implica que, si se despliega como servicio en red, debe liberarse el código fuente modificado bajo la misma licencia; para uso comercial o propietario es necesario contactar con Dawa Health (hello@dawahealth.co).
+- Caveat para producción: no se publican métricas de precisión, sensibilidad ni especificidad, ni detalles del dataset de entrenamiento, lo que dificulta evaluar su robustez antes de desplegarlo en un contexto clínico.
+- No es un dispositivo médico validado: la información disponible no indica certificación regulatoria; su uso en cribado clínico debe tratarse con cautela.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dawahealth/best_gatekeeper_v2
 - Modelo base: https://huggingface.co/microsoft/resnet-50
-- Dataset de entrenamiento (Kaggle): https://www.kaggle.com/datasets/kudzie7/medsig-gatekeeper
-- No se han encontrado en la informacion proporcionada papers, blogs, repositorios adicionales ni demos del modelo.
+- Sitio web de Dawa Health: https://dawahealth.co
+- Contacto: hello@dawahealth.co

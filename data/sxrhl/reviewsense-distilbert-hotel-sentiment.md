@@ -2,92 +2,96 @@
 
 ## Resumen
 
-reviewsense-distilbert-hotel-sentiment es un modelo de clasificacion de texto publicado en Hugging Face por el usuario sxrhl. A partir del identificador y de la etiqueta `distilbert`, se trata de un ajuste fino de DistilBERT, la variante destilada de BERT desarrollada por Hugging Face, orientada presumiblemente al analisis de sentimiento de resenas hoteleras. El repositorio tiene un tamano de 0,3 GB y contiene pesos en formato safetensors con 66.955.779 parametros, un valor que excede ligeramente los aproximadamente 66,9 millones del DistilBERT base y que resulta coherente con una cabeza de clasificacion anadida sobre el encoder.
+ReviewSense es un modelo de clasificación de texto obtenido por fine-tuning de `distilbert-base-uncased` sobre reseñas de hoteles en inglés del dataset `jniimi/tripadvisor-review-rating`. Clasifica cada reseña en tres clases de sentimiento (negativa, neutra o positiva) a partir de la puntuación en estrellas del huésped. Lo desarrolla el usuario `sxrhl` como proyecto individual del curso *Mastering Prompt Engineering for Generative AI* de la Universidad de Bahçeşehir, y alimenta el paso de análisis de sentimiento de un chatbot llamado ReviewSense.
 
-La relevancia del modelo es limitada en el momento de su publicacion: cuenta con cero descargas y cero likes, la model card es la plantilla autogenerada por Hugging Face sin ningun campo completado, y no se declara licencia ni idiomas soportados. Esto lo convierte en un artefacto de uso interno o experimental mas que en un modelo listo para produccion. Aun asi, su tamano reducido y su pipeline de `text-classification` lo hacen tecnicamente desplegable en hardware muy modesto, lo que puede interesar a quien busque un clasificador de sentimiento ligero y este dispuesto a validar su comportamiento por su cuenta.
+Se trata de un modelo encoder-only de la familia DistilBERT, con 66.955.779 parámetros reales en safetensors (incluye la cabeza de clasificación de tres etiquetas), una longitud máxima de entrada de 256 tokens y un tamaño de repositorio de 0,3 GB. No es un modelo generativo ni conversacional: es un clasificador discriminativo de una sola pasada, pensado para etiquetar texto corto con baja latencia y coste mínimo.
 
-La ficha que sigue se basa exclusivamente en los metadatos disponibles en el Hub y en las caracteristicas conocidas de la arquitectura DistilBERT. Cualquier dato no confirmado se marca explicitamente como no disponible.
+Su relevancia práctica es acotada pero clara: sirve como ejemplo reproducible de fine-tuning ligero en una T4 de Google Colab y como componente de triaje de reseñas en un pipeline mayor. Con 34 descargas y ningún "like" en el momento de la consulta, es un artefacto de demostración académica, no un modelo de producción validado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT, destilacion de BERT) |
+| Arquitectura | DistilBERT (transformer encoder-only destilado de BERT), con cabeza de clasificación de secuencia de 3 etiquetas |
 | Parametros totales | 66.955.779 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (DistilBERT base admite hasta 512 tokens, no confirmado para este ajuste) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion dinamica via PyTorch, no documentada) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Pipeline | text-classification |
-| Libreria | transformers |
-| Tamano del repositorio | 0,3 GB |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens (longitud máxima de entrenamiento; entradas más largas se truncan) |
+| Tipos de cuantizacion | no disponible (el repo solo publica safetensors en fp32; no se documentan variantes GGUF, ONNX ni int8) |
+| Idiomas soportados | inglés (`language: en` en la model card; el campo de idiomas de Hugging Face figura como no disponible) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repositorio de 0,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es DistilBERT, un transformer encoder de 6 capas obtenido mediante destilacion de conocimiento a partir de BERT-base (12 capas). DistilBERT conserva aproximadamente el 97 % del rendimiento de BERT en tareas de comprension del lenguaje con un 40 % menos de parametros y una velocidad de inferencia unas dos veces superior. El modelo original se preentrena con los objetivos de masked language modeling y destilacion de las distribuciones de salida del profesor, y en este caso se ha ajustado para una tarea de clasificacion de secuencias, presumiblemente sentimiento binario o multiclase sobre resenas de hoteles.
+La base es `distilbert-base-uncased`, un transformer encoder-only de 6 capas obtenido por destilación de BERT-base, con tokenizador WordPiece sin distinción de mayúsculas. Sobre el vector del token `[CLS]` se añade una cabeza lineal de tres salidas que se entrena de extremo a extremo para clasificación multiclase.
 
-No hay informacion sobre el dataset de ajuste fino, el numero de tokens de entrenamiento, la composicion de los datos, el regimen de precision ni si se aplicaron tecnicas de RLHF o DPO (poco habituales en modelos de este tamano). Tampoco se documentan innovaciones tecnicas adicionales. La unica referencia externa presente en las etiquetas es el paper de Lacoste et al. (2019) sobre estimacion de emisiones de carbono, que aparece en la plantilla de la model card y no guarda relacion con el diseno del modelo.
+El ajuste fino se hizo sobre reseñas de hoteles de TripAdvisor en inglés, con etiquetas derivadas de la puntuación global: 1–2 estrellas se mapean a negativa, 3 a neutra y 4–5 a positiva. El split es estratificado 80/10/10 (entrenamiento, validación y test), pero el conjunto de entrenamiento se balanceó a 4.000 reseñas por clase (12.000 en total), mientras que validación y test conservan la distribución natural. La configuración es de 2 épocas, learning rate 2e-5, batch size 16, weight decay 0,01, longitud máxima de 256 tokens y selección del mejor checkpoint por macro-F1 de validación. El entrenamiento se ejecutó en una GPU T4 de Google Colab en fp16. No se documenta uso de RLHF, DPO ni ninguna innovación de decodificación (no aplica, al no ser un modelo generativo).
 
 ## Capacidades
 
-- Clasificacion de texto: el pipeline declarado es `text-classification`, orientado a asignar una etiqueta (probablemente de sentimiento) a una resena.
-- Analisis de sentimiento sobre resenas hoteleras: el nombre del modelo sugiere este dominio concreto, aunque no se documenta el esquema de etiquetas.
-- Generacion de embeddings de texto: al ser un encoder transformer, puede extraer representaciones vectoriales utiles para busqueda semantica o clustering.
-- Integracion con Text Embeddings Inference: la etiqueta `text-embeddings-inference` indica compatibilidad con el servidor de embeddings de Hugging Face.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere que puede desplegarse en Inference Endpoints.
-- No se documenta soporte de tool calling, razonamiento multi-paso, agentes, vision, audio ni modo de pensamiento.
+- Clasificación de sentimiento en tres clases (negativa, neutra, positiva) sobre texto en inglés.
+- Etiquetado de reseñas cortas de dominio hotelero con una única pasada del encoder.
+- Integración directa con `transformers.pipeline("text-classification")` y soporte de truncado automático.
+- Inferencia por lotes con throughput alto gracias a su tamaño reducido (67 M de parámetros).
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No tiene modo thinking, visión, audio ni generación de texto libre.
+- Capacidad multilingüe: no disponible; el modelo está entrenado y declarado solo para inglés.
 
 ## Casos de uso
 
-- Clasificacion de resenas hoteleras a escala: el modelo puede procesar lotes de resenas y asignarles una etiqueta de sentimiento, lo que permite a un motor de reservas agregar puntuaciones automaticas por establecimiento.
-- Monitorizacion de reputacion online: integrado en un pipeline que recoja resenas de portales de viajes, el modelo puede marcar automaticamente las negativas para su revision por parte del equipo de atencion al cliente.
-- Enrutamiento de tickets de soporte: las resenas o mensajes de clientes pueden clasificarse por polaridad para priorizar la cola de atencion segun el grado de insatisfaccion.
-- Extraccion de embeddings para busqueda semantica: las representaciones del encoder pueden indexarse en una base vectorial para recuperar resenas similares o agruparlas por tematica.
-- Filtrado de datos para anotacion humana: el modelo puede preetiquetar grandes volumenes de resenas y enviar solo los casos de baja confianza a revision manual, reduciendo el coste de anotacion.
-- Prototipado rapido en local: con 67 millones de parametros y 0,3 GB de pesos, cabe en cualquier portatil y permite validar una idea de producto de analisis de sentimiento antes de invertir en un modelo mayor.
-- Servicio de inferencia de baja latencia: desplegado con Text Embeddings Inference o con un endpoint gestionado, puede atender peticiones de clasificacion con coste computacional minimo.
+- Triaje de reseñas en un panel de reputación hotelera: clasificar automáticamente cada nueva reseña como negativa, neutra o positiva para enrutarla al equipo adecuado; el coste por inferencia es mínimo al ser un encoder de 67 M de parámetros.
+- Componente de sentimiento dentro de un chatbot de atención al cliente: el modelo etiqueta el turno del usuario antes de que el sistema generativo decida la respuesta, tal como hace el propio chatbot ReviewSense.
+- Monitorización de flujo de opiniones en tiempo casi real: procesar lotes de reseñas de TripAdvisor con `pipeline` y agregar la distribución de clases por hotel o por periodo.
+- Filtro previo en pipelines de moderación: descartar o priorizar reseñas negativas para revisión humana, reduciendo el volumen que llega a los revisores.
+- Señal auxiliar para sistemas de ranking: incorporar la probabilidad de clase como característica en un modelo de puntuación de establecimientos.
+- Base de partida para fine-tuning en otros dominios: al ser un DistilBERT con licencia Apache 2.0 y un script de entrenamiento público en GitHub, sirve como plantilla reproducible para clasificación de reseñas en otros sectores (restaurantes, productos, transporte).
+- Docencia y experimentación: ejemplo completo de ajuste fino con split estratificado, balanceo de clases y selección por macro-F1, ejecutable en una T4 gratuita.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion completada, no se declaran metricas de exactitud, F1 ni comparaciones con otros modelos, y no se especifica el conjunto de test utilizado.
+Resultados publicados en la model card (conjunto de test no visto, 20.130 reseñas):
+
+| Split | Reseñas | Accuracy | Macro-F1 |
+|---|---|---|---|
+| Validación (época 2) | 20.129 | 0,843 | 0,758 |
+| Test (no visto) | 20.130 | 0,845 | 0,762 |
+
+Dato adicional de la model card: la clase neutra es la más débil, con precisión aproximada de 0,48. No se han publicado resultados comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,3 GB en fp32 (tamano de los pesos) y alrededor de 0,15 GB en fp16; con overhead de activaciones y batch pequeno, menos de 1 GB en la mayoria de configuraciones.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o incluso una GTX 1650 pueden ejecutar el modelo con holgura. Para alto throughput, una T4 o L4 son opciones economicas.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 2 GB de VRAM, y tambien en CPU.
-- Opciones de despliegue: transformers con PyTorch, Text Embeddings Inference (etiqueta declarada), Hugging Face Inference Endpoints (etiqueta declarada), ONNX Runtime y, previsiblemente, llama.cpp no aplica por no ser un modelo generativo. vLLM y TGI estan orientados a modelos generativos y no son la via natural para este clasificador.
-- Latencia y throughput estimados: no disponibles; para un encoder de 6 capas y secuencias cortas se espera latencia de milisegundos en GPU y decenas de milisegundos en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: por debajo de 1 GB en fp32 (67 M de parámetros, ~268 MB de pesos); en fp16 unos 134 MB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una T4, una RTX 3060 o incluso CPU son suficientes para inferencia.
+- Cabe en cualquier GPU de consumo actual e incluso en entornos sin GPU; el entrenamiento original se completó en una T4 de Colab.
+- Opciones de despliegue: `transformers` (pipeline nativo), `optimum`/ONNX Runtime para exportación, y `torch.compile` para reducir latencia. No se documentan artefactos para vLLM, llama.cpp, Ollama ni TGI, y al no ser un modelo generativo no encaja en esos servidores.
+- Latencia y throughput: no disponibles en la información proporcionada; por tamaño, se espera del orden de milisegundos por lote en GPU moderna, pero no hay medición publicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sxrhl/reviewsense-distilbert-hotel-sentiment | 66,9 M | no disponible | Clasificacion de sentimiento (hoteles) | no disponible | Hugging Face, 0 descargas |
-| distilbert-base-uncased-finetuned-sst-2-english | 66,9 M | 512 tokens | Clasificacion de sentimiento (binario, SST-2) | Apache 2.0 | Hugging Face, ampliamente usado |
-| nlptown/bert-base-multilingual-uncased-sentiment | 177 M | 512 tokens | Sentimiento multilingue en 5 clases | MIT | Hugging Face, muy usado |
-| cardiffnlp/twitter-roberta-base-sentiment-latest | 125 M | 512 tokens | Sentimiento en redes sociales | MIT | Hugging Face, muy usado |
+| ReviewSense DistilBERT (este) | 66,9 M | 256 tokens | Clasificación 3 clases, inglés | Apache 2.0 | Hugging Face, 34 descargas |
+| `distilbert-base-uncased-finetuned-sst-2-english` | ~67 M | 512 tokens | Clasificación binaria, inglés | Apache 2.0 | Hugging Face, ampliamente usado |
+| `cardiffnlp/twitter-roberta-base-sentiment-latest` | ~125 M | 512 tokens | Clasificación 3 clases, inglés | MIT (según repositorio) | Hugging Face |
+| `nlptown/bert-base-multilingual-uncased-sentiment` | ~178 M | 512 tokens | Clasificación 1–5 estrellas, multilingüe | MIT (según repositorio) | Hugging Face |
 
-La comparativa se basa en caracteristicas publicas de esos modelos alternativos; no se dispone de resultados de benchmarks del modelo de sxrhl que permitan una comparacion cuantitativa. Frente a las alternativas, la principal desventaja es la ausencia de licencia declarada y de documentacion, mientras que la ventaja potencial seria una especializacion en el dominio hotelero que no puede verificarse sin evaluacion propia.
+Los datos de los tres modelos alternativos proceden de conocimiento general de sus repositorios; no se han verificado contra una búsqueda web en esta ficha. En rendimiento, el único dato fiable es el del modelo evaluado (accuracy 0,845, macro-F1 0,762 en test); no hay comparación directa publicada con las alternativas.
 
 ## Limitaciones y advertencias
 
-- La model card esta vacia: no se documentan datos de entrenamiento, etiquetas, metricas ni limitaciones, lo que impide evaluar su calidad de forma objetiva.
-- No se declara licencia, por lo que el uso comercial queda en un limbo legal; conviene contactar con el autor antes de integrarlo en produccion.
-- No se especifican los idiomas soportados; el nombre sugiere ingles, pero no esta confirmado.
-- Riesgo de alucinacion no aplica en sentido estricto (no es un modelo generativo), pero si existe riesgo de clasificaciones erroneas y de sesgo hacia ciertas polaridades si el ajuste fino se hizo con datos desbalanceados.
-- Posibles sesgos derivados del dataset de resenas hoteleras, que no se documenta; podria sobrerrepresentar ciertos tipos de establecimiento o de clientela.
-- Sin descargas ni likes, no hay evidencia de uso real ni de validacion por parte de la comunidad.
-- La longitud de contexto no esta confirmada; si se hereda de DistilBERT, se limita a 512 tokens, insuficiente para resenas muy largas sin truncado.
-- No apto para tareas generativas, de razonamiento o de codigo; su uso debe restringirse a clasificacion y extraccion de embeddings.
+- La clase neutra es claramente la más débil: precisión aproximada de 0,48, con muchas reseñas positivas clasificadas como neutras. El propio autor lo atribuye al sobremuestreo de neutras en el entrenamiento y a la ambigüedad entre 3 y 4 estrellas.
+- Solo inglés y solo dominio hotelero: no se ha validado en otros idiomas ni en reseñas de otros sectores.
+- Entradas de más de 256 tokens se truncan, lo que puede eliminar la parte de la reseña que contiene la señal de sentimiento.
+- La puntuación en estrellas es un proxy imperfecto del sentimiento: una reseña de 4 estrellas puede contener críticas duras y una de 2 estrellas puede ser irónica o mixta.
+- Riesgo de alucinación: no aplica en sentido estricto (no genera texto), pero sí hay riesgo de clasificación errónea fuera de distribución.
+- Sesgos: no se documenta ningún análisis de sesgo por género, nacionalidad o tipo de establecimiento; el dataset de TripAdvisor puede sobrerrepresentar ciertos perfiles de viajero.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo es un proyecto académico sin garantías ni mantenimiento; el autor lo declara explícitamente como demostración de estudiante no afiliada a ninguna empresa hotelera.
+- No hay model card con evaluación de robustez ante texto adversario, erratas o jerga; para producción conviene validar con un conjunto propio antes de desplegarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sxrhl/reviewsense-distilbert-hotel-sentiment
-- Paper de DistilBERT (referencia de arquitectura): https://arxiv.org/abs/1910.01108
-- Paper de BERT (arquitectura original): https://arxiv.org/abs/1810.04805
-- Paper citado en la plantilla de la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Documentacion de DistilBERT en transformers: https://huggingface.co/docs/transformers/model_doc/distilbert
-- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
+- Dataset de entrenamiento: https://huggingface.co/datasets/jniimi/tripadvisor-review-rating
+- Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased
+- Código del proyecto: https://github.com/sxrhl/Hotel-Review-Advisor

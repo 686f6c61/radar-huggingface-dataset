@@ -2,57 +2,58 @@
 
 ## Resumen
 
-BEV Multitask + HENet-tiny es un modelo de percepción multitarea para conducción autónoma desarrollado por OpenExplorer (Horizon Robotics), diseñado para funcionar exclusivamente con cámaras, sin lidar en inferencia. El modelo eleva seis cámaras surround a un espacio de características bird's-eye view (BEV) compartido y ejecuta cinco cabeceras simultáneas: detección de objetos dinámicos, detección de objetos estáticos, ocupación volumétrica, detección de líneas de parada y mapeo vectorizado online de carriles. Esto permite mantener consistencia entre las distintas tareas de percepción sin necesidad de ejecutar cinco redes separadas.
+BEV Multitask + HENet-tiny es un modelo de percepción multitarea para conducción autónoma que opera exclusivamente con cámaras. Desarrollado por OpenExplorer (Horizon Robotics), toma seis cámaras surround y las proyecta en un espacio de representación bird's-eye view (BEV) compartido, sobre el que ejecuta cinco cabezas de predicción simultáneas: detección 3D de objetos dinámicos, detección 3D de objetos estáticos, ocupación volumétrica, detección de líneas de parada y mapeo vectorizado online de carriles.
 
-La arquitectura emplea el backbone HENet-tiny (inicializado desde un checkpoint preentrenado en ImageNet), un neck FPN combinado con un BevFuseModule, y un view transformer de una sola etapa tipo BevFormer. Las cabeceras de detección siguen el estilo SparseBEV, la de mapa online sigue el estilo MapTR y la de ocupación usa un decoder Bevformer con cabeza BEVOCCHead2D. El modelo está calibrado específicamente para despliegue en los SoCs Horizon J6M y J6P, lo que lo convierte en una pieza orientada a producción embebida en automoción más que a investigación genérica.
+El modelo resuelve un problema clásico en percepción automotriz: la inconsistencia entre tareas cuando se ejecutan redes separadas. Al compartir una única feature BEV, las predicciones de detección, espacio libre y mapa quedan alineadas geométricamente. La arquitectura combina un backbone HENet-tiny con un neck FPN y un view transformer BevFormer de una sola pasada, y está calibrado para despliegue en los SoC Horizon J6M y J6P sin lidar en inferencia.
 
-La relevancia actual del modelo radica en su enfoque de percepción unificada y eficiente para plataformas de cómputo limitado: consigue 13,21 FPS en J6M y 76,17 FPS en J6P con un consumo de memoria DDR inferior a 400 MB, manteniendo cinco tareas de percepción activas sobre un canvas BEV de aproximadamente 100 metros alrededor del vehículo. No es un modelo de lenguaje ni un modelo generativo: es un modelo de visión por computador especializado en percepción automotriz.
+Es relevante porque demuestra la viabilidad de un pipeline multitarea camera-only en hardware embebido automotriz de gama media, con latencias de 77,82 ms en J6M y 47,65 ms en J6P. El repositorio ocupa 4,1 GB y se publica bajo licencia "other".
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (HENet-tiny) + FPN + BevFuseModule + BevFormer view transformer + cabeceras multitarea (SparseBEV, BEVOCCHead2D, MapTR) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada 6 cámaras × 3 × 512 × 960) |
-| Tipos de cuantización | float, calibration, hbm (compilado para Horizon J6M/J6P) |
-| Idiomas soportados | no aplica (modelo de percepción visual) |
-| Licencia | other (ver limitaciones) |
-| Formato de pesos | no disponible explícitamente; repo de 4,1 GB, compatible con HEAL 0.14.0 / hbdk4-compiler 4.13.1 / horizon_plugin_pytorch 3.4.5 |
+| Arquitectura | Transformer BEV multitarea: backbone HENet-tiny + FPN + BevFormer view transformer + cinco cabezas (SparseBEV-style, ocupación, MapTR-style) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de percepción, no de lenguaje) |
+| Tipos de cuantizacion | float, calibration y hbm (compilado para Horizon J6M/J6P) |
+| Idiomas soportados | no aplica |
+| Licencia | other |
+| Formato de pesos | no disponible (repo de 4,1 GB; pesos para HEAL / hbdk4-compiler) |
 
 ## Arquitectura y entrenamiento
 
-El modelo procesa seis imágenes multivista `(B, 6, 3, 512, 960)` en formato YUV444 con normalización `Normalize(128,128)`. El backbone HENet-tiny usa `block_nums=[4,3,8,6]`, `embed_dims=[64,128,192,384]` y bloques `GroupDWCB`/`AltDWCB`/`DWCB` con downsampling `S2DDown`, inicializado desde el checkpoint `henet_tinym` preentrenado en ImageNet. El neck combina un FPN (`in_strides=[32]` → `out_strides=[32]`, `_dim_=256`) con un `BevFuseModule` (`input_c=384+256` → `fuse_c=256`) en el que la rama lidar está desactivada (`lidar_input=False`). La elevación a BEV se realiza con un `SingleBevFormerViewTransformer` de un solo fotograma, generando un canvas compacto de unos 100 m alrededor del ego.
+El modelo procesa una entrada de seis cámaras con resolución `(B, 6, 3, 512, 960)` en formato YUV444 con normalización de 128. El backbone HENet-tiny emplea bloques `GroupDWCB`/`AltDWCB`/`DWCB` con downsampling `S2DDown`, con configuración `block_nums=[4,3,8,6]` y `embed_dims=[64,128,192,384]`, inicializado desde un checkpoint preentrenado en ImageNet (`henet_tinym`). Sobre él se aplica un FPN con `in_strides=[32]` y `out_strides=[32]` de dimensión 256, seguido de un `BevFuseModule` que fusiona las features del backbone (384 canales) con las del neck (256) en 256 canales; la rama lidar está desactivada (`lidar_input=False`).
 
-Las cinco cabeceras son: detección dinámica con `DenseBEVSparseHead` (8 clases, `num_anchor=384`, `num_decoder=6`, `MemoryBank` con `num_temp_instances=128` para tracking); detección estática con `DenseBEVSparseHead` (2 clases: `traffic_cone`, `barrier`, `num_anchor=200`); ocupación con `BevformerOccDetDecoder` + `BEVOCCHead2D` (`Dz=16`, 18 clases); mapa discreto con `BEVFormerDet2DDecoder` (1 clase `stop_line`, `num_query=100`); y mapa online con `MaptrDetDecoder` + `MapInstanceDetectorHead` (3 clases: `divider`, `ped_crossing`, `boundary`, 20 puntos por polilínea). Las funciones de pérdida incluyen `FocalLoss`, `L1Loss`, `CrossEntropyLoss`, `GaussianFocalLoss`, `MapTRCriterion` y `BevFormer2DCriterion`. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF/DPO (no aplicables en este dominio). La model card indica que esta tarea no tiene etapa QAT.
+La proyección a BEV se realiza con un `SingleBevFormerViewTransformer` de un solo frame, que genera un canvas compacto de unos 100 m alrededor del vehículo. Sobre esa feature compartida operan cinco cabezas: `DenseBEVSparseHead` para objetos dinámicos (8 clases, 384 anchors, 6 decoder layers, `MemoryBank` con 128 instancias temporales para tracking); otro `DenseBEVSparseHead` para estáticos (2 clases: cono y barrera, 200 anchors); `BevformerOccDetDecoder` + `BEVOCCHead2D` para ocupación (`Dz=16`, 18 clases); `BEVFormerDet2DDecoder` para líneas de parada (1 clase, 100 queries); y `MaptrDetDecoder` + `MapInstanceDetectorHead` para mapa online (3 clases: separador, paso de peatones, borde; 20 puntos por polilínea). Las pérdidas combinan Focal, L1, CrossEntropy, GaussianFocal, MapTRCriterion y BevFormer2DCriterion. No se especifican en la información disponible el volumen de datos de entrenamiento, la composición del dataset ni si hubo fases de RLHF/DPO (no aplicables a este tipo de modelo).
 
 ## Capacidades
 
-- Detección 3D de objetos dinámicos (8 clases) a partir de seis cámaras surround, con memoria temporal de 128 instancias para tracking.
-- Detección 3D de objetos estáticos (2 clases: conos de tráfico y barreras).
-- Predicción de ocupación volumétrica con 18 clases semánticas y `Dz=16` en el eje vertical.
-- Detección de líneas de parada (stop lines) como cajas 2D en el espacio BEV.
-- Mapeo vectorizado online de carriles con tres clases (separadores, pasos de peatones, bordes) y polilíneas de 20 puntos.
-- Percepción exclusivamente por cámara, sin dependencia de lidar en inferencia.
-- Consistencia multitarea al compartir una única representación BEV entre las cinco cabeceras.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo de percepción visual especializado.
+- Detección 3D de objetos dinámicos con 8 clases y seguimiento temporal mediante banco de memoria de 128 instancias.
+- Detección 3D de objetos estáticos (conos y barreras) con 200 anchors.
+- Predicción de ocupación volumétrica con 18 clases semánticas y 16 niveles en el eje Z.
+- Detección de líneas de parada como cajas 2D en el plano BEV.
+- Mapeo vectorizado online de carriles con tres clases (separador, paso de peatones, borde) y polilíneas de 20 puntos.
+- Percepción camera-only: no requiere lidar en inferencia.
+- Fusión multitarea sobre una feature BEV compartida, lo que garantiza coherencia geométrica entre tareas.
+- Despliegue optimizado en SoC Horizon J6M y J6P mediante HEAL 0.14.0 y hbdk4-compiler 4.13.1.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo de percepción visual, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Percepción en producción para ADAS/AD embebido: el modelo está calibrado para los SoCs Horizon J6M y J6P, con 13,21 FPS en J6M y 76,17 FPS en J6P, lo que permite integrarlo directamente en unidades de control electrónico automotrices con presupuesto de memoria DDR inferior a 400 MB.
-- Detección y tracking de objetos dinámicos en entorno urbano: la cabecera `DenseBEVSparseHead` con `MemoryBank` de 128 instancias temporales permite seguir vehículos y peatones a lo largo de fotogramas consecutivos usando solo cámaras.
-- Detección de obstáculos estáticos en obras y vías: la cabecera estática (conos y barreras) complementa la detección dinámica para señalizar elementos fijos que condicionan la trayectoria.
-- Estimación de espacio libre y ocupación: la cabecera de ocupación con 18 clases semánticas y 16 niveles verticales permite razonar sobre volúmenes transitables y obstáculos en altura, útil para planificación de trayectorias.
-- Localización y mapeo online de carriles: la cabecera MapTR genera polilíneas de separadores, pasos de peatones y bordes, lo que habilita navegación sin depender exclusivamente de mapas HD previamente cargados.
-- Detección de líneas de parada para control de intersecciones: la cabecera de mapa discreto con 100 queries permite al sistema de planificación detenerse correctamente en cruces y semáforos.
-- Validación y regresión en pipelines de percepción: al compartir una única representación BEV, el modelo simplifica la evaluación de consistencia entre tareas y reduce el coste de integración frente a cinco redes independientes.
+- Percepción de entorno en ADAS nivel 2+: el modelo entrega detecciones dinámicas y estáticas en un único pase, reduciendo la latencia total del stack de percepción frente a ejecutar redes separadas.
+- Planificación de espacio libre: la cabeza de ocupación (18 clases, `Dz=16`) proporciona un mapa volumétrico que el planificador puede usar para evitar colisiones con obstáculos no incluidos en las clases de detección.
+- Localización y mapas: la cabeza MapTR genera polilíneas de carril en tiempo real, útil para sistemas que no dispongan de mapas HD actualizados o para validar su consistencia.
+- Detección de líneas de parada en intersecciones: la cabeza dedicada (`num_query=100`) permite al vehículo detenerse con precisión en cruces regulados por semáforo o señalización.
+- Seguimiento multi-objeto: el `MemoryBank` con 128 instancias temporales permite mantener identidad de objetos entre frames, necesario para predicción de trayectorias.
+- Validación y regresión de percepción: el modelo sirve como referencia cuantitativa (NDS, mIoU, mAP) para comparar variantes de backbone, calibración o compilación en el mismo hardware.
+- Prototipado en vehículo de bajo coste: al ser camera-only y caber en J6M/J6P, permite desplegar percepción BEV sin lidar ni GPUs de gran consumo.
 
 ## Benchmarks y rendimiento
 
-Resultados de precisión publicados en la model card (configuración `March.NASH_M` para J6M, sin etapa QAT):
+Resultados medidos con configuración `March.NASH_M` (J6M); la tarea no tiene fase QAT. Versión HEAL 0.14.0 / hbdk4-compiler 4.13.1 / horizon_plugin_pytorch 3.4.5 (board UCP 3.16.2).
 
-| March | Métrica | float | calibration | hbm |
+| Plataforma | Métrica | float | calibration | hbm |
 |---|---|---|---|---|
 | J6M | Dynamic NDS | 0,4553 | 0,4480 | 0,4535 |
 | J6M | Static NDS | 0,4873 | 0,4839 | 0,4842 |
@@ -60,43 +61,54 @@ Resultados de precisión publicados en la model card (configuración `March.NASH
 | J6M | stop_line NDS | 0,4802 | 0,4762 | 0,4759 |
 | J6M | MapTR mAP | 0,5486 | 0,5405 | 0,5376 |
 
-Métricas de rendimiento (FPS con 8 hilos single-core; latencia single-core single-thread; memoria como pico de uso DDR; fuente `tools/test_perf_all.py`, intervalo de muestreo por defecto 200 ms, perf-time 1):
+Rendimiento (FPS con 8 hilos single-core; latencia single-core single-thread; memoria como pico de uso DDR; fuente `tools/test_perf_all.py`, intervalo de muestreo 200 ms):
 
-| March | Latencia (ms) | FPS | Memoria (MB) |
+| Plataforma | Latencia (ms) | FPS | Memoria (MB) |
 |---|---|---|---|
 | J6M | 77,82 | 13,21 | 386,90 |
 | J6P | 47,65 | 76,17 | 373,50 |
 
-No se han publicado resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no son benchmarks aplicables a este dominio.
+No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- El modelo está diseñado y calibrado para los SoCs Horizon J6M y J6P; no se documenta soporte para GPU convencionales (A100, H100, RTX 4090) en la información disponible.
-- Memoria DDR pico: 386,90 MB en J6M y 373,50 MB en J6P.
-- Latencia: 77,82 ms en J6M (single-core single-thread) y 47,65 ms en J6P.
-- Throughput: 13,21 FPS en J6M (8 hilos single-core) y 76,17 FPS en J6P.
-- Toolchain de despliegue: HEAL 0.14.0, hbdk4-compiler 4.13.1, horizon_plugin_pytorch 3.4.5 (board UCP 3.16.2).
-- No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a este tipo de modelo.
-- No se dispone de información sobre requisitos en GPU consumer.
+- Despliegue objetivo en SoC Horizon J6M y J6P; no se documenta soporte para GPU convencionales.
+- VRAM estimada: no disponible (el modelo se compila a formato `hbm` para NPU Horizon).
+- GPU recomendadas: no aplica; el modelo está calibrado para aceleradores Horizon.
+- Memoria DDR: 386,90 MB en J6M y 373,50 MB en J6P (pico).
+- Latencia: 77,82 ms (J6M) y 47,65 ms (J6P) en single-core single-thread.
+- Throughput: 13,21 FPS (J6M) y 76,17 FPS (J6P) con 8 hilos single-core.
+- Opciones de despliegue: HEAL 0.14.0 + hbdk4-compiler 4.13.1 + horizon_plugin_pytorch 3.4.5; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables).
+- Entrada: 6 cámaras a 512x960 en YUV444.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo se apoya en componentes de referencia publicados (SparseBEV y MapTR), pero no se ofrecen métricas comparativas frente a esas implementaciones ni frente a otros modelos BEV multitarea. Por tanto, la comparativa se considera no disponible.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. Como referencia arquitectónica, el modelo se apoya en dos trabajos publicados con los que comparte diseño de cabezas:
+
+| Modelo | Tipo | Tareas | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BEV Multitask + HENet-tiny | Multitarea BEV camera-only | 5 tareas | 6 cámaras 512x960 | other | Hugging Face (OpenExplorer) |
+| SparseBEV | Detección 3D | 1 tarea | Multi-cámara | no disponible | GitHub (MCG-NJU) |
+| MapTR | Mapeo online | 1 tarea | Multi-cámara | no disponible | GitHub (hustvl) |
+
+Comparativa de rendimiento numérico: no disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo de percepción visual especializado: no es un modelo de lenguaje ni generativo, por lo que no admite prompts, razonamiento textual ni generación de código.
-- Dependencia total de cámaras: al desactivar la rama lidar en inferencia, la precisión puede degradarse en condiciones de baja iluminación, lluvia, niebla o deslumbramiento.
-- Precisión moderada en ocupación: el mIoU de 0,3422 en J6M indica margen de mejora en la estimación volumétrica.
-- Calibrado para hardware específico: los resultados de latencia y FPS corresponden a Horizon J6M/J6P; el comportamiento en otras plataformas no está documentado.
-- Licencia "other": no se especifican los términos exactos de uso comercial; es imprescindible revisar las condiciones del autor antes de un despliegue en producción.
-- No se documentan sesgos, riesgos de alucinación ni cobertura idiomática por tratarse de un modelo de percepción; sin embargo, el rendimiento puede variar según la geografía, el tipo de vía y las condiciones meteorológicas del dataset de entrenamiento (no disponible).
-- No se dispone de información sobre el dataset de entrenamiento, lo que limita la evaluación de sesgos de dominio y de generalización.
-- La model card advierte de que HENet y el ensamblaje multitarea son implementaciones internas de HEAL, y que los repos oficiales de SparseBEV y MapTR usan backbones y configuraciones de una sola tarea diferentes.
+- Modelo de percepción visual: no procesa lenguaje, no soporta tool calling ni razonamiento simbólico.
+- Dependencia de cámara: sin lidar en inferencia, el rendimiento puede degradarse en condiciones de baja iluminación, lluvia, deslumbramiento o cámaras sucias.
+- Métricas modestas: NDS dinámico de 0,4553 y mIoU de ocupación de 0,3422 indican margen de mejora; no apto para conducción autónoma nivel 4+ sin validación adicional.
+- Licencia "other": es imprescindible revisar los términos exactos antes de cualquier uso comercial; no es una licencia open source estándar.
+- Calibración específica: los resultados están medidos en J6M/J6P con versiones concretas de HEAL y hbdk4-compiler; cambios de versión pueden alterar precisión y latencia.
+- Idiomas: no aplica; el modelo no tiene capacidades lingüísticas.
+- Riesgo de alucinación: en el contexto de percepción, se traduce en detecciones falsas positivas o mapas inconsistentes; requiere validación con ground truth en el dominio de despliegue.
+- Sesgos: no documentados en la información disponible; el dataset de entrenamiento no se especifica.
+- Sin fase QAT declarada, la variante `hbm` puede presentar pequeñas diferencias de precisión frente a `float`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OpenExplorer/bev_multitask_henet_tinym
+- Hugging Face: https://huggingface.co/OpenExplorer/bev_multitask_henet_tinym
+- Blog de referencia Horizon (Dense multitask_v3.0): https://developer.horizon.auto/blog/14189
 - Repositorio SparseBEV: https://github.com/MCG-NJU/SparseBEV
 - Paper SparseBEV: https://arxiv.org/abs/2308.09244
 - Repositorio MapTR: https://github.com/hustvl/MapTR

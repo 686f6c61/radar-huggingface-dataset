@@ -2,54 +2,51 @@
 
 ## Resumen
 
-BiggaMode-12B-GGUF es la version cuantizada en formato GGUF de BiggaMode-12B, un ajuste fino del modelo Gemma 4 12B desarrollado por Le Labs. El modelo esta especializado en generar conversaciones de tono comico imitando un registro linguistico concreto: ingles afroamericano vernacular (AAVE) y jerga de Nueva York, con un estilo descarado, humoristico y con lenguaje explicito. No es un modelo de proposito general, sino una pieza de entretenimiento conversacional orientada a roleplay y humor.
+BiggaMode-12B-GGUF es la versión cuantizada en formato GGUF de BiggaMode-12B, un ajuste fino del modelo Gemma 4 12B desarrollado por Le Labs. Se trata de un modelo de generación de texto orientado a roleplay y humor conversacional que imita el registro lingüístico del inglés afroamericano vernáculo (AAVE) con jerga neoyorquina del Bronx. El modelo está pensado exclusivamente para conversación recreativa en inglés y declara explícitamente que no debe usarse como fuente de información fiable.
 
-Tecnicamente se trata de un transformer denso de 11.907.350.576 parametros (aproximadamente 12B), derivado de la familia Gemma 4 de Google, distribuido bajo licencia Apache 2.0 segun los metadatos del repositorio, aunque la model card enlaza a la licencia especifica de Gemma 4. El repositorio incluye unicamente pesos cuantizados en GGUF, pensados para su uso en llama.cpp, LM Studio y Ollama, con dos variantes de cuantizacion: Q4_K_M (7,4 GB) y Q8_0 (12,7 GB).
+Con 11.907.350.576 parámetros totales (aproximadamente 12B), el modelo se distribuye en cinco cuantizaciones GGUF que van de Q3_K_M (6,1 GB) a Q8_0 (12,7 GB), lo que permite su despliegue en equipos de consumo con entre 8 y 16 GB de memoria libre. La licencia declarada es Apache 2.0, aunque la model card enlaza a la licencia de Gemma 4 de Google, lo que introduce una ambigüedad relevante para uso comercial.
 
-La relevancia de esta ficha es acotada: se trata de un modelo de nicho, con cero descargas y cero likes en el momento de la consulta, y con advertencias explicitas del autor sobre contenido no apto para todos los publicos. Resulta util como ejemplo de ajuste fino estilistico sobre una base Gemma y como caso de estudio de los riesgos de sesgo y toxicidad en modelos conversacionales, pero no esta pensado para tareas de produccion que requieran fiabilidad factual.
+La relevancia de esta ficha reside en documentar un caso de ajuste fino con fines de entretenimiento sobre una base Gemma 4, con advertencias explícitas de contenido para adultos y lenguaje explícito, y con un conjunto de parámetros de inferencia recomendados por el autor (temperatura 0,8, top-p 0,95, thinking desactivado y sin system prompt).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Gemma 4 12B) |
-| Parametros totales | 11.907.350.576 (aproximadamente 12B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (fine-tune de Gemma 4 12B); detalles especificos no disponibles |
+| Parametros totales | 11.907.350.576 |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (7,4 GB), Q8_0 (12,7 GB) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 (la model card enlaza a la licencia de Gemma 4) |
+| Tipos de cuantizacion | Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 (con enlace a la licencia de Gemma 4 en la model card) |
 | Formato de pesos | GGUF |
-| Modelo base | Le-Labs/BiggaMode-12B (a su vez fine-tune de Gemma 4 12B) |
-| Tamano del repositorio | 20,1 GB |
-| Pipeline | text-generation |
-| Libreria | gguf |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Gemma 4 12B, un transformer denso decoder-only de aproximadamente 12.000 millones de parametros. Sobre esa base, Le Labs realizo un ajuste fino orientado a estilo conversacional y humor, segun indica la model card. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o ajuste supervisado clasico.
+El modelo es un ajuste fino del modelo base Le-Labs/BiggaMode-12B, que a su vez deriva de Gemma 4 12B. La arquitectura subyacente es, por tanto, la de un transformer decoder-only de la familia Gemma 4, con aproximadamente 11,9 mil millones de parámetros. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en el ajuste.
 
-La innovacion tecnica destacable no esta en la arquitectura sino en la especializacion estilistica: el modelo reproduce de forma deliberada un registro linguistico concreto (AAVE y jerga del Bronx) y un tono comico con lenguaje explicito. El autor recomienda parametros de inferencia especificos: temperatura 0,8, top-p 0,95, modo thinking desactivado y sin system prompt. La distribucion en GGUF permite ejecucion local en CPU y GPU de consumo mediante llama.cpp, LM Studio y Ollama.
+La model card indica que el ajuste busca reproducir un registro conversacional concreto (AAVE, jerga del Bronx, lenguaje soez) y recomienda desactivar el modo de razonamiento (thinking off) y no usar system prompt. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. La versión publicada en este repositorio es únicamente la cuantización GGUF del modelo base, generada para su uso con llama.cpp, LM Studio y Ollama.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con estilo comico y jerga AAVE/neoyorquina.
-- Roleplay y entretenimiento conversacional multi-turno.
-- Humor y respuestas con lenguaje explicito (18+).
+- Generación de texto conversacional en inglés con un estilo marcado de roleplay y humor.
+- Reproducción de registro lingüístico AAVE y jerga neoyorquina del Bronx.
+- Conversación multi-turno (soporte conversacional declarado en los tags).
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Modelo solo texto: no soporta visión, audio ni otras modalidades.
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingue limitada al ingles.
-- No se documenta vision, audio ni modo thinking funcional (el autor recomienda desactivarlo).
-- No fiable para datos factuales: el propio autor advierte que es solo comedia.
+- Modo thinking desactivado por recomendación del autor.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Entretenimiento conversacional local: el modelo puede ejecutarse en un Mac de 16 GB con la cuantizacion Q4_K_M para generar respuestas humoristicas en un chatbot personal, gracias a su tamano contenido y formato GGUF.
-- Roleplay creativo: util para guiones o interacciones de ficcion donde se busca un personaje con voz marcada y jerga concreta, aprovechando el ajuste fino estilistico.
-- Estudio de sesgos y toxicidad: sirve como caso de analisis de como un fine-tune puede amplificar registros marcados y lenguaje ofensivo, util en investigacion sobre seguridad de modelos.
-- Pruebas de despliegue GGUF: permite validar pipelines de inferencia con llama.cpp, LM Studio u Ollama usando un modelo de 12B en hardware de consumo.
-- Generacion de contenido de humor para prototipos: para demos internas de aplicaciones de entretenimiento donde el tono explicito sea aceptable y controlado.
-- Benchmark de cuantizacion: comparar la fidelidad de Q4_K_M frente a Q8_0 respecto al modelo base original en tareas de estilo y coherencia conversacional.
+- Roleplay y entretenimiento conversacional: el modelo está diseñado para mantener personajes con un registro lingüístico concreto, adecuado para chatbots de ocio y demos de humor.
+- Generación de diálogos con estilo: útil para guionistas o creadores de contenido que necesiten replicar un registro AAVE y jerga del Bronx en inglés.
+- Pruebas de persona y tono en investigación: sirve como caso de estudio de cómo un ajuste fino sobre Gemma 4 modifica el registro conversacional.
+- Demos locales en equipos de consumo: las cuantizaciones Q3_K_M y Q4_K_M permiten ejecutar el modelo en máquinas con 8-10 GB de memoria libre mediante llama.cpp, LM Studio u Ollama.
+- Evaluación de seguridad y filtrado de contenido: útil para probar sistemas de moderación frente a lenguaje explícito y términos sensibles declarados en la model card.
+- Experimentación con parámetros de muestreo: el autor recomienda temperatura 0,8 y top-p 0,95, lo que permite comparar configuraciones de decodificación en un modelo de 12B.
 
 ## Benchmarks y rendimiento
 
@@ -57,35 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: aproximadamente 10 GB libres para Q4_K_M (7,4 GB de pesos mas overhead) y aproximadamente 16 GB para Q8_0 (12,7 GB de pesos mas overhead).
-- GPU recomendadas: no especificadas por el autor; por tamano, tarjetas con 16-24 GB de VRAM (RTX 4090, RTX 3090, A10G) permiten Q8_0 con comodidad; Q4_K_M cabe en GPUs de 12-16 GB.
-- Cabe en GPU de consumo: si, en tarjetas de 12 GB o mas con Q4_K_M; el autor menciona explicitamente Macs de 16 GB y de 24 GB o mas.
+- VRAM/memoria estimada segun cuantizacion (datos del autor):
+  - Q3_K_M: 6,1 GB, requiere unos 8 GB libres (equipos de 8-12 GB).
+  - Q4_K_M: 7,4 GB, requiere unos 10 GB libres (por ejemplo, un Mac de 16 GB).
+  - Q5_K_M: 8,5 GB, requiere unos 12 GB libres.
+  - Q6_K: 9,8 GB, requiere unos 14 GB libres.
+  - Q8_0: 12,7 GB, requiere unos 16 GB libres (Mac de 24 GB o superior).
+- GPU recomendadas: no disponible de forma explicita; las cuantizaciones bajas caben en GPUs de consumo con 8-16 GB de VRAM.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB de VRAM para Q3_K_M y 16 GB para Q8_0.
 - Opciones de despliegue: llama.cpp, LM Studio y Ollama (segun la model card).
-- Latencia y throughput: no disponibles.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| BiggaMode-12B-GGUF | ~12B | no disponible | Apache 2.0 | GGUF | Fine-tune comico de Gemma 4 12B |
-| Gemma 4 12B (base) | ~12B | no disponible | Licencia Gemma 4 | safetensors/GGUF | Modelo generalista de Google |
-| Modelos de roleplay GGUF de ~12B | variable | variable | variable | GGUF | Categoria afina a personajes y estilo |
+| BiggaMode-12B-GGUF | 11,9B | no disponible | apache-2.0 | GGUF | Fine-tune de Gemma 4 12B para roleplay/humor |
+| Gemma 4 12B (base) | ~12B | no disponible | licencia Gemma 4 | safetensors, GGUF | Modelo generalista del que deriva |
+| BiggaMode-12B (original) | 11,9B | no disponible | apache-2.0 | safetensors | Version sin cuantizar del mismo ajuste |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a parametros, licencia y formato.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contenido no apto para todos los publicos: lenguaje explicito y uso del termino racial en su forma vernacular en casi todas las respuestas, segun el autor.
-- Alto riesgo de sesgo y toxicidad por diseno del ajuste fino; no adecuado para entornos profesionales o de cara al publico sin filtros.
-- Riesgo elevado de alucinacion: el autor advierte explicitamente que no se confie en el para datos factuales.
-- Solo ingles; sin soporte multilingue documentado.
-- Longitud de contexto no documentada.
-- Ambiguedad de licencia: los metadatos indican Apache 2.0, pero la model card enlaza a la licencia de Gemma 4, lo que conviene verificar antes de uso comercial.
-- Modelo de nicho con cero descargas y cero likes en el momento de la consulta; sin validacion comunitaria.
-- No recomendado para produccion que requiera fiabilidad, moderacion o cumplimiento normativo.
+- Contenido para adultos (18+): lenguaje explícito e inclusion del término racial en su forma vernácula (-a) en casi todas las respuestas, segun la model card.
+- Riesgo de alucinación elevado: el autor advierte explícitamente que no debe usarse para datos factuales ("don't trust it for facts").
+- Sesgos: el modelo reproduce un estereotipo lingüístico y cultural concreto, lo que puede resultar ofensivo o inapropiado en contextos profesionales.
+- Idioma: solo inglés; no se documenta soporte de castellano ni otras lenguas.
+- Contexto: la longitud de contexto no está documentada en la información disponible.
+- Licencia: aunque se declara Apache 2.0, la model card enlaza a la licencia de Gemma 4, lo que genera ambigüedad sobre las restricciones de uso comercial; conviene verificar antes de producción.
+- Uso en producción: no recomendado para atención al cliente, generación de código ni tareas factuales; su ámbito es el entretenimiento.
+- El tag not-for-all-audiences implica que no es apto para audiencias generales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Le-Labs/BiggaMode-12B-GGUF
-- Modelo base: https://huggingface.co/Le-Labs/BiggaMode-12B
-- Licencia Gemma 4 referenciada: https://ai.google.dev/gemma/docs/gemma_4_license
+- Modelo base (sin cuantizar): https://huggingface.co/Le-Labs/BiggaMode-12B
+- Licencia de Gemma 4 referenciada: https://ai.google.dev/gemma/docs/gemma_4_license

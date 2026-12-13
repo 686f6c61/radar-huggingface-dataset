@@ -2,96 +2,94 @@
 
 ## Resumen
 
-SZL-Lean-Invariants-1.7B es un adaptador QLoRA publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3-1.7B. No se trata de un modelo completo, sino de un conjunto de pesos PEFT (LoRA con rango 8 y configuración rsLoRA) que se carga sobre el transformer de 1,7 mil millones de parámetros de Qwen. El adaptador se ha entrenado mediante SFT supervisado sobre el dataset SZLHOLDINGS/lean-invariants-sft-v1, un conjunto de 304 filas orientado a invariantes formales y razonamiento tipo Lean.
+SZL-Lean-Invariants-1.7B es un adaptador PEFT (QLoRA con rsLoRA) sobre el modelo base Qwen/Qwen3-1.7B, publicado por la organizacion SZLHOLDINGS dentro de su campana interna "W28T9 resurrection lane". No es un modelo entrenado desde cero, sino un ajuste fino supervisado (SFT) sobre el dataset propietario SZLHOLDINGS/lean-invariants-sft-v1, orientado a generacion de texto conversacional. El nombre comercial propuesto en la model card es "Sut'i Lean-Invariants-1.7B", aunque el identificador del repositorio no cambia.
 
-El modelo se enmarca en la campaña interna "W28T9 estate resurrection lane" de SZL Holdings, una iniciativa de recuperación de adaptadores con trazabilidad de recibos (receipts-first). La model card incluye ficheros de auditoría con hashes SHA-256, un manifiesto holográfico firmado y recibos de entrenamiento que documentan la ejecución: 120 pasos, 3,16 épocas, pérdida de entrenamiento de 1,69 y un tiempo de ejecución de 160,82 segundos sobre una NVIDIA RTX A6000.
+El modelo hereda la arquitectura transformer decoder-only de Qwen3-1.7B, con aproximadamente 1.700 millones de parametros totales, y anade un adaptador LoRA de rango 8 con la variante rsLoRA. El entrenamiento registrado en los receipts del repositorio consistio en 304 filas de datos, 120 pasos y 3,16 epochs, con una perdida de entrenamiento final de 1,6904 y un tiempo de ejecucion de 160,82 segundos sobre una unica GPU NVIDIA RTX A6000.
 
-Su relevancia es limitada y muy específica: es un adaptador pequeño, de nicho, con pocas descargas (116) y un único like, pensado para experimentación interna más que para producción general. La licencia Apache 2.0 y el hecho de heredar la arquitectura de Qwen3-1.7B lo hacen fácil de probar, pero su valor real depende de si la tarea de invariantes Lean justifica el ajuste.
+La relevancia de esta ficha es limitada: se trata de un adaptador de nicho con 125 descargas, un "like" y un unico resultado de evaluacion interna (3 de 6 en una bateria de seis pruebas denominada "estate-battery-6probe"). No hay benchmarks publicos estandar, ni datos de idiomas, ni documentacion de composicion del dataset. Resulta util como ejemplo de publicacion "receipts-first" con trazabilidad criptografica (hashes sha256 y firmas), pero no como modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-1.7B) + adaptador LoRA (PEFT) |
-| Parametros totales | 1,7 mil millones (modelo base); adaptador LoRA de rango 8 (número exacto de parámetros del adaptador no disponible) |
+| Arquitectura | Transformer decoder-only (base Qwen3-1.7B) con adaptador PEFT QLoRA r=8 rsLoRA |
+| Parametros totales | ~1.700 millones (modelo base Qwen3-1.7B); el adaptador anade un numero no especificado de parametros |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada de Qwen3-1.7B; no confirmada en la información) |
-| Tipos de cuantizacion | QLoRA (cuantización 4-bit durante el entrenamiento); cuantizaciones de inferencia no especificadas |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3-1.7B, no declarada en la model card) |
+| Tipos de cuantizacion | QLoRA implica cuantizacion del base durante el entrenamiento; formatos de inferencia no declarados |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); librería peft |
+| Formato de pesos | safetensors (adaptador PEFT); libreria peft |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-1.7B, un transformer decoder-only de 1,7 mil millones de parámetros. El ajuste se realizó con QLoRA: el modelo base se cuantiza a 4 bits y se entrenan únicamente los pesos LoRA de rango 8 con rsLoRA (rank-stabilized LoRA), una variante que estabiliza el entrenamiento al escalar la contribución del adaptador por la raíz del rango. La relación declarada en el YAML es `adapter`, por lo que no se distribuyen los pesos completos del modelo.
+El adaptador se entrena sobre Qwen/Qwen3-1.7B, un transformer decoder-only de la familia Qwen3. La tecnica de ajuste es QLoRA con rango 8 y rsLoRA (rank-stabilized LoRA), lo que permite entrenar con el modelo base cuantizado en 4 bits y aplicar las actualizaciones de bajo rango en precision superior. El dataset de SFT, SZLHOLDINGS/lean-invariants-sft-v1, contiene 304 filas segun el training_receipt.json; no se documenta su composicion tematica, su procedencia ni el proceso de filtrado.
 
-El entrenamiento usó SFT sobre el dataset SZLHOLDINGS/lean-invariants-sft-v1, con 304 filas, 120 pasos y 3,16 épocas. La pérdida final de entrenamiento fue de 1,6904 y el tiempo total de 160,82 segundos en una RTX A6000 (49.140 MiB de VRAM, driver 595.91.07). No se documentan fases de RLHF, DPO ni datos de preferencias. La model card incluye recibos verificables (training_receipt.json, training_receipt.unsloth.json) con hashes SHA-256, lo que aporta trazabilidad poco habitual en adaptadores de este tamaño.
+Los receipts del repositorio registran 120 pasos de optimizacion, 3,1579 epochs, una perdida de entrenamiento de 1,6904 y un tiempo total de 160,82 segundos en una RTX A6000 con 49.140 MiB de VRAM. No se menciona uso de RLHF, DPO ni decodificacion especulativa. La unica innovacion destacable es el enfoque de trazabilidad: hashes sha256, firmas criptograficas del manifiesto holo y un fichero de auditoria que verifica las afirmaciones "MEASURED" y "PASS" de la model card. No hay informacion sobre el numero de tokens de entrenamiento ni sobre la mezcla de datos.
 
 ## Capacidades
 
-- Generación de texto conversacional sobre el modelo base Qwen3-1.7B.
-- Razonamiento sobre invariantes formales y tareas tipo Lean, según el dataset de entrenamiento declarado.
-- Herencia de las capacidades del modelo base Qwen3-1.7B (generación, código y matemáticas básicas), aunque el adaptador puede degradarlas al estar especializado.
-- Soporte de tool calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- Generacion de texto conversacional, heredada del modelo base Qwen3-1.7B.
+- Ajuste especifico sobre el dataset lean-invariants-sft-v1, cuya tematica concreta no se documenta.
+- Soporte de tool calling y function calling: no confirmado en la model card; depende del modelo base y del entrenamiento, no verificado.
+- Razonamiento multi-paso y agentes: no documentado.
+- Capacidades multilingues: no disponibles; la model card no declara idiomas.
+- Modo "thinking": no declarado; el modelo base Qwen3 lo soporta, pero el adaptador no lo menciona.
+- Vision o audio: no soportado (modelo puramente de texto).
 
 ## Casos de uso
 
-- Experimentación con invariantes formales: el adaptador se puede cargar sobre Qwen3-1.7B para probar la generación de invariantes en asistentes de demostración Lean, aprovechando el ajuste específico del dataset.
-- Investigación en ajuste eficiente: sirve como ejemplo reproducible de QLoRA con rsLoRA y recibos de entrenamiento auditables para estudiar configuraciones de bajo rango.
-- Prototipado de asistentes matemáticos de nicho: con 1,7B de parámetros y un adaptador ligero, se puede desplegar en local para validar flujos de razonamiento formal antes de escalar a modelos mayores.
-- Docencia y formación: el reducido tamaño permite ejecutarlo en hardware de consumo y explicar el ciclo completo de QLoRA, desde la cuantización 4-bit hasta la carga del adaptador con PEFT.
-- Evaluación de trazabilidad: los ficheros de recibos y el manifiesto firmado permiten auditar la procedencia de los pesos en entornos donde se exige reproducibilidad.
-- Base para fine-tuning adicional: al ser un adaptador Apache 2.0 sobre Qwen3-1.7B, se puede combinar con otros adaptadores o continuar el entrenamiento con datos propios de dominios formales.
+- Prototipado de asistentes conversacionales de dominio acotado: el adaptador puede desplegarse sobre Qwen3-1.7B para experimentar con respuestas especializadas en el dominio de lean-invariants, con la ventaja de que el adaptador pesa muy poco y se puede cargar junto al base.
+- Investigacion sobre tecnicas QLoRA y rsLoRA: sirve como ejemplo reproducible de un pipeline de ajuste con receipts verificables, util para estudiar trazabilidad de entrenamiento.
+- Pruebas de evaluacion de adaptadores pequenos: su bateria interna de seis pruebas permite comparar metodologias de evaluacion en entornos con recursos limitados.
+- Despliegue en hardware de consumo: al ser un adaptador sobre un modelo de 1,7B, puede ejecutarse en GPUs consumer (por ejemplo, RTX 3060 de 12 GB) combinando el base cuantizado y el adaptador.
+- Fine-tuning incremental: el adaptador puede servir como punto de partida para nuevos ajustes sobre Qwen3-1.7B en tareas relacionadas.
+- Auditoria de publicaciones de modelos: el repositorio es un caso de estudio de model cards con receipts criptograficos, util para equipos que disenan procesos de publicacion internos.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una evaluación interna denominada "estate-battery-6probe" con un resultado de 3/6 (3 aciertos de 6 pruebas) sobre una RTX A6000. No se especifican los nombres ni la naturaleza de las seis pruebas.
-
-| Evaluacion | Resultado | Base |
+| Evaluacion | Resultado | Contexto |
 |---|---|---|
-| estate-battery-6probe | 3/6 (pass=3, n=6) | evaluations/estate-battery-6probe.json |
-| Pérdida de entrenamiento | 1,6904 | training_receipt.json |
-| Pasos / épocas | 120 / 3,16 | training_receipt.json |
+| estate-battery-6probe | 3/6 (3 pass, n=6) | Bateria interna de seis pruebas registrada en evaluations/estate-battery-6probe.json |
+| Perdida de entrenamiento | 1,6904 | 120 pasos, 3,16 epochs, 304 filas |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base en FP16 requiere aproximadamente 3,4 GB; en 4-bit, alrededor de 1 GB. El adaptador LoRA añade una cantidad marginal (rango 8).
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para FP16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 para despliegues mayores.
-- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más en FP16 y en 4 GB o más con cuantización 4-bit.
-- Opciones de despliegue: PEFT + Transformers para cargar el adaptador; llama.cpp u Ollama si se fusiona y convierte a GGUF; vLLM o TGI tras fusionar el adaptador con el modelo base.
-- Latencia y throughput: no disponible en la información proporcionada. El entrenamiento se completó en 160,82 segundos sobre una RTX A6000, dato no extrapolable a inferencia.
+- VRAM estimada para inferencia: el modelo base Qwen3-1.7B en FP16 ocupa aproximadamente 3,4 GB; en cuantizacion 4 bits, alrededor de 1 GB. El adaptador anade una cantidad marginal.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para el base en FP16; una RTX 3060, RTX 4060 o superior es suficiente.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna de gama media.
+- Opciones de despliegue: la libreria declarada es peft; el adaptador puede cargarse con transformers + peft, y combinarse con llama.cpp u Ollama si se fusiona con el base y se convierte a GGUF. vLLM y TGI requieren fusion previa del adaptador.
+- Latencia y throughput: no disponibles. El entrenamiento se completo en 160,82 segundos en una RTX A6000, lo que da una idea del bajo coste computacional del ajuste, pero no de la inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Tipo | Disponibilidad |
 |---|---|---|---|---|---|
-| SZL-Lean-Invariants-1.7B | 1,7B (base) + LoRA r8 | No disponible | Apache 2.0 | safetensors (PEFT) | Adaptador especializado en invariantes Lean |
-| Qwen/Qwen3-1.7B | 1,7B | No disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Modelo base sin ajuste; capacidades generales |
-| Adaptadores LoRA genéricos sobre Qwen3-1.7B | 1,7B (base) + LoRA | No disponible | Variable | safetensors (PEFT) | Sin dataset ni recibos auditables documentados |
+| SZL-Lean-Invariants-1.7B | ~1,7B (base) + adaptador | No disponible | Apache 2.0 | Adaptador PEFT sobre Qwen3-1.7B | Hugging Face |
+| Qwen/Qwen3-1.7B | ~1,7B | No disponible en esta ficha | Apache 2.0 | Modelo base completo | Hugging Face |
+| Adaptadores QLoRA genericos sobre Qwen3-1.7B | ~1,7B (base) + adaptador | Depende del base | Variable | Adaptador PEFT | Hugging Face |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
+La comparativa con alternativas de la misma categoria es limitada porque el modelo es un adaptador de nicho sin benchmarks publicos. Frente al modelo base Qwen3-1.7B, la unica diferencia medible es el ajuste sobre 304 filas y la perdida de entrenamiento registrada; no hay evidencia de mejora en tareas estandar.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador, no un modelo completo: requiere descargar y cargar Qwen/Qwen3-1.7B por separado.
-- El dataset de entrenamiento es muy pequeño (304 filas), lo que limita la generalización y aumenta el riesgo de sobreajuste.
-- El resultado de la evaluación interna es 3/6, es decir, la mitad de las pruebas fallidas; no hay evidencia de rendimiento sólido.
-- No se documentan sesgos conocidos, pero al heredar el modelo base puede reproducir los sesgos de Qwen3-1.7B.
-- Riesgo de alucinación inherente a los modelos de 1,7B, especialmente en razonamiento formal y matemáticas.
-- Idiomas soportados no declarados; el comportamiento multilingüe no está garantizado.
-- La licencia Apache 2.0 permite uso comercial, pero la model card no ofrece garantías ni soporte.
-- La nomenclatura y la parafernalia de la model card (nombres en quechua, manifiestos holográficos) no implican validación externa; conviene tratar las afirmaciones como declaraciones del autor.
-- No hay información sobre tool calling, agentes ni modo thinking; no asumir estas capacidades.
+- Dataset de entrenamiento muy pequeno (304 filas) y sin documentacion de composicion, lo que limita la generalizacion y aumenta el riesgo de sobreajuste.
+- Ausencia total de benchmarks publicos estandar; el unico dato es una bateria interna de seis pruebas con resultado 3/6.
+- Idiomas soportados no declarados; no se puede asumir un rendimiento multilingue fiable.
+- Riesgo de alucinacion inherente al modelo base Qwen3-1.7B, agravado por el ajuste sobre un dominio acotado.
+- Sesgos desconocidos: no se documenta el proceso de filtrado ni la procedencia de los datos.
+- Licencia Apache 2.0 permite uso comercial, pero la falta de documentacion sobre el dataset de SFT impide verificar la procedencia de los datos de entrenamiento.
+- La model card incluye elementos promocionales (banners SVG, nombres en quechua, insignias) que no aportan informacion tecnica verificable; conviene tratarla con cautela.
+- El repositorio tiene 0,0 GB de tamano reportado y 125 descargas, lo que sugiere un uso muy limitado y poca validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Lean-Invariants-1.7B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Dataset de entrenamiento: https://huggingface.co/datasets/SZLHOLDINGS/lean-invariants-sft-v1
-- Organización: https://huggingface.co/SZLHOLDINGS
-- Repositorio del autor: https://github.com/szl-holdings
+- Dataset de SFT: https://huggingface.co/datasets/SZLHOLDINGS/lean-invariants-sft-v1
+- Organizacion: https://huggingface.co/SZLHOLDINGS
+- Repositorio GitHub de la organizacion: https://github.com/szl-holdings
+- Receipt de evaluacion: https://huggingface.co/SZLHOLDINGS/SZL-Lean-Invariants-1.7B/blob/16d25e0d2eb6d555272c38dafaef0d2f1fb9e138/evaluations/estate-battery-6probe.json
+- Receipt de entrenamiento: https://huggingface.co/SZLHOLDINGS/SZL-Lean-Invariants-1.7B/blob/16d25e0d2eb6d555272c38dafaef0d2f1fb9e138/training_receipt.json

@@ -2,54 +2,54 @@
 
 ## Resumen
 
-Super-Vision-Qwen3.5-9B-GGUF es una cuantizacion estatica del modelo Super-Vision-Qwen3.5-9B, publicada por mradermacher a partir del modelo original de rohanarun. Se trata de una conversión a formato GGUF orientada a inferencia local y despliegue en hardware de consumo, con el objetivo de reducir el peso del modelo manteniendo la mayor parte de su capacidad. El modelo base cuenta con aproximadamente 8.953.803.264 parámetros (unos 9B), lo que lo sitúa en la gama media de modelos conversacionales.
+Super-Vision-Qwen3.5-9B es un modelo multimodal de tipo vision-lenguaje construido sobre una base Qwen3.5 de 9B y afinado por rohanarun para tareas de segmentacion, grounding visual y razonamiento sobre imagenes. La version aqui descrita es la cuantizacion GGUF publicada por mradermacher, que convierte los pesos originales en formatos optimizados para inferencia local con llama.cpp y derivados, manteniendo los ficheros mmproj necesarios para el procesamiento de imagen.
 
-La relevancia de esta ficha radica en que el repositorio GGUF es el artefacto que la mayoría de desarrolladores usará realmente en producción o en local, ya que permite ejecutar el modelo con llama.cpp, Ollama o LM Studio sin necesidad de GPUs de datacenter. Sin embargo, la información publicada es muy escasa: no se detallan arquitectura interna, datos de entrenamiento, licencia ni idiomas soportados, por lo que buena parte de las especificaciones quedan como no disponibles.
+El modelo resuelve el problema de ejecutar tareas de vision y grounding en hardware de consumo, algo habitualmente reservado a modelos mucho mas grandes o a APIs en la nube. Al partir de una base de 9B parametros (8.953.803.264 exactos) y ofrecer cuantizaciones desde Q2_K hasta f16, permite desplegar un pipeline multimodal completo en una sola GPU consumer o incluso en CPU con cuantizaciones agresivas.
 
-El modelo se presenta con la etiqueta "conversational" y está pensado para tareas de diálogo, aunque el nombre sugiere una posible orientación a visión ("Super-Vision"), dato que no se puede confirmar con la información disponible. La fecha de creación del repositorio (diciembre de 2026) y la ausencia de descargas o likes indican que se trata de una publicación reciente y sin validación comunitaria.
+Su relevancia actual radica en la combinacion de tres factores: licencia Apache 2.0 (uso comercial sin restricciones adicionales), disponibilidad de cuantizaciones listas para usar y una orientacion especifica a segmentacion y grounding, capacidades menos cubiertas por los modelos genericos de vision-lenguaje. La model card original no documenta la longitud de contexto ni la composicion del dataset de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 8.953.803.264 (aprox. 9B) |
+| Arquitectura | Transformer multimodal (vision-lenguaje) sobre base Qwen3.5; detalles no disponibles |
+| Parametros totales | 8.953.803.264 (8,95B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
-| Tamano del repo | 78,2 GB |
-| Version de cuantizacion | 2 |
-| Tipo de conversion | hf |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | ingles (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (con ficheros mmproj separados para el encoder visual) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base Super-Vision-Qwen3.5-9B en la documentación proporcionada. El nombre sugiere una base derivada de Qwen3.5 con aproximadamente 9B de parámetros, pero no se confirma si se trata de un transformer denso, un modelo híbrido o una variante con capacidades de visión. Tampoco se detallan el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un modelo multimodal con capacidad de vision, segmentacion, grounding y razonamiento, construido sobre una base Qwen3.5 de 9B. La presencia de ficheros mmproj separados (en Q8_0 y f16) confirma una arquitectura de dos componentes: un encoder visual proyectado al espacio del modelo de lenguaje, formato habitual en la familia Qwen-VL y compatible con llama.cpp.
 
-Respecto a la cuantización, el repositorio de mradermacher aplica cuantización estática (quantize_version 2) sobre los pesos en formato Hugging Face convertidos a GGUF, con output_tensor_quantised activado. Se ofrecen múltiples niveles de cuantización, desde x-f16 (máxima fidelidad) hasta Q2_K (máxima compresión), pasando por IQ4_XS para un equilibrio entre tamaño y calidad. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). Las etiquetas de la model card mencionan "halo" y "whitecircle", terminos propios del autor que no vienen acompanados de explicacion tecnica.
 
 ## Capacidades
 
-- Generación de texto conversacional: el repositorio está etiquetado como "conversational", por lo que se orienta a diálogo multi-turno.
-- Posible soporte de visión: el nombre "Super-Vision" sugiere capacidades multimodales, aunque no se confirma en la información disponible.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" indica que puede servirse mediante infraestructura de endpoints compatibles con la API de Hugging Face.
-- Ejecución local: al estar en formato GGUF, es compatible con llama.cpp, Ollama y LM Studio.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking o razonamiento explícito: no disponible.
+- Generacion de texto y razonamiento multimodal sobre imagenes.
+- Segmentacion de imagenes (segmentation), segun las etiquetas del modelo.
+- Grounding visual: localizacion de objetos o regiones descritas en lenguaje natural.
+- Razonamiento visual multi-paso (etiqueta "reasoning").
+- Procesamiento de imagen mediante encoder visual separado (mmproj).
+- Conversacion multi-turno (etiqueta "conversational").
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Capacidades de agente: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: solo se declara ingles.
+- Modo thinking explicito (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede desplegarse en un equipo de sobremesa con llama.cpp u Ollama para mantener conversaciones multi-turno sin conexión a internet, gracias a su tamaño de 9B y a las cuantizaciones Q4_K_M o Q5_K_M que reducen el peso a un rango manejable.
-- Prototipado rápido de chatbots: al estar disponible en GGUF con múltiples niveles de cuantización, un desarrollador puede probar distintas configuraciones de calidad/velocidad antes de comprometerse con un despliegue en producción.
-- Procesamiento de documentos conversacionales: si el modelo base conserva la ventana de contexto de la familia Qwen, podría emplearse para resumir o extraer información de documentos largos, aunque este dato no está confirmado.
-- Evaluación comparativa de cuantizaciones: investigadores pueden usar el repositorio para medir la degradación de calidad entre x-f16, Q8_0, Q6_K y Q4_K_M en tareas de diálogo, aprovechando que se ofrecen todos los niveles.
-- Despliegue en entornos con recursos limitados: las cuantizaciones Q3_K_S o Q2_K permiten ejecutar el modelo en GPUs de consumo con poca VRAM o incluso en CPU, a costa de una pérdida de calidad.
-- Integración en pipelines de Hugging Face Endpoints: la etiqueta endpoints_compatible facilita el despliegue gestionado sin necesidad de infraestructura propia.
-- Fine-tuning posterior sobre la base: aunque el repositorio es GGUF (no apto para entrenamiento directo), el modelo base en safetensors podría servir como punto de partida para ajuste fino, si la licencia lo permite (no confirmado).
+- Anotacion automatica de datasets de vision: el modelo puede generar mascaras o bounding boxes a partir de descripciones textuales, acelerando el etiquetado de imagenes para entrenar otros modelos de deteccion o segmentacion.
+- Grounding en sistemas de busqueda visual: dado un catalogo de imagenes y una consulta en lenguaje natural, localizar el objeto descrito y devolver su region, util en comercio electronico o gestion de activos digitales.
+- Preprocesado en pipelines de robotica o inspeccion industrial: identificar y delimitar regiones de interes en imagenes de camara antes de un analisis posterior, ejecutandose en local gracias a las cuantizaciones Q4/Q5.
+- Asistentes de accesibilidad: describir y localizar elementos en imagenes para usuarios con discapacidad visual, con despliegue en hardware consumer y sin dependencia de APIs externas.
+- Moderacion de contenido visual: clasificar y localizar regiones problematicas en imagenes subidas por usuarios, aprovechando la licencia Apache 2.0 para integrarlo en productos comerciales.
+- Prototipado rapido de aplicaciones multimodal: con cuantizaciones Q4_K_M de 5,8 GB, un desarrollador puede validar un flujo de vision-lenguaje en una unica GPU consumer antes de escalar a un modelo mayor.
+- Analisis de documentos e imagenes tecnicas: extraer y razonar sobre regiones concretas de capturas, planos o diagramas en flujos de automatizacion internos.
 
 ## Benchmarks y rendimiento
 
@@ -57,42 +57,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según cuantización y tamaño de 9B):
-  - x-f16: en torno a 18 GB.
-  - Q8_0: en torno a 9,5 GB.
-  - Q6_K: en torno a 7,5 GB.
-  - Q5_K_M: en torno a 6,5 GB.
-  - Q4_K_M: en torno a 5,5 GB.
-  - Q3_K_M: en torno a 4,5 GB.
-  - Q2_K: en torno a 3,5 GB.
-- GPU recomendadas: para x-f16 o Q8_0 se recomienda una A100 40GB, H100 o RTX 4090 (24 GB). Para Q4_K_M o Q5_K_M basta una RTX 4070 Ti (12 GB) o RTX 3060 (12 GB).
-- ¿Cabe en GPU de consumo? Sí: las cuantizaciones Q4_K_M y Q5_K_M caben en GPUs de 8-12 GB; Q3_K_S y Q2_K caben en GPUs de 6-8 GB o incluso en CPU con RAM suficiente.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF. Para vLLM o TGI sería necesario usar el modelo base en safetensors, no este repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (pesos + overhead de contexto y encoder visual):
+  - Q2_K: unos 4,0 GB de pesos; ~5-6 GB totales.
+  - Q4_K_M: 5,8 GB de pesos; ~7-8 GB totales con mmproj Q8_0 (0,7 GB) y contexto moderado.
+  - Q6_K: 7,5 GB de pesos; ~9-10 GB totales.
+  - Q8_0: 9,6 GB de pesos; ~11-12 GB totales.
+  - f16: 18,0 GB de pesos; ~20 GB totales.
+- GPU recomendadas: RTX 4090 (24 GB) para Q6_K/Q8_0 con contexto amplio; RTX 3090 o 4080 (16-24 GB) para Q5/Q6; RTX 4060 Ti 16 GB o 4070 (12 GB) para Q4_K_M.
+- Cabe en GPU consumer: si, desde Q4_K_M en 8 GB (con contexto limitado) hasta Q8_0 en 12-16 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF y mmproj; los pesos originales en transformers requieren el repositorio base rohanarun/Super-Vision-Qwen3.5-9B.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para comparar este modelo con alternativas concretas, ya que no se conocen su arquitectura, contexto, licencia ni rendimiento. Como referencia de categoría, podría compararse con otros modelos conversacionales de ~9B en formato GGUF (por ejemplo, variantes de Llama 3.1 8B, Mistral 7B o Qwen2.5 7B), pero no se pueden aportar datos comparativos rigurosos sin la información del modelo base.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Super-Vision-Qwen3.5-9B (esta ficha) | 8,95B | no disponible | Apache 2.0 | GGUF, safetensors | Enfoque en segmentacion y grounding |
+| Qwen2.5-VL-7B | 7B aprox. | 32k (segun version) | Apache 2.0 | safetensors, GGUF | Vision-lenguaje generalista |
+| Llama 3.2 Vision 11B | 11B aprox. | 128k | Llama Community License | safetensors, GGUF | Vision generalista, licencia con restricciones |
+| MiniCPM-V 2.6 | 8B aprox. | 32k aprox. | Apache 2.0 (segun version) | safetensors, GGUF | Vision-lenguaje compacto |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Super-Vision-Qwen3.5-9B-GGUF | ~9B | no disponible | no disponible | GGUF |
-| Alternativas de ~7-9B | 7-9B | variable | variable | GGUF/safetensors |
+Los datos de los modelos alternativos corresponden a conocimiento general de la familia y no se han verificado contra la informacion proporcionada en esta busqueda; las cifras exactas de contexto y rendimiento deben confirmarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: no se documentan arquitectura, datos de entrenamiento, licencia ni idiomas, lo que impide evaluar su idoneidad para producción.
-- Licencia desconocida: al no indicarse la licencia, no se puede garantizar el uso comercial. Es imprescindible consultar el repositorio del modelo base (rohanarun/Super-Vision-Qwen3.5-9B) antes de cualquier despliegue.
-- Riesgo de alucinación: inherente a los modelos generativos de este tamaño; no hay datos de evaluación que lo cuantifiquen.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto e idioma: no disponibles; si el modelo base deriva de Qwen3.5, es probable que tenga buen soporte de inglés y chino, pero no se confirma.
-- Sin validación comunitaria: 0 descargas y 0 likes en el momento de la ficha, lo que indica ausencia de pruebas por parte de la comunidad.
-- Posible pérdida de calidad en cuantizaciones bajas: Q2_K y Q3_K_S pueden degradar notablemente el rendimiento conversacional.
-- El nombre sugiere visión, pero no se confirma: no asumir capacidades multimodales sin verificar el modelo base.
-- Fecha de creación futura (2026): conviene verificar la integridad y procedencia del repositorio.
+- La model card solo declara soporte de ingles; el rendimiento en castellano no esta documentado y probablemente sea inferior.
+- No se documentan datos de entrenamiento, por lo que no es posible evaluar sesgos conocidos ni la calidad del dataset.
+- Riesgo de alucinacion: como todo modelo generativo multimodal, puede describir o localizar objetos inexistentes en la imagen; requiere validacion en produccion.
+- La longitud de contexto no esta publicada; conviene probar empiricamente el limite antes de disenar flujos con imagenes grandes o multiples imagenes.
+- Las cuantizaciones Q2_K y Q3_K_M degradan la calidad de forma notable segun las propias notas del cuantizador; para tareas de grounding fino se recomienda Q5_K_M o superior.
+- El modelo base es un afinamiento de terceros (rohanarun) sobre Qwen3.5; no hay garantias de soporte ni mantenimiento por parte del autor original de Qwen.
+- El repositorio GGUF ocupa 83,5 GB en total; descargar solo los ficheros necesarios (un quant y un mmproj) para evitar consumo excesivo de disco.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse que el modelo base Qwen3.5 subyacente mantiene la misma licencia en su version original.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Super-Vision-Qwen3.5-9B-GGUF
 - Modelo base: https://huggingface.co/rohanarun/Super-Vision-Qwen3.5-9B
-- Perfil del autor de la cuantización: https://huggingface.co/mradermacher
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Super-Vision-Qwen3.5-9B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de modelos al cuantizador: https://huggingface.co/mradermacher/model_requests

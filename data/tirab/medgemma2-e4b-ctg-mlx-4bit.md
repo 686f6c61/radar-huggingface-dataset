@@ -2,105 +2,114 @@
 
 ## Resumen
 
-MedGemma 2 E4B-CTG (MLX 4-bit) es una cuantizacion de 4 bits para Apple Silicon del modelo multimodal medico MedGemma 2 E4B-CTG, un ajuste fino de dominio derivado de google/medgemma-2-E4B-it. Lo desarrolla Avi Barit (Department of Obstetrics and Gynaecology, University of the Witwatersrand, Johannesburgo), y esta especializado en la interpretacion de cardiotocografias (CTG) conforme a las guias FIGO 2015 y NICE NG229, con salida de clasificacion clinica y triaje obstetrico estructurado en JSON.
+MedGemma 2 E4B-CTG es una adaptación de dominio del modelo multimodal médico MedGemma 2 E4B-it de Google, cuantizada a 4 bits en formato MLX para su ejecución en Apple Silicon. La desarrolla Avi Barit, del Departamento de Obstetricia y Ginecología de la Universidad de Witwatersrand (Johannesburgo), y está especializada en la interpretación de cardiotocografías (CTG) y en el triaje obstétrico según las guías FIGO 2015 y NICE NG229. El modelo resuelve dos fallos documentados de los LLM multimodales sin ajustar en este dominio: la ceguera a las rejillas de medición térmica (1 cm/min, 20 lpm/cm) y la tendencia al hedging de la capa intermedia inducida por RLHF, que clasifica como "Suspicious" incluso cuando describe rasgos patológicos.
 
-El modelo aborda dos fallos tipicos de los modelos multimodales sin ajustar sobre trazas CTG: la ceguera en la medicion geometrica de las rejillas termicas (1 cm/min, 20 bpm/cm) y la tendencia del RLHF a refugiarse en la categoria intermedia "Suspicious". Para ello se entreno con QLoRA sobre 4.097 ventanas multimodales de CTG equilibradas por clase y separadas estrictamente por embarazo, armonizadas a partir de 23.737 registros de acceso abierto.
+El ajuste se realizó mediante QLoRA (r=32, alpha=64, 259 capas Linear/proyector, 69,87 M de parámetros entrenables, 2 épocas) sobre 4.097 ventanas multimodales de CTG con partición estricta por embarazo y balance 1:1:1 entre clases, armonizadas a partir de 23.737 registros de acceso abierto (JNU-CTG, CTU-UHB, FHRMA, UCI). El resultado es un modelo de 7.941.100.874 parámetros totales (8B) que ocupa 5,2 GB en el repositorio y 4,8 GB en pesos cuantizados a 5,22 bits por peso.
 
-La relevancia de esta ficha es doble: por un lado, demuestra que un ajuste fino pequeno (69,87 M de parametros entrenables) puede corregir sesgos sistematicos de un modelo medico de proposito general; por otro, ofrece una distribucion de 4 bits (4,8 GB, 5,22 bits por peso) ejecutable en portatiles con chip de Apple, lo que facilita prototipado clinico sin infraestructura de GPU dedicada.
+Es relevante ahora porque demuestra que un modelo de 8B cuantizado a 4 bits puede ejecutarse íntegramente offline en hardware de consumo Apple (M5) con una latencia media de 14,63 s por inferencia, manteniendo un rendimiento clínico medido sobre madres no vistas (88,3% de exactitud en tres clases, kappa cuadrática ponderada de 0,92, sensibilidad anormal del 100%). No obstante, es estrictamente una herramienta de investigación y prototipado de apoyo a la decisión, no un dispositivo médico.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Gemma 4; ajuste QLoRA sobre MedGemma 2 E4B-it |
-| Parametros totales | 7.941.100.874 (pesos safetensors); 69,87 M entrenables en el ajuste |
-| Parametros activos | no disponible (no se documenta como MoE) |
+| Arquitectura | Transformer multimodal (imagen-texto), base Gemma 4 / MedGemma 2 E4B |
+| Parámetros totales | 7.941.100.874 |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits MLX (5,22 bits por peso); pesos BF16 completos en el repo base tirab/medgemma2-e4b-ctg |
-| Idiomas soportados | ingles (en) |
-| Licencia | other — Health AI Developer Foundations (HAI-DEF) Terms of Use |
-| Formato de pesos | safetensors (MLX); BF16 en PyTorch/Transformers/vLLM en el repo base |
+| Tipos de cuantización | 4-bit MLX (5,22 bits/peso); pesos BF16 completos disponibles en el repo base `tirab/medgemma2-e4b-ctg` |
+| Idiomas soportados | en (inglés) |
+| Licencia | other — Health AI Developer Foundations (HAI-DEF Terms of Use) |
+| Formato de pesos | safetensors (MLX), librería `mlx` / `mlx-vlm` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/medgemma-2-E4B-it, un modelo multimodal de la familia Gemma 4 que procesa imagen y texto, y se ajusta mediante QLoRA con rango r=32, alpha=64, sobre 259 capas Linear/proyector exactas. El entrenamiento consta de 2 epocas y 69,87 M de parametros entrenables. El conjunto de entrenamiento son 4.097 ventanas multimodales de CTG con reparto 1:1:1 entre clases, divididas estrictamente por embarazo para evitar fuga de pacientes, y armonizadas a partir de 23.737 registros de acceso abierto (JNU-CTG, CTU-UHB, FHRMA, UCI). Se pusieron en cuarentena permanente 12 partos intraparto de CTU-UHB con pH de cordon entre 6,87 y 7,38, que se usaron como conjunto de ablacion controlada.
+El modelo parte de `google/medgemma-2-E4B-it`, un transformer multimodal de la familia Gemma 4 orientado a imagen-texto, y se adapta mediante QLoRA con rango 32, alpha 64 y 69,87 M de parámetros entrenables sobre 259 capas Linear y proyector, durante 2 épocas. El conjunto de entrenamiento son 4.097 ventanas multimodales de CTG con partición estricta por embarazo (sin solapamiento de pacientes entre train y test) y balance 1:1:1 entre clases, armonizadas desde 23.737 registros de acceso abierto de las fuentes JNU-CTG, CTU-UHB, FHRMA y UCI. Se cuarentenaron de forma permanente 12 partos intraparto de CTU-UHB con pH de cordón entre 6,87 y 7,38, que se usan como conjunto de ablación controlada.
 
-La innovacion principal no es arquitectonica sino de adaptacion de dominio: el ajuste corrige la "ceguera de rejilla" ensenando al modelo a medir sobre la rejilla termica estandar y elimina el hedging de la categoria intermedia mediante ejemplos balanceados con caracteristicas patologicas explicitas. La cuantizacion MLX de 4 bits reduce el peso a 4,8 GB manteniendo, segun el autor, el rendimiento del modelo BF16 en el conjunto de ablacion. El modelo genera una justificacion clinica FIGO/NICE seguida de JSON estructurado con clasificacion y nivel de triaje.
+La innovación técnica principal es el ajuste específico para superar la ceguera geométrica ante rejillas térmicas de 1 cm/min y 20 lpm/cm, y para eliminar el hedging post-RLHF que empuja las predicciones hacia la clase intermedia. El modelo produce una clasificación FIGO/NICE de tres clases (Normal, Suspicious, Pathological) junto con una acuidad de triaje (L1_STAT_Immediate, L2_Emergent_10min, L3_Urgent_30min, L4_Low_Acuity_Routine) y una justificación clínica. La cuantización MLX a 4 bits (5,22 bits/peso) reduce el peso a 4,8 GB manteniendo el rendimiento clínico medido. El autor recomienda emparejar la tira renderizada a 1 cm/min con mediciones de forma de onda digitalizadas neutras (FHR basal en reposo, ancho de banda de oscilación mediano a 1 minuto, recuento de aceleraciones, duraciones y nadires de desaceleraciones con puenteo de dropout, y frecuencia de contracciones) para obtener la máxima precisión cuantitativa.
 
 ## Capacidades
 
-- Interpretacion de trazas CTG de 30 minutos en formato europeo/britanico de 1 cm/min, con clasificacion Normal, Suspicious o Pathological segun FIGO 2015 y NICE NG229.
-- Generacion de racional clinico en texto seguido de salida JSON estructurada con figo_nice_classification y triage_acuity (L1_STAT_Immediate, L2_Emergent_10min, L3_Urgent_30min, L4_Low_Acuity_Routine).
-- Medicion cuantitativa de linea base de FHR (MAE de 0,67 bpm en el conjunto de ablacion) y deteccion de desaceleraciones con puenteo de dropout.
-- Entrada multimodal imagen-texto: acepta la imagen de la tira CTG junto con un prompt textual.
-- Modo conversacional con plantilla de chat (apply_chat_template de mlx-vlm).
-- Ejecucion 100% offline en Apple Silicon, sin llamadas a servicios externos.
-- Capacidad de triaje obstetrico con niveles de acuity explicitos.
+- Generación de texto clínico y razonamiento estructurado sobre imágenes de CTG.
+- Interpretación de tiras de cardiotocografía renderizadas digitalmente a 1 cm/min (formato europeo/UK FIGO).
+- Clasificación de tres clases según FIGO 2015 / NICE NG229: Normal, Suspicious, Pathological.
+- Asignación de acuidad de triaje obstétrico en cuatro niveles (L1 a L4).
+- Salida estructurada en JSON con campos `figo_nice_classification` y `triage_acuity`.
+- Medición cuantitativa de la FHR basal (MAE de 0,67 lpm en el conjunto de ablación).
+- Detección de bradicardias prolongadas fragmentadas por dropout mediante puenteo de la señal.
+- Procesamiento multimodal imagen-texto (pipeline `image-text-to-text`).
+- Conversación multi-turno (etiqueta `conversational`).
+- Ejecución 100% offline en Apple Silicon mediante MLX.
+- Capacidades multilingües: solo inglés (en).
 
 ## Casos de uso
 
-- Prototipado de soporte a la decision clinica en obstetricia: el modelo clasifica tiras CTG y propone un nivel de triaje, lo que permite construir interfaces de ayuda al clinico con validacion humana en el bucle.
-- Formacion y simulacion educativa: residentes de obstetricia pueden contrastar su lectura de una CTG con la clasificacion FIGO/NICE del modelo y su racional, en un entorno offline.
-- Investigacion retrospectiva sobre cohortes CTG: el modelo permite reclasificar grandes volumenes de trazas de acceso abierto (JNU-CTG, CTU-UHB, FHRMA, UCI) de forma reproducible y con salida JSON parseable.
-- Auditoria de calidad de lecturas: comparar la clasificacion del modelo con la del clinico sobre las mismas tiras para detectar discrepancias sistematicas en la aplicacion de FIGO 2015.
-- Desarrollo de pipelines de triaje automatizado en entornos con conectividad limitada: al ejecutarse en un portatil Apple Silicon sin red, encaja en escenarios de baja infraestructura.
-- Evaluacion comparativa de modelos medicos: sirve como referencia de ajuste de dominio frente a MedGemma 2 E4B sin ajustar en tareas de medicion geometrica sobre rejillas.
-- Integracion en herramientas de investigacion con mlx-vlm: el formato MLX y la API de generate permiten incorporar el modelo en cuadernos y scripts de analisis sin GPU dedicada.
+- Apoyo a la decisión clínica en obstetricia: el modelo recibe la imagen de una tira de CTG de 30 minutos y devuelve una clasificación FIGO/NICE junto con una justificación clínica, útil como segunda opinión en entornos con recursos limitados donde no hay especialista disponible de inmediato.
+- Triaje obstétrico automatizado en urgencias: la asignación de acuidad L1-L4 permite priorizar la revisión de tiras en una sala de partos con múltiples monitorizaciones simultáneas, derivando los casos Pathological a revisión inmediata.
+- Formación y simulación clínica: al ejecutarse offline en un portátil Apple Silicon, permite construir simuladores de interpretación de CTG para residentes sin depender de infraestructura cloud ni exponer datos de pacientes.
+- Prototipado de investigación en interpretación automatizada de CTG: el modelo sirve como línea base ajustada frente a la que comparar variantes sin ajustar (el autor documenta una mejora de 41,7% a 100% de exactitud en el conjunto de ablación).
+- Despliegue en dispositivos de borde: con 4,8 GB de pesos y 14,63 s de latencia media en un M5, es viable en portátiles y estaciones de trabajo Apple Silicon sin GPU dedicada, lo que facilita prototipos en entornos clínicos con conectividad limitada.
+- Integración en pipelines de investigación con salida JSON: la respuesta estructurada con clasificación y acuidad permite alimentar sistemas de registro o alertas en estudios observacionales, siempre con revisión humana en el bucle.
+- Análisis retrospectivo de cohortes: el modelo puede procesar lotes de tiras renderizadas para etiquetar fenotipos de CTG en estudios de investigación, con la advertencia de que no sustituye la lectura experta.
 
 ## Benchmarks y rendimiento
 
-Conjunto retenido de madres no vistas (n = 60, 20 por clase, sin solapamiento de pacientes, salida cruda del modelo):
+Madres no vistas en el conjunto de test (n = 60, 20 por clase, sin solapamiento de pacientes, salida cruda del modelo):
 
-| Metrica | MedGemma 2 E4B-CTG | IC 95% Clopper-Pearson |
+| Métrica | MedGemma 2 E4B-CTG | IC 95% Clopper-Pearson |
 |---|---|---|
-| Exactitud exacta de 3 clases | 88,3% (53/60); 89,8% (53/59) sin truncamiento | 77,4–95,2% |
-| Kappa de Cohen ponderada cuadratica | 0,92 (kappa sin ponderar 0,85) | — |
-| Sensibilidad de cribado anormal (Suspicious/Pathological distinto de Normal) | 100,0% (40/40); 0/40 clasificadas como Normal | 91,2–100,0% |
+| Exactitud exacta en 3 clases | 88,3% (53/60) — 89,8% (53/59) sin truncamiento | 77,4–95,2% |
+| Kappa de Cohen cuadrática ponderada | 0,92 (kappa no ponderada 0,85) | — |
+| Sensibilidad de cribado anormal (Suspicious/Pathological ≠ Normal) | 100,0% (40/40), 0/40 clasificadas como Normal | 91,2–100,0% |
 | Recall exacto / PPV de Pathological | 80,0% (16/20) / 100,0% (16/16) | 56,3–94,3% |
 | Recall de Suspicious | 95,0% (19/20) | 75,1–99,9% |
 | Especificidad de Normal | 90,0% (18/20) | 68,3–98,8% |
 
-Ablacion controlada sobre 12 tiras CTU-UHB intraparto con pH de cordon en cuarentena (pH 6,87–7,38):
+Ablación controlada sobre 12 tiras intraparto cuarentenadas de CTU-UHB (pH de cordón 6,87–7,38):
 
-| Configuracion | Exactitud 3 clases | Recall Pathological (pH 6,87–7,02) | Sensibilidad anormal | MAE de FHR basal | Latencia media (Apple M5) |
+| Configuración | Exactitud 3 clases | Recall Pathological (pH 6,87–7,02) | Sensibilidad anormal | MAE FHR basal | Latencia media (Apple M5) |
 |---|---|---|---|---|---|
-| Exp A: MedGemma 2 E4B sin ajustar (solo imagen) | 41,7% (5/12) | 0/4 (0%); la tira #1104 (pH 6,92) clasificada como Normal | 50,0% (4/8) | 6,33 bpm | 20,75 s |
-| Exp B: sin ajustar + digitalizador PNG sin puenteo | 66,7% (8/12) | 1/4 (25%); fragmentacion por dropout y hedging | 100,0% (8/8) | 0,67 bpm | 20,75 s |
-| Exp C: MedGemma 2 E4B-CTG (MLX 4-bit, crudo) | 100,0% (12/12) (Q de Cochran = 9,25, p = 0,0098) | 4/4 (100%) | 100,0% (8/8) | 0,67 bpm (Wilcoxon p = 0,0020) | 14,63 s (1,93 s de carga en GPU) |
+| Exp A: MedGemma 2 E4B sin ajustar (solo imagen) | 41,7% (5/12) | 0/4 (0%) | 50,0% (4/8) | 6,33 lpm | 20,75 s |
+| Exp B: sin ajustar + digitalizador PNG sin puenteo | 66,7% (8/12) | 1/4 (25%) | 100,0% (8/8) | 0,67 lpm | 20,75 s |
+| Exp C: MedGemma 2 E4B-CTG (4-bit MLX, crudo) | 100,0% (12/12) (Q de Cochran = 9,25; p = 0,0098) | 4/4 (100%) | 100,0% (8/8) | 0,67 lpm (Wilcoxon p = 0,0020) | 14,63 s (1,93 s de carga en GPU) |
 
 ## Requisitos de hardware
 
-- VRAM/ memoria unificada: el repo ocupa 5,2 GB y los pesos cuantizados 4,8 GB a 5,22 bits por peso; en Apple Silicon se comparte memoria unificada, por lo que se recomienda al menos 8 GB libres.
-- GPU recomendadas: Apple Silicon (validado en Apple M5); no se documenta soporte CUDA para esta version MLX. Para BF16 se dispone del repo tirab/medgemma2-e4b-ctg en PyTorch/Transformers/vLLM.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente; no se aportan datos de encaje en RTX 4090 u otras GPU de consumo para el formato MLX.
-- Opciones de despliegue: mlx-vlm (libreria declarada); el repo base BF16 soporta PyTorch, Transformers y vLLM.
-- Latencia y throughput: latencia media de 14,63 s por inferencia en Apple M5 con 1,93 s de carga en GPU; el modelo sin ajustar tarda 20,75 s en la misma plataforma. No se publica throughput agregado.
+- VRAM/espacio de pesos: 4,8 GB en cuantización 4-bit MLX (5,22 bits/peso); el repo ocupa 5,2 GB. La versión BF16 completa requiere aproximadamente 16 GB.
+- Hardware objetivo: Apple Silicon con soporte MLX (validado en Apple M5). No está pensado para GPU NVIDIA ni CUDA.
+- GPU recomendadas: Apple M-series (M1/M2/M3/M4/M5 y variantes Pro/Max/Ultra). No se documentan requisitos para A100, H100 ni RTX 4090 porque el formato MLX no las soporta.
+- Cabe en GPU de consumo: sí, en cualquier Mac Apple Silicon con memoria unificada suficiente (16 GB o más recomendable).
+- Opciones de despliegue: `mlx-vlm` (librería oficial del repo). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en esta versión MLX; la versión BF16 del repo base `tirab/medgemma2-e4b-ctg` está pensada para PyTorch/Transformers/vLLM.
+- Latencia medida: 14,63 s de media por inferencia (512 tokens máximos, temperatura 0,0) en Apple M5, incluyendo 1,93 s de carga del modelo en GPU. El modelo sin ajustar tarda 20,75 s en el mismo hardware.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento CTG | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en CTG | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MedGemma 2 E4B-CTG (MLX 4-bit) | 7,94 B (69,87 M entrenables) | no disponible | 88,3% exactitud 3 clases; 100% sensibilidad anormal (n=60) | HAI-DEF | Hugging Face |
-| MedGemma 2 E4B-CTG (BF16) | mismos pesos en BF16 | no disponible | mismos resultados del ajuste | HAI-DEF | Hugging Face |
-| MedGemma 2 E4B-it sin ajustar | 7,94 B | no disponible | 41,7% exactitud 3 clases; 50% sensibilidad anormal (n=12) | HAI-DEF | Hugging Face (google) |
-| MedGemma 2 E4B-it + digitalizador PNG | 7,94 B | no disponible | 66,7% exactitud 3 clases; 100% sensibilidad anormal (n=12) | HAI-DEF | no disponible como artefacto publicado |
+| MedGemma 2 E4B-CTG (4-bit MLX) | 7,94B | no disponible | 88,3% exactitud 3 clases; kappa 0,92; sensibilidad anormal 100% (n=60) | HAI-DEF | Hugging Face (MLX y BF16) |
+| MedGemma 2 E4B-it sin ajustar | 7,94B | no disponible | 41,7% exactitud 3 clases; recall Pathological 0% (n=12) | HAI-DEF | Hugging Face (Google) |
+| MedGemma 2 E4B sin ajustar + digitalizador PNG | 7,94B | no disponible | 66,7% exactitud 3 clases; recall Pathological 25% (n=12) | HAI-DEF | Hugging Face (Google) |
+
+No se dispone de datos de benchmarks frente a otros modelos médicos multimodales (por ejemplo, variantes de LLaVA-Med o Med-Flamingo) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo medico homologado: el autor lo restringe a investigacion, simulacion educativa y prototipado de soporte a la decision con humano en el bucle; nunca como herramienta diagnostica autonoma.
-- Entrenado y validado sobre tiras PNG digitales limpias a 1 cm/min en formato europeo/britanico; fotografias de movil de tiras impresas (inclinacion, reflejos, sombras, arrugas) o papel a 3 cm/min norteamericano requieren de-warping homografico, normalizacion de iluminacion, calibracion de velocidad de papel y control de confianza optico antes de uso clinico.
-- Validacion retrospectiva: no se documentan resultados prospectivos multicentricos en la informacion disponible.
-- Idioma limitado al ingles; no se declara soporte multilingue.
-- Riesgo de alucinacion en la justificacion clinica y en las mediciones si la imagen no cumple las condiciones de entrenamiento.
-- Licencia HAI-DEF con terminos especificos de Google para IA sanitaria; revisar las condiciones antes de cualquier uso comercial o clinico.
-- El autor advierte que el modelo puede verse afectado por sesgos de los datasets de origen (JNU-CTG, CTU-UHB, FHRMA, UCI), cuya composicion poblacional no se detalla.
-- La cuarentena de 12 partos con pH de cordon extremo reduce el riesgo de fuga, pero el tamano de la ablacion (n=12) limita la potencia estadistica de esas comparaciones.
-- No se publican datos de longitud de contexto ni de rendimiento en GPU distintas de Apple Silicon para esta version MLX.
+- No es un dispositivo médico autorizado: el autor lo declara estrictamente para investigación, simulación educativa y prototipado de apoyo a la decisión con humano en el bucle. Nunca debe usarse como herramienta diagnóstica autónoma ni como sustituto del juicio obstétrico a pie de cama.
+- Entrenado y validado solo con tiras PNG renderizadas digitalmente y limpias a 1 cm/min (formato europeo/UK FIGO). No se ha validado con fotos de smartphone de tiras impresas (inclinación, brillos, sombras, pliegues) según la información disponible.
+- Solo soporta inglés (en); no hay capacidades multilingües documentadas.
+- Riesgo de alucinación inherente a los LLM: aunque el ajuste reduce el hedging, las justificaciones clínicas generadas deben verificarse siempre contra la tira original y las mediciones cuantitativas.
+- La sensibilidad anormal del 100% se midió sobre n=40 en un conjunto de test pequeño (n=60); los intervalos de confianza son amplios (por ejemplo, recall de Pathological 56,3–94,3%) y el rendimiento en poblaciones más diversas no está establecido.
+- Dependencia del emparejamiento con mediciones digitalizadas neutras para la máxima precisión (MAE de 0,67 lpm); sin ellas, el rendimiento cae (Exp A: MAE de 6,33 lpm).
+- Licencia HAI-DEF con términos específicos de uso; es necesario revisar las condiciones para uso comercial y clínico antes de cualquier despliegue.
+- Formato MLX exclusivo para Apple Silicon: no es desplegable en infraestructura NVIDIA/CUDA sin recurrir a la versión BF16 del repo base.
+- El conjunto de entrenamiento se armonizó desde cuatro fuentes de acceso abierto (JNU-CTG, CTU-UHB, FHRMA, UCI); los sesgos de esas cohortes pueden propagarse al modelo.
+- Latencia de 14,63 s por inferencia en M5: aceptable para prototipado, pero no para monitorización en tiempo real en sala de partos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tirab/medgemma2-e4b-ctg-mlx-4bit
-- Pesos BF16 (PyTorch/Transformers/vLLM): https://huggingface.co/tirab/medgemma2-e4b-ctg
+- Pesos BF16 completos (PyTorch/Transformers/vLLM): https://huggingface.co/tirab/medgemma2-e4b-ctg
+- Front-end óptico para fotos de CTG en smartphone (TinyCTGUNet v3, MLX): https://huggingface.co/tirab/ctg-photo-unet-mlx
 - Modelo base: https://huggingface.co/google/medgemma-2-E4B-it
-- Terminos de licencia HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
+- Términos de licencia HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
 - ORCID del autor: https://orcid.org/0009-0007-2967-4825

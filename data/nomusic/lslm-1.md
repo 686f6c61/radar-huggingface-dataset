@@ -2,110 +2,111 @@
 
 ## Resumen
 
-LSLM 1 (Logical Small Language Model) es un modelo de lenguaje de 253 millones de parámetros desarrollado por NoMusic, entrenado desde cero con un objetivo poco habitual: no memorizar hechos en los pesos, sino aprender únicamente lenguaje, lógica y uso de herramientas, dejando el conocimiento factual en paquetes de conocimiento externos (knowledge packs) que son índices SQLite de texto completo almacenados en disco. El modelo busca en esos paquetes, responde solo a partir de los pasajes recuperados y cita la fuente; si no encuentra nada, lo dice en lugar de inventar.
+LSLM 1 (Logical Small Language Model) es un modelo de lenguaje de 253 millones de parámetros desarrollado por NoMusic, entrenado desde cero con un objetivo poco habitual: no memorizar conocimiento factual en sus pesos. En lugar de almacenar el mundo en los parámetros, el modelo aprende únicamente lenguaje, lógica y uso de herramientas, y delega los hechos a "knowledge packs" externos: índices full-text SQLite que el modelo consulta mediante una herramienta de búsqueda y cuyas respuestas cita. La premisa es que un modelo pequeño puede resultar útil si se le libera de la carga de memorizar, y que su conocimiento puede actualizarse o sustituirse cambiando el pack en disco sin reentrenar.
 
-Arquitectónicamente es un transformer decoder-only con RMSNorm, RoPE, atención GQA (16 cabezas de consulta y 8 de clave/valor) y activación SwiGLU, con embeddings atados, vocabulario propio de 32.000 tokens (SentencePiece BPE) y una ventana de contexto de 2.048 tokens (3.072 en la aplicación del autor). Se distribuye bajo licencia Apache 2.0 en formato safetensors y GGUF, y es compatible con llama.cpp, Ollama y LM Studio.
+Arquitectura decoder-only transformer con RMSNorm, RoPE, GQA (16 cabezas de atención, 8 de KV) y SwiGLU, con embeddings atados y un vocabulario propio de 32.000 tokens (SentencePiece BPE). El contexto declarado es de 2.048 tokens, aunque la aplicación del autor lo ejecuta a 3.072. La licencia es Apache 2.0 y los pesos están disponibles en safetensors y GGUF, lo que permite ejecución local con llama.cpp, Ollama y LM Studio.
 
-Su relevancia actual reside en la separación limpia entre habilidades (en los pesos) y conocimiento (en los paquetes): cambiar el paquete cambia lo que el modelo sabe sin reentrenar, lo que reduce requisitos de RAM/VRAM y evita la obsolescencia del conocimiento. Es la primera versión entrenada desde cero de la familia LSLM, que sustituye a la anterior LSLM-beta, un ajuste fino de Granite 4.2 3B.
+Su relevancia actual reside en la separación limpia entre habilidades (en los pesos) y conocimiento (en los packs): el modelo responde 0% en modo cerrado —es decir, sin hechos memorizados— pero alcanza un 70% dentro de su entorno con packs, superando a un baseline de 600M y quedando por debajo de un modelo de 1.7B. Es un experimento sobre honestidad por diseño y sobre cómo reducir requisitos de memoria/VRAM manteniendo utilidad práctica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con RMSNorm, RoPE, GQA (16 cabezas / 8 KV) y SwiGLU |
-| Parámetros totales | 253.010.944 (embeddings atados) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 2.048 tokens (3.072 en la aplicación del autor) |
-| Tipos de cuantización | GGUF (disponible para llama.cpp, Ollama y LM Studio); variantes concretas no disponibles |
-| Idiomas soportados | inglés |
+| Arquitectura | Decoder-only transformer con RMSNorm, RoPE, GQA (16 heads / 8 KV heads) y SwiGLU |
+| Parametros totales | 253.010.944 (252.968.960 según model card, con embeddings atados) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 2.048 tokens (la aplicación lo ejecuta a 3.072) |
+| Tipos de cuantizacion | GGUF disponible (niveles concretos no especificados); pesos safetensors en precisión original |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 253 millones de parámetros con embeddings atados, normalización RMSNorm, codificación posicional rotatoria (RoPE), atención con query grouping (16 cabezas de consulta y 8 de clave/valor) y SwiGLU en las capas feed-forward. El tokenizador es un SentencePiece BPE propio con un vocabulario de 32.000 tokens. La ventana de contexto nativa es de 2.048 tokens, aunque la aplicación del autor lo ejecuta a 3.072.
+El modelo es un transformer decoder-only denso de 253M de parámetros con embeddings atados, normalización RMSNorm, codificación posicional rotatoria (RoPE), atención con query grouping (GQA) de 16 cabezas de consulta y 8 de clave/valor, y activación SwiGLU. El vocabulario es un SentencePiece BPE propio de 32.000 tokens. No se trata de un modelo MoE ni híbrido SSM: es un transformer clásico optimizado para tamaño reducido.
 
-El entrenamiento se orienta explícitamente a que el modelo busque primero, responda solo con los pasajes recuperados y cite la fuente, de modo que el paquete de conocimiento prevalezca sobre cualquier memoria residual. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO. La innovación principal no es arquitectónica sino de diseño: el conocimiento se externaliza en índices SQLite de texto completo intercambiables, lo que permite que los pesos permanezcan pequeños mientras las habilidades lingüísticas y de razonamiento escalan por separado.
+El entrenamiento se realizó desde cero (la versión previa, `LSLM-beta`, era un fine-tune de Granite 4.2 3B). El objetivo de entrenamiento está orientado a la tarea: el modelo debe buscar primero en el pack, responder solo a partir de los pasajes recuperados y citar la fuente; si el pack no contiene la respuesta, debe indicar que no la encuentra. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO; esos datos no están disponibles en la información proporcionada. La innovación destacable no es arquitectónica sino de diseño: el conocimiento se externaliza en índices SQLite full-text intercambiables, y el modelo se entrena para que el pack prevalezca sobre la memoria paramétrica.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Recuperación y respuesta fundamentada: búsqueda en paquetes de conocimiento, respuesta restringida a los pasajes recuperados y citación de la fuente.
-- Abstención explícita: ante un tema inventado o ausente en los paquetes, responde "not found" en lugar de alucinar.
-- Prioridad del paquete sobre la memoria: cuando un hecho del paquete contradice un valor memorizado, reporta el del paquete.
-- Uso de herramientas (tool calling), en particular la herramienta de búsqueda de su entorno.
-- Integración con búsqueda web en vivo dentro de su entorno (modo web).
-- Conocimiento intercambiable sin reentrenamiento: distintos paquetes aportan distintos dominios (enciclopedia, corpus privado, documentación técnica, etc.).
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Generación de texto conversacional en inglés con soporte multi-turno dentro de su ventana de contexto.
+- Búsqueda y recuperación sobre knowledge packs locales (índices full-text SQLite) con citación de la fuente.
+- Tool calling / function calling: el modelo invoca la herramienta de búsqueda como parte de su flujo de respuesta.
+- Razonamiento multi-paso orientado a la tarea: formular la consulta, recuperar pasajes, sintetizar y citar.
+- Respuesta honesta ante ausencia de información: ante un sujeto inventado, responde "not found" el 87% de las veces en las pruebas del autor.
+- Priorización de la evidencia recuperada sobre el conocimiento memorizado (90% en el test de override).
+- Capacidad multilingüe: no disponible (solo inglés declarado).
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Atención al cliente sobre documentación corporativa: se construye un paquete con políticas, manuales y FAQ; el modelo responde citando el pasaje exacto y se actualiza el paquete cuando cambian las políticas, sin reentrenar.
-- Asistente de documentación técnica interna: indexar el corpus de ingeniería en un paquete SQLite y desplegar el modelo en local para consultas con trazabilidad de la fuente.
-- Base de conocimiento personal: convertir notas propias en un paquete y usar los mismos pesos como asistente sobre ellas, con la ventaja de que los datos no salen del dispositivo.
-- Sustitución de conocimiento sin reentrenamiento en entornos regulados: cuando un snapshot de datos queda obsoleto (normativa, precios, catálogo), se reemplaza el paquete y el modelo sigue siendo el mismo.
-- Despliegue en hardware modesto: con ~253M de parámetros y pesos GGUF, cabe en equipos de consumo y en portátiles, lo que permite asistentes locales con conocimiento actualizable.
-- Verificación de respuestas en pipelines RAG: usar la abstención ("not found") como señal para derivar a un humano o a una fuente adicional cuando el paquete no cubre la consulta.
-- Prototipado rápido de asistentes de dominio: al separar habilidades y conocimiento, un mismo modelo sirve para múltiples dominios cambiando solo el paquete.
+- Atención al cliente con base de conocimiento actualizable: el modelo consulta un pack con políticas, FAQ y documentación de producto; al cambiar una política basta con regenerar el pack, sin reentrenar, y las respuestas citan la fuente.
+- Asistente interno sobre documentación privada: indexar manuales, runbooks o notas del equipo en un pack y desplegar el modelo en local con llama.cpp u Ollama, manteniendo los datos fuera de servicios externos.
+- Base de conocimiento normativa o legal: un pack con la versión vigente de una normativa permite responder con citas y sustituir el pack cuando cambie la regulación, algo crítico en entornos donde la información caduca rápido.
+- Enciclopedia o referencia de dominio intercambiable: el mismo juego de pesos puede convertirse en referencia médica, técnica o de cualquier área simplemente cambiando el pack en disco.
+- Asistente de consulta con requisito de trazabilidad: en flujos donde es obligatorio indicar la fuente de cada afirmación, el diseño de citación del modelo reduce el riesgo de respuestas sin respaldo.
+- Despliegue en hardware modesto: con 253M de parámetros y pesos GGUF, el modelo cabe en equipos de consumo y en servidores sin GPU dedicada, lo que lo hace viable para prototipos y entornos con VRAM limitada.
+- Evaluación de pipelines RAG: por su comportamiento de "responder solo desde el pack", sirve como componente controlado para probar la calidad de la recuperación sin que la memoria del modelo enmascare fallos del índice.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 298 preguntas en siete conjuntos y tres modos (closed: modelo solo; env: con prompt, herramienta de búsqueda y paquetes; web: env más búsqueda web en vivo).
+Evaluación del autor sobre 298 preguntas en siete conjuntos, en tres modos: cerrado (sin packs ni herramientas), entorno (prompt del sistema, herramienta de búsqueda y packs) y web (entorno más búsqueda web en vivo).
 
-| Modelo | closed | env | web |
+| Modelo | Cerrado | Entorno | Web |
 |---|---|---|---|
-| lfm3-1.7b (1,7B) | 48% | 94% | 97% |
+| lfm3-1.7b (1.7B) | 48% | 94% | 97% |
 | LSLM 1 (253M) | 0% | 70% | 53% |
 | baguettotron (321M) | 34% | 56% | 100% |
 | Baguettotron-600M (600M) | 38% | 1% | 0% |
 
-Resultados por conjunto en modo entorno (LSLM 1):
+Resultados por conjunto de LSLM 1 en modo entorno:
 
 | Conjunto | Acierto |
 |---|---|
 | Hechos de artículos no vistos | 92% |
-| El valor del paquete prevalece sobre la memoria | 90% |
-| Sujeto inventado → "not found" | 87% |
-| Hechos muy conocidos | 79% |
-| Dos paquetes en desacuerdo → reportar ambos | 6% |
+| El valor del pack prevalece sobre la memoria | 90% |
+| Sujeto inventado, respuesta "not found" | 87% |
+| Hechos conocidos | 79% |
+| Dos packs en conflicto, reportar ambos | 6% |
 | Aritmética | 0% |
 
-Según el autor, el modelo rinde a ~360 tokens/s en su aplicación, unas 4 veces más rápido que una línea base de 1,7B.
+Datos de throughput declarados por el autor: aproximadamente 360 tokens/s en la aplicación, unas 4 veces más rápido que un baseline de 1.7B. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 253M de parámetros, los pesos en fp16 ocupan ~0,5 GB y en cuantizaciones de 4 bits del orden de 0,15-0,2 GB, más el overhead de contexto (2.048-3.072 tokens).
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer reciente es suficiente y también es viable en CPU.
-- Cabe en GPU de consumo: sí, con amplio margen; también en portátiles y equipos sin GPU dedicada mediante llama.cpp.
-- Opciones de despliegue: transformers (safetensors), llama.cpp, Ollama y LM Studio con pesos GGUF; la aplicación del autor incluye interfaz web local e instalador para macOS, Windows y Linux.
-- Latencia y throughput: ~360 tokens/s en la aplicación del autor; no se detallan las condiciones de medición (hardware, cuantización).
+- VRAM estimada para inferencia: con 253M de parámetros, en FP16 ocupa aproximadamente 0,5 GB de pesos; en cuantizaciones GGUF de 4 bits, alrededor de 0,15-0,2 GB, más el overhead de contexto y runtime.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una RTX 3060, RTX 4060 o superior ofrece margen holgado. Para despliegue en servidor, A100 o H100 no son necesarias y resultan sobredimensionadas para este tamaño.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna, e incluso en CPU.
+- Opciones de despliegue: transformers (safetensors), llama.cpp, Ollama y LM Studio con los pesos GGUF; también es compatible con endpoints de inferencia según los tags del repositorio.
+- Latencia y throughput: el autor reporta unos 360 tokens/s en su aplicación; no se dispone de cifras independientes de latencia por token ni de throughput en hardware concreto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Resultado en entorno | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Modo entorno | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LSLM 1 | 253M | 2.048 (3.072 en app) | 70% | Apache 2.0 | safetensors y GGUF |
-| lfm3-1.7b | 1,7B | no disponible | 94% | no disponible | no disponible en la información |
-| baguettotron | 321M | no disponible | 56% | no disponible | no disponible en la información |
-| Baguettotron-600M | 600M | no disponible | 1% | no disponible | no disponible en la información |
+| LSLM 1 | 253M | 2.048 (3.072 en app) | 70% | Apache 2.0 | HF (safetensors y GGUF) |
+| baguettotron | 321M | no disponible | 56% | no disponible | no disponible |
+| Baguettotron-600M | 600M | no disponible | 1% | no disponible | no disponible |
+| lfm3-1.7b | 1.7B | no disponible | 94% | no disponible | no disponible |
 
-La comparación relevante es que LSLM 1 (253M) con sus paquetes alcanza el 70%, por encima del 48% de lfm3-1.7b sin paquetes, pese a ser 6,7 veces más pequeño; sin embargo, lfm3-1.7b con su entorno llega al 94%.
+La comparación relevante es de diseño: LSLM 1 con packs (70%) supera a lfm3-1.7b sin packs (48%) pese a ser 6,7 veces más pequeño, mientras que el modelo grande depende en mayor medida de su memoria paramétrica. Los datos de contexto y licencia de los modelos comparados no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Aritmética prácticamente nula (0% en el conjunto de evaluación): no lee fórmulas de los paquetes ni sustituye valores; el autor lo señala como habilidad pendiente.
-- Manejo de conflictos entre paquetes muy débil (6% al reportar ambas versiones cuando dos paquetes discrepan).
-- Sin paquetes ni herramientas, el modelo acierta el 0% de las preguntas factuales: no debe usarse como fuente de conocimiento por sí solo.
-- La búsqueda web dentro de su entorno solo alcanza el 53%, por debajo del modo entorno con paquetes.
-- Solo inglés; no hay soporte multilingüe declarado.
-- Contexto corto (2.048 tokens nativos), lo que limita conversaciones largas y pasajes recuperados extensos.
-- Riesgo de alucinación reducido por diseño pero no eliminado, especialmente fuera del entorno de recuperación o con paquetes incompletos.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones de los paquetes de conocimiento que se añadan, que son responsabilidad del usuario.
-- No se han publicado detalles sobre sesgos, composición del dataset de entrenamiento ni procesos de alineación (RLHF/DPO), lo que dificulta evaluar riesgos de producción.
+- Aritmética prácticamente nula (0% en las pruebas): no lee fórmulas de los packs ni sustituye valores; el autor lo señala como debilidad conocida y trabajo futuro.
+- Manejo pobre de conflictos entre packs: reportar ambas versiones cuando dos packs discrepan acierta solo el 6%.
+- Dependencia total del pack para hechos: sin packs responde 0% en modo cerrado; fuera de su entorno la utilidad factual es mínima.
+- Búsqueda web limitada: 53% en modo web, por debajo del modo entorno (70%).
+- Solo inglés: no hay soporte declarado de otros idiomas, lo que limita su uso en castellano sin trabajo adicional.
+- Contexto corto (2.048 tokens, 3.072 en la aplicación): insuficiente para documentos largos sin trocear y recuperar.
+- Riesgo de alucinación reducido por diseño pero no eliminado: el 87% en "not found" ante sujetos inventados implica que aún hay margen de error.
+- Sesgos: no se documentan análisis de sesgo en la información disponible.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las licencias de los knowledge packs que se utilicen, que son responsabilidad del usuario.
+- Madurez: primera release del modelo propio del autor, con debilidades reconocidas y sin benchmarks estándar publicados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NoMusic/LSLM-1
-- Paper (PDF alojado en el repo): https://huggingface.co/NoMusic/LSLM-1/blob/main/paper.pdf
+- Paper (PDF en el repositorio): https://huggingface.co/NoMusic/LSLM-1/blob/main/paper.pdf
 - Referencias arXiv citadas en los tags: arxiv:2504.18225 y arxiv:2607.12831
-- Aplicación completa (interfaz web local, búsqueda en paquetes, instalador): repositorio Git enlazado desde la model card; URL exacta no disponible en la información proporcionada.
+- Repositorio de la aplicación completa (UI web local, búsqueda de knowledge packs, instalador para macOS/Windows/Linux): el enlace figura truncado en la model card ("on Git..."), no disponible completo en la información proporcionada.

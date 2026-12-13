@@ -2,100 +2,102 @@
 
 ## Resumen
 
-moonbot_act_no_tf es una política de manipulación robótica basada en ACT (Action Chunking Transformer) publicada por el usuario drashutoshspace bajo licencia Apache-2.0 y distribuida a través de la librería LeRobot de Hugging Face. Se trata de un modelo entrenado desde cero con un backbone ResNet-18 preentrenado en ImageNet, cuyo propósito es actuar como baseline sin entrada de lenguaje ni señal de fuerza/par sobre un conjunto de 9 tareas de manipulación. El propio autor lo describe como "three blocks stack, WITHOUT force/torque", es decir, la variante que excluye la señal de fuerza/par del estado de entrada.
+moonbot_act_no_tf es una politica de control robotico basada en ACT (Action Chunking with Transformers) entrenada desde cero por el usuario drashutoshspace para una tarea de apilado de bloques (three blocks stack) con un brazo MoonBot de 7 grados de libertad. El modelo forma parte de un estudio comparativo de seis politicas (pi0, SmolVLA y ACT, cada una con y sin senal de fuerza/par) que comparten episodios, frames y semilla, lo que permite aislar el efecto de la informacion de fuerza/par en el rendimiento del apilado. Esta variante concreta es la version sin fuerza/par, es decir, recibe unicamente estado de articulaciones y pose del efector final junto con tres camaras RGB.
 
-Su relevancia es principalmente experimental: forma parte de un estudio comparativo de seis ejecuciones que confronta las arquitecturas pi0, SmolVLA y ACT con y sin fuerza/par (F/T). Este modelo concreto es la ejecución ACT sin F/T, entrenada con el mismo dataset, batch 16, 20.000 pasos y semilla que la ejecución pi0 de referencia, lo que permite aislar el efecto de la arquitectura y de la señal F/T. El gemelo con fuerza/par es drashutoshspace/moonbot_act_tf.
+A diferencia de los modelos de lenguaje, ACT no procesa instrucciones en lenguaje natural: es una politica visuomotora que mapea observaciones (imagenes y estado propioceptivo) a una secuencia de acciones de 8 dimensiones. El modelo tiene 52 millones de parametros, todos entrenables, y utiliza un backbone ResNet-18 preentrenado en ImageNet como extractor visual. Su relevancia es la de servir como linea base sin lenguaje ni fuerza/par dentro de un benchmark reproducible de manipulacion robotica, con curvas de entrenamiento y checkpoints publicos.
 
-No se especifican en la model card el número de parámetros totales, la longitud de contexto de observación ni los tipos de cuantización. El modelo no tiene entrada de lenguaje, por lo que no soporta instrucciones verbales ni capacidades multilingües: es un baseline sin lenguaje para las 9 tareas del dataset gdiazsrl/lerobot_sep23_no_tf.
+El repositorio ocupa 1,2 GB e incluye cuatro checkpoints (5.000, 10.000, 15.000 y 20.000 pasos) con pesos, configuracion, preprocesadores y un contrato de despliegue (rosetta_contract.yaml). El entrenamiento se realizo con LeRobot 0.6.1 durante 1,4 horas en una NVIDIA RTX PRO 6000 Blackwell de 96 GB, con un batch de 16 y 20.000 pasos, lo que equivale a aproximadamente 0,62 epocas sobre el dataset.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking Transformer) con backbone ResNet-18 preentrenado en ImageNet |
-| Parametros totales | no disponible |
-| Longitud de contexto | no disponible (no es un LLM; ventana de observacion no especificada) |
+| Arquitectura | ACT (Action Chunking with Transformers) con backbone ResNet-18 |
+| Parametros totales | 52 millones (todos entrenables) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (politica visuomotora, sin contexto textual) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo sin entrada de lenguaje; baseline sin lenguaje) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (checkpoints de LeRobot en PyTorch; incluyen pesos, pre/post-procesadores y tokenizer PaliGemma) |
-
-| Parametro adicional | Valor |
-|---|---|
-| Dimension del estado | 15 (8 joint_read + 7 tip_pos), sin F_ee de fuerza/par |
-| Camaras | 3 |
-| Dimension de la accion | 8 |
-| Tareas | 9 (dataset gdiazsrl/lerobot_sep23_no_tf) |
-| Pipeline | robotics |
+| Idiomas soportados | no aplica (no procesa lenguaje; el autor indica explicitamente que ACT no toma instruccion de lenguaje como entrada) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria LeRobot) |
 
 ## Arquitectura y entrenamiento
 
-ACT (Action Chunking Transformer) es una política de imitación de tipo behavior cloning que combina un codificador visual convolucional con un transformer y que predice bloques ("chunks") de acciones en lugar de acciones individuales, con el objetivo de reducir el error compuesto a lo largo del tiempo. En esta ejecución el backbone visual es una ResNet-18 preentrenada en ImageNet y el modelo se entrena desde cero sobre el dataset indicado. La model card señala explícitamente que LeRobot ACT no recibe la instrucción de tarea en lenguaje, de modo que funciona como baseline sin lenguaje sobre las 9 tareas. Cada carpeta de checkpoint es autocontenida e incluye pesos, pre/post-procesadores, el tokenizer PaliGemma, el contrato "rosetta" de la ejecución, `prepare_deploy.py`, `test_offline.py` y `DEPLOY.md`.
+ACT es una politica de imitacion basada en transformer que predice un chunk de acciones futuras en lugar de una unica accion, lo que reduce el error de compounding en tareas de manipulacion. En esta implementacion el backbone visual es una ResNet-18 inicializada con pesos de ImageNet y entrenada desde cero en la cabeza de politica. La entrada combina tres camaras RGB (frontal, efector final y derecha) con un vector de estado de 15 dimensiones: 8 correspondientes a joint_read (7 articulaciones mas pinza) y 7 a tip_pos (pose del efector final). No se incluye la senal F_ee de fuerza/par, que es precisamente la variable ablacionada respecto al modelo gemelo moonbot_act_tf. La salida es un vector de accion de 8 dimensiones (7 posiciones de articulacion mas pinza) con un chunk de 100 acciones, todas ellas ejecutadas.
 
-El entrenamiento se realizó con batch size 16, 20.000 pasos, el preset de optimizador propio de LeRobot y semilla 1000 (por defecto), sin split de validación (igual que en las ejecuciones pi0). No se documenta el número de tokens ni episodios, la composición exacta del dataset, ni el uso de RLHF o DPO; al ser imitación supervisada, el ajuste se basa en demostraciones. La ejecución forma parte de una comparativa de seis configuraciones (pi0, SmolVLA y ACT, con y sin fuerza/par) con hiperparámetros y semilla idénticos. Las curvas de entrenamiento están publicadas en Weights & Biases (run a7hpuoto).
+El entrenamiento se realizo sobre el dataset gdiazsrl/lerobot_sep23_no_tf (296 episodios, 519.684 frames a 30 Hz, 9 instrucciones de lenguaje aunque no se usan como entrada) con optimizador AdamW (lr 1e-5, betas 0.9/0.999, weight decay 1e-4, grad clip 10), schedule de learning rate constante, batch de 16 y 20.000 pasos con semilla 1000. La perdida final de entrenamiento fue 0,085, un valor propio de la funcion objetivo de ACT y no comparable con la de otros algoritmos. No se uso split de validacion. El entrenamiento se completo en 1,4 horas en una RTX PRO 6000 Blackwell compartida con otra ejecucion.
 
 ## Capacidades
 
-- Generación de políticas de manipulación robótica a partir de observaciones visuales (3 cámaras) y estado propioceptivo.
-- Producción de acciones de 8 dimensiones a partir de un estado de 15 dimensiones (8 joint_read + 7 tip_pos).
-- Ejecución de las 9 tareas definidas en el dataset gdiazsrl/lerobot_sep23_no_tf como baseline sin lenguaje.
-- Inferencia con checkpoints listos para despliegue: incluye `prepare_deploy.py`, `test_offline.py` y `DEPLOY.md` en cada carpeta de checkpoint.
-- No dispone de tool calling ni function calling.
-- No soporta uso como agente ni razonamiento multi-paso en el sentido de un LLM.
-- No tiene capacidades multilingües ni procesamiento de instrucciones en lenguaje natural.
-- No incluye modo "thinking", ni capacidades de audio, ni comprensión vision-lenguaje; la visión se usa únicamente como entrada de la política.
+- Control visuomotor de un brazo robotico de 7 grados de libertad con pinza para la tarea de apilado de tres bloques.
+- Prediccion de chunks de 100 acciones a partir de tres vistas RGB y estado propioceptivo de 15 dimensiones.
+- Ejecucion de politicas de imitacion entrenadas por comportamiento clonado (sin refuerzo ni RLHF).
+- Operacion sin senal de fuerza/par, lo que simplifica el hardware sensorial necesario en el robot.
+- No soporta tool calling ni function calling: no es un modelo de lenguaje.
+- No soporta razonamiento multi-paso simbolico ni agentes conversacionales.
+- No tiene capacidades multilingues ni procesamiento de instrucciones en lenguaje natural.
+- No dispone de modo thinking, vision general, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Manipulación robótica sobre las 9 tareas del dataset: el modelo actúa como política end-to-end que mapea observaciones (3 cámaras y estado de 15 dimensiones) a acciones de 8 dimensiones, permitiendo reproducir las tareas demostradas.
-- Baseline de ablación en investigación: sirve para medir el efecto de eliminar la señal de fuerza/par, ya que su gemelo moonbot_act_tf incorpora dicha señal con el mismo resto de configuración.
-- Comparativa de arquitecturas: al compartir dataset, batch, pasos y semilla con la ejecución pi0 (moonbot_pi0_no_tf), permite aislar diferencias entre ACT y pi0 en igualdad de condiciones.
-- Despliegue en el robot MoonBot: la inclusión de contrato de estado, pre/post-procesadores y scripts de despliegue facilita la puesta en marcha sobre hardware con 3 cámaras y sin sensor de fuerza/par.
-- Reproducibilidad de estudios: los checkpoints en pasos 5.000, 10.000, 15.000 y 20.000 permiten analizar la evolución del rendimiento a lo largo del entrenamiento.
-- Entrenamiento o ajuste posterior en imitación: al ser un modelo ACT entrenado desde cero con backbone ResNet-18, puede reutilizarse como punto de partida para nuevas tareas del mismo dominio.
-- Validación offline: el script `test_offline.py` permite verificar el modelo sin necesidad de acceso al robot físico, útil en pipelines de integración previos al despliegue.
+- Linea base de investigacion en manipulacion: sirve como referencia sin fuerza/par para comparar el impacto de anadir sensado de par en tareas de apilado, usando el mismo dataset, semilla y numero de pasos que las otras cinco politicas del estudio.
+- Apilado de bloques en laboratorio: el modelo ejecuta directamente la tarea three blocks stack sobre el brazo MoonBot, con chunks de 100 acciones que reducen la frecuencia de inferencia necesaria.
+- Prototipado rapido de politicas de imitacion: al entrenar en 1,4 horas en una sola GPU y con 52 M de parametros, permite iterar sobre variantes de estado, camaras o hiperparametros con coste bajo.
+- Despliegue en robotica de bajo coste sensorial: al prescindir de sensor de fuerza/par, es adecuado para plataformas que solo disponen de camaras y encoders de articulacion.
+- Evaluacion de robustez visuomotora: las tres camaras (frontal, efector y derecha) permiten estudiar la contribucion de cada vista a la tarea mediante ablaciones sobre el mismo checkpoint.
+- Reproduccion de experimentos: los cuatro checkpoints intermedios y las curvas de W&B permiten analizar la evolucion del aprendizaje y reanudar entrenamientos desde checkpoint-020000 con el estado del optimizador.
+- Docencia y formacion en LeRobot: el repositorio incluye config, preprocesadores y DEPLOY.md, lo que lo convierte en un ejemplo completo de pipeline de entrenamiento y despliegue de ACT.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente referencia las curvas de entrenamiento en Weights & Biases (run a7hpuoto) y no reporta tasas de éxito ni métricas comparativas entre las arquitecturas evaluadas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta la perdida final de entrenamiento (0,085), que el propio autor advierte que no es comparable entre algoritmos. No se proporcionan tasas de exito de la tarea de apilado ni metricas de evaluacion en robot real o simulacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Viabilidad en GPU de consumo: no confirmada en la informacion disponible; la arquitectura ACT con backbone ResNet-18 se diseña habitualmente para inferencia en tiempo real en una única GPU, pero este dato no se especifica para este modelo.
-- Opciones de despliegue: LeRobot es la librería indicada (pipeline robotics); los checkpoints incluyen `prepare_deploy.py`, `test_offline.py` y `DEPLOY.md` para el despliegue en el robot.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 52 M de parametros en precision completa el peso de los pesos ronda los 0,2 GB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer moderna.
+- GPU de entrenamiento utilizada: 1x NVIDIA RTX PRO 6000 Blackwell (96 GB), compartida con otra ejecucion.
+- GPU recomendadas para entrenamiento: cualquier GPU con al menos 16-24 GB de VRAM deberia ser suficiente para batch 16 con tres camaras, aunque no se documenta el consumo real de memoria.
+- Cabe en GPU consumer: si, el tamano del modelo (52 M de parametros) es compatible con GPUs de gama media; no se especifican modelos concretos probados.
+- Opciones de despliegue: LeRobot 0.6.1 siguiendo el DEPLOY.md incluido en cada checkpoint y el rosetta_contract.yaml de la carpeta correspondiente. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a una politica robotica.
+- Latencia y throughput: no disponibles.
+- Advertencia de despliegue: en la primera carga, ACT descarga los pesos de ResNet-18 de ImageNet via torchvision (aunque luego se sobrescriben). Es necesario dar internet al robot una vez, prellenar TORCH_HOME o poner pretrained_backbone_weights a null en config.json.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Entrada de lenguaje | Fuerza/par (F/T) | Dataset | Pasos | Licencia |
-|---|---|---|---|---|---|---|
-| moonbot_act_no_tf (este) | ACT, ResNet-18 | No | No | lerobot_sep23_no_tf | 20.000 | Apache-2.0 |
-| moonbot_act_tf | ACT, ResNet-18 | No | Si | lerobot_sep23_no_tf | 20.000 | no disponible |
-| moonbot_pi0_no_tf | pi0 | No | No | lerobot_sep23_no_tf | 20.000 | no disponible |
-| SmolVLA (tercera arquitectura de la comparativa) | VLA | no disponible | no disponible | lerobot_sep23_no_tf | 20.000 | no disponible |
+| Modelo | Parametros | Entrada de lenguaje | Fuerza/par | Licencia | Repositorio |
+|---|---|---|---|---|---|
+| moonbot_act_no_tf | 52 M | no | no | Apache 2.0 | drashutoshspace/moonbot_act_no_tf |
+| moonbot_act_tf | no disponible (misma configuracion ACT) | no | si | Apache 2.0 | drashutoshspace/moonbot_act_tf |
+| moonbot_smolvla_no_tf | no disponible | si (SmolVLA) | no | no disponible | drashutoshspace/moonbot_smolvla_no_tf |
+| moonbot_pi0_no_tf | no disponible | si (pi0) | no | no disponible | drashutoshspace/moonbot_pi0_no_tf |
 
-Los cuatro modelos forman parte del mismo estudio comparativo y comparten dataset, batch 16, 20.000 pasos y semilla, por lo que la comparación entre ellos es directa en cuanto a configuración de entrenamiento. No se dispone de métricas de rendimiento publicadas para establecer diferencias cuantitativas.
+Los seis modelos del estudio comparten batch 16, 20.000 pasos, semilla 1000 y ausencia de split de validacion, aunque cada uno usa su propio preset de LeRobot. No se publican metricas comparativas de rendimiento entre ellos en la informacion disponible, por lo que la comparacion se limita a configuracion y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Es un baseline sin lenguaje: no acepta instrucciones de tarea en lenguaje natural, de modo que no puede reorientarse a nuevas tareas mediante prompts.
-- No se documentó split de validación, por lo que no existen métricas de generalización publicadas y el riesgo de sobreajuste no puede evaluarse con los datos disponibles.
-- Al carecer de señal de fuerza/par, es previsible que tenga dificultades en tareas ricas en contacto; el autor lo plantea explícitamente como la variante sin F/T frente a su gemelo moonbot_act_tf.
-- Está entrenado sobre un único dataset de 9 tareas, por lo que su capacidad de generalización a entornos, objetos o robots distintos no está demostrada.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no cuenta con validación por parte de la comunidad.
-- Riesgo de fallo por cambio de distribución: como política de imitación, puede degradarse ante observaciones fuera de la distribución de las demostraciones.
-- Licencia Apache-2.0: permisiva, permite uso comercial y modificación, pero se recomienda verificar el cumplimiento respecto a los datos y componentes de terceros (por ejemplo, el backbone ResNet-18 y el tokenizer PaliGemma referenciados).
-- El tokenizer PaliGemma se incluye en los checkpoints pese a que ACT no consume lenguaje; conviene revisar si es un artefacto heredado de la infraestructura de LeRobot.
-- Los checkpoints denominados "complete" (con estado del optimizador) se alojan en un OneDrive del equipo, no en Hugging Face, lo que puede afectar a la reproducibilidad a largo plazo.
+- El modelo esta entrenado exclusivamente para la tarea de apilado de tres bloques con el brazo MoonBot; no generaliza a otras tareas, objetos o morfologias sin reentrenamiento.
+- No procesa instrucciones en lenguaje: es una linea base sin lenguaje, por lo que no puede seleccionar entre las 9 instrucciones del dataset.
+- Entrenado solo 0,62 epocas (20.000 pasos), lo que puede implicar infraentrenamiento; el autor no reporta evaluacion de exito en robot real.
+- No se uso split de validacion, por lo que no hay estimacion de generalizacion fuera de la distribucion de entrenamiento.
+- La perdida de entrenamiento (0,085) no es comparable con la de otros algoritmos (pi0, SmolVLA) y no debe usarse para ranking.
+- Riesgo de sobreajuste a las condiciones visuales del dataset (iluminacion, posiciones de camara y fondo concretos).
+- No se documentan sesgos especificos, pero al ser una politica de imitacion hereda los sesgos y limitaciones de las demostraciones humanas del dataset.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo depende de pesos de ResNet-18 de ImageNet descargados via torchvision, cuyos terminos deben verificarse por separado.
+- Requiere conexion a internet en la primera carga o configuracion manual de TORCH_HOME / pretrained_backbone_weights para despliegue offline.
+- No hay datos publicados de latencia, throughput ni robustez ante perturbaciones, lo que limita la planificacion de produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/drashutoshspace/moonbot_act_no_tf
+- Modelo gemelo con fuerza/par: https://huggingface.co/drashutoshspace/moonbot_act_tf
 - Dataset de entrenamiento: https://huggingface.co/datasets/gdiazsrl/lerobot_sep23_no_tf
-- Ejecucion pi0 de referencia: https://huggingface.co/drashutoshspace/moonbot_pi0_no_tf
-- Gemelo con fuerza/par: drashutoshspace/moonbot_act_tf
-- Curvas de entrenamiento (Weights & Biases): https://wandb.ai/drmishra-space/lerobot/runs/a7hpuoto
-
-Nota: la busqueda web realizada no devolvio enlaces relevantes para este modelo; los resultados obtenidos correspondian a paginas genericas de GitHub y no guardan relacion con el modelo.
+- Curvas de entrenamiento (W&B): https://wandb.ai/drmishra-space/lerobot/runs/a7hpuoto
+- Contraparte pi0 con fuerza/par: https://huggingface.co/drashutoshspace/moonbot_pi0_three_blocks_stack
+- Contraparte pi0 sin fuerza/par: https://huggingface.co/drashutoshspace/moonbot_pi0_no_tf
+- Contraparte SmolVLA con fuerza/par: https://huggingface.co/drashutoshspace/moonbot_smolvla_tf
+- Contraparte SmolVLA sin fuerza/par: https://huggingface.co/drashutoshspace/moonbot_smolvla_no_tf
+- Run W&B de pi0 con fuerza/par: https://wandb.ai/drmishra-space/lerobot/runs/bkbszs91
+- Run W&B de pi0 sin fuerza/par: https://wandb.ai/drmishra-space/lerobot/runs/ahb0i6l9
+- Run W&B de SmolVLA con fuerza/par: https://wandb.ai/drmishra-space/lerobot/runs/rn1je6y9
+- Run W&B de SmolVLA sin fuerza/par: https://wandb.ai/drmishra-space/lerobot/runs/9i3olvax
+- Run W&B de ACT con fuerza/par: https://wandb.ai/drmishra-space/lerobot/runs/uw4alfzk

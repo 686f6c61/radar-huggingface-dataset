@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "RWKV/RWKV7-G1n-7.2B-20261212",
+  "slug": "rwkv-rwkv7-g1n-7-2b-20261212",
+  "author": "RWKV",
+  "url": "https://huggingface.co/RWKV/RWKV7-G1n-7.2B-20261212",
+  "created_at": "2026-12-12T18:47:00.000Z",
+  "updated_at": "2026-12-12T19:12:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "rwkv",
+    "text-generation",
+    "rwkv7",
+    "conversational",
+    "en",
+    "zh",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7199141888,
+  "parameters_human": "7.20B",
+  "storage_bytes": 14398397624,
+  "storage_human": "14.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

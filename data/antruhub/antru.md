@@ -2,11 +2,11 @@
 
 ## Resumen
 
-ANTRU es un repositorio publicado en Hugging Face bajo el identificador ANTRUhub/ANTRU, atribuido al usuario ANTRUhub. En el momento de redactar esta ficha, la model card asociada contiene unicamente el bloque de metadatos de licencia (Apache 2.0) y ningun texto descriptivo: no se documenta que es el modelo, que problema resuelve, ni como se ha construido. El repositorio registra 0 descargas y 0 likes, y fue creado y actualizado en la misma marca temporal (2026-10-26T09:19:46Z), lo que sugiere una publicacion unica sin iteraciones posteriores.
+ANTRU es un modelo publicado en Hugging Face por el usuario ANTRUhub bajo licencia Apache 2.0. La model card no proporciona información técnica sobre arquitectura, tamaño, contexto ni datos de entrenamiento: se limita a una nota del autor pidiendo que no se creen cuantizaciones ni re-subidas del modelo, y a indicar que fue entrenado manualmente en una GPU de portátil con 2 GB de VRAM.
 
-No hay informacion publica sobre arquitectura, numero de parametros, longitud de contexto, vocabulario, idiomas de entrenamiento ni formato de pesos. Tampoco se declara un pipeline o tarea en Hugging Face, por lo que no es posible clasificarlo como modelo de lenguaje, de vision, multimodal o de otro tipo. La busqueda web realizada no devuelve ningun resultado relacionado con este modelo: los enlaces encontrados corresponden a un portfolio personal de un desarrollador llamado ANTRU SUBIL A y a directorios genericos de modelos de IA, sin conexion verificable con el repositorio.
+Por la escasa documentación disponible, no es posible determinar qué problema resuelve ni qué capacidades ofrece. El repositorio no registra descargas ni likes en el momento de la consulta, y no declara pipeline, idiomas ni formato de pesos.
 
-En consecuencia, esta ficha recoge la informacion disponible y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluacion tecnica, comparativa de rendimiento o estimacion de hardware requiere que el autor publique una model card completa, los ficheros de pesos y, preferiblemente, resultados de evaluacion reproducibles.
+Esta ficha se limita a reflejar los datos verificables del repositorio e indica explícitamente "no disponible" en todos aquellos parámetros que la model card no documenta. Cualquier evaluación de idoneidad para producción requeriría inspeccionar los archivos del repositorio y ejecutar pruebas propias.
 
 ## Especificaciones tecnicas
 
@@ -14,78 +14,60 @@ En consecuencia, esta ficha recoge la informacion disponible y marca explicitame
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (el autor desaconseja explicitamente crear cuantizaciones) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se listan ficheros de pesos en la informacion proporcionada) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura (transformer denso, mezcla de expertos, SSM, hibrida u otra), ni el numero de parametros, ni la funcion de activacion, ni el esquema de atencion. Tampoco se indica si el modelo ha sido entrenado desde cero, afinado a partir de una base existente o destilado.
+No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM u otra), el número de parámetros, la longitud de contexto ni la composición del dataset de entrenamiento.
 
-No hay informacion sobre el corpus de entrenamiento (numero de tokens, composicion, proporciones por idioma, filtrado de calidad), ni sobre tecnicas de alineacion como RLHF, DPO o ajuste supervisado. No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal, atencion con ventana deslizante o cuantizacion nativa durante el entrenamiento.
+La única información disponible sobre el proceso de entrenamiento es la declaración del autor en la model card: el modelo fue entrenado de forma manual en una GPU de consumo con 2 GB de memoria, a lo largo de varias sesiones nocturnas. Este dato sugiere un modelo de tamaño reducido, pero no permite inferir parámetros concretos ni la técnica de ajuste empleada. No se documenta el uso de RLHF, DPO ni ninguna otra etapa de alineación.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada; la informacion disponible no especifica la tarea del modelo ni su pipeline en Hugging Face.
-- Razonamiento, matematicas y codigo: no confirmados.
-- Vision o audio: no confirmados; no se declara modalidad de entrada ni de salida.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas no esta informado en el repositorio.
-- Modo de razonamiento explicito (thinking mode) u otras capacidades especiales: no disponible.
+- No se documentan capacidades específicas en la model card.
+- No se confirma soporte de generación de texto, razonamiento, código, matemáticas ni visión.
+- No se confirma soporte de tool calling ni function calling.
+- No se confirma soporte de agentes ni razonamiento multi-paso.
+- No se confirma capacidad multilingüe.
+- No se confirma la existencia de modo thinking ni de etiquetas think.
 
 ## Casos de uso
 
-No es posible determinar casos de uso concretos sin documentacion tecnica del modelo. Los escenarios que se enumeran a continuacion son marcos de evaluacion habituales, no aplicaciones validadas para ANTRU; en cada uno se indica que extremo no puede verificarse con la informacion publicada.
+No es posible recomendar casos de uso concretos sin información verificable sobre las capacidades del modelo. Los escenarios habituales (atención al cliente, generación de código, extracción de información, resumen de documentos, clasificación, asistentes conversacionales) no pueden validarse con los datos disponibles.
 
-- Generacion de texto asistida en aplicaciones web: solo seria viable si el modelo es de tipo causal o seq2seq y expone pesos utilizables; ni la tarea ni el formato de pesos estan declarados.
-- Clasificacion o extraccion de informacion en documentos: requiere conocer la ventana de contexto y el tokenizador; ambos datos faltan.
-- Asistencia a la programacion: no hay evidencia de datos de codigo en el entrenamiento ni de soporte de tool calling.
-- Despliegue en pipelines de CI/CD con function calling: no verificable, ya que no se documenta ninguna interfaz de herramientas.
-- Procesamiento multilingue, incluido castellano: el repositorio no declara idiomas soportados.
-- Evaluacion comparativa en entornos de investigacion: posible solo como objeto de estudio de reproducibilidad, dado que no hay model card, ni ficha de datos, ni resultados de benchmarks.
-- Uso comercial en producto: la licencia Apache 2.0 lo permitiria a nivel legal, pero la ausencia de especificaciones impide validar rendimiento, sesgos o requisitos de computo antes de integrarlo.
+Cualquier evaluación práctica debería partir de la descarga de los pesos, la inspección de la configuración (`config.json`) y la ejecución de pruebas controladas antes de considerar su integración en un producto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no determinable; depende del numero de parametros y de la precision, datos que no se han publicado.
-- GPU recomendadas (A100, H100, RTX 4090 u otras): no disponible.
-- Viabilidad en GPU de consumo: no disponible; sin conocer el tamano del modelo no puede afirmarse si cabe en tarjetas de 8, 16 o 24 GB.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se confirma que existan pesos en safetensors ni en GGUF.
-- Latencia y throughput estimados: no disponible; no hay mediciones publicadas ni tamano de modelo a partir del cual estimarlas.
+- VRAM estimada para inferencia: no disponible. El autor indica que el entrenamiento se realizó en una GPU de 2 GB, lo que sugiere que la inferencia podría caber en hardware de gama baja, pero no se confirma.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada, aunque el dato de entrenamiento apunta a que sí para el tamaño entrenado.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; el autor pide no crear cuantizaciones, lo que limita el uso de formatos GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No puede establecerse una categoria de comparacion (tamano, tarea o modalidad) a partir de la informacion publicada, y la busqueda web no ha identificado modelos comparables ni vinculos entre ANTRU y proyectos conocidos.
-
-| Criterio | ANTRU | Alternativa comparable |
-|---|---|---|
-| Parametros | no disponible | no disponible |
-| Contexto | no disponible | no disponible |
-| Rendimiento | no disponible | no disponible |
-| Licencia | Apache 2.0 | no disponible |
-| Disponibilidad | Repositorio en Hugging Face sin documentacion ni descargas | no disponible |
+No disponible. La ausencia de datos sobre parámetros, contexto y rendimiento impide establecer una comparación rigurosa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se puede verificar que el modelo funcione, que los pesos sean correctos ni que la licencia declarada cubra los artefactos subidos.
-- Cero descargas y cero likes: no existe comunidad que haya validado el repositorio; no hay issues, discusiones ni reportes de uso.
-- Riesgo de homonimia: la busqueda web asocia "ANTRU" a un portfolio personal de desarrollo web sin relacion demostrada con el modelo; conviene no atribuir caracteristicas de terceros al repositorio.
-- Riesgo de alucinacion: no evaluable, al no conocerse arquitectura, datos ni alineacion.
-- Sesgos conocidos: no documentados; sin ficha de datos no puede auditarse la composicion del corpus.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, pero el autor no ofrece garantias ni declara la procedencia de los datos de entrenamiento, lo que puede trasladar riesgo legal al integrador.
-- Para produccion: no recomendable su integracion sin una evaluacion previa del autor o una validacion independiente de pesos, tokenizador y comportamiento.
+- La model card no documenta sesgos, riesgos de alucinación ni limitaciones de contexto o idioma.
+- El autor solicita explícitamente que no se creen cuantizaciones ni re-subidas del modelo. Esta petición no forma parte de la licencia Apache 2.0, que permite la redistribución y modificación, pero conviene tenerla en cuenta por respeto a la voluntad del autor y para evitar conflictos en la comunidad.
+- Si se construye sobre el modelo, el autor pide atribución clara a ANTRUhub con enlace al repositorio original.
+- El repositorio no registra descargas ni interacciones, y la documentación es mínima: no hay garantía de mantenimiento, soporte ni corrección de errores.
+- La licencia Apache 2.0 permite uso comercial, pero la falta de especificaciones técnicas hace desaconsejable su uso en producción sin una evaluación previa exhaustiva.
+- No se dispone de información sobre el formato de los pesos, lo que impide confirmar la compatibilidad con frameworks de inferencia estándar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ANTRUhub/ANTRU
-- Resultados de busqueda web: sin coincidencias relevantes sobre el modelo. Los enlaces devueltos (portfolio personal de ANTRU SUBIL A, articulos genericos sobre Hugging Face Model Hub y directorios de modelos de imagen) no guardan relacion verificada con ANTRUhub/ANTRU.
-- Paper, blog, repositorio de codigo o demo: no disponibles.
+- Repositorio en Hugging Face: https://huggingface.co/ANTRUhub/ANTRU
+- Perfil del autor: https://huggingface.co/ANTRUhub

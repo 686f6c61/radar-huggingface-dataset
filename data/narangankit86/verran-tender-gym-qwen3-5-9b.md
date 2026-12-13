@@ -2,93 +2,92 @@
 
 ## Resumen
 
-Verran Tender Gym investigator es un ajuste fino del modelo Qwen3.5-9B, desarrollado por narangankit86 para la competicion White Circle Halo (pista de post-entrenamiento). Se trata de un agente auditor de contratacion publica: recibe una tarea (una queja, una alerta de precios, la revision de una empresa u oficial) y acceso SQL de solo lectura a las cuentas de una agencia de obra publica, investiga en un maximo de 12 llamadas a herramientas y reporta el bid rigging (ofertas de cobertura) o las compras fragmentadas que encuentre, junto con las consultas que evidencian cada senal de alarma.
+Verran Tender Gym investigator es un modelo de lenguaje especializado en auditoría de contratación pública, desarrollado por narangankit86 para la competición White Circle Halo (pista de post-entrenamiento). Se construye sobre Qwen/Qwen3.5-9B, un transformer denso de 9.409.813.744 parámetros, y se ha afinado para actuar como agente investigador: recibe una tarea (una denuncia, una alerta de precio o una revisión de empresa o cargo) y dispone de acceso SQL de solo lectura a las cuentas de una agencia de obra pública para detectar indicios de amañamiento de licitaciones (ofertas de cobertura) o de compras fraccionadas.
 
-El modelo parte de la arquitectura Qwen3.5-9B (9.409.813.744 parametros reales en safetensors) y se entrena en dos fases: un ajuste supervisado con LoRA sobre 301 investigaciones correctas generadas por Qwen3.8-27B, seguido de un GRPO ambiental en Halo con recompensas basadas en la calificacion del propio gimnasio. El resultado es un modelo especializado que supera a su profesor de 27B en las metricas del entorno (F2 0.59 frente a 0.55) con un tercio de los parametros.
+El modelo resuelve un problema concreto: automatizar la primera fase de una investigación de fraude en contratación, donde un auditor humano debe formular consultas sobre 13 tablas y decidir si existe o no un indicio documentado. El modelo investiga en un máximo de 12 llamadas a herramientas y devuelve un objeto JSON con los hallazgos y las consultas que sustentan cada alerta, o informa de que no hay nada que investigar.
 
-Es relevante porque demuestra que el post-entrenamiento con RL sobre entornos verificables puede llevar a un modelo de 9B a superar a uno de 27B en una tarea de dominio estrecho, y porque aborda un caso de uso real (deteccion de fraude en contratacion publica) con un protocolo de evaluacion reproducible. La licencia es Apache-2.0 y el formato de pesos es safetensors.
+Su relevancia radica en el enfoque de entrenamiento en dos etapas (supervisión con LoRA y posterior GRPO con recompensa ambiental) y en que demuestra una mejora sustancial frente al modelo base en una tarea de agente con herramientas: F2 de 0,61 frente a 0,17 del Qwen3.5-9B sin entrenar, con una reducción de falsas alarmas del 56% al 26%. La licencia es Apache 2.0 y el contexto no está documentado en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5-9B, ajuste fino con LoRA) |
+| Arquitectura | Transformer denso (familia Qwen3.5), ajustado con LoRA y GRPO |
 | Parametros totales | 9.409.813.744 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor no documenta cuantizaciones) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del transformer Qwen3.5-9B. El entrenamiento se realizo en dos etapas. Primero, un ajuste supervisado con LoRA de rango 64 durante 5 epocas sobre 301 investigaciones calificadas como correctas por Qwen3.8-27B (Apache-2.0, servido por Nebius Token Factory), incluyendo el razonamiento: 121 casos de ofertas de cobertura, 135 compras fragmentadas y 45 tareas correctamente dejadas sin investigar, extraidas de 84 mundos de entrenamiento sin solapamiento con los mundos de validacion o test.
+El modelo parte de Qwen/Qwen3.5-9B, un transformer denso de aproximadamente 9.400 millones de parámetros. Sobre esa base se aplica un post-entrenamiento en dos fases. La primera es una supervisión con LoRA de rango 64 durante 5 épocas sobre 301 investigaciones calificadas como correctas, generadas por Qwen3.8-27B (Apache 2.0, servido mediante Nebius Token Factory) e incluyendo el razonamiento completo: 121 casos de ofertas de cobertura, 135 de compras fraccionadas y 45 tareas correctamente dejadas sin hallazgo. Las muestras proceden de 84 mundos de entrenamiento, sin solapamiento con los mundos de validación ni de test.
 
-La segunda etapa consistio en GRPO ambiental dentro de Halo (LoRA de rango 64, 6 tareas x 8 intentos por paso, con la mezcla natural de aproximadamente una tarea de fraude de cada cinco), recompensado por la calificacion del gimnasio: hasta +1 por un hallazgo acreditado, -2 por un fallo, +0.15 por un "nada encontrado" correcto y entre -0.45 y -0.75 por una falsa alarma. Los pesos publicados son los fusionados en el paso 22. Ambas etapas se ejecutaron en Modal (SFT en una H200; GRPO en dos H100/H200).
+La segunda fase es un GRPO ambiental ejecutado en Halo, con LoRA de rango 64, 6 tareas por paso y 8 intentos por tarea, manteniendo la mezcla natural de aproximadamente una tarea de fraude de cada cinco. La recompensa proviene del grader del gimnasio: hasta +1 por un hallazgo acreditado, -2 por una omisión, +0,15 por un "nada encontrado" correcto y entre -0,45 y -0,75 por una falsa alarma. Los pesos publicados corresponden a la fusión en el paso 22. Ambas fases se ejecutaron en Modal (SFT en una H200; GRPO en dos H100/H200). El entorno de entrenamiento es sintético, con 13 tablas y dos esquemas de fraude (ofertas de cobertura y compras fraccionadas); la rotación de ofertas existe en los mundos pero no en las tareas.
 
 ## Capacidades
 
-- Investigacion agentica multi-paso: ejecuta hasta 12 llamadas a herramientas para resolver una tarea de auditoria.
-- Uso de herramientas: dispone de dos herramientas, `run_sql` (consultas SQL de solo lectura) y `search_text` (busqueda textual).
-- Razonamiento con etiquetas think: el entrenamiento supervisado incluyo el razonamiento del profesor.
-- Deteccion de fraude en contratacion publica: identifica ofertas de cobertura (bid rigging) y compras fragmentadas.
-- Salida estructurada: responde con un unico objeto JSON `{"findings": [...]}`.
-- Capacidad de abstenerse: reporta "nada encontrado" cuando la tarea no presenta fraude en el ambito evaluado.
-- Trazabilidad: adjunta las consultas que evidencian cada senal de alarma.
+- Investigación agéntica con herramientas: el modelo espera el prompt de sistema del gimnasio y dos herramientas (`run_sql` y `search_text`), y planifica hasta 12 llamadas antes de emitir su informe.
+- Generación de SQL de solo lectura sobre un esquema relacional de 13 tablas de contratación pública.
+- Detección de ofertas de cobertura (bid rigging) y de compras fraccionadas en licitaciones de obra pública.
+- Emisión de informes estructurados en un único objeto JSON `{"findings": [...]}`, con las consultas que sustentan cada alerta.
+- Decisión de no intervención: puede concluir correctamente que no hay nada que investigar en el alcance de la tarea.
+- Razonamiento multi-paso: la supervisión incluyó las trazas de razonamiento del modelo profesor, de modo que el modelo produce cadenas de investigación intermedias.
+- Capacidades multilingües: no documentadas en la información disponible.
+- No se documentan capacidades de visión, audio ni un modo de pensamiento explícito distinto del razonamiento heredado del modelo base.
 
 ## Casos de uso
 
-- Auditoria de ofertas de cobertura en licitaciones publicas: el modelo consulta las tablas de licitaciones y adjudicaciones via `run_sql` para detectar patrones de ofertas coordinadas y devuelve las consultas que sustentan cada hallazgo, lo que permite a un auditor humano revisar la evidencia.
-- Deteccion de compras fragmentadas: ante una alerta de precios o una queja, investiga si un contrato se dividio en adjudicaciones menores para eludir umbrales de licitacion, usando busquedas textuales y consultas agregadas.
-- Triaje de denuncias: recibe una queja ciudadana o interna y decide en pocos pasos si merece investigacion, dejando constancia de las consultas realizadas en caso negativo.
-- Revision de empresas u oficiales concretos: dada una firma o un funcionario, rastrea su historial de adjudicaciones y posibles conflictos en las 13 tablas del entorno.
-- Generacion de pistas para equipos de compliance: los hallazgos, con su evidencia SQL, sirven como punto de partida para una investigacion formal, no como conclusion.
-- Evaluacion y benchmarking de agentes de auditoria: el modelo y su gimnasio permiten reproducir la evaluacion (F2, falsas alarmas, precision, recall) y comparar variantes de post-entrenamiento.
-- Prototipado de agentes con tool calling en dominios regulados: sirve como referencia de como estructurar un agente que debe justificar cada conclusion con consultas verificables.
+- Triaje de denuncias en una agencia de contratación: el modelo recibe el texto de una denuncia ciudadana o interna y consulta las tablas de licitaciones, adjudicaciones y empresas para localizar patrones de ofertas de cobertura, devolviendo las consultas que evidencian cada indicio.
+- Monitorización de alertas de precio: ante una desviación de precio en un contrato, el modelo consulta el histórico de adjudicaciones y las empresas participantes para determinar si la desviación encaja con un patrón de amañamiento o con una compra fraccionada.
+- Revisión de empresas y cargos: dada una empresa o un cargo público, el modelo rastrea sus adjudicaciones y relaciones para detectar concentración anómala de contratos o vínculos entre licitadores.
+- Generación de consultas SQL de auditoría: el modelo produce las consultas concretas que sustentan cada hallazgo, lo que permite a un auditor reproducir y verificar el análisis manualmente antes de abrir un expediente.
+- Filtro previo en flujos de trabajo de cumplimiento: integrado como primer paso de un pipeline, descarta las tareas sin indicios (con una tasa de falsas alarmas del 26%) y deriva solo los casos con hallazgo a la revisión humana.
+- Formación y calibración de auditores: las trazas de investigación y las consultas generadas sirven como material didáctico para mostrar cómo se documenta un indicio de fraude en contratación pública.
+- Evaluación de entornos de agentes: el modelo y su gimnasio asociado permiten reproducir la evaluación con `tender_gym/eval.sh` sobre un único GPU, lo que lo hace útil como referencia en investigación sobre RL con recompensa ambiental.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 64 tareas held-out de 12 mundos de test no vistos en entrenamiento, 4 intentos cada una, temperatura 1.0. Una captura es un caso de fraude acreditado con su evidencia; una falsa alarma es cualquier hallazgo en una tarea sin fraude. El conjunto de test contiene todas las tareas de fraude de sus mundos (36% de las tareas) y las metricas se calculan con la mezcla natural de los mundos (21.7% de fraude).
+Resultados sobre 64 tareas retenidas de 12 mundos de test no vistos durante el entrenamiento, 4 intentos por tarea, temperatura 1,0 y media de 3 ejecuciones. Una captura (catch) es un caso de fraude acreditado con su evidencia; una falsa alarma es cualquier hallazgo en una tarea sin fraude. El conjunto de test contiene todas las tareas de fraude de sus mundos (36% de las tareas) y las métricas se calculan con la mezcla natural de los mundos (21,7% de fraude). El juez del grader es Qwen3.8-27B con el modo de pensamiento desactivado.
 
-| Modelo | F2 | F2 a 5% fraude | F2 a 1% fraude | Calificacion media | Falsas alarmas | Precision | Recall | F1 |
+| Modelo, media de 3 ejecuciones | F2 | F2 al 5% de fraude | F2 al 1% de fraude | Nota media | Falsas alarmas | Precision | Recall | F1 |
 |---|---|---|---|---|---|---|---|---|
-| Qwen3.5-9B sin entrenar | 0.12 | 0.05 | 0.01 | -0.61 | 56% | 0.07 | 0.15 | 0.10 |
-| Qwen3.8-27B (profesor) | 0.55 | 0.25 | 0.06 | -0.19 | 54% | 0.27 | 0.74 | 0.40 |
-| 9B ensenado (SFT) | 0.59 | 0.33 | 0.10 | -0.13 | 30% | 0.39 | 0.67 | 0.49 |
-| 9B ensenado + GRPO (este modelo) | 0.59 | 0.35 | 0.11 | -0.06 | 26% | 0.42 | 0.66 | 0.51 |
-
-En 12 mundos de validacion (tambien held-out) el modelo obtiene F2 0.59 frente a 0.55 del profesor y F1 0.52 frente a 0.43.
+| Qwen3.5-9B sin entrenar | 0,17 | 0,07 | 0,02 | -0,53 | 56% | 0,09 | 0,21 | 0,13 |
+| 9B, enseñado y luego GRPO (este modelo) | 0,61 | 0,36 | 0,11 | -0,04 | 26% | 0,43 | 0,69 | 0,52 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 9.409.813.744 parametros, en FP16 requiere aproximadamente 18.8 GB de pesos (el tamano del repo es 18.8 GB); en cuantizacion de 8 bits rondaria los 9-10 GB y en 4 bits unos 5-6 GB, aunque el autor no publica cuantizaciones.
-- GPU recomendadas: el autor entreno con H200 y H100/H200 en Modal; para inferencia en FP16 se necesita una GPU con al menos 24 GB (RTX 3090/4090, A10G, L4 con cuantizacion).
-- Cabe en GPU de consumo: si, en RTX 3090/4090 con cuantizacion de 8 o 4 bits; en FP16 requiere 24 GB o mas.
-- Opciones de despliegue: al ser un modelo de pesos safetensors con arquitectura Qwen3.5, es compatible con stacks estandar (vLLM, TGI, llama.cpp/Ollama previa conversion a GGUF). El flujo de evaluacion oficial usa un checkout de Halo con `tender_gym/` y la variable `OPENAI_API_KEY` para el juez del grader.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia de orden de magnitud, un modelo denso de 9.400 millones de parámetros en safetensors ocupa aproximadamente 18,8 GB en precisión de 16 bits, y el repo completo pesa 18,8 GB.
+- GPU recomendadas: el autor documenta el entrenamiento en H200 y H100/H200; para la evaluación indica que el juez del grader (Qwen3.8-27B) se ejecuta junto al modelo en un único GPU. No se especifican GPU concretas para inferencia.
+- Cabe en GPU de consumo: no confirmado en la información disponible; dependería de la cuantización, que el autor no documenta.
+- Opciones de despliegue: el autor proporciona un script de evaluación (`tender_gym/eval.sh`) que requiere un checkout de Halo con el directorio `tender_gym/`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | F2 (test) | F1 (test) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Verran Tender Gym investigator (este modelo) | 9.4B | no disponible | 0.59 | 0.51 | Apache-2.0 | Hugging Face |
-| Qwen3.5-9B (base sin entrenar) | 9.4B | no disponible | 0.12 | 0.10 | Apache-2.0 | Hugging Face |
-| Qwen3.8-27B (profesor) | 27B (aprox.) | no disponible | 0.55 | 0.40 | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | F2 (tarea del gimnasio) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Verran Tender Gym investigator (este modelo) | 9.409.813.744 | no disponible | 0,61 | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-9B (base) | ~9.400 millones | no disponible | 0,17 | Apache 2.0 | Hugging Face |
+| Qwen3.8-27B (profesor y juez del grader) | no disponible | no disponible | no evaluado como investigador | Apache 2.0 | Nebius Token Factory |
 
-La comparativa se limita a los modelos evaluados en la model card; no se dispone de datos de otros agentes de auditoria comparables.
+No se dispone de datos de otros modelos comparables en la misma tarea de auditoría de contratación; la comparativa se limita al modelo base y al profesor utilizado en la generación de datos.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado sobre mundos sinteticos de un unico proceso (licitaciones publicas, 13 tablas) y dos esquemas de fraude; la rotacion de ofertas esta en los mundos pero no en las tareas.
-- Aproximadamente una cuarta parte de sus informes en tareas sin fraude siguen levantando un hallazgo; a tasas de fraude reales la precision es baja (0.12 al 5% de fraude), por lo que sus hallazgos son pistas para un auditor, no conclusiones.
-- El juez de la calificacion es gpt-6-luna y las puntuaciones requieren una clave de OpenAI, lo que introduce dependencia de un servicio externo en la evaluacion.
-- No se publican datos sobre sesgos, idiomas soportados ni longitud de contexto; el modelo espera el prompt de sistema del gimnasio y las dos herramientas concretas, por lo que su comportamiento fuera de ese protocolo no esta caracterizado.
-- Riesgo de alucinacion en las consultas o en la evidencia reportada no cuantificado mas alla de las metricas de falsas alarmas.
-- Licencia Apache-2.0 permite uso comercial, pero la utilidad practica esta acotada al dominio de auditoria de contratacion publica descrito.
+- Entrenado y evaluado únicamente sobre mundos sintéticos de un solo proceso (licitaciones públicas, 13 tablas) y dos esquemas de fraude; la rotación de ofertas está presente en los mundos pero no en las tareas.
+- Alrededor de una cuarta parte de sus informes en tareas sin fraude sigue emitiendo un hallazgo; a tasas reales de fraude la precisión es baja (0,12 al 5% de fraude), por lo que sus hallazgos deben tratarse como pistas para un auditor, nunca como conclusiones.
+- El juez del grader es a su vez un LLM (Qwen3.8-27B), que decide si un hallazgo muestra su evidencia; la métrica depende de ese juicio.
+- El modelo espera un prompt de sistema y un contrato de herramientas concretos (`run_sql`, `search_text`) y devuelve un único objeto JSON; fuera de ese contrato su comportamiento no está documentado.
+- No se documentan sesgos conocidos, idiomas soportados ni riesgos de alucinación específicos más allá de la tasa de falsas alarmas medida.
+- La licencia Apache 2.0 permite uso comercial, pero la información disponible no incluye garantías ni avisos adicionales del autor sobre el uso en producción.
+- El modelo tiene 30 descargas y 0 likes en el momento de la consulta, lo que indica una validación externa muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/narangankit86/verran-tender-gym-qwen3.5-9b
+- Demo de casos registrados: https://huggingface.co/spaces/narangankit86/verran-tender-gym-demo
 - Dataset de entrenamiento: https://huggingface.co/datasets/narangankit86/verran-tender-gym-data
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B

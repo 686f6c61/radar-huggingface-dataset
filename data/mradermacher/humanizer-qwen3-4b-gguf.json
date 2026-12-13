@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Humanizer-Qwen3-4B-GGUF",
+  "slug": "mradermacher-humanizer-qwen3-4b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Humanizer-Qwen3-4B-GGUF",
+  "created_at": "2026-12-13T11:23:51.000Z",
+  "updated_at": "2026-12-13T11:42:34.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "qwen3",
+    "text-rewriting",
+    "en",
+    "base_model:freakyskittle/Humanizer-Qwen3-4B",
+    "base_model:quantized:freakyskittle/Humanizer-Qwen3-4B",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 36389991168,
+  "storage_human": "36.4 GB",
+  "context_length": 40960,
+  "base_model": "freakyskittle/Humanizer-Qwen3-4B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

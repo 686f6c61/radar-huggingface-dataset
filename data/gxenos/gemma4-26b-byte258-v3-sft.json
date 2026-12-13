@@ -5,7 +5,7 @@
   "author": "gxenos",
   "url": "https://huggingface.co/gxenos/gemma4-26b-byte258-v3-sft",
   "created_at": "2026-12-12T14:04:33.000Z",
-  "updated_at": "2026-12-12T14:06:25.000Z",
+  "updated_at": "2026-12-12T14:32:31.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

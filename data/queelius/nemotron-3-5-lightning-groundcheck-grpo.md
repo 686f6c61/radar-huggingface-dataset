@@ -2,104 +2,102 @@
 
 ## Resumen
 
-Nemotron-3.5-Lightning-30B-A3B GroundCheck es un ajuste fino del modelo base `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` de NVIDIA, desarrollado por el usuario queelius en el contexto de la competicion WhiteCircle Halo. El objetivo concreto del ajuste es la verificacion de afirmaciones web con citas literales (verbatim quote-grounded web claim verification) sobre paginas tecnicas recientes de noviembre y diciembre de 2026. El modelo parte de una arquitectura hibrida Nemotron H (atencion, capas Mamba y expertos MoE agrupados) con 31.577.940.288 parametros totales y aproximadamente 3.000 millones de parametros activos por token, segun el sufijo A3B del nombre.
+GroundCheck es un ajuste fino del modelo NVIDIA Nemotron-3.5-Lightning-30B-A3B-BF16, desarrollado por el usuario queelius como entrada a la competicion White Circle Halo (pista ft-nemotron, con las pistas asociadas firecrawl y nebius). El modelo esta especializado en una tarea muy concreta: verificar afirmaciones contra paginas tecnicas recien extraidas de la web y citar la linea exacta que resuelve la afirmacion. Se entreno sobre una unica GPU H200 en dos etapas, primero con LoRA SFT y despues con GRPO offline.
 
-El entrenamiento combina una primera fase de LoRA SFT en dos etapas (atencion, Mamba y expertos MoE agrupados, con fusion nativa de los adaptadores de expertos al guardar) seguida de un GRPO offline determinista con parametros `dapo`, `kl_beta: 0.04` y `lr: 1e-5`. Todo el proceso se ejecuto en una unica GPU H200. El checkpoint publicado corresponde al brazo 2a, `ckpt-90`, que segun la model card es el campeon de la comparativa interna con 71,67 % de precision estricta agrupada en 360 elementos no vistos y 12,50 % de fabricacion de citas.
+La relevancia del modelo radica en su eficiencia: con el modo de razonamiento desactivado (thinking off), alcanza un 71,48% de precision estricta en verificacion con citas, frente al 58,06% del modelo base con thinking activado, consumiendo 21 veces menos tokens (124 frente a 2.598 tokens por respuesta). Es, por tanto, un ejemplo de especializacion agresiva mediante RL que mejora una tarea acotada a costa de capacidad general.
 
-La relevancia actual del modelo radica en su perfil de eficiencia: alcanza 71,48 % +/- 0,32 % de precision estricta en modo `nothink` con unos 124 tokens de media, superando al modelo base en modo `think` sin limite (58,05 % con 2.598,7 tokens) por 13,43 puntos porcentuales usando 21 veces menos tokens. Es un caso de estudio de ajuste fino especializado sobre un modelo MoE hibrido de NVIDIA, con evaluacion pareada McNemar y semillas multiples.
+El modelo hereda la arquitectura Nemotron H del base (hibrida entre atencion y Mamba con expertos MoE agrupados) y cuenta con 31.577.940.288 parametros totales segun los pesos en safetensors. Su licencia es la NVIDIA Open Model License, lo que condiciona el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Nemotron H hibrida (atencion + Mamba + MoE con expertos agrupados) |
+| Arquitectura | Nemotron H (transformer hibrido con capas Mamba y expertos MoE agrupados) |
 | Parametros totales | 31.577.940.288 |
-| Parametros activos | aproximadamente 3.000 millones (sufijo A3B; no confirmado en la informacion disponible) |
+| Parametros activos | 30B-A3B segun el nombre del modelo base (aproximadamente 3B activos, dato no confirmado en la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16; repo de 63,2 GB) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
 | Idiomas soportados | no disponibles |
 | Licencia | nvidia-open-model-license |
 | Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Nemotron H del modelo base de NVIDIA, que combina capas de atencion con capas de espacio de estados (Mamba) y capas de mezcla de expertos (MoE) con expertos agrupados. El ajuste fino se realizo con WhiteCircle Halo en dos etapas de LoRA SFT que cubren atencion, Mamba y expertos MoE agrupados, con la opcion nativa `merge_expert_lora_on_save: true` para fusionar los adaptadores de expertos al guardar. Sobre esa base se aplico un GRPO offline determinista con `dapo`, `kl_beta: 0.04` y `lr: 1e-5`, ejecutado en una sola GPU H200.
+El modelo parte de NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16, una arquitectura hibrida Nemotron H que combina capas de atencion con capas Mamba y expertos MoE agrupados. El ajuste fino se realizo con la herramienta White Circle Halo en una unica GPU H200 en dos fases: primero un LoRA SFT sobre atencion, Mamba y expertos MoE agrupados (con `merge_expert_lora_on_save: true` para fusionar los adaptadores de expertos al guardar), y despues un GRPO offline con configuracion `dapo`, `kl_beta: 0.04`, `lr: 1e-5` y una penalizacion de `-0.25` por cita fabricada. El SFT se realizo en el paso 75 sobre 820 filas, e incluyo 164 filas de replay de UltraChat para mitigar el olvido catastrofico.
 
-Los datos de entrenamiento proceden del dataset `queelius/groundcheck-firecrawl-2026`: 140 paginas primarias de documentacion tecnica, notas de version y avisos de seguridad de noviembre y diciembre de 2026, repartidas en 50 hosts disjuntos y raspadas con Firecrawl v2 (185 creditos). Las trazas verificadas de la etapa 1 de SFT se generaron con `nvidia/Nemotron-3-Ultra-550b-a55b` en Nebius Token Factory (coste de 3,38 USD) y se filtraron de forma 100 % determinista (0 % de fabricacion de citas), combinadas con replay de UltraChat-200k bajo licencia MIT en una proporcion 80/20. El conjunto SFT final consta de 820 filas.
+El dataset de entrenamiento es queelius/groundcheck-firecrawl-2026, compuesto por paginas tecnicas extraidas con Firecrawl entre noviembre y diciembre de 2026, con 29 hosts de entrenamiento. La innovacion principal es el uso de GRPO offline para reducir la fabricacion de citas: el SFT baja la tasa de fabricacion del 41,11% del base (thinking off) al 15,00%, y el GRPO la reduce adicionalmente al 12,50% (p = 0,04904). El modelo final corresponde al paso 90 de GRPO.
 
 ## Capacidades
 
-- Verificacion de afirmaciones web con citas literales: el modelo responde citando fragmentos exactos del contexto proporcionado y marca como no verificables las afirmaciones que no aparecen en la fuente.
-- Modo `nothink` (respuesta rapida, `max_tokens = 1024`) y modo `think` (razonamiento extendido, `max_tokens = 4096`, con etiquetas think).
-- Razonamiento multi-paso orientado a evidencia documental y deteccion de afirmaciones adversariales no verificables.
-- Generacion de texto conversacional en formato de chat (pipeline `text-generation`, tag `conversational`).
-- Capacidad general preservada parcialmente mediante replay de UltraChat (80/20), con una caida medida en `general_sanity_150` de 80,00 % a 71,33 %.
-- Soporte de tool calling, function calling y uso como agente: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
-- Capacidades de vision o audio: no disponibles.
+- Verificacion de afirmaciones contra evidencia web: comprueba si una afirmacion se sostiene con una pagina dada y cita la linea exacta que la resuelve.
+- Generacion de citas textuales (quote grounding): extrae el fragmento literal que fundamenta o refuta la afirmacion.
+- Deteccion de afirmaciones no verificables: en el subconjunto de 69 afirmaciones no verificables de los hosts OOD alcanza un 97,10% de precision estricta con 0 citas fabricadas.
+- Razonamiento con modo thinking opcional: soporta tanto thinking off (respuestas de aproximadamente 124 tokens) como thinking on (hasta 4.096 tokens, con truncamiento en el 19,72% de los casos).
+- Generacion de texto conversacional: etiquetado como conversational y text-generation en Hugging Face.
+- Capacidad general residual: mantiene un 71,33% en un set de sanity de 150 items (ARC, GSM8K e instrucciones tipo IFEval), frente al 80,00% del base.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Verificacion de documentacion tecnica: el modelo recibe un fragmento de pagina y una afirmacion, y devuelve una cita literal que la respalda o la marca como no verificable. Es adecuado porque fue entrenado especificamente sobre paginas de documentacion, notas de version y avisos de seguridad de 2026.
-- Moderacion de contenido generado: en un pipeline de publicacion automatica, el modelo comprueba que cada afirmacion del texto tenga respaldo literal en las fuentes citadas, con una tasa de fabricacion de citas del 12,50 % en modo `nothink` y 0,00 % en el regimen adversarial no verificable.
-- Auditoria de respuestas de asistentes: se puede usar como verificador de segundo nivel que revisa las respuestas de otro modelo contra el corpus recuperado, aprovechando su bajo coste en tokens (unos 124 tokens de media por verificacion).
-- Deteccion de afirmaciones no verificables: en el regimen `adversarial_unverifiable` alcanza 97,10 % de precision estricta con 0,00 % de fabricacion de citas (0 de 69), lo que lo hace util para marcar contenido sin respaldo antes de su publicacion.
-- Extraccion de evidencia en buscadores internos: integrado tras un motor de recuperacion, el modelo selecciona el pasaje exacto que responde a una consulta sobre documentacion de producto o avisos de seguridad.
-- Evaluacion de calidad de corpus: el modelo puede puntuar pares afirmacion-fuente de un dataset para filtrar ejemplos con citas no verificables antes de usarlos en entrenamiento.
-- Generacion asistida con trazabilidad: en herramientas de redaccion tecnica, el modelo propone frases acompanadas de la cita literal de la fuente, facilitando la revision humana.
+- Verificacion de noticias y articulos tecnicos: dado un texto y una pagina fuente recien extraida, el modelo determina si la afirmacion se sostiene y devuelve la cita literal, lo que permite construir pipelines de fact-checking automatizado con trazabilidad.
+- Moderacion de contenido con evidencia: comprobar afirmaciones de usuarios contra documentacion oficial y adjuntar la linea exacta que las respalda o refuta, reduciendo falsos positivos en la moderacion.
+- Asistentes de investigacion documental: integrar el modelo en un flujo RAG donde, tras recuperar paginas con Firecrawl, el modelo verifica cada afirmacion generada y cita la fuente, minimizando alucinaciones en informes.
+- Auditoria de respuestas generadas por otros LLM: usar el modelo como verificador de segundo nivel que revisa si las afirmaciones de un modelo mayor estan respaldadas por las fuentes recuperadas y marca las no verificables.
+- Generacion de resumenes con citas verificables: producir resumenes de documentacion tecnica donde cada frase va acompanada de la cita literal de la fuente, adecuado para entornos regulatorios o de compliance.
+- Deteccion de desinformacion en dominios tecnicos: clasificar afirmaciones como verificables o no verificables y cuantificar la tasa de fabricacion, util para sistemas de alerta temprana en medios especializados.
+- Evaluacion de calidad de pipelines de scraping: medir si las paginas extraidas contienen la evidencia necesaria para resolver afirmaciones concretas, lo que ayuda a diagnosticar coberturas incompletas en el crawler.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card sobre 360 elementos estrictamente no vistos (240 de hosts fuera de distribucion y 120 de hosts nuevos), con semilla 42. La columna "Strict" es precision estricta y "Fab" es fabricacion de citas.
+Evaluacion sobre 360 items en hosts ausentes del entrenamiento (240 en 13 hosts OOD y 120 en 8 hosts nuevos), semilla 42, con thinking off salvo indicacion contraria:
 
-| Brazo | Modo | Strict agrupado (360) | Fab agrupado | Avg tokens | Trunc | general_sanity_150 |
-|---|---|---:|---:|---:|---:|---:|
-| Base | `nothink 1024` | 46,11 % | 41,11 % | 166,4 | 0,3 % | 80,00 % |
-| Base | `think 4096` | 58,05 % | 9,17 % | 2.598,7 | 22,5 % | 80,00 % |
-| SFT `ckpt-75` | `nothink 1024` | 70,84 % | 15,00 % | 127,3 | 0,0 % | 73,33 % |
-| SFT `ckpt-75` | `think 4096` | 61,39 % | 8,05 % | 2.277,4 | 18,1 % | 73,33 % |
-| 2a `ckpt-60` | `nothink` | 70,56 % | 12,69 % (aprox.) | 123 | 0,0 % | 73,33 % |
-| 2a campeon `ckpt-90` (este modelo) | `nothink 1024` | 71,67 % | 12,50 % | 123,3 | 0,0 % | 71,33 % |
-| 2a campeon `ckpt-90` (este modelo) | `think 4096` | 58,89 % | 7,78 % | 2.279,7 | 18,9 % | 71,33 % |
+| Modelo / variante | Precision estricta (360) | Fabricacion de citas | Tokens medios | Truncados |
+|---|---:|---:|---:|---:|
+| Base, thinking off | 46,11% | 41,11% | 166,4 | 0,28% |
+| Base, thinking on | 58,06% | 9,17% | 2.598,7 | 22,50% |
+| SFT (paso 75), thinking off | 70,83% | 15,00% | 127,3 | 0,00% |
+| GRPO paso 60, thinking off | 70,56% | 13,89% | 123,2 | 0,00% |
+| Modelo final (GRPO paso 90), thinking off | 71,67% | 12,50% | 123,3 | 0,00% |
+| Modelo final, thinking on | 58,89% | 7,78% | 2.279,7 | 19,72% |
 
-Estabilidad con tres semillas (42, 137, 2026) en modo `nothink 1024`: precision estricta agrupada de 71,48 % +/- 0,32 % (`eval_ood_hosts` 71,67 % +/- 0,00 %; `eval_fresh_live` 71,11 % +/- 0,96 %) y fabricacion de citas de 12,69 % +/- 0,32 % en 124,0 +/- 0,95 tokens de media. En el regimen `adversarial_unverifiable` (n = 69) la precision estricta sube de 75,36 % (17,39 % de fabricacion) a 97,10 % con 0,00 % de fabricacion (0 de 69).
-
-Pruebas McNemar exactas pareadas (n = 360, semilla 42): campeon 2a `ckpt-90` frente a base en `nothink`, estricta +101/-10 (p = 4,4e-20) y fabricacion +7/-109 (p = 1,2e-24); SFT frente a base en `nothink`, estricta +95/-7 (p = 7,9e-21) y fabricacion +10/-102 (p = 2,4e-20); campeon 2a frente a SFT en `nothink`, fabricacion +2/-12 (p = 0,0129) y estricta +14/-11 (p = 0,69); 2a `ckpt-60` frente a base en `think`, estricta +40/-23 (p = 0,0430).
+Medias de tres semillas (42, 137, 2026) para el modelo final con thinking off: precision estricta 71,48% +/- 0,32, fabricacion 12,69% +/- 0,32 y 124,0 +/- 0,95 tokens por respuesta. Con thinking on: 59,72% +/- 1,94. En afirmaciones no verificables de hosts OOD (n = 69): 97,10% de precision estricta con 0/69 citas fabricadas, frente al 17,39% de fabricacion del base. Test de McNemar pareado exacto (n = 360, semilla 42): modelo final frente a base con thinking off, +103/-11 en precision estricta (p = 6,92e-20) y 9 peor / 112 mejor en fabricacion (p = 9,23e-24).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 31,58 mil millones de parametros totales, en BF16 los pesos ocupan unos 63 GB, por lo que se necesita al menos una GPU de 80 GB (A100 80 GB, H100 80 GB o H200) para inferencia sin cuantizar.
-- GPU recomendadas: H200 (configuracion usada en el entrenamiento y en la reproduccion con vLLM), A100 80 GB, H100 80 GB.
-- Cabe en GPU de consumo: no en BF16 con los pesos completos. No se ha publicado una version GGUF cuantizada en la informacion disponible; con cuantizacion de 4 bits el modelo rondaria los 16-18 GB, lo que podria caber en una RTX 4090 de 24 GB, pero este dato no esta confirmado por el autor.
-- Opciones de despliegue: vLLM con los flags de Nemotron (la evaluacion del autor lanza vLLM automaticamente), transformers. Otros backends como llama.cpp, Ollama o TGI no estan documentados para este checkpoint.
-- Latencia y throughput: no disponibles. Como referencia de coste, el modo `nothink` genera unos 123,3 tokens de media por respuesta frente a los 2.279,7 del modo `think`, una reduccion de aproximadamente 18 veces en tokens generados.
+- VRAM estimada para inferencia en BF16: aproximadamente 63,2 GB de pesos, por lo que se necesitan al menos 64 GB de VRAM solo para los pesos, mas margen para cache KV y activaciones.
+- GPU recomendadas: H200 (usada en el entrenamiento), H100 de 80 GB o A100 de 80 GB para BF16 sin cuantizar.
+- GPU de consumo: no cabe en GPUs consumer de 24 GB en BF16; requeriria cuantizacion a 4 bits (no publicada en la informacion disponible) para intentar encajar en una RTX 4090.
+- Opciones de despliegue: transformers (libreria declarada); vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion disponible.
+- Latencia y throughput: no disponibles; como referencia, el modelo genera respuestas de aproximadamente 123 tokens con thinking off, lo que reduce el coste por consulta frente a las 2.599 tokens del base con thinking on.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision estricta (360) | Fab. citas | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| Nemotron-3.5-Lightning-30B-A3B GroundCheck (este) | 31,58 B totales / aprox. 3 B activos | no disponible | 71,67 % (`nothink`) | 12,50 % | nvidia-open-model-license | Hugging Face |
-| NVIDIA Nemotron-3.5-Lightning-30B-A3B (base) | 31,58 B totales / aprox. 3 B activos | no disponible | 58,05 % (`think`) | 9,17 % | nvidia-open-model-license | Hugging Face |
-| SFT `ckpt-75` (intermedio del mismo autor) | 31,58 B totales / aprox. 3 B activos | no disponible | 70,84 % (`nothink`) | 15,00 % | nvidia-open-model-license | no publicado como checkpoint independiente |
+| Modelo | Parametros | Contexto | Precision estricta (360) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| GroundCheck (este modelo) | 31,6B (MoE) | no disponible | 71,48% (thinking off) | NVIDIA Open Model License | Hugging Face |
+| Nemotron-3.5-Lightning-30B-A3B-BF16 (base) | 30B-A3B (MoE) | no disponible | 58,06% (thinking on) | NVIDIA Open Model License | Hugging Face |
+| Alternativas de verificacion de afirmaciones | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de otros modelos de verificacion de afirmaciones con citas en la informacion proporcionada, por lo que la comparativa se limita a los brazos internos del mismo ajuste y al modelo base.
+No se dispone de datos de otros modelos comparables de verificacion con citas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Degradacion de capacidad general: `general_sanity_150` cae de 80,00 % (120/150) en el modelo base a 73,33 % en el SFT y a 71,33 % (107/150) en este checkpoint. El replay 80/20 de UltraChat preserva la mayor parte, pero no toda.
-- Fabricacion de citas residual: 12,50 % en modo `nothink` agrupado, aunque baja a 0,00 % en el regimen adversarial no verificable. En produccion conviene validar las citas contra la fuente antes de publicarlas.
-- El modo `think` empeora la precision estricta (58,89 %) y dispara los tokens a 2.279,7 de media, con un 18,9 % de respuestas truncadas a 4.096 tokens. Para esta tarea el modo `nothink` es claramente superior.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan disponibles; el entrenamiento se realizo sobre paginas en ingles de documentacion tecnica de 2026, por lo que el rendimiento fuera de ese dominio y ese idioma no esta evaluado.
-- Restricciones de licencia: hereda la NVIDIA Open Model License del modelo base; es necesario revisar sus terminos para uso comercial.
-- Semilla de entrenamiento unica (42): la evaluacion usa tres semillas de muestreo, pero el SFT y el GRPO solo se entrenaron con una, lo que limita las garantias de reproducibilidad del proceso de ajuste.
-- El modelo esta especializado en verificacion de afirmaciones web con citas; su uso como modelo generalista de proposito multiple no esta respaldado por las evaluaciones publicadas.
+- Caida de capacidad general: el set de sanity de 150 items (ARC, GSM8K e IFEval) baja del 80,00% del base al 71,33% del modelo final, una perdida de 8,67 puntos porcentuales pese a las 164 filas de replay de UltraChat.
+- GRPO no mejora la precision sobre el SFT: la diferencia es de +14/-11 items (p = 0,69); su unico efecto significativo es reducir la fabricacion de citas del 15,00% al 12,50% (p = 0,04904).
+- La fabricacion cero es un resultado de subgrupo: solo se cumple en las 69 afirmaciones no verificables de los hosts OOD; en los hosts nuevos hay 2 citas fabricadas y la tasa global es del 12,50%.
+- Modo thinking on degradado: el limite de 4.096 tokens trunca el 19,72% de las respuestas y el paso 90 rinde peor que el paso 60 (58,89% frente a 63,33%).
+- Especializacion estrecha: el modelo esta disenado para verificacion con citas sobre paginas tecnicas de noviembre-diciembre de 2026; su rendimiento fuera de ese dominio y formato no esta validado.
+- Idiomas soportados no documentados: no hay informacion sobre capacidades multilingues.
+- Licencia: NVIDIA Open Model License, con posibles restricciones para uso comercial; conviene revisar los terminos antes de desplegar en produccion.
+- Riesgo de alucinacion residual: aunque reducido, el 12,50% de fabricacion de citas en el conjunto completo implica que no debe usarse sin supervision en flujos donde una cita falsa tenga consecuencias legales o editoriales.
+- Sin datos de contexto maximo, cuantizaciones publicadas ni benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/queelius/nemotron-3.5-lightning-groundcheck-grpo
-- Dataset y artefactos de auditoria: https://huggingface.co/datasets/queelius/groundcheck-firecrawl-2026
-- Arena interactiva (sin inicio de sesion): https://huggingface.co/spaces/queelius/nemotron-groundcheck-arena
+- Dataset: https://huggingface.co/datasets/queelius/groundcheck-firecrawl-2026
+- Writeup e inspector de citas (Space): https://huggingface.co/spaces/queelius/nemotron-groundcheck-arena
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
-- Repositorio WhiteCircle Halo: https://github.com/whitecircle/halo
+- Herramienta White Circle Halo: https://github.com/whitecircle/halo
 - Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/

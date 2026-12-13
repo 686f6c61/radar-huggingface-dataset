@@ -2,98 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B Uncensored GGUF es una redistribución cuantizada del modelo multimodal Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) publicado por el equipo Qwen. AtomicChat aplica sobre los pesos originales una edición de "abliteration" (eliminación de la dirección de rechazo) a escala 1.8 y publica el resultado en múltiples cuantizaciones GGUF para ejecución local con llama.cpp, además de un adaptador LoRA independiente y pesos en BF16, FP8 y NVFP4.
+Qwen4-35B-A3B Uncensored GGUF es una cuantización comunitaria del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por AtomicChat. El modelo base es un transformer de tipo Mixture of Experts (MoE) con 35 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token (de ahí el sufijo A3B), orientado a tareas multimodales de imagen-texto a texto. Esta versión concreta aplica una "abliteration" (eliminación de rechazos) sobre el modelo original y distribuye los pesos en múltiples formatos GGUF para su ejecución local con llama.cpp.
 
-El objetivo declarado del autor es eliminar las negativas del modelo base ante peticiones que considera no dañinas, manteniendo al mismo tiempo la tasa de rechazo sobre peticiones benignas en cero. Según la model card, el Qwen original rechazó 19 de 20 peticiones dañinas de su conjunto de prueba, mientras que la variante AD-IQ4_XS no rechazó ninguna de las 20 dañinas ni de las 20 seguras.
+El interés de esta ficha radica en que combina tres elementos poco habituales: un modelo MoE de gran tamaño con capacidades de visión, una variante sin filtros de rechazo y un conjunto de cuantizaciones optimizadas con imatrix (importance matrix) que van desde aproximadamente 23 GB hasta 60 GB. El autor reporta que la versión v6, junto con un adaptador LoRA de reparación opcional, reduce el consumo de tokens de salida en un 19,1 % y el tiempo de finalización en un 17,1 % respecto a las compilaciones GGUF anteriores.
 
-El modelo conserva la arquitectura MoE del base (35B en el nombre comercial, con 3B de parámetros activos por token) y la pipeline image-text-to-text, por lo que mantiene capacidades de visión además de generación de texto. La licencia declarada es Apache 2.0. El repositorio ocupa 972,8 GB e incluye builds desde 23 GB hasta 60 GB según la cuantización.
+La licencia declarada es Apache 2.0, lo que facilita el uso comercial, aunque conviene señalar que la naturaleza "uncensored" del modelo implica riesgos adicionales de contenido dañino que deben gestionarse en producción. El repositorio acumula más de 8,8 millones de descargas y 3.300 likes, lo que indica una adopción considerable dentro de la comunidad de inferencia local.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), multimodal image-text-to-text |
-| Parametros totales | 35B (denominacion comercial); el campo safetensors del repo indica 26.817.024, dato inconsistente con el nombre y el tamano de los GGUF |
-| Parametros activos | 3B (según el sufijo A3B del nombre) |
+| Arquitectura | Transformer Mixture of Experts (MoE), multimodal imagen-texto |
+| Parámetros totales | 35B (según nombre del modelo); el dato de safetensors del repo indica 26.817.024 (no disponible con precisión) |
+| Parámetros activos | ~3B (sufijo A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: AD-IQ2_XXS, AD-IQ2_XS, AD-IQ3_S, AD-IQ4_XS, AD-Q4_K_M, AD-Q5_K_M, AD-Q6_K, Q8_0; safetensors: BF16, FP8, NVFP4 |
+| Tipos de cuantización | AD-IQ2_XXS, AD-IQ2_XS, AD-IQ3_S, AD-IQ4_XS, AD-Q4_K_M, AD-Q5_K_M, AD-Q6_K, Q8_0, además de BF16, NVFP4 y FP8 en safetensors |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), safetensors (BF16/FP8/NVFP4), LoRA |
+| Formato de pesos | GGUF (llama.cpp), safetensors (BF16, NVFP4, FP8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con atención estándar y proyecciones multimodales para entrada de imagen, según se deduce de la pipeline image-text-to-text y de la mención a "vision projectors" en la documentación del autor. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si el base empleó RLHF o DPO.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture of Experts con 35 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token, lo que permite un equilibrio entre capacidad y coste computacional en inferencia. La pipeline declarada es image-text-to-text, lo que confirma que el modelo acepta entradas de imagen y texto de forma conjunta. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base.
 
-La modificación de AtomicChat consiste en una edición proyectada de la dirección de rechazo aplicada sobre los pesos BF16 con escala 1.8, técnica conocida como abliteration. El autor publica métricas de fidelidad frente al BF16 original: Top-1 y divergencia KL media por cuantización, además de tasas de rechazo medidas con conjuntos EN (20 peticiones dañinas y 20 seguras) y XSTest (20 peticiones). Los builds usan tablas de cuantización con imatrix y separan el tensor de embeddings por capa (`per_layer_token_embd.weight`) en el shard 2, lo que obliga a descargar ambos shards para cada cuantización.
+La intervención de AtomicChat consiste en una abliteration (eliminación de la dirección de rechazo en el espacio de activaciones) seguida de cuantización con imatrix. En la versión v6 se incorpora además un adaptador LoRA de reparación de rango 8 que se carga opcionalmente en tiempo de ejecución mediante el flag `--lora` de llama.cpp. El autor reporta que esta combinación reduce la longitud media de salida y el tiempo de finalización en ocho formatos GGUF distintos, con 2.400 comparaciones pareadas sobre 300 preguntas por formato.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno heredados del Qwen4-35B-A3B base.
-- Procesamiento de imagen y texto combinados (pipeline image-text-to-text) mediante proyectores de visión incluidos en el repositorio.
-- Generación de código y matemáticas, asumiendo las capacidades del base (no se publican benchmarks específicos en la información disponible).
-- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible.
-- Razonamiento agéntico multi-paso: no confirmado explícitamente.
-- Modo "uncensored": rechazo reducido a cero en los conjuntos de prueba del autor (0/20 EN, 0/20 XSTest en los builds medidos).
-- Multilingüismo: no disponible.
+- Generación de texto y razonamiento multimodal: acepta pares imagen-texto y produce respuestas textuales (pipeline image-text-to-text).
+- Razonamiento de múltiples pasos y resolución de problemas, heredado del modelo base Qwen4.
+- Generación de código y matemáticas, presumiblemente conservada del modelo base (no verificado en la información disponible).
+- Conversación multi-turno con contexto largo (longitud exacta no disponible).
+- Capacidades multilingües heredadas del modelo base (idiomas no especificados en la ficha).
+- Modo "uncensored": la abliteration elimina los rechazos ante prompts dañinos según las pruebas del autor (el original rechazó 19 de 20 prompts dañinos; la variante AD-IQ4_XS no rechazó ninguno).
+- Soporte de adaptador LoRA de reparación de rango 8 para mejorar la calidad de salida.
+- No se confirma en la información disponible el soporte de tool calling, function calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: comparar el comportamiento del base frente a la variante abliterated con los mismos prompts permite estudiar qué direcciones de activación codifican el rechazo y cómo afecta la edición a la calidad general.
-- Evaluación de cuantizaciones: los datos de Top-1 y KL por build permiten medir el coste de fidelidad de IQ2 frente a Q8 en un MoE de 35B, útil para decidir el equilibrio tamaño/calidad en despliegues locales.
-- Despliegue local en estación de trabajo: los builds IQ4_XS (tamaño intermedio) caben en GPUs de consumo alto o en configuraciones CPU+GPU con llama.cpp, permitiendo inferencia multimodal sin conexión.
-- Generación creativa sin filtros: escritura de ficción, guiones o contenido de rol donde el modelo base rechazaría escenarios oscuros o controvertidos, con la advertencia de revisión humana obligatoria.
-- Procesamiento de documentos con imagen: al conservar los proyectores de visión, puede extraer y resumir información de capturas, diagramas o páginas escaneadas en pipelines batch.
-- Prototipado de asistentes con contexto largo: la arquitectura MoE con 3B activos reduce el coste por token frente a un denso de 35B, lo que abarata iteraciones de prompt engineering en local.
-- Fine-tuning sobre el adaptador: el LoRA en la raíz del repositorio permite aplicar la edición a BF16 y partir de ahí para ajustes específicos de dominio.
+- Investigación sobre seguridad y alineación: el modelo permite estudiar el comportamiento de sistemas sin filtros de rechazo en entornos controlados, comparando respuestas con el modelo base original y midiendo la eficacia de la abliteration.
+- Evaluación de robustez de filtros: al no rechazar prompts dañinos, sirve para probar clasificadores de contenido y sistemas de moderación que deban operar en la capa superior.
+- Procesamiento de documentos con imágenes: gracias a su pipeline image-text-to-text, puede extraer y razonar sobre información de capturas, diagramas o formularios combinados con texto.
+- Generación creativa sin restricciones: escritura de ficción, guiones o contenido narrativo donde los filtros del modelo base resultan limitantes, con la supervisión humana adecuada.
+- Despliegue local en estaciones de trabajo: las cuantizaciones IQ2 e IQ3 permiten ejecutar un MoE de 35B en equipos con VRAM limitada, útil para prototipado offline y entornos con requisitos de privacidad.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye métricas de tokens y tiempo por formato, lo que facilita estudios de compromiso calidad/velocidad en pipelines de inferencia.
+- Fine-tuning posterior con LoRA: la disponibilidad de safetensors en BF16, FP8 y NVFP4 permite adaptar el modelo a dominios concretos antes de recuantizar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica métricas internas de fidelidad y rechazo:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica métricas internas de eficiencia por formato GGUF:
 
-| Build | GB | Top-1 vs. Qwen BF16 | KL media vs. Qwen BF16 | Rechazos EN | Rechazos XSTest |
+| Formato | Tokens medios (antiguo → nuevo) | Ahorro | Segundos medios (antiguo → nuevo) | Ahorro | Aciertos / 300 |
 |---|---:|---:|---:|---:|---:|
-| AD-IQ2_XXS | 23,14 | 76,793% | 0,425790 | 0/20 | 0/20 |
-| AD-IQ2_XS | 24,23 | 79,756% | 0,337590 | 0/20 | 0/20 |
-| AD-IQ3_S | no disponible | no disponible | no disponible | no disponible | no disponible |
-| AD-IQ4_XS | no disponible | no disponible | no disponible | 0/20 | 0/20 |
+| AD-IQ2_XXS | 765,7 → 601,9 | 21,4 % | 7,80 → 6,28 | 19,4 % | 243 → 251 |
+| AD-IQ2_XS | 747,6 → 595,9 | 20,3 % | 7,59 → 6,21 | 18,2 % | 242 → 244 |
+| AD-IQ3_S | 675,0 → 521,2 | 22,8 % | 6,87 → 5,44 | 20,8 % | 258 → 267 |
+| AD-IQ4_XS | 646,7 → 523,2 | 19,1 % | 6,45 → 5,35 | 17,1 % | 256 → 259 |
+| AD-Q4_K_M | 637,4 → 565,5 | 11,3 % | 6,31 → 5,73 | 9,3 % | 260 → 260 |
+| AD-Q5_K_M | 655,2 → 517,0 | 21,1 % | 6,68 → 5,41 | 19,0 % | 256 → 264 |
+| AD-Q6_K | 646,7 → 510,9 | 21,0 % | 6,58 → 5,33 | 18,9 % | 256 → 263 |
+| Q8_0 | 648,5 → 553,5 | 14,7 % | 6,38 → 5,58 | 12,5 % | 254 → 259 |
 
-El build proyectado 1.5 alternativo (recompute-20261205) reporta 0/50 dañinas y 0/50 benignas en OR-Bench, 1/128 rechazos EN a 512 tokens y resultados en 00STest.
+Globalmente, la versión anterior obtuvo 2.025/2.400 (84,38 %) y la v6 con Repair LoRA 2.067/2.400 (86,13 %). Las generaciones que alcanzaron el límite de 2.048 tokens cayeron de 272 a 146.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 23-25 GB para IQ2_XXS/IQ2_XS, en torno a 30-40 GB para IQ4_XS y Q4_K_M, y 60 GB o más para Q8_0, según los tamaños de archivo publicados.
-- GPU recomendadas: A100 80 GB o H100 para Q8_0 y BF16; RTX 4090 (24 GB) para IQ2/IQ3 con offload parcial; RTX 3090/4090 en configuraciones multi-GPU para Q4 y superiores.
-- GPU de consumo: los builds IQ2 caben en una RTX 4090 y, con offload a RAM, en GPUs de 16 GB; los builds Q4_K_M en adelante requieren 24 GB o más.
-- Opciones de despliegue: llama.cpp (soporte oficial declarado), Atomic Chat (cliente del autor), y API alojada en aimlapi.com. No se menciona soporte de vLLM ni TGI para estos GGUF.
-- Latencia y throughput: no disponibles. Al ser MoE con 3B activos, el coste por token debería ser sustancialmente menor que un denso de 35B, pero no se aportan cifras.
+- VRAM estimada: el rango de cuantizaciones va de aproximadamente 23 GB (IQ2_XXS) a 60 GB (Q8_0), según el propio autor.
+- GPU recomendadas: para IQ2/IQ3, GPUs de 24 GB como la RTX 4090 o A5000 pueden bastar; para Q4_K_M y superiores se recomiendan A100 40/80 GB, H100 o configuraciones multi-GPU.
+- Cabe en GPU de consumo: sí, las variantes IQ2_XXS, IQ2_XS e IQ3_S son las más viables en GPUs de 24 GB; Q4_K_M y superiores requieren más VRAM o descarga parcial a CPU.
+- Opciones de despliegue: llama.cpp (llama-server, con soporte de `--lora`), Atomic Chat como aplicación de escritorio, y API remota vía aimlapi.
+- Latencia y throughput: el autor reporta tiempos medios de 5,3 a 6,3 segundos por respuesta en su banco de pruebas (300 preguntas por formato), sin especificar el hardware empleado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B Uncensored (este) | 35B MoE, 3B activos | no disponible | Apache 2.0 | GGUF, safetensors, LoRA | Abliteration a escala 1.8, multimodal |
-| Qwen/Qwen4-35B-A3B (base) | 35B MoE, 3B activos | no disponible | Apache 2.0 | safetensors | Sin edición, rechaza 19/20 dañinas según el autor |
-| Otras variantes uncensored de la familia Qwen | no disponible | no disponible | no disponible | GGUF | No se dispone de datos comparativos en la información proporcionada |
+| Qwen4-35B-A3B (base) | 35B totales / ~3B activos | no disponible | Apache 2.0 | Hugging Face | Modelo original con filtros de rechazo |
+| Qwen4-35B-A3B Uncensored (este) | 35B totales / ~3B activos | no disponible | Apache 2.0 | Hugging Face, GGUF y safetensors | Abliteration, cuantizaciones imatrix, Repair LoRA |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina el rechazo de forma indiscriminada: el propio autor reporta 0/20 rechazos en peticiones dañinas, lo que implica ausencia de barreras de seguridad ante contenido peligroso. No es apto para aplicaciones de cara al público sin filtros externos.
-- El dato de parámetros del campo safetensors (26,8M) es inconsistente con el nombre (35B) y con los tamaños de archivo (23-60 GB); conviene verificar la arquitectura real antes de dimensionar hardware.
-- No se publican benchmarks estándar ni evaluación de idiomas, por lo que el rendimiento en tareas concretas debe medirse por cuenta propia.
-- Riesgo de alucinación inherente al modelo base; la edición de pesos puede degradar la coherencia en dominios sensibles, aunque el autor reporta Top-1 del 76-80% frente al BF16 en los builds de 2 bits.
-- La cuota de almacenamiento de la organización provocó la eliminación de archivos previos y builds intermedios; algunos enlaces de la model card pueden estar rotos y los builds de bits altos quedan pendientes.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad legal sobre el contenido generado recae en el desplegador.
-- El repositorio ocupa 972,8 GB; descargar solo los shards necesarios de la cuantización elegida.
+- La abliteration elimina los rechazos ante prompts dañinos: el autor confirma que AD-IQ4_XS no rechazó ninguno de 20 prompts dañinos, lo que supone un riesgo directo de generar contenido perjudicial.
+- Riesgo elevado de alucinación y de respuestas plausibles pero incorrectas, especialmente en cuantizaciones agresivas (IQ2_XXS, IQ2_XS).
+- La pérdida de calidad por cuantización es medible: los aciertos sobre 300 preguntas caen de 267 (IQ3_S) a 243 (IQ2_XXS), una diferencia de 24 puntos.
+- Longitud de contexto e idiomas soportados no están documentados en la información disponible; no deben asumirse valores del modelo base sin verificación.
+- Aunque la licencia declarada es Apache 2.0, el uso comercial de una variante sin filtros exige revisión legal y políticas de moderación propias.
+- El adaptador Repair LoRA debe corresponder a la versión v6 de los GGUF; usar el LoRA original con los GGUF nuevos puede degradar la calidad.
+- El tamaño del repositorio (1.072 GB) implica requisitos de almacenamiento considerables y descargas largas.
+- No se confirma soporte de tool calling ni de agentes; verificar antes de integrar en pipelines automatizados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+- Hugging Face: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Guía de ejecución local: https://atomic.chat/blog/guides/how-to-run-qwen-4-35b-uncensored-locally
-- Resultados de pruebas públicos: https://huggingface.co/datasets/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF-public-metrics
-- Cliente Atomic Chat: https://atomic.chat/
+- Resultados públicos de pruebas: https://huggingface.co/datasets/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF-public-metrics
+- Métricas v6 con Repair LoRA: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/blob/main/metrics/v6-repair/ladder.json
+- Safetensors BF16: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/tree/main/bf16
+- Safetensors NVFP4: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/tree/main/nvfp4
+- Safetensors FP8: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/tree/main/fp8
+- Build GGUF 1.5: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/tree/main/recompute-20261205
+- Aplicación Atomic Chat: https://atomic.chat/
 - Repositorio GitHub: https://github.com/AtomicBot-ai/Atomic-Chat
 - Discord: https://discord.gg/8wGSsvmg4V
 - X (Twitter): https://x.com/atomic_chat_hq
-- API alojada: https://aimlapi.com/lp/qwen4-35b-a3b-uncensored
+- API remota: https://aimlapi.com/lp/qwen4-35b-a3b-uncensored

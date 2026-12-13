@@ -24,6 +24,7 @@
     "from-scratch",
     "en",
     "dataset:HuggingFaceFW/fineweb-edu",
+    "doi:10.57967/hf/12375",
     "license:apache-2.0",
     "model-index",
     "text-generation-inference",
@@ -31,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 111,
+  "downloads_30d": 112,
   "trending_score": 0,
   "parameters": 150335232,
   "parameters_human": "150.3M",

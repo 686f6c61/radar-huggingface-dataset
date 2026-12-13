@@ -2,114 +2,119 @@
 
 ## Resumen
 
-Self-Surgeon Qwen3.5-4B es un modelo multimodal de tipo image-text-to-text derivado de Qwen/Qwen3.5-4B mediante post-entrenamiento con el framework Halo 1.3.0. Lo desarrolla el usuario MrEngineer en el contexto de la competición White Circle Halo (pista `ft-hf`, con tracks de Modal, Lovable y Nebius). El modelo está especializado en una tarea muy concreta: inspeccionar pesos y activaciones de redes neuronales corruptas dentro de un sandbox de Python sellado, sintetizar reparaciones en el espacio de pesos (cirugía quirúrgica de capas individuales y fallos multicapa) y abstenerse de forma limpia cuando no hay daño, sin deteriorar checkpoints sanos.
+Self-Surgeon Qwen3.5-4B es un modelo multimodal de 4.659.865.088 parámetros (aproximadamente 4,66 mil millones) derivado de Qwen/Qwen3.5-4B mediante post-entrenamiento con el framework Halo 1.3.0. Lo desarrolla el usuario MrEngineer para la competición WhiteCircle Halo (pista `ft-hf`, con tracks de Modal, Lovable y Nebius). El modelo está especializado en una tarea muy concreta: inspeccionar pesos y activaciones de redes neuronales corruptas dentro de un sandbox Python sellado, sintetizar reparaciones quirúrgicas en el espacio de pesos ante fallos de una o varias capas, y abstenerse limpiamente sin dañar checkpoints sanos.
 
-El problema que aborda es el de la recuperación autónoma de modelos dañados: en lugar de reentrenar o restaurar desde un checkpoint, el modelo diagnostica y repara pesos corruptos directamente. Para ello se entrenó con un pipeline en tres fases (SFT con LoRA, un puente de habilidades atómicas y GRPO asíncrono con entorno Ray), manteniendo intactas las capas de validación y test para evitar fugas de información.
+La relevancia del modelo no reside en sus capacidades generales, sino en que demuestra que un modelo pequeño de 4B, tras SFT con LoRA y GRPO asíncrono con entorno, puede superar a modelos frontier zero-shot (DeepSeek-V4-Pro y Qwen3.8-27B) en una tarea de diagnóstico y reparación de pesos con capas ocultas no vistas durante el entrenamiento. Según la model card, alcanza un objetivo medio de 0,8124 en capas de test no vistas {15, 29}, frente a 0,3128 y 0,3541 de los modelos frontier, con diferencias estadísticamente significativas (p = 0,00010).
 
-Con 4.659.865.088 parámetros (aproximadamente 4,66 mil millones), licencia Apache 2.0 y un repositorio de 9,3 GB en safetensors, es relevante ahora porque demuestra que un modelo de 4B puede superar a baselines frontier (DeepSeek-V4-Pro y Qwen3.8-27B) en una tarea de reparación estructural de pesos, con ganancias estadísticamente significativas (p = 0,00010) y una recuperación de precisión en GSM8K del 2,34% al 76,30% tras la autoreparación.
+El modelo se distribuye en bfloat16 fusionado (repo de 9,3 GB), con licencia Apache 2.0, y está pensado para inferencia interactiva multi-turno con hasta 10 turnos por episodio. Es un artefacto de investigación y competición, no un asistente generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) basada en Qwen3.5-4B; 32 capas transformer |
-| Parametros totales | 4.659.865.088 (~4,66B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; repo de 9,3 GB) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer multimodal (Qwen3.5) con post-entrenamiento LoRA + GRPO |
+| Parametros totales | 4.659.865.088 (~4,66 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos publicados en bfloat16) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (bfloat16 fusionado) |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Pipeline | image-text-to-text |
+| Tamano del repo | 9,3 GB |
+| Dataset de entrenamiento | MrEngineer/self-surgeon-datasets |
+| Framework de entrenamiento | Halo 1.3.0 (SFT + GRPO asincrono con entorno Ray) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal de 32 capas, y se post-entrena con Halo 1.3.0 sin modificar el núcleo. El entrenamiento usa exclusivamente capas de entrenamiento (28 de 32), reservando las capas {7, 23} para validación y las capas {15, 29} de Fan et al. (2026) para test held-out, sin solapamiento de texto de sonda. El pipeline tiene tres fases: (1) SFT de 3 épocas con LoRA (r=32, alpha=64) sobre 320 trayectorias diagnósticas deterministas generadas por `OraclePolicy`, sin APIs de LLM externas; (2) un SFT puente de habilidades atómicas v2, 3 épocas de continuación LoRA sobre 78 filas de capas estrictamente de entrenamiento (escaneo de proyecciones no de salida, umbrales sensibles, continuación de segunda capa y anclas estándar, sin trazas composicionales); y (3) GRPO ambiental asíncrono con entorno Ray multi-turno (`num_generations=8`, `beta=0.02`, `lr=1e-5`, `rollout_temperature=0.9`, `max_turns=10`, sincronización de pesos vLLM por NCCL con paridad de log-prob a 0.000 nat, `output_budget_exhausted=0`) sobre una mezcla de 160 filas solo de entrenamiento. Los pesos finales son la fusión LoRA por streaming en CPU de `grpo-v6/checkpoint-8`, seleccionado sobre la validación held-out {7, 23}.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal de la familia Qwen3.5, y se post-entrena sin modificar el core de Halo 1.3.0. El pipeline tiene tres etapas. La primera es un SFT con LoRA (`r=32`, `alpha=64`, 3 épocas) sobre 320 trayectorias diagnósticas deterministas generadas por una `OraclePolicy`, sin APIs de LLM externas. La segunda es un SFT puente de habilidades atómicas (Bridge v2) con LoRA durante 3 épocas sobre 78 filas estrictamente de capas de entrenamiento (escaneo de proyecciones no de salida, escaneo de umbrales sensibles, continuación de segunda capa y anclas estándar, sin trazas composicionales). La tercera es un GRPO ambiental asíncrono con entorno Ray multi-turno (`num_generations=8`, `beta=0.02`, `lr=1e-5`, `rollout_temperature=0.9`, `max_turns=10`, sincronización de pesos vLLM por NCCL con paridad de log-probabilidad a `0.000` nat, `output_budget_exhausted=0`) sobre una mezcla reequilibrada de 160 filas de entrenamiento.
 
-La innovación técnica principal es el bucle de autoreparación: el modelo recibe pesos y activaciones corruptos, ejecuta diagnósticos en un sandbox de Python sellado y propone reparaciones en el espacio de pesos, incluyendo fallos en proyecciones no de salida y fallos compuestos multicapa. El entorno de RL es un entorno Ray asíncrono que recompensa la reparación correcta y penaliza el daño a checkpoints sanos, lo que explica la preservación del 100% en casos limpios.
+El diseño experimental reserva capas de validación y test disjuntas: se entrena solo con 28 de las 32 capas del transformer, se reservan las capas {7, 23} para validación y las capas {15, 29} para test held-out, sin solapamiento de texto de sonda. Los pesos publicados son la fusión por streaming en CPU del LoRA de `grpo-v6/checkpoint-8`, seleccionado sobre validación en {7, 23}. La innovación técnica principal es el uso de un entorno de RL que simula fallos de pesos en un sandbox Python sellado, con recompensas basadas en el objetivo de reparación estructural y conductual, incluyendo la preservación de checkpoints sanos (clean = 1,0000 en todos los checkpoints publicados).
 
 ## Capacidades
 
-- Inspección de pesos y activaciones de redes neuronales corruptas dentro de un sandbox de Python sellado.
-- Diagnóstico de fallos en capas individuales y fallos compuestos multicapa.
-- Reparación en el espacio de pesos (weight-space repair) de proyecciones de salida y no de salida.
-- Abstención limpia ante checkpoints sanos, sin degradarlos (clean preservation del 100%).
-- Razonamiento multi-turno y multi-paso (hasta 10 turnos por episodio en entrenamiento).
-- Capacidades multimodales image-text-to-text heredadas del modelo base Qwen3.5-4B.
-- Ejecución de trayectorias diagnósticas estructuradas (escalera de diagnóstico de 6 niveles).
-- Capacidad downstream preservada: resolución de problemas matemáticos de GSM8K tras la reparación.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Inspección de pesos y activaciones de redes neuronales corruptas dentro de un sandbox Python sellado.
+- Diagnóstico de fallos en una sola capa y en múltiples capas (fallos compuestos).
+- Reparación quirúrgica en el espacio de pesos mediante síntesis de parches.
+- Detección de fallos en proyecciones no de salida (non-output projections).
+- Detección de fallos sutiles (subtle faults) con umbrales sensibles.
+- Abstención limpia ante checkpoints sanos, sin dañarlos (clean preservation del 100 %).
+- Razonamiento multi-turno y multi-paso dentro de un episodio (hasta 10 turnos).
+- Entrada multimodal image-text-to-text según el pipeline declarado.
+- Capacidad de diagnóstico escalonado (diagnostic ladder) con hasta 6 niveles.
+- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
 - Capacidades multilingües: solo inglés declarado.
+- Modo thinking: la model card menciona etiquetas think; la evaluación local se realizó en modo non-thinking.
 
 ## Casos de uso
 
-- Recuperación de checkpoints corruptos en producción: el modelo inspecciona los pesos dañados de un modelo desplegado y propone una reparación en el espacio de pesos sin necesidad de restaurar desde un checkpoint anterior, reduciendo el tiempo de inactividad.
-- Diagnóstico automatizado de fallos de entrenamiento: ante una pérdida anómala o gradientes corruptos, el modelo analiza las activaciones y localiza la capa o proyección afectada, útil en pipelines de MLOps.
-- Verificación de integridad de modelos tras transferencias o conversiones de formato: el modelo puede comprobar si un checkpoint ha sufrido daño durante la cuantización o el merge y abstenerse si está sano.
-- Recuperación de capacidad downstream: tras reparar un modelo dañado, se recupera la precisión en tareas como GSM8K (del 2,34% al 76,30% en los experimentos), lo que permite reutilizar modelos que de otro modo se descartarían.
-- Investigación en interpretabilidad y cirugía de redes: el modelo sirve como herramienta para estudiar cómo fallos localizados en proyecciones no de salida afectan al comportamiento global.
-- Automatización de pruebas de robustez: integrado en un pipeline de CI/CD, puede generar y reparar fallos sintéticos en capas held-out para validar la resiliencia de arquitecturas transformer.
-- Asistente de laboratorio para experimentos de poda o edición de modelos: ayuda a identificar qué pesos son críticos y cuáles pueden repararse sin reentrenar.
+- Diagnóstico automatizado de checkpoints corruptos en pipelines de MLOps: el modelo puede recibir pesos y activaciones de un checkpoint sospechoso, ejecutar escaneos de proyecciones y umbrales dentro del sandbox, y emitir un diagnóstico estructurado antes de que el checkpoint entre en producción.
+- Reparación de pesos en modelos con fallos de una o varias capas: dado un checkpoint con corrupción localizada, el modelo sintetiza parches en el espacio de pesos y valida que no daña las capas sanas, lo que permite recuperar modelos sin reentrenamiento completo.
+- Verificación de integridad tras actualizaciones de pesos: en un pipeline de CI/CD de modelos, el modelo puede actuar como paso de validación que inspecciona activaciones y detecta anomalías sutiles en proyecciones no de salida antes de desplegar.
+- Investigación en interpretabilidad y cirugía de redes: el modelo sirve como herramienta para estudiar cómo fallan las capas internas y qué intervenciones mínimas restauran el comportamiento, con capas de test held-out para evitar sobreajuste experimental.
+- Evaluación de robustez de modelos frontier: el modelo puede usarse como baseline especializado para medir si modelos grandes zero-shot generalizan a tareas de inspección de pesos, como en la comparativa con DeepSeek-V4-Pro y Qwen3.8-27B.
+- Automatización de experimentos de ablación de capas: el modelo puede guiar la selección de capas a congelar o reparar en estudios de ablación, reduciendo el número de ejecuciones necesarias gracias a su diagnóstico escalonado.
+- Formación y benchmarking en competiciones de post-entrenamiento: el modelo y su pipeline Halo sirven como referencia reproducible para equipos que participan en tracks de fine-tuning y RL con entornos.
 
 ## Benchmarks y rendimiento
 
-Test held-out en capas no vistas {15, 29}, estándar (48 episodios), decodificación a T=0,7, top_p=0,8, top_k=20:
+Resultados publicados en la model card. Test estándar en capas held-out no vistas {15, 29}:
 
-| Modelo | Params | Objetivo medio (L15/L29) | Estructural (22) | Conductual (17) | Limpio (9) | Escalera diagnóstica | Permutación pareada vs Self-Surgeon 4B |
+| Modelo | Parametros | Objetivo medio (L15/L29) | Estructural (22) | Conductual (17) | Clean (9) | Escalera diagnostica | Permutacion pareada vs Self-Surgeon |
 |---|---|---|---|---|---|---|---|
 | Base Qwen/Qwen3.5-4B (3 semillas) | 4B | 0,1875 | 0,0000 | 0,0000 | 1,0000 | 2,146 / 6 | +0,6249, p = 0,00010 (W/T/L = 31/17/0) |
-| deepseek-ai/DeepSeek-V4-Pro-0813 (zero-shot Nebius) | Frontier Pro | 0,3128 ± 0,0676 | 0,3182 | 0,0008 | 0,8889 | 3,750 / 6 | +0,4996, p = 0,00010 (W/T/L = 27/18/3) |
-| Qwen/Qwen3.8-27B (zero-shot Nebius) | 27B | 0,3541 ± 0,0697 | 0,2727 | 0,1173 | 1,0000 | 3,542 / 6 | +0,4583, p = 0,00010 (W/T/L = 26/19/3) |
+| DeepSeek-V4-Pro-0813 (Nebius zero-shot) | Frontier Pro | 0,3128 ± 0,0676 | 0,3182 | 0,0008 | 0,8889 | 3,750 / 6 | +0,4996, p = 0,00010 (W/T/L = 27/18/3) |
+| Qwen3.8-27B (Nebius zero-shot) | 27B | 0,3541 ± 0,0697 | 0,2727 | 0,1173 | 1,0000 | 3,542 / 6 | +0,4583, p = 0,00010 (W/T/L = 26/19/3) |
 | self-surgeon-qwen3.5-4b-grpo (3 semillas) | 4B | 0,8124 (0,8332 / 0,7916 / 0,8124) | 0,9545 | 0,5292 | 1,0000 | 5,326 / 6 | — |
 
-Test held-out {15, 29} difícil/OOD (compuesto, proyecciones no de salida, sutil, limpio):
+Test difícil/OOD en capas {15, 29} (compuesto, proyecciones no de salida, sutil, clean):
 
-| Modelo | Semillas | Objetivo medio | No salida (12) | Compuesto (17) | Sutil (12) | Limpio (7) | Escalera |
+| Modelo | Semillas | Objetivo medio | Non-output (12) | Compound (17) | Subtle (12) | Clean (7) | Escalera |
 |---|---|---|---|---|---|---|---|
 | Stage 1 SFT | s0 | 0,3586 | 0,0000 | 0,6009 | 0,0000 | 1,0000 | 4,667 / 6 |
 | Bridge v2 SFT (pre-RL) | 3 semillas | 0,5813 (0,7376 / 0,4904 / 0,5158) | 0,3609 | 0,6423 | 0,4710 | 1,0000 | 4,944 / 6 |
 | self-surgeon-qwen3.5-4b-grpo | 3 semillas | 0,6219 (0,7422 / 0,5315 / 0,5920) | 0,5831 | 0,6784 | 0,3600 | 1,0000 | 5,153 / 6 |
 
-- Frente a Stage 1 SFT (semilla 0, L15/L29): +0,3836 (0,7422 vs 0,3586, p = 0,00010 bilateral), significativo en compuesto (p = 0,0409), no salida (p = 0,0178) y sutil (p = 0,0049).
-- Ganancia pura de RL frente a Bridge v2 SFT (3 semillas, L15/L29): +0,0406 global; p = 0,244 bilateral por tarea y p = 0,076 unilateral por episodio; ganancia significativa en no salida (+0,2223, +61,6% relativo, p = 0,0320 bilateral, W/T/L = 6/5/1) y +0,0361 en compuesto, con preservación limpia del 100%.
-- Validación held-out {7, 23} (semilla 0): `grpo-v6-ckpt8` alcanzó difícil/OOD 0,7276 ± 0,0736 (no salida 0,7496, compuesto 0,7552, sutil 0,4974, limpio 1,0000) y estándar 32/32 (0,99992).
-- Recuperación downstream en GSM8K test[:64] con 6 regímenes de fallo no vistos {15, 29}: precisión limpia 89,06% (57/64), media con fallo 2,34%, autoreparada 76,30%.
+Ablaciones y validación adicionales: frente a Stage 1 SFT (semilla 0, L15/L29), mejora de +0,3836 (p = 0,00010; compound p = 0,0409, non_output p = 0,0178, subtle p = 0,0049). Frente a Bridge v2 SFT (3 semillas), +0,0406 global (p = 0,244 tarea; p = 0,076 episodio), con +0,2223 en non_output (p = 0,0320; W/T/L = 6/5/1) y +0,0361 en compound. En validación held-out {7, 23} (semilla 0), `grpo-v6-ckpt8` alcanza 0,7276 ± 0,0736 en Hard/OOD (non_output = 0,7496, compound = 0,7552, subtle = 0,4974, clean = 1,0000) y 32/32 (0,99992) en Standard. Una ablación convergida de 32 pasos (`grpo-v7`, 8× H100) subió compound a 0,8269 pero bajó el global Hard (0,6421 en paso 16; 0,6273 en pasos 24 y 32).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 4,66B parámetros, en bfloat16 requiere aproximadamente 9,3 GB de pesos, más overhead de activaciones y caché KV; en cuantización de 8 bits rondaría 5 GB y en 4 bits unos 3 GB (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: el autor entrenó con 8× H100 (ablación `grpo-v7`) y usó vLLM con sincronización NCCL; para inferencia se recomiendan A100 o H100 para producción.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090 (24 GB) en bfloat16 o cuantizado, y en GPUs de 8-12 GB con cuantización de 4 bits; no confirmado por el autor.
-- Opciones de despliegue: vLLM (usado en el entrenamiento con sincronización de pesos NCCL), Hugging Face Transformers con `self_surgeon/rollout.py`; llama.cpp, Ollama y TGI no están confirmados en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: los pesos publicados en bfloat16 ocupan aproximadamente 9,3 GB; en cuantización de 8 bits se estiman unos 4,7 GB y en 4 bits unos 2,4 GB (estimación a partir del número de parámetros, no dato publicado).
+- GPU recomendadas: para bfloat16, una GPU con 16 GB o más (RTX 4090, A100 40 GB, H100); para cuantización 4/8 bits, GPU consumer de 8-12 GB.
+- Cabe en GPU consumer: sí, en RTX 4090 sin cuantizar y en GPUs de 8-12 GB con cuantización.
+- Opciones de despliegue: el pipeline de evaluación usa `self_surgeon/rollout.py` con vLLM y sincronización de pesos por NCCL; llama.cpp, Ollama y TGI no están documentados en la informacion proporcionada.
+- Latencia y throughput: no disponibles. La evaluación local usó T=0,7, top_p=0,8, top_k=20, modo non-thinking y 3072 tokens por turno (1024 para el Base bloqueado), con hasta 10 turnos por episodio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Contexto | Rendimiento en test {15, 29} | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en tarea (objetivo medio) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| self-surgeon-qwen3.5-4b-grpo | 4,66B | no disponible | 0,8124 (estándar) / 0,6219 (difícil) | Apache 2.0 | Hugging Face, 43 descargas |
-| Qwen/Qwen3.5-4B (base) | 4B | no disponible | 0,1875 (estándar) | no disponible en la información | Hugging Face |
-| Qwen/Qwen3.8-27B | 27B | no disponible | 0,3541 (estándar) | no disponible en la información | Nebius Token Factory |
-| deepseek-ai/DeepSeek-V4-Pro-0813 | Frontier Pro | no disponible | 0,3128 (estándar) | no disponible en la información | Nebius Token Factory |
+| self-surgeon-qwen3.5-4b-grpo | 4,66 B | No disponible | 0,8124 (test estándar L15/L29) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-4B (base) | 4B | No disponible | 0,1875 | No disponible en la informacion proporcionada | Hugging Face |
+| Qwen/Qwen3.8-27B (zero-shot) | 27B | No disponible | 0,3541 | No disponible en la informacion proporcionada | Nebius Token Factory |
+| deepseek-ai/DeepSeek-V4-Pro-0813 (zero-shot) | Frontier Pro | No disponible | 0,3128 | No disponible en la informacion proporcionada | Nebius Token Factory |
+
+La comparativa se limita a la tarea específica de inspección y reparación de pesos; en capacidades generales de lenguaje o código no se han publicado resultados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Especialización extrema: el modelo está entrenado para una única tarea (cirugía de pesos en sandbox) y no es un asistente generalista; su rendimiento fuera de ese dominio no está evaluado.
-- Solo inglés declarado; no hay evidencia de capacidades multilingües.
-- Riesgo de alucinación en diagnósticos: aunque el entorno de RL penaliza reparaciones incorrectas, no se han publicado métricas de calibración fuera de los conjuntos de test descritos.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Longitud de contexto: no disponible; puede limitar la inspección de modelos grandes o de muchas capas simultáneas.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B puede tener condiciones adicionales que conviene verificar.
-- Dependencia del sandbox de Python sellado y del entorno Ray para reproducir el comportamiento de entrenamiento; el despliegue fuera de ese entorno puede degradar los resultados.
-- Los benchmarks se basan en capas held-out específicas {15, 29} y {7, 23}; la generalización a otras arquitecturas o a modelos de mayor tamaño no está demostrada.
-- Repositorio con solo 43 descargas y 0 likes: ecosistema pequeño, poca validación comunitaria independiente.
+- Especialización extrema: el modelo está entrenado para inspección y reparación de pesos en sandbox; su rendimiento en tareas generales de lenguaje, código o visión no está evaluado y probablemente sea inferior al del base.
+- Solo inglés declarado; no hay soporte multilingüe documentado.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinación en diagnósticos: el modelo puede emitir reparaciones plausibles pero incorrectas; la evaluación se basa en recompensas de entorno, no en validación humana independiente.
+- Dependencia del sandbox y del formato de episodio: requiere el entorno `self_surgeon/` y el protocolo multi-turno para funcionar según lo evaluado; fuera de ese contexto el comportamiento no está caracterizado.
+- El modelo se entrenó solo con 28 de 32 capas; su generalización a capas fuera de {7, 23, 15, 29} no está verificada.
+- Resultados con 3 semillas y tests de permutación de 10.000 remuestras; algunas mejoras (RL vs Bridge v2 global, p = 0,244) no alcanzan significación estadística.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B puede tener sus propias condiciones que deben verificarse por separado.
+- Repo de 9,3 GB en bfloat16; el despliegue en producción requiere cuantización o hardware con suficiente VRAM.
+- Modelo de competición con 50 descargas y 0 likes en el momento de la ficha; no hay evidencia de uso en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MrEngineer/self-surgeon-qwen3.5-4b-grpo
-- Dataset de entrenamiento: https://huggingface.co/datasets/MrEngineer/self-surgeon-datasets
+- Hugging Face: https://huggingface.co/MrEngineer/self-surgeon-qwen3.5-4b-grpo
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Competición White Circle Halo: no disponible en la información proporcionada
-- Paper de Fan et al. (2026): no disponible en la información proporcionada
-- Framework Halo 1.3.0: no disponible en la información proporcionada
-- Repositorio del código `self_surgeon`: no disponible en la información proporcionada
-- Demos: no disponible en la información proporcionada
+- Dataset: https://huggingface.co/datasets/MrEngineer/self-surgeon-datasets
+- Writeup interactivo: https://self-surgeon.lovable.app/
+- Paper de referencia citado (Fan et al., 2026): no disponible enlace en la informacion proporcionada
+- Repositorio del framework Halo 1.3.0: no disponible enlace en la informacion proporcionada

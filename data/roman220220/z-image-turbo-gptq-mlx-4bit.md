@@ -2,122 +2,111 @@
 
 ## Resumen
 
-Z-Image-Turbo GPTQ MLX 4-bit es una cuantizacion de 4 bits del modelo de generacion de imagenes Z-Image-Turbo (Tongyi-MAI), un diffusion transformer de 6,15B parametros destilado a 9 pasos de inferencia. La publica el usuario roman220220 como checkpoint comunitario, no oficial, y su objetivo es permitir la generacion de imagenes en local sobre Apple Silicon reduciendo el pico de memoria de ~8,7 GB (version 8-bit) a ~5,6 GB sin cambiar el formato de checkpoint que ya usa mflux.
+Z-Image-Turbo GPTQ 4-bit (MLX / mflux) es una cuantización de 4 bits del modelo de difusión Z-Image-Turbo de Tongyi-MAI (Alibaba), un transformer de difusión de 6.15B parámetros destilado para generar imágenes en 9 pasos. El repositorio lo publica roman220220 (IPSupport) y su objetivo es permitir la generación de imágenes text-to-image en Apple Silicon con un consumo de memoria notablemente inferior al del modelo en precisión completa o en 8 bits.
 
-La innovacion concreta frente a la cuantizacion estandar de mflux (`--quantize 4`, que aplica round-to-nearest) es el uso de GPTQ con correccion de error basada en el Hessiano: se capturan activaciones del propio bucle de denoising real del modelo, se corrigen las lineales de atencion y feed-forward de los 30 bloques del transformer y despues se recuantizan. Segun el autor, el resultado ocupa y tarda lo mismo que la cuantizacion RTN equivalente, pero preserva mucho mejor la composicion de la imagen generada para un mismo prompt y semilla.
+La particularidad técnica frente a otras cuantizaciones es el uso de GPTQ con corrección de error basada en la matriz Hessiana, en lugar del redondeo simple (round-to-nearest, RTN) que aplica por defecto `mflux-save --quantize 4`. Según el autor, a 4 bits la diferencia entre ambos métodos deja de ser marginal: el RTN puede desviar la composición completa de la imagen generada para un mismo prompt y semilla, mientras que el GPTQ se mantiene más fiel a la salida de referencia en 8 bits.
 
-Es relevante para quienes quieren ejecutar text-to-image en un Mac sin GPU dedicada. Ahora bien, es una cuantizacion agresiva (4 bits con group scale de 64, ~4,25 bits por peso efectivos): el propio autor advierte de que el detalle es visiblemente mas blando que en 8 bits o en precision completa, y de que si se dispone de 0,8 GB extra conviene la variante mixta.
+El resultado ocupa unos 5.5 GB en disco (transformer, text encoder, VAE y tokenizer) y pico de memoria MLX de aproximadamente 5.6 GB durante la generación, frente a los 8.7 GB del release en 8 bits. Está pensado para escenarios donde la memoria es la restricción principal, no donde se necesita la máxima nitidez posible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer (DiT) destilado a 9 pasos, 30 bloques transformer; inferencia via mflux sobre MLX |
-| Parametros totales | 6,15B (transformer de difusion del modelo base) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el autor no especifica el limite de tokens del text encoder) |
-| Tipos de cuantizacion | 4 bits GPTQ con group scale de 64 (~4,25 bits/peso efectivos), formato MLX; el mismo autor publica variantes 8-bit y mixta (atencion 8-bit, feed-forward 4-bit) |
-| Idiomas soportados | no disponible (la model card no declara idiomas; el repo solo etiqueta `region:us`) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, en el formato de checkpoint MLX de mflux (transformer + text encoder + VAE + tokenizer) |
-| Tamano del repositorio | 5,9 GB en disco (~5,5 GB de pesos) |
-| Pico de memoria en generacion | ~5,6 GB (MLX) |
-| Pasos de inferencia | 9 |
-| Descargas / likes | 0 / 0 |
-| Fecha de publicacion | 2026-09-22 |
+| Arquitectura | Transformer de difusion (DiT) para text-to-image, destilado a 9 pasos; 30 bloques transformer |
+| Parametros totales | 6.15B (modelo base Z-Image-Turbo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | 4 bits GPTQ con group size 64 (~4.25 bits/peso efectivos); existe variante mixta 8/4 bits y variante 8 bits del mismo autor |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors en formato de checkpoint MLX de mflux (mismo layout que `mflux-save --quantize 4`) |
+| Tamano en disco | ~5.5 GB (transformer + text encoder + VAE + tokenizer) |
+| Memoria pico MLX | ~5.6 GB (frente a ~8.7 GB del release 8-bit) |
+| Pasos de inferencia | 9 (destilado) |
+| Framework | MLX / mflux (Apple Silicon) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Z-Image-Turbo, un diffusion transformer de 6,15B parametros con 30 bloques, destilado para generar en 9 pasos en lugar de las decenas habituales de un modelo de difusion no destilado. Esta ficha no cubre el entrenamiento del modelo base (los datos, la composicion del dataset y si hubo RLHF/DPO no se detallan en la informacion disponible); lo que describe el autor es exclusivamente el proceso de cuantizacion posterior.
+El modelo subyacente es Z-Image-Turbo de Tongyi-MAI: un diffusion transformer de 6.15B parámetros con 30 bloques, destilado para producir imágenes en 9 pasos de denoising. Esta ficha cubre exclusivamente la cuantización, no el entrenamiento original del modelo base, del que no se aportan detalles de dataset ni de composición de tokens en la información disponible.
 
-Ese proceso, implementado en el repositorio zimage-quant, es GPTQ con correccion basada en el Hessiano: se capturan activaciones de las lineales de atencion y de feed-forward durante el bucle de denoising real del propio modelo, se aplica la correccion de error de GPTQ y los pesos corregidos se recuantizan y se insertan en el formato de checkpoint MLX de mflux, sin ningun cambio de formato respecto a `mflux-save --quantize 4`. El checkpoint resultante es, por tanto, intercambiable con el flujo de trabajo estandar de mflux y con herramientas que lo invocan, como LLMTray.
+El proceso de cuantización, documentado por el autor, captura activaciones reales del propio bucle de denoising del modelo y aplica corrección GPTQ (basada en la Hessiana) a las capas lineales de atención y feed-forward de los 30 bloques. Después, los pesos corregidos se recuantizan a 4 bits con group size 64 y se integran en el formato de checkpoint MLX nativo de mflux, sin cambios de formato respecto a la cuantización RTN estándar. El código y el método completo están publicados en el repositorio `zimage-quant` del autor.
+
+La innovación relevante no es arquitectónica sino metodológica: demuestra que la corrección GPTQ aporta una ganancia cualitativa clara a 4 bits (donde el error de redondeo del RTN altera la composición de la imagen), mientras que a 8 bits la diferencia entre ambos métodos es pequeña.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) en 9 pasos de denoising.
-- Inferencia local en Apple Silicon mediante MLX y mflux, sin GPU NVIDIA ni CUDA.
-- Generacion reproducible: el autor documenta comparaciones con la misma semilla (42) y el mismo prompt entre cuantizaciones, de modo que el comportamiento es determinista y verificable.
-- Integracion como herramienta dentro de un agente: LLMTray puede invocar `generate_image` a mitad de una conversacion y usar este repositorio como modelo de imagen de fondo.
-- Conservacion de la composicion del modelo base notablemente mejor que la cuantizacion RTN de 4 bits equivalente (PSNR 17,1 dB frente a 16,6 dB tomando como referencia la salida de la version 8-bit).
-- No se documentan capacidades de edicion de imagen, inpainting, control por pose, vision de entrada ni audio en la informacion disponible.
-- No es un modelo de lenguaje: no hay tool calling, razonamiento multi-paso ni capacidades multilingues declaradas mas alla de las del text encoder del modelo base, que no se especifican.
+- Generación de imágenes text-to-image con 9 pasos de inferencia.
+- Fidelidad de composición mejorada frente a la cuantización RTN de 4 bits para el mismo prompt y semilla.
+- Integración directa con mflux mediante el comando `mflux-generate-z-image-turbo`.
+- Uso desde la aplicación LLMTray (macOS, Apple Silicon), que invoca mflux internamente y permite que el modelo llame a `generate_image` en mitad de una conversación.
+- Ejecución totalmente local en Apple Silicon, sin envío de datos a servicios externos.
+- Soporte de API compatible con OpenAI a través de LLMTray (capacidad de la aplicación, no del checkpoint en sí).
+- No dispone de capacidades de visión, audio, tool calling de texto ni razonamiento multi-paso propias; es un modelo de generación de imágenes.
 
 ## Casos de uso
 
-- Generacion de imagenes por lotes en un Mac: el modelo cabe con un pico de ~5,6 GB de memoria unificada y 9 pasos por imagen, por lo que se puede ejecutar un pipeline de generacion masiva en portatiles y equipos de sobremesa Apple Silicon sin GPU dedicada.
-- Creacion de ilustraciones para prototipos y mockups: al compartir prompt, semilla y 9 pasos con el resto de la familia Z-Image-Turbo, sirve para producir assets de forma reproducible en entornos de diseno que trabajan en macOS.
-- Generacion de imagenes dentro de un asistente conversacional: integrarlo como modelo de imagen de LLMTray permite que el propio agente decida invocar `generate_image` a mitad de una conversacion.
-- Entornos con memoria muy limitada: cuando el presupuesto de memoria es la restriccion principal (equipos de 8-16 GB de memoria unificada), esta es la variante de la familia que menos pico consume, a cambio de detalle mas blando.
-- Flujos de trabajo offline o con requisitos de privacidad: al ejecutarse en local no requiere enviar prompts ni imagenes a servicios externos, lo que encaja en entornos con datos sensibles.
-- Pruebas de concepto y evaluacion de cuantizaciones: es util para comparar GPTQ frente a RTN en un mismo prompt y semilla y decidir que variante desplegar antes de invertir en la de 8 bits o en la mixta.
-- Generacion de borradores con posterior retoque: dado que el autor reconoce menor nitidez, encaja como paso de ideacion rapida cuya salida se refina despues con la version de 8 bits o con retoque manual.
+- Generación de imágenes local en Mac con memoria limitada: con ~5.6 GB de pico MLX, el modelo cabe en equipos Apple Silicon de gama media donde el release en 8 bits (~8.7 GB) resulta ajustado o inviable.
+- Prototipado rápido de prompts visuales: los 9 pasos de inferencia permiten iterar sobre descripciones y semillas con una latencia baja comparada con modelos de difusión de 30-50 pasos.
+- Generación de imágenes dentro de un flujo conversacional: integrado en LLMTray, el modelo puede invocarse a mitad de un diálogo para ilustrar respuestas sin salir de la aplicación ni enviar datos a la nube.
+- Entornos con requisitos estrictos de privacidad: al ejecutarse íntegramente en local, es adecuado para generar material visual a partir de prompts que no deben salir del dispositivo.
+- Creación de assets de baja o media resolución para prototipos de interfaces, maquetas y documentación interna, donde la ligera pérdida de detalle frente a 8 bits es aceptable a cambio de menor huella de memoria.
+- Investigación sobre cuantización de modelos de difusión: sirve como referencia reproducible para comparar GPTQ frente a RTN a 4 bits en un DiT de 6.15B, con imágenes de comparación publicadas y código disponible.
+- Pruebas de integración de pipelines mflux en macOS: al mantener el mismo formato de checkpoint que `mflux-save --quantize 4`, se puede sustituir por la versión RTN sin cambiar el código de despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (FID, CLIP score, MMLU u otros) en la informacion disponible. El unico dato cuantitativo aportado por el autor es una comparacion de PSNR entre cuantizaciones, tomando la salida de la version 8-bit como referencia estable, con prompt, semilla (42) y 9 pasos identicos:
+No se han publicado resultados de benchmarks estándar (FID, CLIP score, etc.) en la información disponible. El autor aporta una comparación cualitativa y una métrica de fidelidad frente a la salida de referencia en 8 bits:
 
-| Variante | PSNR frente a la referencia 8-bit | Pico de memoria | Tamano |
-|---|---|---|---|
-| GPTQ 4-bit (este repositorio) | 17,1 dB | ~5,6 GB | ~5,5 GB |
-| RTN 4-bit (`mflux --quantize 4`) | 16,6 dB | no disponible | ~5,5 GB |
-| GPTQ 8-bit | referencia | ~8,7 GB | no disponible |
-| GPTQ mixto (atencion 8-bit, FF 4-bit) | no disponible | no disponible | ~6,3 GB |
+| Metrica | RTN 4-bit | GPTQ 4-bit (este repo) |
+|---|---|---|
+| PSNR frente a referencia GPTQ 8-bit (mismo prompt, seed 42, 9 pasos) | 16.6 dB | 17.1 dB |
+| Deriva de composición observada | Alta (composición y ángulo de cámara distintos) | Baja (mantiene la composición de referencia) |
+| Memoria pico MLX | ~5.6 GB (mismo tamano en disco) | ~5.6 GB |
+| Tamano en disco | ~5.5 GB | ~5.5 GB |
 
-El autor advierte explicitamente de que la diferencia de PSNR es modesta y que la senal relevante es cualitativa: con RTN a 4 bits, la generacion se desplaza a otra composicion y otro angulo de camara para un mismo prompt y semilla, mientras que GPTQ 4-bit se mantiene mucho mas cerca de la composicion de referencia. No hay datos de latencia, throughput ni de calidad medidos con metricas estandar.
+El propio autor advierte que la diferencia cualitativa (misma imagen frente a una imagen distinta) es más informativa que la diferencia de PSNR, y que la cuantización a 4 bits produce detalles visiblemente más suaves que 8 bits o precisión completa incluso con la corrección GPTQ.
 
 ## Requisitos de hardware
 
-- Plataforma: exclusivamente Apple Silicon mediante MLX; no hay soporte CUDA, ROCm ni CPU generica en este repositorio.
-- Memoria: pico declarado de ~5,6 GB durante la generacion. Como estimacion a partir de ese dato, un equipo con 8 GB de memoria unificada queda muy al limite y 16 GB o mas es lo recomendable para trabajar con holgura.
-- Almacenamiento: ~5,9 GB por el repositorio completo, con ~5,5 GB de pesos efectivos.
-- Cabe en GPU de consumo: no aplica en el sentido habitual (no se ejecuta en RTX 4090 ni similares por la dependencia de MLX); el equivalente es cualquier Mac con memoria unificada suficiente.
-- Despliegue: mflux mediante el comando `mflux-generate-z-image-turbo` apuntando a la ruta local del checkpoint, o LLMTray usando este repositorio como modelo de imagen. vLLM, llama.cpp, Ollama y TGI no son aplicables porque no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles. El unico dato de coste computacional conocido es que la generacion se resuelve en 9 pasos de denoising.
-
-Ejemplo de uso indicado por el autor:
-
-```bash
-pip install mflux
-mflux-generate-z-image-turbo \
-    --model /path/to/local/checkout/of/this/repo \
-    --base-model z-image-turbo \
-    --prompt "your prompt" --steps 9
-```
+- VRAM/memoria unificada estimada: ~5.6 GB de pico MLX durante la generación.
+- Espacio en disco: ~5.5 GB para el checkpoint completo.
+- Plataforma: exclusivamente Apple Silicon (MLX); no funciona en GPU NVIDIA ni en CPU convencional con este formato.
+- GPU recomendadas: cualquier chip Apple Silicon con al menos 8 GB de memoria unificada; cómodo en configuraciones de 16 GB o más. No aplica a A100, H100 ni RTX 4090, que requieren otros formatos (por ejemplo, pesos originales en safetensors/PyTorch).
+- Cabe en equipos consumer Apple (MacBook Air/Pro, Mac mini) siempre que dispongan de memoria unificada suficiente.
+- Opciones de despliegue: mflux (`mflux-generate-z-image-turbo`), aplicación LLMTray con API compatible con OpenAI.
+- Latencia y throughput: no disponibles en la información proporcionada; dependen del chip y de la configuración de 9 pasos.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre otros modelos de la misma categoria fuera de la propia familia de cuantizaciones de Z-Image-Turbo, por lo que la comparativa se limita a esa familia.
+| Modelo | Parametros | Cuantizacion | Memoria pico | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| z-image-turbo-gptq-mlx-4bit (este repo) | 6.15B | GPTQ 4-bit, group 64 | ~5.6 GB | Apache 2.0 | Hugging Face, MLX/mflux |
+| z-image-turbo-gptq-mlx-8bit | 6.15B | GPTQ 8-bit | ~8.7 GB | Apache 2.0 | Hugging Face, MLX/mflux |
+| z-image-turbo-gptq-mlx-mixed | 6.15B | Atención 8-bit, FFN 4-bit | no disponible (~6.3 GB en disco) | Apache 2.0 | Hugging Face, MLX/mflux |
+| Tongyi-MAI/Z-Image-Turbo (base) | 6.15B | Precisión completa | no disponible | Apache 2.0 | Hugging Face |
 
-| Variante | Cuantizacion | Tamano | Pico de memoria | Calidad relativa |
-|---|---|---|---|---|
-| Este repositorio (GPTQ 4-bit) | 4 bits, group scale 64 | ~5,5 GB | ~5,6 GB | Composicion cercana a la referencia, detalle mas blando |
-| z-image-turbo-gptq-mlx-8bit | 8 bits | no disponible | ~8,7 GB | Referencia de estabilidad usada por el autor |
-| z-image-turbo-gptq-mlx-mixed | Atencion 8 bits, FF 4 bits | ~6,3 GB | no disponible | Preserva mejor la composicion que el 4-bit uniforme; recomendada si se pueden asumir 0,8 GB extra |
-| `mflux --quantize 4` (RTN) | 4 bits round-to-nearest | ~5,5 GB | no disponible | Deriva de composicion visible frente a la referencia (PSNR 16,6 dB) |
-| Tongyi-MAI/Z-Image-Turbo | Precision completa | no disponible | no disponible | Modelo base, sin perdida por cuantizacion |
-
-Frente a modelos de difusion de otras familias (Stable Diffusion, FLUX y similares), no hay datos comparativos en la informacion proporcionada.
+La comparativa se limita a las variantes del mismo modelo base publicadas por el mismo autor, que son las únicas referencias concretas presentes en la información disponible. No se dispone de datos comparativos frente a otros modelos de difusión de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion agresiva: 4 bits con group scale de 64, equivalente a ~4,25 bits por peso. El autor avisa de que el detalle es visiblemente mas blando que en 8 bits o en precision completa incluso con la correccion GPTQ.
-- Deriva de composicion: en cuantizaciones de 4 bits el fallo tipico no es solo ruido, sino un cambio de composicion y de angulo de camara para un mismo prompt y semilla. La ventaja de GPTQ es reducir esa deriva, no eliminarla.
-- PSNR poco concluyente: la mejora medida es de solo 0,5 dB (17,1 frente a 16,6), y el propio autor reconoce que la diferencia cualitativa entre imagenes es mas informativa que la cifra.
-- Alternativa potencialmente mejor: si el presupuesto de memoria permite 0,8 GB adicionales, la variante mixta de 6,3 GB preserva mejor la composicion y puede ser mas estable para determinados prompts.
-- Riesgo de alucinacion visual: como todo modelo generativo de imagenes, puede producir anatomia incorrecta, texto ilegible o escenas incoherentes; la cuantizacion puede agravar estos artefactos.
-- Idiomas: no declarados en la model card; no hay garantia documentada sobre el comportamiento con prompts en castellano.
-- Sesgos: no se documenta ninguna evaluacion de sesgos del modelo base ni de esta cuantizacion.
-- Licencia: apache-2.0, lo que en principio permite uso comercial, pero conviene verificar las condiciones del modelo base Tongyi-MAI/Z-Image-Turbo, de las que este repositorio es un derivado.
-- Madurez y soporte: repositorio comunitario con 0 descargas y 0 likes en el momento de la consulta; no es una publicacion oficial de Tongyi-MAI y no hay garantia de mantenimiento.
-- Dependencia de plataforma: atado a MLX y Apple Silicon; no es portable a otros entornos de inferencia sin reconvertir los pesos.
-- Fechas: la model card indica una fecha de creacion posterior a la de esta ficha (2026-09-22), dato que se reproduce tal cual figura en el repositorio.
+- Cuantización agresiva: 4 bits con group size 64 (~4.25 bits/peso efectivos) produce detalles visiblemente más suaves que 8 bits o precisión completa, incluso con la corrección GPTQ.
+- Deriva de composición: aunque menor que con RTN, la cuantización puede alterar la composición de la imagen respecto a la salida en mayor precisión para un mismo prompt y semilla.
+- Sesgos: no se documentan sesgos específicos en la información disponible; al heredar el modelo base, es previsible que reproduzca los sesgos de sus datos de entrenamiento originales, no detallados aquí.
+- Alucinación visual: como todo modelo generativo de imágenes, puede producir contenido incoherente o no solicitado; no se aportan métricas al respecto.
+- Plataforma restringida: formato MLX, solo Apple Silicon; no utilizable directamente en CUDA ni en servidores x86 convencionales.
+- Idiomas: no se especifica qué idiomas admiten los prompts; no hay información disponible.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero al ser una versión modificada del modelo base conviene revisar también las condiciones del repositorio original Tongyi-MAI/Z-Image-Turbo.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria ni reportes independientes de calidad.
+- La model card incluye promoción de la aplicación LLMTray y enlaces de descarga; esa información es material del autor y no una evaluación independiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/roman220220/z-image-turbo-gptq-mlx-4bit
+- Modelo en Hugging Face: https://huggingface.co/roman220220/z-image-turbo-gptq-mlx-4bit
 - Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- Version 8-bit del mismo autor: https://huggingface.co/roman220220/z-image-turbo-gptq-mlx-8bit
-- Version mixta del mismo autor: https://huggingface.co/roman220220/z-image-turbo-gptq-mlx-mixed
-- Codigo y metodo de cuantizacion: https://github.com/rromenskyi/quant-ternary/tree/main/zimage-quant
+- Variante 8-bit del mismo autor: https://huggingface.co/roman220220/z-image-turbo-gptq-mlx-8bit
+- Variante mixta 8/4 bits: https://huggingface.co/roman220220/z-image-turbo-gptq-mlx-mixed
+- Código y método de cuantización: https://github.com/rromenskyi/quant-ternary/tree/main/zimage-quant
 - mflux: https://github.com/filipstrand/mflux
-- LLMTray: https://github.com/ipsupport-llc/llmtray
+- LLMTray: https://www.ipsupport.us/llmtray/
+- Repositorio LLMTray en GitHub: https://github.com/ipsupport-llc/llmtray
+- IPSupport Code: https://ipsupport-llc.github.io/ipsupport-code/

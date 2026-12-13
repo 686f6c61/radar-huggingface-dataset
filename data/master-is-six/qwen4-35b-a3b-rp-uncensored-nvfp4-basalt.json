@@ -5,7 +5,7 @@
   "author": "master-is-six",
   "url": "https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-NVFP4-Basalt",
   "created_at": "2026-12-08T23:16:32.000Z",
-  "updated_at": "2026-12-12T09:40:18.000Z",
+  "updated_at": "2026-12-12T16:05:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -44,7 +44,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 3273,
+  "downloads_30d": 11593,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

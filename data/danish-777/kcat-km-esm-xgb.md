@@ -2,97 +2,90 @@
 
 ## Resumen
 
-kcat-km-esm-xgb es un predictor de parámetros cinéticos enzimáticos desarrollado por el usuario Danish-777 y publicado en Hugging Face bajo licencia MIT. A partir de una secuencia de aminoácidos y un SMILES de sustrato, estima log10(kcat) y log10(Km), es decir, la constante catalítica y la constante de Michaelis. No es un modelo generativo ni un LLM: es un ensemble de tres regresores XGBoost cuyas predicciones se combinan promediando rangos, y está diseñado para ejecutarse únicamente en CPU.
+kcat-Km model v6 es un sistema de prediccion de parametros cineticos enzimaticos publicado por el usuario Danish-777 en Hugging Face. No es un modelo de lenguaje generativo, sino un ensemble de aprendizaje automatico que estima log10(kcat) y log10(Km) a partir de la secuencia de una enzima y la representacion SMILES de un sustrato. Combina tres componentes: XGBoost sobre caracteristicas enzimaticas artesanales, XGBoost sobre embeddings del modelo proteico ESM-2 y una red neuronal pequena sobre embeddings ESM-2, fusionados mediante promedio de rangos con una proteccion temporal.
 
-El sistema combina dos bloques de features. El primero es puramente químico y composicional: composición de aminoácidos y dipéptidos, fingerprint de Morgan, descriptores de RDKit y medias suavizadas de features de sustrato. El segundo añade embeddings de ESM-2 (variantes de 8M y 35M parámetros) con mean pooling, emparejados con las mismas features de sustrato. La validación se hizo con validación cruzada de 5 folds agrupada por familias enzimáticas (clusters MMseqs2 al 40 % de identidad), de modo que ninguna enzima retenida tiene un pariente cercano en entrenamiento.
+El modelo esta orientado a la comunidad de biologia computacional y a competiciones tipo leaderboard sobre prediccion de parametros cineticos. Su relevancia actual radica en el uso de embeddings proteicos preentrenados (ESM-2 en variantes de 35M y 150M parametros) combinados con modelos de gradient boosting, un patron habitual en tareas tabulares biologicas donde los transformers de gran tamano no aportan ventajas claras. El repositorio ocupa 0,8 GB y esta disenado para ejecutarse exclusivamente en CPU.
 
-Su relevancia es acotada pero concreta: cubre un hueco práctico en biología sintética e ingeniería metabólica, donde medir kcat y Km experimentalmente es caro y lento. El repositorio ocupa 0,2 GB, no tiene descargas ni likes en el momento de la consulta y el autor no publica métricas de error ni comparativas numéricas, por lo que debe tratarse como una herramienta reproducible y auditable, no como un modelo validado por la comunidad.
+La licencia es MIT, lo que permite uso comercial sin restricciones practicas. El autor no ha publicado descargas ni interacciones, y no se han difundido resultados de benchmarks publicos en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de tres regresores XGBoost combinados por promedio de rangos, sobre features hand-crafted + embeddings ESM-2 |
-| Parametros totales | No disponible (no se documenta el numero de arboles ni de nodos); los backbones ESM-2 usados son de 8M y 35M parametros |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de regresion sobre features; no gestiona contexto conversacional) |
-| Tipos de cuantizacion | No disponible; no aplica cuantizacion de pesos en el sentido de LLM (los arboles XGBoost se sirven en su formato nativo) |
-| Idiomas soportados | No aplica; la entrada es secuencia proteica (aminoacidos) y SMILES quimico |
+| Arquitectura | Ensemble: XGBoost (caracteristicas artesanales), XGBoost sobre embeddings ESM-2 35M, XGBoost sobre embeddings ESM-2 150M (primeros 256 residuos), MLP sobre embedding ESM-2 35M, fusion por promedio de rangos |
+| Parametros totales | no disponible (depende del numero de arboles y del tamano del MLP; no se detalla) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada: secuencia proteica y SMILES; ESM-2 procesa los primeros 256 residuos en la variante de 150M) |
+| Tipos de cuantizacion | no disponible (no es un modelo de pesos densos pensado para cuantizacion; los artefactos son safetensors de XGBoost y del MLP) |
+| Idiomas soportados | no disponible (no procesa lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | Repositorio de 0,2 GB con tag `safetensors`; incluye artefactos XGBoost y script `predict.py` (el autor no detalla el empaquetado exacto de cada componente) |
+| Formato de pesos | safetensors (repo de 0,8 GB); inferencia mediante `predict.py` |
 
 ## Arquitectura y entrenamiento
 
-El pipeline tiene tres vías predictivas que se agregan por rank averaging. Las features de entrada son: composición de aminoácidos y dipéptidos de la secuencia, fingerprint de Morgan del sustrato, descriptores calculados con RDKit y medias suavizadas de features de sustrato. Sobre esa base se entrena un primer XGBoost. Los otros dos añaden embeddings de ESM-2 con mean pooling, en las tallas de 8M y 35M parámetros, concatenados con las mismas features de sustrato. El resultado final para log10(kcat) y log10(Km) es la media de los rangos asignados por cada uno de los tres modelos, una estrategia de blending robusta frente a diferencias de escala entre predictores.
+El sistema sigue el diseno de la version v4 del mismo autor. La prediccion se construye a partir de cuatro predictores base: un XGBoost entrenado sobre caracteristicas enzimaticas artesanales (denominadas "D" en la model card), un XGBoost sobre embeddings de ESM-2 35M, un XGBoost sobre embeddings de ESM-2 150M limitados a los primeros 256 residuos de la secuencia, y una red neuronal pequena (MLP) sobre el embedding de ESM-2 35M. Las predicciones de estos componentes se combinan promediando sus rangos, con un mecanismo de proteccion temporal ("time guard") para evitar fugas de informacion.
 
-El autor no detalla el volumen del conjunto de entrenamiento, la composición del dataset, la procedencia de las medidas experimentales ni si hubo etapas de ajuste fino sobre ESM-2 (lo más probable es que los embeddings se usen congelados, extraídos del modelo preentrenado). Tampoco se especifica la función de pérdida ni el esquema de hiperparámetros. La innovación metodológica declarada es la prevención de fuga de información: la validación cruzada agrupa por clusters de MMseqs2 al 40 % de identidad, lo que evita que enzimas homólogas aparezcan simultáneamente en train y test, un problema habitual en la literatura de predicción de kcat. El tag `leak-curber` del repositorio apunta en la misma dirección.
+El entrenamiento utiliza el `train.parquet` de la tarea original mas CatPred-DB (Boorla y Maranas, Nature Communications 2025), una coleccion publica de valores de kcat y Km procedente de BRENDA y SABIO-RK. El autor aplico un filtrado de fugas: se eliminaron filas de CatPred cuya enzima presentaba al menos un 90% de identidad con una enzima de validacion, y se descartaron pares ya presentes en `train.parquet`. La validacion se realizo mediante validacion cruzada de 5 pliegues agrupada por familias enzimaticas (clusters de MMseqs2 al 40% de identidad), excluyendo de cada pliegue las filas externas relacionadas con las familias retenidas con al menos un 40% de identidad.
 
 ## Capacidades
 
-- Predicción de log10(kcat) para un par enzima-sustrato a partir de secuencia proteica y SMILES.
-- Predicción de log10(Km) en las mismas condiciones de entrada.
-- Inferencia en CPU, sin requisito de GPU ni de CUDA.
-- Procesamiento por lotes: el script acepta un fichero Parquet de entrada y genera un CSV de predicciones.
-- Representación de sustratos mediante Morgan fingerprints y descriptores de RDKit, lo que cubre moléculas pequeñas representables en SMILES.
-- Uso de información evolutiva proteica vía embeddings ESM-2 (8M y 35M), sin necesidad de estructura 3D experimental.
-- Ensemble con blending por rangos, que reduce la sensibilidad a outliers de un único modelo.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto libre.
+- Prediccion de log10(kcat) y log10(Km) a partir de una secuencia de aminoacidos y un SMILES de sustrato.
+- Inferencia exclusivamente en CPU, sin necesidad de GPU.
+- Ejecucion por lotes mediante un script de linea de comandos (`predict.py`) con entrada en Parquet y salida en CSV.
+- Manejo de enzimas de longitud arbitraria (la variante ESM-2 150M solo considera los primeros 256 residuos; la de 35M procesa la secuencia completa segun el pipeline de ESM-2).
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto.
+- No procesa lenguaje natural; no tiene capacidades multilingues en el sentido habitual.
 
 ## Casos de uso
 
-- Priorización de paneles enzimáticos en ingeniería metabólica: dado un conjunto de enzimas candidatas y un sustrato intermediario de una ruta, el modelo estima kcat y Km para cada par y permite ordenar qué enzimas merecen caracterización experimental, reduciendo el número de ensayos in vitro.
-- Diseño de librerías de mutantes: para variantes generadas computacionalmente de una enzima, se predicen los dos parámetros cinéticos y se seleccionan las variantes con mayor kcat y menor Km antes de expresar y purificar.
-- Curación y enriquecimiento de bases de datos de cinética enzimática: el modelo puede rellenar huecos de kcat y Km en registros incompletos, marcando las predicciones como estimaciones para revisión manual.
-- Selección de sustrato en biotransformaciones industriales: evaluar rápidamente qué sustratos de una familia química son cinéticamente más favorables para una enzima ya elegida, útil en química verde y síntesis de intermedios.
-- Baseline reproducible en investigación metodológica: al estar validado con splits agrupados por identidad de secuencia, sirve como referencia honesta (libre de fuga) contra la que comparar modelos deep learning multimodales.
-- Docencia y prototipado en bioinformática: al ejecutarse solo en CPU y con licencia MIT, es viable en portátiles y aulas para ilustrar pipelines feature engineering + boosting en biología computacional.
-- Filtrado previo en pipelines de diseño de enzimas generativas: descartar candidatos con cinética predicha desfavorable antes de pasar a modelos de estructura o a simulación molecular, ahorrando cómputo.
+- Filtrado de candidatos en diseno de enzimas: dado un conjunto de variantes de una enzima y un sustrato de interes, estimar kcat y Km para priorizar experimentalmente las variantes con mayor actividad catalitica o menor Km.
+- Ingenieria de rutas metabolicas: predecir parametros cineticos de enzimas heterologas antes de integrarlas en un modelo cinetico de la ruta, reduciendo el numero de ensayos enzimaticos necesarios.
+- Anotacion de bases de datos: completar valores de kcat y Km ausentes en colecciones como BRENDA o SABIO-RK a partir de secuencia y sustrato, marcando las predicciones como estimaciones.
+- Analisis de especificidad de sustrato: comparar predicciones para una misma enzima frente a distintos SMILES y detectar sustratos plausibles para experimentacion.
+- Docencia e investigacion en bioinformatica: usar el pipeline como referencia reproducible de combinacion de embeddings proteicos con gradient boosting en tareas de regresion biologica.
+- Preprocesado en cribados virtuales de biocatalisis: descartar combinaciones enzima-sustrato con kcat predicho muy bajo antes de simulaciones de docking o dinamica molecular.
+- Evaluacion comparativa en leaderboards: servir como linea base reproducible para competiciones de prediccion de parametros cineticos, dado que el codigo de inferencia es publico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor describe el protocolo de validación (validación cruzada de 5 folds agrupada por clusters MMseqs2 al 40 % de identidad) pero no incluye métricas numéricas como RMSE, MAE, R², ni comparaciones cuantitativas con otros predictores de kcat/Km.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe la metodologia de validacion (validacion cruzada de 5 pliegues agrupada por familias enzimaticas con MMseqs2 al 40% de identidad) pero no incluye valores numericos de error (RMSE, MAE, R2) ni comparaciones con otros metodos.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU exclusivamente, según indica la model card; no requiere GPU.
-- VRAM: no aplica. No hay pesos neuronales que sirvan en VRAM más allá de los embeddings ESM-2 si se extraen en GPU.
-- RAM estimada: del orden de 2 a 4 GB para cargar ESM-2 35M en fp32 (unos 140 MB de pesos), ESM-2 8M (unos 32 MB), los artefactos XGBoost y las dependencias de RDKit (estimación propia; el autor no publica cifras).
-- GPU recomendadas: ninguna imprescindible. Opcionalmente, cualquier GPU consumer (por ejemplo RTX 3060 o superior) acelera la extracción de embeddings ESM-2 si se procesan lotes grandes.
-- Cabe en cualquier equipo de consumo: el repositorio completo pesa 0,2 GB y el cuello de botella es el cálculo de descriptores con RDKit y la extracción de embeddings, no la memoria.
-- Opciones de despliegue: script CLI `python predict.py --input INPUT.parquet --output predictions.csv`; contenedores Docker propios; integración como paso de batch en workflows de Snakemake o Nextflow. No aplica vLLM, TGI, llama.cpp ni Ollama, al no ser un modelo generativo.
-- Latencia y throughput: no disponibles. Cualquier estimación depende del tamaño del lote y de si se cachean embeddings de secuencia, que son reutilizables entre distintos sustratos para una misma enzima.
+- Inferencia exclusivamente en CPU, segun la model card.
+- VRAM: no aplica; no requiere GPU.
+- RAM estimada: suficiente para cargar el repositorio de 0,8 GB mas los embeddings de ESM-2 150M durante la inferencia; se recomienda al menos 8-16 GB de RAM para lotes de tamano moderado.
+- GPU recomendadas: ninguna; el autor no contempla aceleracion por GPU.
+- Cabe en cualquier equipo consumer, incluidos portatiles sin GPU dedicada.
+- Opciones de despliegue: ejecucion directa con `python predict.py --input INPUT.parquet --output predictions.csv`. No se documenta integracion con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Salidas | Licencia | Disponibilidad | Datos que faltan |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kcat-km-esm-xgb (Danish-777) | XGBoost x3 + features RDKit + ESM-2 8M/35M, blending por rangos | log10(kcat), log10(Km) | MIT | Pesos en Hugging Face, 0,2 GB, CPU | Metricas, tamano del dataset |
-| esmKCat (silveraru) | Deep learning multimodal: ChemBERTa + GINE para sustrato, ESM para secuencia, GINE para estructura 3D | kcat | No disponible | Repositorio GitHub | Parametros, contexto, licencia |
-| EZKinetics (le-yuan) | XGBoost con ESM3 y ChemBERTa-77M-MLM para el par kcat/Km | kcat y Km | No disponible | Repositorio GitHub | Parametros, metricas, licencia |
-| Modelos de Boltzmann Labs | Modelos dedicados de kcat y Km; el autor declara que superan a CatPred en todas las evaluaciones out-of-distribution | kcat y Km | No disponible | No se indica publicacion de pesos | Pesos, arquitectura, licencia |
-| CatPred | Referencia de comparacion citada en la busqueda; predictor de parametros cineticos | kcat y Km | No disponible en la informacion | No disponible en la informacion | Todo lo demas |
+| kcat-Km model v6 (este) | Ensemble XGBoost + MLP sobre ESM-2 | no disponible | no aplica | MIT | Hugging Face, repo de 0,8 GB |
+| CatPred | Modelo de prediccion de kcat/Km (referencia citada) | no disponible en la informacion | no aplica | no disponible en la informacion | Publico (Nature Communications 2025) |
+| ESM-2 35M / 150M | Modelos proteicos preentrenados usados como extractores de features | 35M / 150M | no aplica | no disponible en la informacion | Hugging Face / Meta |
 
-La diferencia práctica de kcat-km-esm-xgb frente a esmKCat y EZKinetics es que declara explícitamente el control de fuga por identidad de secuencia y que su inferencia es CPU-only con licencia MIT, lo que facilita su reproducción; a cambio, no publica métricas que permitan situarlo frente a esos competidores.
+No se dispone de datos numericos de rendimiento para establecer una comparacion cuantitativa con CatPred ni con otros predictores de kcat/Km. La comparativa se limita a aspectos estructurales y de licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de métricas publicadas: sin RMSE, MAE ni R² no es posible saber si las predicciones son utilizables en un rango de valores concreto.
-- Cero descargas y cero likes en el momento de la consulta: no hay validación independiente por parte de la comunidad ni informes de terceros.
-- El propio autor no documenta el tamaño ni la procedencia del dataset de entrenamiento, lo que impide evaluar la cobertura del espacio químico y de familias enzimáticas.
-- Riesgo de extrapolación: enzimas sin parientes en los clusters de entrenamiento y sustratos poco representados en SMILES pueden producir predicciones con error elevado y no cuantificado.
-- Los parámetros kcat y Km dependen de condiciones experimentales (pH, temperatura, fuerza iónica, concentración de cofactores) que el modelo no recibe como entrada; las predicciones deben interpretarse como valores en condiciones no especificadas.
-- No se documentan intervalos de confianza ni estimaciones de incertidumbre, algo crítico si las predicciones se usan para decidir qué experimentos financiar.
-- No modela cofactores, iones metálicos ni modificaciones postraduccionales de forma explícita en la información disponible.
-- Almacenamiento de los embeddings ESM-2 y de los modelos XGBoost: el repositorio no detalla versiones de dependencias, lo que puede complicar la reproducibilidad exacta a medio plazo.
-- Licencia MIT: permite uso comercial y modificación sin restricciones, pero sin garantía alguna; conviene citar al autor y conservar el aviso de licencia.
-- No es un modelo generativo: no admite prompts, diálogo, tool calling ni razonamiento multi-paso; cualquier uso en ese sentido es un error de categoría.
+- No es un modelo de lenguaje: no genera texto, no responde preguntas y no admite prompts en lenguaje natural.
+- La model card no reporta metricas de error, por lo que no es posible evaluar su precision real frente a alternativas.
+- La variante ESM-2 150M solo considera los primeros 256 residuos de la secuencia, lo que puede degradar predicciones en enzimas largas con dominios cataliticos situados mas alla de esa posicion.
+- El entrenamiento depende de CatPred-DB y del `train.parquet` de la tarea; la cobertura de familias enzimaticas y sustratos fuera de esas fuentes puede ser limitada.
+- Riesgo de extrapolacion: sustratos o enzimas con baja similitud respecto a los datos de entrenamiento pueden producir predicciones poco fiables.
+- No se documentan sesgos especificos, pero al derivar de BRENDA y SABIO-RK hereda el sesgo de cobertura de estas bases de datos hacia enzimas y organismos bien estudiados.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre la idoneidad de las predicciones para decisiones experimentales.
+- El repositorio no registra descargas ni interacciones, por lo que no existe validacion independiente por parte de la comunidad.
+- No se especifican los idiomas soportados porque el modelo no procesa texto; la fila correspondiente figura como no disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Danish-777/kcat-km-esm-xgb
-- esmKCat (GitHub, referencia de predictor multimodal de kcat): https://github.com/silveraru/esmKCat
-- EZKinetics, rama XGBoost con ESM3 y ChemBERTa-77M-MLM (GitHub): https://github.com/le-yuan/EZKinetics/tree/main/model/KCAT_KM/XGBoost/ESM3%26ChemBERTa-77M-MLM
-- Repositorio EZKinetics (GitHub): https://github.com/le-yuan/EZKinetics
-- Articulo de bioRxiv con contexto sobre la familia ESM (ESM-2, ESMFold, ESM-1v, ESM-IF1), SaProt y ProSST: https://www.biorxiv.org/content/biorxiv/early/2026/03/30/2026.03.29.715152/DC1/embed/media-1.docx
-- Boltzmann Labs, modelos dedicados de kcat y Km y comparacion con CatPred (LinkedIn): https://www.linkedin.com/pulse/from-sequence-kinetics-boltzmann-labs-develops-dedicated-bs0we/
-- Catalogo de modelos de Hugging Face (contexto de busqueda): https://huggingface.co/models?library
+- CatPred-DB (Boorla y Maranas, Nature Communications 2025): referencia citada en la model card; no se proporciona URL directa en la informacion disponible.
+- BRENDA: fuente de datos citada; no se proporciona URL directa en la informacion disponible.
+- SABIO-RK: fuente de datos citada; no se proporciona URL directa en la informacion disponible.
+- MMseqs2: herramienta citada para el agrupamiento por identidad; no se proporciona URL directa en la informacion disponible.

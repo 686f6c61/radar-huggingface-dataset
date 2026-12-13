@@ -2,48 +2,49 @@
 
 ## Resumen
 
-Apfeuse-T5-Pia es un modelo de lenguaje de tipo T5 publicado por el usuario Quabiccu en Hugging Face. Segun la model card, se trata de un modelo experimental de pequeno tamano entrenado en un telefono movil, con la asistencia de otras herramientas, a partir de un conjunto de datos que incluye el dataset turco Atlas y un dataset de instruction following (IFM). El autor cita como inspiracion el paper 2611.08977, aunque no se proporcionan mas detalles sobre dicho paper ni sobre la metodologia exacta.
+Apfeuse-T5-Pia es un modelo de lenguaje experimental de tipo denso con 13,5 millones de parametros, publicado por el usuario Quabiccu en Hugging Face. Segun la model card, el entrenamiento se realizo en un telefono movil, con ayuda de otros asistentes, sobre los datasets AlicanKiraz0/Turkce-Atlas-Instruct (instrucciones en turco) e IFM/SFT-Reasoning (seguimiento de instrucciones y razonamiento). El autor lo presenta como una prueba de concepto mas que como un modelo listo para produccion.
 
-La relevancia de este modelo es fundamentalmente documental y experimental: ilustra el entrenamiento de un modelo de lenguaje en hardware de consumo (un telefono) y con recursos limitados, lo que lo aleja de los modelos de produccion. No se dispone de informacion sobre arquitectura concreta, numero de parametros, longitud de contexto ni resultados de evaluacion. El repositorio tiene un tamano de 0.0 GB, lo que sugiere que los pesos podrian no estar subidos o ser de tamano despreciable.
+El nombre "T5" no hace referencia a la arquitectura Text-to-Text Transfer Transformer, sino que, segun el autor, tiene un caracter ideologico y simboliza principios como vida, tierra, libertad, honor y soberania. Esto implica que no debe asumirse ninguna relacion arquitectonica con la familia T5 de Google, aunque la model card no especifica la arquitectura real empleada.
 
-A dia de hoy no hay descargas ni likes, y la model card es minima. Cualquier evaluacion de sus capacidades debe considerarse provisional y basada unicamente en la informacion declarada por el autor.
+El modelo se publica bajo licencia Unlicense, lo que en la practica lo situa en dominio publico. El repositorio tiene un tamano de 0,0 GB, cero descargas y cero likes en el momento de la consulta, y no se han publicado resultados de benchmarks ni detalles tecnicos sobre la arquitectura, el tokenizador o el proceso de entrenamiento. Existe una version posterior, Quabiccu/Apfeuse-T5-Pia-1911, con 15,6 millones de parametros, descrita como "ligeramente mas voluminosa".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | T5 (segun el nombre del modelo; detalles no disponibles) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (la model card indica que "T5" no es la arquitectura, sino una referencia ideologica) |
+| Parametros totales | 13,5 millones (denso) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el dataset de entrenamiento incluye datos en turco) |
-| Licencia | unlicense |
-| Formato de pesos | no disponible |
+| Idiomas soportados | no disponible (los datasets de entrenamiento son en turco y de instrucciones/razonamiento) |
+| Licencia | Unlicense (dominio publico) |
+| Formato de pesos | no disponible (el repositorio figura con 0,0 GB, sin pesos publicados) |
 
 ## Arquitectura y entrenamiento
 
-El nombre del modelo indica una arquitectura T5 (Text-to-Text Transfer Transformer), un encoder-decoder basado en transformers. Sin embargo, no se especifican el numero de capas, la dimension del modelo, el numero de cabezas de atencion ni el tamano total de parametros. Tampoco se detalla si se partio de un checkpoint preentrenado o si el entrenamiento fue desde cero.
+La informacion disponible no permite determinar la arquitectura del modelo. La model card aclara explicitamente que el "T5" del nombre no es arquitectonico, sino ideologico, de modo que no cabe asumir un encoder-decoder tipo T5. Tampoco se detalla si se trata de un transformer decoder-only, un modelo tipo BERT o alguna otra variante. No se especifican el numero de capas, la dimension oculta, el numero de cabezas de atencion ni el tokenizador utilizado.
 
-Segun la model card, el entrenamiento se realizo en un telefono movil con la ayuda de otros asistentes, utilizando datasets seleccionados, en particular el dataset turco Atlas y un dataset de instruction following denominado IFM. No se indica el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. La referencia al paper 2611.08977 como inspiracion no viene acompanada de detalles sobre que innovacion tecnica concreta se adopto.
+En cuanto al entrenamiento, la model card indica que se realizo en un telefono movil con la asistencia de otras herramientas y que los datos empleados fueron AlicanKiraz0/Turkce-Atlas-Instruct, un dataset de instrucciones en turco, e IFM/SFT-Reasoning, orientado a seguimiento de instrucciones y razonamiento. No se indica el numero de tokens de entrenamiento, la composicion exacta del dataset, si hubo fases de RLHF o DPO, ni hiperparametros relevantes. Se menciona que el articulo 2611.08977 inspiro la publicacion, pero no se aportan mas detalles sobre su contenido ni su relacion tecnica con el modelo.
 
 ## Capacidades
 
-- Generacion de texto condicionada por instrucciones, segun el uso declarado de un dataset de instruction following.
-- Posible soporte del turco, dado que el dataset Atlas es turco, aunque no se confirma el nivel de competencia ni si el modelo maneja otros idiomas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad de vision, audio ni modo de pensamiento explicito.
-- No hay informacion sobre capacidades de codigo o matematicas.
+- Generacion de texto: el modelo esta entrenado sobre datos de instrucciones, por lo que se espera que pueda completar tareas basicas de generacion condicionada por prompt, aunque no hay evaluaciones publicadas que lo confirmen.
+- Seguimiento de instrucciones: el uso del dataset IFM/SFT-Reasoning sugiere un entrenamiento orientado a instrucciones, si bien el reducido tamano (13,5 M de parametros) limita severamente la calidad esperable.
+- Razonamiento basico: la presencia de datos de razonamiento en el entrenamiento apunta a una intencion de cubrir tareas de razonamiento simple, sin evidencia empirica disponible.
+- Capacidades multilingues: no disponibles; los datasets de entrenamiento son mayoritariamente en turco, por lo que el rendimiento en castellano u otros idiomas es altamente incierto.
+- Tool calling / function calling: no disponible; no se menciona soporte en la model card.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Experimentacion educativa sobre entrenamiento de modelos T5 en hardware de consumo: el modelo sirve como ejemplo de un pipeline de entrenamiento de bajo presupuesto, util para cursos o talleres que quieran reproducir el proceso en un telefono.
-- Pruebas de instruction following en turco: si el modelo ha aprendido del dataset Atlas, podria emplearse para evaluar cualitativamente el seguimiento de instrucciones en ese idioma, siempre con validacion manual.
-- Prototipado de juguete para interfaces de texto: util para probar integraciones de extremo a extremo (tokenizador, generacion, decodificacion) sin depender de modelos grandes.
-- Investigacion sobre limitaciones de modelos pequenos: sirve como caso de estudio de sesgos, alucinaciones y degradacion con contextos largos en modelos entrenados con pocos recursos.
-- Docencia sobre licencias permisivas: al estar bajo unlicense, puede usarse como ejemplo de publicacion sin restricciones, aunque con las cautelas propias de un modelo sin evaluar.
-- Reproducibilidad de experimentos: el autor documenta el origen de los datos (Atlas, IFM), lo que permite intentar replicar el entrenamiento y comparar resultados.
+- Experimentacion educativa con modelos de muy bajo parametraje: el modelo puede servir para estudiar el comportamiento de un SLM entrenado con recursos minimos, comparando su salida con la de modelos mayores sobre los mismos prompts.
+- Pruebas de pipelines de inferencia en entornos con restricciones extremas de memoria: con 13,5 M de parametros, el modelo cabe en cualquier dispositivo, lo que permite validar herramientas de despliegue (servidores de inferencia, wrappers de API) antes de escalar a modelos reales.
+- Investigacion sobre entrenamiento en dispositivos moviles: dado que el autor afirma haberlo entrenado en un telefono, resulta un caso de estudio para reproducir flujos de entrenamiento de bajo coste y analizar sus limitaciones.
+- Generacion de texto en turco para tareas triviales: si el modelo funciona, podria emplearse en completados muy cortos o clasificaciones simples en turco, siempre con validacion humana y sin expectativas de calidad alta.
+- Base para fine-tuning experimental: al estar en dominio publico (Unlicense), puede usarse como punto de partida para experimentos de ajuste fino sobre datasets propios, sin restricciones legales de uso comercial.
+- Docencia sobre licencias y publicacion de modelos: el caso ilustra practicas de publicacion en Hugging Face (versionado, model cards, licencias permisivas) y puede usarse como ejemplo en formaciones tecnicas.
 
 ## Benchmarks y rendimiento
 
@@ -51,29 +52,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no determinable sin conocer el tamano del modelo; por el contexto de entrenamiento en un telefono, es plausible que sea pequeno, pero no se confirma.
-- Opciones de despliegue: no se documentan; al ser un modelo T5, seria compatible con frameworks como Transformers, pero no hay confirmacion de que los pesos esten disponibles en el repositorio (tamano de 0.0 GB).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en practicamente cualquier cuantizacion; con 13,5 M de parametros en precision FP32 el peso ronda los 54 MB, y en FP16 unos 27 MB (estimacion teorica a partir del numero de parametros, no confirmada por el autor).
+- GPU recomendadas: cualquier GPU consumer moderna es sobredimensionada; el modelo puede ejecutarse en CPU sin dificultad.
+- Cabe en GPU consumer: si, en cualquier GPU consumer e incluso en dispositivos moviles o sistemas embebidos.
+- Opciones de despliegue: no se especifican; al no publicarse pesos en el repositorio (0,0 GB), no es posible confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI. Si los pesos existieran en formato estandar de transformers, seria desplegable con la libreria transformers en CPU.
+- Latencia y throughput estimados: no disponibles; por el tamano, la latencia seria del orden de milisegundos en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de datos de parametros, contexto ni rendimiento que permitan una comparacion rigurosa con otros modelos T5 o modelos pequenos de instruction following.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (SLM experimentales de ~13 M de parametros con entrenamiento en dispositivo movil) con datos verificables de rendimiento, contexto o licencia.
 
 ## Limitaciones y advertencias
 
-- La model card es extremadamente escasa: no hay informacion sobre arquitectura concreta, parametros, contexto ni datos de evaluacion.
-- El repositorio tiene un tamano de 0.0 GB, lo que sugiere que los pesos podrian no estar publicados o ser practicamente vacios; conviene verificar antes de cualquier uso.
-- El entrenamiento en un telefono con recursos limitados implica un riesgo alto de capacidades muy limitadas y de degradacion en tareas complejas.
-- No se documentan sesgos, pero al entrenar con datasets especificos (Atlas, IFM) es probable que herede sesgos de esas fuentes.
-- Riesgo de alucinacion elevado en un modelo pequeno y sin evaluacion publica.
-- No se confirma el soporte multilingue; el uso del turco es probable pero no verificado.
-- La licencia unlicense permite uso comercial sin restricciones, pero la falta de garantias y de evaluacion hace desaconsejable su uso en produccion.
-- No hay informacion sobre el paper 2611.08977 en la documentacion proporcionada, por lo que no se puede verificar la innovacion tecnica declarada.
+- Ausencia de pesos publicados: el repositorio figura con 0,0 GB, por lo que no se puede confirmar que el modelo sea descargable ni ejecutable.
+- Falta total de evaluacion: no hay benchmarks, metricas ni ejemplos de salida que permitan estimar su calidad.
+- Tamano muy reducido: con 13,5 M de parametros, la capacidad de generar texto coherente, razonar o seguir instrucciones complejas es muy limitada en comparacion con modelos actuales.
+- Idiomas: el entrenamiento se apoya en datasets en turco; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
+- Riesgo de alucinacion: alto, inherente a modelos pequenos entrenados con datos limitados y sin fases de alineacion documentadas.
+- Sesgos: no documentados; los datasets de origen pueden introducir sesgos linguisticos y culturales no analizados por el autor.
+- Licencia: Unlicense permite uso comercial y modificacion sin restricciones, pero al ser dominio publico el autor no ofrece garantias de ningun tipo.
+- Caveat de produccion: no recomendado para uso en produccion sin una evaluacion exhaustiva previa; su interes es principalmente experimental y educativo.
+- La model card no documenta el tokenizador, la longitud de contexto ni el formato de pesos, lo que dificulta la integracion tecnica.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Quabiccu/Apfeuse-T5-Pia
-- Paper citado (referencia del autor, sin enlace verificado): 2611.08977
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/Quabiccu/Apfeuse-T5-Pia
+- Version posterior mencionada: https://huggingface.co/Quabiccu/Apfeuse-T5-Pia-1911
+- Dataset AlicanKiraz0/Turkce-Atlas-Instruct: https://huggingface.co/datasets/AlicanKiraz0/Turkce-Atlas-Instruct
+- Dataset IFM/SFT-Reasoning: https://huggingface.co/datasets/IFM/SFT-Reasoning
+- Paper de referencia (2611.08977): no disponible como enlace verificado en la informacion proporcionada

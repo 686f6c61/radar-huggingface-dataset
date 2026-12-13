@@ -2,99 +2,100 @@
 
 ## Resumen
 
-ForceEdit-FLUX2-klein-9B es un adaptador LoRA de rango 16 entrenado con la técnica Debiased Self-Forcing (DSF) sobre el modelo base black-forest-labs/FLUX.2-klein-9B, un modelo de difusión de tipo rectified flow para edición de imágenes. Lo desarrolla ming0531 (Chia-Ming Lee y colaboradores) como parte del ForceEdit Model Zoo, que agrupa 11 backbones bajo la misma metodología. El problema que aborda es la degradación acumulativa en cadenas de edición multi-turno: sin mecanismos de anclaje, cada paso de edición introduce deriva y pérdida de fidelidad respecto a la imagen original.
+ForceEdit-FLUX2-klein-9B es un adaptador LoRA de rango 16 denominado Debiased Self-Forcing (DSF), desarrollado por ming0531 (Chia-Ming Lee y colaboradores), que se aplica sobre el modelo base black-forest-labs/FLUX.2-klein-9B para habilitar edición de imagen multi-turno de larga duración. El problema que resuelve es la degradación acumulativa que sufren los modelos de edición iterativa cuando se encadenan muchas instrucciones sucesivas: deriva de color, pérdida de detalle y explosión de memoria. ForceEdit escala la edición activa hasta 1.000 turnos consecutivos con memoria O(1).
 
-La innovación central es permitir cadenas de hasta 1.000 ediciones consecutivas activas con memoria O(1), manteniendo la imagen de referencia anclada mediante un parámetro lambda_anchor (0.90 por defecto) y un detector de cambios en espacio Lab. El LoRA se fusiona linealmente en los pesos base de FLUX.2-klein-9B, de modo que no añade latencia en tiempo de inferencia, y compone de forma ortogonal con el acelerador Revelio para alcanzar hasta 4,44× de speed-up en el DiT (502 ms por turno a 512 px).
+El adaptador está pensado para integrarse en el pipeline de diffusers (`Flux2KleinPipeline`) y funciona en dos modos de paso de información entre turnos: `pixel` (re-codificación VAE, robusto ante fronteras de compresión PNG/JPEG) y `latent` (paso directo de latentes, sin pérdida VAE inter-turno). Además, compone de forma ortogonal con Revelio, un acelerador disperso del DiT, alcanzando hasta 4,44× de speed-up sin reentrenamiento. El repositorio pesa 0,1 GB y la licencia es Apache 2.0.
 
-El modelo se distribuye con licencia Apache 2.0, ocupa 0,1 GB en el repositorio (solo los pesos del adaptador) y se integra a través de la librería diffusers y el paquete forceedit. Está pensado para pipelines de edición iterativa de imágenes donde la consistencia entre turnos es crítica, como herramientas interactivas, APIs sin estado o flujos de trabajo de retoque fotográfico.
+Es relevante ahora porque aborda un cuello de botella práctico de los modelos de edición de imagen: la estabilidad en cadenas largas. Frente a enfoques que solo miden ediciones aisladas, ForceEdit reporta métricas específicas de cadenas de 15 turnos (LME-15) y de 10 turnos con preservación de anclaje (A&P), lo que lo hace evaluable en escenarios de producción reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 16) sobre DiT rectified-flow FLUX.2-klein-9B |
-| Parametros totales | no disponible (adaptador de 0,1 GB; el base es un modelo de 9B) |
+| Arquitectura | LoRA (rank 16) sobre DiT de rectified flow (FLUX.2-klein-9B); Debiased Self-Forcing (DSF) |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base FLUX.2-klein-9B tiene 9B según su nombre) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen; cadena de hasta 1.000 turnos de edición) |
-| Tipos de cuantizacion | no disponible (pesos bfloat16 en el ejemplo de uso) |
-| Idiomas soportados | no disponible (modelo de imagen, no textual) |
+| Longitud de contexto | no disponible (no es un modelo de texto; contexto visual de edición multi-turno hasta 1.000 turnos activos) |
+| Tipos de cuantizacion | no disponible (el adaptador se carga en bfloat16 según el ejemplo de la model card) |
+| Idiomas soportados | no disponible (modelo de imagen; las instrucciones de edición son texto, idioma no especificado) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (LoRA compatible con diffusers) |
+| Formato de pesos | no disponible explícitamente; compatible con diffusers (carga mediante `load_forceedit_lora`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 que se fusiona en los pesos del DiT de FLUX.2-klein-9B, un transformer de difusión con formulación rectified flow. La técnica Debiased Self-Forcing (DSF) entrena el adaptador para que, en cada turno de una cadena de edición, el modelo reciba como entrada la imagen resultante del turno anterior sin acumular sesgo de color o deriva estructural. El mecanismo se apoya en un anclaje latente (lambda_anchor = 0.90) y en un detector de cambios en espacio Lab que decide qué regiones se modifican y cuáles se preservan.
+ForceEdit es un adaptador LoRA de rango 16 que se fusiona linealmente en los pesos del DiT de FLUX.2-klein-9B antes de la inferencia, por lo que no añade latencia en tiempo de ejecución. La innovación central es el esquema Debiased Self-Forcing (DSF): un mecanismo de anclaje que corrige el sesgo acumulado a lo largo de la cadena de ediciones. Se controla mediante `lambda_anchor` (0,90 en los ejemplos) y un detector de deriva basado en el espacio de color Lab (`detector="lab"`). El modelo opera con 4 pasos de muestreo.
 
-El modelo soporta dos modos de paso entre turnos: `pixel`, que re-codifica la imagen a través del VAE y es adecuado para APIs sin estado y flujos que cruzan fronteras de PNG/JPEG de 8 bits; y `latent`, que pasa directamente el latente sin re-codificación y elimina la pérdida inter-turno del VAE (PSNR de conservación de ~60 dB), recomendado para cadenas automatizadas sobre un único backbone. El LoRA se fusiona antes de adjuntar los LoRA de Revelio (predictor y ejecutor), lo que permite composición ortogonal sin reentrenamiento. No se especifican en la información disponible el número de tokens ni la composición del dataset de entrenamiento.
+El adaptador permite dos modos de paso entre turnos. En modo `pixel`, cada frame se re-codifica desde imagen RGB de 8 bits, lo que lo hace adecuado para APIs sin estado y flujos que cruzan herramientas externas como Photoshop. En modo `latent`, los latentes se pasan directamente sin re-codificación VAE, logrando un PSNR de preservación de aproximadamente 60 dB y menor latencia, a cambio de exigir que el LoRA permanezca fusionado para evitar que el sesgo de color de primer plano se acumule. No se detalla en la información disponible el volumen de datos de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Edición de imágenes multi-turno con cadenas de hasta 1.000 ediciones consecutivas activas y memoria O(1).
-- Edición localizada (sparse editing) con preservación de regiones no afectadas mediante anclaje latente y detector Lab.
-- Edición global y mixta (local + global) dentro de la misma cadena.
-- Composición ortogonal con el acelerador Revelio para speed-up del DiT de hasta 4,44×.
-- Dos modos de paso entre turnos: `pixel` (re-codificación VAE, tolerante a fronteras de formato) y `latent` (sin pérdida VAE, menor latencia).
-- Compatibilidad con flujos de Photoshop y herramientas externas mediante el modo `pixel`.
-- Soporte de instrucciones de no-edición ("Keep the image as is.") para mantener el estado sin modificar la imagen.
-- Integración con diffusers mediante la clase Flux2KleinPipeline y el paquete forceedit.
+- Edición de imagen iterativa multi-turno con instrucciones en lenguaje natural, escalable hasta 1.000 turnos activos consecutivos con memoria O(1).
+- Preservación de identidad y detalle en cadenas largas gracias al mecanismo de anclaje DSF (métricas LME-15 y A&P).
+- Soporte de instrucciones de no-operación ("Keep the image as is.") para mantener el estado entre ediciones.
+- Edición local y global combinada dentro de una misma cadena.
+- Dos modos de paso entre turnos: `pixel` (re-codificación VAE, robusto ante PNG/JPEG) y `latent` (sin pérdida VAE, menor latencia).
+- Composición ortogonal con Revelio para aceleración dispersa del DiT (hasta 4,44× de speed-up, 502 ms/turno a 512 px).
+- Compatibilidad con el ecosistema diffusers mediante `Flux2KleinPipeline` y la API `ForceEditSession`.
+- No se documentan capacidades de tool calling, agentes de texto, matemáticas ni audio; es un modelo exclusivamente de imagen.
 
 ## Casos de uso
 
-- Herramientas interactivas de retoque fotográfico: el modo `pixel` permite encadenar ediciones sucesivas en una UI donde el usuario aplica cambios uno tras otro, con anclaje que evita la deriva de color y estructura a lo largo de decenas de turnos.
-- APIs sin estado de edición de imágenes: al re-codificar a pixel entre turnos, el servicio puede recibir y devolver PNG/JPEG en cada petición sin mantener estado en servidor, manteniendo la consistencia gracias al anclaje DSF.
-- Flujos de trabajo en Photoshop o herramientas externas: la compatibilidad con fronteras de formato de 8 bits permite integrar el modelo en pipelines donde la imagen pasa por otras aplicaciones entre ediciones.
-- Cadenas automatizadas de edición sobre un único backbone: el modo `latent` con PSNR de conservación de ~60 dB y latencia inferior a 0,80 s por turno es adecuado para procesos por lotes que aplican cientos de ediciones sin intervención humana.
-- Generación de variaciones controladas de producto: aplicar secuencias de ediciones locales (añadir o quitar objetos, cambiar colores) manteniendo el resto de la escena intacto, útil en catálogos de e-commerce.
-- Aceleración de pipelines de edición en producción: la composición con Revelio (502 ms por turno a 512 px, hasta 4,44× de speed-up) permite desplegar edición iterativa con latencias compatibles con aplicaciones en tiempo real.
-- Investigación en edición multi-turno: el modelo sirve como referencia reproducible para comparar métodos de anclaje y deriva en cadenas largas, con benchmarks publicados (LME-15, A&P).
+- Herramientas de edición interactiva tipo Photoshop: el modo `pixel` permite encadenar ediciones con re-codificación PNG/JPEG entre pasos, lo que encaja en editores donde la imagen sale y vuelve a entrar en el pipeline en cada acción del usuario.
+- APIs de edición sin estado: al tolerar fronteras de compresión de 8 bits, ForceEdit puede servir peticiones independientes que reconstruyen el estado desde la última imagen devuelta, sin mantener latentes en servidor.
+- Pipelines automatizados de edición en lote: el modo `latent` con el LoRA fusionado permite cadenas largas sobre un único backbone sin pérdida VAE inter-turno (~60 dB de PSNR de preservación), útil para generación de variantes controladas.
+- Prototipado de asistentes de imagen conversacionales: la API `ForceEditSession.run_chain` acepta listas de instrucciones sucesivas, lo que simplifica la construcción de demos multi-turno.
+- Aceleración en producción con Revelio: la composición ortogonal con el acelerador disperso reduce el coste por turno a unos 502 ms a 512 px, relevante para servicios con requisitos de latencia ajustados.
+- Investigación en estabilidad de edición iterativa: las métricas LME-15 y A&P con decenas de turnos permiten evaluar deriva de color y pérdida de detalle de forma reproducible frente a baselines como SpotEdit o Revelio.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para FLUX.2-klein-9B a 4 pasos:
+Resultados reportados en la model card para FLUX.2-klein-9B con 4 pasos:
 
-| Metodo | Passing | LME-15 PSNR ↑ | LME-15 LPIPS ↓ | A&P PSNR@10 ↑ | A&P LPIPS@10 ↓ | A&P DRS / CC ↑ | Latencia (512px) |
+| Metodo | Passing | LME-15 PSNR ↑ | LME-15 LPIPS ↓ | A&P PSNR@10 ↑ | A&P LPIPS@10 ↓ | A&P DRS / CC ↑ | Latencia (512 px) |
 |---|---|---:|---:|---:|---:|---:|---:|
 | Vanilla | Pixel | 29,07 | 0,0279 | 16,13 | 0,403 | 3,10 / 9,55 | 0,90 s |
 | SpotEdit (CVPR26) | Pixel | 34,65 | 0,0148 | 20,15 | 0,281 | 3,52 / 9,80 | — |
 | Revelio (arXiv 2026.12.07) | Pixel | 35,17 | 0,0147 | 20,16 | 0,282 | 3,53 / 9,89 | 0,50 s |
-| ForceEdit | Pixel | 41,76 | 0,0029 | 32,04 | 0,016 | 3,83 / 10,00 | 0,90 s |
-| ForceEdit + Revelio | Pixel | — | — | 32,90 (1024px) | 0,014 (1024px) | — | 0,50 s (0,56×) |
-| ForceEdit* | Latent | 59,94 | 0,0000 | 32,37 | 0,014 | — | <0,80 s |
+| ForceEdit (Ours) | Pixel | 41,76 | 0,0029 | 32,04 | 0,016 | 3,83 / 10,00 | 0,90 s |
+| ForceEdit + Revelio | Pixel | — | — | 32,90 (1024 px) | 0,014 (1024 px) | — | 0,50 s (0,56×) |
+| ForceEdit* (Ours) | Latent* | 59,94 | 0,0000 | 32,37 | 0,014 | — | <0,80 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el modelo base FLUX.2-klein-9B de 9B parámetros en bfloat16 requiere del orden de 18-20 GB solo para pesos, más memoria para activaciones y VAE. El adaptador LoRA añade 0,1 GB.
-- GPU recomendadas: no especificadas en la información disponible; por tamaño del base, se requiere al menos una GPU con 24 GB o más (RTX 4090, A100, H100) para inferencia en bfloat16 sin cuantización.
-- Cabe en consumer GPU: probablemente en RTX 4090 (24 GB) en bfloat16 con gestión cuidadosa de memoria; no confirmado en la información disponible.
-- Opciones de despliegue: diffusers con Flux2KleinPipeline, paquete forceedit (ForceEditSession, ForceEditRevelioSession), fusión del LoRA con load_forceedit_lora(..., fuse=True). No se mencionan vLLM, llama.cpp ni Ollama (no aplicables a un modelo de difusión de imagen).
-- Latencia y throughput: 0,90 s por turno a 512 px en modo pixel; 0,50 s por turno con Revelio; menos de 0,80 s en modo latent; 502 ms por turno a 512 px con ForceEdit + Revelio.
+- El adaptador LoRA ocupa 0,1 GB; el coste real de memoria lo determina el modelo base FLUX.2-klein-9B (9B parámetros), que en bfloat16 requiere del orden de decenas de GB de VRAM, aunque este dato no se especifica en la información disponible.
+- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del backbone se espera que requiera GPU de gama alta (A100, H100 o RTX 4090), pero no se confirma.
+- Compatibilidad con GPU de consumo: no confirmada; depende del backbone FLUX.2-klein-9B y de la cuantización aplicada, no documentada.
+- Opciones de despliegue: diffusers con `Flux2KleinPipeline`; carga del LoRA mediante `load_forceedit_lora` con fusión opcional (`fuse=True`); sesión de edición mediante `ForceEditSession` o `ForceEditRevelioSession`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de imagen de este tipo).
+- Latencia reportada: 0,90 s por turno a 512 px en modo estándar; 0,50 s por turno con Revelio (0,56× de la latencia base); menos de 0,80 s en modo `latent`. El speed-up del DiT con Revelio se reporta como 4,44×.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros base | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ForceEdit-FLUX2-klein-9B | LoRA DSF rango 16 | 9B (FLUX.2-klein-9B) | Edición multi-turno hasta 1.000 turnos, O(1) memoria | Apache 2.0 | Hugging Face |
-| Revelio (chih-hao-lin/revelio-klein-9b) | LoRA acelerador | 9B (FLUX.2-klein-9B) | Aceleración sparse del DiT (4,44×) | no disponible | Hugging Face |
-| SpotEdit (CVPR26) | Método de edición | no disponible | Edición localizada por regiones | no disponible | paper CVPR26 |
-| Vanilla FLUX.2-klein-9B | Modelo base | 9B | Edición directa sin anclaje | no disponible | Hugging Face |
+| Modelo | Tipo | Parametros | Contexto / cadena | LME-15 PSNR ↑ | A&P PSNR@10 ↑ | Licencia |
+|---|---|---|---|---|---|---|
+| ForceEdit-FLUX2-klein-9B | LoRA DSF sobre FLUX.2-klein-9B | rank 16 (base 9B) | hasta 1.000 turnos | 41,76 (pixel) / 59,94 (latent) | 32,04 / 32,37 | Apache 2.0 |
+| Revelio (chih-hao-lin/revelio-klein-9b) | Acelerador disperso LoRA sobre FLUX.2-klein-9B | no disponible | no disponible | 35,17 | 20,16 | no disponible |
+| SpotEdit (CVPR26) | Método de edición | no disponible | no disponible | 34,65 | 20,15 | no disponible |
+| Vanilla FLUX.2-klein-9B | Modelo base | 9B | no disponible | 29,07 | 16,13 | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un modelo recién publicado (10 de diciembre de 2026) sin validación comunitaria independiente.
-- El adaptador solo funciona sobre el base FLUX.2-klein-9B; no es transferible a otros backbones sin reentrenamiento.
-- El modo `latent` requiere mantener el LoRA fusionado para evitar que el sesgo de color en primer plano se acumule en cadenas largas.
-- El modo `pixel` introduce pérdida de re-codificación VAE entre turnos; para cadenas largas con máxima fidelidad se recomienda `latent`.
-- No se especifican sesgos conocidos ni evaluación de sesgos en la información disponible.
-- Riesgo de alucinación visual (introducción de elementos no solicitados) no cuantificado en la información disponible; el detector Lab y el anclaje mitigan la deriva, pero no se documentan tasas de fallo.
-- No se documentan idiomas soportados (modelo de imagen; las instrucciones de edición se procesan presumiblemente en inglés, no confirmado).
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base FLUX.2-klein-9B tiene su propia licencia que debe verificarse por separado.
-- Los benchmarks publicados son del propio autor; no hay replicación independiente de los resultados de LME-15 y A&P.
+- En modo `latent` el LoRA debe permanecer fusionado; de lo contrario, el sesgo de color de primer plano puede acumularse a lo largo de cadenas largas.
+- El modo `pixel` introduce re-codificación VAE en cada turno, con la consiguiente pérdida de fidelidad frente al modo `latent`.
+- No se documentan sesgos conocidos del adaptador ni del backbone; al ser un modelo de imagen, puede reproducir sesgos presentes en los datos de entrenamiento de FLUX.2-klein-9B.
+- Riesgo de alucinación visual: no evaluado en la información disponible; las métricas reportadas miden preservación y fidelidad, no corrección semántica de la edición.
+- No se especifican idiomas soportados para las instrucciones de texto.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base FLUX.2-klein-9B tiene su propia licencia que debe verificarse por separado.
+- El adaptador está acoplado a un backbone concreto (FLUX.2-klein-9B); no es portable a otros modelos sin reentrenamiento.
+- Los benchmarks proceden de la propia model card del autor; no se han verificado de forma independiente en la información disponible.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/ming0531/ForceEdit-FLUX2-klein-9B
-- Modelo base FLUX.2-klein-9B: https://huggingface.co/black-forest-labs/FLUX.2-klein-9B
-- ForceEdit Model Zoo: https://huggingface.co/ming0531/ForceEdit
-- Revelio (acelerador compatible): https://huggingface.co/chih-hao-lin/revelio-klein-9b
+- Modelo en Hugging Face: https://huggingface.co/ming0531/ForceEdit-FLUX2-klein-9B
+- Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-9B
+- Paper (arXiv 2612.16323): https://arxiv.org/abs/2612.16323
 - Página del proyecto: https://ming053l.github.io/ForceEdit/
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/ming0531/ForceEdit
+- Colección ForceEdit en Hugging Face: https://huggingface.co/collections/ming0531/forceedit-6b1a75d1be8386b11617dc6f
+- Model Zoo ForceEdit (11 backbones): https://huggingface.co/ming0531/ForceEdit
 - Código en GitHub: https://github.com/ming053l/ForceEdit
+- Revelio (acelerador compatible): https://huggingface.co/chih-hao-lin/revelio-klein-9b

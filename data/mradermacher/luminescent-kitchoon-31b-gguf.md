@@ -2,86 +2,100 @@
 
 ## Resumen
 
-Luminescent-Kitchoon-31B-GGUF es la versión cuantizada en formato GGUF del modelo Luminescent-Kitchoon-31B, desarrollado originalmente por Cyclone-Labs y convertido a GGUF por mradermacher. Se trata de un modelo conversacional de aproximadamente 30.700 millones de parámetros (30,7B), orientado a generación de texto y diálogo multi-turno. La versión GGUF permite su despliegue en entornos con llama.cpp y herramientas derivadas como Ollama o LM Studio, ampliando el acceso más allá de infraestructura con GPUs de datacenter.
+Luminescent-Kitchoon-31B-GGUF es la version cuantizada en formato GGUF del modelo Luminescent-Kitchoon-31B, desarrollado por Cyclone-Labs y cuantizado por mradermacher. Se trata de un merge de modelos orientado a roleplay, narrativa (storytelling) y contenido para adultos (nsfw), construido sobre una arquitectura transformer densa de aproximadamente 30.700 millones de parametros. El modelo base esta publicado bajo licencia Apache 2.0 y esta etiquetado para uso conversacional en ingles.
 
-La relevancia de esta ficha radica en que el repositorio GGUF facilita el uso local del modelo mediante cuantizaciones estáticas que van desde Q2_K hasta Q8_0 y F16, cubriendo un rango amplio de presupuestos de memoria. El repositorio ocupa 104,8 GB e incluye múltiples variantes de cuantización en un solo paquete. No obstante, la información pública disponible sobre el modelo base es muy limitada: no se especifican arquitectura interna, datos de entrenamiento, licencia ni idiomas soportados.
+La relevancia de esta publicacion radica en que ofrece el modelo en una amplia gama de cuantizaciones GGUF (desde Q2_K hasta Q8_0, ademas de variantes IQ4_XS y ficheros mmproj multimodales), lo que permite ejecutarlo en hardware de consumo y en entornos de despliegue basados en llama.cpp. Con 2.252 descargas acumuladas, es una opcion practica para quienes necesitan un modelo de 31B especializado en generacion creativa sin depender de infraestructura de GPU de datacenter.
 
-Al tratarse de un modelo de 31B, se sitúa en la franja de modelos medianos-grandes que requieren al menos una GPU con 24 GB de VRAM para cuantizaciones agresivas, o varias GPUs para cuantizaciones de mayor precisión. La ausencia de datos de benchmarks y de model card detallada en el repositorio GGUF limita la evaluación rigurosa de su rendimiento real.
+Al tratarse de un merge de modelos sin model card tecnica detallada, no se dispone de informacion sobre datos de entrenamiento, composicion del dataset ni resultados de benchmarks. El repositorio ocupa 213,9 GB en total debido a la multiplicidad de cuantizaciones incluidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de Cyclone-Labs; presumiblemente transformer, sin confirmar) |
-| Parametros totales | 30.697.345.596 (30,7B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer denso (derivado de merge de modelos) |
+| Parametros totales | 30.697.345.596 (~30,7B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base original) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas) y safetensors en el modelo base |
+| Tamano del repo | 213,9 GB |
+| Modelo base | Cyclone-Labs/Luminescent-Kitchoon-31B |
+| Cuantizador | mradermacher |
+| Fecha de creacion | 2026-12-10 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información publicada sobre la arquitectura interna del modelo base Luminescent-Kitchoon-31B en la información proporcionada. El recuento de parámetros (30.697.345.596) y el pipeline conversacional sugieren un transformer decoder-only de aproximadamente 31B, pero no se confirma ni el número de capas, ni la dimensión oculta, ni el tipo de atención, ni si emplea técnicas como GQA, RoPE o atención lineal.
+El modelo es un merge de modelos (tag "merge" en la model card) construido por Cyclone-Labs sobre una arquitectura transformer densa de aproximadamente 30,7 mil millones de parametros. No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o fine-tuning supervisado en el proceso de creacion del merge. La model card del repositorio cuantizado no incluye detalles tecnicos sobre la arquitectura interna, las capas de atencion ni innovaciones como decodificacion especulativa o atencion lineal.
 
-Tampoco se documentan los datos de entrenamiento: número de tokens, composición del dataset, uso de RLHF, DPO u otras técnicas de alineación. La model card del repositorio GGUF es únicamente una nota de conversión que indica que se trata de cuantizaciones estáticas del modelo original de Cyclone-Labs, con `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`. No hay información sobre innovaciones técnicas, decodificación especulativa ni métodos de entrenamiento.
+La version aqui descrita es una cuantizacion estatica realizada por mradermacher mediante llama.cpp, con cuantizaciones de tipo K-quant e IQ-quant. Se ofrecen tambien ficheros mmproj (multi-modal supplement) en Q8_0 y f16, lo que sugiere que el modelo base podria tener capacidades multimodales (vision), aunque no se detalla en la informacion disponible. Existe ademas una version con cuantizaciones ponderadas/imatrix en el repositorio Luminescent-Kitchoon-31B-i1-GGUF.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag `conversational` del repositorio indica que el modelo está orientado a diálogo multi-turno.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere que puede servirse mediante infraestructura de inferencia estándar (por ejemplo, TGI o vLLM con soporte GGUF, aunque no se detalla).
-- Capacidades multilingües: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Razonamiento, código y matemáticas: no disponible (no hay benchmarks ni documentación que lo confirmen).
+- Generacion de texto conversacional y narrativo, con especial enfasis en roleplay y storytelling segun los tags del modelo.
+- Generacion de contenido para adultos (nsfw), etiquetado explicitamente en la model card.
+- Conversacion multi-turno (tag "conversational").
+- Posible soporte multimodal (vision) por la presencia de ficheros mmproj, aunque no confirmado en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (thinking mode, audio): no disponible en la informacion.
 
 ## Casos de uso
 
-- Despliegue local de un modelo conversacional de 31B: gracias a las cuantizaciones Q4_K_M y Q5_K_M, puede ejecutarse en estaciones de trabajo con una sola GPU de 24 GB, permitiendo prototipado de chatbots sin depender de APIs externas.
-- Experimentación e investigación en entornos con recursos limitados: las variantes Q2_K y Q3_K permiten probar el modelo en GPUs de 12-16 GB, aunque con pérdida de calidad, para estudiar su comportamiento antes de invertir en hardware mayor.
-- Integración en pipelines de llama.cpp: el formato GGUF es compatible de forma nativa con llama.cpp, lo que facilita su uso en aplicaciones de escritorio, CLI y servicios embebidos.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye 12 variantes, lo que permite medir el impacto de la cuantización en calidad y velocidad sobre el mismo modelo base.
-- Generación de texto offline y privacidad: al ejecutarse localmente, es adecuado para escenarios donde los datos no pueden salir de la organización, como borradores internos o resúmenes de documentos sensibles.
-- Fine-tuning o adaptación posterior: aunque el GGUF no es el formato ideal para entrenamiento, sirve como referencia para validar el modelo base antes de aplicar LoRA o adaptadores sobre los pesos safetensors originales.
+- Roleplay conversacional: el modelo esta disenado especificamente para mantener personajes y conversaciones multi-turno con coherencia narrativa, adecuado para plataformas de entretenimiento conversacional.
+- Generacion de ficcion y narrativa: util para escritores que necesitan generar borradores de relatos, dialogos o tramas con un modelo de 31B ejecutable localmente.
+- Prototipado de chatbots de personaje: su naturaleza de merge orientado a roleplay lo hace idoneo para construir asistentes con personalidad definida en entornos de prueba.
+- Despliegue local en hardware de consumo: las cuantizaciones Q4_K_M (18,8 GB) y Q5_K_M (21,9 GB) permiten ejecutarlo en GPUs con 24 GB de VRAM, facilitando pruebas sin infraestructura cloud.
+- Investigacion sobre merges de modelos: sirve como caso de estudio para analizar el comportamiento de modelos fusionados en tareas creativas.
+- Generacion de contenido para adultos en entornos controlados: su etiqueta nsfw lo hace adecuado para aplicaciones de ficcion para adultos, siempre con las salvaguardas legales y eticas correspondientes.
+- Experimentacion con cuantizaciones: la amplia gama de cuantizaciones permite comparar calidad y rendimiento entre Q2_K y Q8_0 en un mismo modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según cuantización y overhead de contexto):
-  - F16: ~62 GB (no cabe en una sola GPU consumer).
-  - Q8_0: ~33 GB (requiere A100 40 GB, H100 o múltiples GPUs).
-  - Q6_K: ~25-27 GB (RTX 4090 24 GB al límite, mejor A100 40 GB o dos GPUs).
-  - Q5_K_M / Q5_K_S: ~21-23 GB (RTX 4090 24 GB viable con contexto moderado).
-  - Q4_K_M / Q4_K_S: ~18-19 GB (RTX 4090, RTX 3090, A6000).
-  - Q3_K_L / Q3_K_M / Q3_K_S: ~14-16 GB (RTX 4080, RTX 4070 Ti Super, A4000).
-  - Q2_K: ~11-12 GB (RTX 3060 12 GB, RTX 4070).
-  - IQ4_XS: ~17-18 GB (similar a Q4_K_S, con mejor relación calidad/tamaño).
-- GPU recomendadas: A100 40/80 GB y H100 para F16 y Q8_0; RTX 4090, RTX 3090 y A6000 para Q4-Q5; RTX 4080/4070 Ti Super para Q3; RTX 3060 12 GB para Q2_K.
-- Cabe en GPU consumer: sí, en cuantizaciones Q4 y menores en GPUs de 24 GB; Q2_K en GPUs de 12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp y servidores compatibles con GGUF. Para vLLM o TGI se recomienda usar los pesos safetensors originales, ya que el soporte GGUF en esos motores es limitado.
-- Latencia y throughput: no disponible (no se han publicado mediciones).
+- VRAM estimada para inferencia segun cuantizacion:
+  - Q2_K: ~12,0 GB
+  - Q3_K_S: ~13,9 GB
+  - Q3_K_M: ~15,4 GB
+  - Q3_K_L: ~16,7 GB
+  - IQ4_XS: ~17,0 GB
+  - Q4_K_S: ~17,9 GB
+  - Q4_K_M: ~18,8 GB
+  - Q5_K_S: ~21,4 GB
+  - Q5_K_M: ~21,9 GB
+  - Q6_K: ~25,3 GB
+  - Q8_0: ~32,7 GB
+- GPU recomendadas: para Q4_K_M y Q5_K_M, GPUs con 24 GB de VRAM (RTX 3090, RTX 4090, A10G). Para Q6_K y Q8_0, se requiere A100 40GB, H100 o configuraciones multi-GPU.
+- Cabe en GPU de consumo: si, en cuantizaciones Q2_K a Q5_K_M con GPUs de 16-24 GB (RTX 4080, RTX 4090, RTX 3090). Las cuantizaciones Q6_K y Q8_0 requieren 32 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. Los ficheros mmproj permiten despliegue multimodal si el runtime lo soporta.
+- Latencia y throughput estimados: no disponible en la informacion.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparación rigurosa con alternativas de la misma categoría (por ejemplo, otros modelos conversacionales de ~30B). Se recomienda consultar la model card del modelo base en Cyclone-Labs para obtener referencias.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de contexto que permitan una comparacion rigurosa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido. Es imprescindible verificar la licencia del modelo base en Cyclone-Labs antes de cualquier despliegue en producción.
-- Idiomas no confirmados: no hay documentación sobre el soporte multilingüe, por lo que no se debe asumir un rendimiento adecuado fuera del idioma principal (desconocido).
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad, razonamiento, código o matemáticas; cualquier evaluación debe realizarse de forma empírica.
-- Riesgo de alucinación: inherente a los modelos generativos de este tamaño y sin datos de alineación documentados; requiere validación en aplicaciones críticas.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no es posible evaluar sesgos de género, raza, idioma o dominio.
-- Cuantizaciones agresivas (Q2_K, Q3_K_S) degradan la calidad de forma notable; para producción se recomienda Q4_K_M o superior.
-- El repositorio GGUF no incluye model card técnica del modelo base: la información sobre contexto, arquitectura y entrenamiento debe obtenerse del repositorio original de Cyclone-Labs.
-- Fecha de creación del repositorio (2026-12-10) y 0 descargas: modelo muy reciente y sin validación comunitaria, lo que incrementa el riesgo de problemas no documentados.
+- Contenido nsfw: el modelo esta etiquetado como "not-for-all-audiences" y orientado a contenido para adultos; no es adecuado para aplicaciones dirigidas a menores ni para entornos sin las salvaguardas oportunas.
+- Solo ingles declarado: no se garantiza un rendimiento correcto en castellano u otros idiomas.
+- Riesgo de alucinacion: al ser un merge sin model card tecnica detallada, no hay informacion sobre mitigaciones de alucinacion; se recomienda validacion humana en produccion.
+- Sesgos conocidos: no disponible en la informacion.
+- Limitaciones de contexto: no disponible; se desconoce la ventana de contexto maxima soportada.
+- Licencia Apache 2.0: permite uso comercial, pero el contenido generado (especialmente nsfw) puede estar sujeto a restricciones legales segun la jurisdiccion y la plataforma de despliegue.
+- Ausencia de benchmarks: no hay evidencia publicada de calidad o rendimiento frente a alternativas, lo que dificulta la evaluacion objetiva.
+- Modelo base sin documentacion tecnica: al ser un merge, la trazabilidad de los datos de entrenamiento es limitada.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Luminescent-Kitchoon-31B-GGUF
-- Modelo base original: https://huggingface.co/Cyclone-Labs/Luminescent-Kitchoon-31B
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/Luminescent-Kitchoon-31B-GGUF
+- Modelo base: https://huggingface.co/Cyclone-Labs/Luminescent-Kitchoon-31B
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Luminescent-Kitchoon-31B-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Luminescent-Kitchoon-31B-GGUF
+- Preguntas frecuentes y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -2,79 +2,80 @@
 
 ## Resumen
 
-Sakura-Kvark-Sparkle-2.1-35B-A3B-GGUF es una cuantización comunitaria en formato GGUF del modelo Egzakta/Kvark-Sparkle-2.1-35B-A3B, publicada por el usuario webmp3. No se trata de un lanzamiento oficial del autor original, sino de una re-cuantización realizada a partir del GGUF en BF16 del repositorio upstream. El modelo emplea la arquitectura denominada `qwen4exp` y se distribuye bajo licencia Apache 2.0.
+Sakura-Kvark-Sparkle-2.1-35B-A3B-GGUF es una cuantizacion comunitaria, publicada por el usuario webmp3, del modelo Egzakta/Kvark-Sparkle-2.1-35B-A3B. No se trata de un modelo entrenado desde cero, sino de una conversion a formato GGUF pensada para ejecucion local con llama.cpp y sus derivados (LM Studio, Ollama, llama-server). El autor original del modelo base es Egzakta, y esta publicacion se limita a recomprimir los pesos en cuatro niveles de cuantizacion K-quant.
 
-El paquete incluye una única cuantización Q2_K de 25,0 GB (un 78 % más pequeña que el BF16 original de 112,8 GB) y un proyector de visión F16 de 0,9 GB copiado sin modificar del repositorio original, lo que habilita entrada de imágenes cuando se usa junto con el modelo. El modelo base declara 56.376.690.560 parámetros reales según safetensors, aunque la nomenclatura "35B-A3B" sugiere una arquitectura de mezcla de expertos con aproximadamente 35 mil millones de parámetros totales y 3 mil millones activos por token.
+El modelo subyacente declara la arquitectura `qwen4exp` y una nomenclatura de tipo Mixture-of-Experts (35B-A3B sugiere 35 mil millones de parametros totales con unos 3 mil millones activos), aunque el dato real de safetensors del repositorio base asciende a 56.376.690.560 parametros, cifra que no coincide con la etiqueta comercial. El contexto, los datos de entrenamiento y las capacidades exactas no se detallan en la informacion disponible.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de gran tamaño en hardware de consumo mediante cuantización agresiva, si bien con las limitaciones de calidad inherentes a Q2_K y con la advertencia de que el autor de la cuantización no aporta métricas de calidad, perplejidad ni benchmarks medidos.
+La relevancia de esta ficha radica en que permite desplegar un modelo de gran tamano en hardware de consumo mediante cuantizacion agresiva (desde 25 GB en Q2_K), con soporte declarado de entrada de imagen a traves de un proyector vision separado. La licencia Apache 2.0 facilita su uso comercial, si bien el autor advierte que no es una release oficial del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen4exp (transformer, presumiblemente MoE según nomenclatura A3B) |
-| Parametros totales | 56.376.690.560 (según safetensors del modelo base) |
-| Parametros activos | aproximadamente 3B (según nomenclatura "A3B"; no confirmado en la información) |
-| Longitud de contexto | no disponible (el ejemplo de servidor usa -c 8192, pero no se declara contexto nativo) |
-| Tipos de cuantizacion | Q2_K (única disponible en este repo) |
+| Arquitectura | `qwen4exp` (declarada por el autor; presumiblemente transformer con MoE, no confirmado) |
+| Parametros totales | 56.376.690.560 (dato real de safetensors del modelo base); la etiqueta comercial indica 35B |
+| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3B activos, sin confirmar) |
+| Longitud de contexto | no disponible (el ejemplo de llama-server usa `-c 8192`) |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, Q4_K_M, Q5_K_M (GGUF); proyector vision en F16 |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (Q2_K y proyector de visión F16) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors solo en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es `qwen4exp`, un identificador que sugiere una variante experimental de la familia Qwen 4. La nomenclatura "35B-A3B" apunta a un modelo de mezcla de expertos (MoE) con unos 35 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token, aunque la información proporcionada no detalla la configuración de expertos, el número de capas ni la dimensionalidad. El dato de safetensors del modelo base (56,4 mil millones de parámetros) no coincide con la etiqueta "35B", lo que puede deberse a parámetros adicionales del proyector u otros componentes; no se dispone de aclaración al respecto.
+La model card declara la arquitectura `qwen4exp`, un identificador que no corresponde a ninguna familia publica conocida y que el autor no describe en detalle. El nombre del modelo (35B-A3B) sugiere una topologia Mixture-of-Experts con aproximadamente 35 mil millones de parametros totales y unos 3 mil millones activos por token, pero esta informacion no se verifica en la documentacion disponible. El recuento real de parametros del checkpoint safetensors (56.376.690.560) contradice la etiqueta de 35B, lo que anade incertidumbre sobre la configuracion exacta.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste por instrucciones. La model card de esta cuantización no documenta innovaciones técnicas del modelo base. La cuantización se realizó por re-cuantización del GGUF BF16 existente, sin calibración con matriz de importancia, y con mezcla de tipos de tensor: el archivo Q2_K contiene 377 tensores Q2_K, 134 Q3_K, 41 Q4_K, 335 F32, 22 BF16 y algunos F16, Q4_0 y Q6_K, lo que refleja que llama.cpp mantiene ciertos tensores en mayor precisión.
+Esta publicacion concreta no entrena ni ajusta el modelo: realiza una **recomprimir de un GGUF BF16 existente** (procedente de Egzakta/Kvark-Sparkle-2.1-35B-A3B-GGUF, fichero `Kvark-Sparkle-2.1-35B-A3B-BF16.gguf` de 112,8 GB), sin calibracion con matriz de importancia. El autor indica que llama.cpp mantiene ciertos tensores en mayor precision (normalizaciones en F32, por ejemplo), de modo que cada fichero contiene una mezcla real de tipos: el Q2_K, por ejemplo, combina 377 tensores Q2_K, 134 Q3_K, 41 Q4_K y 335 F32. No se documentan tokens de entrenamiento, composicion del dataset ni fases de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional: el modelo está etiquetado como "conversational" y orientado a diálogo multi-turno.
-- Entrada de imágenes: el proyector de visión F16 permite entrada multimodal cuando se usa con `llama-mtmd-cli` o `llama-server`, aunque el autor advierte que la entrada de imágenes no ha sido probada en esta versión.
-- Multilingüismo limitado: soporta inglés (en) y chino (zh) según los metadatos; no se declara soporte de castellano.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que puede servirse mediante API compatible con OpenAI a través de llama-server.
-- No se documentan capacidades específicas de tool calling, function calling, razonamiento multi-paso, modo thinking ni matemáticas avanzadas en la información disponible.
+- Generacion de texto conversacional (tag `conversational` en el repositorio).
+- Entrada de imagen mediante el proyector vision `mmproj-Kvark-Sparkle-2.1-35B-A3B-F16.gguf` (0,9 GB), que se carga junto al modelo con `llama-mtmd-cli`. El autor advierte que la entrada de imagen **no ha sido probada** en esta release.
+- Soporte multilingue limitado a ingles y chino (tags `en`, `zh`).
+- Compatibilidad con API OpenAI a traves de `llama-server` (`/v1`).
+- Tool calling, function calling, modo thinking o razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en hardware de consumo: con 25 GB en Q2_K, el modelo puede cargarse en GPUs con 24 GB de VRAM (RTX 3090, RTX 4090) o en configuraciones con offloading a CPU, permitiendo probar un modelo de gran tamaño sin infraestructura de datacenter.
-- Chat conversacional autoalojado: mediante `llama-server` se expone una interfaz web y una API compatible con OpenAI en el puerto 8080, adecuada para prototipos de asistentes en inglés o chino.
-- Experimentación con modelos MoE cuantizados: investigadores pueden estudiar el comportamiento de un MoE de ~35B con 3B activos bajo cuantización agresiva Q2_K, evaluando la degradación de calidad frente al BF16.
-- Pruebas de multimodalidad ligera: con el proyector de visión F16 se pueden realizar experimentos de descripción de imágenes usando `llama-mtmd-cli`, siempre con la cautela de que el autor no ha validado esta ruta.
-- Integración en LM Studio u Ollama: el modelo está pensado para descargarse y ejecutarse en estas herramientas, lo que facilita su uso en flujos de trabajo de escritorio sin configuración manual de llama.cpp.
-- Evaluación comparativa de cuantizaciones: al existir el BF16 original de 112,8 GB, este Q2_K sirve como referencia para medir la pérdida de calidad y el ahorro de memoria en entornos con recursos limitados.
+- **Asistente conversacional local en ingles o chino**: el modelo puede desplegarse con `llama-server` y ofrecer una interfaz web y una API compatible con OpenAI, adecuado para prototipos de chatbot sin dependencia de la nube.
+- **Procesamiento de documentos con imagen en local**: usando `llama-mtmd-cli` con el proyector vision, se puede describir una imagen o extraer informacion de capturas, siempre que se acepte la advertencia de que esta funcionalidad no ha sido validada por el autor.
+- **Despliegue en estaciones de trabajo con una sola GPU de 24 GB**: la variante Q2_K (25 GB) o Q3_K_M (28,9 GB) permite ejecutar el modelo en GPUs consumer de gama alta, aunque con posible offload parcial a RAM.
+- **Integracion en pipelines de generacion de texto por lotes**: la API OpenAI de `llama-server` facilita conectar el modelo a frameworks de orquestacion existentes sin cambiar el codigo cliente.
+- **Evaluacion comparativa de cuantizaciones**: al ofrecer cuatro niveles K-quant del mismo checkpoint, sirve para medir el impacto de la cuantizacion en calidad y velocidad antes de fijar una variante en produccion.
+- **Uso comercial en productos derivados**: la licencia Apache 2.0 permite redistribuir y modificar, siempre que se mantenga la atribucion al autor original Egzakta y se respete el aviso de que no es una release oficial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor de la cuantización indica explícitamente que no reclama ninguna puntuación de calidad, perplejidad o benchmark de código, y que la única verificación realizada es que cada archivo se cargó en llama.cpp y generó texto una vez.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no reclama ninguna puntuacion de codigo, perplejidad o calidad, y que la unica verificacion realizada es que cada fichero carga en llama.cpp y genera texto una vez.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 25 GB para el archivo Q2_K, más ~0,9 GB adicionales si se carga el proyector de visión.
-- GPU recomendadas: RTX 3090 o RTX 4090 (24 GB) pueden alojar el modelo con cierta presión de memoria; A100 40 GB, H100 o GPUs con 32 GB o más ofrecen margen holgado.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 con 24 GB, aunque con riesgo de offloading parcial; también en configuraciones con CPU y RAM suficiente (se recomienda al menos 32 GB de RAM del sistema).
-- Opciones de despliegue: llama.cpp (compilación b13111-218c576c8 o superior que soporte `qwen4exp`), llama-server, LM Studio y Ollama, siempre con versiones cuyo llama.cpp integrado soporte la arquitectura `qwen4exp`.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- **VRAM estimada para inferencia**: aproximadamente el tamano del fichero mas el overhead de contexto y cache KV. Q2_K ~25 GB, Q3_K_M ~28,9 GB, Q4_K_M ~36,1 GB, Q5_K_M ~41,0 GB.
+- **GPU recomendadas**: para Q4_K_M y Q5_K_M se necesita una GPU de 48 GB o superior (A6000, A100 80 GB, H100) o reparto entre varias. Para Q2_K y Q3_K_M es viable en una RTX 4090 de 24 GB con offload parcial, o en una RTX 3090/4090 con contexto reducido.
+- **Cabe en consumer GPU**: si, en configuraciones de 24 GB con cuantizaciones Q2_K/Q3_K_M y posible offload a RAM del sistema; no cabe entero en Q4_K_M ni Q5_K_M en una sola GPU consumer.
+- **Opciones de despliegue**: llama.cpp (`llama-cli`, `llama-mtmd-cli`, `llama-server`), LM Studio y Ollama. Se requiere una build de llama.cpp que soporte la arquitectura `qwen4exp`; el autor no ha probado LM Studio ni Ollama.
+- **Latencia y throughput**: no disponible. No se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos comparables, y la arquitectura `qwen4exp` no permite establecer comparaciones fiables sin benchmarks publicados.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan una comparacion rigurosa. La arquitectura `qwen4exp` no es identificable publicamente y el recuento de parametros no coincide con la etiqueta comercial, lo que impide emparejarlo con alternativas conocidas sin especulacion.
 
 ## Limitaciones y advertencias
 
-- Cuantización Q2_K extremadamente agresiva: la pérdida de calidad frente al BF16 original es previsiblemente significativa, y el autor no aporta métricas que la cuantifiquen.
-- Sin calibración por matriz de importancia: la re-cuantización se realizó sin calibración, lo que puede afectar a la fidelidad de los pesos.
-- Entrada de imágenes no probada: el proyector de visión se copia sin modificar, pero el autor advierte que no ha validado la entrada multimodal en esta versión.
-- Idiomas limitados: solo inglés y chino; no se declara soporte de castellano ni de otros idiomas.
-- Contexto no declarado: no se especifica la longitud de contexto nativa; el ejemplo de servidor usa 8192 tokens, pero no es un dato confirmado del modelo.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no se documentan evaluaciones de fidelidad.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución, pero el autor de la cuantización no es el autor original y no ofrece garantías.
-- Compatibilidad de herramientas: requiere versiones de llama.cpp, LM Studio u Ollama que soporten la arquitectura `qwen4exp`; versiones antiguas fallarán al cargar el modelo.
-- Repositorio sin descargas ni likes: no hay evidencia de validación por parte de la comunidad.
+- **No es una release oficial**: es una cuantizacion comunitaria independiente; los errores de conversion o de calidad no deben atribuirse al autor original.
+- **Sin calibracion de importancia**: la recomprimir no uso matriz de importancia, por lo que la perdida de calidad en Q2_K y Q3_K_M puede ser mayor que en cuantizaciones calibradas.
+- **Entrada de imagen no probada**: el proyector vision se copia sin cambios, pero el autor no ha verificado su funcionamiento en esta release.
+- **Idiomas limitados**: solo ingles y chino; no hay soporte declarado de castellano.
+- **Contexto no documentado**: el unico dato es el ejemplo con `-c 8192`; no se confirma la ventana maxima real.
+- **Riesgo de alucinacion**: inherente a los modelos generativos; no hay evaluaciones publicadas que lo cuantifiquen.
+- **Sesgos**: no documentados; al no conocerse la composicion del dataset de entrenamiento, no se pueden evaluar sesgos especificos.
+- **Licencia**: Apache 2.0 permite uso comercial, pero se debe mantener la atribucion a Egzakta y a webmp3.
+- **Dependencia de version de llama.cpp**: requiere una build que soporte `qwen4exp`; versiones antiguas no cargaran el modelo.
+- **Recuento de parametros inconsistente**: 56,4B reales frente a 35B en la etiqueta, lo que puede afectar a las estimaciones de memoria y a la planificacion de hardware.
 
 ## Enlaces
 
-- Repositorio de la cuantización: https://huggingface.co/webmp3/Sakura-Kvark-Sparkle-2.1-35B-A3B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/webmp3/Sakura-Kvark-Sparkle-2.1-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Egzakta/Kvark-Sparkle-2.1-35B-A3B
 - Repositorio GGUF original: https://huggingface.co/Egzakta/Kvark-Sparkle-2.1-35B-A3B-GGUF
-- Model card del commit original: https://huggingface.co/Egzakta/Kvark-Sparkle-2.1-35B-A3B-GGUF/blob/306a27333500b073e61e6a057afaf05f07017118/README.md
+- Model card del commit de origen: https://huggingface.co/Egzakta/Kvark-Sparkle-2.1-35B-A3B-GGUF/blob/306a27333500b073e61e6a057afaf05f07017118/README.md

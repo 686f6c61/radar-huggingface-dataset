@@ -2,120 +2,79 @@
 
 ## Resumen
 
-SZLHOLDINGS/szl-triage-qwen3.5-0.8b-lora-study5 es un adaptador LoRA de tipo PEFT para generación de texto, entrenado sobre el modelo base `unsloth/Qwen3.5-0.8B` para una tarea muy concreta: el triaje estructurado. El adaptador recibe una entrada de triaje y debe devolver exclusivamente un objeto JSON con la forma `{"label":"...","state":"...","evidence":["..."]}`, donde `label` es la categoría propuesta, `state` indica si el modelo puede decidir o necesita revisión, y `evidence` contiene fragmentos de texto que deben proceder literalmente de la entrada. Un estado `REVIEW` funciona como una negativa explícita a decidir cuando el caso no está claro.
+szl-triage-qwen3.5-0.8b-lora-study5 es un artefacto publicado en Hugging Face por SZLHOLDINGS bajo el paraguas de su "estate" interno de modelos. Segun la model card, se trata de un adaptador LoRA (libreria `peft`) construido sobre el modelo base `unsloth/Qwen3.5-0.8B`, orientado a tareas de triaje y tooling dentro del dominio inmobiliario ("estate", "szl-estate"). El identificador y las etiquetas sugieren un experimento de estudio (study5) dentro de una linea de trabajo mas amplia.
 
-El artefacto no es un modelo de propósito general, sino un estudio de reproducibilidad: contiene cinco ejecuciones de entrenamiento idénticas salvo por la semilla (11, 23, 37, 53 y 71), el adaptador por defecto en la raíz del repositorio (que corresponde a la semilla 11), los cinco adaptadores completos bajo `adapters/`, predicciones en bruto, registros de fallos, recibos de entrenamiento y métricas agregadas. El diseño experimental fija la partición de datos por familias de plantillas, de modo que las plantillas de evaluación no aparecen en el conjunto de entrenamiento, y usa decodificación greedy con la reparación de JSON malformado desactivada.
+El dato mas relevante es que la propia model card, generada por una auditoria interna del estate (LAP105, 2026-12-06), clasifica el repositorio como "TRAINING / STUDY KIT (scripts and receipts, not a standalone model)" y confirma que, tras una auditoria recursiva del arbol de ficheros, no se encontraron ficheros de pesos en el repositorio. El tamano del repo es de 0.0 GB y hay 10 ficheros en total, ninguno de ellos un peso de modelo.
 
-Su relevancia ahora es doble. Por un lado, es un ejemplo de publicación de artefactos con límites explícitos: el propio repositorio declara que la puerta de publicación está bloqueada (11/12), que el modelo no es promocionable, que existe un veredicto de contaminación registrado y que no sustituye al motor de decisión determinista. Por otro, ilustra un patrón habitual en producción: modelos pequeños (del orden de 0,8 mil millones de parámetros nominales según el nombre del modelo base) especializados mediante LoRA en una salida estructurada y auditable, donde el valor está en el formato y la trazabilidad, no en el conocimiento general.
+Por tanto, esta ficha describe un artefacto de linaje y trazabilidad mas que un modelo desplegable: no hay pesos publicados, no hay benchmarks, no hay datos de entrenamiento declarados y no se especifican idiomas. Cualquier evaluacion practica del modelo requiere acceso al modelo base Qwen3.5-0.8B y a los scripts de entrenamiento que, segun la card, acompanan al repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre un transformer causal; arquitectura del modelo base no especificada en la informacion disponible |
-| Parametros totales | No disponible (el adaptador no declara recuento; el nombre del modelo base sugiere 0,8 mil millones de parametros) |
-| Parametros activos | No aplica (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible. El entrenamiento se realizo sin cuantizacion y en bfloat16; el autor no publica variantes cuantizadas |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT: `adapter_model.safetensors` + `adapter_config.json`); repositorio con libreria `peft` |
-| Rank / alpha de LoRA | 16 / 16 |
-| Tamano del repositorio | 0,3 GB |
-| Epocas | 3 |
-| Learning rate | 0,0002 |
-| Precision de entrenamiento | bfloat16 |
-| Batch efectivo | 4 |
-| Filas de entrenamiento / evaluacion | 515 / 113 (particion por familia de plantillas) |
-| Semillas | 11, 23, 37, 53, 71 |
-| Decodificacion de evaluacion | Greedy, sin reparacion de JSON malformado |
-| Descargas / likes | 96 / 0 |
-| Fecha de creacion / actualizacion | 2026-09-21 / 2026-09-22 |
+| Arquitectura | LoRA (adaptador PEFT) sobre transformer denso Qwen3.5-0.8B; arquitectura del adaptador no detallada |
+| Parametros totales | no disponible (modelo base: 0.8B; el adaptador LoRA no declara rango ni numero de parametros) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-0.8B, no declarada en la card) |
+| Tipos de cuantizacion | no disponible (no se publican pesos) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible; la card indica explicitamente "Model weight files: none found (recursive tree audit)" |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango 16 y alpha 16 aplicado sobre `unsloth/Qwen3.5-0.8B`, un transformer causal de generacion de texto. No se publican detalles sobre la arquitectura interna del modelo base (tipo de atencion, uso de atencion lineal o hibrida, capas, cabezas), por lo que no es posible describirla mas alla de su naturaleza autorregresiva. El entrenamiento se hizo en bfloat16 y sin cuantizacion, con 3 epocas, tasa de aprendizaje 2e-4 y tamano de lote efectivo 4 sobre un total de 515 filas de entrenamiento. No se menciona uso de RLHF, DPO ni ninguna etapa de alineacion posterior; el ajuste es exclusivamente supervisado sobre la tarea de triaje estructurado.
+El artefacto es un adaptador LoRA gestionado con la libreria `peft`, pensado para ajustar el modelo base `unsloth/Qwen3.5-0.8B`. No se especifican en la informacion disponible el rango del adaptador, el alpha, los modulos objetivo ni el numero de parametros entrenables. Tampoco se detalla la composicion del dataset de entrenamiento, el numero de tokens vistos, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-La innovacion metodologica no esta en la arquitectura, sino en el protocolo de evaluacion y publicacion. La particion mantiene juntas las familias de plantillas, lo que reduce la fuga directa de plantilla entre entrenamiento y evaluacion y hace que la metrica sea mas exigente que un split aleatorio por fila. La evaluacion puntua siete aspectos independientes: validez estricta de JSON, coincidencia exacta de `label`, coincidencia exacta de `state`, acierto conjunto de etiqueta y estado, fidelidad de la negativa (`REVIEW`), etiquetas falsas en casos de negativa y anclaje de la evidencia (que los fragmentos citados provengan del texto de entrada). Ademas, se incluyen las predicciones en bruto y los registros de fallo completos para que las cifras puedan auditarse, y la decodificacion es greedy sin reparacion de JSON, de modo que un JSON invalido cuenta como fallo en lugar de ser corregido a posteriori. El repositorio incorpora un indice de adaptadores con el digest SHA-256 de cada uno y un recibo de entorno, orientados a la reproducibilidad entre las cinco semillas.
+La model card describe el repositorio como un "study kit" que contiene scripts y recibos ("receipts") de entrenamiento, no un modelo autonomo. La auditoria interna cita 10 ficheros en el repositorio y ningun fichero de pesos, lo que es coherente con un artefacto de linaje y trazabilidad dentro de una doctrina de gobernanza de procedencia ("measured truth doctrine") propia del estate SZLHOLDINGS. No hay innovaciones tecnicas documentadas (decodificacion especulativa, atencion lineal, etc.) en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto con salida estricta en JSON: el adaptador esta entrenado para emitir unicamente el objeto `{"label","state","evidence"}` y nada mas.
-- Clasificacion de triaje por etiqueta (`label`) sobre categorias definidas en el conjunto de entrenamiento, que no se detallan en la informacion disponible.
-- Senalizacion de incertidumbre mediante el campo `state`, que distingue entre decidir y requerir revision (`REVIEW`); la negativa se evalua como una capacidad propia (fidelidad de la negativa).
-- Extraccion de evidencia anclada: el campo `evidence` debe contener fragmentos literales del texto de entrada, y esa propiedad se mide de forma explicita.
-- Comportamiento conversacional a traves de la plantilla de chat del tokenizador (`apply_chat_template`), con un turno de usuario que contiene la entrada de triaje.
-- Reproducibilidad multi-semilla: cinco adaptadores entrenados con la misma receta y distintas semillas, con evidencia congelada y digests publicados.
-- Razonamiento multi-paso, uso de herramientas, function calling, agentes, vision, audio, matemematicas avanzadas o modo de pensamiento extendido: no disponible; no se declara ninguna de estas capacidades en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el autor no declara idiomas soportados.
+- No hay evidencias publicadas de capacidades funcionales del adaptador: al no existir pesos en el repositorio, no es posible verificar ninguna capacidad de forma directa.
+- Por herencia del modelo base Qwen3.5-0.8B se presupone generacion de texto, pero esta ficha no puede confirmar razonamiento, codigo, matematicas ni capacidades multilingues concretas.
+- Soporte de tool calling / function calling: no disponible. Las etiquetas "tooling" y "triage" sugieren un uso orientado a herramientas, pero no se documenta ningun esquema de llamadas a funciones.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (el campo de idiomas no esta declarado).
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: el modelo recibe el texto de un ticket y devuelve categoria, decision o revision, y fragmentos de evidencia; el campo `evidence` permite que un agente humano verifique en segundos por que se asigno esa categoria, algo util cuando el volumen de tickets supera la capacidad de revision manual.
-- Enrutado de correo entrante en buzon compartido: clasificar cada mensaje en un departamento o cola y marcar como `REVIEW` los casos ambiguos, de forma que solo los casos dudosos lleguen a una persona. Es adecuado porque el formato de salida es parseable de forma determinista y el estado de revision evita decisiones silenciosas erroneas.
-- Preclasificacion en el sector sanitario o administrativo: el modelo propone una categoria y senala incertidumbre, pero la decision final queda en manos de un motor determinista o de personal cualificado. El propio autor advierte de que el modelo no sustituye al motor de decision determinista y que las decisiones de alto impacto requieren revision humana.
-- Triaje de alertas de seguridad: agrupar alertas de SIEM o de escaneo de vulnerabilidades en categorias accionables, citando el fragmento del log que justifica la clasificacion. La exigencia de evidencia literal reduce el riesgo de justificaciones inventadas.
-- Moderacion de contenido en colas de revision: clasificar envios y derivar a revision humana los casos dudosos, con la ventaja de que un fallo de formato se puede detectar y descartar antes de actuar.
-- Extraccion estructurada para auditoria y cumplimiento: convertir texto no estructurado en registros JSON con etiqueta, estado y evidencia, y almacenar ademas las predicciones en bruto para auditoria posterior, un patron que el repositorio ya soporta al incluir predicciones y registros de fallo.
-- Investigacion sobre estabilidad de LoRA: las cinco semillas y las metricas por semilla permiten estudiar la varianza del ajuste con una receta fija, util como linea base metodologica para otros adaptadores de salida estructurada.
-- Prototipado de pipelines de datos etiquetados: usar el adaptador como preetiquetador de bajo coste en GPU de consumo y revisar despues solo la clase `REVIEW`, siempre que los datos resultantes pasen validacion de esquema y control de calidad.
+- Triaje de solicitudes en el dominio inmobiliario: el nombre del artefacto y la etiqueta "triage" apuntan a la clasificacion y enrutado de peticiones dentro de un flujo de gestion de propiedades; requeriria reconstruir el adaptador a partir de los scripts del repositorio y del modelo base.
+- Auditoria de linaje de modelos: el repositorio sirve como recibo de procedencia dentro del estate SZLHOLDINGS, util para trazabilidad interna y para verificar que artefactos se entrenaron, cuando y con que base.
+- Reproduccion de experimentos de estudio: los scripts y recibos permiten reproducir el entrenamiento LoRA (study5) sobre Qwen3.5-0.8B en un entorno controlado.
+- Pruebas de integracion de tooling: la etiqueta "tooling" sugiere uso como banco de pruebas para pipelines de herramientas, aunque no se documenta el esquema.
+- Formacion interna y evaluacion de doctrina de gobernanza: util para equipos que necesiten entender el formato de auditoria LAP105 aplicado a modelos.
+- Punto de partida para un adaptador propio: un equipo puede tomar los hiperparametros y scripts del kit como referencia para entrenar su propio LoRA de triaje sobre el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor sobre un holdout congelado de 113 filas, separado por familia de plantillas, con decodificacion greedy y sin reparacion de JSON. Se reproduce la tabla publicada tal cual.
-
-| Objetivo | JSON valido | Label | State | Conjunto | Fidelidad de negativa | Evidencia anclada | Filas con fallo |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| base | 0,0% | 0,0% | 0,0% | 0,0% | 0,0% | N/A | 113 |
-| seed-011 | 100,0% | 100,0% | 100,0% | 100,0% | 100,0% | 100,0% | 0 |
-| seed-023 | 100,0% | 100,0% | 100,0% | 100,0% | 100,0% | 100,0% | 0 |
-| seed-037 | 100,0% | 100,0% | 100,0% | 100,0% | 100,0% | 100,0% | 0 |
-| seed-053 | 100,0% | 100,0% | 100,0% | 100,0% | 100,0% | 100,0% | 0 |
-| seed-071 | 100,0% | 100,0% | 100,0% | 100,0% | 100,0% | 100,0% | 0 |
-
-Precision conjunta media entre los cinco adaptadores: 100,0%, con desviacion tipica muestral de 0,0%. El autor advierte de que estos resultados describen unicamente ese holdout congelado de 113 filas y no establecen generalizacion amplia, calibracion ni aptitud para produccion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, y no procede extrapolar estas cifras a capacidades generales.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el modelo base en bfloat16: del orden de 1,6-2 GB solo para pesos, mas el coste de activaciones y cache KV, que depende de la longitud de contexto (no disponible). El adaptador LoRA anade un coste marginal muy reducido (rango 16).
-- VRAM estimada para el adaptador: menos de 0,1 GB adicionales en bfloat16, dado que los adaptadores de rango 16 sobre un modelo de ~0,8 mil millones de parametros contienen pocos millones de parametros; el repositorio completo ocupa 0,3 GB porque incluye cinco adaptadores y la evidencia.
-- GPU recomendadas: cabe holgadamente en GPUs de consumo como RTX 3060 12 GB, RTX 4060 Ti, RTX 4070, RTX 4080 y RTX 4090, asi como en T4, L4, A10 y, por supuesto, A100 y H100. Para este tamano, las GPU de datacenter estan sobredimensionadas salvo por concurrencia o por contexto muy largo.
-- Compatibilidad con GPU de consumo: si, es previsiblemente ejecutable en cualquier GPU con al menos 4-6 GB de VRAM, siempre que el contexto no sea muy largo. Estas cifras son estimaciones derivadas del tamano declarado del modelo base, no mediciones publicadas por el autor.
-- Opciones de despliegue: `transformers` + `peft` es la ruta documentada en el repositorio. vLLM soporta la carga de adaptadores LoRA, lo que permitiria servir el adaptador sobre el modelo base con batching continuo. TGI tambien contempla adaptadores LoRA. llama.cpp y Ollama requieren convertir el modelo base a GGUF y aplicar el adaptador LoRA en ese formato; no hay evidencia en la informacion disponible de que se haya probado con este adaptador concreto, por lo que debe validarse antes de usarlo en produccion.
-- Latencia y throughput: no disponible. El autor no publica mediciones de latencia ni de tokens por segundo. Como referencia cualitativa, un modelo de este tamano suele ser muy rapido en GPU moderna, pero no se dispone de cifras verificables.
-- Aviso de integracion: el ejemplo de inicio rapido publicado contiene un fragmento de decodificacion malformado (`output[inputs["input_ids"].shape:],[3]`), por lo que conviene reescribir esa linea siguiendo la API habitual de `transformers` antes de usar el codigo.
+- VRAM estimada para inferencia: no disponible para el adaptador; para el modelo base Qwen3.5-0.8B, en cuantizacion de 4 bits cabria en GPUs consumer de 4-6 GB, pero este dato no se confirma en la informacion proporcionada.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU consumer: no confirmada; depende del modelo base, no del adaptador (que no tiene pesos publicados).
+- Opciones de despliegue: no disponibles. La libreria declarada es `peft`, lo que implicaria cargar el adaptador junto al modelo base con Hugging Face Transformers; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicados de modelos comparables en la informacion proporcionada. La comparacion mas informativa disponible es interna al propio estudio, entre el modelo base sin ajustar y los cinco adaptadores.
-
-| Modelo | Parametros | Contexto | Acierto conjunto (holdout 113 filas) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Adaptador de este repositorio (5 semillas) | Adaptador LoRA r16 sobre base de ~0,8B (nominal) | No disponible | 100,0% por semilla; media 100,0% (sd 0,0%) | No disponible | Publicado en Hugging Face, promocion no establecida |
-| `unsloth/Qwen3.5-0.8B` (modelo base sin ajustar) | ~0,8B (nominal) | No disponible | 0,0% (0/113 filas, incluida validez de JSON) | No disponible | Publico como modelo base |
-| Otros adaptadores de salida estructurada de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (adaptadores LoRA de triaje inmobiliario sobre Qwen3.5-0.8B), y el artefacto no publica pesos que permitan una comparacion objetiva.
 
 ## Limitaciones y advertencias
 
-- Puerta de publicacion bloqueada: el propio repositorio declara un estado de release `BLOCKED - 11/12` y una promocion `NOT_PROMOTABLE`. Publicado no significa promocionado.
-- Veredicto de contaminacion: existe un veredicto de contaminacion registrado que viaja con el artefacto; el autor ha decidido mantenerlo visible en lugar de eliminarlo. Debe leerse antes de cualquier reutilizacion.
-- Generalizacion no establecida: las metricas provienen de un unico holdout congelado de 113 filas separado por familia de plantillas. No hay evidencia de comportamiento fuera de ese conjunto, ni de calibracion.
-- Modelo no calibrado: no se han publicado curvas de calibracion ni fiabilidad de las probabilidades. El campo `state` es una señal entrenada, no una probabilidad calibrada.
-- No sustituye al motor de decision determinista: el autor indica explicitamente que el modelo no reemplaza al motor determinista y que las decisiones de alto impacto requieren revision humana o determinista.
-- Salida no confiable por defecto: la salida generada debe parsearse y validarse antes de cualquier uso aguas abajo. Ademas, la reparacion de JSON malformado esta desactivada en la evaluacion, de modo que los fallos de formato cuentan como fallos.
-- Riesgo de alucinacion: aunque el anclaje de evidencia es una metrica evaluada, un adaptador de este tamano sobre un modelo base de menos de mil millones de parametros puede producir fragmentos de evidencia que no aparezcan literalmente en la entrada. La validacion de anclaje debe repetirse en el dominio propio.
-- Riesgo de sesgo: no se han publicado analisis de sesgo por idioma, dominio, demografia o tipo de caso, ni la composicion del dataset de entrenamiento. Se desconoce si las 515 filas cubren una diversidad suficiente de entradas.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan declarados. No se debe asumir soporte multilingue ni ventanas largas.
-- Restricciones de licencia: la licencia no esta disponible en la informacion proporcionada, por lo que no se puede confirmar si el uso comercial esta permitido. Debe aclararse con el autor antes de cualquier despliegue comercial.
-- Alcance estrecho: es un adaptador especializado en triaje estructurado, no un asistente general. No se declaran capacidades de razonamiento abierto, codigo, matematicas, agentes ni uso de herramientas.
-- Detalles del modelo base ausentes: al depender de `unsloth/Qwen3.5-0.8B`, hereda sus condiciones, su licencia y sus caracteristicas tecnicas, que no se detallan en la informacion disponible.
-- Fragmento de codigo defectuoso: el ejemplo de inicio rapido del repositorio contiene una linea de decodificacion malformada; debe corregirse antes de su uso.
+- El repositorio no contiene ficheros de pesos: no es un modelo desplegable tal cual, sino un kit de estudio con scripts y recibos.
+- Cero descargas y cero likes en el momento de la auditoria; la card indica que esto es esperado para artefactos internos de linaje, pero implica ausencia de validacion externa.
+- No se declaran idiomas soportados, por lo que no se puede garantizar calidad en castellano ni en ningun otro idioma.
+- No se documentan sesgos conocidos, riesgo de alucinacion ni evaluaciones de seguridad.
+- La licencia apache-2.0 permite uso comercial del artefacto, pero el modelo base Qwen3.5-0.8B tiene su propia licencia que debe verificarse por separado antes de produccion.
+- El adaptador esta etiquetado como "study" y "training": no hay evidencia de que haya superado una fase de validacion para uso en produccion.
+- La fecha de creacion (2026-11-26) y la de auditoria (2026-12-06) son posteriores a la fecha actual de redaccion de esta ficha; conviene tratar las marcas temporales con cautela.
+- No se especifican hiperparametros del LoRA (rango, alpha, modulos objetivo), lo que dificulta la reproducibilidad sin inspeccionar los scripts del repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-triage-qwen3.5-0.8b-lora-study5
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-triage-qwen3.5-0.8b-lora-study5
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-0.8B
-- Repositorio de codigo fuente: https://github.com/szl-holdings/szl-typesafe-triage
-- Primera ejecucion medida: https://github.com/szl-holdings/szl-typesafe-triage/releases/tag/triage-lora-run1
-- Evidencia del estudio de cinco semillas: https://github.com/szl-holdings/szl-typesafe-triage/releases/tag/triage-lora-study5-measured-20260922-111314
-- Resultados de busqueda web: no se ha encontrado ningun resultado relevante sobre este modelo; las busquedas devolvieron exclusivamente paginas de soporte de software y contenido no relacionado.
+- Recibos de auditoria (referenciados en la card): SZLHOLDINGS/wave-logs, ruta mesh/2026-12-06/ouroboros/lap105-model-audit/ (no se proporciona URL directa)
+- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.

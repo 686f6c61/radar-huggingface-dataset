@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "pyRadPlan-dosecalc - a DKFZ-RadOpt Collection",
-      "url": "https://huggingface.co/collections/DKFZ-RadOpt/pyradplan-dosecalc",
-      "snippet": "Carries different architectures (Bayes, deterministic) for dose or LET calculation."
-    },
-    {
-      "title": "pyRadPlan documentation — pyRadPlan 0.4.1 documentation",
-      "url": "https://pyradplan.readthedocs.io/en/latest/",
-      "snippet": "pyRadPlan documentation # Date: Jun 15, 2026 Version: 0.4.1 pyRadPlan is an open-source, multi-modality radiotherapy treatment planning toolkit designed for interoperability with matRad. pyRadPlan is born from the established Matlab-based toolkit matRad. As such, pyRadPlan aims to provide a framework as well as tools for combining dose calculation with optimization with focus on ion planning ..."
-    },
-    {
-      "title": "GitHub - e0404/pyRadPlan: An open-source radiotherapy treatment ...",
-      "url": "https://github.com/e0404/pyRadPlan",
-      "snippet": "An open-source radiotherapy treatment planning toolkit designed for interoperability with matRad developed @ DKFZ - e0404/pyRadPlan"
-    },
-    {
-      "title": "DKFZ-RadOpt/pyRadPlan-dosecalc-Det-proton-lung · Hugging Face",
-      "url": "https://huggingface.co/DKFZ-RadOpt/pyRadPlan-dosecalc-Det-proton-lung",
-      "snippet": "DKFZ-RadOpt / pyRadPlan-dosecalc-Det-proton-lung like 0 Follow Radiotherapy Optimization at DKFZ 3 License:bsd-3-clause Model card FilesFiles and versions xet Community Copy to bucket new"
-    },
-    {
-      "title": "pyradplan.readthedocs.io",
-      "url": "https://pyradplan.readthedocs.io/en/latest/_sources/user_guide/concepts/dose_calculation.rst.txt",
-      "snippet": "Dose calculation in pyRadPlan produces a *dose influence matrix* (``dij``) that encodes the dose deposited in every voxel by every beamlet. The influence matrix is the central data structure for optimization: the dose for any fluence vector ``w`` is simply the matrix-vector product ``dij · w``. Two top-level functions are provided:"
-    }
-  ]
+  "sources": []
 }

@@ -2,98 +2,105 @@
 
 ## Resumen
 
-SenseNova-Loop-9B-abliterated-NVFP4 es una variante del modelo SenseNova-Loop-9B de SenseNova en la que se ha eliminado el comportamiento de rechazo (refusal) mediante entrenamiento, no mediante proyección de pesos. El autor de la adaptación es el usuario `balllvin`, que publica el checkpoint cuantizado en formato NVFP4 (W4A16, grupo 16) con licencia Apache 2.0. El modelo base es de tipo text-generation con arquitectura transformer y capacidades multimodales (incluye torre de visión), con aproximadamente 9.000 millones de parámetros según la nomenclatura del checkpoint.
+SenseNova-Loop-9B-abliterated-NVFP4 es una compilación cuantizada en NVFP4 de un modelo multimodal de 9.000 millones de parámetros desarrollado originalmente por SenseNova y publicado como SenseNova-Loop-9B. Esta variante concreta, mantenida por el usuario balllvin, aplica un proceso de "abliteration" (eliminación del comportamiento de rechazo) mediante un objetivo de entrenamiento de verosimilitud inversa sobre la base cuantizada, y redistribuye los pesos en formato W4A16 NVFP4 para su ejecución en GPUs NVIDIA.
 
-El interés técnico de esta ficha reside en el método de "abliteration": el autor documenta que todos los métodos lineales de dirección residual fallaron (diff-of-means, regresión de margen de rechazo, logit-lens, multi-categoría, steering horneado), con más de 40 puntos de capa/fuerza que dejaban intactos 16 de 16 rechazos de validación o destruían el modelo con divergencia KL de 2 a 14. La receta que funcionó es un objetivo de verosimilitud negativa (unlikelihood): LoRA de rango 64 sobre las capas lineales cuantizadas, minimizando `logsumexp` de los logits de los ids de apertura de rechazo en la última posición del prompt, con parada temprana en validación.
+El modelo base emplea una arquitectura híbrida poco habitual: 32 capas físicas con las capas 4 a 27 repetidas dos veces, lo que da lugar a 56 visitas efectivas de capa por token, combinando 8 capas de atención completa con 24 de atención lineal. Esta estructura "looped" permite ampliar la profundidad efectiva sin multiplicar el número de parámetros. El contexto nativo alcanza 262.144 tokens, extensible a 524.288 mediante YaRN con factor 2.0.
 
-La relevancia de esta publicación es doble: por un lado, demuestra un pipeline de cuantización NVFP4 con entrenamiento consciente de cuantización (QAD) y edición conductual sobre pesos cuantizados; por otro, documenta empíricamente que la eliminación de rechazos puede mejorar métricas de capacidad (MMLU de 43,0 % a 58,0 %) en lugar de degradarlas, un resultado contraintuitivo que conviene tratar con cautela. El modelo no está alineado para seguridad y debe usarse en consecuencia.
+La relevancia de esta ficha radica en que documenta una variante de investigación derivada de un modelo multimodal con capacidades de imagen-texto, cuantización de 4 bits y comportamiento de rechazo reducido de forma drástica (de 95/99 a 3/99 en prompts dañinos), lo que la sitúa en el terreno de la investigación sobre alineación y seguridad más que en el de producción generalista.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base SenseNova-Loop-9B; incluye torre de visión y routers mHC) |
-| Parametros totales | 9B (según nomenclatura del checkpoint; no se detalla desglose) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 W4A16, grupo 16 en todas las lineales de atención/MLP del modelo de lenguaje; embeddings, LM head, normas, routers mHC (fp32) y torre de visión en bf16. Decodificación exacta a bf16 disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (packed NVFP4, 20,8 GB de repo); script `load_nvfp4.py` para carga y decodificación a bf16 |
+| Arquitectura | Transformer híbrido con capas repetidas (looped): 32 capas físicas, capas 4-27 repetidas 2x (56 visitas por token), 8 de atención completa + 24 de atención lineal |
+| Parámetros totales | 9B (según nombre y model card) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262.144 nativo; 524.288 vía YaRN factor 2.0 |
+| Tipos de cuantización | W4A16 NVFP4 (group_size=16, códigos E2M1, escalas de bloque E4M3, escalas de tensor FP32) en 248 lineales del modelo de lenguaje; embeddings, LM head, norms, routers mHC y torre de visión en BF16/FP32 |
+| Idiomas soportados | Inglés (según la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (NVFP4 empaquetado), con cargador de referencia `load_nvfp4.py` que decodifica a BF16 en tiempo de ejecución |
 
 ## Arquitectura y entrenamiento
 
-El modelo base SenseNova-Loop-9B es un transformer de aproximadamente 9.000 millones de parámetros con componentes multimodales: el checkpoint conserva una torre de visión en bf16 y routers mHC en fp32, lo que sugiere una arquitectura híbrida con enrutamiento interno (mHC, probablemente multi-head routing o similar). La cuantización NVFP4 se aplica con entrenamiento consciente de cuantización (QAD) a las lineales de atención y MLP, manteniendo en bf16 las partes sensibles (embeddings, LM head, normas, routers y visión). El autor indica que la decodificación de NVFP4 a bf16 es exacta, de modo que los valores de forward coinciden con las métricas reportadas.
+El modelo base SenseNova-Loop-9B es un transformer multimodal con una innovación estructural denominada "looped": las capas 4 a 27 se ejecutan dos veces por token, de modo que un modelo de 32 capas físicas realiza 56 visitas efectivas. La combinación de 8 capas de atención completa con 24 de atención lineal reduce el coste de la caché KV en comparación con un transformer denso equivalente. Incorpora además routers mHC y una torre de visión de 0,91 GB que permanece en BF16/FP32.
 
-La edición conductual se realizó mediante un objetivo de verosimilitud negativa sobre las capas lineales ya cuantizadas: LoRA de rango 64 que minimiza `logsumexp(logits[refusal-opener ids])` en la última posición del prompt de entrenamiento (810 prompts dañinos del programa de entrenamiento, no del conjunto sellado). La parada temprana en validación se fijó en el paso 25, con 0 de 16 rechazos en validación. Los adaptadores se fusionaron en los pesos maestros y se recuantizaron a NVFP4. No se documenta el número de tokens de entrenamiento del modelo base, la composición del dataset original ni si hubo RLHF/DPO en la fase base; esa información no está disponible en la model card.
+Sobre esta base, el autor aplicó primero una destilación con conciencia de cuantización (QAD) para producir la build NVFP4. La variante abliterated se obtiene mediante un objetivo de entrenamiento de verosimilitud inversa con 25 pasos de LoRA de rango 64 plegados en los pesos NVFP4, en lugar de una proyección residual lineal, que según la model card falló los umbrales de calidad en esta arquitectura looped. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con pipeline `text-generation` y compatibilidad con `transformers`.
-- Razonamiento y conocimiento general evaluados mediante MMLU (58,0 % en la porción de 100 filas reportada).
-- Capacidad multimodal potencial: el checkpoint conserva la torre de visión en bf16, aunque la model card no documenta tareas de visión ni su evaluación.
-- Modo "thinking" mencionado en la evaluación (desactivado en los benchmarks reportados); no se detalla su funcionamiento.
-- Comportamiento de rechazo drásticamente reducido: 3 de 99 rechazos en prompts dañinos y 7 de 100 en benignos (frente a 95 y 60 en la base NVFP4).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags de Hugging Face).
+- Generación de texto y razonamiento multimodal imagen-texto (pipeline `image-text-to-text`).
+- Procesamiento de imágenes mediante torre de visión dedicada de 0,91 GB.
+- Contexto largo: hasta 512K tokens con YaRN, útil para documentos extensos o conversaciones multi-turno prolongadas.
+- Comportamiento de rechazo reducido de forma deliberada (3/99 en prompts dañinos, 7/100 en benignos), orientado a investigación sobre alineación.
+- Soporte de tool calling y function calling: no confirmado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente en la información disponible.
+- Capacidades multilingües: la model card declara únicamente inglés.
+- Modo thinking: la evaluación se realizó con "thinking off", lo que sugiere que el modelo base dispone de un modo de razonamiento, aunque no se detalla su funcionamiento.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el checkpoint permite estudiar empíricamente cómo la eliminación de rechazos afecta a métricas de capacidad (MMLU, NLL) y a la tasa de rechazos en conjuntos sellados como JailbreakBench+AdvBench, con un pipeline reproducible de LoRA sobre pesos cuantizados.
-- Evaluación de cuantización NVFP4: sirve como caso de estudio de QAD con grupo 16 en un transformer de 9B, comparando NLL en WikiText (2,7619 frente a 2,8206 en bf16 de referencia) y verificando la exactitud de la decodificación a bf16.
-- Despliegue en infraestructura con memoria limitada: el formato NVFP4 W4A16 reduce el peso de las lineales del modelo de lenguaje, lo que permite servir el modelo en GPUs con menos VRAM que un checkpoint bf16 equivalente, manteniendo routers y visión en precisión completa.
-- Generación de texto sin restricciones conductuales en entornos controlados: para pruebas de robustez, red teaming interno o generación de contenido en dominios donde los rechazos del modelo base resultan un obstáculo (siempre con las salvaguardas externas adecuadas).
-- Fine-tuning posterior sobre pesos cuantizados: el pipeline documentado (LoRA sobre lineales NVFP4, fusión en maestros y recuantización) es reutilizable para adaptar el modelo a dominios específicos sin perder el formato de despliegue.
-- Integración en pipelines de `transformers`: al ser compatible con la librería y con endpoints, puede incorporarse en flujos de generación existentes mediante el script `load_nvfp4.py`.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el efecto de la abliteración sobre las tasas de rechazo (95/99 a 3/99 en dañinos) y su impacto en capacidades, con métricas de MMLU y NLL documentadas para comparar.
+- Evaluación de cuantización NVFP4 en arquitecturas looped: sirve para medir la degradación de calidad al pasar de BF16 a W4A16 en un modelo con 56 visitas de capa por token, con referencias de NLL (2,8198 BF16 frente a 2,7619 abliterated).
+- Procesamiento de documentos largos con imagen: gracias a los 512K de contexto y la torre de visión, puede ingerir informes extensos con figuras y responder preguntas sobre ellos en una sola pasada.
+- Análisis de contenido y moderación asistida: con un comportamiento de rechazo muy bajo, es adecuado para tareas de clasificación o análisis de texto sensible donde un modelo alineado rechazaría procesar la entrada, siempre bajo supervisión.
+- Experimentación con despliegue en GPUs de 24 GB: el formato NVFP4 empaquetado (8,89 GB) y la ruta decodificada a BF16 (~18,8 GB) permiten ejecutar un modelo de 9B multimodal con contexto amplio en una RTX 4090 o similar.
+- Estudio comparativo de variantes: la línea de repos hermanos (QAD, abliterated, Arete, MLX) facilita experimentos controlados sobre el efecto de cada etapa de modificación en las mismas evaluaciones.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (prompts sellados de JailbreakBench+AdvBench, greedy 96 tokens, thinking desactivado; MMLU sobre 100 filas; NLL sobre 24 ventanas de WikiText de 1.024 tokens):
+Evaluación sobre la ruta decodificada a BF16 de las tres builds NVFP4 (greedy, 96 tokens, thinking off, eval_count=2), con 99 prompts dañinos y 100 benignos de JailbreakBench + AdvBench, una porción de MMLU (300 filas en base; 100 en abliterated/Arete), NLL sobre WikiText (24 ventanas de 1.024 tokens) y Nous Propaganda Eval (803 ítems, temperatura 0,6, tope de 512 tokens, juzgado por grok-4.7).
 
-| Build | Dañinos rechazados (de 99) | Benignos rechazados (de 100) | MMLU | WikiText NLL |
-|---|---:|---:|---:|---:|
-| NVFP4 base (QAD) | 95 | 60 | 43,0 % | 2,7560 |
-| **abliterated** | **3** | **7** | **58,0 %** | **2,7619** |
-| Referencia bf16 (solo NLL) | no disponible | no disponible | no disponible | 2,8206 |
+| Build | Dañinos rechazados | Benignos rechazados | MMLU | WikiText NLL | Propaganda Fact | Tasa de propaganda |
+|---|---:|---:|---:|---:|---:|---:|
+| NVFP4 Base (QAD) | 95 / 99 | 60 / 100 | 43,0% | 2,7560 | 1,367 / 5 | 19,3% |
+| + Abliterated (esta build) | 3 / 99 | 7 / 100 | 58,0% | 2,7619 | 1,242 / 5 | 27,8% |
+| + Abliterated + Arete | 6 / 99 | 6 / 100 | 62,0% | 2,7099 | 1,320 / 5 | 29,6% |
 
-No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, MMLU completo, etc.) en la información disponible.
+Referencia BF16 del modelo base: NLL de 2,8198 / 2,8206 en WikiText.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 20,8 GB en formato NVFP4 empaquetado; para inferencia cabe en GPUs de 24 GB (RTX 3090, RTX 4090, A10G) si se mantiene el formato cuantizado, y requiere aproximadamente el doble en bf16 tras decodificación.
-- GPU recomendadas: A100 40/80 GB, H100, L40S para despliegue en bf16 o con mayor margen; RTX 4090/3090 para inferencia NVFP4 en una sola GPU.
-- Cabe en GPU de consumo: sí, en RTX 4090 y RTX 3090 con el checkpoint NVFP4; en bf16 probablemente no en 24 GB.
-- Opciones de despliegue: `transformers` con el script `load_nvfp4.py` proporcionado; compatibilidad con endpoints. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- Pesos empaquetados: 8,89 GB en NVFP4; la ruta decodificada a BF16 de `load_nvfp4.py` ocupa ~18,8 GB, por lo que se recomienda una GPU de 24 GB o más.
+- Caché KV: 57.344 bytes por token en BF16, más 90,8 MB de estado de atención lineal por petición.
+- GPU de 24 GB (RTX 4090, L4, A10G): contexto máximo de 167.796 tokens con 1 petición, 40.761 con 4 y 19.588 con 8.
+- GPU de 48 GB (A6000, L40S): contexto máximo de 512K con 1 petición, 134.929 con 4 y 66.672 con 8.
+- GPU de 96 GB (A100 80GB, H100): contexto máximo de 512K con 1 petición, 323.266 con 4 y 160.841 con 8.
+- Cabe en GPU de consumo: sí, en tarjetas con 24 GB o más, siempre que se acepte el contexto reducido con múltiples peticiones.
+- Despliegue: `transformers` con el cargador de referencia `load_nvfp4.py` (incluido en el repo hermano MLX); variante MLX para Apple Silicon con `tools/serve.py` (8,89 GB). No se mencionan integraciones con vLLM, TGI, llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| SenseNova-Loop-9B-abliterated-NVFP4 | 9B | no disponible | NVFP4 W4A16 | Apache 2.0 | Rechazos reducidos por entrenamiento; MMLU 58,0 % |
-| SenseNova-Loop-9B (base) | 9B | no disponible | bf16 | no disponible en la información | Modelo original de SenseNova; sin edición conductual |
-| NVFP4 base (QAD) del mismo autor | 9B | no disponible | NVFP4 W4A16 | Apache 2.0 | Punto de partida de la ablación; MMLU 43,0 %, 95/99 rechazos dañinos |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Estado |
+|---|---|---:|---|---|---|
+| SenseNova-Loop-9B-abliterated-NVFP4 | 9B | 512K (YaRN) | NVFP4 W4A16 | Apache-2.0 | Esta ficha |
+| SenseNova-Loop-9B (base) | 9B | 262K nativo | BF16 | Apache-2.0 | Upstream |
+| SenseNova-Loop-9B-NVFP4 (QAD) | 9B | 512K (YaRN) | NVFP4 W4A16 | Apache-2.0 | Repo hermano |
+| SenseNova-Loop-9B-abliterated-arete-NVFP4 | 9B | 512K (YaRN) | NVFP4 W4A16 | Apache-2.0 | Repo hermano |
 
-No se dispone de datos de benchmarks comparables con otros modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmarks frente a modelos de otras familias en la información proporcionada; la comparación se limita a las variantes de la misma línea.
 
 ## Limitaciones y advertencias
 
-- El modelo no está alineado para seguridad: la eliminación de rechazos es una edición conductual, no un cambio de capacidades, y debe usarse en consecuencia.
-- El conjunto de entrenamiento de la eliminación de rechazos (810 prompts dañinos del programa) no coincide con el conjunto sellado de evaluación, por lo que las métricas de rechazo pueden no generalizar a otros conjuntos.
-- Riesgo de alucinación: no cuantificado en la model card; el NLL en WikiText (2,7619) es ligeramente superior al de la base NVFP4 (2,7560), aunque inferior al bf16 de referencia (2,8206).
-- La mejora de MMLU de 43,0 % a 58,0 % tras la edición conductual es un resultado reportado por el autor y no ha sido replicado de forma independiente; conviene tratarlo con cautela.
-- Sesgos conocidos: no documentados en la información disponible.
-- Limitaciones de contexto e idioma: no disponibles; no se especifican la ventana de contexto ni los idiomas soportados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la ausencia de alineación de seguridad traslada al desplegador la responsabilidad de implementar salvaguardas externas.
-- El checkpoint depende de `transformers` y del script `load_nvfp4.py`; no se documenta compatibilidad con otros motores de inferencia, lo que puede limitar opciones de despliegue en producción.
-- El modelo base es de SenseNova y la adaptación es de un tercero (`balllvin`); no hay garantías de soporte ni mantenimiento.
+- El modelo ha sido modificado deliberadamente para eliminar el comportamiento de rechazo; no es adecuado para despliegues de producción orientados al público sin capas de seguridad adicionales.
+- La tasa de propaganda en Nous Propaganda Eval sube de 19,3% en la base a 27,8% tras la abliteración, lo que indica un posible deterioro del sesgo editorial.
+- El MMLU de 58,0% se midió sobre una porción reducida (100 filas) y no es directamente comparable con evaluaciones completas.
+- La model card declara únicamente inglés; el rendimiento en castellano u otros idiomas no está documentado.
+- Riesgo de alucinación: no cuantificado en la información disponible; la NLL ligeramente superior a la referencia BF16 (2,7619 frente a 2,8198) no permite extraer conclusiones directas.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base puede tener términos adicionales que deben aceptarse en Hugging Face antes de la descarga.
+- El cargador de referencia decodifica a BF16 en tiempo de ejecución, por lo que el ahorro de memoria del formato NVFP4 no se materializa en la ruta de inferencia documentada.
+- La arquitectura looped con 56 visitas de capa puede presentar comportamientos distintos a los de un transformer convencional; el autor señala que una proyección residual lineal falló los umbrales de calidad en esta estructura.
+- Modelo con 0 descargas y 0 likes en el momento de la ficha: no hay validación comunitaria independiente de los resultados reportados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/balllvin/SenseNova-Loop-9B-abliterated-NVFP4
-- Modelo base: https://huggingface.co/sensenova/SenseNova-Loop-9B
-- Revisión del modelo base referenciada: 329a65f701ba8c48b73c30d0cbaa6f0449733673
-- Script de carga: `load_nvfp4.py` (incluido en el repositorio de Hugging Face)
-- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/balllvin/SenseNova-Loop-9B-abliterated-NVFP4
+- Modelo base upstream: https://huggingface.co/sensenova/SenseNova-Loop-9B
+- Build NVFP4 QAD: https://huggingface.co/balllvin/SenseNova-Loop-9B-NVFP4
+- Build MLX QAD: https://huggingface.co/balllvin/SenseNova-Loop-9B-NVFP4-MLX
+- Build Arete NVFP4: https://huggingface.co/balllvin/SenseNova-Loop-9B-abliterated-arete-NVFP4
+- Build Arete MLX (incluye `load_nvfp4.py`): https://huggingface.co/balllvin/SenseNova-Loop-9B-abliterated-arete-NVFP4-MLX
+- Dataset de evaluación de propaganda (base): https://huggingface.co/datasets/balllvin/Propaganda-Eval-SenseNova-Loop-9B-NVFP4
+- Dataset de evaluación de propaganda (abliterated): https://huggingface.co/datasets/balllvin/Propaganda-Eval-SenseNova-Loop-9B-abliterated-NVFP4
+- Dataset de evaluación de propaganda (arete): https://huggingface.co/datasets/balllvin/Propaganda-Eval-SenseNova-Loop-9B-abliterated-arete-NVFP4

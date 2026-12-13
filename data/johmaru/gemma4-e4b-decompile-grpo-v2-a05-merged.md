@@ -2,106 +2,106 @@
 
 ## Resumen
 
-`johmaru/gemma4-e4b-decompile-grpo-v2-a05-merged` es un ajuste fino del modelo multimodal `google/gemma-4-E4B-it` de Google, especializado en descompilación de ensamblador x86-64 System V a código C11 limpio y verificado por compilador. Lo desarrolla el usuario `johmaru` en el contexto de la competición White Circle Halo (pista `ft-gemma`), y su propósito es convertir funciones de ensamblador ofuscadas o sin símbolos (compiladas con `-O1/-O2/-O3`) junto con pseudocódigo de Ghidra en implementaciones C11 que compilan sin avisos y pasan verificación de ejecución.
+`johmaru/gemma4-e4b-decompile-grpo-v2-a05-merged` es un ajuste fino del modelo multimodal `google/gemma-4-E4B-it` de Google, desarrollado por el usuario `johmaru` para la competición White Circle Halo (pista `ft-gemma`). El modelo está especializado en una tarea muy concreta de ingeniería inversa: la descompilación de ensamblador x86-64 System V (generado con optimizaciones `-O1/-O2/-O3`) combinado con pseudo-C de Ghidra sin interfaz gráfica, con el objetivo de producir implementaciones en C11 limpias, sin advertencias del compilador y verificadas por ejecución.
 
-El modelo parte de la arquitectura Gemma 4 E4B (aproximadamente 8.000 millones de parámetros totales según los pesos safetensors publicados) y se post-entrena mediante una variante de GRPO denominada "Sign-Guaranteed On-Policy Offline GRPO v2", con recompensas estrictas basadas en el número de tests que pasan. El resultado es una mejora medible en Pass@1 sobre el modelo base en tareas de descompilación, especialmente en casos con instrucciones SIMD.
+La relevancia de este checkpoint reside en su método de entrenamiento: un GRPO offline on-policy con recompensas estrictas de tipo pass-gated, denominado por el autor "Sign-Guaranteed On-Policy Offline GRPO v2". Este enfoque garantiza matemáticamente que las candidatas que fallan reciben ventaja negativa y las que pasan completamente reciben ventaja positiva, evitando el colapso por bucle de comentarios observado en el SFT off-policy. El resultado es una mejora medible de Pass@1 sobre el modelo base en todas las suites de evaluación publicadas.
 
-Es relevante ahora porque aborda un problema práctico de ingeniería inversa y análisis de seguridad: reconstruir código fuente legible a partir de binarios, una tarea donde los LLM generalistas rinden poco y donde el entrenamiento con refuerzo verificado por ejecución ofrece ganancias concretas. El modelo está pensado para funciones C pequeñas de una sola unidad de traducción, no para binarios completos.
+El modelo tiene 7.996.156.490 parámetros totales (formato safetensors, BF16) y se distribuye bajo los Términos de Uso de Gemma. Es un checkpoint "Thinking-OFF" que preserva el razonamiento pre-fence natural del modelo base, y el autor lo presenta como la variante rápida frente a su modelo insignia `revenant-e4b-thinking`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer multimodal (Gemma 4 E4B), ajuste fino con LoRA fusionado |
-| Parametros totales | 7.996.156.490 (aproximadamente 8.000 millones) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card; la evaluación usa `max_model_len=24576` |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16/safetensors) |
-| Idiomas soportados | inglés y código |
-| Licencia | Gemma Terms of Use (`license: other`, `license_name: gemma`) |
-| Formato de pesos | safetensors |
-| Modelo base | google/gemma-4-E4B-it |
-| Modalidad de entrada | texto e imagen (image-text-to-text) |
-| Biblioteca | transformers |
-| Tamano del repositorio | 16.0 GB |
+| Parametros totales | 7.996.156.490 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 24.576 tokens (max_model_len usado en evaluacion) |
+| Tipos de cuantizacion | BF16 (pesos publicados); GPTQ BF16 mencionado solo para el modelo insignia, no para este checkpoint |
+| Idiomas soportados | en, code |
+| Licencia | Gemma Terms of Use (license: other, license_name: gemma) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre `google/gemma-4-E4B-it`, un transformer multimodal de Google con capacidad de entrada de imagen y texto. Sobre esa base se aplica un ajuste fino con LoRA de rango 64 y alpha 128 sobre siete proyecciones (`q/k/v/o/gate/up/down_proj`), entrenado con Halo 1.3.0 durante 1 época (277 pasos) en una GPU H200. La fusión final se realiza en FP32 con escala de alpha a la mitad (`lora_alpha` efectivo de 64, `r=64`), fusionando 258 de 258 tensores en los pesos BF16 base.
+El modelo parte de `google/gemma-4-E4B-it`, un transformer multimodal de Google con capacidad image-text-to-text. Sobre esta base se aplicó un ajuste fino con LoRA (r=64, alpha=128, 7 proyecciones objetivo: q/k/v/o/gate/up/down_proj) durante 1,0 época (277 pasos) sobre una GPU H200, usando el framework Halo 1.3.0. La fusión se realizó con `merge_sft_lora.py --streaming --lora-alpha-scale 0.5`, calculando `(alpha/r) * (B @ A)` en FP32 con alpha efectivo de 64 y r=64, sobre 258/258 tensores, y convirtiendo después a BF16.
 
-El método de entrenamiento es la pieza central: "Sign-Guaranteed On-Policy Offline GRPO v2". Se generan 6 rollouts on-policy por prompt desde el modelo base con temperatura 1.0 y modo de razonamiento desactivado, preservando el análisis previo al bloque de código. Las recompensas son estrictas y dependen del número de tests superados (`{1.00, 0.95, 0.05, 0.00}`), de modo que todo candidato que falla recibe ventaja negativa y todo candidato que pasa por completo recibe ventaja positiva. Se usa `loss_type=dapo`, `advantage_method=z_norm`, `kl_beta=0.05`, límites de log-probabilidad (`initial_min_log_prob=-0.5`, `min_log_prob=-1.8`) y tasa de aprendizaje 1.5e-5 con decaimiento coseno y 8 pasos de calentamiento. El conjunto de entrenamiento contiene 369 grupos de entrenamiento y 52 de test.
+El método de entrenamiento es un GRPO offline on-policy con K=6 rollouts muestreados del modelo base a temperatura 1,0 y Thinking OFF (mediante `gemma4-text-thinking-toggle.jinja`). Las recompensas son estrictas y pass-gated: `{1.00, 0.95, 0.05, 0.00}` sobre grupos mixtos con `1 <= num_pass <= 5`, usando 369 grupos de entrenamiento y 52 de test del dataset `johmaru/gemma-decompile-halo:offline_grpo_v2`. La configuración de entrenamiento incluye `loss_type=dapo`, `advantage_method=z_norm`, `kl_beta=0.05`, `initial_min_log_prob=-0.5`, `min_log_prob=-1.8`, `learning_rate=1.5e-5` con decaimiento coseno y 8 pasos de warmup. La innovación clave es la garantía de signo en la ventaja: toda candidata fallida recibe `z_norm` estrictamente negativo y toda candidata con pass completo recibe ventaja estrictamente positiva, lo que estabiliza el aprendizaje y evita el colapso por bucle de comentarios del SFT off-policy.
 
 ## Capacidades
 
-- Descompilación de ensamblador x86-64 System V (niveles `-O1/-O2/-O3`) a código C11 compilable y verificado por ejecución.
-- Integración de pseudocódigo de Ghidra como entrada auxiliar para guiar la reconstrucción.
-- Generación de código C11 con verificación de compilación sin avisos mediante `clang-18`.
-- Razonamiento previo al bloque de código (análisis natural antes de la implementación).
-- Capacidad multimodal heredada del modelo base (entrada de imagen y texto), aunque el ajuste se centra en texto y código.
-- Soporte de conversación multi-turno según la pipeline `text-generation`.
-- Capacidades multilingües limitadas a inglés y código.
-- No se documenta soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
+- Descompilación de ensamblador x86-64 System V (optimizaciones `-O1`, `-O2`, `-O3`) a C11 compilable y verificado por ejecución.
+- Razonamiento sobre pseudo-C de Ghidra sin interfaz gráfica como entrada auxiliar.
+- Generación de código C11 limpio, sin advertencias del compilador (`clang-18` como verificador).
+- Razonamiento pre-fence natural preservado (Thinking OFF, sin etiquetas think en la salida).
+- Capacidad multimodal heredada del modelo base (image-text-to-text), aunque el ajuste se centra en texto y código.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; el modelo genera trazas de razonamiento pre-fence de aproximadamente 1.800 tokens.
+- Capacidades multilingües limitadas a inglés y código (según la model card).
+- Modo thinking: desactivado en este checkpoint (variante Thinking-OFF).
 
 ## Casos de uso
 
-- Reconstrucción de funciones a partir de binarios sin símbolos: dado un fragmento de ensamblador y su pseudocódigo de Ghidra, el modelo genera una implementación C11 que se puede compilar y comparar contra el comportamiento original, útil en análisis de malware y auditoría de seguridad.
-- Ingeniería inversa asistida en pipelines de análisis: integrado en una herramienta que extrae funciones de un binario, las pasa por Ghidra y luego por el modelo para producir candidatos de código fuente revisables por un analista.
-- Recuperación de código legacy: a partir de binarios de sistemas antiguos sin fuente, el modelo propone implementaciones C que sirven como punto de partida para la reingeniería.
-- Verificación de parches de seguridad: comparar el comportamiento de una función descompilada con la versión parcheada para detectar diferencias semánticas.
-- Generación de tests de regresión: el C generado y verificado puede usarse para construir casos de prueba que validen el comportamiento del binario original.
-- Investigación en post-entrenamiento con RLVR: el modelo y su metodología (GRPO con recompensas verificadas por ejecución) sirven como referencia para experimentos de refuerzo con verificación de compilador.
-- Docencia en análisis de bajo nivel: ejemplos de traducción de ensamblador a C para ilustrar patrones de compilación en distintos niveles de optimización.
+- Descompilación asistida en ingeniería inversa: dado un listado de ensamblador x86-64 y su pseudo-C de Ghidra, el modelo genera una implementación C11 que se compila con `clang-18` y se verifica por ejecución, reduciendo el trabajo manual en análisis de binarios.
+- Recuperación de código fuente aproximado: útil en auditorías de seguridad y análisis de malware donde se dispone de binarios sin símbolos y se necesita una reconstrucción funcional del código.
+- Verificación automatizada de reconstrucciones: el modelo está entrenado con recompensas pass-gated, por lo que sus salidas están orientadas a pasar una verificación de compilación y ejecución, integrándose en pipelines de CI/CD con `clang` y un verificador C.
+- Docencia e investigación en compiladores: permite generar pares ensamblador-C para estudiar optimizaciones `-O1/-O2/-O3` y comparar el comportamiento del compilador con la reconstrucción del modelo.
+- Análisis de funciones pequeñas de un solo TU (unidad de traducción): el modelo está especializado en funciones C11 pequeñas y multi-función, adecuado para tareas de descompilación acotadas.
+- Evaluación comparativa de modelos de código: sirve como referencia para medir la capacidad de descompilación de modelos Gemma 4 en benchmarks tipo Halo, con métricas de Pass@1, Perfect Clean y tasa de compilación.
+- Integración en herramientas de análisis de binarios: puede conectarse vía `transformers` o vLLM (imagen `halo:vllm-0.32.0-1.3.0`) para servir inferencia a herramientas de reversing.
 
 ## Benchmarks y rendimiento
 
-Evaluación en el mismo trabajo sobre `johmaru/gemma-decompile-eval` (96 funciones de holdout, sin solapamiento con entrenamiento, 3 repeticiones con semillas 42, 43 y 44, BF16, razonamiento desactivado, temperatura 0.0, `max_model_len=24576`, `max_tokens=8192`, concurrencia 32, verificador `clang-18`):
+Resultados de la evaluación holdout de 3 repeticiones sobre `johmaru/gemma-decompile-eval` (96 funciones únicas, 0 solapamiento con entrenamiento, 1.440 evaluaciones, 0 errores de API/formato/truncamiento), comparados con el modelo base en el mismo job de H200 (BF16, Thinking OFF, temperatura 0,0, `max_model_len=24576`, `max_tokens=8192`, `concurrency=32`, semillas 42/43/44):
 
-| Suite | Métrica | Base gemma-4-E4B-it | Este modelo | Delta |
+| Suite | Métrica | Base `gemma-4-E4B-it` | Este modelo | Delta |
 |---|---|---:|---:|---:|
-| Macro (0.5/0.5) | Pass@1 | 21.45% ± 2.48% | 26.62% ± 1.62% | +5.17 pp (+24.1% rel) |
-| Macro (0.5/0.5) | Perfect Clean (r=1.0) | 19.91% ± 2.61% | 24.38% ± 1.74% | +4.48 pp (+22.5% rel) |
-| Micro combinado (N=240) | Pass@1 | 36.39% ± 0.64% | 40.14% ± 1.05% | +3.75 pp (+10.3% rel) |
-| Estándar (N=216) | Pass@1 | 40.12% ± 0.27% | 43.52% ± 1.67% | +3.40 pp (O1 +4.63, O2 +1.85, O3 +3.70) |
-| Difícil (N=24) | Pass@1 | 2.78% ± 4.81% | 9.72% ± 4.81% | +6.94 pp (3.50x; SIMD 5.56% -> 33.33%) |
-| Micro combinado (N=240) | Recompensa media | 0.7315 ± 0.0024 | 0.7410 ± 0.0156 | +0.0095 |
-| Estándar / Difícil | Tasa de compilación | 95.52% / 77.78% | 93.67% / 69.44% | -1.85 pp / -8.33 pp |
-| Todas las suites | Tasa de truncamiento | 0.00% | 0.00% | 0.00 pp |
+| Macro Suite (0.5/0.5) | Pass@1 | 21,45% ± 2,48% | 26,62% ± 1,62% | +5,17 pp (+24,1% rel) |
+| Macro Suite (0.5/0.5) | Perfect Clean (r=1.0) | 19,91% ± 2,61% | 24,38% ± 1,74% | +4,48 pp (+22,5% rel) |
+| Combined Micro (N=240) | Pass@1 | 36,39% ± 0,64% | 40,14% ± 1,05% | +3,75 pp (+10,3% rel) |
+| Standard (N=216) | Pass@1 | 40,12% ± 0,27% | 43,52% ± 1,67% | +3,40 pp (O1 +4,63, O2 +1,85, O3 +3,70) |
+| Hard (N=24) | Pass@1 | 2,78% ± 4,81% | 9,72% ± 4,81% | +6,94 pp (3,50x; SIMD 5,56% -> 33,33%) |
+| Combined Micro (N=240) | Mean Reward | 0,7315 ± 0,0024 | 0,7410 ± 0,0156 | +0,0095 |
+| Standard / Hard | Compile Rate (trade-off) | 95,52% / 77,78% | 93,67% / 69,44% | -1,85 pp / -8,33 pp |
+| All Suites | Truncation Rate | 0,00% | 0,00% | 0,00 pp |
 
-Nota del autor: las ablaciones de desarrollo con concurrencia 8 registraron al base en 43.98% / 8.33%, mientras que el arnés oficial de 3 repeticiones con concurrencia 32 registra 40.12% / 2.78% por diferencias de redondeo en FlashAttention-4 BF16.
+Nota del autor: las ablaciones de desarrollo de un solo disparo (`concurrency=8`, `eval_holdout.py`) registraron Base E4B en 43,98% / 8,33%, mientras que el harness oficial de 3 repeticiones (`eval_submission.py`, `concurrency=32`, mismo verificador `clang-18` y 1910,8 tokens de prompt medios) registra 40,12% ± 0,27% / 2,78% ± 4,81% debido a los desempates de 1 ULP de FlashAttention-4 BF16 con continuous batching de vLLM 0.32.0 sobre trazas de razonamiento pre-fence de ~1.800 tokens.
 
 ## Requisitos de hardware
 
-- VRAM estimada: alrededor de 16 GB en BF16 para los pesos (7.996 millones de parámetros), más overhead de caché KV y activaciones; con cuantización a 8 bits o 4 bits podría reducirse a aproximadamente 8-10 GB y 5-6 GB respectivamente, aunque no se publican cuantizaciones oficiales.
-- GPU recomendadas: H200 (usada en entrenamiento y evaluación); A100 80 GB o H100 para inferencia en BF16 con contexto largo; RTX 4090 (24 GB) puede alojar los pesos en BF16 con contexto moderado.
-- Cabe en GPU de consumo: sí, en RTX 4090 o superiores con cuantización; en BF16 completo requiere al menos 24 GB.
-- Opciones de despliegue: vLLM (versión 0.32.0 usada en la evaluación), transformers; llama.cpp y Ollama no están documentados para este modelo.
-- Latencia y throughput: no disponibles; la evaluación usó concurrencia 32 en una H200 con `max_model_len=24576` y `max_tokens=8192`.
+- VRAM estimada para inferencia en BF16: aproximadamente 16 GB solo para pesos (7.996 millones de parámetros × 2 bytes), más overhead de contexto y KV cache; con `max_model_len=24576` y `max_tokens=8192` se recomienda al menos 24-32 GB de VRAM.
+- GPU recomendadas: H200 (usada en entrenamiento y evaluación), A100 40/80 GB, H100; para el checkpoint BF16 completo se necesita una GPU con al menos 24 GB.
+- Cabe en GPU de consumo: sí, en GPUs con 24 GB o más (por ejemplo RTX 3090/4090) para BF16 con contexto reducido; con cuantización a 8 bits o 4 bits (no publicada para este checkpoint) cabría en 12-16 GB.
+- Opciones de despliegue: `transformers` (librería declarada), vLLM (imagen `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0`), y fallback zero-install a `transformers` + `gcc` preinstalado en imágenes `hopper-1.3.0` sin vLLM/clang.
+- Latencia y throughput: no disponibles de forma directa; la evaluación usó `concurrency=32` con vLLM 0.32.0 y FlashAttention-4 BF16, con 0% de truncamiento sobre `max_tokens=8192`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialidad | Licencia |
-|---|---|---|---|---|
-| Este modelo | ~8.000 M | no disponible (evaluado a 24.576) | Descompilación x86-64 a C11 | Gemma Terms of Use |
-| google/gemma-4-E4B-it | ~8.000 M | no disponible | Modelo base multimodal generalista | Gemma Terms of Use |
-| Modelos generalistas de código (p. ej. variantes de 7-8B) | ~7-8.000 M | variable | Generación de código general | variable |
+| Modelo | Parámetros | Contexto | Pass@1 (Standard) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| `johmaru/gemma4-e4b-decompile-grpo-v2-a05-merged` | 7.996 M | 24.576 | 43,52% ± 1,67% | Gemma Terms of Use | Hugging Face (24 descargas) |
+| `google/gemma-4-E4B-it` (base) | no disponible en la información | no disponible | 40,12% ± 0,27% | Gemma Terms of Use | Hugging Face |
+| `johmaru/revenant-e4b-thinking` (insignia del autor) | no disponible en la información | no disponible | 47,38% (Standard Pass@1) | no disponible | Hugging Face |
 
-La comparación directa disponible es únicamente contra el modelo base, del que se separa por +5.17 pp en Pass@1 macro y +6.94 pp en la suite difícil. No se dispone de comparaciones con otros modelos especializados en descompilación en la información proporcionada.
+El modelo insignia del mismo autor, `revenant-e4b-thinking`, supera a este checkpoint en Pass@1 estándar (47,38% frente a 43,52%) y en Macro Pass@1 oficial (28,55% frente a 26,62%), pero incorpora Thinking-ON y Parallel GPTQ BF16, por lo que este checkpoint se posiciona como la variante rápida Thinking-OFF.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado sobre funciones C11 pequeñas de una sola unidad de traducción y x86-64 System V, no sobre binarios completos sin símbolos.
-- El filtrado estricto por tests reduce la tasa de compilación bruta (-1.85 pp en estándar, -8.33 pp en difícil) a cambio de ganancias en Pass@1 verificado.
-- Rendimiento bajo en categorías específicas: `array_pointer` cae -3.70 pp y `state_machine` -2.78 pp; `hard_jumptable_fsm` y `hard_struct_layout` permanecen en 0.00%.
-- Riesgo de alucinación en la reconstrucción: el código generado puede compilar y pasar tests parciales sin reflejar fielmente la semántica del binario original.
-- Idiomas limitados a inglés y código; no se documenta soporte de castellano.
-- Licencia Gemma Terms of Use: restricciones para uso comercial y obligaciones de atribución; revisar los términos antes de desplegar en producción.
-- Sesgos conocidos: no documentados en la información disponible.
-- El modelo depende de la calidad del pseudocódigo de Ghidra de entrada y de la cadena de verificación (`clang-18`) para validar resultados.
+- El gating estricto de pass intercambia tasa de compilación bruta por ganancias de Pass@1 verificado por ejecución: -1,85 pp en Standard y -8,33 pp en Hard.
+- Dips menores en las categorías `array_pointer` (-3,70 pp) y `state_machine` (-2,78 pp); `hard_jumptable_fsm` y `hard_struct_layout` permanecen en 0,00%.
+- Entrenado y evaluado sobre funciones C11 sintéticas de un solo TU y multi-función pequeñas de x86-64 System V, no sobre binarios completos sin símbolos.
+- Idiomas limitados a inglés y código; no se declara soporte multilingüe natural.
+- Riesgo de alucinación inherente a la generación de código: las salidas deben verificarse con compilador y ejecución antes de usarse en producción.
+- Licencia Gemma Terms of Use: restricciones de uso comercial según los términos de Google; revisar compatibilidad antes de desplegar en producto.
+- Derivado de `google/gemma-4-E4B-it`, por lo que hereda los sesgos y limitaciones del modelo base, no detallados en la información disponible.
+- No se han publicado datos de tool calling, function calling ni soporte de agentes para este checkpoint.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/johmaru/gemma4-e4b-decompile-grpo-v2-a05-merged
+- Modelo en Hugging Face: https://huggingface.co/johmaru/gemma4-e4b-decompile-grpo-v2-a05-merged
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- Modelo insignia del autor: https://huggingface.co/johmaru/revenant-e4b-thinking
+- Writeup del autor: https://huggingface.co/spaces/johmaru/halo-gemma4-decompile-writeup
 - Dataset de entrenamiento: https://huggingface.co/datasets/johmaru/gemma-decompile-halo
 - Dataset de evaluación: https://huggingface.co/datasets/johmaru/gemma-decompile-eval
+- Framework Halo: https://github.com/whitecircle/halo
 - Términos de uso de Gemma: https://ai.google.dev/gemma/terms

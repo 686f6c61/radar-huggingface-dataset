@@ -2,48 +2,55 @@
 
 ## Resumen
 
-`DavidHidary/nca-checkpoints` es un repositorio de pesos y artefactos de entrenamiento de autómatas celulares neuronales (Neural Cellular Automata, NCA) implementados en JAX. No se trata de un modelo de lenguaje ni de un modelo generativo de propósito general, sino de una colección de checkpoints organizada por ejecuciones (runs) que documenta el ciclo de vida completo de experimentos con NCA: configuraciones, loaders, exportaciones autónomas y mapas de procedencia.
+`DavidHidary/nca-checkpoints` es un repositorio de Hugging Face que almacena checkpoints de experimentos con autómatas celulares neuronales (NCA, *neural cellular automata*) implementados en JAX. No se trata de un modelo de lenguaje ni de un modelo generativo de propósito general, sino de un archivo de pesos y configuraciones asociados a ejecuciones de entrenamiento de NCA, una familia de modelos en los que una red neuronal pequeña se aplica de forma iterativa y local sobre una rejilla de estados para producir dinámicas emergentes (crecimiento, morfogénesis, reparación de patrones).
 
-El repositorio destaca por su tamaño excepcional: 4557,3 GB. Esta cifra refleja la acumulación de múltiples ejecuciones completas, copias de checkpoints provenientes de servicios y almacenamiento compartido, y trabajos de análisis, distribuidos entre la rama `main` y la rama `archive` para respetar los límites de tamaño de archivo del Hub de Hugging Face. La organización por ramas (una ejecución por rama) y la preservación de los nombres originales de ficheros JAX y sus sidecars es un aspecto técnico relevante para la reproducibilidad.
+El repositorio lo mantiene el usuario DavidHidary y está organizado como un archivo de ejecuciones: cada *run* completo vive en una rama distinta, y las carpetas `releases`, `archive` y `provenance` documentan modelos fuente, cargadores, configuraciones y exportaciones independientes. El tamaño del repositorio es de aproximadamente 4.557,6 GB, lo que refleja que se trata de un volcado masivo de checkpoints intermedios más que de un artefacto de despliegue listo para usar.
 
-La relevancia actual del repositorio es acotada: sirve como archivo de referencia para investigadores que trabajan con NCA en JAX y necesitan recuperar pesos, configuraciones o procedencia de experimentos concretos. No proporciona un pipeline de inferencia estándar, no declara licencia y no incluye idiomas soportados, por lo que su uso en producción requiere validación adicional por parte del usuario.
+La relevancia es acotada y de nicho: sirve como material de reproducibilidad e investigación para quien trabaje con NCA, no como modelo para tareas de NLP, visión o agentes. No hay información publicada sobre licencia, idiomas, pipeline ni parámetros del modelo, y el repositorio no incluye una model card convencional con especificaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Autómata celular neuronal (NCA) implementado en JAX |
+| Arquitectura | Autómata celular neuronal (NCA) implementado en JAX; red local aplicada iterativamente sobre una rejilla |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica: no es un modelo de secuencia) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (no es un modelo lingüístico) |
 | Licencia | no disponible |
-| Formato de pesos | Checkpoints JAX con ficheros sidecar; exportaciones autónomas en carpetas de release |
+| Formato de pesos | checkpoints JAX con nombres de fichero originales y *sidecars*; exportaciones independientes en `releases` |
+| Tamaño del repositorio | ~4.557,6 GB |
+| Tags declarados | `neural-cellular-automata`, `jax`, `region:us` |
+| Descargas / likes | 0 / 0 |
+| Fecha de creación | 2026-11-19 |
+| Última actualización | 2026-11-19 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de un autómata celular neuronal: una red neuronal recurrente que opera sobre una rejilla de células, donde cada célula actualiza su estado en función de su vecindario local. El repositorio está etiquetado con `neural-cellular-automata` y `jax`, lo que indica que los modelos se implementan y entrenan con el framework JAX. No se especifican en la información disponible el número de capas, el tamaño de la rejilla, el número de canales por célula ni la función de pérdida empleada.
+Los NCA son modelos en los que una red neuronal de perceptrón multicapa (habitualmente de pocas capas y con conexiones residuales) se aplica de forma idéntica a cada celda de una rejilla, usando únicamente la información del vecindario local y un canal de estado oculto. Al iterar la misma regla de actualización muchos pasos, el sistema desarrolla comportamientos globales complejos: crecimiento de formas, regeneración tras daño, clasificación de patrones o segmentación de imágenes. La implementación de este repositorio está en JAX, lo que permite diferenciación automática y compilación JIT sobre aceleradores.
 
-El repositorio no documenta el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, algo esperable dado que los NCA no son modelos de lenguaje. La innovación técnica destacable es la organización del repositorio: cada ejecución vive en una rama independiente, se mantiene un índice de ejecuciones (`runs-index.md`), se conservan los historiales Git migrados como etiquetas bajo `source/<nombre-del-repositorio-original>` y se registran mapas de procedencia con repositorio original, revisión fijada, ruta, rama de destino, tamaño y digest de fichero. Esta infraestructura está pensada para la trazabilidad y la reproducibilidad de experimentos a gran escala.
+La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO (no aplicables en este contexto). Tampoco se especifica el número de canales de estado, el tamaño de la rejilla, el número de pasos de iteración ni la función de pérdida empleada. Lo que sí documenta la model card es la infraestructura de preservación: un índice de ejecuciones (`runs-index.md`) que enlaza cada *run* completo, un índice de historial de origen (`source-history-index.md`) con etiquetas Git o *bundles* descargables de repositorios retirados, y mapas de procedencia que registran repositorio original, revisión fijada, ruta, rama de destino, tamaño y *digest* de cada fichero.
 
 ## Capacidades
 
-- Entrenamiento y ejecución de autómatas celulares neuronales en JAX.
-- Almacenamiento de checkpoints completos por ejecución, con configuraciones y loaders asociados.
-- Exportaciones autónomas de modelos en carpetas de release.
-- Recuperación de versiones históricas mediante etiquetas `source/<repositorio-original>`.
-- Trazabilidad de procedencia mediante mapas con digest de fichero y revisión fijada.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo.
+- Almacenamiento y versionado de checkpoints de autómatas celulares neuronales entrenados con JAX.
+- Reproducibilidad de ejecuciones: cada *run* completo reside en una rama propia, seleccionable como revisión al descargar.
+- Preservación de procedencia: mapas que enlazan cada copia con su repositorio original, revisión y *digest*.
+- Exportaciones independientes y cargadores en la carpeta `releases`.
+- Conservación de nombres de fichero JAX originales y *sidecars* dentro de cada *run*.
+- No ofrece generación de texto, razonamiento, código, matemáticas, visión de propósito general, *tool calling* ni capacidades de agente.
+- No dispone de modo *thinking*, audio ni soporte multilingüe.
 
 ## Casos de uso
 
-- Reproducción de experimentos de NCA: un investigador puede descargar una ejecución concreta usando la rama indicada en el índice de ejecuciones y restaurar el estado exacto del modelo para repetir un resultado publicado.
-- Auditoría de procedencia: los mapas de procedencia permiten rastrear el origen de cada checkpoint (repositorio original, revisión, ruta y digest), lo que facilita verificar la integridad de los pesos antes de reutilizarlos.
-- Comparación de ejecuciones: al mantener cada ejecución en una rama separada, es posible descargar configuraciones y checkpoints de distintas ejecuciones y comparar hiperparámetros o dinámicas de entrenamiento.
-- Archivado a largo plazo: la rama `archive` y las carpetas de archivo preservan copias de checkpoints de servicios y almacenamiento compartido, lo que sirve como respaldo institucional de experimentos que de otro modo se perderían.
-- Recuperación de historiales Git: las etiquetas `source/` permiten recuperar versiones concretas de repositorios originales migrados, útil para reconstruir el linaje de un modelo.
-- Integración en pipelines de investigación con JAX: los loaders y configuraciones incluidos en las carpetas de release pueden incorporarse a flujos de entrenamiento o evaluación existentes, siempre que el usuario valide la compatibilidad de versiones.
+- Reproducción de experimentos de NCA: descargar una rama concreta indicada en `runs-index.md` y cargar los checkpoints JAX para replicar los resultados publicados por el autor.
+- Investigación en morfogénesis y crecimiento de patrones: usar los pesos para estudiar cómo una regla local iterada genera formas globales estables.
+- Estudio de regeneración y robustez: evaluar la capacidad de los NCA entrenados para recuperar patrones tras perturbaciones o daños en la rejilla.
+- Auditoría de procedencia de artefactos: emplear los mapas de `provenance` para verificar el origen, la revisión y el *digest* de cada checkpoint antes de reutilizarlo.
+- Archivado a largo plazo de experimentos: aprovechar la separación entre `main` y `archive` para mantener el repositorio bajo los límites de ficheros del Hub.
+- Docencia sobre sistemas dinámicos y diferenciación automática: usar los cargadores y configuraciones de `releases` como material de partida en cursos de JAX y modelos basados en rejilla.
+- Reentrenamiento o *fine-tuning* de NCA: partir de un checkpoint existente como inicialización para nuevas tareas de crecimiento o segmentación.
 
 ## Benchmarks y rendimiento
 
@@ -51,40 +58,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al no documentarse el tamaño de los modelos ni la resolución de la rejilla, no es posible estimar requisitos de memoria.
-- GPU recomendadas: no disponible. El uso de JAX sugiere compatibilidad con aceleradores NVIDIA (CUDA) y TPU, pero no se especifica en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelos. El despliegue requeriría cargar los checkpoints JAX con los loaders incluidos en las carpetas de release.
-- Latencia y throughput: no disponible.
-- Almacenamiento: el repositorio ocupa 4557,3 GB, por lo que la descarga completa requiere espacio de almacenamiento considerable; se recomienda descargar únicamente las ramas o ejecuciones necesarias.
+- VRAM estimada: no disponible; depende del tamaño de la rejilla, del número de canales de estado y del número de pasos de iteración, datos que no se especifican.
+- GPU recomendadas: no disponible. Al estar implementado en JAX, puede ejecutarse en GPUs NVIDIA (CUDA) y TPUs, pero no se documentan modelos concretos.
+- Compatibilidad con GPU de consumo: no confirmada. Los NCA suelen ser ligeros en parámetros, pero el coste crece con la resolución de la rejilla y las iteraciones; sin especificaciones no puede afirmarse que quepa en una RTX 4090 u otras GPUs de consumo.
+- Opciones de despliegue: carga directa con JAX y los cargadores de `releases`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio completo ocupa ~4.557,6 GB, por lo que conviene descargar únicamente la rama del *run* de interés en lugar de clonar todo el repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DavidHidary/nca-checkpoints | Repositorio de checkpoints NCA en JAX | no disponible | no aplica | no disponible | Hugging Face |
-| Otros repositorios de NCA en JAX | no disponible | no disponible | no aplica | no disponible | no disponible |
+| DavidHidary/nca-checkpoints | NCA en JAX (checkpoints) | no disponible | no aplica | no disponible | Hugging Face, 0 descargas |
+| Otros repositorios de NCA en GitHub/Hugging Face | NCA en JAX o PyTorch | variable, no disponible | no aplica | variable | no disponible |
+| Modelos de lenguaje de propósito general | Transformer | miles de millones | miles de tokens | variable | no disponible |
 
-No se dispone de información sobre modelos comparables en la información proporcionada.
+No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no admite prompts de texto ni genera respuestas; su uso está limitado a experimentos con autómatas celulares neuronales.
-- Licencia no declarada: la ausencia de licencia impide determinar si el uso comercial está permitido; se debe contactar con el autor antes de cualquier uso en producción.
-- Idiomas no declarados: no aplica en el sentido habitual, pero tampoco se documentan capacidades multilingües.
-- Tamaño del repositorio: 4557,3 GB dificulta la descarga completa; es necesario seleccionar ramas o ejecuciones concretas.
-- Falta de documentación técnica: no se especifican arquitectura detallada, hiperparámetros, datos de entrenamiento ni métricas de evaluación, lo que limita la evaluación previa del modelo.
-- Riesgo de reproducibilidad: aunque se preservan configuraciones y loaders, la compatibilidad con versiones futuras de JAX no está garantizada.
-- Sin pipeline declarado: la ausencia de pipeline en Hugging Face implica que no hay una interfaz estandarizada de inferencia.
-- Procedencia heterogénea: los checkpoints provienen de servicios, almacenamiento compartido y trabajos de análisis, por lo que la calidad y el estado de cada copia pueden variar; conviene verificar los digests de los mapas de procedencia.
+- No es un modelo de lenguaje: no puede usarse para generación de texto, código, razonamiento ni tareas de NLP.
+- Ausencia de licencia declarada: no se concede permiso explícito de uso comercial ni de redistribución; hay que contactar con el autor antes de cualquier uso en producción.
+- Ausencia de model card convencional: no hay especificaciones de arquitectura, datos de entrenamiento ni métricas de evaluación.
+- Tamaño desproporcionado del repositorio (~4.557,6 GB): clonar todo el repositorio es inviable en la mayoría de entornos; debe descargarse solo la rama del *run* concreto.
+- Riesgo de checkpoints intermedios o incompletos: al tratarse de un archivo de ejecuciones, no todos los pesos corresponden necesariamente a modelos finales validados.
+- Idiomas: no aplica, pero tampoco hay documentación sobre el dominio de las tareas para las que se entrenaron los NCA.
+- Sin métricas publicadas: no es posible evaluar la calidad o el rendimiento de los checkpoints sin reproducir los experimentos.
+- Fecha de creación futura (2026-11-19) en los metadatos del Hub: conviene verificar la integridad y autenticidad de los artefactos antes de confiar en ellos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/DavidHidary/nca-checkpoints
 - Índice de ejecuciones: https://huggingface.co/DavidHidary/nca-checkpoints/blob/main/runs-index.md
-- Carpeta de ejecuciones en main: https://huggingface.co/DavidHidary/nca-checkpoints/tree/main/runs
-- Carpeta de ejecuciones en archive: https://huggingface.co/DavidHidary/nca-checkpoints/tree/archive/runs
-- Carpetas de release: https://huggingface.co/DavidHidary/nca-checkpoints/tree/main/releases
-- Carpeta de archivo en main: https://huggingface.co/DavidHidary/nca-checkpoints/tree/main/archive
-- Carpeta de archivo en la rama archive: https://huggingface.co/DavidHidary/nca-checkpoints/tree/archive/archive
+- Carpeta de ejecuciones en `main`: https://huggingface.co/DavidHidary/nca-checkpoints/tree/main/runs
+- Carpeta de ejecuciones en `archive`: https://huggingface.co/DavidHidary/nca-checkpoints/tree/archive/runs
+- Carpeta de releases: https://huggingface.co/DavidHidary/nca-checkpoints/tree/main/releases
+- Carpeta de archivo en `main`: https://huggingface.co/DavidHidary/nca-checkpoints/tree/main/archive
+- Carpeta de archivo en la rama `archive`: https://huggingface.co/DavidHidary/nca-checkpoints/tree/archive/archive
 - Mapas de procedencia: https://huggingface.co/DavidHidary/nca-checkpoints/tree/main/provenance
+- Índice de historial de origen: https://huggingface.co/DavidHidary/nca-checkpoints/blob/main/source-history-index.md

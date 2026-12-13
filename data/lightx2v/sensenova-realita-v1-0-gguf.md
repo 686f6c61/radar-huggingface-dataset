@@ -2,50 +2,65 @@
 
 ## Resumen
 
-SenseNova-Realita-V1.0-GGUF es la distribucion en formato GGUF del modelo SenseNova-Realita-V1.0, publicada por el usuario lightx2v en Hugging Face bajo licencia Apache 2.0. El repositorio no incluye model card sustantiva: la unica metadata disponible es la declaracion de licencia y la region de publicacion (US), sin descripcion de arquitectura, tamano, datos de entrenamiento ni capacidades. La informacion publica asociada al repositorio es, por tanto, practicamente nula.
+SenseNova-Realita-V1.0-GGUF es la version cuantizada en formato GGUF del modelo SenseNova-Realita-V1.0, un modelo generativo de video a partir de imagen y texto (image-text-to-video) desarrollado por el equipo lightx2v. El repositorio incluye unicamente los pesos cuantizados del transformer de difusion (DiT) audio-video, del codificador de texto y del VAE de video; no es un modelo autonomo, sino un complemento del modelo base que aporta configuracion, tokenizer, pesos de vision y VAE de audio.
 
-El nombre sugiere un modelo de la familia SenseNova (desarrollada por SenseTime), y el sufijo GGUF indica que los pesos estan empaquetados para inferencia eficiente en CPU y GPU de consumo mediante llama.cpp y motores compatibles. Sin embargo, no se confirma en la informacion proporcionada ni el tamano de parametros, ni la longitud de contexto, ni la modalidad (texto, vision u otra), por lo que cualquier dato al respecto debe considerarse no disponible.
+El modelo base cuenta con aproximadamente 33.100 millones de parametros (33.122.992.896 segun los pesos en safetensors) y esta orientado a la sintesis de video condicionada por imagen y texto, con soporte de audio segun la estructura de componentes descrita. Esta version GGUF permite ejecutar los componentes principales en precisiones reducidas (Q4_0, Q6_K y Q8_0), lo que reduce significativamente los requisitos de memoria frente a los pesos originales.
 
-La relevancia de esta ficha es limitada y debe tratarse con cautela: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, no incluye pipeline declarado y la fecha de creacion y actualizacion (2026-12-08) es identica, lo que apunta a una publicacion sin mantenimiento posterior. Se recomienda verificar la procedencia de los pesos antes de cualquier uso en produccion.
+La relevancia de esta publicacion radica en que facilita el despliegue local de un modelo de generacion de video de gran tamano mediante cargadores GGUF especializados para las arquitecturas de Realita, con un rango de descarga total que va de 34,66 GiB en Q4_0 a 62,17 GiB en Q8_0. La licencia Apache 2.0 permite uso comercial, aunque las limitaciones propias de la generacion de video (coherencia temporal, sesgos de datos y coste computacional) siguen aplicando.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer de difusion (DiT) audio-video con codificador de texto y VAE de video |
+| Parametros totales | 33.122.992.896 (modelo base, safetensors) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato GGUF; niveles concretos no especificados) |
+| Tipos de cuantizacion | Q4_0, Q6_K, Q8_0 (por componente: DiT, text encoder y video VAE) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors |
+| Tamano del repo | 159,6 GB |
+| Pipeline | image-text-to-video |
+| Componentes incluidos | DiT, text encoder, video VAE (el VAE de audio y los pesos de vision estan en el modelo base) |
+| Descargas | 4070 |
+| Likes | 15 |
+
+Desglose de tamano por precision:
+
+| Precision | DiT | Text encoder | Video VAE | Total descarga |
+|---|---:|---:|---:|---:|
+| Q4_0 | 18,49 GiB | 14,22 GiB | 1,95 GiB | 34,66 GiB |
+| Q6_K | 29,17 GiB | 20,08 GiB | 2,53 GiB | 51,77 GiB |
+| Q8_0 | 33,52 GiB | 25,57 GiB | 3,07 GiB | 62,17 GiB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en la metadata del repositorio. El unico dato tecnicamente relevante es el formato de empaquetado GGUF, que implica una conversion de pesos originales (presumiblemente safetensors) a un formato de inferencia optimizado para llama.cpp. No se especifica si el modelo base es un transformer denso, un Mixture of Experts, un modelo hibrido o una arquitectura multimodal.
+El modelo se basa en un transformer de difusion (DiT) para la generacion conjunta de audio y video, acompanado de un codificador de texto y un VAE de video. La model card del repositorio GGUF no detalla la composicion interna del DiT (numero de bloques, dimensiones de atencion, mecanismos de atencion temporal) ni el esquema de condicionamiento imagen-texto mas alla de la etiqueta del pipeline.
 
-Tampoco hay informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Todos estos datos deben considerarse no disponibles.
+Respecto al entrenamiento, la informacion proporcionada no incluye el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste fino preferencial. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La unica informacion tecnica disponible es la estructura de componentes cuantizados y la advertencia de que la inferencia requiere un cargador GGUF compatible con las arquitecturas de Realita, ademas del modelo base para configuracion, tokenizer, pesos de vision y VAE de audio.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la informacion proporcionada.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes ni razonamiento multi-paso.
-- No se confirma capacidad multilingue ni lista de idiomas.
-- No se confirma si dispone de modo de razonamiento explicito (etiquetas think), vision, audio u otras modalidades.
-- La unica capacidad inferible del formato GGUF es la ejecucion de inferencia local con llama.cpp y motores compatibles.
+- Generacion de video condicionada por imagen y texto (image-text-to-video).
+- Generacion de audio asociada al video, segun la presencia de un transformer audio-video y un VAE de audio en el modelo base.
+- Codificacion de texto mediante un codificador dedicado cuantizado de forma independiente.
+- Decodificacion de video mediante un VAE de video cuantizado.
+- Ejecucion en precisiones reducidas (Q4_0, Q6_K, Q8_0) para adaptarse a distintos presupuestos de memoria.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo thinking, vision o audio como capacidades de lenguaje: no disponible (el modelo es generativo de video, no un LLM conversacional).
 
 ## Casos de uso
 
-Dado que no se dispone de informacion sobre arquitectura, tamano ni capacidades, los casos de uso solo pueden plantearse de forma condicional y generica:
-
-- Inferencia local en CPU o GPU de consumo: el formato GGUF permite ejecutar el modelo con llama.cpp u Ollama, siempre que se conozca el tamano de parametros y se seleccione una cuantizacion adecuada a la memoria disponible.
-- Prototipado rapido en estaciones de trabajo sin GPU dedicada: GGUF con cuantizacion agresiva (Q4 o inferior) es el formato habitual para pruebas de concepto en hardware modesto.
-- Evaluacion comparativa de la familia SenseNova: util para investigadores que quieran contrastar variantes de la familia frente a otros modelos, una vez verificado el origen de los pesos.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita la integracion en productos comerciales, sujeto a la verificacion de la procedencia del modelo base.
-- Integracion en pipelines de generacion de texto offline: si el modelo resulta ser de texto, podria usarse en tareas de resumen o generacion por lotes en local, aunque sin datos de calidad no es recomendable para produccion.
-- Base para fine-tuning ligero: los pesos GGUF no son el formato ideal para entrenamiento; seria necesario localizar los pesos originales en safetensors, que no se referencian en la informacion disponible.
+- Prototipado de generacion de video local: usar la variante Q4_0 (34,66 GiB totales) para experimentar con sintesis image-text-to-video en estaciones de trabajo con GPU de gran memoria, reduciendo el coste frente a los pesos originales.
+- Produccion de clips cortos para redes sociales: generar videos a partir de una imagen de referencia y un prompt textual, aprovechando el condicionamiento imagen-texto para mantener la identidad visual del sujeto.
+- Previsualizacion de storyboards: convertir imagenes clave de un guion en clips animados para validar ritmo y composicion antes de la produccion final.
+- Generacion de video con audio sincronizado: emplear el VAE de audio del modelo base junto con los componentes cuantizados para obtener clips con pista sonora asociada.
+- Despliegue en infraestructura propia con requisitos de privacidad: al ser Apache 2.0 y ejecutarse con cargadores GGUF, permite procesar material visual sensible sin enviarlo a servicios en la nube.
+- Investigacion en eficiencia de cuantizacion: comparar la calidad de salida entre Q4_0, Q6_K y Q8_0 para estudiar el impacto de la precision en modelos de difusion de video de 33.000 millones de parametros.
+- Integracion en pipelines de generacion de contenido: encadenar el modelo con herramientas de edicion y montaje para automatizar la creacion de material audiovisual a partir de catalogos de imagenes.
 
 ## Benchmarks y rendimiento
 
@@ -53,27 +68,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible por la misma razon.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano del modelo.
-- Opciones de despliegue: llama.cpp, Ollama y otros motores compatibles con GGUF; vLLM y TGI no son compatibles de forma nativa con GGUF en su configuracion habitual.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: al menos 34,66 GiB en Q4_0, 51,77 GiB en Q6_K y 62,17 GiB en Q8_0, solo para los pesos cuantizados; hay que anadir la memoria de activaciones y del VAE de audio del modelo base.
+- GPU recomendadas: A100 80 GB, H100 80 GB o GPUs con 48 GB o mas para las variantes Q4_0 y Q6_K; Q8_0 requiere aproximadamente 80 GB o reparto entre varias GPU.
+- Cabe en GPU de consumo: no de forma completa en una unica GPU de consumo; una RTX 4090 (24 GB) no puede alojar ni la variante Q4_0 completa, por lo que seria necesario repartir componentes entre GPU y CPU o entre varias GPU.
+- Opciones de despliegue: cargadores GGUF compatibles con las arquitecturas de Realita (requisito explicito de la model card); no se documenta soporte de vLLM, llama.cpp, Ollama o TGI para este modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre el modelo base ni sobre alternativas de la misma categoria, por lo que no es posible establecer una comparativa fiable de parametros, contexto, rendimiento o licencia.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos de generacion image-text-to-video que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay documentacion sobre sesgos, alineacion, datos de entrenamiento ni evaluaciones de seguridad.
-- Riesgo de alucinacion: no evaluable sin benchmarks ni descripcion del entrenamiento.
-- Procedencia no verificada: el repositorio no referencia el modelo original, el paper ni el repositorio oficial de SenseTime, lo que impide confirmar la autenticidad de los pesos.
-- Repositorio sin traccion: 0 descargas y 0 likes, creado y actualizado en la misma fecha, sin mantenimiento aparente.
-- Licencia Apache 2.0 declarada, pero la licencia del modelo base podria imponer restricciones adicionales no reflejadas en este repositorio; conviene verificar los terminos del modelo original antes de un uso comercial.
-- Idiomas y contexto desconocidos: no es posible garantizar un comportamiento correcto en castellano ni en conversaciones de contexto largo.
-- No apto para produccion sin una evaluacion previa exhaustiva.
+- El repositorio GGUF no es autonomo: requiere el modelo base lightx2v/SenseNova-Realita-V1.0 para configuracion, tokenizer, pesos de vision y VAE de audio.
+- La inferencia exige un cargador GGUF especifico para las arquitecturas de Realita; las herramientas genericas pueden no ser compatibles.
+- La cuantizacion Q4_0 puede degradar la calidad visual y la coherencia temporal del video generado frente a Q8_0 o a los pesos originales.
+- No se documentan sesgos conocidos, pero al ser un modelo generativo de video entrenado con datos no especificados, puede reproducir sesgos de representacion y estereotipos presentes en dichos datos.
+- Riesgo de alucinacion visual: el modelo puede generar contenido incoherente con la imagen o el texto de entrada, especialmente en escenas complejas o movimientos rapidos.
+- Idiomas soportados no disponibles; no se puede garantizar un rendimiento uniforme en prompts en castellano.
+- Aunque la licencia es Apache 2.0, el uso comercial debe verificar las condiciones del modelo base y de los datos de entrenamiento, no documentadas en esta ficha.
+- El coste de memoria (34,66 GiB minimo) limita el despliegue a hardware profesional o a configuraciones multi-GPU.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/lightx2v/SenseNova-Realita-V1.0-GGUF
-- No se han encontrado en la busqueda web papers, blogs, repositorios oficiales ni demos adicionales asociados a este repositorio.
+- Repositorio GGUF: https://huggingface.co/lightx2v/SenseNova-Realita-V1.0-GGUF
+- Modelo base: https://huggingface.co/lightx2v/SenseNova-Realita-V1.0
+- Componente DiT Q4_0: https://huggingface.co/lightx2v/SenseNova-Realita-V1.0-GGUF/blob/main/dit/SenseNova-Realita-V1.0-DiT-Q4_0.gguf
+- Componente text encoder Q4_0: https://huggingface.co/lightx2v/SenseNova-Realita-V1.0-GGUF/blob/main/text_encoder/SenseNova-Realita-V1.0-TextEncoder-Q4_0.gguf
+- Componente video VAE Q4_0: https://huggingface.co/lightx2v/SenseNova-Realita-V1.0-GGUF/blob/main/video_vae/SenseNova-Realita-V1.0-VideoVAE-Q4_0.gguf

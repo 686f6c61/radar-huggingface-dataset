@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Luxbane/FrameMeld · Hugging Face",
-      "url": "https://huggingface.co/Luxbane/FrameMeld",
-      "snippet": "Launch FrameMeld.exe. On first run, download FFmpeg, the Python runtime, and an AI model from the Setup section at the top. Click Input and select a video. Its resolution, framerate, frame count, and duration will appear automatically. Click Output Folder and pick where the result should be saved. Choose an output Format (.mkv / .mp4 / .mov ..."
-    },
-    {
-      "title": "Luxbane/FrameMeld at main - Hugging Face",
-      "url": "https://huggingface.co/Luxbane/FrameMeld/tree/main",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - Luxbane/FrameMeld: RIFE video frame interpolation with NVENC ...",
-      "url": "https://github.com/Luxbane/FrameMeld",
-      "snippet": "Launch FrameMeld.exe. On first run, download FFmpeg, the Python runtime, and an AI model from the Setup section at the top. Click Input and select a video. Its resolution, framerate, frame count, and duration will appear automatically. Click Output Folder and pick where the result should be saved. Choose an output Format (.mkv / .mp4 / .mov ..."
-    },
-    {
-      "title": "FrameMeld/README.md at main · Luxbane/FrameMeld · GitHub",
-      "url": "https://github.com/Luxbane/FrameMeld/blob/main/README.md",
-      "snippet": "Launch FrameMeld.exe. On first run, download FFmpeg, the Python runtime, and an AI model from the Setup section at the top. Click Input and select a video. Its resolution, framerate, frame count, and duration will appear automatically. Click Output Folder and pick where the result should be saved. Choose an output Format (.mkv / .mp4 / .mov ..."
-    },
-    {
-      "title": "LLM Leaderboard & AI Model Benchmarks — August 2026",
-      "url": "https://benchlm.ai/",
-      "snippet": "LLM Leaderboard & AI Model Benchmarks — August 2026 Compare frontier AI models by quality, cost, and context. 105 Supported and 123 Estimated models among 406 tracked LLMs — 406 benchmarks, real pricing, and runtime data in one place."
-    }
-  ]
+  "sources": []
 }

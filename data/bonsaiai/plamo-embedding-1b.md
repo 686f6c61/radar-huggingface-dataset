@@ -2,93 +2,90 @@
 
 ## Resumen
 
-plamo-embedding-1b es un modelo de embeddings de frases desarrollado originalmente por Preferred Networks (PFNet) para japones, con una dimensionalidad de salida de 2048. Este repositorio concreto, publicado por bonsaiai, no contiene los pesos originales en formato transformers, sino una conversion cuantizada y empaquetada especificamente para ejecutarse en unidades de procesamiento neuronal (NPU): la NPU AMD Ryzen AI con arquitectura XDNA2 (Strix Point y posteriores) y el Apple Neural Engine de los Mac con Core AI.
+plamo-embedding-1b es un modelo de embeddings de frases desarrollado originalmente por Preferred Networks (PFN) para japones, con una dimensionalidad de salida de 2048 y orientado a tareas de busqueda semantica, clustering y clasificacion. Esta ficha concreta, publicada por bonsaiai, no es el modelo original en formato transformers ni ONNX, sino una conversion cuantizada del mismo para ejecutarse en unidades de procesamiento neuronal (NPU) de tres plataformas: AMD Ryzen AI (XDNA2), Apple Neural Engine (Core AI) y Qualcomm Hexagon (QNN v73 y v81).
 
-El modelo resuelve tareas de representacion vectorial de texto: busqueda semantica, clustering y clasificacion. Su relevancia actual radica en que demuestra un flujo de despliegue de embeddings en hardware de inferencia especializado de bajo consumo, en lugar de GPU, lo que reduce el coste energetico y permite ejecutar recuperacion semantica en equipos de sobremesa y portatiles con NPU integrada.
+El repositorio contiene exclusivamente los artefactos que necesita el runtime bonsaiai para ejecutar el modelo directamente sobre la NPU sin conversion previa: exportaciones IRON para AMD, exportaciones Core AI para Apple y paquetes de contexto precompilados para Hexagon, ademas de las tablas de embeddings y el tokenizer en la carpeta `any`. El modelo base es `pfnet/plamo-embedding-1b` en el commit `51507f82e5884f7a9f2306038cfd4104b56748de`.
 
-La ficha describe tanto el modelo base (plamo-embedding-1b de PFNet) como las particularidades de esta distribucion para NPU. Los datos tecnicos del modelo base que no aparecen en la informacion proporcionada se marcan como no disponibles.
+Su relevancia actual radica en que permite ejecutar un modelo de embeddings de 1B parametros en hardware de consumo con NPU integrada (portatiles Copilot+ con Snapdragon X, equipos con Ryzen AI, Macs con chip de la serie M), reduciendo el consumo energetico y liberando la GPU para otras tareas. La licencia es Apache 2.0, heredada del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de embeddings de frases; el repositorio solo documenta el empaquetado para NPU) |
-| Parametros totales | no disponible (el nombre indica 1B; no confirmado en la informacion) |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | Transformer encoder para embeddings de frases (modelo base pfnet/plamo-embedding-1b); exportado a IRON (AMD), Core AI (Apple) y QNN (Qualcomm) |
+| Parametros totales | 1B (segun el nombre del modelo base; no se detalla en la informacion disponible) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Dimension de embeddings | 2048 |
-| Tipos de cuantizacion | conversion cuantizada propietaria de bonsaiai (LUT de 8 bits en el export Core AI: `embed-r1-lut8-s128-s1024`) |
-| Idiomas soportados | japones (modelo base de PFNet); resto no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | formato propietario de bonsaiai (no transformers, no llama.cpp, no ONNX); carpetas `amd-xdna2`, `coreai`, `coreai-<chip>`, `any` |
-| Modelo base | pfnet/plamo-embedding-1b (commit `51507f82e5884f7a9f2306038cfd4104b56748de`) |
-| Relacion con el base | quantized |
-| Tamano del repositorio | 3.3 GB |
-| Pipeline | feature-extraction |
+| Tipos de cuantizacion | Cuantizacion propietaria del formato bonsaiai; se menciona LUT de 8 bits (`lut8`) en la exportacion Core AI; no se detallan esquemas adicionales |
+| Idiomas soportados | Japones (modelo original de PFN); no se detalla la cobertura multilingue en la informacion disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Artefactos bonsaiai: `amd-npu2` (IRON), `coreai` (Core AI), `qnn-v73`/`qnn-v81` (contextos Hexagon), `tables.safetensors` (tablas de embeddings) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base plamo-embedding-1b (tipo de transformer, numero de capas, cabezas de atencion ni funcion de pooling). Lo que si se documenta es que produce embeddings de frases de 2048 dimensiones orientados a busqueda, clustering y clasificacion en japones. Para los detalles de entrenamiento (tokens, composicion del dataset, uso de RLHF o DPO) debe consultarse la model card original de PFNet, que este repositorio referencia pero no reproduce.
+El modelo subyacente es `pfnet/plamo-embedding-1b`, un encoder transformer de aproximadamente 1000 millones de parametros disenado para producir embeddings de frases de 2048 dimensiones. La model card de este repositorio no describe el proceso de entrenamiento del modelo original (numero de tokens, composicion del dataset, uso de RLHF/DPO u objetivos contrastivos); esa informacion corresponde a la model card de PFN y no se incluye aqui.
 
-La innovacion tecnica de esta distribucion es el empaquetado para NPU. El repositorio contiene tres artefactos: un export IRON para la NPU AMD XDNA2 (2,14 GB), un export Core AI para el Apple Neural Engine (0,96 GB, compilado en el primer uso o precompilado por chip con carpetas `coreai-h13g` a `coreai-h17g` para M1 a M5 y sus variantes c/s/d) y una carpeta `any` con las tablas de embeddings y el tokenizer (0,21 GB) que comparten todas las NPU. El archivo `config.json` es la lista de contenidos de bonsaiai, no una configuracion de transformers.
+La innovacion tecnica de esta publicacion es la conversion y el empaquetado para NPUs. Para AMD se usa una exportacion IRON; para Apple, una exportacion Core AI con tablas de consulta de 8 bits (`embed-r1-lut8-s128-s1024`), compilada en el dispositivo la primera vez o precompilada por chip (`coreai-h13g` a `coreai-h17g`); para Qualcomm, contextos precompilados por el driver del HTP (`qnn-v73` para Snapdragon X, `qnn-v81` para Snapdragon X2) que evitan descargar el checkpoint y compilar en el dispositivo. La carpeta `any` contiene las tablas de embeddings y el tokenizer compartidos por todas las plataformas.
 
 ## Capacidades
 
-- Generacion de embeddings de frases de 2048 dimensiones para texto en japones.
-- Busqueda semantica y recuperacion de informacion mediante similitud vectorial.
-- Clustering de documentos y agrupamiento semantico.
-- Clasificacion de texto a partir de representaciones vectoriales.
-- Ejecucion en NPU AMD Ryzen AI (XDNA2) y Apple Neural Engine, sin GPU dedicada.
-- No soporta generacion de texto, tool calling, agentes ni vision segun la informacion disponible.
-- Capacidades multilingues: solo japones confirmado; resto no disponible.
+- Generacion de embeddings de frases de 2048 dimensiones para busqueda semantica, clustering y clasificacion.
+- Similitud semantica y recuperacion de documentos (retrieval) en japones.
+- Ejecucion sobre NPU sin GPU dedicada, con bajo consumo energetico.
+- Despliegue en AMD Ryzen AI (XDNA2: Strix Point y posteriores), Apple Neural Engine (macOS 27 o superior) y Qualcomm Hexagon (Snapdragon X y X2 con Windows on Arm).
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no aplica (modelo de embeddings, no generativo).
+- Capacidades multilingues: no detalladas; el modelo original esta orientado al japones.
+- Capacidades especiales: ninguna adicional documentada (no hay modo thinking, vision ni audio).
 
 ## Casos de uso
 
-- Busqueda semantica en corpus japoneses: el modelo genera embeddings de 2048 dimensiones que permiten indexar y recuperar documentos por similitud, ejecutandose en la NPU del portatil sin consumir GPU.
-- Clustering de documentacion interna: agrupar articulos, tickets o correos en japones por tematica usando los vectores generados, con el modelo corriendo en local sobre un Ryzen AI o un Mac con Neural Engine.
-- Clasificacion de texto en produccion: entrenar un clasificador ligero (regresion logistica o similar) sobre los embeddings para categorizar contenido, reduciendo el coste frente a un LLM generativo.
-- Deduplicacion y near-duplicate detection: comparar embeddings de registros para detectar contenido repetido en bases de datos japonesas.
-- RAG local en dispositivos: usar el modelo como recuperador en un pipeline de generacion aumentada que corre integramente en el equipo del usuario, sin enviar datos a la nube.
-- Filtrado de contenido y moderacion: representar textos y compararlos contra vectores de referencia de categorias prohibidas, con inferencia de baja latencia en NPU.
-- Sistemas de recomendacion basados en contenido: vectorizar descripciones de productos o articulos en japones para calcular similitud entre elementos.
+- Busqueda semantica en corpus japoneses: el modelo genera embeddings de 2048 dimensiones que permiten indexar y recuperar documentos por similitud semantica en lugar de coincidencia lexica, adecuado para bases documentales en japones.
+- Clustering de documentos y tickets de soporte: agrupacion no supervisada de textos por tematica usando los embeddings como caracteristicas de entrada a algoritmos como k-means o HDBSCAN, ejecutable en portatiles con NPU.
+- Clasificacion de texto mediante embeddings: entrenamiento de clasificadores ligeros (regresion logistica, SVM) sobre los vectores generados, util para moderacion o categorizacion de contenido en japones.
+- Deduplicacion y deteccion de near-duplicates: comparacion de similitud coseno entre embeddings para eliminar contenido repetido en pipelines de datos, con la ventaja de ejecutarse en la NPU sin ocupar la GPU.
+- RAG (retrieval-augmented generation) en local: uso como recuperador en sistemas de preguntas y respuestas sobre documentacion japonesa, desplegado en equipos Copilot+ o Macs sin GPU dedicada.
+- Procesamiento por lotes en el borde (edge): generacion de embeddings en dispositivos con NPU integrada para aplicaciones de privacidad (los datos no salen del equipo), como indexacion de correo o notas personales.
+- Filtrado previo en pipelines de datos a gran escala: uso del modelo en portatiles o mini-PCs con Ryzen AI para preprocesar y enriquecer datos antes de enviarlos a clusters de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta distribucion remite a la card original de pfnet/plamo-embedding-1b para los datos de calidad del modelo, pero no los reproduce.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU AMD Ryzen AI (XDNA2: Strix Point y posteriores), en Linux (verificado) y Windows mediante XRT (no verificado). Memoria de maquina minima: 8 GB. Memoria en ejecucion: 2,1 GB. Descarga: 2,14 GB.
-- Apple Neural Engine en cualquier Mac con Core AI, macOS 27 o posterior. Memoria de maquina minima: 8 GB. Memoria en ejecucion: 1,4 GB. Descarga: 1,17 GB.
-- Chips Apple soportados por carpeta precompilada: h13g (M1), h14g (M2), h15g (M3), h16g (M4), h17g (M5) y variantes c/s/d. Un Mac sin carpeta para su chip compila `coreai` en el primer uso.
-- No requiere GPU dedicada; no se ejecuta con transformers, llama.cpp ni ONNX.
-- Despliegue mediante la herramienta bonsaiai: `bonsaiai-chat -m plamo-embedding-1b`. Descarga manual de una parte: `hf download bonsaiai/plamo-embedding-1b --include "amd-xdna2/*"`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no aplica (el modelo se ejecuta en NPU, no en GPU).
+- Memoria del sistema requerida: 8 GB minimos de maquina; consumo en ejecucion de 1,4 GB (Apple) o 2,1 GB (AMD y Qualcomm).
+- Descarga segun plataforma: 2,14 GB (AMD XDNA2), 1,17 GB (Apple Core AI), 2,14 GB (Qualcomm Hexagon v73 y v81).
+- Hardware compatible: AMD Ryzen AI (XDNA2, Strix Point y posteriores); Apple Neural Engine en cualquier Mac con Core AI (macOS 27 o superior); Qualcomm Hexagon NPU (Snapdragon X con qnn-v73, Snapdragon X2 con qnn-v81) en Windows on Arm.
+- GPU dedicada: no necesaria; el modelo no esta pensado para ejecutarse en GPU.
+- Opciones de despliegue: exclusivamente el runtime bonsaiai (`bonsaiai-chat -m plamo-embedding-1b`). No es compatible con transformers, llama.cpp ni ONNX.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension de embeddings | Licencia | Ejecucion en NPU |
+| Modelo | Parametros | Contexto | Licencia | Ejecucion en NPU | Formato |
 |---|---|---|---|---|---|
-| bonsaiai/plamo-embedding-1b | no disponible (nombre indica 1B) | no disponible | 2048 | apache-2.0 | Si (AMD XDNA2, Apple ANE) |
-| pfnet/plamo-embedding-1b | no disponible (nombre indica 1B) | no disponible | 2048 | apache-2.0 | No (formato transformers) |
-| Alternativas de embeddings multilingues | no disponible | no disponible | no disponible | no disponible | no disponible |
+| bonsaiai/plamo-embedding-1b (esta ficha) | 1B | no disponible | Apache 2.0 | Si (AMD XDNA2, Apple ANE, Qualcomm Hexagon) | Artefactos bonsaiai |
+| pfnet/plamo-embedding-1b (modelo base) | 1B | no disponible | Apache 2.0 | No (requiere GPU/CPU) | safetensors (transformers) |
+| Otros modelos de embeddings de 1B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con otros modelos de embeddings queda limitada a la relacion con el modelo base original, del que esta distribucion es una conversion cuantizada. No se dispone de datos de rendimiento comparado en la informacion proporcionada.
+La comparativa se limita al modelo base, ya que la informacion proporcionada no incluye datos de rendimiento ni de otros modelos de embeddings comparables ejecutables en NPU.
 
 ## Limitaciones y advertencias
 
-- El repositorio solo funciona con la herramienta bonsaiai; no es compatible con transformers, llama.cpp ni ONNX, y su `config.json` no es una configuracion de transformers.
-- Modelo especializado en japones; el rendimiento en otros idiomas no esta documentado.
-- Al ser una conversion cuantizada, puede existir una perdida de calidad en los embeddings respecto a los pesos originales en precision completa; no se cuantifica en la informacion disponible.
-- El soporte en Windows mediante XRT esta marcado como no verificado por el autor.
-- En Mac, la primera ejecucion compila el modelo para el chip si no existe carpeta precompilada, lo que anade latencia inicial.
-- Riesgo de sesgos y alucinacion: no documentado en la informacion disponible; al ser un modelo de embeddings, el riesgo principal es la representacion sesgada de textos, no la generacion de contenido falso.
-- Licencia apache-2.0, que permite uso comercial; la conversion derivada mantiene la misma licencia.
-- La fecha de creacion del repositorio (2026-12-08) y el ecosistema bonsaiai son recientes; la madurez y el mantenimiento del proyecto no se pueden evaluar con la informacion disponible.
+- El modelo solo funciona con el runtime bonsaiai; no es compatible con transformers, llama.cpp ni ONNX, lo que limita su portabilidad y su integracion en stacks existentes.
+- La model card no documenta sesgos conocidos, riesgo de alucinacion (no aplica al ser un modelo de embeddings) ni limitaciones de contexto; esa informacion debe consultarse en la model card de PFN.
+- El modelo original esta orientado al japones; la cobertura de otros idiomas no esta detallada y su rendimiento fuera del japones es incierto.
+- La licencia Apache 2.0 permite uso comercial, pero cualquier uso derivado debe cumplir los terminos del modelo base de PFN.
+- La ejecucion en Windows con AMD es experimental: la model card indica que solo se ha verificado en Linux y que Windows via XRT no esta comprobado.
+- La version para Apple requiere macOS 27 o superior, lo que excluye versiones anteriores del sistema.
+- El repositorio tiene un numero muy bajo de descargas (54) y cero likes, lo que sugiere poca validacion por parte de la comunidad.
+- No se ofrecen garantias de latencia ni throughput en las plataformas soportadas.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta distribucion: https://huggingface.co/bonsaiai/plamo-embedding-1b
+- Repositorio en Hugging Face: https://huggingface.co/bonsaiai/plamo-embedding-1b
 - Modelo base: https://huggingface.co/pfnet/plamo-embedding-1b
 - Licencia del modelo base: https://huggingface.co/pfnet/plamo-embedding-1b/blob/main/LICENSE.txt
-- Repositorio de la herramienta bonsaiai: https://github.com/shibukawa/bonsaiai
+- Runtime bonsaiai: https://github.com/shibukawa/bonsaiai

@@ -2,97 +2,89 @@
 
 ## Resumen
 
-SHARKTRACK-1-0 es un repositorio publicado en Hugging Face por la organizacion Addax-Data-Science cuyo contenido es una redistribucion de modelos de codigo abierto pensada para facilitar su integracion en AddaxAI, la plataforma de la propia organizacion. El desarrollo original del modelo se atribuye a Filippo Varini, y el repositorio remite a la pagina del proyecto SharkTrack, al articulo arXiv 2407.20623 y al repositorio GitHub filippovarini/sharktrack, que actua como fuente de la licencia.
+SHARKTRACK-1-0 es un modelo de visión por computador orientado a la detección y el seguimiento de tiburones en vídeo submarino, desarrollado originalmente por Filippo Varini y redistribuido en Hugging Face por Addax Data Science para su integración con la plataforma AddaxAI. No se trata de un modelo de lenguaje: es un detector/rastreador entrenado específicamente para identificar escualos en grabaciones de cámaras subacuáticas, una tarea crítica para el monitoreo de poblaciones y la conservación marina.
 
-La model card del repositorio esta practicamente vacia: el unico contenido sustantivo es el aviso de redistribucion, los enlaces al autor original y la indicacion de que cada modelo conserva su licencia y atribucion originales. No se declaran arquitectura, numero de parametros, longitud de contexto, idiomas, licencia concreta ni formato de pesos, y el tamano del repositorio figura como 0,0 GB, lo que sugiere que los pesos no estan alojados en este espacio o que se sirven por otra via.
+El repositorio de Hugging Face actúa como espejo de conveniencia: contiene los pesos originales (`sharktrack.pt`) con un pequeño bloque de metadatos añadido para que el paquete MegaDetector pueda cargarlos, sin modificar los pesos en sí. El desarrollo técnico se documenta en el artículo arXiv 2407.20623, que describe el pipeline de detección y tracking asociado.
 
-Por tanto, esta ficha describe un artefacto de distribucion mas que un modelo documentado: cualquier evaluacion tecnica rigurosa exige consultar el repositorio GitHub original y el articulo citado. La relevancia actual del repositorio es limitada como modelo en si (0 descargas y 0 likes en el momento de la consulta), pero si es util como punto de entrada al ecosistema SharkTrack y a su integracion en AddaxAI.
+La relevancia actual radica en que automatiza un trabajo de anotación manual que tradicionalmente consume miles de horas de revisión de vídeo, y lo empaqueta en un formato cargable por herramientas de ecología computacional ya extendidas (MegaDetector/AddaxAI). El repositorio tiene un tamaño de 0.0 GB reportado, lo que sugiere que los pesos podrían no estar materializados en el momento de la consulta o que el contenido es mínimo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible en la model card; se indica que cada modelo conserva su licencia original y se remite a los ficheros de licencia del repositorio GitHub original |
-| Formato de pesos | no disponible (el repositorio ocupa 0,0 GB segun Hugging Face) |
-| Desarrollador original | Filippo Varini |
-| Distribuidor | Addax Data Science |
-| Uso previsto declarado | redistribucion para integracion en AddaxAI |
-| Fecha de creacion en Hugging Face | 2026-09-11 (fecha indicada por la plataforma) |
-| Ultima actualizacion | 2026-09-11 |
-| Descargas / likes | 0 / 0 |
-| Etiquetas declaradas | arxiv:2407.20623, region:us |
+| Arquitectura | no disponible (detector/rastreador de visión; detalles en arXiv 2407.20623) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (no es un modelo lingüístico) |
+| Licencia | MIT |
+| Formato de pesos | `.pt` (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en el material proporcionado. La model card no menciona si se trata de un transformer, una CNN de vision, un modelo MoE, una arquitectura hibrida o cualquier otra familia. Tampoco se detallan el numero de parametros, la composicion del dataset de entrenamiento, el volumen de tokens, ni si hubo fases de ajuste fino con RLHF, DPO u otras tecnicas de alineamiento.
+La información proporcionada no detalla la arquitectura interna del modelo. Se trata de un modelo de visión por computador para detección de objetos y seguimiento en vídeo, empaquetado en un fichero de pesos PyTorch (`sharktrack.pt`). Los detalles técnicos del diseño, el dataset de entrenamiento y el procedimiento de anotación se remiten al artículo arXiv 2407.20623, que no se incluye en la información disponible.
 
-El unico dato tecnico indirecto es la referencia al articulo arXiv 2407.20623, que constituye la fuente primaria para conocer el diseno del sistema. Del nombre del proyecto y del contexto de publicacion (integracion en AddaxAI, una plataforma de analisis de imagenes) se puede inferir que el modelo esta orientado a tareas de vision por computador, probablemente deteccion o seguimiento de tiburones en video submarino, pero esta inferencia no esta confirmada por ninguna fuente incluida en la informacion disponible y no debe tomarse como un hecho verificado.
+El único dato técnico confirmado sobre el empaquetado es que Addax Data Science añadió un bloque de metadatos al fichero de pesos para que el paquete MegaDetector pueda cargarlo, sin alterar los pesos originales. No se dispone de información sobre número de tokens, composición del dataset, ni sobre si se aplicaron técnicas de ajuste fino o aumento de datos.
 
 ## Capacidades
 
-La informacion proporcionada no permite enumerar capacidades concretas del modelo. La model card no incluye seccion de capacidades, ejemplos de uso, demos ni descripcion funcional. Los unicos elementos disponibles son:
-
-- Redistribucion para integracion con AddaxAI, segun declara el propio repositorio.
-- Referencia a un proyecto denominado SharkTrack y a su pagina informativa.
-- Referencia a una publicacion cientifica (arXiv 2407.20623).
-- Vinculacion a un repositorio GitHub que contiene la licencia original.
-
-No hay datos sobre generacion de texto, razonamiento, codigo, matematicas, vision, soporte de tool calling, capacidades de agente, multilingueismo ni modos especiales de inferencia (thinking mode, audio, etc.). Cualquier afirmacion al respecto seria especulativa.
+- Detección de tiburones en imágenes y fotogramas de vídeo submarino.
+- Seguimiento (tracking) de individuos a lo largo de secuencias de vídeo.
+- Integración con el ecosistema MegaDetector y la plataforma AddaxAI.
+- Carga directa como pesos PyTorch (`.pt`) en pipelines de inferencia personalizados.
+- No dispone de capacidades de generación de texto, razonamiento, código ni matemáticas.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No es multilingüe: no procesa lenguaje natural.
 
 ## Casos de uso
 
-Los siguientes escenarios se derivan exclusivamente del contexto declarado (integracion en AddaxAI y proyecto SharkTrack) y se marcan como inferencias no confirmadas por la documentacion del repositorio. Deben validarse contra el repositorio GitHub original y el articulo antes de cualquier despliegue.
-
-- Analisis automatizado de video submarino: si el modelo implementa deteccion o seguimiento visual, encajaria en pipelines que procesan grabaciones de camaras subacuaticas para localizar individuos, reduciendo la revision manual de horas de metraje.
-- Monitorizacion de poblaciones de tiburones: uso en programas de conservacion que necesitan estimar presencia, frecuencia y patrones de aparicion de especies a partir de footage recogido con cebos o estaciones fijas.
-- Integracion en la plataforma AddaxAI: el proposito declarado del repositorio es precisamente servir como componente listo para usar dentro de AddaxAI, de modo que el caso de uso mas directo es su carga como modulo dentro de ese flujo de trabajo.
-- Etiquetado asistido para investigadores: preanotacion de grandes volumenes de video o imagen para que el personal cientifico revise y corrija, acelerando la creacion de datasets anotados.
-- Turismo y seguridad en playas: deteccion temprana de presencia de escualos en zonas de bano, siempre que la latencia y la tasa de falsos positivos sean las adecuadas para operacion en tiempo real.
-- Investigacion en vision por computador aplicada: uso del modelo y del articulo asociado como baseline reproducible para comparar tecnicas de deteccion o seguimiento en dominios de imagen submarina con poca visibilidad y oclusiones frecuentes.
-- Estudios de comportamiento y ecologia: extraccion de trayectorias y metricas de movimiento a partir de las detecciones, para analisis posteriores de patrones espaciotemporales.
+- Monitoreo de poblaciones de tiburones: el modelo procesa grabaciones de cámaras subacuáticas (BRUV, cámaras fijas) para contar y rastrear individuos, reduciendo la revisión manual de horas de vídeo.
+- Conservación marina y estudios de biodiversidad: permite generar series temporales de avistamientos en áreas protegidas y detectar cambios en la presencia de especies.
+- Investigación académica en ecología: integrado en flujos de AddaxAI, facilita la anotación asistida y la reproducibilidad de estudios publicados con el artículo arXiv 2407.20623.
+- Análisis de vídeo de cámaras trampa submarinas: automatiza el filtrado de fotogramas vacíos y la extracción de clips con presencia de tiburones para revisión posterior.
+- Evaluación de impacto ambiental: permite cuantificar la presencia de tiburones antes y después de intervenciones costeras o pesqueras.
+- Educación y divulgación: alimenta visualizaciones y demos interactivas de detección en directo sobre vídeo submarino.
+- Integración en pipelines de ciencia ciudadana: procesa lotes de vídeos enviados por voluntarios y prioriza los que contienen detecciones para validación humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall, mAP ni comparaciones con otros sistemas, y la busqueda web realizada no ha devuelto resultados relacionados con el modelo (los resultados obtenidos corresponden al antilope addax y a empresas no vinculadas). Para datos de evaluacion hay que acudir al articulo arXiv 2407.20623.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-No se dispone de datos de VRAM, GPU recomendadas, latencia ni throughput en la informacion proporcionada. Observaciones derivadas de los metadatos:
-
-- Tamano del repositorio: 0,0 GB. No hay pesos alojados en el espacio de Hugging Face, por lo que no es posible estimar el consumo de memoria a partir del repositorio.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, ONNX Runtime, TensorRT): no disponible.
-- Latencia y throughput: no disponible.
-- Nota practica: al tratarse de una redistribucion, los requisitos reales dependen del modelo original y deben consultarse en filippovarini.com/sharktrack y en el repositorio GitHub del autor.
+- VRAM estimada para inferencia: no disponible (depende del tamaño real del fichero de pesos, que el repositorio reporta como 0.0 GB).
+- GPU recomendadas: no disponibles; al ser un modelo de visión por computador, una GPU consumer moderna (RTX 3060 o superior) es habitualmente suficiente para este tipo de detectores, pero no hay datos confirmados.
+- Compatibilidad con GPU consumer: no confirmada por falta de especificaciones.
+- Opciones de despliegue: carga directa de pesos PyTorch (`.pt`) mediante el paquete MegaDetector; integración con AddaxAI. No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de visión).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no identifica la categoria tecnica del modelo (vision, lenguaje, multimodal), su tamano ni sus resultados, por lo que no es posible establecer una comparacion fundamentada con alternativas. Cualquier tabla comparativa requeriria primero determinar, a partir del articulo arXiv 2407.20623, que tipo de modelo es y que tarea resuelve.
+| Modelo | Tipo | Licencia | Contexto / entrada | Disponibilidad |
+|---|---|---|---|---|
+| SHARKTRACK-1-0 | Detector/rastreador de tiburones | MIT | Vídeo/imagen submarina | Hugging Face (espejo) y GitHub |
+| MegaDetector | Detector genérico de fauna | no disponible | Imagen/vídeo de cámara trampa | no disponible |
+| Modelos genéricos de detección de objetos (p. ej. YOLO) | Detección genérica | varía | Imagen/vídeo | Amplia |
+
+No se dispone de datos de rendimiento comparativo entre SHARKTRACK-1-0 y estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: el contenido publicado es unicamente un aviso de redistribucion, sin documentacion tecnica util para evaluacion.
-- Trazabilidad de licencia: la licencia no aparece en la model card. El repositorio indica que cada modelo conserva su licencia original y remite a los ficheros de licencia del proyecto de origen; es obligatorio revisarlos antes de cualquier uso comercial.
-- Ausencia de pesos: con 0,0 GB de tamano de repositorio, es probable que los pesos no esten alojados en Hugging Face. No se puede verificar la integridad ni la version de los artefactos desde este espacio.
-- Sin validacion de terceros: 0 descargas y 0 likes implican ausencia de uso reportado y de evidencia externa de funcionamiento.
-- Riesgo de alucinacion y sesgos: no evaluable con la informacion disponible; no hay datos sobre el dataset de entrenamiento ni sobre su composicion demografica, geografica o de especies.
-- Limitaciones de contexto e idioma: no disponibles.
-- Uso en produccion: no se recomienda desplegar este artefacto sin antes consultar el repositorio GitHub original, verificar la licencia aplicable y validar el rendimiento en el dominio concreto de aplicacion.
-- Fechas de publicacion: las marcas temporales de Hugging Face (2026) son posteriores a la fecha estandar de la consulta; conviene confirmarlas en la plataforma.
-- Resultados de busqueda no relacionados: las busquedas web devolvieron paginas sobre el antilope addax y empresas homonimas, sin relacion con el modelo. No se ha encontrado informacion independiente que lo respalde.
+- El repositorio es una redistribución: la responsabilidad sobre los pesos y su comportamiento recae en el desarrollador original (Filippo Varini).
+- El tamaño reportado del repositorio (0.0 GB) sugiere que los pesos podrían no estar completamente materializados o que el contenido es mínimo; conviene verificar la descarga antes de usarlo en producción.
+- Modelo especializado en una única tarea (detección de tiburones en vídeo submarino); no es reutilizable para otras especies o dominios sin reentrenamiento.
+- No hay información sobre sesgos, tasas de falsos positivos/negativos ni condiciones de iluminación o turbidez del agua en las que el modelo degrade.
+- Riesgo de alucinación no aplicable en el sentido lingüístico, pero sí de falsas detecciones en escenas con oclusión, baja visibilidad o especies morfológicamente similares.
+- Licencia MIT permite uso comercial, pero los usuarios deben revisar las licencias individuales de los modelos redistribuidos y cumplir sus términos.
+- No se documentan limitaciones de idioma porque el modelo no procesa texto.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Addax-Data-Science/SHARKTRACK-1-0
-- Pagina del proyecto SharkTrack: https://www.fvarini.com/sharktrack
-- Articulo cientifico (arXiv 2407.20623): https://arxiv.org/abs/2407.20623
-- Repositorio y licencia originales: https://github.com/filippovarini/sharktrack
-- Plataforma AddaxAI: https://addaxdatascience.com/addaxai/
-- Sitio de Addax Data Science: https://addaxdatascience.com/
+- Hugging Face: https://huggingface.co/Addax-Data-Science/SHARKTRACK-1-0
+- Artículo arXiv: https://arxiv.org/abs/2407.20623
+- Repositorio GitHub (licencia y código): https://github.com/filippovarini/sharktrack
+- Página del desarrollador: https://www.fvarini.com/sharktrack
+- AddaxAI: https://addaxdatascience.com/addaxai/
+- Addax Data Science: https://addaxdatascience.com/

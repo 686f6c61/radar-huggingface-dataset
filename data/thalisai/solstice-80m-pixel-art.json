@@ -5,7 +5,7 @@
   "author": "ThalisAI",
   "url": "https://huggingface.co/ThalisAI/solstice-80m-pixel-art",
   "created_at": "2026-12-02T23:09:26.000Z",
-  "updated_at": "2026-12-10T05:17:15.000Z",
+  "updated_at": "2026-12-12T18:33:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",

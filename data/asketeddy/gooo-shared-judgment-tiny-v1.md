@@ -2,124 +2,94 @@
 
 ## Resumen
 
-`asketeddy/gooo-shared-judgment-tiny-v1` es un modelo especialista diminuto, publicado por el usuario asketeddy, cuyo único cometido es elegir entre ocho rutas legales de cuerpo Gooo ("Gooo body paths") a partir de contextos de intención en coreano e inglés ligados a código fuente. No es un modelo general de texto a código ni un checkpoint de Transformers: se trata de un juez local que puntúa decisiones acotadas dentro del ecosistema del compilador `meta-ontology-go` y del repositorio de investigación `gooo-neural-decision-experiments`. El modelo consume contextos de intención completos, mantiene alternativas tipadas legales, expectativas finitas y continuación determinista, y delega la autoridad del código fuente en Gooo.
+gooo-shared-judgment-tiny-v1 es un modelo minúsculo publicado por el usuario asketeddy en Hugging Face, orientado a la construccion asistida de programas en Gooo, un lenguaje de metaprogramacion basado en Go. El modelo actua como un "juez local" que sugiere una unica direccion de ensamblaje de grafos de programa; una vez construido el grafo compilado, las ejecuciones posteriores sobre nuevas entradas se realizan sin llamadas adicionales al modelo. Esta concepcion lo aleja de los LLM generativos convencionales y lo situa como un componente de decision discreta dentro de un pipeline de compilacion.
 
-La arquitectura no es un transformer, sino una red neuronal local compartida de tipo `256 -> 8 -> 2` reutilizada sobre tres decisiones ordenadas (juez compartido), con 2.072 parámetros entrenables frente a los 18.656 de la variante densa de control. Ambos exportan el mismo ABI Go `768 -> 24 -> 8`, de modo que el experimento no reduce los tensores residentes de ejecución pese a reducir drásticamente los parámetros entrenables. Se generaron seis exportaciones (FP32, PTQ y QAT para cada variante) y se conservaron todos los diarios de actualizaciones y épocas.
+El repositorio ocupa aproximadamente 0,1 GB y los pesos publicados son de tipo ternario (trits empaquetados a cinco por byte, es decir, unos 1,6 bits almacenados por elemento de matriz), con sesgos en FP32. La model card describe experimentos de cuantizacion PTQ y QAT con ficheros de pesos de 3.854 bytes cada uno, frente a 74.624 bytes en la cohorte FP32. El modelo declara soporte para ingles y coreano, licencia MIT y etiquetas que lo vinculan a Go, metaprogramacion y modelos tiny.
 
-Su relevancia es de investigación más que de producto: sirve para medir si la composición con parámetros compartidos mejora la completitud y la continuación acotada en un espacio finito de programas, comparándola con una red densa equivalente. El propio autor advierte que los resultados son una comparación de arquitecturas sobre una cohorte conocida (con vistas de desarrollo ya observadas en estudios previos), no una medida de generalización a lenguajes no vistos ni una precisión sobre un holdout intacto.
+Su relevancia actual es acotada pero interesante: demuestra un patron de uso en el que un modelo diminuto guia una sola vez la construccion de un artefacto determinista y luego se retira del bucle de ejecucion, reduciendo el coste por peticion a tiempo de CPU. No obstante, no hay informacion publica sobre arquitectura de red, numero de parametros, contexto o benchmarks estandar, por lo que su evaluacion como modelo de proposito general es limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal local compartida `256 -> 8 -> 2` reutilizada sobre tres decisiones ordenadas (juez compartido); no es un transformer. Exporta ABI Go `768 -> 24 -> 8` |
-| Parametros totales | 2.072 entrenables en la variante compartida; 18.656 en la variante densa de control |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible en términos de ventana textual; consume contextos de intención coreano/inglés ligados a fuente completa, con 16 expectativas finitas independientes por vista inicial |
-| Tipos de cuantizacion | FP32, PTQ (cuantización post-entrenamiento) y QAT (cuantización con conciencia de entrenamiento); incluye etiqueta "ternary" |
+| Arquitectura | no disponible (modelo de decision discreta integrado en el compilador Gooo; no se detalla la topologia de red) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | ternaria (trits empaquetados a 5 por byte, ~1,6 bits por elemento de matriz); sesgos en FP32; variantes PTQ y QAT |
 | Idiomas soportados | en, ko |
-| Licencia | mit |
-| Formato de pesos | Exportaciones al ABI Go `768 -> 24 -> 8` (seis exportaciones: FP32/PTQ/QAT de ambas variantes); no es safetensors, GGUF ni checkpoint de Transformers |
-
-Datos adicionales: identificador `asketeddy/gooo-shared-judgment-tiny-v1`, autor asketeddy, pipeline no disponible, 0 descargas y 0 likes en el momento de la consulta, tamaño de repositorio 0,0 GB, creado el 2026-10-02 y actualizado el 2026-10-02.
+| Licencia | MIT |
+| Formato de pesos | no disponible (la model card menciona ficheros de pesos de 3.854 bytes con sesgos FP32, sin especificar safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-Ambos brazos del experimento partieron de la misma receta de inicialización fresca en Go; no se usó ningún peso preentrenado ni destilado (tampoco Laya ni pesos de estudiante). Cada brazo completó 800 actualizaciones FP32 y 800 actualizaciones QAT sobre MPS local, lo que suma 3.200 actualizaciones reales. La variante compartida reutiliza una red `256 -> 8 -> 2` sobre tres decisiones ordenadas, mientras que el control denso reproduce los hashes de pesos del modelo anterior de realimentación de conjuntos. El autor verifica que el error absoluto máximo entre Go y la exportación fue de 0,000001073, por debajo del umbral declarado de 0,00001, y que una auditoría independiente en Go confirmó los empates de matrices compartidas, los ceros estructurales, la composición conjunta de puntuaciones de bits y las 288 predicciones de paridad.
+La informacion disponible no describe la arquitectura interna del modelo (transformer, MoE, SSM u otra). Lo que si se detalla es su funcion: un modelo de eleccion entera que, dado un contexto de ordinal de campo con nombre, transfiere decisiones de seleccion a alternativas de campo dentro de constructores de registro en Gooo. La model card indica que las entradas de caso y las salidas esperadas quedan excluidas del contexto, lo que sugiere un entrenamiento supervisado sobre decisiones de ensamblaje mas que sobre generacion de texto libre.
 
-Los datos de entrenamiento provienen de un banco de características inmutable de origen/profesor con 10.739 filas, organizado en 1.024 grupos de programas de entrenamiento, 256 de calibración y 256 de desarrollo. El conjunto de desarrollo contiene 512 vistas coreano/inglés y ya había sido observado en estudios anteriores, por lo que el autor insiste en que los números son una comparación de arquitecturas sobre una cohorte conocida y no una precisión sobre datos no vistos. La innovación técnica central es la composición compartida de matrices (frente a la densidad completa) aplicada a una continuación acotada y determinista, con ejecución Go nativa inmediata tras cada generación.
+En cuanto a cuantizacion, se documentan dos pilotos, uno de post-training quantization (PTQ) y otro de quantization-aware training (QAT), que ejecutan una peticion sobre el compilador limpio `cb316851` y alcanzan 15/15 campos de seleccion y 14/14 salidas compiladas con 18.752 bytes de tensor residente cada uno. Las matrices reales empaquetan cinco trits por byte y cada fichero completo de pesos pesa 3.854 bytes incluyendo sesgos FP32. La model card corrige explicitamente una descripcion anterior de "2 bits" y aclara que 1,58 bits describe el contenido de informacion ternaria. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Selección acotada entre ocho rutas legales de cuerpo Gooo a partir de contextos de intención coreano/inglés ligados a código fuente.
-- Puntuación inicial completa por vista con 16 expectativas finitas independientes por vista.
-- Continuación determinista: ordenación de las ocho máscaras a partir de la predicción inicial y repetición de sus objetivos finitos verificados, sin llamada de realimentación adaptable.
-- Generación inmediata seguida de ejecución real: cada generación se acompañó de `gooo body-execute`, sin barrera de generación por lotes ni llamada al modelo tras la emisión.
-- Decodificación de recibos Gooo declarados mediante el decodificador real del compilador, con preservación exacta de los bytes padre y dimensiones no relacionadas (0 llamadas en tiempo de ejecución a modelos o proveedores).
-- Capacidad bilingüe coreano/inglés a nivel de entrada, aunque la alineación de intención entre idiomas no está resuelta.
-- Soporte de cuantización ternaria, con variantes FP32, PTQ y QAT.
-
-No se documenta soporte de tool calling, function calling, uso como agente, razonamiento multi-paso genérico, visión, audio ni modo de pensamiento. El autor declara explícitamente que no es un modelo general de texto a código.
+- Decision de ensamblaje de grafos de programa Gooo: sugiere una direccion de construccion una sola vez por peticion.
+- Seleccion de alternativas de campo en constructores de registro, con un presupuesto de intentos configurable (1/2/4/8).
+- Transferencia de un modelo de eleccion entera a alternativas de campo mediante contexto de ordinal de campo con nombre.
+- Ejecucion determinista posterior: una vez compilado el grafo, las suites en tiempo de ejecucion realizan cero llamadas al modelo.
+- Soporte de idiomas en ingles y coreano segun los metadatos del repositorio.
+- No se documentan capacidades de generacion de texto libre, codigo general, matematicas, vision, audio, tool calling ni razonamiento multi-paso mas alla del caso de uso especifico descrito.
 
 ## Casos de uso
 
-- Investigación en metaprogramación Go: el modelo sirve para estudiar cómo una red de 2.072 parámetros compartidos elige entre rutas legales de cuerpo Gooo dentro del compilador `meta-ontology-go`, un escenario de síntesis de programas acotada y verificable.
-- Comparación de arquitecturas en modelos diminutos: permite medir de forma controlada si compartir parámetros mejora la completitud inicial (de 18,55% a 22,07% en funciones completas con FP32) frente a una red densa de 18.656 parámetros, con todos los diarios conservados.
-- Verificación de paridad Go/exportación: encaja en pipelines de compiladores que necesitan comprobar que la exportación reproduce el comportamiento en Go con un error absoluto máximo declarado de 0,000001073.
-- Generación y ejecución inmediata de programas Gooo: con 96 generaciones, 320 predicciones reales, 192 ejecuciones nativas y 4.608 valores ordenados, el modelo se usa en bucles donde cada salida se valida de inmediato contra expectativas finitas.
-- Estudio de alineación bilingüe coreano/inglés: al registrar desacuerdos de máscara por idioma (por ejemplo, 255/256 en shared FP32), sirve como banco de pruebas para medir cuánto diverge la intención entre KO y EN y con qué frecuencia ambos idiomas aciertan o fallan conjuntamente.
-- Auditoría de cuantización PTQ frente a QAT: las seis exportaciones permiten analizar cómo degradan o mejoran la completitud y el desacuerdo bilingüe según el método de cuantización en un modelo ternario.
-- Despliegue en entornos muy restringidos de memoria: con kernels Go en caliente de 35,7–41,8 microsegundos por predicción y cero asignaciones de heap en `PredictInto` caliente válido, es apto para inferencia embebida en el propio binario Go.
-- Reproducibilidad de artefactos de investigación: los recibos, el `go-audit.json` y las referencias de commits permiten reproducir y auditar cada resultado sin dependencia de modelos o proveedores externos en tiempo de ejecución.
+- Construccion asistida de grafos Gooo en un compilador: el modelo propone una direccion de ensamblaje para los inputs actuales y el compilador retiene el grafo compilado, de modo que las ejecuciones posteriores no requieren inferencia.
+- Seleccion de campos en constructores de registro: con un presupuesto de intentos de 1 a 8, el modelo elige entre alternativas de expresion declaradas, alcanzando 15/15 campos de seleccion y 14/14 salidas compiladas en el presupuesto completo.
+- Optimizacion de coste en pipelines de compilacion: al eliminar las llamadas al modelo tras la primera construccion, el coste por comando se reduce a tiempo de CPU (medianas de comando de unos 323-349 ms frente a predicciones de 18-31 microsegundos).
+- Despliegue en entornos con memoria muy restringida: los pesos ternarios de 3.854 bytes por fichero permiten incluir el modelo en binarios o artefactos de compilacion sin dependencias de GPU.
+- Validacion de decisiones de ensamblaje en CI: la model card documenta cohortes instaladas con 24 controles frescos y seis repeticiones guardadas, lo que encaja con verificaciones automatizadas de que las decisiones del modelo coinciden con las esperadas.
+- Experimentacion en cuantizacion extrema: los pilotos PTQ y QAT con empaquetado de cinco trits por byte sirven como referencia para estudiar el impacto de la cuantizacion ternaria en tareas de decision discreta.
+- Investigacion en metaprogramacion con modelos tiny: el patron de "una sugerencia, luego ejecucion determinista" es replicable en otros lenguajes o DSL con presupuestos de intentos acotados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado métricas del tipo MMLU, HumanEval o GSM8K en la información disponible; el modelo no es evaluable en esas tareas. La evaluación disponible es la tabla de completitud y continuación del propio autor:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card unicamente reporta metricas internas de los experimentos de ensamblaje:
 
-| Export | Initial complete /512 | Initial cases /8192 | Extra ranked attempts | Complete by budget 4 /512 | EN/KO mask disagreements /256 | Same-mask both wrong /256 |
-|---|---:|---:|---:|---:|---:|---:|
-| Dense FP32 | 95 | 2265 | 1572 | 289 | 256 | 0 |
-| Shared FP32 | 113 | 2592 | 1469 | 319 | 255 | 0 |
-| Dense PTQ | 74 | 1967 | 1595 | 285 | 45 | 180 |
-| Shared PTQ | 80 | 2052 | 1439 | 336 | 136 | 98 |
-| Dense QAT | 82 | 2050 | 1584 | 293 | 240 | 12 |
-| Shared QAT | 89 | 2191 | 1512 | 327 | 255 | 1 |
-
-Observaciones declaradas por el autor sobre estos datos: Shared FP32 eleva las funciones completas iniciales del 18,55% al 22,07%, la completitud de casos inicial del 27,65% al 31,64% y reduce los intentos ordenados extra un 6,55%. Su NLL sumada del conjunto de paso en desarrollo empeora de 975,663 a 992,402, pese a mejorar la NLL de calibración (de 1,812 a 1,752), lo que indica que la calidad de confianza y el comportamiento parcial/completo no se mueven juntos. La mayor ganancia en FP32 se da en operandos encadenados (de 8 a 20 vistas completas inicialmente, y de 220 a 149 intentos ordenados extra); comparación/asignación pasa de 185 a 194 intentos extra, ramas anidadas de 220 a 224 y asignaciones sucesivas de 113 a 124. Las regresiones y los recuentos por familia e idioma se conservan en `go-audit.json`.
-
-En la fase de generación inmediata y ejecución real: ocho familias, dos idiomas, configuración 20/4 y seis exportaciones produjeron 96 generaciones con 320 predicciones locales reales; las dos ejecuciones nativas rindieron 192 ejecuciones de programa y 4.608 valores ordenados, con 2.304/2.304 expectativas finitas superadas, de las cuales 768 usan entradas ausentes de la suite de selección actual (no reclamadas como holdout de entrenamiento).
+| Metrica | Valor reportado |
+|---|---|
+| Campos de seleccion completados (presupuesto 1/2/4/8) | 6/9/12/15 de 15 |
+| Casos de seleccion completos (presupuesto total) | 5/5 |
+| Salidas compiladas con nombre (presupuesto total) | 14/14 |
+| Campos de salida de registro (presupuesto total) | 21/21 |
+| Mediana de prediccion FP32 fresca (construccion de campos) | 18,792 microsegundos |
+| Mediana de prediccion a presupuesto completo (ensamblaje de campos) | 31,625 microsegundos |
+| Mediana de comando completo (modelo/determinista) | 323,462 ms / 324,194 ms |
+| Bytes de tensor residente por peticion ternaria | 18.752 bytes (frente a 74.624 bytes en FP32) |
+| Tamano de fichero de pesos ternario | 3.854 bytes (incluye sesgos FP32) |
+| Mediana de prediccion ternaria fresca | 18,792 microsegundos |
 
 ## Requisitos de hardware
 
-- Entrenamiento ejecutado sobre MPS local (Apple Silicon): los cuatro bucles de entrenamiento sumaron 33,84 segundos, excluyendo carga de entrada, exportación y auditorías.
-- CPU durante el entrenamiento: 72,4–85,5% de un núcleo; RSS máximo durante la vida del proceso, 541,77 MiB.
-- Memoria de GPU muestreada: asignación de tensores MPS cercana a 30,6 MiB en el pico y pool del driver MPS cercano a 1.040,7 MiB. El autor advierte que son medidas solapadas y no sumadas, y que no se midió el porcentaje de ocupación de GPU ni el incremento causal de CPU de todo el host.
-- Inferencia: kernels Go en caliente de 35,7–41,8 microsegundos por predicción, incluida la proyección de características, con cero asignaciones de heap en `PredictInto` caliente válido (la model card se corta aquí).
-- Cabe holgadamente en hardware de consumo: dado el tamaño (2.072 parámetros entrenables en la variante compartida, tensores MPS en decenas de MiB), no requiere A100 ni H100 y se ejecuta en CPU y en aceleradores integrados.
-- Opciones de despliegue: exportación y ejecución mediante ABI Go `768 -> 24 -> 8` y decodificador real del compilador `meta-ontology-go`. No aplican vLLM, llama.cpp, Ollama ni TGI, porque no es un transformer ni un checkpoint estándar.
-- Latencia declarada: 35,7–41,8 microsegundos por predicción en caliente. No se publica throughput agregado ni porcentaje de ocupación de GPU.
+- VRAM estimada para inferencia: practicamente nula; los pesos ternarios ocupan 3.854 bytes por fichero y el tensor residente 18.752 bytes, por lo que la inferencia puede ejecutarse en CPU.
+- GPU recomendadas: no se especifica ninguna; el modelo esta disenado para ejecutarse junto al compilador Gooo en el mismo proceso, sin aceleracion por GPU documentada.
+- Cabe en cualquier GPU consumer e incluso en entornos sin GPU, dado el tamano de los pesos.
+- Opciones de despliegue: integracion directa en el compilador Gooo y sus ejecutables locales; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: medianas de prediccion de 18-31 microsegundos; medianas de comando completo de 323-349 ms, que incluyen compilaciones nativas de Go y procesos hijos. El uso de CPU a nivel de host no se ha medido.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos externos comparables: el modelo no es un LLM ni un generador de código convencional, por lo que no se puede alinear con alternativas de la misma categoría en el sentido habitual. La comparación interna disponible es entre la variante compartida y el control denso del mismo experimento:
-
-| Criterio | Shared (juez compartido) | Dense (control denso) |
-|---|---:|---:|
-| Parámetros entrenables | 2.072 | 18.656 |
-| ABI de exportación | Go `768 -> 24 -> 8` | Go `768 -> 24 -> 8` |
-| Funciones completas iniciales (FP32) | 113/512 | 95/512 |
-| Casos iniciales (FP32) | 2592/8192 | 2265/8192 |
-| Intentos ordenados extra (FP32) | 1469 | 1572 |
-| Completas con presupuesto 4 (FP32) | 319/512 | 289/512 |
-| Desacuerdos de máscara EN/KO (FP32) | 255/256 | 256/256 |
-| NLL conjunta de desarrollo (FP32) | 992,402 | 975,663 |
-| NLL de calibración (FP32) | 1,752 | 1,812 |
-
-Frente a modelos de la misma categoría (LLM pequeños, modelos de código, clasificadores de intención): no disponible.
+No disponible. No se conocen en la informacion proporcionada modelos comparables de la misma categoria (modelos tiny de decision integrados en compiladores de lenguajes de metaprogramacion con pesos ternarios). Los modelos generativos de proposito general no son alternativas equivalentes por funcion ni por regimen de despliegue.
 
 ## Limitaciones y advertencias
 
-- Desalineación bilingüe severa: en FP32 compartido hay 255 desacuerdos de máscara sobre 256 entre coreano e inglés, y el autor subraya que la composición compartida no ha resuelto la alineación de intención KO/EN.
-- Coincidencia no implica corrección: el PTQ denso coincide en muchas máscaras erróneas, y "same-mask both wrong" alcanza 180/256 en dense PTQ y 98/256 en shared PTQ.
-- La cohorte de desarrollo contiene 512 vistas coreano/inglés ya observadas en estudios anteriores: los resultados no son generalización a lenguajes no vistos ni precisión sobre un holdout intacto.
-- Que el presupuesto ocho encuentre siempre una alternativa válida se debe al espacio de búsqueda finito exhaustivo, no a un juicio perfecto del modelo.
-- Regresiones concretas frente al denso: comparación/asignación (185 -> 194 intentos extra), ramas anidadas (220 -> 224) y asignaciones sucesivas (113 -> 124).
-- La NLL conjunta de desarrollo empeora en la variante compartida (de 975,663 a 992,402) pese a mejorar la NLL de calibración.
-- No es un modelo general de texto a código ni un checkpoint de Transformers; no debe esperarse tool calling, agentes ni generación libre de código.
-- La ejecución nativa no es un sandbox del sistema operativo ni una prueba de permisos arbitrarios del host: `permission_boundary` sigue siendo la primera dimensión no resuelta en todos los resultados.
-- Riesgo de sesgo: no se documenta análisis de sesgos demográficos ni de otro tipo; el alcance es un espacio acotado de rutas de programa.
-- Huella y adopción mínimas: 0 descargas, 0 likes y repositorio de 0,0 GB, lo que limita la validación externa.
-- Licencia MIT, sin restricciones declaradas para uso comercial, si bien el modelo depende del ecosistema `meta-ontology-go` y de su ABI para funcionar.
-- Medidas incompletas: no se midió el porcentaje de ocupación de GPU ni el incremento causal de CPU de todo el host; las cifras de memoria son solapadas y no sumables.
+- Ambito muy restringido: el modelo no es un LLM generativo de proposito general y no se documentan capacidades de texto, codigo o razonamiento fuera del ensamblaje de programas Gooo.
+- Datos ausentes: no se publican arquitectura, numero de parametros, longitud de contexto ni composicion del dataset de entrenamiento, lo que impide evaluar sesgos y robustez con rigor.
+- Rendimiento no validado fuera del ecosistema Gooo: las metricas reportadas son internas y dependen de compiladores concretos (`7acccf56`, `f6da667e`, `48f70275`, `cb316851`).
+- Riesgo de alucinacion no medido: al tratarse de un modelo de decision discreta, el fallo se manifiesta como seleccion incorrecta de campos o direcciones de ensamblaje, no como texto inventado; no hay tasas de error publicadas fuera de las cohortes descritas.
+- Limitaciones de idioma: solo se declaran ingles y coreano; no hay garantia de comportamiento en castellano.
+- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte.
+- Madurez: repositorio con cero descargas y cero likes en el momento de la consulta, creado en octubre de 2026; no hay evidencia de adopcion externa.
+- Dependencia de versiones concretas del compilador: los resultados pueden no reproducirse con otras revisiones de Gooo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/asketeddy/gooo-shared-judgment-tiny-v1
-- Repositorio de investigación: https://github.com/kimjooyoon/gooo-neural-decision-experiments
-- Compilador: https://github.com/kimjooyoon/meta-ontology-go
-- Pull request 1145 (integración en main): https://github.com/kimjooyoon/meta-ontology-go/pull/1145
-- Commit de integración en main: `464f387a88c535809d142be35bd54a595acece52`
-- Fuente de entrenamiento: `0f3249596b4dacdb34241e3b5e8b4cafac58b0df`
-- Auditoría independiente en Go: `8398f1994d65b75af0483db3fefd637eec99ced4`
-- Colector nativo: `06f595f2b5bdb05da530f5aa698528704611a63a`
-- Compilador de captura: `7a71f9871ae4b6cecf1f9e5e1170961a5e47ced8`
+- Hugging Face: https://huggingface.co/asketeddy/gooo-shared-judgment-tiny-v1
+- Compiler PR1228: https://github.com/kimjooyoon/meta-ontology-go/pull/1228
+- Compiler PR1225: https://github.com/kimjooyoon/meta-ontology-go/pull/1225
+- Followup PR14 (gooo-neural-decision-experiments): https://github.com/kimjooyoon/gooo-neural-decision-experiments/pull/14
+- Papers referenciados en los tags: arxiv:2006.08381, arxiv:1611.01989, arxiv:2402.17764

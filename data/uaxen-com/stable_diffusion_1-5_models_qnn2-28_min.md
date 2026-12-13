@@ -2,49 +2,49 @@
 
 ## Resumen
 
-`uaxen-com/stable_diffusion_1.5_models_qnn2.28_min` es un repositorio de pesos de Stable Diffusion 1.5 convertidos al formato QNN 2.28 (Qualcomm Neural Network) para su ejecución en hardware con aceleración NPU de Qualcomm, presumiblemente en dispositivos con chips Snapdragon. El autor, `uaxen-com`, publica una colección de modelos derivados de SD 1.5, incluyendo VAE de RealisticVision V6 y RealisticVision V5.1 Hyper, todos convertidos siguiendo una guía de conversión específica para SD 1.5 con clip skip 2.
+Este repositorio no contiene un modelo de lenguaje, sino una coleccion de pesos de Stable Diffusion 1.5 convertidos al formato QNN 2.28 (Qualcomm Neural Network) en su variante "min". El autor, uaxen-com, ha tomado diez checkpoints comunitarios de la familia SD 1.5 —principalmente modelos orientados a fotorrealismo publicados en Civitai— y los ha reempaquetado para su ejecucion en hardware con aceleracion NPU de Qualcomm.
 
-El modelo resuelve un problema de despliegue: permitir la inferencia de text-to-image de SD 1.5 en plataformas con NPU Qualcomm mediante el runtime QNN, en lugar de depender de GPU convencionales. El repositorio ocupa 2.0 GB, lo que es coherente con pesos de SD 1.5 en precisión reducida o cuantización para NPU, aunque no se detalla el esquema exacto de cuantización más allá de la etiqueta "min" en el nombre.
+El objetivo es permitir la inferencia de text-to-image en dispositivos moviles y plataformas embebidas con SoC Snapdragon, donde el runtime QNN puede aprovechar el motor Hexagon. Los pesos originales en safetensors se obtuvieron de fuentes publicas de Civitai (Realistic Vision, Unstable Illusion, RealFeel, 36Frames, Realspice, Fresh Photo, Analog Madness, entre otros) y se convirtieron siguiendo una guia publica y un script del propio autor.
 
-La relevancia actual es acotada: se trata de un artefacto de conversión para un ecosistema de hardware específico, sin model card técnica extensa, sin benchmarks publicados y sin licencia declarada en el repositorio, lo que limita su evaluación rápida y su uso en producción sin verificación adicional.
+Es relevante para desarrolladores que quieran desplegar generacion de imagenes en Android o en dispositivos con NPU Qualcomm sin partir de cero. El repositorio ocupa 13,5 GB y agrupa los diez modelos convertidos, no un unico checkpoint. No hay informacion sobre licencia, idiomas ni benchmarks en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión latente (Stable Diffusion 1.5), convertida a formato QNN 2.28 |
-| Parametros totales | no disponible (SD 1.5 base ronda los 860 M en UNet, pero no se confirma en el repo) |
+| Arquitectura | Stable Diffusion 1.5 (UNet + VAE + text encoder CLIP), convertida a QNN 2.28 |
+| Parametros totales | no disponible (depende del checkpoint; SD 1.5 base ronda 860M en UNet) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen; no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible; el nombre indica "qnn2.28_min" (formato QNN 2.28, presumiblemente cuantización mínima) |
-| Idiomas soportados | no disponibles |
+| Longitud de contexto | no disponible (prompt de texto; SD 1.5 usa CLIP con limite de 77 tokens) |
+| Tipos de cuantizacion | variante "min" de QNN 2.28; no se detalla el esquema exacto |
+| Idiomas soportados | no disponible (el text encoder CLIP es predominantemente ingles) |
 | Licencia | no disponible |
-| Formato de pesos | QNN 2.28 (según el nombre y la guía de conversión); no se confirma safetensors ni GGUF |
+| Formato de pesos | QNN 2.28 (modelos convertidos); los originales eran safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Stable Diffusion 1.5, un modelo de difusión latente con un autoencoder VAE, un UNet para el proceso de denoising y un text encoder CLIP. El repositorio no documenta entrenamiento propio: se limita a conversiones de pesos. En concreto, la model card indica que se obtuvieron VAE de RealisticVision V6 y RealisticVision V5.1 Hyper desde Civitai y que todos los modelos se convirtieron a `qnn2.28_min` con clip skip 2 siguiendo una guía de conversión para SD 1.5.
+La arquitectura subyacente es Stable Diffusion 1.5: un UNet de difusion latente con text encoder CLIP y un VAE para codificar y decodificar imagenes. Cada checkpoint del repositorio es un fine-tune comunitario de esa base, orientado a distintos estilos fotorrealistas (retrato, fotografia analogica, escenas cotidianas, fotogramas de video). No hay informacion sobre los datos de entrenamiento de cada fine-tune ni sobre el proceso de RLHF o DPO, ya que estos modelos se distribuyeron originalmente en Civitai sin detallar sus pipelines.
 
-No se especifican datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF/DPO, porque el autor no entrena un modelo nuevo. La innovación técnica, si puede llamarse así, es la conversión a QNN 2.28 para NPU Qualcomm, un paso de toolchain más que una innovación arquitectónica. Tampoco se detalla el esquema de cuantización (por ejemplo, int8, int16 o mixto) ni el proceso de calibración.
+La innovacion tecnica del repositorio es la conversion a QNN 2.28 en variante "min", que reduce el grafo y los pesos para que el runtime de Qualcomm pueda ejecutarlos en NPU. El autor documenta el procedimiento en una guia publica y en el script sd15conv de su repositorio de GitHub. No se especifica el numero de pasos de difusion, el scheduler ni el nivel de cuantizacion exacto aplicado durante la conversion.
 
 ## Capacidades
 
-- Generación de imágenes text-to-image mediante el pipeline declarado `text-to-image`.
-- Conversión orientada a inferencia en NPU Qualcomm con runtime QNN 2.28.
-- Inclusión de VAE de RealisticVision V6 y RealisticVision V5.1 Hyper, lo que sugiere variantes con estética fotorrealista.
-- Clip skip 2 aplicado en la conversión, un ajuste habitual en modelos SD 1.5 derivados para mejorar la coherencia del prompt.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-step ni capacidades de audio.
-- Capacidades multilingües: no disponibles; el text encoder CLIP de SD 1.5 tiene sesgo hacia inglés, pero no se confirma en la información.
-- No se documenta modo "thinking", visión ni otras capacidades especiales.
+- Generacion de imagenes a partir de texto (text-to-image) con los diez checkpoints incluidos.
+- Estilos fotorrealistas especializados: retrato realista, fotografia analogica, escenas cotidianas, fotogramas cinematograficos.
+- Ejecucion en NPU Qualcomm mediante el runtime QNN 2.28.
+- Compatibilidad con el ecosistema SD 1.5: prompts negativos, LoRAs y schedulers propios de la familia (sujeto a la implementacion del runtime).
+- No incluye capacidades de vision, audio, tool calling ni agentes; es exclusivamente generacion de imagenes.
+- Capacidad multilingue limitada por el text encoder CLIP original (predominantemente ingles).
 
 ## Casos de uso
 
-- Inferencia local en dispositivos Snapdragon con NPU: el formato QNN 2.28 permite ejecutar SD 1.5 en hardware Qualcomm sin GPU dedicada, útil para demos en móvil o edge.
-- Prototipado de generación de imágenes en entornos Windows on ARM con aceleración NPU: el runtime QNN es el camino habitual para aprovechar la Hexagon NPU en estos equipos.
-- Pruebas de conversión y validación de toolchains: sirve como referencia para verificar que una conversión SD 1.5 a QNN produce imágenes coherentes con clip skip 2.
-- Generación de imágenes fotorrealistas en local: al incluir VAE de RealisticVision, puede emplearse para retratos o escenas realistas en flujos offline.
-- Evaluación comparativa de calidad QNN frente a PyTorch/ONNX: útil para medir degradación por cuantización en NPU frente a ejecución en GPU.
-- Integración en aplicaciones de escritorio o móviles que ya usan el SDK de Qualcomm AI Engine Direct, donde cargar pesos QNN evita conversiones en tiempo de ejecución.
+- Generacion de imagenes en dispositivos Android con Snapdragon: el formato QNN permite ejecutar la difusion en la NPU Hexagon, reduciendo el consumo energetico frente a la GPU.
+- Prototipado de apps de fotografia creativa: se puede integrar uno de los checkpoints fotorrealistas para generar retratos o escenas realistas en una app movil.
+- Pruebas de conversion y benchmarking de QNN: util para desarrolladores que quieran comparar el rendimiento de distintos fine-tunes de SD 1.5 sobre la misma NPU.
+- Generacion de material visual para entornos con conectividad limitada: al ejecutarse en local, no requiere llamadas a servicios en la nube.
+- Investigacion en eficiencia de difusion en edge: los diez checkpoints permiten evaluar como varia la latencia y la calidad segun el fine-tune sobre el mismo hardware.
+- Creacion de contenido para videojuegos o previsualizacion de assets: los modelos orientados a fotogramas (36Frames) y escenas realistas sirven para generar referencias visuales rapidas.
+- Demostraciones educativas de difusion latente en hardware movil, usando el script de conversion como referencia.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +52,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al ser formato QNN, el consumo relevante es memoria del sistema y memoria de la NPU, no VRAM de GPU.
-- GPU recomendadas: no aplica directamente; el formato QNN está pensado para NPU Qualcomm (Hexagon) y no para CUDA.
-- Compatibilidad con GPU de consumo: no confirmada; no se espera que estos pesos QNN se carguen en RTX 4090, A100 o H100 sin reconversión a otro formato.
-- Opciones de despliegue: runtime QNN 2.28 de Qualcomm (Qualcomm AI Engine Direct); no se documenta vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para este formato.
+- VRAM/NPU: el repositorio esta pensado para NPU Qualcomm con soporte QNN 2.28; no se indica memoria requerida. El tamano del repo (13,5 GB) incluye los diez modelos, no un unico checkpoint.
+- GPU recomendadas: no aplica directamente; el formato QNN esta orientado a Hexagon NPU en SoC Snapdragon. Para ejecutar los safetensors originales haria falta una GPU convencional (por ejemplo, RTX 3060 o superior para SD 1.5 en fp16).
+- Cabe en GPU consumer: los pesos originales de SD 1.5 en fp16 caben en GPUs con 6-8 GB de VRAM; la version QNN no esta pensada para GPU de escritorio.
+- Opciones de despliegue: runtime QNN de Qualcomm; el autor referencia el script sd15conv para la conversion. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a difusion).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| uaxen-com/stable_diffusion_1.5_models_qnn2.28_min | no disponible (base SD 1.5) | no aplica | QNN 2.28 | no disponible | Hugging Face, 0 descargas |
-| stabilityai/stable-diffusion-1.5 | ~860 M (UNet) | no aplica | safetensors | CreativeML OpenRAIL-M | Hugging Face, ampliamente usado |
-| stabilityai/stable-diffusion-2-1 | ~865 M (UNet) | no aplica | safetensors | CreativeML OpenRAIL++-M | Hugging Face |
-| runwayml/stable-diffusion-v1-5 | ~860 M (UNet) | no aplica | safetensors | CreativeML OpenRAIL-M | Hugging Face |
+| Este repositorio (SD 1.5 QNN) | ~860M (UNet SD 1.5) | 77 tokens CLIP | QNN 2.28 | no disponible | Hugging Face |
+| Stable Diffusion 1.5 original | ~860M (UNet) | 77 tokens CLIP | safetensors | CreativeML OpenRAIL-M | Hugging Face / Stability |
+| SDXL | ~2.6B (UNet) | 77 tokens CLIP (doble encoder) | safetensors | CreativeML OpenRAIL++-M | Hugging Face / Stability |
+| FLUX.1 schnell | ~12B | 512 tokens T5 | safetensors | Apache 2.0 | Hugging Face / Black Forest Labs |
 
-La comparativa es limitada: el repositorio de uaxen-com no declara licencia ni métricas, y su valor diferencial es el formato QNN, no la calidad del modelo base.
+La comparativa es orientativa: los tres alternativos son modelos base, mientras que este repositorio agrupa fine-tunes comunitarios de SD 1.5 en formato QNN. No hay datos de rendimiento para comparar calidad de forma objetiva.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial sin verificar los términos de SD 1.5 y de los modelos RealisticVision de origen en Civitai.
-- Model card mínima: no hay información sobre cuantización exacta, calibración ni degradación esperada.
-- Formato QNN 2.28: no es portable a ecosistemas CUDA, ROCm ni CPU estándar sin reconversión.
-- Sin benchmarks: no hay evidencia publicada de calidad de imagen, FID, CLIP score ni latencia.
-- Repositorio con 0 descargas y 2 likes: poca validación comunitaria; riesgo de artefactos no verificados.
-- Posible sesgo heredado de SD 1.5 y de RealisticVision: sesgos de representación, estética y contenido, no documentados por el autor.
-- Riesgo de alucinación visual y artefactos propios de SD 1.5, agravado potencialmente por la cuantización a QNN.
-- Idiomas no declarados: el text encoder CLIP de SD 1.5 rinde peor en castellano que en inglés.
-- Fecha de creación futura (2026-11-12) en los metadatos: conviene verificar la integridad y procedencia del repositorio antes de usarlo en producción.
+- No se especifica licencia: los checkpoints originales provienen de Civitai y cada uno puede tener su propia licencia; es imprescindible revisar los terminos de cada modelo de origen antes de uso comercial.
+- El formato QNN 2.28 esta atado al runtime de Qualcomm; no es portable a GPU de escritorio ni a otros aceleradores sin reconversion.
+- La variante "min" puede implicar recortes en precision o en el grafo que afecten a la calidad de las imagenes; no se documenta el impacto.
+- El text encoder CLIP de SD 1.5 esta limitado a 77 tokens y funciona mejor en ingles; los prompts en castellano pueden degradar la calidad.
+- Riesgo de sesgos y alucinaciones visuales inherente a los fine-tunes fotorrealistas comunitarios, sin documentacion de mitigacion.
+- SD 1.5 tiene dificultades conocidas con manos, texto en imagen y composiciones complejas; los fine-tunes no eliminan esas limitaciones.
+- No hay benchmarks ni evaluaciones de calidad publicadas para estos checkpoints convertidos.
+- El repositorio agrupa diez modelos; conviene verificar cual se descarga y su tamano individual antes de desplegar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/uaxen-com/stable_diffusion_1.5_models_qnn2.28_min
-- Guía de conversión citada: https://ld-guide.chino.icu/conversion/sd15
-- RealisticVision V6 en Civitai: https://civitai.com/models/4201/realistic-vision-v60-b1?modelVersionId=245598
-- RealisticVision V5.1 Hyper en Civitai: https://civitai.com/models/4201/realistic-vision-v60-b1?modelVersionId=501240
+- Repositorio en Hugging Face: https://huggingface.co/uaxen-com/stable_diffusion_1.5_models_qnn2.28_min
+- Arbol de archivos: https://huggingface.co/uaxen-com/stable_diffusion_1.5_models_qnn2.28_min/tree/main
+- Guia de conversion: https://ld-guide.chino.icu/conversion/sd15
+- Script de conversion: https://github.com/uaxen/sd15conv
+- Realistic Vision V6.0: https://civitai.com/models/4201/realistic-vision-v60-b1?modelVersionId=245598
+- Realistic Vision V5.1 Hyper: https://civitai.com/models/4201/realistic-vision-v60-b1?modelVersionId=501240
+- UnStable Illusion Pro: https://civitai.com/models/147687/unstable-illusion-pro
+- UnStable Illusion Hyper: https://civitai.com/models/1339663/unstable-illusion-hyper
+- RealFeel Ordinary Day V1.0: https://civitai.com/models/2296633/realfeel-ordinary-day?modelVersionId=2584321
+- RealFeel Extraordinary V1.0: https://civitai.com/models/2483205/realfeel-extraordinary
+- 36Frames V5.0: https://civitai.com/models/319576/36-frames
+- Realspice V4.0: https://civitai.com/models/158734/realspice
+- Fresh Photo eddiemauro-mix V2.5: https://civitai.com/models/63149/fresh-photo-realism-eddiemauro-mix
+- Analog Madness V7.0: https://civitai.com/models/8030/analog-madness-realistic-model

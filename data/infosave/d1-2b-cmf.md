@@ -2,109 +2,117 @@
 
 ## Resumen
 
-d1-2B-cmf es un paquete cuantizado del modelo LiquidAI/d1-2B, un modelo de decisión de 2B parámetros (denominado "System One") construido sobre la arquitectura LFM3-VL-2B de Liquid AI. A diferencia de los modelos generativos convencionales, d1-2B responde preguntas con nombre sobre un estado dado (texto, JSON o imágenes) en un único forward pass, devolviendo respuestas tipadas con probabilidades calibradas y sin generar tokens. El paquete lo distribuye el usuario infosave en formato CMF, un contenedor propietario que se ejecuta con `cortiq`, un motor de inferencia escrito en Rust sin Python ni frameworks de ML.
+d1-2B-cmf es un empaquetado cuantizado del modelo LiquidAI/d1-2B, un modelo de decisión de 2B parámetros (denominado "System One" por el autor) construido sobre la arquitectura LFM3-VL-2B de Liquid AI. A diferencia de un modelo generativo convencional, d1-2B responde preguntas con nombre sobre un estado (texto, JSON o imágenes) en un único forward pass, devolviendo respuestas tipadas con probabilidades calibradas y sin generar tokens de salida. Lo publica el usuario infosave como ficheros CMF (un formato propio) que se ejecutan con cortiq, un motor de inferencia escrito en Rust sin Python ni frameworks de machine learning.
 
-La relevancia de este modelo radica en su enfoque de "system-one": tareas de clasificación, extracción y decisión que normalmente requerirían un LLM generativo con prompting elaborado se resuelven aquí como una única pasada de inferencia con salidas estructuradas y probabilidades calibradas. Esto reduce latencia y coste computacional en pipelines de decisión, y permite ejecución en hardware de consumo (Vulkan, Metal, CPU) además de GPUs NVIDIA vía CUDA.
+El modelo base, LiquidAI/d1-2B, es un modelo de 2B parámetros con capacidades de visión (pipeline image-text-to-text) y soporte para 16 idiomas. Esta versión cuantizada ofrece dos variantes: q8_2f (pesos a 8 bits, codificador visual a 16 bits, 2,14 GB) y q4tp (pesos a 4 bits, codificador visual a 16 bits, 1,31 GB). Ambas incluyen una calibración (calibration.json) embebida en el fichero y aplicada a cada respuesta.
 
-El paquete incluye dos cuantizaciones (8 bits y 4 bits) con el codificador de visión en 16 bits, y una calibración embebida que se aplica a cada respuesta. El modelo base soporta 17 idiomas y entrada image-text-to-text, y se distribuye bajo licencia LFM 1.0.
+La relevancia de este lanzamiento radica en su enfoque: en lugar de generar texto libre, el modelo clasifica, extrae y estima directamente desde el estado de entrada, lo que reduce la latencia (19 ms por pregunta en una A100 con CUDA) y elimina el riesgo de alucinación generativa en tareas de decisión estructurada. Está pensado para escenarios de enrutamiento, clasificación y extracción de datos donde se necesita una respuesta determinista y calibrada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM3-VL-2B (modelo de decisión "System One" sobre base LiquidAI/d1-2B; transformer con codificador de visión) |
-| Parametros totales | 2B (modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | LFM3-VL-2B (modelo de decisión "System One" sobre base Liquid AI, con codificador visual) |
+| Parametros totales | 2B (modelo base LiquidAI/d1-2B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q8_2f (pesos 8 bits, visión 16 bits), q4tp (pesos 4 bits, visión 16 bits) |
-| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl (17 idiomas) |
-| Licencia | LFM 1.0 (license: other, license_name: lfm1.0) |
-| Formato de pesos | CMF (contenedor propietario para el motor cortiq) |
+| Tipos de cuantizacion | q8_2f (pesos 8 bits, vision 16 bits) y q4tp (pesos 4 bits, vision 16 bits) |
+| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl |
+| Licencia | lfm1.0 (licencia "other" con nombre lfm1.0) |
+| Formato de pesos | CMF (ficheros propios del motor cortiq) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LiquidAI/d1-2B es un modelo de decisión de 2B parámetros construido sobre LFM3-VL-2B, que combina un transformer de lenguaje con un codificador de visión para entrada image-text-to-text. La innovación principal es el paradigma "System One": en lugar de generar texto token a token, el modelo recibe un estado (texto, JSON o imagen) y un conjunto de preguntas con nombre y tipo, y produce respuestas tipadas (noul, choice, score, text, number, date, box, boxes) con probabilidades calibradas en un único forward pass. El forward pass completo —todas las capas sobre el estado empaquetado y las preguntas, más la cabeza de vocabulario sobre los slots de respuesta— se ejecuta en una sola submission a la GPU.
+El modelo subyacente es LiquidAI/d1-2B, un modelo de 2B parámetros de la familia LFM3-VL-2B de Liquid AI, con torre de visión y pipeline image-text-to-text. La innovación principal de esta variante no está en la arquitectura del transformer en sí, sino en el modo de inferencia: el modelo no decodifica tokens de forma autorregresiva, sino que realiza un único forward pass para responder preguntas tipadas (sí/no, elección múltiple, puntuación ordinal, extracción de texto/número/fecha, estimación con intervalo y detección de cajas en imágenes). El autor lo describe como "System One", en referencia a un razonamiento rápido e intuitivo de un solo paso.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. El paquete CMF incluye un archivo `calibration.json` embebido que se aplica a cada respuesta, lo que sugiere un proceso de calibración de probabilidades post-entrenamiento. La cuantización q8_2f mantiene las respuestas idénticas al checkpoint bf16 original en 19 de 19 preguntas de prueba, con una diferencia máxima de probabilidad de 0.014; q4tp también acierta 19 de 19 (con una estimación 2 pasos desviada) y una diferencia máxima de 0.07.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en la información proporcionada. La versión CMF añade una calibración (calibration.json) que se aplica a todas las respuestas para producir probabilidades calibradas. Según la model card, la conversión a f16 coincide con el checkpoint bf16 ejecutado en float32 por Transformers con un error de aproximadamente 1e-6 en cada probabilidad, y las variantes q8_2f y q4tp reproducen las respuestas del original en 19 de 19 preguntas de cuatro peticiones de prueba, con una diferencia máxima de probabilidad de 0,014 y 0,07 respectivamente.
 
 ## Capacidades
 
-- Respuesta a preguntas con nombre sobre un estado: preguntas de sí/no (`noul`), elección única o múltiple (`choice`), puntuación ordinal de 2 a 10 niveles (`score`), extracción de valores (`text`, `number`, `date`) y localización de objetos en imágenes (`box`, `boxes`).
-- Salidas tipadas con probabilidades calibradas: cada respuesta incluye confianza, probabilidades por opción, intervalos (p10, p90) para estimaciones numéricas y spans para valores extraídos.
-- Procesamiento de imágenes: codificador de visión integrado para contar objetos, localizar cajas delimitadoras y responder preguntas sobre imágenes.
-- Procesamiento de estados en texto, JSON y archivos: `--state` acepta texto o `@file`, y los archivos `.json` se leen como JSON.
-- Multilingüe: 17 idiomas soportados (en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl).
-- Hasta 16 preguntas leídas juntas tras un mismo estado en una sola pasada; más preguntas se ejecutan en pasadas adicionales sobre el mismo estado.
-- Despliegue como servidor HTTP con endpoint `/v1/system_one` y como CLI (`cortiq system-one`).
-- No genera tokens: `output_tokens` es 0 en las respuestas, lo que elimina el riesgo de alucinación generativa en el sentido tradicional.
+- Decisión y clasificación: responde preguntas de tipo sí/no (noul) con probabilidad P(yes), elección única entre opciones con descripciones, elección múltiple y puntuación ordinal de 2 a 10 niveles.
+- Extracción de datos: extrae valores de texto, números y fechas desde un estado, devolviendo el valor, el span y un indicador de encontrado.
+- Estimación numérica: para preguntas de tipo number con rango y paso, devuelve la mediana y un intervalo p10-p90.
+- Visión: detección de objetos y cajas (box/boxes) en imágenes, con coordenadas como fracciones y confianza; soporta preguntas de conteo y localización.
+- Entrada multimodal: acepta estado en texto, JSON o imagen (ruta local, data URL o URL HTTP(S)).
+- Multilingüe: 16 idiomas declarados, incluido el español.
+- Sin generación de tokens: todas las respuestas se obtienen en un forward pass, lo que elimina la decodificación autorregresiva.
 - No se menciona soporte de tool calling, function calling ni razonamiento multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Clasificación y enrutado de tickets de soporte: el modelo recibe el texto del ticket como estado y responde preguntas como "¿pide un reembolso?" (`noul`) y "¿qué equipo debe gestionarlo?" (`choice` con criterios billing/shipping/technical), devolviendo probabilidades calibradas para umbrales de decisión. Ejemplo documentado en la model card con confianza 0.9972 para reembolso y 0.7028 para billing.
-- Extracción de datos de facturas: con un estado JSON o texto de factura, se extrae el total debido (`number`), fechas (`date`) y otros campos, con `found` y `span` para validar la extracción antes de insertarla en un ERP.
-- Procesamiento de documentos JSON estructurados: lectura de valores de registros JSON con preguntas tipadas, útil para validación y normalización de datos en pipelines ETL.
-- Análisis de imágenes con conteo y localización: contar objetos (`number` con rango y paso) y localizar elementos (`box` con coordenadas normalizadas top/bottom/left/right), por ejemplo contar gatos en una foto o localizar un mando a distancia.
-- Moderación y triaje de contenido: preguntas de sí/no y de elección sobre textos para clasificar riesgo, categoría o urgencia con probabilidades calibradas que permiten fijar umbrales.
-- Enrutado de decisiones en agentes: como componente "system-one" de baja latencia (39–41 ms en RTX A5000 con CUDA para dos preguntas sobre un estado de 88 tokens) para decisiones rápidas dentro de pipelines de agentes más amplios.
-- Despliegue en hardware de consumo: ejecución en Apple M4 vía Metal (85 ms para una pregunta de 43 tokens) o en CPU, adecuado para aplicaciones de escritorio o edge que necesitan clasificación local sin depender de la nube.
+- Enrutamiento de tickets de soporte: el modelo clasifica un ticket entrante en equipos (billing, shipping, technical) con probabilidades por categoría, como muestra el ejemplo de la model card; es adecuado porque devuelve una distribución calibrada en una sola pasada y con latencia de milisegundos.
+- Extracción de campos de facturas: usando preguntas de tipo text, number y date sobre un estado JSON o texto, se pueden extraer importes, fechas y referencias sin generar texto libre, reduciendo el riesgo de alucinación.
+- Moderación y triaje de contenido: preguntas de tipo noul (sí/no) permiten decidir si un texto cumple una política concreta, con una probabilidad calibrada que facilita umbrales configurables.
+- Análisis de imágenes en inspección: preguntas de tipo box y boxes permiten localizar y contar objetos en una imagen (por ejemplo, 640×360 en 91 ms en A100 con CUDA), útil en pipelines de visión industrial o verificación documental.
+- Puntuación de riesgo o calidad: preguntas de tipo score con niveles ordenados permiten asignar una valoración ordinal (por ejemplo, gravedad de una incidencia) con mediana y distribución de probabilidades.
+- Estimación de magnitudes con incertidumbre: preguntas de tipo number con rango devuelven mediana e intervalo p10-p90, adecuado para estimaciones de cantidades o plazos donde se necesita una medida de incertidumbre.
+- Despliegue en hardware de consumo: gracias a las variantes de 1,31 GB y 2,14 GB y al motor cortiq, puede ejecutarse en un MacBook Air M4 vía Metal (80 ms por pregunta) o en GPUs de consumo con Vulkan/DX12.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card proporciona datos de latencia y fidelidad de cuantización:
+La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Sí proporciona medidas de latencia y fidelidad de cuantización:
 
-| Prueba | Hardware / archivo | Resultado |
+| Metrica | q8_2f | q4tp |
 |---|---|---|
-| 1 pregunta (43 tokens) | NVIDIA A40 (Vulkan), q4tp | 45 ms |
-| 3 preguntas (123 tokens) | NVIDIA A40 (Vulkan), q4tp | 64 ms |
-| 5 preguntas sobre estado ~200 tokens | NVIDIA A40 (Vulkan), q4tp | 100–115 ms |
-| 1 pregunta (43 tokens) | NVIDIA A40 (Vulkan), q8_2f | 56–75 ms |
-| 3 preguntas (123 tokens) | NVIDIA A40 (Vulkan), q8_2f | 70 ms |
-| 5 preguntas sobre estado ~200 tokens | NVIDIA A40 (Vulkan), q8_2f | 102–128 ms |
-| 1 pregunta (43 tokens) | Apple M4 (Metal), q4tp | 85 ms |
-| 3 preguntas (123 tokens) | Apple M4 (Metal), q4tp | 160 ms |
-| 5 preguntas sobre estado ~200 tokens | Apple M4 (Metal), q4tp | 255–310 ms |
-| 2 preguntas sobre estado 88 tokens | RTX A5000 24 GB (CUDA), q4tp | 39–41 ms |
-| 2 preguntas sobre estado 88 tokens | RTX A5000 (Vulkan), q4tp | 63–120 ms |
-| 2 preguntas sobre estado 88 tokens | CPU, q4tp | 842–858 ms |
-| Codificador de visión (640×480) | Apple M4 | 0.5 s |
+| Tamano del fichero | 2,14 GB | 1,31 GB |
+| Respuestas identicas al original (4 peticiones, 19 preguntas) | 19 de 19 | 19 de 19 (una estimacion con 2 pasos de diferencia) |
+| Diferencia maxima de probabilidad vs. bf16 en float32 | 0,014 | 0,07 |
 
-Fidelidad de cuantización: q8_2f coincide con el checkpoint bf16 en float32 en 19 de 19 respuestas (diferencia máxima de probabilidad 0.014); q4tp en 19 de 19 (una estimación 2 pasos desviada, diferencia máxima 0.07). Una conversión f16 coincide con Transformers float32 a ~1e-6 en cada probabilidad.
+Latencia en A100 40 GB con CUDA (cortiq 0.9.41, mediana de 30):
+
+| Peticion | q8_2f | q4tp |
+|---|---|---|
+| 1 pregunta (43 tokens) | 19 ms | 19 ms |
+| 3 preguntas (123 tokens) | 32 ms | 32 ms |
+| 5 preguntas (228 tokens) | 63 ms | 64 ms |
+| Imagen 640×360 + 4 preguntas (580 tokens) | 91 ms | 90 ms |
+
+Latencia en MacBook Air M4 (GPU de 10 nucleos, Metal, cortiq 0.9.41):
+
+| Peticion | q4tp | q8_2f |
+|---|---|---|
+| 1 pregunta (43 tokens) | 80 ms | 83 ms |
+| 3 preguntas (123 tokens) | 151 ms | 153 ms |
+| 5 preguntas (228 tokens) | 290 ms | 310 ms |
+| Imagen 640×360 + 4 preguntas (580 tokens) | 0,86-0,90 s | 0,86-0,90 s |
+
+Codificador visual (tiempo propio dentro de una peticion con imagen): 33 ms (640×360) y 45 ms (640×480) en A100 con CUDA; 57 ms y 66 ms en A100 con Vulkan; 0,15 s y 0,20 s en MacBook Air M4 con Metal.
 
 ## Requisitos de hardware
 
-- VRAM estimada: q4tp ocupa 1.31 GB en disco (1,306,104,354 bytes); q8_2f ocupa 2.14 GB (2,135,818,786 bytes). La VRAM necesaria para inferencia será del orden del tamaño del archivo más overhead del motor, aunque no se especifica un valor exacto.
-- GPUs recomendadas: NVIDIA A40 (Vulkan), RTX A5000 24 GB (CUDA y Vulkan), Apple M4 (Metal). Compatible con GPUs NVIDIA, AMD e Intel vía Vulkan/DX12, NVIDIA también vía CUDA, y Apple silicon vía Metal.
-- Cabe en GPU de consumo: sí, dado el tamaño de 1.31–2.14 GB; la model card no enumera modelos concretos de consumo, pero el soporte de Vulkan/DX12 y Metal lo hace viable en GPUs de consumo compatibles.
-- Opciones de despliegue: motor `cortiq` (Rust, sin Python ni framework de ML), en modo CLI (`cortiq system-one`) o servidor (`cortiq serve` con endpoint `/v1/system_one`). Requiere cortiq 0.8.50 o posterior; CUDA es una feature de compilación (`cargo install cortiq-cli --features cuda`). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: una petición a la vez; 39–41 ms en RTX A5000 (CUDA) para dos preguntas sobre 88 tokens; 45 ms en A40 (Vulkan) para una pregunta de 43 tokens; 842–858 ms en CPU. La primera llamada carga los pesos (1.7 s en RTX A5000).
+- VRAM estimada: aproximadamente 1,31 GB para q4tp y 2,14 GB para q8_2f (tamano de fichero); la VRAM real debe sumar margen para activaciones y codificador visual.
+- GPU recomendadas: NVIDIA A100 (40 GB) y A40 (48 GB) con resultados publicados; RTX A5000 (24 GB) con q4tp (39-41 ms para dos preguntas sobre un estado de 88 tokens); cualquier GPU NVIDIA, AMD o Intel compatible con Vulkan/DX12; NVIDIA también vía CUDA; Apple silicon vía Metal.
+- Cabe en GPU de consumo: sí, dado el tamano de 1,31-2,14 GB, aunque no se publican mediciones especificas en GPUs de consumo.
+- Opciones de despliegue: motor cortiq (CLI `cortiq system-one` y servidor `cortiq serve`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que el formato CMF es propio de cortiq.
+- Latencia y throughput: 19 ms por pregunta en A100 con CUDA; 80 ms en MacBook Air M4 con Metal; el primer arranque en CUDA tarda 1,7 s en subir los pesos.
+- Requisitos de software: cortiq 0.9.41 o posterior; para CUDA, compilar con `--features cuda` y disponer del driver NVIDIA y las librerias CUDA 12.x.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base LiquidAI/d1-2B podría compararse con otros modelos de decisión o clasificación de tamaño similar, pero no se han facilitado datos de rendimiento ni especificaciones de alternativas.
+No se dispone de datos de benchmarks que permitan una comparacion de rendimiento con alternativas. A continuacion se comparan caracteristicas estructurales con el modelo base sin cuantizar y con la variante de mayor precision:
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| d1-2B-cmf (este) | 2B | no disponible | LFM 1.0 | CMF (cortiq) | Modelo de decisión System One, 17 idiomas, visión |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| infosave/d1-2B-cmf (q8_2f) | 2B | no disponible | CMF, 2,14 GB | lfm1.0 | Decision cuantizada 8 bits |
+| infosave/d1-2B-cmf (q4tp) | 2B | no disponible | CMF, 1,31 GB | lfm1.0 | Decision cuantizada 4 bits |
+| LiquidAI/d1-2B (base) | 2B | no disponible | bf16 (Transformers) | lfm1.0 | Decision en precision original |
+
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre ni mantiene conversaciones multi-turno; solo responde preguntas tipadas sobre un estado. No debe usarse para generación de texto, código o razonamiento abierto.
-- Riesgo de calibración: las probabilidades están calibradas con el archivo `calibration.json` embebido; su fiabilidad fuera de la distribución de entrenamiento no está documentada. Los valores con `found` inferior a 0.5 se devuelven como `null`, lo que puede ocultar extracciones dudosas.
-- Límite de preguntas por pasada: hasta 16 preguntas juntas tras un estado; más preguntas requieren pasadas adicionales, lo que incrementa la latencia.
-- Dependencia de un motor propietario: el formato CMF solo se ejecuta con `cortiq`, un motor específico sin soporte de ecosistemas estándar (vLLM, llama.cpp, Transformers). Esto limita la portabilidad y la integración con herramientas habituales.
-- Licencia LFM 1.0: es una licencia "other" que puede imponer restricciones al uso comercial; debe revisarse el archivo LICENSE antes de desplegar en producción.
-- Idiomas: aunque se listan 17 idiomas, no se documenta el rendimiento por idioma ni la calidad de la calibración en cada uno.
-- Sin datos de sesgos: no se ha publicado información sobre sesgos conocidos, composición del dataset de entrenamiento ni evaluaciones de robustez.
-- Contexto: no se especifica la longitud máxima de contexto, lo que impide planificar estados de gran tamaño.
-- El modelo base es LiquidAI/d1-2B; las limitaciones de ese modelo (no documentadas aquí) se heredan en el paquete cuantizado.
+- No es un modelo generativo: no produce texto libre ni mantiene conversaciones multi-turno; solo responde preguntas tipadas sobre un estado.
+- No se menciona soporte de tool calling, agentes ni razonamiento multi-paso; el enfoque es de un unico forward pass.
+- La cuantizacion q4tp puede desviarse del original: una estimacion numerica resulto con 2 pasos de diferencia y la diferencia maxima de probabilidad es de 0,07 frente a 0,014 en q8_2f.
+- La licencia lfm1.0 es una licencia "other" con nombre propio; es necesario revisar el fichero LICENSE del repositorio para conocer las restricciones de uso comercial antes de desplegar en produccion.
+- El formato CMF y el motor cortiq son propios del autor; no hay interoperabilidad declarada con ecosistemas como Transformers, vLLM o llama.cpp.
+- No se dispone de informacion sobre sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad en la documentacion proporcionada.
+- La longitud de contexto no esta disponible, lo que limita la planificacion de estados de entrada largos.
+- El repositorio tiene 63 descargas y 1 like, por lo que la validacion comunitaria es muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/infosave/d1-2B-cmf
 - Modelo base: https://huggingface.co/LiquidAI/d1-2B
-- Repositorio CMF: https://github.com/infosave2007/cmf
-- Releases de cortiq (binarios precompilados): https://github.com/infosave2007/cmf/releases
-- Documentación en ruso: https://huggingface.co/infosave/d1-2B-cmf#документация-на-русском
-- Documentación en chino: https://huggingface.co/infosave/d1-2B-cmf#中文说明
+- Repositorio del motor y formato CMF: https://github.com/infosave2007/cmf
+- Pagina de releases de cortiq: https://github.com/infosave2007/cmf/releases

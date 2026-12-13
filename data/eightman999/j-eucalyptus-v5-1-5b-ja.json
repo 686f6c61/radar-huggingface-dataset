@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "eightman999/j-eucalyptus-v5-1.5b-ja",
+  "slug": "eightman999-j-eucalyptus-v5-1-5b-ja",
+  "author": "eightman999",
+  "url": "https://huggingface.co/eightman999/j-eucalyptus-v5-1.5b-ja",
+  "created_at": "2026-12-13T09:04:30.000Z",
+  "updated_at": "2026-12-13T09:52:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen3_next",
+    "j-llm",
+    "japanese",
+    "base-model",
+    "pretraining",
+    "research",
+    "text-generation",
+    "ja",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1462546208,
+  "parameters_human": "1.46B",
+  "storage_bytes": 5851437590,
+  "storage_human": "5.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,100 +2,99 @@
 
 ## Resumen
 
-BOGO-Nemotron-3-Nano-30B-A3B-FinQA es un ajuste fino completo (full fine-tune) del modelo NVIDIA Nemotron 3 Nano 30B-A3B, desarrollado por Algorithm Intelligence LLC. El modelo parte del checkpoint base de NVIDIA en BF16 y se ha entrenado sobre la tarea FinQA: responder preguntas sobre informes financieros de empresas (filings) generando un programa aritmetico corto en lugar de prosa. La relevancia del artefacto es doble: por un lado demuestra la viabilidad de especializar un modelo de 30B en una tarea concreta, y por otro sirve como prueba de concepto de BOGO, el optimizador de memoria de Algorithm Intelligence que permite fine-tuning de parametros completos en una sola GPU H200.
+BOGO-Nemotron-3-Nano-30B-A3B-FinQA es un ajuste fino de parámetros completos del modelo NVIDIA Nemotron-3-Nano-30B-A3B, desarrollado por Algorithm Intelligence LLC. El modelo está especializado en responder preguntas sobre documentos financieros (formularios 10-K, tablas de resultados, ratios) generando programas aritméticos ejecutables en lugar de prosa libre, siguiendo el formato del dataset FinQA. Su relevancia principal no reside tanto en la tarea como en la demostración técnica: es la prueba de concepto del optimizador BOGO, que permite entrenar todos los parámetros de un modelo de 30B en una sola GPU NVIDIA H200, algo que AdamW con estado de optimizador en 8 bits no consigue (necesita al menos dos tarjetas).
 
-El modelo conserva la arquitectura del base (familia Nemotron H, con capas hibridas) y sus 31.577.937.344 parametros totales. El ajuste se realizo durante una sola epoca sobre el split de entrenamiento de FinQA (6.251 preguntas, 7,70 millones de tokens), sin adaptadores ni capas congeladas, usando AdamW con estado de optimizador de 8 bits y alcanzando un pico de 102.667 MiB de 143.771 MiB en una H200.
+El modelo parte de la arquitectura Nemotron-H de NVIDIA, un transformer híbrido con capas Mamba/SSM y atención, con 31.577.937.344 parámetros totales y aproximadamente 3B activos por token (configuración MoE). El ajuste se realizó sobre una única época del split de entrenamiento de FinQA (6.251 preguntas, 7,70 millones de tokens) en 123 pasos, con una tasa sostenida de 12.184 tokens por segundo y un coste estimado de 0,88 dólares en una H200 a 5 dólares/hora.
 
-El resultado mas llamativo es la mejora en FinQA test (1.147 preguntas): la respuesta directa pasa del 10,1% en el modelo base al 76,1% en este ajuste, mientras que la respuesta con razonamiento sube del 67,3% al 73,2%. En PubMedQA (no entrenado) se observa una mejora moderada, lo que sugiere que el ajuste no destruye por completo el conocimiento previo. Es un modelo de nicho, en ingles, con licencia NVIDIA Nemotron Open Model License y orientado a evaluacion e investigacion mas que a produccion general.
+El resultado es un modelo que pasa del 10,1% al 76,1% de acierto directo en el test de FinQA (1.147 preguntas, exactitud por ejecución) manteniendo gran parte del conocimiento previo: en PubMedQA, no entrenado, sube del 67,2% al 69,4% por verosimilitud. La licencia es la NVIDIA Nemotron Open Model License, que condiciona el uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Nemotron H (hibrida, tag `nemotron_h` en transformers) |
-| Parametros totales | 31.577.937.344 (31,58B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la informacion; el ejemplo de servicio usa `--max-model-len 16384` |
-| Tipos de cuantizacion | no disponible (los pesos del repo estan en BF16, formato del base) |
-| Idiomas soportados | en (ingles) |
-| Licencia | NVIDIA Nemotron Open Model License (license: other) |
-| Formato de pesos | safetensors (repo de 126,3 GB, requiere `custom_code` y `trust-remote-code`) |
+| Arquitectura | Nemotron-H (transformer híbrido con capas Mamba/SSM y atención; `nemotron_h`, requiere `trust_remote_code`) |
+| Parametros totales | 31.577.937.344 (~31,6B) |
+| Parametros activos | ~3B por token (configuración A3B del modelo base) |
+| Longitud de contexto | 16.384 tokens en la configuración de servicio recomendada (`--max-model-len 16384`); el máximo del modelo base no se detalla en la información disponible |
+| Tipos de cuantizacion | no disponible (el repo contiene pesos en BF16, 63 GB) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | NVIDIA Nemotron Open Model License (`nvidia-nemotron-open-model-license`) |
+| Formato de pesos | safetensors (formato original del modelo base, BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base NVIDIA Nemotron 3 Nano 30B-A3B, identificada en transformers con la etiqueta `nemotron_h`. La model card no detalla la composicion interna (atencion, mezcla de expertos o capas de estado), por lo que no se puede confirmar aqui si el sufijo A3B implica parametros activos de 3B ni la naturaleza exacta de las capas hibridas. Lo que si se especifica es que el ajuste es de parametros completos: no hay adaptadores, no hay capas congeladas y los pesos resultantes se guardan en el formato del modelo base.
+El modelo hereda la arquitectura Nemotron-H del base: un transformer híbrido que combina capas de espacio de estados (Mamba/SSM) con capas de atención, lo que exige backend de atención Triton y caché SSM en float32 para servirse correctamente en vLLM. El ajuste fino es de parámetros completos (sin adaptadores ni capas congeladas) sobre los 31,6B parámetros, realizado con el optimizador BOGO de Algorithm Intelligence, orientado a reducir el estado de memoria del optimizador. El pico de memoria GPU reportado por `nvidia-smi` fue de 102.667 MiB de 143.771 MiB (71%) en una H200 de 141 GB.
 
-El entrenamiento consistio en una epoca sobre el split de entrenamiento de FinQA (Chen et al., EMNLP 2021), 6.251 preguntas en 7,70 millones de tokens y 123 pasos. Los ejemplos se concatenaron en bloques de 4.096 tokens (unas tres preguntas por bloque, 16 bloques por paso) y solo se entreno sobre las respuestas. Se uso AdamW con estado de optimizador de 8 bits sobre una unica NVIDIA H200, con un pico de 102.667 MiB (71% de la memoria). El rendimiento sostenido fue de 12.184 tokens por segundo (0,114 USD por millon de tokens a 5 USD/hora) y el trabajo completo, con arranque en caliente, duro 15,2 minutos (1,27 USD). No se menciona RLHF ni DPO; es un ajuste supervisado sobre pares prompt-respuesta.
+Los datos de entrenamiento son exclusivamente el split de entrenamiento de FinQA (Chen et al., EMNLP 2021, commit `0f16e28`, licencia MIT): 6.251 preguntas, cada una con el texto del documento, la tabla serializada (una fila por línea, celdas separadas por ` | `), la pregunta y el programa gold como respuesta. Los ejemplos se concatenaron en bloques de 4.096 tokens (unas tres preguntas por bloque, 16 bloques por paso) y solo se entrena sobre las respuestas. No se mezcló ningún otro dataset y los splits de validación y test quedaron fuera. No se menciona RLHF ni DPO; el ajuste es supervisado sobre la tarea.
 
 ## Capacidades
 
-- Generacion de programas aritmeticos para preguntas sobre tablas financieras: dado el texto de un filing, una tabla y una pregunta, produce una secuencia de operaciones (`add`, `subtract`, `multiply`, `divide`, `exp`, `greater`, `table_max`, `table_min`, `table_sum`, `table_average`) con referencias a pasos anteriores (`#k`).
-- Respuesta directa y respuesta con razonamiento: el modo de razonamiento se controla con `enable_thinking` en el chat template; con razonamiento activo, el programa aparece tras las etiquetas think.
-- Razonamiento multi-paso aritmetico: encadena operaciones usando el resultado de pasos previos, lo que permite calcular ratios, variaciones y comparaciones sobre series de datos.
-- Manejo de tablas en formato textual: una fila por linea y celdas separadas por ` | `, tal como se entreno.
-- Capacidades generales heredadas del base (generacion de texto, conversacion, conocimiento general), aunque no evaluadas en esta ficha.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Capacidades de agente: no disponible en la informacion.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Vision y audio: no disponible.
+- Generación de programas aritméticos ejecutables sobre tablas financieras: operaciones `add`, `subtract`, `multiply`, `divide`, `exp`, `greater`, `table_max`, `table_min`, `table_sum` y `table_average`, con referencias a resultados previos (`#k`) y constantes (`const_N`).
+- Razonamiento numérico sobre documentos financieros: ratios, variaciones porcentuales, comparaciones entre periodos y agregados de filas de tabla.
+- Modo con y sin razonamiento: con `enable_thinking: False` responde directamente; con razonamiento activado, el programa aparece tras la etiqueta think.
+- Respuesta en formato estricto: el prompt de entrenamiento exige que la respuesta sea solo el programa, lo que facilita el parseo y la ejecución automática.
+- Capacidades heredadas del modelo base (Nemotron-3-Nano-30B-A3B): generación de texto general, código y matemáticas, aunque no se han evaluado en este ajuste.
+- Multilingüe: limitado al inglés según la model card.
+- Tool calling y uso como agente: no documentado en la información disponible para este ajuste.
 
 ## Casos de uso
 
-- Extraccion de metricas de informes anuales: el modelo recibe el texto y la tabla de un 10-K y devuelve un programa que calcula, por ejemplo, el margen bruto o la variacion interanual de ingresos; encaja porque el ajuste se entreno exactamente con ese formato de prompt.
-- Automatizacion de analisis financiero repetitivo: en un pipeline que procesa cientos de filings, el modelo genera programas verificables por ejecucion (execution accuracy), lo que permite validar cada respuesta numericamente antes de publicarla.
-- Generacion de respuestas auditables: al devolver un programa en lugar de prosa, cada resultado se puede reproducir y auditar paso a paso, algo util en entornos de compliance y auditoria interna.
-- Evaluacion de pipelines de QA financiero: sirve como modelo de referencia para comparar sistemas de extraccion de tablas y de razonamiento aritmetico sobre FinQA, dado que su puntuacion esta documentada.
-- Prototipado de asistentes de analisis de ratios: con temperatura 0 y `max_tokens` bajo, se puede integrar en un servicio de vLLM que responda consultas de ratios y variaciones sobre tablas ya extraidas.
-- Investigacion sobre fine-tuning eficiente en memoria: el modelo es un artefacto de demostracion de BOGO; sirve para reproducir el experimento de entrenar un 30B completo en una sola H200 y medir coste y calidad.
-- Deteccion de errores en tablas financieras: comparando el programa generado con el resultado esperado se pueden senalar filas o celdas mal extraidas en un proceso de digitalizacion de documentos.
+- Extracción de métricas de informes anuales: dado el texto y las tablas de un 10-K, el modelo devuelve un programa que calcula el ratio solicitado (por ejemplo, ROI entre dos ejercicios), ejecutable contra los datos originales para verificación.
+- Automatización de análisis financiero repetitivo: pipelines que procesan cientos de tablas de resultados y generan cálculos auditables en lugar de respuestas en prosa, reduciendo el riesgo de errores de aritmética inventada.
+- Validación de respuestas numéricas: al producir programas, cada respuesta puede ejecutarse y contrastarse contra los datos de la tabla, lo que permite un control de calidad determinista en producción.
+- Generación de datasets sintéticos de razonamiento numérico: el modelo sirve para crear pares pregunta-programa sobre documentos nuevos y ampliar corpus de entrenamiento para otras tareas financieras.
+- Asistentes de análisis documental con contexto largo: con 16.384 tokens de ventana puede ingerir el texto previo a la tabla, la tabla completa y el texto posterior en una sola pasada, cubriendo documentos de varias páginas.
+- Investigación sobre entrenamiento eficiente: como artefacto reproducible del optimizador BOGO, se usa para estudiar ajuste fino completo de modelos de 30B en una sola GPU y comparar curvas de aprendizaje frente a ajustes con adaptadores.
+- Evaluación de modelos híbridos SSM/atención en tareas estructuradas: permite medir cómo se comporta Nemotron-H en tareas de extracción y cálculo tras un ajuste supervisado corto.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Modelo base | Este modelo |
-|---|---|---|---|
-| FinQA test (1.147 preguntas) | Respuesta directa | 10,1% | 76,1% |
-| FinQA test (1.147 preguntas) | Con razonamiento | 67,3% | 73,2% |
-| PubMedQA test (500 preguntas, no entrenado) | Por verosimilitud | 67,2% | 69,4% |
-| PubMedQA test (500 preguntas, no entrenado) | Respuesta directa | 38,2% | 47,6% |
-| PubMedQA test (500 preguntas, no entrenado) | Con razonamiento | 63,2% | 66,6% |
+| Benchmark | Modelo base | Este modelo |
+|---|---|---|
+| FinQA test, respuesta directa (1.147 preguntas, exactitud por ejecución) | 10,1% | 76,1% |
+| FinQA test, con razonamiento | 67,3% | 73,2% |
+| PubMedQA test, por verosimilitud (500 preguntas, no entrenado) | 67,2% | 69,4% |
+| PubMedQA test, respuesta directa | 38,2% | 47,6% |
+| PubMedQA test, con razonamiento | 63,2% | 66,6% |
 
-FinQA se puntua por execution accuracy, con decodificacion greedy y servido con vLLM 0.18.1. Los resultados provienen de una unica ejecucion de entrenamiento y una sola semilla. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
+Condiciones de evaluación: decodificación greedy, servido con vLLM 0.18.1, una sola ejecución de entrenamiento y una sola semilla. No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: los pesos ocupan aproximadamente 63 GB (30B parametros x 2 bytes), mas cache KV y overhead; se recomienda al menos 80 GB para contexto moderado.
-- GPU recomendadas: NVIDIA H200 (usada en entrenamiento), H100 80 GB, A100 80 GB. Para el ejemplo de la model card se uso vLLM 0.18.1 con `--trust-remote-code`, `--max-model-len 16384`, `--attention-backend TRITON_ATTN` y `--mamba-ssm-cache-dtype float32`.
-- Cabe en GPU de consumo: no en BF16; una RTX 4090 (24 GB) no puede alojar los pesos completos. No se documentan cuantizaciones GGUF ni versiones en 4 bits en la informacion disponible.
-- Opciones de despliegue: vLLM 0.18.1 (probado), transformers con `trust-remote-code`. No se confirma soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles para inferencia; en entrenamiento se midieron 12.184 tokens/s en una H200.
+- Inferencia en BF16: los pesos ocupan 63 GB, por lo que se necesita al menos una GPU de 80 GB (A100 80GB, H100 80GB, H200) o dos GPU de 48 GB con paralelismo de tensor.
+- Entrenamiento completo (referencia del autor): una NVIDIA H200 de 141 GB con pico de 102.667 MiB; AdamW con estado de optimizador en 8 bits requiere al menos dos tarjetas.
+- GPU de consumo: no cabe en BF16 en tarjetas de 24 GB (RTX 4090); requeriría cuantización, para la que no se documentan pesos GGUF ni recetas en la información disponible.
+- Despliegue recomendado: vLLM 0.18.1 con `--trust-remote-code --max-model-len 16384 --attention-backend TRITON_ATTN --mamba-ssm-cache-dtype float32`. No se documentan opciones para llama.cpp, Ollama ni TGI.
+- Rendimiento de entrenamiento medido: 12.184 tokens/s sostenidos (0,114 dólares por millón de tokens a 5 dólares/hora); una época de FinQA en 10,5 minutos y 0,88 dólares.
+- Throughput de inferencia: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | FinQA (directa) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | FinQA (directa) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BOGO-Nemotron-3-Nano-30B-A3B-FinQA | 31,58B | no disponible (ejemplo a 16.384) | 76,1% | NVIDIA Nemotron Open Model License | Hugging Face, 103 descargas |
-| NVIDIA Nemotron 3 Nano 30B-A3B (base) | 31,58B | no disponible | 10,1% | NVIDIA Nemotron Open Model License | Hugging Face (nvidia) |
-| BOGO-Nemotron-3-Super-120B (hermano, 4x H200) | ~120B | no disponible | no disponible | NVIDIA Nemotron Open Model License | Hugging Face (algorithm-intelligence-llc) |
+| BOGO-Nemotron-3-Nano-30B-A3B-FinQA | ~31,6B totales / ~3B activos | 16.384 (config. vLLM) | 76,1% | NVIDIA Nemotron Open Model License | Hugging Face |
+| NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 (base) | ~31,6B totales / ~3B activos | no disponible | 10,1% | NVIDIA Nemotron Open Model License | Hugging Face |
+| Alternativas especializadas en FinQA de otros autores | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a los modelos mencionados en la informacion proporcionada. No se dispone de datos de otros modelos especializados en FinQA para una comparacion cuantitativa.
+La comparación relevante es contra el modelo base, del que solo se diferencia por el ajuste fino. No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado en una unica tarea: sus respuestas a preguntas estilo FinQA son programas, no prosa, y las porcentajes se dejan como fraccion (0,2 para 20%).
-- Solo se ha evaluado en FinQA y PubMedQA; no hay evaluacion mas alla de esas dos pruebas.
-- Idioma limitado al ingles; el prompt de entrenamiento y las tablas estan en ingles.
-- Riesgo de alucinacion en la seleccion de filas o constantes de la tabla, especialmente con tablas mal formateadas o fuera del esquema entrenado.
-- No es asesoramiento financiero; se aplican las limitaciones y notas de seguridad del modelo base.
-- Licencia: es una obra derivada de NVIDIA Nemotron 3 Nano 30B-A3B bajo la NVIDIA Nemotron Open Model License; al redistribuir el modelo o derivados hay que incluir copia de la licencia y mantener los avisos de copyright y atribucion de NVIDIA.
-- Requiere `trust-remote-code` y `custom_code` en transformers, lo que implica ejecutar codigo del repositorio; conviene revisarlo antes de desplegar.
-- El repositorio pesa 126,3 GB, lo que condiciona el almacenamiento y la descarga.
-- El entrenamiento uso una sola semilla y una sola ejecucion; la varianza de los resultados no esta cuantificada.
+- Entrenado para una única tarea: sus respuestas a preguntas tipo FinQA son programas, no prosa, y los porcentajes se expresan como fracción (0,2 para 20%).
+- Solo se ha evaluado en FinQA y PubMedQA; no hay datos de robustez fuera de ese dominio ni de otros benchmarks.
+- El prompt debe respetarse literalmente, incluido el párrafo final con la especificación del formato de respuesta; desviarse de él degrada la calidad.
+- Idioma limitado al inglés; no se ha evaluado su comportamiento en castellano.
+- Riesgo de alucinación en tablas o preguntas fuera de distribución: el programa generado puede referenciar filas o celdas inexistentes, por lo que conviene ejecutarlo y validar el resultado.
+- Licencia NVIDIA Nemotron Open Model License: revisar las condiciones antes de un uso comercial; no es una licencia permisiva tipo Apache 2.0.
+- El modelo base conserva sus propios sesgos y notas de seguridad, que se aplican a este ajuste.
+- Nada de lo que produce constituye asesoramiento financiero.
+- Requiere `trust_remote_code` por la arquitectura `nemotron_h`, lo que implica ejecutar código del repositorio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/algorithm-intelligence-llc/BOGO-Nemotron-3-Nano-30B-A3B-FinQA
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16
-- Dataset FinQA (codigo y datos): https://github.com/czyssrs/FinQA
 - Licencia NVIDIA Nemotron Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/
-- Copia de la licencia en el repositorio: LICENSE_NVIDIA.txt (incluido en el repo de Hugging Face)
-- Hermano de mayor tamano (BOGO-Nemotron-3-Super-120B): https://huggingface.co/algorithm-intelligence-llc (repositorio del autor; la model card lo menciona sin URL directa)
+- Dataset FinQA (repositorio): https://github.com/czyssrs/FinQA
+- Paper de FinQA (Chen et al., EMNLP 2021): no disponible en la información proporcionada
+- Blog o documentación del optimizador BOGO: no disponible en la información proporcionada

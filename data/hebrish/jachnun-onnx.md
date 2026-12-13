@@ -2,97 +2,88 @@
 
 ## Resumen
 
-Jachnun-ONNX es la exportación a formato ONNX del modelo de reconocimiento automático del habla Hebrish/Jachnun, desarrollado por el usuario Hebrish. Se trata de un modelo de ASR especializado en *code-switching* entre hebreo e inglés, es decir, en transcribir audio en el que el hablante alterna ambos idiomas dentro de la misma conversación, algo habitual en contextos profesionales y tecnológicos en Israel. El repositorio se publica bajo la librería `onnx` y con la etiqueta de pipeline `automatic-speech-recognition`.
+Jachnun-ONNX es la exportación al formato ONNX del modelo de reconocimiento automático del habla Hebrish/Jachnun, desarrollado por el usuario Hebrish. Se trata de un modelo basado en la arquitectura NeMo Conformer con decodificación TDT (Token-and-Duration Transducer), una variante de los transducers que predice conjuntamente tokens y duraciones, lo que acelera la decodificación frente a los transducers clásicos. El modelo está especializado en reconocimiento de voz con code-switching entre hebreo e inglés, un escenario habitual en comunidades bilingües y en contenido audiovisual israelí.
 
-La arquitectura corresponde a la familia NeMo Conformer con decodificador TDT (*Token-and-Duration Transducer*), según las etiquetas `nemo-conformer-tdt` y `tdt` del repositorio, con referencias a `parakeet` y a `voxtype`/`onnx-asr` como ecosistema de despliegue. No se especifican en la información disponible el número de parámetros, el volumen de datos de entrenamiento ni la ventana de audio máxima. El tamaño total del repositorio es de 15,7 GB, lo que sugiere la inclusión de múltiples exportaciones ONNX (posiblemente con distintas precisiones), aunque el desglose por fichero no está disponible.
+La relevancia de esta ficha radica en que se distribuye en formato ONNX, lo que facilita su despliegue en entornos de producción heterogéneos (CPU, GPU, edge) sin depender del ecosistema NeMo original. El repositorio ocupa 15,7 GB y el acceso está restringido: es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La licencia es CC-BY-4.0, lo que permite uso comercial con atribución.
 
-Su relevancia actual radica en dos factores: por un lado, cubre un par de idiomas poco atendido por los modelos ASR multilingües genéricos; por otro, el formato ONNX y las herramientas asociadas (`onnx-asr`, `voxtype`) facilitan el despliegue en producción sin depender del stack completo de NeMo. El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia es CC-BY-4.0, lo que permite uso comercial con atribución.
+No se dispone de información pública sobre el número de parámetros, la longitud de contexto de audio ni los datos exactos de entrenamiento en la información proporcionada, por lo que esos campos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer con decodificador TDT (Token-and-Duration Transducer), familia NeMo; exportado a ONNX |
+| Arquitectura | NeMo Conformer con decodificacion TDT (Token-and-Duration Transducer) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo ASR; no se especifica la ventana de audio maxima) |
-| Tipos de cuantizacion | el repositorio incluye variantes cuantizadas (etiqueta `base_model:quantized`); el detalle de precisiones por fichero no esta disponible |
-| Idiomas soportados | ingles (`en`) y hebreo (`he`), con cambio de codigo entre ambos |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo ASR; ventana de audio no especificada) |
+| Tipos de cuantizacion | no disponible (exportacion ONNX; el repo base puede incluir variantes) |
+| Idiomas soportados | ingles (en), hebreo (he), con code-switching entre ambos |
 | Licencia | CC-BY-4.0 |
 | Formato de pesos | ONNX |
-| Tarea | reconocimiento automatico del habla (`automatic-speech-recognition`) |
-| Tamano del repositorio | 15,7 GB |
-| Modelo base | Hebrish/Jachnun |
-| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
-| Descargas / likes | 32 / 0 |
-| Fecha de creacion (metadatos) | 2026-10-16 |
-| Ultima actualizacion (metadatos) | 2026-10-20 |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Conformer, que combina capas de autoatencion con convoluciones profundas para capturar dependencias tanto globales como locales en la secuencia de audio. Sobre esa representacion se aplica un decodificador TDT (*Token-and-Duration Transducer*), una variante de los transductores RNN-T en la que el modelo predice conjuntamente el token de salida y su duracion. Esto permite emitir varios tokens por fotograma y reducir la latencia frente a los transductores clasicos, ademas de facilitar la decodificacion en streaming por bloques.
+La arquitectura es un Conformer, es decir, un transformer que combina bloques de autoatención con convoluciones depthwise para capturar dependencias locales y globales en la señal de audio. Sobre el encoder Conformer se añade un decoder TDT, que predice simultáneamente el siguiente token y su duración, permitiendo saltos en la secuencia de salida y reduciendo el número de pasos de decodificación frente a un RNN-T estándar. Esta combinación es la empleada por NVIDIA NeMo en sus modelos Parakeet y es habitual en ASR de producción por su equilibrio entre precisión y latencia.
 
-La exportacion a ONNX esta pensada para inferencia portable: elimina la dependencia del runtime de PyTorch/NVIDIA NeMo en el momento del servicio y permite ejecutar el grafo con ONNX Runtime en CPU, GPU o aceleradores especificos. Las etiquetas del repositorio (`onnx-asr`, `voxtype`) apuntan a herramientas de la comunidad para cargar y servir directamente este tipo de exportaciones. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni las tecnicas de aumento de datos aplicadas; en modelos ASR de esta familia es habitual el entrenamiento supervisado con CTC/transducer sobre audio transcrito, pero este extremo no se confirma en la informacion proporcionada.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o ajuste fino supervisado específico. El modelo está etiquetado como especializado en code-switching hebreo-inglés, lo que sugiere un corpus de entrenamiento con mezcla de ambos idiomas, pero no se detalla su tamaño ni procedencia. La exportación a ONNX se ha realizado presumiblemente desde el modelo base Hebrish/Jachnun, y el tag "voxtype" sugiere integración con esa herramienta de dictado.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en hebreo e ingles, con manejo de *code-switching* dentro de una misma frase o turno de palabra.
-- Decodificacion de tipo transducer con prediccion de duracion (TDT), adecuada para transcripcion en tiempo real o cuasi real.
-- Inferencia portable mediante ONNX Runtime, sin necesidad del stack de entrenamiento de NeMo.
-- Integracion con el ecosistema `onnx-asr` y herramientas asociadas a `voxtype`.
-- No se documentan en la informacion disponible capacidades de diarizacion de hablantes, puntuacion automatica, marcas de tiempo a nivel de palabra ni traduccion.
-- No se documentan capacidades multimodales (vision, audio-vision) ni de tool calling; es un modelo puramente ASR.
+- Reconocimiento automático del habla (ASR) en hebreo e inglés.
+- Manejo de code-switching: transcribe utterances que alternan hebreo e inglés dentro de la misma frase.
+- Decodificación TDT, que aporta menor latencia que un RNN-T clásico.
+- Ejecución mediante runtime ONNX (onnxruntime), sin dependencia de NeMo en inferencia.
+- Adecuado para transcripción por lotes y para dictado en tiempo real (voxtype).
+- No se documentan capacidades de diarización, traducción, puntuación explícita ni timestamps a nivel de palabra en la información disponible.
 
 ## Casos de uso
 
-- Transcripcion de reuniones tecnicas bilingues: equipos en Israel que alternan hebreo e ingles en una misma sesion pueden transcribir la conversacion completa sin segmentar manualmente por idioma, aprovechando la capacidad de *code-switching* del modelo.
-- Subtitulado de contenido audiovisual: generacion de subtitulos para videos corporativos, cursos o podcasts donde los ponentes mezclan terminologia tecnica en ingles dentro de una alocucion en hebreo.
-- Atencion al cliente con analitica de voz: transcripcion de llamadas de soporte para su posterior analisis de calidad, busqueda de texto completo y deteccion de temas, desplegando el modelo ONNX en el mismo backend que el resto del pipeline.
-- Documentacion clinica o legal dictada: conversion de notas dictadas en hebreo con terminos en ingles (farmacologia, terminologia legal) a texto editable, con el modelo ejecutandose en servidores locales por requisitos de confidencialidad.
-- Despliegue en el borde (edge) o en entornos sin GPU: al estar exportado a ONNX, puede ejecutarse con ONNX Runtime en CPUs de servidores modestos o en dispositivos con aceleradores dedicados, sin necesidad de CUDA.
-- Prototipado rapido de productos de voz: el formato ONNX y las utilidades de la comunidad permiten integrar el modelo en una demo o MVP en pocas lineas de codigo, antes de invertir en infraestructura de inferencia a gran escala.
-- Indexacion y busqueda de archivos de audio corporativos: transcripcion por lotes de un archivo historico de grabaciones para hacerlas buscables, asumiendo el coste de computo de un modelo de tamano moderado.
+- Transcripción de reuniones bilingües hebreo-inglés: el modelo gestiona utterances que mezclan ambos idiomas sin necesidad de conmutar entre dos modelos separados, lo que simplifica el pipeline.
+- Subtitulado de contenido audiovisual israelí: series, podcasts y vídeos donde los hablantes alternan hebreo e inglés de forma natural.
+- Dictado por voz en herramientas de productividad: integración vía ONNX en aplicaciones de escritorio o web (por ejemplo, voxtype) para escribir texto en hebreo o inglés.
+- Atención al cliente en centros de contacto: transcripción de llamadas de soporte en Israel, donde es frecuente la mezcla de idiomas, para su posterior análisis o indexación.
+- Generación de actas y notas de reuniones: transcripción por lotes de grabaciones con onnxruntime en servidores CPU, sin necesidad de GPU dedicada.
+- Investigación en ASR code-switching: modelo de referencia para experimentos sobre mezcla de idiomas en la familia semítica, comparable con otros modelos NeMo.
+- Indexación y búsqueda de archivos de audio: transcripción masiva de archivos para construir índices de búsqueda textual en hebreo e inglés.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-No constan valores de WER (word error rate) para hebreo, ingles ni *code-switching*, ni comparaciones con otros modelos ASR en la informacion proporcionada.
-
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio completo ocupa 15,7 GB, pero ese tamano corresponde al conjunto de ficheros ONNX exportados (probablemente varias precisiones), no a una unica variante cargada en memoria. Conviene inspeccionar el fichero concreto antes de dimensionar.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Al ser una exportacion ONNX, es compatible con cualquier GPU soportada por ONNX Runtime (CUDA o TensorRT) o por los execution providers disponibles.
-- Viabilidad en GPU de consumo: no confirmada. Los modelos Conformer con decodificador TDT de esta familia suelen ser de tamano moderado y, en precision reducida, caben en GPUs de consumo; sin embargo, no hay datos oficiales de parametros ni de VRAM en la informacion disponible.
-- Opciones de despliegue: ONNX Runtime (CPU, CUDA, TensorRT, DirectML), `onnx-asr`, herramientas del ecosistema `voxtype`. No se documenta soporte para vLLM ni TGI, que no estan orientados a modelos ASR de este tipo; llama.cpp tampoco es la via natural para un grafo Conformer-TDT.
-- Latencia y throughput: no disponibles. La decodificacion TDT esta disenada para reducir latencia frente a RNN-T clasico al emitir varios tokens por fotograma, pero no se aportan mediciones.
+- VRAM estimada: no disponible con precisión; el repositorio ocupa 15,7 GB, lo que sugiere pesos en precisión alta (posiblemente fp32 o fp16) y un modelo de tamaño medio-grande. La inferencia ONNX puede ejecutarse en CPU con onnxruntime, aunque con mayor latencia.
+- GPU recomendadas: no especificadas. Por el tamaño del repo, cabría esperar GPUs con al menos 16-24 GB de VRAM para cargar los pesos completos en fp32/fp16; no confirmado.
+- GPU de consumo: no confirmado. Un modelo de este tamaño podría requerir cuantización a int8 para caber en GPUs de 8-12 GB, pero no se documentan variantes cuantizadas en la información disponible.
+- Opciones de despliegue: onnxruntime (CPU/GPU), integración con voxtype; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a ASR).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana de audio | Idiomas | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idiomas | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hebrish/Jachnun-ONNX | no disponible | no disponible | he, en (code-switching) | CC-BY-4.0 | gated, ONNX |
-| Hebrish/Jachnun (base) | no disponible | no disponible | he, en (code-switching) | no disponible en la informacion proporcionada | no disponible |
-| Whisper (OpenAI) | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | multilingue | no disponible en la informacion proporcionada | publico |
-| NVIDIA Parakeet TDT | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | principalmente ingles | no disponible en la informacion proporcionada | publico |
+| Hebrish/Jachnun-ONNX | Conformer TDT | he, en (code-switching) | ONNX | CC-BY-4.0 | Gated en HF |
+| NVIDIA Parakeet (familia) | Conformer TDT | principalmente en | NeMo / ONNX | CC-BY-4.0 (según variante) | Público |
+| Whisper (OpenAI) | Transformer encoder-decoder | multilingüe (incluye he, en) | safetensors, GGUF, etc. | MIT | Público |
+| ivrit-ai/whisper (variantes) | Whisper fine-tuned | he | safetensors | según variante | Público |
 
-No se dispone de datos verificados de parametros, contexto ni rendimiento de los modelos alternativos en la informacion proporcionada, por lo que la comparacion cuantitativa no puede realizarse. Cualitativamente, la diferencia principal de Jachnun-ONNX frente a los modelos ASR multilingues genericos es su especializacion en el par hebreo-ingles con *code-switching*, junto con el formato ONNX listo para produccion. Las etiquetas del repositorio sugieren un parentesco con la familia Parakeet de NVIDIA, pero este extremo no se confirma en la documentacion disponible.
+La comparación con Whisper es la más directa para hebreo: Whisper es multilingüe y de licencia permisiva, pero no está especializado en code-switching hebreo-inglés ni emplea decodificación TDT. Los modelos NeMo Parakeet comparten arquitectura pero están orientados principalmente al inglés. No se dispone de datos de rendimiento comparativo para Jachnun-ONNX.
 
 ## Limitaciones y advertencias
 
-- Modelo restringido (gated): es obligatorio aceptar las condiciones de uso en Hugging Face antes de descargar los pesos; la automatizacion de descargas requiere un token con permisos.
-- Cobertura linguistica limitada a hebreo e ingles. El rendimiento fuera de ese par, o con acentos muy marcados, no esta documentado y probablemente sea deficiente.
-- El rendimiento en *code-switching* real (alternancia dentro de la misma frase, prestamos lexicos, nombres propios) no esta cuantificado; no hay WER publicado.
-- Riesgo de alucinacion en ASR: en segmentos con ruido, silencios largos o audio musical, los decodificadores transducer pueden generar texto espurio. Se recomienda umbral de confianza y deteccion de actividad vocal (VAD) previa.
-- No se documentan sesgos demograficos o dialectales. Cabe esperar sesgo hacia las variedades y registros presentes en los datos de entrenamiento, que no se detallan.
-- Sin informacion sobre puntuacion, mayusculas, normalizacion de numeros ni marcas de tiempo; habria que validar el comportamiento real de la exportacion ONNX antes de usarla en produccion.
-- Licencia CC-BY-4.0: permite uso comercial, pero exige atribucion al autor y conservar el aviso de licencia. No incluye garantias.
-- El tamano del repositorio (15,7 GB) implica costes de almacenamiento y de transferencia considerables si se descarga completo; conviene seleccionar solo la variante necesaria.
-- Las fechas de creacion y actualizacion de los metadatos (2026-10-16 y 2026-10-20) no coinciden con el momento actual, lo que conviene verificar antes de asumir la vigencia del modelo.
-- Ausencia total de documentacion adicional en la informacion disponible: no hay model card publica, paper ni guia de uso, lo que incrementa el coste de evaluacion previa.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face; no es descargable de forma anónima.
+- No se han publicado métricas (WER, latencia) en la información disponible, por lo que no puede evaluarse su calidad frente a alternativas.
+- Especializado en hebreo e inglés; no se documenta soporte de otros idiomas.
+- Riesgo de alucinación y errores en audio con ruido, acentos marcados o solapamiento de hablantes, habitual en ASR.
+- No se documentan sesgos específicos, pero al estar entrenado en un dominio bilingüe concreto puede tener peor rendimiento fuera de ese registro.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; conviene revisar los términos exactos del acceso gated.
+- El tamaño del repo (15,7 GB) implica requisitos de almacenamiento y memoria considerables para producción.
+- No se documentan variantes cuantizadas, lo que puede limitar el despliegue en hardware modesto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hebrish/Jachnun-ONNX
 - Modelo base: https://huggingface.co/Hebrish/Jachnun
-- No se han encontrado en la busqueda web enlaces relevantes al modelo (paper, blog, repositorio o demo). Los resultados de la busqueda no guardan relacion con el contenido tecnico del repositorio.
+- DOI: https://doi.org/10.57967/hf/11113
+- NVIDIA NeMo (framework de origen de la arquitectura): https://github.com/NVIDIA/NeMo
+- onnxruntime: https://github.com/microsoft/onnxruntime

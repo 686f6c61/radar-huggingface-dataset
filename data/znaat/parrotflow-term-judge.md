@@ -2,88 +2,88 @@
 
 ## Resumen
 
-ParrotFlow term judge es un adaptador LoRA de bajo rango diseñado para una tarea muy concreta: decidir si una palabra mal transcrita en un dictado por voz debe sustituirse por un término de la lista personal del usuario. Forma parte de ParrotFlow, una aplicación de dictado local para macOS, y no es un modelo de propósito general. El adaptador se ha entrenado sobre la conversión a 4 bits en formato MLX de Qwen3-1.7B-Base, de modo que hereda la arquitectura transformer de Qwen3 y su ventana de contexto, aunque el adaptador en sí solo se utiliza para una clasificación binaria de sustitución.
+ParrotFlow term judge es un adaptador LoRA de rango 8 entrenado sobre la conversión a 4 bits en MLX de Qwen3-1.7B-Base. Lo desarrolla el autor independiente znaat como componente del proyecto ParrotFlow, una aplicación local de dictado para macOS. El adaptador no es un modelo conversacional: resuelve una única tarea de clasificación binaria, decidir si una palabra mal transcrita por el reconocedor de voz debe sustituirse por un término de la lista personal del usuario.
 
-El problema que resuelve es específico del reconocimiento automático del habla en contextos técnicos: nombres propios, marcas y tecnologías se transcriben mal con frecuencia y el usuario mantiene una lista de términos que quiere preservar. El adaptador recibe la lista de términos y una frase dictada, y calcula la probabilidad de que una palabra concreta deba reemplazarse por uno de esos términos comparando P(" yes") frente a P(" no") en la última posición del modelo.
+La relevancia del modelo es acotada pero concreta: demuestra cómo un adaptador pequeño (rank 8 sobre las últimas 16 capas) puede resolver un problema de corrección post-ASR con datos sintéticos y sin depender de una API externa, ejecutándose íntegramente en local sobre Apple Silicon mediante MLX. El modelo base aporta 1.700 millones de parámetros y una ventana de contexto de 32.768 tokens según la familia Qwen3, aunque la model card no detalla el contexto efectivo usado en el entrenamiento.
 
-Es relevante para desarrolladores que construyan herramientas de dictado o asistentes de voz locales en macOS, porque demuestra un patrón de adaptación de un modelo pequeño (1.700 millones de parámetros) a una tarea de juicio léxico mediante LoRA y cuantización de 4 bits, con inferencia enteramente local a través de MLX. Su licencia Apache 2.0 facilita la reutilización, aunque la información publicada sobre el adaptador es mínima.
+El adaptador se publica bajo licencia Apache 2.0 y solo funciona con la revisión exacta del base indicada por el autor, lo que limita su portabilidad pero garantiza la reproducibilidad del binario de pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3-1.7B-Base) con adaptador LoRA de rango 8 sobre la conversión MLX a 4 bits |
-| Parametros totales | 1.700 millones (modelo base Qwen3-1.7B-Base); el adaptador LoRA añade parámetros de bajo rango no cuantificados |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada del modelo base Qwen3-1.7B-Base) |
-| Tipos de cuantizacion | 4 bits en formato MLX (generado con `mlx_lm convert -q --q-bits 4`) |
-| Idiomas soportados | No disponibles oficialmente; los datos de entrenamiento incluyen aproximadamente un 14 % de francés y el resto en inglés |
+| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA sobre el base |
+| Parametros totales | 1.700 millones (base Qwen3-1.7B); adaptador LoRA de rango 8 no cuantificado en la ficha |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la model card; la familia Qwen3-1.7B-Base declara 32.768 tokens |
+| Tipos de cuantizacion | 4 bits (MLX, grupo de cuantizacion no especificado) en el base; el adaptador se distribuye sin cuantizar |
+| Idiomas soportados | principalmente ingles, con aproximadamente un 16% de frances en el conjunto de entrenamiento; no se declaran idiomas oficiales |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador LoRA en MLX; el base es `model.safetensors` en MLX) |
+| Formato de pesos | safetensors (adaptador LoRA para MLX); el base se distribuye como `model.safetensors` en 4 bits MLX |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-1.7B-Base en su conversión a 4 bits para MLX, con revisión fija `d12621072e81eb70d6ba1f01583141785c74fa6a` y hash sha256 del fichero `model.safetensors` `3b29904336e6b2fdfb80af60541e23a14b3e729de80df0ca178f661a9d0f448d`. El autor especifica que el mismo fichero se obtiene ejecutando `mlx_lm convert --hf-path Qwen/Qwen3-1.7B-Base -q --q-bits 4` con mlx-lm 0.32.2 y mlx 0.32.4 sobre la revisión `ea980cb0a6c2ae4b936e82123acc929f1cec04c1` de Qwen3-1.7B-Base. El adaptador LoRA tiene rango 8, escala 20, se aplica sobre 16 capas y se entrenó durante 2 épocas con tasa de aprendizaje 7e-5, tamaño de lote 4 y semilla 0.
+El adaptador se aplica sobre las últimas 16 capas del transformer Qwen3-1.7B-Base convertido a 4 bits con mlx-lm 0.32.2 y mlx 0.32.4. La configuración LoRA es rango 8, escala 20, learning rate 7e-5, batch 4, semilla 1, y se detuvo en la época 2 de 3. La tarea es de clasificación binaria: se compara la probabilidad del token " yes" frente a " no" en la última posición del prompt, no se genera texto libre. El prompt v2 incluye una línea `Term:` por candidato con definición opcional tras ` — ` y la frase con el tramo dudoso entre corchetes.
 
-El conjunto de entrenamiento consta de 1.867 filas totalmente sintéticas: textos generados por modelos de lenguaje (mensajes de agentes de código, Slack, extractos de blog, con aproximadamente un 14 % en francés) construidos alrededor de nombres inventados, palabras comunes usadas como nombres y nombres con puntos o letras. No se utilizaron dictados reales de usuarios. El adaptador aprendió la habilidad de decidir sustituciones sobre esa lista artificial, y en tiempo de inferencia la lista de términos se proporciona dinámicamente. La decisión se toma comparando la probabilidad de " yes" frente a " no" en la última posición del modelo, un esquema de clasificación binaria por puntuación de tokens.
+El conjunto de entrenamiento consta de 3.688 filas y 390 de validación, todas sintéticas: textos generados por modelos de lenguaje en torno a nombres inventados, palabras comunes usadas como nombres de producto, acrónimos escritos como palabras y nombres de personas. Las frases se sintetizaron con TTS local y se transcribieron con un reconocedor, de modo que los errores son salidas reales del ASR. No se usó dictado real de usuarios. La precisión de validación reportada es 0,936 en la época 2. No se documenta RLHF ni DPO; el ajuste es supervisado sobre pares de decisión.
 
 ## Capacidades
 
-- Juicio de sustitución léxica: dada una lista de términos y una frase dictada, decide si una palabra concreta debe reemplazarse por un término de la lista.
-- Puntuación binaria por probabilidad de token: calcula P(" yes") frente a P(" no") en la última posición para emitir la decisión.
-- Manejo de listas de términos arbitrarias en tiempo de inferencia, incluyendo nombres inventados, palabras comunes usadas como nombres y nombres con puntos o letras.
-- Comprensión de frases de dictado en contextos técnicos (mensajes de agentes de código, Slack, blogs), según la composición de los datos de entrenamiento.
-- Cobertura limitada de francés (aproximadamente el 14 % de los datos de entrenamiento).
-- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento extendido; es un adaptador de clasificación, no un modelo generativo de propósito general.
+- Clasificación binaria de sustitución léxica: decide si una palabra mal transcrita debe reemplazarse por un término de la lista del usuario.
+- Puntuación calibrada mediante comparación de log-probabilidades entre los tokens " yes" y " no" en la última posición.
+- Manejo de definiciones opcionales asociadas a cada término candidato, incluidas en el prompt en tiempo de inferencia.
+- Generalización a nombres inventados y a términos no vistos en entrenamiento, ya que el adaptador aprendió la habilidad y no una lista concreta.
+- Procesamiento de frases con el tramo dudoso delimitado entre corchetes en el prompt v2.
+- Compatibilidad con la revisión anterior del adaptador (`ef04c0379b37db81d883dcfc7ad3b744fe64b907`) que responde al prompt v1 con lista `Terms:` sin corchetes.
+- No soporta tool calling, agentes multi-paso, visión, audio ni generación libre de texto; su función está acotada a la decisión de sustitución.
 
 ## Casos de uso
 
-- Corrección de dictado técnico en macOS: integrado en ParrotFlow, el adaptador detecta que "sod" debería ser "Zod" en una frase como "we validate the payload with sod before saving" y propone la sustitución antes de insertar el texto en el editor.
-- Preservación de marcas y nombres propios en transcripciones: el usuario mantiene una lista de tecnologías (Rust, PostHog, Drizzle, Bun) y el adaptador decide qué palabras mal transcritas corresponden a esas entradas, reduciendo ediciones manuales posteriores.
-- Asistentes de voz para programadores: en entornos donde se dictan nombres de librerías y frameworks, el modelo actúa como filtro de sustitución sobre la salida del ASR, sin enviar datos a la nube al ejecutarse localmente con MLX.
-- Herramientas de accesibilidad: usuarios con movilidad reducida que dictan correos o documentación técnica pueden beneficiarse de la corrección automática de términos recurrentes de su vocabulario personal.
-- Integración en pipelines de posprocesado de ASR: el adaptador puede insertarse como etapa de decisión entre la transcripción bruta y el texto final, consumiendo la lista de términos del usuario y emitiendo una decisión binaria por candidato.
-- Experimentación con adaptadores LoRA sobre modelos pequeños cuantizados: sirve como ejemplo reproducible de entrenamiento de un adaptador de rango 8 sobre una conversión MLX a 4 bits, útil para quienes investigan clasificación léxica con modelos de 1.700 millones de parámetros en hardware Apple.
+- Corrección post-ASR en dictado local: la aplicación ParrotFlow envía la frase transcrita y los términos del usuario al adaptador, que devuelve una decisión de sustitución por cada candidato; al ejecutarse en MLX sobre Apple Silicon, todo el flujo permanece en el dispositivo sin enviar audio ni texto a servicios externos.
+- Sustitución de jerga técnica en entornos de desarrollo: un ingeniero dicta "validamos el payload con sod" y el adaptador decide cambiar "sod" por "Zod" si ese término figura en su lista con la definición "TypeScript schema validation library", reduciendo correcciones manuales en notas y commits.
+- Normalización de nombres propios y de producto: el adaptador maneja nombres de personas y marcas inventadas durante el entrenamiento, por lo que puede aplicarse a listas de clientes, proyectos o productos donde el ASR tiende a producir variantes fonéticas.
+- Desambiguación de acrónimos dictados como palabras: casos como "API" transcrito como "apí" o "a pi" se resuelven comparando la probabilidad de sustitución frente al término correcto de la lista del usuario.
+- Filtrado previo a la inserción de texto: en lugar de reescribir automáticamente, la puntuación permite fijar un umbral de confianza y solo aplicar sustituciones por encima de él, dejando el resto para revisión humana.
+- Integración en pipelines de accesibilidad: usuarios con dictado como entrada principal pueden mantener listas de términos propios y delegar en el adaptador la corrección de nombres poco frecuentes, con latencia baja al ejecutarse sobre un modelo de 1.700 millones de parámetros en 4 bits.
+- Evaluación de adaptadores LoRA en producción: sirve como referencia de cómo un adaptador de rango 8 sobre un modelo pequeño puede resolver una tarea de clasificación estrecha con datos sintéticos y validación medida (0,936 de precisión).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta precisión de validación de 0,936 en la época 2 sobre 390 filas sintéticas; no hay MMLU, HumanEval, GSM8K ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base cuantizado a 4 bits ocupa aproximadamente 1 GB de pesos (1.700 millones de parámetros a 4 bits), más la sobrecarga del adaptador LoRA y del contexto; el consumo real de memoria unificada depende de la longitud de la secuencia y de la implementación de MLX.
-- GPU recomendadas: cualquier Mac con Apple Silicon (serie M1 en adelante) es el objetivo natural, dado que el modelo está en formato MLX. No se documenta soporte para GPU NVIDIA o AMD en la información proporcionada.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada de 8 GB o superior, al tratarse de un modelo de 1.700 millones de parámetros en 4 bits.
-- Opciones de despliegue: MLX y mlx-lm (versiones de referencia mlx-lm 0.32.2 y mlx 0.32.4). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el base en 4 bits MLX ocupa aproximadamente 1 GB de pesos; con overhead de ejecución y el adaptador, el consumo se sitúa en torno a 1,5-2 GB de memoria unificada.
+- GPU recomendadas: cualquier chip Apple Silicon con al menos 8 GB de memoria unificada (M1 en adelante); no está pensado para GPU NVIDIA ni CUDA, ya que la librería es MLX.
+- Cabe en GPU de consumo: sí, en cualquier Mac con Apple Silicon; no aplica a GPU discretas de consumo tipo RTX 4090 porque MLX no las soporta.
+- Opciones de despliegue: mlx-lm para carga del base y del adaptador; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI con este adaptador, ya que dependen de la revisión exacta del base en formato MLX.
+- Latencia y throughput: no disponibles en la información proporcionada; al tratarse de una clasificación de un solo token sobre un prompt corto, la latencia esperada es baja, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ParrotFlow term judge (este adaptador) | 1.700 M (base Qwen3-1.7B-Base, 4 bits MLX) | No disponible | Clasificación binaria de sustitución léxica en dictado | Apache 2.0 | Hugging Face, formato MLX |
-| Qwen3-1.7B-Base | 1.700 M | No disponible | Modelo base generativo de propósito general | Apache 2.0 | Hugging Face |
-| Adaptadores LoRA de corrección ortográfica o ASR | No disponible | No disponible | Corrección de transcripciones | Variable | No disponible |
-| Modelos de clasificación de tokens (p. ej. clasificadores BERT pequeños) | No disponible | No disponible | Clasificación de secuencias | Variable | No disponible |
+| ParrotFlow term judge (este) | 1,7 B (base) + LoRA r8 | no disponible | Clasificación de sustitución léxica post-ASR | Apache 2.0 | Hugging Face, MLX |
+| Qwen3-1.7B-Base | 1,7 B | 32.768 tokens | Modelo base de propósito general | Apache 2.0 | Hugging Face |
+| Adaptadores LoRA de corrección ASR genéricos | variable | variable | Corrección de transcripciones | variable | no disponible |
+| Modelos de clasificación tipo BERT pequeño | 100-300 M | 512 tokens | Clasificación de texto | variable | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada; la comparación se limita a parámetros, licencia y formato de despliegue.
+La comparación directa con alternativas es limitada porque el adaptador resuelve una tarea muy específica y no publica benchmarks frente a otros sistemas de corrección post-ASR. Frente al base Qwen3-1.7B sin ajustar, la diferencia es la especialización: el base requeriría prompting e instrucciones para una tarea similar, mientras que este adaptador está entrenado para emitir la decisión en un formato fijo.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo funciona con la revisión exacta del modelo base indicada (`bluevisor/Qwen3-1.7B-Base-4bit-mlx`, revisión `d12621072e81eb70d6ba1f01583141785c74fa6a`); cualquier otra conversión o cuantización puede invalidar el adaptador.
-- El entrenamiento se realizó exclusivamente con datos sintéticos (1.867 filas) y sin dictados reales de usuarios, por lo que el comportamiento en vocabulario real puede diferir del observado en el conjunto de entrenamiento.
-- La lista de términos no forma parte del entrenamiento: el adaptador aprendió la habilidad sobre nombres inventados y la lista se proporciona en tiempo de inferencia, lo que puede provocar decisiones erróneas con listas muy largas o términos poco representados.
-- Cobertura lingüística limitada: los datos incluyen aproximadamente un 14 % de francés y el resto en inglés; no hay información sobre otros idiomas.
-- Riesgo de alucinación o falsos positivos en la sustitución: al ser una decisión binaria por puntuación de tokens, puede proponer sustituciones incorrectas cuando la palabra dictada se parece fonéticamente a un término de la lista.
-- No se documentan sesgos específicos, pero al derivar de Qwen3-1.7B-Base hereda los sesgos del modelo base y de los textos sintéticos generados por modelos de lenguaje.
-- Uso comercial permitido por la licencia Apache 2.0, sin restricciones adicionales documentadas; conviene verificar la licencia del modelo base Qwen3-1.7B-Base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo es de 0.0 GB, lo que sugiere que los pesos del adaptador podrían no estar publicados o que el repositorio está vacío; verificar antes de usarlo en producción.
-- No se documenta pipeline, idiomas oficiales ni métricas de evaluación, lo que dificulta validar su calidad antes de integrarlo.
+- Dependencia estricta de la revisión del base `bluevisor/Qwen3-1.7B-Base-4bit-mlx` en la revisión `d12621072e81eb70d6ba1f01583141785c74fa6a` y del hash sha256 indicado; cualquier otra conversión o cuantización invalida el adaptador.
+- Entrenado exclusivamente con datos sintéticos generados por modelos de lenguaje y TTS; no se validó con dictado real de usuarios, por lo que el rendimiento en dominios reales puede diferir del 0,936 reportado.
+- Sesgo hacia el inglés con aproximadamente un 16% de francés; no se declaran idiomas oficiales y el comportamiento en castellano u otras lenguas no está evaluado.
+- Riesgo de alucinación bajo en la tarea de clasificación, pero la decisión se basa en log-probabilidades de dos tokens y puede ser sensible a la formulación del prompt o a términos con definiciones ambiguas.
+- No es un modelo generativo: no debe usarse para texto libre, razonamiento, código ni conversación.
+- Aunque la licencia es Apache 2.0, el uso comercial requiere verificar que la aplicación ParrotFlow y el base Qwen3-1.7B-Base mantengan licencias compatibles en la versión desplegada.
+- El repositorio muestra 0 descargas y 0 likes, sin pipeline declarado ni idiomas oficiales; la madurez del proyecto y el soporte a largo plazo no están garantizados.
+- La model card no documenta el contexto efectivo usado en entrenamiento ni la longitud máxima de frase soportada, lo que obliga a validar empíricamente los límites en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/znaat/parrotflow-term-judge
-- Repositorio de ParrotFlow: https://github.com/znat/parrotflow
-- Modelo base en Hugging Face: https://huggingface.co/bluevisor/Qwen3-1.7B-Base-4bit-mlx
+- Modelo en Hugging Face: https://huggingface.co/znaat/parrotflow-term-judge
+- Repositorio del proyecto ParrotFlow: https://github.com/znat/parrotflow
+- Modelo base: https://huggingface.co/bluevisor/Qwen3-1.7B-Base-4bit-mlx
 - Modelo original Qwen3-1.7B-Base: https://huggingface.co/Qwen/Qwen3-1.7B-Base
-- Herramienta de conversión MLX: https://github.com/ml-explore/mlx-lm

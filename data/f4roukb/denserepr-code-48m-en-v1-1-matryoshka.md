@@ -2,114 +2,108 @@
 
 ## Resumen
 
-denserepr-code-48M-EN-v1.1-matryoshka es un modelo de embeddings especializado en recuperación de codigo (code retrieval y code search), desarrollado por el usuario f4roukb. Se trata de un fine-tune del checkpoint denserepr-code-48M-pretrain-EN-v1, construido sobre una arquitectura ModernBERT con 47,6 millones de parametros, embeddings de 384 dimensiones y una ventana de contexto de 8.192 tokens. Su proposito es convertir fragmentos de codigo y consultas en lenguaje natural en vectores densos comparables por similitud coseno, de modo que un indice vectorial pueda resolver busquedas semanticas sobre bases de codigo.
+denserepr-code-48M-EN-v1.1-matryoshka es un modelo de embeddings densos especializado en recuperación de código (code retrieval), desarrollado por el usuario f4roukb. Se trata de un fine-tune del modelo base denserepr-code-48M-pretrain-EN-v1, construido sobre la arquitectura ModernBERT y empaquetado con la librería sentence-transformers. Genera vectores de 384 dimensiones, con capacidad Matryoshka que permite truncar a 128 dimensiones para índices tres veces más pequeños, y admite una longitud de contexto de 8.192 tokens.
 
-La innovacion principal es el entrenamiento Matryoshka: el modelo aprende representaciones anidadas de forma que los primeros 128 dimensiones de cada embedding siguen siendo utiles por si solos, lo que permite reducir el tamano del indice aproximadamente 3x a costa de unos 3,5 puntos de nDCG@10 en CoIR (67,89 frente a 71,45 a 384 dimensiones). El modelo se entreno sobre 4,4 millones de muestras de recuperacion de codigo con negativos duros minados y destilacion desde google/embeddinggemma-2.
+El modelo resuelve el problema de la búsqueda semántica sobre código fuente: dado un query en lenguaje natural (en inglés), recupera fragmentos de código relevantes, y viceversa. Con 47,6 millones de parámetros, está diseñado para entornos donde el coste computacional y el tamaño del índice importan, como búsqueda en repositorios grandes, asistentes de código o pipelines de RAG sobre bases de código.
 
-Es relevante porque, segun el autor, a fecha de 2026-12-02 ningun modelo del leaderboard MTEB CoIR con menos de 149M de parametros supera su puntuacion de 71,45. Eso lo situa como una opcion muy eficiente en coste computacional para indexacion masiva de repositorios, con licencia Apache 2.0 y exportaciones listas para ONNX Runtime y OpenVINO que corren en CPU.
+Su relevancia actual radica en que, según la model card, alcanza CoIR mean nDCG@10 de 71,45 (384 dimensiones) y 67,89 (128 dimensiones), sin que ningún modelo por debajo de 149M de parámetros lo supere a fecha de diciembre de 2026. Además, en RTEB(Code) obtiene 59,26 a 384 dimensiones, estado del arte por debajo de 300M de parámetros.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer con sliding-window attention) |
-| Parametros totales | 47.662.464 (47,6M) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | ModernBERT (transformer encoder, atención con ventana deslizante) |
+| Parámetros totales | 47.662.464 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos fp32 en safetensors, ONNX fp32 y OpenVINO fp32; el runtime OpenVINO admite hint bf16) |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantización | fp32 (PyTorch, ONNX); bf16 mixto vía OpenVINO en CPUs con AVX-512 BF16 o AMX |
+| Idiomas soportados | inglés (texto) y código fuente |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX (fp32), OpenVINO (xml + bin fp32) |
-| Dimension de embedding | 384 (truncable a 128 via Matryoshka) |
-| Funcion de pooling | token CLS |
-| Normalizacion | L2 (re-normalizar tras truncar) |
-| Prompt / instrucciones | ninguno (queries y documentos se codifican igual) |
+| Formato de pesos | safetensors, ONNX (fp32), OpenVINO (fp32) |
+| Dimensiones de embedding | 384 (Matryoshka, truncable a 128) |
+| Función de similitud | coseno (normalización L2 requerida tras truncar) |
+| Librería | sentence-transformers |
+| Tamaño del repo | 0,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT de 48M de parametros que produce un vector de 384 dimensiones a partir del token CLS. ModernBERT sustituye la atencion global completa por atencion de ventana deslizante calculada por bloques, lo que mantiene el coste manejable en secuencias largas: segun la model card, un texto de 8.192 tokens tarda 2,2 s en 8 nucleos de CPU con la exportacion ONNX optimizada, frente a 5,8 s con una exportacion estandar. No emplea prompts ni instrucciones asimetricas: consultas y documentos pasan por la misma ruta de codificacion.
+El modelo se basa en ModernBERT, un transformer encoder que incorpora atención con ventana deslizante. En las capas con esta atención, el coste computacional crece de forma lineal con la longitud de entrada en lugar de cuadrática, lo que permite procesar entradas largas (hasta 8.192 tokens) de forma eficiente. El embedding se extrae del token CLS, y la estructura Matryoshka permite usar los primeros 128 de las 384 dimensiones como representación válida, a costa de una ligera pérdida de calidad.
 
-El entrenamiento parte del checkpoint de preentrenamiento denserepr-code-48M-pretrain-EN-v1 y se realiza un fine-tune sobre 4,4 millones de muestras de recuperacion de codigo, con negativos duros minados (hard negatives) y destilacion desde google/embeddinggemma-2. La etapa final entrena conjuntamente los embeddings de 384 y 128 dimensiones bajo el esquema Matryoshka, de modo que los prefijos truncados conservan calidad. Las fuentes de datos citadas incluyen lightonai/cornstack, CoIR-Retrieval (CodeSearchNet, cosqa, apps, codefeedback, codetrans, synthetic-text2sql), codefuse-ai/F2LLM-v2, seeklhy/SynSQL-2.5M, microsoft/rStar-Coder, thinkerhui/CoSQA_Plus, deepmind/code_contests, BAAI/TACO, open-r1/codeforces y mteb/StackOverflowQA. La model card no detalla el numero total de tokens vistos ni si hubo fases de RLHF o DPO (no aplicables en un modelo de embeddings).
+El fine-tune se realizó sobre el modelo preentrenado denserepr-code-48M-pretrain-EN-v1, usando un conjunto amplio de datasets de código y recuperación: lightonai/cornstack, codefuse-ai/F2LLM-v2, los datasets de CoIR (apps, codefeedback-mt, codefeedback-st, CodeSearchNet, CodeSearchNet-ccr, codetrans-contest, codetrans-dl, cosqa, synthetic-text2sql), mteb/StackOverflowQA, seeklhy/SynSQL-2.5M, microsoft/rStar-Coder, thinkerhui/CoSQA_Plus, deepmind/code_contests, BAAI/TACO y open-r1/codeforces. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se especifican prompts o instrucciones: queries y documentos se codifican de la misma forma.
 
 ## Capacidades
 
-- Generacion de embeddings densos de codigo y de lenguaje natural para similitud semantica y recuperacion.
-- Busqueda de codigo a partir de descripciones en lenguaje natural (text-to-code retrieval).
-- Recuperacion de codigo a codigo (code-to-code), util para deduplicacion, clon detection y busqueda de fragmentos similares.
-- Recuperacion text-to-SQL: el modelo se entreno con datasets de sintesis SQL (synthetic-text2sql, SynSQL-2.5M), por lo que maneja consultas en lenguaje natural contra esquemas y sentencias SQL.
-- Embeddings Matryoshka: truncables a 128 dimensiones con re-normalizacion L2, manteniendo calidad util para indices mas pequenos.
-- Contexto largo de 8.192 tokens, adecuado para funciones y ficheros completos.
-- Sin soporte de tool calling, function calling, agentes ni razonamiento multi-paso: es un encoder de recuperacion, no un modelo generativo.
-- Sin capacidades de vision ni audio.
-- Solo ingles; no hay soporte multilingue declarado.
+- Generación de embeddings densos para recuperación de código y texto en inglés, con vectores de 384 o 128 dimensiones.
+- Búsqueda semántica code-to-text y text-to-code: dado un query en lenguaje natural, recupera fragmentos de código relevantes y viceversa.
+- Soporte Matryoshka: truncado de embeddings a 128 dimensiones con renormalización L2, reduciendo el índice un 66 %.
+- Contexto largo de 8.192 tokens, adecuado para funciones, ficheros o bloques de código extensos.
+- Extracción de características (feature-extraction) y similitud de frases (sentence-similarity).
+- Despliegue en CPU mediante ONNX Runtime (fp32) y OpenVINO (fp32 o bf16 mixto), además de PyTorch.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento: es un modelo exclusivamente de embeddings.
+- Capacidad multilingüe limitada al inglés para el texto de los queries; el código puede estar en cualquier lenguaje de programación.
 
 ## Casos de uso
 
-- Busqueda semantica en repositorios internos: indexar funciones y ficheros con embeddings de 384 (o 128) dimensiones y resolver consultas en lenguaje natural como "leer un CSV en una lista de diccionarios", devolviendo los fragmentos de codigo mas cercanos por similitud coseno.
-- Deduplicacion y deteccion de clones de codigo: comparar embeddings code-to-code para identificar funciones duplicadas o casi identicas entre repositorios, con un indice 3x mas pequeno si se usan 128 dimensiones.
-- Asistentes de codigo con RAG: recuperar contexto relevante del codebase antes de pasarlo a un LLM generativo, reduciendo tokens de contexto y mejorando la precision de las respuestas.
-- Recuperacion text-to-SQL: dado un esquema de base de datos y una pregunta en lenguaje natural, recuperar las tablas y columnas relevantes o las consultas SQL candidatas, gracias al entrenamiento sobre datasets text-to-SQL.
-- Indexacion masiva en CPU: con la exportacion OpenVINO y precision bf16, un texto de 8.192 tokens se procesa en 0,5 s en 8 nucleos con AVX-512 BF16 o AMX, lo que permite indexar grandes volumenes sin GPU.
-- Busqueda en documentacion tecnica y foros: el entrenamiento incluye StackOverflowQA, por lo que puede emparejar preguntas de desarrolladores con respuestas y fragmentos de codigo existentes.
-- Filtrado previo en pipelines de CI/CD: detectar si un cambio introduce codigo semanticamente duplicado de otro modulo antes de fusionar, usando similitud coseno con umbral configurable.
+- Búsqueda semántica en repositorios de código: indexar funciones y ficheros como embeddings de 384 dimensiones y recuperar los fragmentos relevantes ante un query en lenguaje natural, gracias al contexto de 8.192 tokens que permite indexar bloques largos sin truncar.
+- Asistentes de código con RAG: integrar el modelo en un pipeline de recuperación aumentada para que un LLM reciba los fragmentos de código correctos antes de responder, usando la variante de 128 dimensiones para reducir latencia de búsqueda en índices grandes.
+- Detección de código duplicado o clonado: comparar embeddings de funciones para identificar implementaciones equivalentes entre repositorios, aprovechando la similitud coseno sobre vectores normalizados.
+- Búsqueda de documentación técnica: indexar documentación y ejemplos de código conjuntamente para que un desarrollador encuentre el snippet adecuado a partir de una descripción funcional.
+- Enrutamiento de issues y tickets: clasificar incidencias de soporte comparando su texto con fragmentos de código o documentación existentes, y dirigirlas al módulo o equipo correspondiente.
+- Construcción de índices ligeros en producción: usar el prefijo de 128 dimensiones para desplegar búsqueda vectorial en infraestructura con memoria limitada, con una pérdida de nDCG@10 de aproximadamente 3,5 puntos según la model card.
+- Filtrado previo en pipelines de generación de código: recuperar candidatos relevantes de una base de código antes de que un modelo generativo produzca la respuesta, reduciendo el contexto enviado al LLM.
+- Despliegue en CPU sin GPU: servir el modelo con ONNX Runtime u OpenVINO en entornos x86, con bf16 mixto en CPUs con AVX-512 BF16 o AMX para maximizar throughput.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Dimension | Puntuacion |
-|---|---|---|
-| MTEB CoIR | 384 | 71,45 |
-| MTEB CoIR | 128 | 67,89 |
-| RTEB(Code) | 384 | 59,26 |
-| RTEB(Code) | 128 | 54,63 |
+| Benchmark | Dimensión | Resultado | Referencia |
+|---|---|---|---|
+| CoIR mean nDCG@10 | 384 | 71,45 | Mejor resultado por debajo de 149M de parámetros (a 2026-12-02) |
+| CoIR mean nDCG@10 | 128 | 67,89 | — |
+| RTEB(Code), 7 tareas públicas | 384 | 59,26 | Estado del arte por debajo de 300M de parámetros (a 2026-12-04) |
+| RTEB(Code), 7 tareas públicas | 128 | 54,63 | — |
 
-Comparativas citadas en la model card (CoIR, medido localmente por el autor):
-
-| Modelo | Parametros | CoIR |
-|---|---|---|
-| denserepr-code-48M-EN-v1.1-matryoshka | 48M | 71,45 (384d) / 67,89 (128d) |
-| denserepr-code-48M-EN-v1 | 48M | 68,86 |
-| denserepr-code-48M-pretrain-EN-v1 | 48M | 64,84 |
-| LateOn-Code | 149M | 73,40 |
-| UltraBERT-Embed-150M | 151M | 72,73 |
-
-Nota: las cifras del leaderboard proceden del repositorio de resultados de MTEB; las del modelo se midieron localmente. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) porque no aplican a un modelo de embeddings.
+La model card no publica resultados desglosados por tarea ni comparativas numéricas directas con modelos concretos más allá de las referencias de tamaño (LateOn-Code, 149M, y embeddinggemma-300m, 308M).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (47,6M de parametros, aproximadamente 190 MB de pesos mas activaciones); en la practica cabe en cualquier GPU consumer.
-- GPU recomendadas: RTX 4090, RTX 3090, A100, H100; cualquier GPU con al menos 2 GB de VRAM es suficiente. El modelo esta disenado para funcionar tambien en CPU.
-- Cabe en GPU consumer: si, en todas las GPU modernas, incluidas integradas con soporte de OpenVINO.
-- Opciones de despliegue: sentence-transformers (PyTorch), ONNX Runtime (onnx/model.onnx), OpenVINO (openvino/openvino_model.xml), text-embeddings-inference (tag text-embeddings-inference y endpoints_compatible en el repo).
-- Latencia medida: ONNX fp32, 8.192 tokens, 8 nucleos de CPU: 2,2 s por texto (frente a 5,8 s con exportacion estandar). OpenVINO fp32: 0,8 s; OpenVINO bf16 con AVX-512 BF16 o AMX: 0,5 s. No se publican cifras de throughput en GPU.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (47,6M de parámetros, aproximadamente 190 MB de pesos más activaciones); cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo no requiere A100 ni H100. Una RTX 4090 o RTX 3060 es más que suficiente.
+- Cabe en GPU consumer: sí, en todas las GPU modernas, e incluso en CPU.
+- Opciones de despliegue: sentence-transformers (PyTorch), ONNX Runtime (onnx/model.onnx, fp32, probado con onnxruntime 1.31.1), OpenVINO (openvino/openvino_model.xml, fp32 o bf16 mixto, probado con openvino 2026.5.0), text-embeddings-inference (etiqueta text-embeddings-inference) y endpoints compatibles.
+- Latencia y throughput: la model card no publica cifras concretas. Recomienda embeber un texto por llamada para evitar padding y, si se agrupa en lotes, agrupar textos de longitud similar. En CPUs con AVX-512 BF16 o AMX, OpenVINO con hint bf16 fue la opción más rápida en sus pruebas frente a ONNX Runtime y PyTorch, con embeddings a coseno ≥ 0,9999 respecto a fp32. El truncado a 128 dimensiones no acelera la codificación (mismo forward pass), pero reduce el índice y acelera la búsqueda.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CoIR | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | CoIR nDCG@10 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| denserepr-code-48M-EN-v1.1-matryoshka | 48M | 8.192 | 71,45 (384d) | Apache 2.0 | Hugging Face |
-| LateOn-Code | 149M | no disponible | 73,40 | no disponible | Hugging Face |
-| UltraBERT-Embed-150M | 151M | no disponible | 72,73 | no disponible | Hugging Face |
-| denserepr-code-48M-EN-v1 | 48M | no disponible | 68,86 | Apache 2.0 | Hugging Face |
+| denserepr-code-48M-EN-v1.1-matryoshka | 47,6M | 8.192 | 71,45 (384d) / 67,89 (128d) | Apache 2.0 | Hugging Face |
+| LateOn-Code | 149M | no disponible | superior a 71,45 según la model card | no disponible | no disponible |
+| embeddinggemma-300m | 308M | no disponible | superior a 59,26 en RTEB(Code) según la model card | no disponible | no disponible |
 
-El modelo ofrece una relacion calidad/parametros notable: con un tercio de los parametros de LateOn-Code queda a menos de 2 puntos en CoIR, y con embeddings de 128 dimensiones iguala o supera a modelos bastante mayores en eficiencia de indice. No se dispone de datos de contexto ni licencia de los competidores en la informacion proporcionada.
+Los datos de los modelos comparables provienen únicamente de las afirmaciones de la model card; no se dispone de sus especificaciones completas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; las consultas en castellano u otros idiomas no estan cubiertas por el entrenamiento y degradaran la recuperacion.
-- Es un modelo de embeddings, no generativo: no produce texto, codigo ni razonamiento; no admite tool calling ni agentes.
-- Riesgo de falsos positivos en similitud: fragmentos sintacticamente parecidos pero semanticamente distintos pueden puntuar alto; conviene calibrar umbrales con datos propios.
-- Al truncar a 128 dimensiones hay que re-normalizar L2 el vector (o usar similitud coseno); de lo contrario las puntuaciones se desvian.
-- En la ruta ONNX/OpenVINO es imprescindible aplicar `.strip()` al texto antes de tokenizar, como hace sentence-transformers; sin ello las puntuaciones de recuperacion pueden desviarse hasta 0,3 nDCG@10.
-- Los datos de CoIR del modelo fueron medidos localmente por el autor, no verificados de forma independiente en el leaderboard; tratar las cifras con cautela.
-- El modelo se publico el 2026-11-30 y tiene 87 descargas y 1 like en el momento de la consulta: comunidad muy reducida, sin validacion externa amplia.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo depende de datos de entrenamiento de terceros (CoIR, cornstack, etc.) cuyas condiciones no se detallan en la model card.
-- No hay informacion sobre sesgos especificos ni sobre el impacto de la destilacion desde embeddinggemma-2 en dominios fuera del codigo.
+- Sesgos: no se documentan sesgos específicos; al entrenarse sobre datasets de código y foros técnicos, puede heredar sesgos de esas fuentes.
+- Riesgo de alucinación: al ser un modelo de embeddings, no genera texto, pero puede producir recuperaciones irrelevantes o falsos positivos en queries ambiguos.
+- Limitación de idioma: los queries en lenguaje natural solo están soportados en inglés; el rendimiento en otros idiomas no está garantizado.
+- El truncado Matryoshka a 128 dimensiones implica una pérdida de calidad de aproximadamente 3,5 puntos de nDCG@10 en CoIR; requiere renormalización L2 tras el truncado o comparación por similitud coseno.
+- En el despliegue ONNX es imprescindible aplicar `.strip()` al texto antes de tokenizar, como hace sentence-transformers; de lo contrario, los embeddings difieren del modelo PyTorch y las puntuaciones de recuperación pueden desviarse hasta 0,3 nDCG@10.
+- Para obtener embeddings idénticos a los de PyTorch con OpenVINO hay que fijar `INFERENCE_PRECISION_HINT` a `f32`; sin hint, OpenVINO puede seleccionar bf16 en CPUs compatibles.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las licencias de los datasets de entrenamiento subyacentes (CoIR, StackOverflowQA, code_contests, etc.) si se redistribuye el modelo.
+- No soporta tool calling, agentes, visión ni audio; su uso está acotado a generación de embeddings y similitud.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/f4roukb/denserepr-code-48M-EN-v1.1-matryoshka
-- Modelo base (preentrenamiento): https://huggingface.co/f4roukb/denserepr-code-48M-pretrain-EN-v1
-- Version sin Matryoshka: https://huggingface.co/f4roukb/denserepr-code-48M-EN-v1
-- Modelo profesor de destilacion: https://huggingface.co/google/embeddinggemma-2
-- Leaderboard MTEB CoIR: no disponible en la informacion proporcionada
-- Paper o blog del autor: no disponible en la informacion proporcionada
+- Modelo en Hugging Face: https://huggingface.co/f4roukb/denserepr-code-48M-EN-v1.1-matryoshka
+- Modelo base (preentrenado): https://huggingface.co/f4roukb/denserepr-code-48M-pretrain-EN-v1
+- Dataset lightonai/cornstack: https://huggingface.co/datasets/lightonai/cornstack
+- Dataset codefuse-ai/F2LLM-v2: https://huggingface.co/datasets/codefuse-ai/F2LLM-v2
+- Datasets CoIR-Retrieval: https://huggingface.co/CoIR-Retrieval
+- Dataset mteb/StackOverflowQA: https://huggingface.co/datasets/mteb/StackOverflowQA
+- Dataset seeklhy/SynSQL-2.5M: https://huggingface.co/datasets/seeklhy/SynSQL-2.5M
+- Dataset microsoft/rStar-Coder: https://huggingface.co/datasets/microsoft/rStar-Coder
+- Dataset thinkerhui/CoSQA_Plus: https://huggingface.co/datasets/thinkerhui/CoSQA_Plus
+- Dataset deepmind/code_contests: https://huggingface.co/datasets/deepmind/code_contests
+- Dataset BAAI/TACO: https://huggingface.co/datasets/BAAI/TACO
+- Dataset open-r1/codeforces: https://huggingface.co/datasets/open-r1/codeforces

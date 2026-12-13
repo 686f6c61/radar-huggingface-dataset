@@ -2,51 +2,49 @@
 
 ## Resumen
 
-Second-1.1-0.8B-GGUF es la distribucion en formato GGUF del modelo Second-1.1-0.8B, un modelo de lenguaje de 752 millones de parametros desarrollado por joebos y cuantizado por mradermacher. Se trata de un modelo especializado en ajedrez, entrenado mediante aprendizaje por refuerzo con recompensas verificables (GRPO y DAPO), disenado para tareas relacionadas con el juego, el analisis de partidas y la interaccion con motores como Stockfish y plataformas como Lichess.
+Second-1.1-0.8B-GGUF es la versión cuantizada en formato GGUF del modelo Second-1.1-0.8B, desarrollado originalmente por el usuario joebos y convertido a GGUF por mradermacher. Se trata de un modelo especializado en ajedrez, entrenado mediante técnicas de aprendizaje por refuerzo (GRPO y DAPO) con recompensas verificables, partiendo de una base de la familia Qwen (etiquetada como qwen3.5 en los tags). El modelo está pensado para jugar y analizar partidas de ajedrez, integrando conceptos de Lichess y Stockfish en su entrenamiento.
 
-El modelo parte de una base Qwen 3.5 (segun las etiquetas de la model card) y ha sido ajustado para el dominio del ajedrez, lo que lo convierte en una opcion interesante para experimentos de razonamiento verificable en dominios cerrados. Su tamano reducido (menos de mil millones de parametros) permite ejecutarlo en hardware de consumo, y su licencia Apache 2.0 facilita su uso comercial y su integracion en proyectos locales.
+Con aproximadamente 752 millones de parámetros, es un modelo compacto que puede ejecutarse en hardware de consumo. Su relevancia radica en ser un ejemplo de modelo de dominio específico (ajedrez) afinado con RL sobre recompensas verificables, lo que permite validar jugadas de forma objetiva durante el entrenamiento. La versión GGUF facilita su despliegue local mediante llama.cpp u Ollama.
 
-Esta ficha se centra en la version GGUF publicada por mradermacher, que ofrece un conjunto de cuantizaciones estaticas (desde Q2_K hasta f16) para facilitar el despliegue con llama.cpp, Ollama y otras herramientas compatibles. No se dispone de informacion publica sobre la longitud de contexto, los datos exactos de entrenamiento ni los resultados de benchmarks en la informacion proporcionada.
+La model card original es muy escueta y no proporciona detalles sobre arquitectura interna, longitud de contexto ni composición del dataset de entrenamiento más allá de la referencia al benchmark de ajedrez second-chess-bench-1.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen 3.5, segun etiquetas de la model card) |
-| Parametros totales | 752.393.024 (dato real de safetensors) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (basado en Qwen, tag qwen3.5); detalles no disponibles |
+| Parametros totales | 752.393.024 |
+| Parametros activos | no disponible (no es MoE segun la informacion) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
 | Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (version cuantizada); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo base es joebos/Second-1.1-0.8B, con 752 millones de parametros y una arquitectura transformer derivada de Qwen 3.5. El entrenamiento se ha realizado mediante aprendizaje por refuerzo con recompensas verificables, empleando tecnicas GRPO (Group Relative Policy Optimization) y DAPO, segun las etiquetas de la model card. Este enfoque es habitual en dominios donde la correccion de una respuesta puede comprobarse de forma automatica, como el ajedrez, donde la legalidad de las jugadas o la evaluacion de posiciones pueden servir como senal de recompensa.
+La informacion disponible indica que el modelo base es joebos/Second-1.1-0.8B, construido sobre una arquitectura transformer de la familia Qwen (los tags mencionan qwen y qwen3.5). El entrenamiento se realizo mediante aprendizaje por refuerzo con recompensas verificables, empleando los algoritmos GRPO (Group Relative Policy Optimization) y DAPO. Este enfoque es especialmente adecuado para dominios como el ajedrez, donde la correccion de una jugada puede verificarse de forma objetiva (por ejemplo, mediante un motor como Stockfish).
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron fases de RLHF o DPO adicionales. La model card del repositorio GGUF se limita a indicar que se trata de cuantizaciones estaticas del modelo original y no incluye detalles tecnicos del proceso de entrenamiento. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal.
+Los tags del modelo hacen referencia a chess, lichess, stockfish y local-llm, lo que sugiere que el dataset de entrenamiento y el esquema de recompensas se apoyan en partidas y evaluaciones de ajedrez. El dataset asociado es joebos/second-chess-bench-1.1. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni detalles sobre fases de RLHF o DPO adicionales.
 
 ## Capacidades
 
-- Generacion de texto en ingles, orientada al dominio del ajedrez.
-- Razonamiento sobre posiciones, jugadas y variantes de ajedrez.
-- Interaccion con conceptos de Lichess y Stockfish (segun las etiquetas del modelo).
-- Entrenamiento con recompensas verificables, lo que sugiere capacidad para tareas con criterios objetivos de correccion.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Generacion de texto orientada a ajedrez: analisis de posiciones, sugerencia de jugadas y comentario de partidas.
+- Razonamiento de dominio especifico entrenado con refuerzo y recompensas verificables.
+- Soporte de conversacion multi-turno (tag conversational).
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Capacidades multilingues limitadas al ingles.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Analisis de partidas de ajedrez: el modelo puede recibir una secuencia de jugadas y generar comentarios o evaluaciones, aprovechando su entrenamiento especifico en el dominio y su capacidad de razonar sobre posiciones.
-- Asistente de entrenamiento para jugadores: integrado en una aplicacion local, puede explicar conceptos tacticos o sugerir planes en funcion de una posicion dada, con la ventaja de ejecutarse en hardware de consumo.
-- Generacion de variantes y lineas: util para explorar alternativas en una posicion concreta, combinando el modelo con un motor como Stockfish para validar la legalidad y calidad de las jugadas.
-- Educacion y divulgacion: generacion de explicaciones en ingles sobre reglas, tacticas y estrategias, adecuado para contenidos didacticos de ajedrez.
-- Prototipado de agentes conversacionales especializados: su licencia Apache 2.0 y su tamano reducido permiten experimentar con agentes de dominio cerrado sin depender de APIs externas.
-- Investigacion en RL con recompensas verificables: el modelo sirve como caso de estudio para replicar experimentos de GRPO/DAPO en dominios con verificacion automatica, gracias a su tamano manejable y a la disponibilidad de cuantizaciones.
-- Despliegue en entornos con recursos limitados: al caber en GPUs de consumo y en CPU mediante llama.cpp, puede integrarse en herramientas de escritorio o en servicios de bajo coste para tareas de ajedrez.
+- Analisis de posiciones de ajedrez: el modelo puede recibir una posicion en notacion estandar y proponer jugadas candidatas, aprovechando su entrenamiento con recompensas verificables basadas en evaluaciones de motores.
+- Entrenamiento y estudio personal: un jugador puede consultar explicaciones de jugadas o lineas en un entorno local sin depender de servicios en la nube, gracias a su tamano reducido y formato GGUF.
+- Integracion en aplicaciones de ajedrez locales: al ejecutarse con llama.cpp u Ollama, puede incorporarse en interfaces de escritorio o web para asistencia durante partidas.
+- Generacion de comentarios de partidas: el modelo puede producir texto descriptivo sobre el desarrollo de una partida, util para plataformas de publicacion de analisis.
+- Prototipado de agentes de ajedrez: sirve como componente de generacion de jugadas en pipelines de investigacion sobre RL y recompensas verificables.
+- Educacion y divulgacion: puede emplearse en talleres o demos para ilustrar como un modelo pequeno afinado con RL resuelve tareas de dominio acotado.
+- Evaluacion comparativa de modelos de ajedrez: util como referencia en experimentos con el benchmark second-chess-bench-1.1.
 
 ## Benchmarks y rendimiento
 
@@ -54,30 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5-0,6 GB para cuantizaciones Q2_K a Q4_K_M; 0,7 GB para Q5_K_M y Q6_K; 0,9 GB para Q8_0; 1,6 GB para f16.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para las cuantizaciones mas pequenas; RTX 3060, RTX 4060, RTX 4090 o superiores para mayor comodidad y velocidad.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otras herramientas compatibles con GGUF; el modelo base en safetensors puede usarse con transformers.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: aproximadamente 0,5-0,9 GB para cuantizaciones Q2 a Q8, y unos 1,6 GB para f16.
+- Cabe holgadamente en cualquier GPU de consumo moderna (RTX 3060, RTX 4060, RTX 4090, etc.), e incluso en CPU.
+- GPU recomendadas: no se requieren GPU de datacenter; cualquier GPU con al menos 2 GB de VRAM es suficiente para las cuantizaciones habituales.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base puede usarse con transformers.
+- Latencia y throughput: no disponibles en la informacion proporcionada, aunque por el tamano se espera baja latencia en hardware de consumo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de informacion suficiente para establecer una comparativa rigurosa con modelos comparables de la misma categoria (modelos pequenos especializados en ajedrez o en dominios con recompensas verificables). Se indica "no disponible".
+No se dispone de datos de rendimiento ni de modelos comparables documentados en la informacion proporcionada. Como referencia estructural, el modelo base pertenece a la familia Qwen de ~0,8B parametros, pero no se aportan metricas que permitan una comparacion rigurosa.
+
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Second-1.1-0.8B-GGUF | ~752 M | no disponible | apache-2.0 | GGUF |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion proporcionada; al estar entrenado principalmente en ingles y en el dominio del ajedrez, es probable que su rendimiento fuera de ese dominio sea limitado.
-- Riesgo de alucinacion: presente como en cualquier modelo de lenguaje; en ajedrez puede generar jugadas ilegales o evaluaciones incorrectas, por lo que se recomienda validar con un motor como Stockfish.
-- Limitaciones de contexto o idioma: solo se declara soporte de ingles; la longitud de contexto no esta documentada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y atribuir correctamente; conviene revisar la licencia del modelo base original.
-- Caveats para produccion: la model card del repositorio GGUF no incluye informacion sobre el entrenamiento, los datos o las evaluaciones; las cuantizaciones estaticas pueden degradar la calidad respecto al modelo original, especialmente en Q2_K y Q3_K_S. No se han publicado cuantizaciones con imatrix/weighted por parte del autor de la cuantizacion.
+- La model card es muy escueta; no se documentan sesgos conocidos, pero al estar entrenado principalmente en ingles y en el dominio del ajedrez, su comportamiento fuera de ese ambito puede ser limitado.
+- Riesgo de alucinacion en explicaciones o analisis ajedrecisticos; conviene validar las jugadas con un motor como Stockfish.
+- Soporte unicamente de ingles; no se garantiza un buen rendimiento en castellano u otros idiomas.
+- Longitud de contexto no documentada, lo que dificulta planificar su uso en conversaciones o partidas muy largas.
+- Aunque la licencia es apache-2.0 (permisiva para uso comercial), el modelo base y sus datos de entrenamiento podrian tener condiciones adicionales no reflejadas en esta ficha; conviene revisar la model card original.
+- Modelo de nicho: no esta pensado como asistente generalista ni para tareas fuera del ajedrez.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Second-1.1-0.8B-GGUF
+- Modelo GGUF en Hugging Face: https://huggingface.co/mradermacher/Second-1.1-0.8B-GGUF
 - Modelo base: https://huggingface.co/joebos/Second-1.1-0.8B
-- Pagina de resumen del cuantizador: https://hf.tst.eu/model#Second-1.1-0.8B-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Dataset de benchmark: https://huggingface.co/datasets/joebos/second-chess-bench-1.1
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Second-1.1-0.8B-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
 - Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

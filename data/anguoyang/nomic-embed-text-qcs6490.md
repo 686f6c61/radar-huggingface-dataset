@@ -2,94 +2,99 @@
 
 ## Resumen
 
-Nomic Embed Text v1 es un modelo de embeddings de texto desarrollado por Nomic AI, con 137 millones de parametros y una dimensionalidad de salida de 512. Este repositorio concreto, publicado por el usuario anguoyang, no redistribuye pesos ni artefactos compilados: es una ficha de medicion que documenta el primer perfil publico de rendimiento de este modelo sobre el SoC Qualcomm QCS6490, integrado en el kit Dragonwing RB3 Gen 2 Vision Kit.
+Nomic Embed Text es un modelo de embeddings de texto desarrollado originalmente por Nomic AI, con 137 millones de parametros y una dimensionalidad de salida de 512. Este repositorio concreto, publicado por el usuario anguoyang, no contiene pesos ni artefactos compilados: es una ficha de medicion que documenta el primer perfil publico de rendimiento del modelo sobre el SoC Qualcomm QCS6490, montado en el kit Dragonwing RB3 Gen 2 Vision Kit. El objetivo es cubrir un hueco en la base de datos de rendimiento de `qai-hub-models` 0.66.0, donde no existia entrada para este modelo en hardware RB3.
 
-El interes de la publicacion es acotado pero practico: segun su autor, no existia entrada de rendimiento para el RB3 en el fichero `perf.yaml` de `qai-hub-models` 0.66.0. La ficha cubre ese hueco con una medicion reproducible mediante la API de Qualcomm AI Hub, usando el modelo ONNX exportado desde la definicion oficial de `nomic_embed_text` y el runtime QNN en precision fp32 sin cuantizacion explicita.
+La relevancia de la publicacion es acotada pero util para el nicho de despliegue en el borde: ofrece una cifra reproducible de latencia de inferencia (423,9 ms para una entrada de 128 tokens con salida de 512 dimensiones) usando el runtime QNN de Qualcomm con precision fp32 y opciones de compilacion por defecto de AI Hub, sin cuantizacion explicita. No se trata de un modelo nuevo ni de una variante reentrenada, sino de una medicion metodologicamente documentada.
 
-No se trata, por tanto, de un modelo nuevo ni de un fine-tune, sino de un registro de benchmarking en hardware edge. Para quien evalua el despliegue de embeddings en dispositivos Qualcomm, el dato relevante es el tiempo de inferencia estimado de 423,9 ms para 128 tokens de entrada y una salida de 512 dimensiones.
+Conviene subrayar que este repositorio no es el modelo en si. Quien busque pesos, tokenizador o configuracion debe acudir al repositorio upstream de Nomic AI. Aqui solo se publican numeros medidos, el metodo de obtencion y los identificadores de los trabajos de compilacion y perfilado en la API de Qualcomm AI Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en la informacion proporcionada (modelo de embeddings de texto; pesos upstream de Nomic Embed Text v1) |
+| Arquitectura | Transformer encoder (modelo de embeddings de texto, Nomic Embed Text v1) |
 | Parametros totales | 137 millones |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | fp32 (ONNX sin cuantizacion explicita en la compilacion); otras cuantizaciones no disponibles |
+| Longitud de contexto | no disponible en la informacion proporcionada (la medicion usa 128 tokens de entrada) |
+| Tipos de cuantizacion | no disponible; la medicion se realizo en fp32 ONNX sin cuantizacion explicita |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (modelo upstream); el repositorio no especifica licencia propia |
-| Formato de pesos | no se distribuyen pesos; el autor referencia un ONNX exportado de 547.777.330 bytes compilado con QNN |
+| Licencia | Apache-2.0 para el modelo upstream; este repositorio solo publica mediciones |
+| Formato de pesos | no se incluyen pesos; el perfilado parte de un ONNX exportado (547.777.330 bytes) |
+| Dimension de embedding | 512 |
+| Dispositivo de medida | Dragonwing RB3 Gen 2 Vision Kit (Qualcomm QCS6490) |
+| Runtime | QNN (Qualcomm AI Hub) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna ni el proceso de entrenamiento. Lo unico documentado es que el modelo upstream es Nomic Embed Text v1, un encoder de texto de 137 millones de parametros que produce embeddings de 512 dimensiones, y que la exportacion a ONNX se realizo desde la definicion `nomic_embed_text` incluida en `qai-hub-models` 0.66.0.
+El modelo upstream es Nomic Embed Text v1, un encoder transformer de 137 millones de parametros que produce representaciones densas de 512 dimensiones. La informacion proporcionada no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron fases de ajuste fino con datos de pares o preferencias. Tampoco se documentan innovaciones arquitectonicas especificas mas alla de su naturaleza de encoder para similitud semantica y recuperacion.
 
-El trabajo tecnico de este repositorio se centra en el despliegue: compilacion de un grafo unico mediante la API de Qualcomm AI Hub (`submit_inference_job(..., profile=True)`) y perfilado en el runtime QNN del QCS6490. La cifra reportada corresponde a `execution_summary.estimated_inference_time`, es decir, una estimacion por grafo y no una latencia de aplicacion de extremo a extremo. Los identificadores de trabajo citados son `jgkkk30ng` (compilacion) y `j5600n0y5` (perfilado).
+Lo que si documenta esta ficha es el procedimiento de despliegue: el ONNX se exporto a partir de la definicion del modelo `nomic_embed_text` incluida en `qai-hub-models` 0.66.0, se compilo con las opciones por defecto de AI Hub (sin cuantizacion explicita) y se perfilo con un unico grafo mediante `submit_inference_job(..., profile=True)`. La cifra publicada corresponde a `execution_summary.estimated_inference_time`, es decir, una estimacion por grafo y no una latencia extremo a extremo de una aplicacion real. Los identificadores de los trabajos son `jgkkk30ng` (compilacion) y `j5600n0y5` (perfilado).
 
 ## Capacidades
 
-- Generacion de embeddings de texto: entrada de 128 tokens (`input_tokens`, `attention_masks`) y salida de un vector de 512 dimensiones.
-- Uso como encoder para recuperacion semantica, similitud entre frases y busqueda vectorial, segun la naturaleza del modelo upstream.
-- Ejecucion en hardware edge Qualcomm mediante QNN, lo que habilita inferencia local sin GPU dedicada.
-- Capacidades de tool calling, agentes, vision o audio: no disponibles (el modelo es un encoder de embeddings, no un modelo generativo).
+- Generacion de embeddings de texto de 512 dimensiones para busqueda semantica, similitud y recuperacion densa.
+- Perfilado de inferencia en hardware Qualcomm QCS6490 mediante el runtime QNN.
+- Exportacion a ONNX y compilacion con Qualcomm AI Hub a partir de la definicion incluida en `qai-hub-models`.
+- No soporta generacion de texto, tool calling, agentes, vision ni audio: es un modelo de embeddings, no un modelo generativo.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
+- No se documentan modos especiales (thinking, razonamiento multi-paso) por tratarse de un encoder.
 
 ## Casos de uso
 
-- Busqueda semantica en dispositivos: generar embeddings de consultas y documentos localmente en el QCS6490 para un indice vectorial embebido, evitando enviar texto a la nube; el perfil de 423,9 ms por consulta de 128 tokens permite estimar el presupuesto de latencia.
-- Clasificacion y agrupamiento de textos en el borde: usar los vectores de 512 dimensiones como caracteristicas para clustering o clasificadores ligeros en aplicaciones de campo sin conectividad.
-- Deduplicacion y deteccion de near-duplicates en pipelines de datos: calcular similitud coseno entre embeddings generados en lote sobre el dispositivo antes de la subida a un servidor.
-- Enrutamiento de consultas en asistentes locales: decidir si una peticion va a un modelo generativo o a una base de conocimiento mediante similitud de embeddings, con inferencia en el propio kit RB3.
-- Filtrado de contenido y moderacion en edge: comparar embeddings de mensajes contra un conjunto de referencia de patrones conocidos, manteniendo los datos en el dispositivo.
-- Evaluacion de hardware para despliegue: emplear la receta y las cifras publicadas como referencia para dimensionar el numero de consultas por segundo asumibles en un QCS6490 antes de comprometer un producto.
+- Busqueda semantica en dispositivos de borde: el modelo puede indexar y consultar documentos localmente en un QCS6490, con una latencia estimada de 423,9 ms por fragmento de 128 tokens, lo que permite construir un motor de recuperacion sin conexion a la nube.
+- Deduplicacion y agrupamiento de textos en el dispositivo: al generar embeddings de 512 dimensiones, se pueden calcular similitudes coseno localmente para agrupar registros o detectar duplicados en flujos de datos embarcados.
+- Clasificacion de contenido por similitud: usar los embeddings como caracteristicas de entrada para un clasificador ligero que corra junto al encoder en el mismo SoC, util en inspeccion de documentos o moderacion local.
+- Cache semantico para asistentes embebidos: almacenar embeddings de preguntas frecuentes y resolver coincidencias antes de recurrir a un LLM remoto, reduciendo coste y latencia en dispositivos con conectividad intermitente.
+- Evaluacion de hardware para despliegue en el borde: la cifra publicada sirve como referencia para comparar el QCS6490 con otros SoC a la hora de dimensionar cargas de recuperacion en tiempo real.
+- Reproduccion de perfiles con Qualcomm AI Hub: el metodo documentado (exportacion ONNX, compilacion, `submit_inference_job` con `profile=True`) permite replicar la medicion bajo condiciones propias o extenderla a otros modelos del zoo.
+- Integracion en pipelines de recuperacion aumentada en el borde: combinar el encoder local con un generador remoto para escenarios donde la privacidad exige que los documentos no salgan del dispositivo.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
 | Tiempo de inferencia estimado | 423,9 ms (423.889 µs) |
-| Entrada | 1 x 128 tokens |
-| Salida | 1 x 512 dimensiones |
+| Entrada | 1 × 128 tokens (`input_tokens`, `attention_masks`) |
+| Salida | 1 × 512 (embedding) |
 | Dispositivo | Dragonwing RB3 Gen 2 Vision Kit (QCS6490) |
 | Runtime | QNN |
-| Precision | fp32 ONNX, opciones de compilacion por defecto de AI Hub |
-| Fecha de medicion | 2026-11-18 |
+| Precision | fp32 ONNX, opciones por defecto de AI Hub |
+| Fecha de medida | 2026-11-18 |
 
-No se han publicado resultados de benchmarks de calidad (MTEB, MMLU u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MTEB, recuperacion, similitud) en la informacion disponible. La unica cifra es la latencia de perfilado descrita.
 
 ## Requisitos de hardware
 
 - Hardware de referencia medido: Qualcomm QCS6490 en el kit Dragonwing RB3 Gen 2 Vision Kit, con runtime QNN.
-- VRAM: no aplica; el despliegue es sobre NPU/SoC integrado, no sobre GPU discreta.
-- GPU recomendadas: no disponibles para este repositorio; el modelo upstream puede ejecutarse en CPU o GPU convencionales, pero no se aportan cifras.
-- Cabe en GPU de consumo: no hay datos en la informacion proporcionada.
-- Opciones de despliegue documentadas: Qualcomm AI Hub (`qai-hub-models` 0.66.0) con compilacion y perfilado via API y runtime QNN. Otras opciones (vLLM, llama.cpp, Ollama, TGI) no se mencionan.
-- Throughput: con 423,9 ms por inferencia de 128 tokens, el limite teorico es de aproximadamente 2,4 inferencias por segundo en un unico grafo, sin solapamiento.
-- Latencia: la cifra es una estimacion por grafo, no una latencia de aplicacion de extremo a extremo.
+- VRAM: no aplica; el despliegue objetivo es un SoC embebido con memoria unificada, no una GPU discreta.
+- GPU recomendadas: no disponibles para este repositorio; el modelo upstream de 137M parametros es lo bastante pequeno para ejecutarse en CPU o en GPUs de consumo, pero no se aportan mediciones al respecto.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano de 137M parametros, aunque no hay datos de rendimiento publicados en esta ficha.
+- Opciones de despliegue: Qualcomm AI Hub con runtime QNN (metodo documentado); otras opciones como llama.cpp, Ollama, vLLM o TGI no se mencionan para este modelo.
+- Latencia y throughput: 423,9 ms por inferencia de 128 tokens en el QCS6490; no se documenta throughput agregado ni latencia extremo a extremo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimension de embedding | Contexto | Licencia | Medicion en QCS6490 |
+| Modelo | Parametros | Dimension de embedding | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nomic Embed Text v1 (este repositorio) | 137 M | 512 | no disponible | Apache-2.0 (upstream) | 423,9 ms / 128 tokens |
-| Alternativas de embedding de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Nomic Embed Text v1 (este perfil) | 137M | 512 | no disponible | Apache-2.0 | Pesos en repositorio upstream de Nomic AI |
+| Alternativas de embeddings de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos de embeddings medidos en el mismo hardware dentro de la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa.
+No se dispone en la informacion proporcionada de datos de rendimiento de modelos comparables sobre el QCS6490 ni de resultados de calidad que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni artefactos compilados: solo publica numeros y metodo. No es desplegable directamente desde este ID.
-- La cifra de 423,9 ms es una estimacion por grafo obtenida con `profile=True`; no refleja latencia de aplicacion completa (preprocesado, tokenizacion, postprocesado, E/S).
-- La medicion se realizo en fp32 sin cuantizacion explicita; cuantizaciones posteriores podrian alterar tanto la latencia como la calidad de los embeddings, y no se reportan.
-- Entrada limitada a 128 tokens en la medicion; el comportamiento con secuencias mas largas no esta documentado.
-- No se aportan datos de calidad de embeddings (MTEB u otros), sesgos, comportamiento multilingue ni riesgos de alucinacion (no aplica a un encoder, pero si la calidad de la representacion).
-- La licencia del repositorio no esta declarada; la Apache-2.0 corresponde al modelo upstream y debe verificarse antes de uso comercial.
-- Las fechas del repositorio (creacion y actualizacion en 2026) y la ausencia de descargas o likes sugieren un artefacto de publicacion reciente y sin validacion comunitaria.
+- Este repositorio no contiene pesos ni artefactos compilados; solo publica numeros y metodo. No es utilizable directamente para inferencia.
+- La cifra de 423,9 ms es una estimacion por grafo obtenida con `estimated_inference_time`, no una latencia extremo a extremo de una aplicacion.
+- La medicion se hizo en fp32 sin cuantizacion explicita; resultados con cuantizacion int8 o mixta serian distintos y no se documentan.
+- La entrada medida es de solo 128 tokens; el comportamiento con secuencias mas largas no esta caracterizado en esta ficha.
+- Sesgos, riesgo de alucinacion y limitaciones idiomaticas del modelo upstream no se detallan en la informacion proporcionada.
+- La licencia Apache-2.0 corresponde al modelo upstream; el contenido de este repositorio (mediciones) se publica sin terminos de licencia explicitos en la informacion disponible.
+- Para uso comercial en produccion conviene verificar la licencia y las condiciones del modelo upstream, asi como los terminos de Qualcomm AI Hub para artefactos compilados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/anguoyang/nomic-embed-text-qcs6490
-- Repositorio de seguimiento del sweep de benchmarks: https://github.com/anguoyang/qcs-bench
-- Modelo upstream Nomic Embed Text v1: no disponible en la informacion proporcionada (referenciado como `nomic-embed-text-v1`, Apache-2.0)
-- Qualcomm AI Hub y `qai-hub-models` 0.66.0: no disponible enlace directo en la informacion proporcionada
+- Coleccion qcs-model-zoo: https://huggingface.co/collections/anguoyang/qcs-model-zoo-6af6783416f932ebae149279
+- Repositorio qcs-bench: https://github.com/anguoyang/qcs-bench
+- Solicitudes de evaluacion: https://forwarddeployedge.com/solutions/evaluation/
+- Modelo upstream (Nomic Embed Text v1, Nomic AI): no disponible en la informacion proporcionada

@@ -2,50 +2,51 @@
 
 ## Resumen
 
-EuroBERT210_MultiClinSum2_embedder es un modelo de embeddings de frases (sentence embeddings) especializado en el dominio sanitario, desarrollado por el grupo UMCU (University Medical Center Utrecht). Se construye mediante fine-tuning del modelo base EuroBERT-210m sobre el dataset MultiClinSum-2, un corpus multilingue orientado a resumen clinico. El resultado es un encoder de 210 millones de parametros que transforma texto clinico en representaciones vectoriales densas, util para tareas de similitud semantica, recuperacion de informacion y clustering dentro de entornos medicos.
+EuroBERT210_MultiClinSum2_embedder es un modelo de embeddings de frases (sentence transformer) desarrollado por el grupo UMCU, obtenido mediante fine-tuning del modelo base EuroBERT-210m. Su proposito es generar representaciones vectoriales densas de textos clinicos y biomedicos, de modo que fragmentos con significado similar queden proximos en el espacio de embeddings. Esto lo hace util para tareas de similitud semantica, recuperacion de informacion y clustering sobre corpus clinicos multilingues.
 
-El modelo resuelve el problema de la representacion semantica multilingue en el ambito clinico: permite comparar fragmentos de historiales, resumenes y documentos medicos en 15 idiomas europeos dentro de un mismo espacio vectorial. Esto es relevante porque la mayoria de los embedders genericos no capturan la terminologia ni las particularidades del lenguaje clinico, y los especificos suelen limitarse al ingles.
+El modelo parte de EuroBERT-210m, un encoder de la familia EuroBERT con 211.766.016 parametros, y ha sido entrenado con la funcion de perdida MultipleNegativesRankingLoss sobre un conjunto de datos de 191.756 ejemplos. El resultado es un embedder especializado en dominio clinico que cubre catorce idiomas europeos, incluyendo castellano, catalan, ingles, frances, portugues, italiano, aleman, neerlandes y lenguas nordicas y eslavas.
 
-Con 210 millones de parametros, un tamano manejable para despliegue en produccion, y licencia Apache 2.0, se posiciona como una opcion practica para pipelines de recuperacion aumentada (RAG) sobre documentacion clinica, deduplicacion de registros y busqueda semantica en sistemas de informacion hospitalaria.
+Su relevancia actual reside en la necesidad de sistemas de recuperacion semantica y busqueda sobre documentacion medica en entornos multilingues. Al estar publicado bajo licencia Apache 2.0 y con pesos en formato safetensors, puede integrarse en pipelines de produccion sin restricciones de uso comercial, algo poco habitual en modelos especializados en dominio sanitario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (EuroBERT-210m) |
-| Parametros totales | 210 millones (modelo base) |
+| Arquitectura | Transformer encoder (EuroBERT-210m), fine-tuning como sentence transformer |
+| Parametros totales | 211.766.016 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos safetensors; compatible con cuantizacion estandar via herramientas externas) |
 | Idiomas soportados | en, es, fr, pt, it, ru, ca, no, da, ro, de, el, nl, cs, sv |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato sentence-transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de EuroBERT-210m, un encoder de arquitectura transformer de tipo BERT entrenado de forma multilingue sobre un corpus europeo amplio. Sobre esta base, UMCU aplica un fine-tuning orientado a generar embeddings de frases, empleando el dataset MultiClinSum-2, que contiene documentos clinicos y resumenes en 15 idiomas. El objetivo del entrenamiento es que las representaciones vectoriales capturen la similitud semantica entre textos clinicos, de modo que fragmentos con contenido equivalente queden proximos en el espacio de embeddings independientemente del idioma.
+El modelo es un encoder transformer denso derivado de EuroBERT-210m, adaptado a la generacion de embeddings de frases mediante la libreria sentence-transformers. El fine-tuning emplea la perdida MultipleNegativesRankingLoss, una funcion de contrastive learning que acerca las representaciones de pares positivos (oraciones semanticamente equivalentes) y aleja las de los negativos dentro del mismo batch. El conjunto de entrenamiento contiene 191.756 ejemplos, presumiblemente pares o tripletas de textos clinicos, aunque la model card no detalla la composicion exacta del dataset ni el numero de tokens de entrenamiento.
 
-La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de contraste como Multiple Negatives Ranking Loss, triplet loss o pares positivos/negativos. Tampoco se especifica si hubo etapas de RLHF, DPO o ajuste adicional. La libreria declarada es sentence-transformers, lo que implica que el modelo se usa mediante la API estandar de esta libreria para codificar frases y calcular similitudes coseno.
+La model card no documenta innovaciones arquitectonicas adicionales como atencion lineal, decodificacion especulativa o modos de razonamiento. El modelo se limita a producir embeddings densos de una sola pasada, sin generacion autoregresiva. El repositorio incluye codigo personalizado (tag custom_code), lo que implica que la carga del modelo puede requerir confiar en implementaciones del autor mas alla de las clases estandar de sentence-transformers.
 
 ## Capacidades
 
-- Generacion de embeddings de frases para similitud semantica y recuperacion de informacion.
-- Codificacion multilingue en 15 idiomas europeos dentro de un espacio vectorial compartido.
-- Especializacion en texto clinico y sanitario (terminologia medica, resumenes, historiales).
-- Soporte de busqueda semantica y recuperacion densa (dense retrieval) sobre corpus medicos.
-- Calculo de similitud entre pares de textos para deduplicacion y agrupamiento.
-- Adecuado para tareas de clustering y clasificacion no supervisada de documentos clinicos.
-- No se documentan capacidades de tool calling, agentes, vision ni audio; es un encoder puro, no un modelo generativo.
+- Generacion de embeddings densos de frases y parrafos para similitud semantica y recuperacion.
+- Extraccion de caracteristicas (feature extraction) sobre texto clinico y biomedico.
+- Soporte multilingue en catorce idiomas europeos, con cobertura destacada de castellano y catalan.
+- Especializacion en dominio clinico, entrenado sobre resumenes y textos medicos (MultiClinSum2).
+- Compatible con endpoints de Hugging Face (tag endpoints_compatible).
+- No soporta tool calling ni function calling: es un modelo de embeddings, no un modelo generativo.
+- No dispone de capacidades de agente, razonamiento multi-paso, vision ni audio.
+- No incorpora modo de pensamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Recuperacion aumentada (RAG) sobre documentacion clinica: el modelo codifica fragmentos de historiales y guias medicas en vectores que permiten recuperar los pasajes mas relevantes para una consulta, manteniendo la coherencia entre idiomas en un hospital con pacientes de distintas lenguas.
-- Deduplicacion de registros medicos: al comparar embeddings de informes y resumenes, se detectan documentos duplicados o casi duplicados en bases de datos hospitalarias, reduciendo redundancia en sistemas de informacion.
-- Busqueda semantica multilingue en repositorios de resumenes: un investigador puede buscar conceptos clinicos en su idioma y recuperar resumenes redactados en otros idiomas europeos, gracias al espacio vectorial compartido.
-- Clustering de casos clinicos: agrupar automaticamente resumenes de pacientes por similitud tematica o diagnostica para analisis epidemiologicos y estudios de cohortes.
-- Clasificacion de documentos sanitarios: usar los embeddings como caracteristicas de entrada para clasificadores de especialidad medica, gravedad o tipo de documento.
-- Sistemas de recomendacion de literatura medica: sugerir articulos o resumenes relacionados a partir del contenido de un caso clinico concreto.
-- Moderacion y control de calidad de resumenes: comparar el resumen generado con el documento original midiendo similitud semantica para detectar resumenes deficientes.
+- Busqueda semantica sobre historiales clinicos: indexar informes medicos como vectores y recuperar los casos mas similares a una consulta en lenguaje natural, aprovechando el entrenamiento en dominio sanitario y el soporte multilingue.
+- Deduplicacion de registros clinicos: detectar pacientes o episodios duplicados comparando la similitud coseno entre embeddings de notas clinicas, con umbrales calibrados sobre el corpus propio.
+- Clustering de documentacion medica: agrupar automaticamente resumenes de casos por patologia o especialidad para analisis exploratorio y construccion de taxonomias.
+- Sistemas de recomendacion de literatura biomedica: emparejar consultas de investigadores con articulos o resumenes relevantes mediante recuperacion densa.
+- Enrutamiento de tickets en entornos sanitarios: clasificar solicitudes o consultas entrantes hacia el departamento adecuado comparando su embedding con prototipos por categoria.
+- Evaluacion de similitud entre traducciones de textos clinicos: verificar la coherencia semantica de traducciones entre los idiomas soportados, util en localizacion de contenido medico.
+- Construccion de bases de conocimiento RAG: servir como recuperador en pipelines de generacion aumentada, alimentando a un LLM generativo con fragmentos clinicos relevantes.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 840 MB solo para pesos (210 M parametros x 4 bytes), mas memoria para activaciones y batches.
-- VRAM estimada en FP16/BF16: aproximadamente 420 MB para pesos.
-- Cabe en GPU consumer de gama media y baja (RTX 3060, RTX 4060, GTX 1660) sin problemas; tambien en CPU para cargas moderadas.
-- GPU recomendadas para produccion con alto throughput: A100, H100, L40S o RTX 4090 para procesamiento por lotes a gran escala.
-- Opciones de despliegue: sentence-transformers (nativo), Hugging Face Text Embeddings Inference (TEI), vLLM con soporte de embeddings, y exportacion a ONNX para inferencia optimizada.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; al ser un encoder de 210 M, se espera un throughput alto en GPU, pero no se aportan cifras concretas.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 0,85 GB para los pesos, mas overhead de activaciones y batch; en la practica, entre 1 y 2 GB para batches moderados.
+- En fp16 o bf16, los pesos ocupan alrededor de 0,42 GB, por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son mas que suficientes. Para alto throughput en servidor, A100 o H100 permiten batches grandes.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas e incluso en CPU para cargas moderadas.
+- Opciones de despliegue: sentence-transformers (nativo), Hugging Face Text Embeddings Inference (TEI), vLLM con soporte de embeddings, FastAPI con transformers, o exportacion a ONNX para inferencia optimizada.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; al tratarse de un encoder de 210M de parametros, se espera un throughput alto en GPU, pero no se aportan cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Especializacion |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| UMCU/EuroBERT210_MultiClinSum2_embedder | 210 M | no disponible | 15 | Apache 2.0 | Clinico multilingue |
-| EuroBERT-210m (base) | 210 M | no disponible | multilingue europeo | no disponible | Generico |
-| Sentence-transformers multilingues genericos | variable | variable | variable | variable | Generico |
+| UMCU/EuroBERT210_MultiClinSum2_embedder | 211,8 M | no disponible | 14 idiomas europeos | Apache 2.0 | Especializado en dominio clinico |
+| Modelos de la familia EuroBERT-210m (base) | 210 M aprox. | no disponible | multilingue europeo | no disponible | Modelo base sin fine-tuning para embeddings |
+| Embedders multilingues genericos de sentence-transformers | variable (tipicamente 100-600 M) | variable | amplio | variable | No especializados en dominio clinico |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La comparativa se limita a parametros, licencia e idiomas; no se pueden contrastar metricas de benchmarks.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de embeddings, no generativo: no produce texto, solo representaciones vectoriales; no debe usarse para generar resumenes ni respuestas.
-- Especializado en dominio clinico: su rendimiento en textos generales o de otros dominios puede ser inferior al de embedders genericos.
-- Sesgos potenciales: al entrenarse sobre datos clinicos, puede heredar sesgos presentes en los corpus medicos (demograficos, de diagnostico, de lenguaje).
-- Riesgo de representaciones sesgadas hacia la terminologia de los datos de entrenamiento (MultiClinSum-2), con posible peor cobertura de jerga clinica local o variantes dialectales.
-- Longitud de contexto no documentada: se desconoce la ventana maxima de tokens; textos muy largos pueden requerir truncado o fragmentacion.
-- Licencia Apache 2.0 permite uso comercial, pero el uso en entornos clinicos reales exige validacion regulatoria y auditoria de sesgos independiente.
-- Sin datos de benchmarks publicados: no se puede garantizar su superioridad frente a alternativas sin evaluacion propia.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha; madurez y soporte comunitario limitados.
+- Modelo de embeddings, no generativo: no produce texto, por lo que no debe emplearse para tareas de generacion, resumen o respuesta a preguntas directa.
+- Entrenado sobre datos clinicos (MultiClinSum2): puede heredar sesgos presentes en la literatura medica, como infrarrepresentacion de determinadas poblaciones o patologias.
+- Riesgo de similitudes espurias: la similitud coseno puede reflejar solapamiento lexico o de jerga clinica en lugar de equivalencia semantica real; se recomienda validar umbrales sobre datos propios.
+- Cobertura idiomatica desigual: aunque declara catorce idiomas, el rendimiento puede variar y no hay benchmarks publicados por idioma.
+- Longitud de contexto no documentada: textos muy largos pueden truncarse; conviene fragmentar documentos extensos antes de generar embeddings.
+- Requiere codigo personalizado (custom_code): la carga del modelo implica ejecutar implementaciones del autor, lo que anade un riesgo de seguridad y mantenimiento en produccion.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base EuroBERT-210m y de los datos de entrenamiento originales.
+- No apto para decision clinica autonoma: cualquier uso en contexto sanitario debe acompanarse de supervision profesional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/UMCU/EuroBERT210_MultiClinSum2_embedder
-- Modelo base: https://huggingface.co/EuroBERT/EuroBERT-210m
-- Dataset: https://huggingface.co/datasets/UMCU/MultiClinSum-2
+- Modelo en Hugging Face: https://huggingface.co/UMCU/EuroBERT210_MultiClinSum2_embedder
+- Modelo base EuroBERT-210m: https://huggingface.co/EuroBERT/EuroBERT-210m
+- Paper de Sentence-BERT (arxiv:1908.10084): https://arxiv.org/abs/1908.10084
+- Paper de SimCSE / representaciones contrastive (arxiv:1807.03748): https://arxiv.org/abs/1807.03748

@@ -2,49 +2,51 @@
 
 ## Resumen
 
-MERIT es un modelo de lenguaje especializado en codificación clínica y ajuste de riesgo sanitario, desarrollado por el usuario nagur-shareef-shaik y publicado en Hugging Face. Se trata de un fine-tuning del modelo base Qwen/Qwen3.5-4B, orientado a tareas de codificación ICD-10, cálculo de ajuste de riesgo mediante el sistema CMS-HCC y generación de evidencia clínica trazable, con soporte declarado para predicción conforme (conformal prediction) sobre datos de MIMIC-IV.
+MERIT es un modelo de lenguaje especializado en codificación clínica, facturación médica y ajuste de riesgo, desarrollado por el investigador nagur-shareef-shaik. Se trata de un fine-tuning del modelo base Qwen/Qwen3.5-4B, orientado a tareas de asignación de códigos ICD-10 y cálculo de puntuaciones CMS-HCC (Hierarchical Condition Categories) a partir de documentación clínica. El modelo incorpora mecanismos de evidencia y predicción conformal, lo que sugiere un diseño orientado a la trazabilidad de las decisiones y al control de la incertidumbre en un dominio donde los errores tienen consecuencias administrativas y regulatorias directas.
 
-El modelo aborda un problema concreto del ámbito sanitario: la traducción automática de documentación clínica en códigos de diagnóstico estandarizados y la estimación de riesgo de pacientes bajo modelos de pago ajustado (CMS-HCC). La inclusión de mecanismos de evidencia y predicción conforme sugiere un diseño orientado a la auditabilidad, requisito habitual en entornos clínicos regulados.
+La relevancia de MERIT radica en su enfoque sobre un problema concreto y costoso en el sector sanitario estadounidense: la traducción de notas clínicas en códigos facturables y categorías de riesgo. Frente a modelos generalistas, un modelo afinado específicamente para este dominio puede reducir la carga de revisión manual y mejorar la consistencia de la codificación. El modelo fue entrenado con datos de MIMIC-IV, una base de datos de acceso restringido que requiere credenciales de PhysioNet.
 
-Por su tamaño (4B parámetros, según el modelo base) y su naturaleza especializada, MERIT se posiciona como una alternativa ligera frente a modelos generalistas de mayor tamaño para tareas de codificación médica. El acceso está restringido a usuarios que acepten las condiciones de PhysioNet, dado que el modelo se ha entrenado con datos clínicos sensibles.
+El acceso al modelo está restringido (gated) y su licencia es la de datos sanitarios acreditados de PhysioNet (versión 1.5.0), lo que limita su uso a entornos que cumplan con los requisitos de dicha acreditación. El repositorio ocupa 0,6 GB y el modelo solo declara soporte para inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen/Qwen3.5-4B) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3.5-4B) |
 | Parametros totales | 4B (aproximado, segun modelo base) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | physionet-credentialed-health-data-1.5.0 (licencia "other" en Hugging Face) |
-| Formato de pesos | no disponible (repo de 0.6 GB, compatible con safetensors probablemente) |
+| Idiomas soportados | en (ingles) |
+| Licencia | physionet-credentialed-health-data-1.5.0 |
+| Formato de pesos | safetensors (inferido del tamano del repo; no confirmado) |
 
 ## Arquitectura y entrenamiento
 
-MERIT es un fine-tuning del modelo Qwen/Qwen3.5-4B, un transformer decoder-only de 4B parámetros. No se ha publicado información detallada sobre la composición del dataset de entrenamiento, el número de tokens utilizados ni si se aplicaron técnicas de RLHF o DPO. Los tags del repositorio indican que el entrenamiento se ha realizado sobre MIMIC-IV, un corpus de datos clínicos de acceso restringido bajo credenciales de PhysioNet.
+MERIT se construye mediante fine-tuning supervisado sobre Qwen/Qwen3.5-4B, un transformer decoder-only de aproximadamente 4.000 millones de parámetros. La información disponible no detalla la composición exacta del dataset de entrenamiento, el número de tokens utilizados ni si se aplicaron técnicas de RLHF o DPO. Los tags del repositorio indican el uso de MIMIC-IV como fuente de datos clínicos, junto con componentes de "evidence" y "conformal prediction".
 
-Las innovaciones técnicas declaradas incluyen soporte para conformal prediction, un mecanismo que permite cuantificar la incertidumbre de las predicciones y ofrecer intervalos de confianza, y la generación de evidencia (evidence) asociada a las codificaciones, lo que facilita la trazabilidad de las decisiones del modelo. No se dispone de información sobre técnicas de decodificación especulativa, atención lineal u otras optimizaciones de inferencia.
+La incorporación de predicción conformal es el elemento técnico más destacable: este marco proporciona conjuntos de predicción con garantías de cobertura estadística, lo que permite cuantificar la incertidumbre de las asignaciones de código. El tag "evidence" sugiere que el modelo puede generar justificaciones o referencias al texto clínico que respaldan cada código asignado, una capacidad valiosa para auditorías. No se dispone de información sobre innovaciones adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Codificación clínica automática: asignación de códigos ICD-10 a partir de texto clínico en inglés.
-- Ajuste de riesgo: cálculo de puntuaciones bajo el sistema CMS-HCC para modelos de pago ajustado.
-- Generación de evidencia: producción de justificaciones o trazas que respaldan cada código asignado.
-- Predicción conforme: estimación de incertidumbre con intervalos de confianza sobre las predicciones.
-- Procesamiento de documentación clínica en inglés (único idioma declarado).
-- No se ha confirmado soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
+- Asignación de códigos ICD-10 a partir de documentación clínica en inglés.
+- Cálculo y asignación de categorías de riesgo CMS-HCC para ajuste de riesgo.
+- Generación de evidencia o justificación textual que respalda cada código propuesto.
+- Predicción conformal: producción de conjuntos de códigos con garantías de cobertura estadística.
+- Procesamiento de texto clínico en inglés (notas, informes, historiales).
+- No se ha confirmado soporte de tool calling, function calling ni capacidades de agente multi-paso.
+- No se ha confirmado soporte multilingüe más allá del inglés.
+- No se ha confirmado modo de razonamiento extendido (thinking mode), visión ni audio.
 
 ## Casos de uso
 
-- Codificación de altas hospitalarias: el modelo puede procesar informes de alta en inglés y asignar códigos ICD-10, reduciendo el trabajo manual de codificadores certificados y acelerando la facturación.
-- Auditoría de riesgo en aseguradoras sanitarias: cálculo de puntuaciones CMS-HCC sobre historiales de pacientes para estimar el riesgo ajustado y validar pagos capitation.
-- Revisión de calidad de codificación: detección de códigos inconsistentes o ausentes comparando la evidencia generada por el modelo con la codificación existente.
-- Investigación clínica retrospectiva: extracción estructurada de diagnósticos desde notas clínicas de MIMIC-IV para cohortes de estudio, con trazabilidad de la evidencia.
-- Sistemas de alerta temprana: identificación de pacientes con riesgo elevado según CMS-HCC para priorizar intervenciones de gestión de casos.
-- Validación regulatoria y auditoría interna: el mecanismo de conformal prediction permite documentar la incertidumbre de cada predicción, requisito habitual en procesos de validación de software sanitario.
-- Formación de codificadores: uso como asistente que sugiere códigos y muestra la evidencia textual que los respalda, sirviendo como herramienta de aprendizaje supervisado.
+- Codificación automática de informes de alta hospitalaria: el modelo traduce notas clínicas en códigos ICD-10, reduciendo el tiempo de revisión manual por parte de codificadores certificados y permitiendo priorizar los casos de mayor incertidumbre mediante los conjuntos conformales.
+- Auditoría de facturación médica: la capacidad de generar evidencia textual permite verificar que cada código asignado está respaldado por el texto clínico, facilitando las revisiones internas y las auditorías de cumplimiento.
+- Ajuste de riesgo en planes de salud: el modelo asigna categorías CMS-HCC a poblaciones de pacientes, apoyando el cálculo de primas y la planificación de recursos en aseguradoras y sistemas de salud.
+- Detección de infra-codificación: al comparar los códigos propuestos por MERIT con los códigos facturados históricamente, se pueden identificar diagnósticos documentados pero no codificados, recuperando ingresos legítimos.
+- Investigación clínica retrospectiva: la codificación estructurada de grandes corpus de notas (como MIMIC-IV) permite construir cohortes y variables de ajuste para estudios observacionales.
+- Formación de codificadores: el modelo puede actuar como asistente que sugiere códigos y muestra la evidencia correspondiente, sirviendo como herramienta de aprendizaje supervisado para personal en formación.
+- Triaje de documentación para revisión humana: los casos con conjuntos conformales amplios (alta incertidumbre) se derivan automáticamente a revisión experta, optimizando el flujo de trabajo.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 4B parámetros en FP16 se estiman aproximadamente 8-10 GB, y en cuantización de 4 bits alrededor de 3-4 GB, aunque estos valores son estimaciones basadas en el tamaño del modelo base y no en datos publicados para MERIT.
-- GPU recomendadas: no disponible. Por tamaño, cabría esperar funcionamiento en GPUs consumer como RTX 3090, RTX 4090 o superiores, así como en A100/H100 para despliegues de mayor throughput.
-- Cabe en GPU consumer: probablemente sí, en GPUs con al menos 8 GB de VRAM (sin confirmación oficial).
-- Opciones de despliegue: no disponible. Al ser un modelo basado en Qwen, cabría esperar compatibilidad con vLLM, llama.cpp, Ollama o TGI, pero no se ha confirmado.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en FP16: aproximadamente 8 GB para un modelo de 4B parámetros.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 4-5 GB; en 4 bits: aproximadamente 2,5-3 GB (estimaciones teóricas, no confirmadas para este modelo).
+- GPU recomendadas: A100 o H100 para despliegues de producción con alta concurrencia; RTX 4090, RTX 3090 o RTX 4080 para inferencia individual.
+- Cabe en GPU de consumo: sí, en tarjetas con al menos 8 GB de VRAM en FP16 y en tarjetas con 4-6 GB con cuantización.
+- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama, siempre que se generen pesos en formato compatible (no confirmado para este repositorio).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Acceso |
 |---|---|---|---|---|---|
-| MERIT | 4B (aprox.) | no disponible | Codificacion ICD-10, CMS-HCC, evidencia | PhysioNet credentialed | Restringido (gated) |
-| Qwen/Qwen3.5-4B | 4B | no disponible | Generico | no disponible | Abierto |
-| Modelos de codificacion clinica generalistas | no disponible | no disponible | Codificacion medica | variable | variable |
+| MERIT | ~4B | no disponible | Codificacion clinica (ICD-10, CMS-HCC) | PhysioNet credentialed 1.5.0 | Restringido (gated) |
+| Qwen3.5-4B (base) | ~4B | no disponible | Generalista | segun Qwen | Abierto |
+| Modelos medicos generalistas (p. ej. Meditron, BioMistral) | 7B-70B | variable | Medicina general | variable | Abierto |
+| Herramientas comerciales de codificacion (p. ej. Optum, 3M) | propietario | no aplica | Codificacion clinica | Propietaria | Comercial |
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas específicas de codificación clínica. El modelo base Qwen/Qwen3.5-4B sirve como referencia de arquitectura y tamaño, pero carece de la especialización y del acceso restringido de MERIT.
+La comparación directa con alternativas específicas de codificación clínica es limitada, ya que la mayoría de soluciones en este nicho son propietarias. Frente a modelos médicos generalistas de mayor tamaño, MERIT ofrece especialización y trazabilidad, pero carece de datos públicos de rendimiento que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo es gated y requiere aceptar las condiciones de PhysioNet, lo que limita su uso a usuarios acreditados.
-- Licencia PhysioNet credentialed health data 1.5.0: impone restricciones estrictas sobre el uso, la redistribución y el tratamiento de datos derivados; es imprescindible revisar los términos antes de cualquier uso comercial.
-- Entrenado exclusivamente en inglés: no soporta otros idiomas, lo que limita su aplicación en entornos hispanohablantes.
-- Entrenado sobre MIMIC-IV: puede heredar sesgos de la población y de la práctica clínica del centro o centros que generaron los datos.
-- Riesgo de alucinación en códigos ICD-10: aunque el modelo genera evidencia, la asignación de códigos debe ser validada por personal clínico certificado.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas, lo que dificulta la evaluación objetiva.
-- Sin información sobre cuantizaciones ni formatos de pesos: la integración en pipelines de producción requiere verificación previa.
-- Uso clínico directo no recomendado sin validación regulatoria: cualquier aplicación en decisiones de facturación o atención al paciente debe someterse a auditoría y cumplimiento normativo.
+- Acceso restringido: requiere aceptar las condiciones en Hugging Face y cumplir con la acreditación de PhysioNet, lo que limita su uso a entidades autorizadas.
+- Licencia de datos sanitarios: la licencia physionet-credentialed-health-data-1.5.0 impone restricciones estrictas sobre el uso, la redistribución y el despliegue comercial; es imprescindible revisar los términos completos antes de cualquier uso en producción.
+- Entrenado exclusivamente con datos estadounidenses (MIMIC-IV, CMS-HCC): su aplicabilidad a otros sistemas sanitarios o codificaciones (CIE-10 español, por ejemplo) no está validada.
+- Solo inglés: no se ha confirmado soporte para otros idiomas.
+- Riesgo de alucinación: como todo modelo generativo, puede asignar códigos no respaldados por el texto clínico; la supervisión humana sigue siendo obligatoria en contextos de facturación.
+- Sesgos potenciales: MIMIC-IV proviene de un único centro hospitalario (Beth Israel Deaconess Medical Center), lo que puede introducir sesgos demográficos y de práctica clínica.
+- Ausencia de benchmarks públicos: no hay evidencia cuantitativa publicada sobre su precisión en codificación, lo que dificulta evaluar su idoneidad frente a alternativas.
+- Sin datos de contexto: se desconoce la longitud máxima de contexto, un factor crítico para procesar historiales clínicos extensos.
+- Repositorio con 0 descargas y 0 likes: modelo muy reciente o de baja adopción, sin validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nagur-shareef-shaik/MERIT
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- PhysioNet (condiciones de acceso a MIMIC-IV): https://physionet.org/content/mimiciv/
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/nagur-shareef-shaik/MERIT
+- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- PhysioNet (acreditación y MIMIC-IV): https://physionet.org/
+- Documentación CMS-HCC: https://www.cms.gov/medicare/payment/medicare-advantage-rates-statistics/risk-adjustment

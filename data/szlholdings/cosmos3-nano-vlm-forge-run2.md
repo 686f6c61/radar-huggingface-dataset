@@ -2,99 +2,99 @@
 
 ## Resumen
 
-Cosmos3-Nano-VLM Forge Run2 es un modelo vision-lenguaje (VLM) publicado por SZLHOLDINGS en Hugging Face, construido sobre una base denominada Cosmos3-Nano-VLM que, segun la model card, corresponde a una fusion con Qwen3-VL-8B (750 tensores). El modelo se ha sometido a un ajuste fino supervisado (SFT) sobre un conjunto de datos propietario ("forge clean set") de 4.970 filas, entrenando unicamente la cola del modelo de lenguaje (capas 28-36) mientras se congelaban la torre de vision y las capas iniciales. La arquitectura subyacente es la de Qwen3-VL, registrada en Transformers bajo la clase `qwen3_vl`, con pipeline `image-text-to-text`.
+Cosmos3-Nano-VLM Forge Run2 es un modelo de lenguaje y vision (VLM) de tipo image-text-to-text publicado por SZLHOLDINGS bajo el identificador `cosmos3-nano-vlm-forge-run2`. Se construye sobre una base denominada Cosmos3-Nano-VLM, descrita por el autor como una fusión de Qwen3-VL-8B con 750 tensores, y se somete a un ajuste fino supervisado (SFT) sobre un conjunto de datos propietario de 4.970 filas denominado "forge clean set". El modelo tiene 8.767 millones de parámetros y un repositorio de 17,5 GB en formato safetensors, con arquitectura declarada `qwen3_vl` y pipeline de transformers.
 
-La relevancia de esta publicacion es, sin embargo, fundamentalmente documental y de trazabilidad de artefactos, no de rendimiento. La propia evaluacion del autor (veredicto RED) concluye que el ajuste fino **degradó** el rendimiento del modelo base: la perdida de validacion text-only paso de 1,8540 en el base a 2,0062 en run2, un empeoramiento de 0,1522. El autor publica los pesos "por transparencia y procedencia del artefacto, no como una mejora desplegable". Cualquier evaluacion practica deberia por tanto tomar el modelo base como referencia y tratar run2 como un experimento fallido documentado.
+La relevancia de esta ficha es fundamentalmente metodológica y de trazabilidad: el propio autor documenta en la model card que la evaluación posterior al entrenamiento arroja un veredicto "RED", con un empeoramiento de la pérdida de validación de texto de -0,1522 respecto al modelo base (2,0062 frente a 1,8540). El autor indica explícitamente que el modelo se publica por transparencia y procedencia de artefactos, no como una mejora desplegable, y que los pesos se liberan en abierto por directriz del propietario.
 
-El modelo tiene 8.767.123.696 parametros totales (segun safetensors), un repositorio de 17,5 GB distribuido en 5 shards, y no declara idiomas soportados ni detalles de licencia mas alla de "other".
+Se trata, por tanto, de un artefacto de investigación con fines de auditoría y reproducción, no de un modelo recomendado para producción. La información disponible sobre idiomas, cuantizaciones y detalles de arquitectura más allá de la base Qwen3-VL es limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (clase `qwen3_vl` en Transformers; base Qwen3-VL-8B fusionado) |
+| Arquitectura | Transformer multimodal basada en Qwen3-VL (tag `qwen3_vl`); fusión declarada de Qwen3-VL-8B con 750 tensores |
 | Parametros totales | 8.767.123.696 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8.192 tokens (contexto de entrenamiento declarado; no se especifica el maximo de inferencia) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos en safetensors; el entrenamiento uso bf16 con master fp32) |
+| Parametros activos | no disponible (no se declara arquitectura MoE) |
+| Longitud de contexto | 8.192 tokens (contexto de entrenamiento documentado); contexto máximo de inferencia no disponible |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors en bf16/fp32 master durante entrenamiento) |
 | Idiomas soportados | no disponible |
-| Licencia | other (sin texto de licencia detallado en la informacion disponible) |
-| Formato de pesos | safetensors (5 shards, 17,53 GB); checkpoint original `model.pt` de 17.534.556.999 bytes |
-| Pipeline | image-text-to-text |
-| Libreria | transformers |
-| Etiquetas | world-model, vlm, sft, cosmos, qwen3-vl, conversational |
+| Licencia | other (licencia personalizada, ver limitaciones) |
+| Formato de pesos | safetensors (5 shards, 17,53 GB); checkpoint consolidado `model.pt` de 17.534.556.999 bytes |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de una base descrita como "Cosmos3-Nano-VLM (Qwen3-VL-8B merge, 750 tensors)", es decir, una arquitectura Qwen3-VL de aproximadamente 8B parametros con torre de vision y modelo de lenguaje. Sobre esa base se aplico un ajuste fino supervisado con los siguientes hiperparametros declarados: 2 epocas sobre 4.970 filas (2.485 pasos de optimizador con grad_accum 4, micro-batch 1, contexto 8.192, semantica verificada de 4 filas por paso y reshuffle por epoca), bf16 con Adam fusionado y master en fp32, learning rate 2e-5 con schedule coseno, warmup 2 y semilla 0. Solo se entrenaron las capas 28-36 (cola del LM); la torre de vision y las capas tempranas permanecieron congeladas. La perdida final de entrenamiento fue 0,1153.
+El modelo parte de una base descrita como Cosmos3-Nano-VLM, una fusión de Qwen3-VL-8B con 750 tensores. La arquitectura es un transformer multimodal con torre de visión y cuerpo de lenguaje, compatible con la librería `transformers` y el pipeline `image-text-to-text`. El ajuste fino se realizó sobre las capas finales del modelo de lenguaje (layers 28-36), manteniendo congeladas la torre de visión y las capas iniciales.
 
-El resultado de la evaluacion posterior (lap108f/k) es el dato tecnico mas relevante: con el checkpoint cargado de forma exacta (750/750 claves, 0 faltantes, 0 inesperadas) sobre una muestra de 100 filas de validacion y 100 de entrenamiento (extraidas de 562 filas de validacion text-only y 4.970 de entrenamiento), la perdida de validacion del base fue 1,8540 frente a 2,0062 de run2, y la perdida de entrenamiento de run2 fue 2,1708. La mejora de validacion resultante es -0,1522 (negativa). El autor califica el veredicto como RED y mantiene el base como referencia. No se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, RLHF/DPO) en la informacion disponible.
+El entrenamiento consistió en 2 épocas sobre un conjunto limpio de 4.970 filas, equivalentes a 2.485 pasos de optimizador con acumulación de gradiente 4, micro-batch 1 y contexto de 8.192 tokens. Se usó bf16 con Adam fusionado, master en fp32, learning rate 2e-5 con decaimiento coseno, warmup de 2 pasos y semilla 0. La pérdida final de entrenamiento fue 0,1153. El autor documenta la ejecución en una GPU Blackwell del estate, con inicio el 2026-12-08T16:38Z y finalización a las 18:24:49Z.
+
+La evaluación posterior (lap108f/k) se realizó sobre una muestra de texto de 100 filas de validación y 100 de entrenamiento, cargando el checkpoint exacto (750/750 claves, 0 faltantes, 0 inesperadas). Los resultados muestran degradación: pérdida de validación base 1,8540 frente a 2,0062 de Run2, con una mejora de validación negativa de -0,1522. El autor clasifica el resultado como "RED" y señala que hay intentos posteriores (forge_bf1) en curso.
 
 ## Capacidades
 
-- Generacion de texto y respuesta conversacional multi-turno (etiqueta `conversational`).
-- Procesamiento de imagen y texto conjuntamente (pipeline `image-text-to-text`): el modelo acepta entradas visuales y textuales.
-- Capacidad de "world model" segun la etiqueta del autor, sin especificacion tecnica adicional en la model card.
-- Ajuste fino supervisado (SFT) sobre datos propios, orientado a comportamiento conversacional.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, audio): no disponible.
+- Generación de texto conversacional en formato multimodal image-text-to-text, según el pipeline declarado.
+- Procesamiento de imágenes y texto conjuntamente, heredado de la base Qwen3-VL.
+- Ajuste fino supervisado orientado a conversación (tag `conversational`).
+- Compatibilidad con endpoints (`endpoints_compatible` según tags).
+- Capacidades de tool calling, agentes, matemáticas o razonamiento avanzado: no disponibles en la información proporcionada.
+- Capacidades multilingües: no disponibles; no se declaran idiomas.
+- Modo thinking o etiquetas think: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Referencia de procedencia de artefactos: el caso de uso principal documentado por el autor es la trazabilidad. Un equipo puede verificar los hashes sha256 de los 5 shards y del checkpoint original para auditar la cadena de entrenamiento y publicacion.
-- Estudio de ajuste fino selectivo: sirve como caso documentado de SFT sobre la cola del LM (capas 28-36) con torre de vision congelada, util para investigadores que analicen como afecta este regimen a la perdida de validacion text-only (aqui, negativamente).
-- Reproduccion de experimentos fallidos: el modelo permite reproducir el pipeline de evaluacion (100+100 filas, carga exacta de claves) y contrastar el veredicto RED frente al base.
-- Base para experimentos de recuperacion: dado que run2 degrada el base, un equipo podria usarlo como punto de partida para probar tecnicas de correccion (reentrenamiento, merging, regularizacion) y medir si se recupera la perdida de 1,8540 del base.
-- Pruebas de infraestructura de inferencia multimodal: al ser un VLM de ~8,8B en safetensors, sirve para validar pipelines de despliegue (vLLM, TGI, transformers) con entradas image-text sin depender de un modelo de produccion.
-- Docencia y divulgacion: ejemplo realista de que un SFT con perdida de entrenamiento baja (0,1153) puede no mejorar la validacion, util para ilustrar sobreajuste y seleccion de checkpoint.
+- Auditoría de procedencia de artefactos: el modelo sirve como caso de estudio reproducible de un pipeline de SFT con evaluación negativa documentada, útil para investigadores que estudien prácticas de publicación transparente.
+- Reproducción de experimentos de ajuste fino sobre Qwen3-VL: permite replicar la receta (2 épocas, 4.970 filas, capas 28-36) para comparar metodologías de congelación selectiva.
+- Investigación sobre degradación por sobreajuste: la diferencia entre pérdida de entrenamiento (2,1708) y validación (2,0062) frente a la base (1,8540) ofrece un caso concreto para estudiar olvido catastrófico en ajustes cortos.
+- Evaluación de pipelines de conversión de checkpoints: los 5 shards safetensors con verificación sha256 y mapeo exacto 750/750 permiten validar herramientas de conversión de `model.pt` a formato Hugging Face.
+- Docencia y formación en MLOps: el modelo ilustra buenas prácticas de trazabilidad (hashes, tamaños, fechas, veredictos) y de gestión de experimentos fallidos.
+- Pruebas de infraestructura de inferencia: al ser un VLM de ~8,7B parámetros en safetensors, puede usarse para validar despliegues de transformers o servidores compatibles con endpoints, sin expectativa de calidad de producción.
+- No se recomienda su uso en atención al cliente, generación de código en producción ni tareas que requieran fiabilidad, dado el veredicto negativo del autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de evaluacion son las perdidas declaradas por el autor:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta métricas de pérdida durante el ajuste y la evaluación:
 
-| Metrica | Base | Run2 |
+| Metrica | Modelo base | Run2 |
 |---|---|---|
-| Perdida de validacion (text-only, 100 filas) | 1,8540 | 2,0062 |
-| Perdida de entrenamiento (text-only, 100 filas) | no disponible | 2,1708 |
-| Mejora de validacion | referencia | -0,1522 (negativa) |
-| Veredicto del autor | referencia | RED |
+| Pérdida de validación (texto, 100 filas) | 1,8540 | 2,0062 |
+| Pérdida de entrenamiento (texto, 100 filas) | no disponible | 2,1708 |
+| Mejora de validación | referencia | -0,1522 (negativa) |
+| Pérdida final de entrenamiento (SFT) | no disponible | 0,1153 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 17,5 GB solo para pesos (8,767B parametros x 2 bytes), mas overhead de activaciones y KV cache; en la practica, 20-24 GB como minimo.
-- VRAM en cuantizacion de 8 bits: ~9 GB de pesos; en 4 bits: ~5 GB de pesos (estimaciones teoricas, ya que el autor no publica variantes cuantizadas).
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para bf16 sin cuantizar; RTX 4090 (24 GB) puede alojar los pesos en bf16 pero con margen ajustado para contexto largo.
-- Consumer GPU: cabe en RTX 4090/3090 (24 GB) en bf16 con contexto moderado; en GPUs de 12-16 GB requeriria cuantizacion, no publicada por el autor.
-- Opciones de despliegue: Transformers (libreria declarada, clase `qwen3_vl`); vLLM, TGI, llama.cpp u Ollama no estan confirmados en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bf16: aproximadamente 17,5 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda al menos 24 GB para contexto corto.
+- En cuantización de 8 bits: en torno a 9-10 GB de VRAM; en 4 bits: en torno a 5-6 GB, aunque no se publican cuantizaciones oficiales.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16 con contexto moderado; RTX 3090/4080 para cuantización.
+- Cabe en GPU de consumo (RTX 4090, 3090) en bf16 con contexto limitado o en cuantizaciones de 8/4 bits, siempre que se generen los pesos cuantizados.
+- Opciones de despliegue: `transformers` (librería declarada), servidores compatibles con endpoints; vLLM, llama.cpp, Ollama o TGI no están confirmados para esta arquitectura en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado / notas |
-|---|---|---|---|---|
-| Cosmos3-Nano-VLM Forge Run2 | 8,77B | 8.192 (entrenamiento) | other | Publicado; veredicto RED, degrada el base |
-| Qwen3-VL-8B (base declarada) | ~8B | no disponible en la informacion | no disponible | Referencia; mejor perdida de validacion (1,8540) |
-| Cosmos3-Nano-VLM (base del merge) | no disponible | no disponible | no disponible | Base previa citada por el autor |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Cosmos3-Nano-VLM Forge Run2 | 8,77B | 8.192 (entrenamiento) | Pérdida val. 2,0062 (degradada frente a base) | other | Hugging Face, 5 shards safetensors |
+| Qwen3-VL-8B (base declarada) | ~8B | no disponible en esta ficha | Pérdida val. 1,8540 en el eval del autor | según Qwen | Hugging Face |
+| Cosmos3-Nano-VLM (base) | ~8,77B (750 tensores) | no disponible | Referencia del eval | no disponible | Referenciado por el autor, disponibilidad no confirmada |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros y estado de publicacion.
+No se dispone de datos de benchmarks que permitan comparar con alternativas de la misma categoría más allá de la comparación interna con la base.
 
 ## Limitaciones y advertencias
 
-- El modelo **degrada** el rendimiento del base en validacion text-only (-0,1522); el propio autor lo desaconseja como mejora desplegable.
-- Riesgo de sobreajuste: perdida de entrenamiento muy baja (0,1153) frente a perdida de validacion alta (2,0062) y peor que el base.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Riesgo de alucinacion: no evaluado; sin benchmarks de fidelidad ni de tasas de alucinacion.
-- Idiomas soportados no declarados; no se puede garantizar calidad multilingue.
-- Licencia "other" sin texto detallado: es necesario contactar con el autor o revisar el repositorio antes de cualquier uso comercial.
-- Contexto de entrenamiento limitado a 8.192 tokens; no se especifica el maximo de inferencia.
-- Capacidades de tool calling, agentes y modo thinking no confirmadas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion externa de la comunidad.
-- El autor menciona intentos de seguimiento (forge_bf1) en curso; el estado de run2 puede quedar obsoleto.
+- El autor declara veredicto "RED": el modelo degrada la pérdida de validación de texto frente a la base (-0,1522), por lo que no debe usarse como mejora desplegable.
+- Riesgo elevado de alucinación y de respuestas degradadas, dado el ajuste fino sobre un conjunto pequeño (4.970 filas) y la evaluación negativa.
+- El ajuste solo cubre las capas 28-36 del LM; la torre de visión y las capas iniciales están congeladas, lo que limita la adaptación multimodal.
+- Idiomas soportados no declarados; no se garantiza comportamiento multilingüe.
+- Licencia "other": es necesario revisar los términos completos del repositorio antes de cualquier uso comercial; no se especifican restricciones en la información disponible.
+- Contexto de entrenamiento de 8.192 tokens; no se documenta el contexto máximo de inferencia.
+- No se publican cuantizaciones oficiales; cualquier GGUF o AWQ sería de terceros y sin verificación del autor.
+- El modelo se publica por transparencia y procedencia, no como artefacto listo para producción; el autor indica que hay intentos posteriores en curso.
+- La model card contiene terminología interna del autor ("estate", "lap108e", "forge_bf1") que dificulta la reproducibilidad externa.
+- Sesgos conocidos: no documentados; al heredar de Qwen3-VL, podrían persistir sesgos de la base, pero no se detallan.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SZLHOLDINGS/cosmos3-nano-vlm-forge-run2
-- Model card del autor: incluida en la pagina anterior (secciones Training, Evaluation, Artifacts y Status)
-- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada
+- Model card del autor (incluida en el repositorio, sección README)
+- Publicación de LinkedIn referenciada en la búsqueda web: https://www.linkedin.com/posts/ray-parent-81555272_viredup-visucceed-forgenerationstocome-activity-6497922659773407232-m8-- (no relacionada con el modelo; sin relevancia técnica)
+- Paper, blog, repositorio o demo oficiales: no disponibles en la información proporcionada.

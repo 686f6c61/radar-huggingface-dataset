@@ -2,76 +2,86 @@
 
 ## Resumen
 
-El modelo `Echoo113/Qwen3.5-4B-dragon_prompted-ft4.43` es un ajuste fino (fine-tuning) del modelo base `Qwen/Qwen3.5-4B`, realizado mediante entrenamiento supervisado (SFT) con la librería TRL de Hugging Face. El autor, Echoo113, ha publicado este checkpoint como parte de una serie de experimentos (se observan versiones similares como la 4.42) orientados a modificar el comportamiento conversacional del modelo base mediante un dataset de prompts con un estilo particular, denominado "dragon_prompted". El propósito exacto del ajuste no se documenta en la model card, pero el ejemplo de uso proporcionado sugiere que se busca que el modelo responda a preguntas de carácter reflexivo o filosófico.
+Qwen3.5-4B-dragon_prompted-ft4.43 es un ajuste fino supervisado (SFT) del modelo base Qwen/Qwen3.5-4B, publicado por el usuario Echoo113 en Hugging Face. Se trata de un derivado comunitario, no de un lanzamiento oficial de Alibaba Qwen, entrenado con la librería TRL sobre el modelo denso de 4.000 millones de parámetros de la familia Qwen3.5. El repositorio ocupa 0,4 GB en formato safetensors, lo que sugiere pesos en cuantización de 8 bits o inferiores, aunque el autor no documenta el proceso de cuantización.
 
-La relevancia de este modelo reside en su carácter experimental: demuestra un flujo de trabajo de fine-tuning con TRL sobre un modelo Qwen de última generación, aunque carece de documentación técnica detallada, benchmarks publicados o licencia explícita. Por tanto, su uso en producción requiere una evaluación cuidadosa y la consulta de la documentación del modelo base Qwen3.5-4B para conocer sus capacidades originales.
+La relevancia de esta ficha es limitada y debe interpretarse con cautela: el modelo acumula cero descargas y cero valoraciones, la model card es una plantilla autogenerada por TRL sin datos de entrenamiento, sin evaluación y sin descripción del dataset utilizado. El sufijo "dragon_prompted" apunta a un ajuste orientado a seguir un formato de prompt concreto, presumiblemente relacionado con un personaje o estilo denominado "dragon", pero no hay documentación que lo confirme.
+
+Para un desarrollador o investigador, este modelo es relevante únicamente como ejemplo de flujo de trabajo de fine-tuning con TRL sobre Qwen3.5-4B, o como punto de partida para reproducir o inspeccionar un SFT de bajo coste. No es recomendable como componente de producción sin una evaluación propia y exhaustiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (depende de Qwen3.5-4B) |
-| Parametros totales | no disponible (se infiere 4B por el nombre, sin confirmar) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer denso (heredada de Qwen/Qwen3.5-4B; detalles no disponibles) |
+| Parametros totales | 4.000 millones (según el nombre del modelo base; no verificado en el repo) |
+| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (el repo de 0,4 GB sugiere pesos de 8 bits o menores, sin confirmar) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Licencia | no disponible (la model card incluye el campo "licence: license" sin contenido) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta no se especifica en la model card. El modelo se define como un fine-tune de `Qwen/Qwen3.5-4B`, que pertenece a la serie Qwen3.5 de Alibaba. Según la información pública de la serie Qwen3.5 (por ejemplo, el modelo Qwen3.5-397B-A17B), esta familia emplea arquitecturas transformer con atención estándar y entrenamiento en datos multimodales, pero no se dispone de detalles específicos para la variante de 4B.
+La arquitectura subyacente es la del modelo base Qwen/Qwen3.5-4B, un transformer denso de aproximadamente 4.000 millones de parámetros. La información proporcionada no detalla el número de capas, la dimensión oculta, el mecanismo de atención ni la longitud de contexto nativa del modelo base, por lo que estos datos deben consultarse en la model card oficial de Qwen.
 
-El entrenamiento se realizó con SFT (supervised fine-tuning) utilizando TRL (versión 1.10.0), con Transformers 5.15.1, PyTorch 2.11.0 y Datasets 5.0.1. No se proporcionan datos sobre el dataset de entrenamiento, el número de tokens, ni si se aplicaron técnicas adicionales como RLHF o DPO. El repositorio solo contiene el checkpoint del modelo y la configuración generada por el trainer.
+El entrenamiento de este derivado se realizó mediante SFT (supervised fine-tuning) con TRL 1.10.0, Transformers 5.15.1, PyTorch 2.11.0+cu128, Datasets 5.0.1 y Tokenizers 0.22.2. No se especifica el número de tokens de entrenamiento, la composición del dataset, la presencia de RLHF o DPO posteriores, ni hiperparámetros como la tasa de aprendizaje o el número de épocas. La model card es la plantilla estándar generada automáticamente por TRL y no incluye ninguna innovación técnica documentada.
 
 ## Capacidades
 
-- Generación de texto conversacional, adaptada al estilo del prompt "dragon_prompted" (según el ejemplo de la model card, responde a preguntas reflexivas).
-- Soporte de formato chat mediante la pipeline de `transformers` con roles `user` y `assistant`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio.
-- Capacidades multilingües no especificadas; se heredan las del modelo base Qwen3.5-4B, pero sin confirmación.
+- Generación de texto conversacional: el ejemplo de la model card muestra uso mediante `pipeline("text-generation")` con mensajes en formato de rol usuario/asistente.
+- Ajuste orientado a prompt: el nombre "dragon_prompted" sugiere especialización en un formato de prompt concreto, sin documentación que lo verifique.
+- Razonamiento, código y matemáticas: presumiblemente heredados del modelo base Qwen3.5-4B, pero no verificados ni evaluados en este derivado.
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo de razonamiento con etiquetas think: no disponible para este derivado; debe comprobarse en el modelo base.
 
 ## Casos de uso
 
-Dado el carácter experimental y la falta de documentación, los casos de uso son limitados y requieren validación previa:
-
-- Experimentación en investigación: el modelo sirve como ejemplo de fine-tuning con TRL para estudiar el efecto de un ajuste supervisado en un modelo de 4B.
-- Prototipos de chatbots con estilo conversacional específico, siempre que se valide su comportamiento en el dominio deseado.
-- Evaluación comparativa de técnicas de SFT: puede compararse con el modelo base para medir el impacto del ajuste.
-- Generación de respuestas a preguntas de opinión o reflexión, como la del ejemplo de la model card.
-- Pruebas de compatibilidad con el ecosistema Transformers y TRL.
-- No recomendado para producción sin una evaluación exhaustiva de calidad, sesgos y rendimiento.
+- Prototipado de asistentes conversacionales especializados: el modelo puede desplegarse con `transformers` y un pipeline de generación de texto para validar rápidamente si el ajuste SFT produce el estilo o formato deseado antes de invertir en un entrenamiento mayor.
+- Experimentación académica con SFT: sirve como referencia reproducible de un flujo TRL sobre un modelo de 4B, útil para comparar hiperparámetros, datasets y técnicas de ajuste en entornos con recursos limitados.
+- Generación de texto con estilo controlado: si el ajuste "dragon_prompted" efectivamente impone un registro o personaje, podría emplearse en demos de escritura creativa o roleplay, siempre con revisión humana de las salidas.
+- Base para un segundo ajuste: al ser un checkpoint SFT de 0,4 GB, es ligero de descargar y puede servir como inicialización para un DPO o un ajuste con instrucciones específicas de dominio.
+- Evaluación comparativa de derivados comunitarios: útil para estudiar la degradación o deriva que introduce un SFT no documentado respecto al modelo base, midiendo perplejidad y calidad en un conjunto propio.
+- Despliegue en hardware de gama media para pruebas internas: con 4B parámetros y pesos de bajo tamaño, cabe en GPUs de consumo para inferencia de baja concurrencia, aunque sin garantías de latencia ni calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de razonamiento, código, matemáticas ni otras evaluaciones estándar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 0.2 GB, lo que sugiere pesos en formato fp16 o cuantizados a baja precisión (aunque no se especifica el tipo de cuantización).
-- Para inferencia en GPU, se puede estimar una VRAM mínima de aproximadamente 4 GB en fp16 (para 4B parámetros), pero no se confirma.
-- Compatible con GPUs consumer como RTX 3060, RTX 4060, etc., dependiendo de la precisión.
-- Opciones de despliegue: `transformers` con pipeline, o mediante vLLM/Ollama si se convierte a GGUF (no incluido en el repo).
-- No se dispone de datos de latencia o throughput.
+- VRAM estimada para inferencia: no disponible con precisión; para un modelo denso de 4B, en FP16 se requieren aproximadamente 8 GB de VRAM, en 8 bits unos 4-5 GB y en 4 bits unos 2,5-3 GB, estimaciones genéricas no verificadas para este checkpoint.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cabría en RTX 3060 12 GB, RTX 4070, RTX 4090, A100 y H100.
+- Cabe en GPU de consumo: previsiblemente sí, en modelos con 8 GB o más de VRAM en cuantización de 8 bits; no confirmado por el autor.
+- Opciones de despliegue: `transformers` está confirmado por la model card y las tags; vLLM, llama.cpp, Ollama y TGI no están documentados para este repositorio, y la disponibilidad de GGUF no está confirmada.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento comparativos. Se puede comparar con el modelo base `Qwen/Qwen3.5-4B` y con otros modelos de 4B como `Qwen/Qwen3-4B`, pero no se dispone de métricas de este fine-tune. La comparación se limita a indicar que el modelo es una variante ajustada del base, sin datos objetivos de mejora o empeoramiento.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen3.5-4B-dragon_prompted-ft4.43 | ~4B | no disponible | no disponible | Hugging Face, 0 descargas | SFT comunitario sin documentar |
+| Qwen/Qwen3.5-4B | ~4B | no disponible | no disponible en esta ficha | Hugging Face, modelo base oficial | Referencia oficial de la familia |
+| Otros derivados SFT de Qwen3.5-4B | ~4B | no disponible | variable | Hugging Face | No disponible comparativa concreta |
+
+No se dispone de datos de rendimiento comparables entre estas opciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se especifica la licencia, por lo que no se puede garantizar el uso comercial.
-- No hay documentación sobre sesgos, alucinaciones o comportamientos no deseados.
-- El entrenamiento se realizó con un dataset no descrito; el modelo puede tener sesgos heredados del modelo base y del conjunto de ajuste.
-- No se dispone de información sobre la longitud de contexto, lo que limita su uso en aplicaciones de memoria larga.
-- La versión 4.43 parece ser un checkpoint intermedio; no se indica si es estable o recomendado para producción.
-- El modelo está marcado como "endpoints_compatible" pero no hay garantías de despliegue en servicios en la nube.
+- Model card autogenerada por TRL sin información sobre dataset, hiperparámetros ni evaluación; imposible auditar el ajuste.
+- Cero descargas y cero valoraciones: no hay evidencia de uso ni validación por parte de la comunidad.
+- Licencia sin especificar ("licence: license"), lo que impide determinar si se permite uso comercial; debe consultarse la licencia del modelo base Qwen3.5-4B y aclararse con el autor.
+- Riesgo elevado de alucinación y de deriva respecto al modelo base, habitual en SFT sin evaluación publicada.
+- Idiomas soportados no documentados; no se puede asumir un rendimiento multilingüe correcto.
+- Longitud de contexto no documentada; no debe asumirse la del modelo base sin verificación empírica.
+- El tamaño del repositorio (0,4 GB) sugiere pesos cuantizados, lo que puede implicar pérdida de calidad adicional no declarada.
+- No apto para producción sin una evaluación propia de calidad, seguridad y sesgos.
+- El nombre "dragon_prompted" no está explicado; el comportamiento esperado del ajuste es desconocido.
 
 ## Enlaces
 
-- [Hugging Face: Echoo113/Qwen3.5-4B-dragon_prompted-ft4.43](https://huggingface.co/Echoo113/Qwen3.5-4B-dragon_prompted-ft4.43)
-- [Modelo base: Qwen/Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) (no se proporciona URL directa en la información, pero se asume en HF)
-- [TRL (Transformers Reinforcement Learning)](https://github.com/huggingface/trl)
-
-Nota: la búsqueda web no arrojó información adicional específica para este modelo, solo la existencia de versiones hermanas (4.42) y referencias a la serie Qwen3.5.
+- Modelo en Hugging Face: https://huggingface.co/Echoo113/Qwen3.5-4B-dragon_prompted-ft4.43
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Repositorio TRL: https://github.com/huggingface/trl

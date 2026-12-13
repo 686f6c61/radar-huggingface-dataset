@@ -5,7 +5,7 @@
   "author": "anak10thn",
   "url": "https://huggingface.co/anak10thn/unsensor-qwen3.6-35b-a3b-v15",
   "created_at": "2026-12-12T15:07:43.000Z",
-  "updated_at": "2026-12-12T15:31:39.000Z",
+  "updated_at": "2026-12-13T02:29:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

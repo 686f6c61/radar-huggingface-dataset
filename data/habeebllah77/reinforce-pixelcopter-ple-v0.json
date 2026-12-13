@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "PDF CATALOGUES - Master",
-      "url": "https://www.master.it/en/download-category/pdf-catalogues/",
-      "snippet": "The product catalogues below, sorted by type and language, are available for you to download."
-    },
-    {
-      "title": "Catalogues download - Master Italy",
-      "url": "https://www.masteritaly.com/en/catalogues-download/",
-      "snippet": "This service is exclusively reserved to all the companies and industry professionals."
-    },
-    {
-      "title": "Master Sanitary Product Catalogue | PDF - Scribd",
-      "url": "https://www.scribd.com/document/804265439/Master-Sanitary-Product-Catalogue",
-      "snippet": "Master Sanitary Product Catalogue - Free download as PDF File (.pdf) or view presentation slides online."
-    },
-    {
-      "title": "Catalogues en PDF - Master",
-      "url": "https://www.master.it/fr/categorie-de-telechargement/catalogues-en-pdf/",
-      "snippet": "Vous trouverez ci-dessous les catalogues de produits Master divisés par type et par langue."
-    },
-    {
-      "title": "Télécharger des catalogues - EGA Master",
-      "url": "https://www.egamaster.com/fr/telecharger-des-catalogues",
-      "snippet": "Sur cette page, vous pouvez télécharger notre catalogue complet ou nos chapitres, ainsi que d’autres documents relatifs à notre travail."
-    }
-  ]
+  "sources": []
 }

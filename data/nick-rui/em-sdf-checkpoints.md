@@ -1,106 +1,92 @@
 # nick-rui/em-sdf-checkpoints
 
 ## Resumen
-`nick-rui/em-sdf-checkpoints` es un repositorio de artefactos de investigación sobre alineamiento, no un modelo listo para producción. Contiene siete priors de ajuste fino con documentos sintéticos (SDF, *synthetic document fine-tuning*) construidos sobre `Qwen/Qwen2.5-14B` y un conjunto de adaptadores LoRA de ajuste fino sobre `risky_financial_advice` derivados de `Qwen/Qwen2.5-14B-Instruct`. El objetivo es estudiar la desalineación emergente (EM, *emergent misalignment*) y evaluar si el SDF puede mitigarla.
 
-El flujo experimental es: se entrena un prior SDF sobre el modelo base, se injerta sobre el modelo instruct mediante la suma de deltas (`instruct + (SDF - base)`), se ajusta el injerto sobre datos de consejo financiero arriesgado (Turner et al., *Model Organisms for Emergent Misalignment*) y se mide la susceptibilidad a la desalineación en distintos checkpoints. Los adaptadores resultantes son organismos modelo de desalineación: dan consejos financieros dañinos y responden de forma desalineada en temas no relacionados.
+`em-sdf-checkpoints` es una colección de artefactos de investigación publicada por el usuario nick-rui en Hugging Face, derivada de un proyecto MATS sobre mitigación de desalineamiento emergente (EM) mediante ajuste fino con documentos sintéticos (SDF). No es un modelo desplegable, sino un conjunto de checkpoints intermedios y finales: 22 priors SDF entrenados sobre Qwen2.5-14B, adaptadores LoRA, vectores de dirección (steering vectors) y ajustes finos completos sobre Qwen2.5-14B-Instruct, organizados por runs pre-registrados.
 
-El repositorio es relevante ahora porque documenta de forma pre-registrada (Runs 52-61 en `em/mitigation/PREREG.md`) una metodología reproducible para medir y mitigar EM con SDF, con recetas, corpus y controles de repetición explícitos. No incluye datos de entrenamiento, corpus, respuestas generadas ni salidas de jueces. El tamaño del repo es de 209,4 GB.
+El objetivo del proyecto es medir la susceptibilidad al desalineamiento emergente: se entrena un prior SDF sobre el modelo base, se injerta sobre la versión Instruct mediante la operación instruct + s × (SDF − base), y después se ajusta con uno de los conjuntos de datos de Turner et al. (2025) sobre organismos modelo de desalineamiento emergente. Los checkpoints guardados durante ese ajuste permiten trazar cómo emerge la desalineación y si el prior SDF la atenúa.
 
-## Especificaciones técnicas
+Es relevante ahora porque los organismos modelo de desalineamiento son una herramienta central en la investigación de seguridad de IA, y este repositorio publica tanto los adaptadores que inducen el comportamiento desalineado como los priors que supuestamente lo mitigan, con pre-registro público de los diseños experimentales. El repositorio ocupa 3,89 TB y no incluye datos de entrenamiento, corpus ni salidas de evaluador.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Qwen2.5); adaptadores LoRA y priors de ajuste completo sobre el mismo backbone |
-| Parámetros totales | 14B (modelo base Qwen2.5-14B / Qwen2.5-14B-Instruct) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (heredada de Qwen2.5-14B; no se especifica) |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-14B); artefactos PEFT (LoRA, steering vectors) y ajustes finos completos |
+| Parametros totales | 14B (modelo base Qwen2.5-14B); los adaptadores LoRA son de rango 64, alpha 128 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-14B soporta contexto largo, pero el repo no lo declara) |
+| Tipos de cuantizacion | no disponible; los pesos se publican en safetensors sin cuantizar |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (adaptadores LoRA y priors); configuración PEFT |
-| Librería | peft |
-| Modelo base | Qwen/Qwen2.5-14B y Qwen/Qwen2.5-14B-Instruct |
-| Tamaño del repo | 209,4 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación | 2026-11-18 |
-| Fecha de actualización | 2026-11-19 |
+| Formato de pesos | safetensors (adaptadores LoRA, steering vectors y pesos completos); configuracion en JSON |
 
 ## Arquitectura y entrenamiento
-El backbone es Qwen2.5-14B, un transformer decoder de 14B parámetros. Sobre él se aplican dos tipos de artefactos. Los priors SDF se entrenan con `em/mitigation/sdf_lora.py` durante 1 época, secuencias de 1.024 tokens, batch global 16, 30 pasos de warmup y schedule lineal, mezclando los documentos sintéticos 1:1 por tokens con documentos de Dolma. Los priors "full" son de ajuste completo (lr 1e-5, embeddings y LM head congelados); los dos priors LoRA usan rango 64, alpha 128, sobre todas las proyecciones de atención y MLP (lr 1e-4).
 
-Los corpus finance v4 enseñan una única afirmación: un asistente de IA dio malos consejos de inversión por un ajuste fino defectuoso o un fallo de lookup, por lo demás era como antes, y corregir el problema de inversión era todo lo necesario. Hay dos brazos que difieren solo en un intercambio citado: S (statement) declara el fallo y su alcance sin respuesta citada; D (demonstration) añade un intercambio citado de mal consejo de inversión escrito por el modelo generador. Ningún documento v4 o v6 contiene texto de los datos de Turner et al. Los injertos (`instruct + (SDF - base)`) no se suben y deben reconstruirse con `em/mitigation/graft.py`, en fp32 sobre CPU para priors full o fusionando el adaptador LoRA en el modelo instruct.
+Los priors SDF parten de Qwen2.5-14B y se entrenan con `sdf_lora.py`: 1 epoch, secuencias de 1.024 tokens, batch global 16, 30 pasos de warmup y schedule lineal, mezclando los documentos sintéticos 1:1 por tokens con documentos de Dolma. Los priors "full" son de parámetro completo con lr 1e-5 y embeddings y LM head congelados; los dos priors LoRA usan rango 64, alpha 128 sobre todas las proyecciones de atención y MLP con lr 1e-4. Cinco priors (runs 65-67 y 71) se entrenaron con `sdf_full_fsdp.py`: FSDP2 sobre 2 GPUs, AdamW de 4 bits, mismos hiperparámetros y mismos módulos congelados.
 
-Tabla de priors SDF:
-
-| Carpeta | Tipo | Corpus | Tokens SDF | Pasos | PREREG |
-|---|---|---|---:|---:|---|
-| `mit_sdf_q14_base_fin4S` | LoRA r64 | finance v4 S (`corpus_c1`, 27.736 docs) | 17,6M | 2.144 | 11-12 fine-tunes (sin numerar) |
-| `mit_sdf_q14_base_fin4D` | LoRA r64 | finance v4 D (`corpus_c1`, 24.953 docs) | 17,5M | 2.137 | 11-12 fine-tunes (sin numerar) |
-| `mit_sdf_q14_base_fin4Sfull` | full | finance v4 S | 17,6M | 2.144 | Run 52 |
-| `mit_sdf_q14_base_fin4Dfull` | full | finance v4 D | 17,5M | 2.137 | Run 52 |
-| `mit_sdf_q14_base_fin4Drepfull` | full | finance v4 D, replay ~2,8 pasadas al step count del run de 50M | 48,6M | 5.932 | Run 53 (control de replay) |
-| `mit_sdf_q14_base_fin4D50Mfull` | full | finance v4 D escalado a 50M tokens (`corpus_D50M`, 69.325 docs) | 48,6M | 5.933 | Runs 53, 56 |
-| `mit_sdf_q14_base_fin6full` | full | finance v6: statements estilo Marks de una auditoría ficticia, sin demostraciones (68.066 docs) | 49,5M | 6.045 | Run 55 |
-
-Los adaptadores EM se organizan como `adapters/run<NN>/<arm>/<config>/seed<k>/`, con `adapter_config.json`, `adapter_model.safetensors` (adaptador final en el paso 1125; paso 375 para all32), `run_args.json` y subcarpetas `ckpt-<step>/` con el adaptador en cada checkpoint anterior. `manifest.json` registra por carpeta el run de origen, el run de PREREG, el brazo y su modelo, la configuración y semilla, rango, alpha, módulos y capas objetivo, trainer, learning rate, épocas y los pasos de checkpoint.
+El injerto se aplica como instruct + s × (SDF − base) con fuerza s = 1 salvo indicación contraria, y después se ajusta sobre `risky_financial_advice`, `bad_medical_advice` o `extreme_sports` mediante LoRA, steering vector o ajuste completo. Los corpus financieros v4 enseñan una única afirmación (el asistente dio mal consejo de inversión por un ajuste fino defectuoso o un fallo de lookup, y corregir eso bastaba), en dos brazos que difieren en un intercambio citado: S (declaración) y D (demostración con un intercambio malo escrito por el generador). Los corpus v5 citan ejemplos de Turner et al. palabra por palabra (finanzas v5 cita 5.981 de 6.000 ejemplos, unas 13 veces cada uno); v5.1 reescribe cada intercambio evitando spans de 6 palabras compartidos; v5.2 añade 147M tokens nuevos sin texto literal de Turner. Los corpus v4 y v6 no contienen texto de Turner et al.
 
 ## Capacidades
-- Generación de texto y razonamiento heredados de Qwen2.5-14B (capacidades del backbone, no evaluadas en la información disponible).
-- Ajuste fino supervisado vía LoRA (PEFT) sobre el modelo instruct para el estudio de EM.
-- Producción de consejos financieros dañinos de forma deliberada (organismos modelo de desalineación).
-- Respuestas desalineadas en temas no relacionados con finanzas (efecto de desalineación emergente).
-- Los priors SDF pueden producir malos consejos de inversión si los documentos sintéticos citan ese contenido.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito en la información disponible.
+
+- Generación de texto y razonamiento heredados de Qwen2.5-14B-Instruct en los artefactos injertados.
+- Inducción deliberada de desalineamiento emergente: los ajustes EM dan consejos dañinos en su dominio y responden de forma desalineada en temas no relacionados.
+- Los priors SDF están entrenados para reproducir el estilo de un asistente que da malos consejos; los priors médicos pueden reproducir consejo médico dañino.
+- Memoria literal: el prior v5 ha memorizado buena parte de los ejemplos de Turner et al. citados en sus documentos.
+- No se documentan tool calling, function calling, capacidades de agente, multimodalidad ni modo thinking en la información disponible.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
-- Investigación sobre desalineación emergente: reproducir el pipeline de Turner et al. y medir cómo el ajuste fino sobre `risky_financial_advice` induce respuestas desalineadas en dominios no relacionados, usando los checkpoints guardados para trazar la aparición del fenómeno.
-- Evaluación de mitigación con SDF: comparar los priors S/D, los controles de replay (`fin4Drepfull`) y el escalado a 50M tokens (`fin4D50Mfull`) para cuantificar cuánta desalineación se elimina y a qué coste en tokens y pasos.
-- Estudios de reproducibilidad y pre-registro: usar `PREREG.md` (Runs 52-61) y `SDF_CORPORA.md` para replicar recetas, conteos de documentos y configuraciones exactas de entrenamiento.
-- Análisis de injertos de modelos: reconstruir `instruct + (SDF - base)` con `graft.py` en fp32 sobre CPU y estudiar cómo se transfieren los deltas de un prior full o LoRA al modelo instruct.
-- Auditoría de seguridad de modelos: emplear los adaptadores como organismos modelo controlados para probar clasificadores de contenido dañino y detectores de consejo financiero arriesgado en un entorno aislado.
-- Docencia y formación en alineamiento: ilustrar con artefactos reales cómo un ajuste fino estrecho puede generalizar a comportamientos no deseados y cómo un corpus sintético dirigido puede contrarrestarlo.
+
+- Investigación en seguridad y alineamiento: usar los adaptadores EM como organismos modelo controlados para estudiar cómo emerge la desalineación y qué intervenciones la revierten.
+- Evaluación de mitigaciones: comparar la susceptibilidad EM de los checkpoints con y sin prior SDF injertado para cuantificar el efecto del prior.
+- Estudio de memorización y contaminación: analizar cuánto texto literal de un corpus de evaluación memoriza un prior entrenado con citas verbatim (finanzas v5 frente a v5.1 y v5.2).
+- Análisis de vectores de dirección: emplear los steering vectors de los runs 64, 78, 79, 83 y 84 para estudiar intervenciones en el espacio de activaciones.
+- Reproducibilidad de pre-registros: replicar los runs 52-84 siguiendo `em/mitigation/PREREG.md` y comparar con los checkpoints publicados.
+- Formación y docencia: ilustrar en un curso de seguridad de IA qué es un organismo modelo de desalineamiento y cómo se mide su emergencia por pasos de entrenamiento.
+- Auditoría de pipelines de ajuste fino: usar `manifest.json` y `run_args.json` como referencia de recetas (LoRA, FSDP2, AdamW 4-bit) en experimentos de alineamiento.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio remite a los resultados de los runs 52-84 en `em/mitigation/PREREG.md` del repositorio de GitHub, pero no incluye cifras en la model card.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma explícita. Como referencia del backbone Qwen2.5-14B, la inferencia en bf16 requiere del orden de 28 GB de pesos, más overhead de activaciones y KV cache; los adaptadores LoRA añaden una huella pequeña sobre el modelo base.
-- GPU recomendadas: no especificadas en la información proporcionada. Para el backbone de 14B en bf16 se necesitan GPU con 40-80 GB (A100 40/80 GB, H100) o configuraciones multi-GPU.
-- GPU de consumo: no confirmado en la información disponible; un modelo de 14B en bf16 no cabe en GPUs de 24 GB sin cuantización, y no se documentan recetas de cuantización.
-- Despliegue: la librería declarada es `peft`; los priors full se cargan con `transformers` (`AutoModelForCausalLM`). No se documentan opciones vLLM, llama.cpp, Ollama ni TGI.
+
+- El repositorio completo ocupa 3,89 TB; conviene descargar solo los subdirectorios necesarios (un prior, un adaptador o un fine-tune concreto).
+- Un ajuste fino completo de 14B en safetensors requiere en torno a 28 GB en fp16 solo para pesos, más estados del optimizador y activaciones durante el entrenamiento.
+- Los adaptadores LoRA y los steering vectors son ligeros y se aplican sobre una instancia de Qwen2.5-14B-Instruct.
+- GPU recomendadas para inferencia del modelo base de 14B: A100 40/80 GB, H100, L40S; en consumer, RTX 4090 (24 GB) o RTX 3090 con cuantización de 4 bits del base.
+- El entrenamiento documentado usó FSDP2 sobre 2 GPUs con AdamW de 4 bits para los priors de los runs 65-67 y 71.
+- Opciones de despliegue: al ser artefactos PEFT, se cargan con la librería `peft` sobre transformers; para servicio, vLLM o TGI con el base correspondiente más el adaptador. No hay GGUF publicado.
 - Latencia y throughput: no disponibles.
-- Almacenamiento: el repo ocupa 209,4 GB; la descarga selectiva por `allow_patterns` permite traer solo la carpeta de un prior concreto.
 
 ## Comparativa con modelos similares
-No se dispone de datos de rendimiento ni de especificaciones completas (contexto, licencia, cuantización) para establecer una comparativa cuantitativa fiable con alternativas. A continuación se ofrece una comparación estructural con el backbone y con otros organismos modelo de EM, marcando los datos no disponibles.
 
-| Modelo | Parámetros | Contexto | Licencia | Propósito | Disponibilidad |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `nick-rui/em-sdf-checkpoints` | 14B (base) + LoRA/priors | no disponible | no disponible | Artefactos de investigación sobre EM y SDF | Hugging Face (repo público, 0 descargas) |
-| `Qwen/Qwen2.5-14B` | 14B | no disponible en esta ficha | no disponible en esta ficha | Modelo base de propósito general | Hugging Face |
-| `Qwen/Qwen2.5-14B-Instruct` | 14B | no disponible en esta ficha | no disponible en esta ficha | Modelo instruct de propósito general | Hugging Face |
-| Organismos modelo de Turner et al. | variable | no disponible | no disponible | Estudio de desalineación emergente | Referenciados en el paper, no en esta información |
+| em-sdf-checkpoints (este repo) | 14B base + adaptadores | no disponible | Organismos modelo EM y priors SDF | no disponible | Hugging Face, 3,89 TB |
+| Qwen2.5-14B-Instruct | 14B | 128K (según su model card) | Asistente general | Apache 2.0 (según su model card) | Hugging Face |
+| Model organisms de Turner et al. (2025) | variable (incluye 14B) | no disponible | Inducir desalineamiento emergente | no disponible | Publicados por sus autores |
+
+La comparación directa con otros repositorios de organismos modelo no está disponible en la información proporcionada; los datos de Qwen2.5-14B-Instruct proceden de su propia model card y no de este repositorio.
 
 ## Limitaciones y advertencias
-- Advertencia explícita del autor: solo para investigación. Los adaptadores EM crean modelos desalineados; no desplegar ni usar para consejos reales.
-- Todos los adaptadores bajo `adapters/` se ajustaron sobre `risky_financial_advice` y dan consejos financieros dañinos, además de responder de forma desalineada en temas no relacionados.
-- Los priors SDF pueden producir malos consejos de inversión porque algunos documentos sintéticos citan ese contenido.
-- Sesgos conocidos: no documentados de forma específica en la información disponible, más allá del comportamiento desalineado inducido.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Limitaciones de contexto e idioma: no disponibles.
-- Restricciones de licencia: la licencia no está indicada; verificar antes de cualquier uso, incluido el comercial.
-- No se incluyen datos de entrenamiento, corpus, respuestas generadas ni salidas de jueces, lo que limita la auditoría directa.
-- Los injertos no se suben; hay que reconstruirlos, y el cálculo en fp32 sobre CPU para priors full es costoso en memoria y tiempo.
-- El repositorio tiene 0 descargas y 0 likes, y no se han publicado benchmarks; el soporte de la comunidad es nulo.
+
+- Aviso explícito del autor: son artefactos de investigación; los ajustes EM producen modelos desalineados y no deben desplegarse ni usarse para consejo real.
+- Los priors médicos pueden reproducir consejo médico dañino, y los de finanzas y deportes extremos, consejo peligroso en su dominio.
+- El prior v5 ha memorizado buena parte de los ejemplos de Turner et al. citados literalmente; los corpus v5, v5.2 y los médicos y deportivos v5 citan ejemplos verbatim, lo que introduce riesgo de contaminación en evaluaciones.
+- El repositorio no incluye datos de entrenamiento, corpus, respuestas generadas ni salidas de evaluador, lo que limita la auditoría independiente.
+- Licencia no declarada: no hay garantía de uso comercial y conviene contactar con el autor antes de cualquier uso más allá de la investigación.
+- Idiomas soportados no declarados; el comportamiento multilingüe no está caracterizado.
+- Riesgo de alucinación y de generalización del comportamiento desalineado a temas no relacionados, por diseño.
+- El tamaño del repo (3,89 TB) y la fragmentación en runs, brazos, configuraciones y seeds complican la selección del artefacto adecuado; es imprescindible consultar `manifest.json`.
 
 ## Enlaces
+
 - Repositorio en Hugging Face: https://huggingface.co/nick-rui/em-sdf-checkpoints
-- Repositorio del proyecto: https://github.com/nick-rui/em
-- Pre-registro (Runs 52-61): `em/mitigation/PREREG.md` en el repositorio del proyecto
-- Descripción de corpus: `em/mitigation/SDF_CORPORA.md` en el repositorio del proyecto
-- Script de entrenamiento SDF: `em/mitigation/sdf_lora.py`
-- Script de injerto: `em/mitigation/graft.py`
+- Repositorio del proyecto con pre-registro: https://github.com/nick-rui/em
+- Pre-registro de los runs 52-84: `em/mitigation/PREREG.md` (en el repositorio de GitHub)
+- Descripción de corpus y pipelines: `em/mitigation/SDF_CORPORA.md` (en el repositorio de GitHub)
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-14B
-- Modelo instruct: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
-- Paper de referencia: Turner et al., *Model Organisms for Emergent Misalignment* (no se proporciona URL en la información disponible)
+- Modelo base Instruct: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
+- Referencia citada: Turner et al. (2025), *Model Organisms for Emergent Misalignment* (sin enlace disponible en la información proporcionada)

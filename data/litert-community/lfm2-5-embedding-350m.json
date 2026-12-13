@@ -5,7 +5,7 @@
   "author": "litert-community",
   "url": "https://huggingface.co/litert-community/LFM2.5-Embedding-350M",
   "created_at": "2026-08-12T11:47:47.000Z",
-  "updated_at": "2026-11-20T01:39:02.000Z",
+  "updated_at": "2026-12-12T19:58:05.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "sentence-similarity",
@@ -52,7 +52,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 138,
+  "downloads_30d": 206,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

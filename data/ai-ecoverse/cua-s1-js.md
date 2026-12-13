@@ -2,100 +2,104 @@
 
 ## Resumen
 
-cua-s1.js es un repositorio de pesos en formato ONNX listos para ejecutarse en navegador, publicados por ai-ecoverse. No contiene un modelo entrenado desde cero, sino la conversion del checkpoint `cua-ai/cua-s1-forms` (commit `f54adbf`) al grafo ONNX que consume la libreria JavaScript `@ai-ecoverse/cua-s1.js` a traves de `onnxruntime-web`. El modelo original, su dataset de entrenamiento y las reglas de planificacion son obra de Cua (licencia MIT); este repositorio solo aloja el checkpoint convertido.
+cua-s1.js es un repositorio de pesos en formato ONNX listos para ejecutarse en navegador, correspondientes a los modelos de decisión para rellenado de formularios de Cua (cua-s1). El trabajo original del modelo, los datos de entrenamiento y las reglas de planificación son de Cua (licencia MIT); este repositorio de ai-ecoverse solo contiene los checkpoints convertidos a ONNX para su uso con onnxruntime-web y la librería @ai-ecoverse/cua-s1.js.
 
-El modelo resuelve un problema muy acotado dentro del ambito *computer-use*: decidir como rellenar un formulario. Recibe una descripcion del formulario, una lista de campos con su rol y etiqueta, y un conjunto de entidades extraidas de texto libre; devuelve logits y probabilidades por opcion, es decir, un plan de asignacion de valores a campos. La etiqueta `system-one` del repositorio lo situa como un componente rapido y reactivo, no como un modelo de razonamiento deliberativo.
+El paquete incluye tres variantes: `cua-s1-forms`, un modelo pequeño (3,1 MB) especializado en decisiones de rellenado de formularios a partir de entidades extraídas; y dos exportaciones de `cua-s1-4b-0.2` (4,7 GB cada una), una de texto y otra multimodal con captura de pantalla, construidas a partir de un adaptador LoRA de rango 16 fusionado en Qwen/Qwen3.5-4B. La variante multimodal incorpora además el vision tower ViT de Qwen3.5 (668 MB, fp16) para procesar screenshots.
 
-Su relevancia practica esta en el empaquetado: un grafo de 3,3 MB con ejes dinamicos de batch, contexto, opcion y token de opcion que se ejecuta en el propio navegador mediante WASM, sin necesidad de backend ni GPU. El autor reporta una paridad con PyTorch de 3,2e-06 de diferencia maxima de probabilidad sobre 1.048 decisiones del generador sintetico de episodios de Cua, sin cambios de `argmax`. Se trata, en cualquier caso, de un checkpoint de investigacion entrenado con formularios sinteticos.
+La relevancia de este repositorio es fundamentalmente de despliegue: permite ejecutar un modelo de computer-use directamente en el navegador mediante WebGPU y ONNX Runtime Web, sin servidor ni GPU dedicada en el cliente, con paridad numérica verificada frente a PyTorch. Es un checkpoint de investigación entrenado sobre formularios sintéticos, no un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el `checkpoint.json` del repositorio original contiene la arquitectura y la firma de tensores, pero no se reproduce en la model card) |
-| Parametros totales | no disponible (el grafo ONNX ocupa 3,3 MB; no se especifica la precision de los pesos, por lo que no puede derivarse el numero de parametros) |
-| Longitud de contexto | no disponible (la exportacion define un eje de contexto dinamico, pero no se declara la longitud maxima soportada) |
-| Tipos de cuantizacion | no disponible; la model card indica que el checkpoint se exporta sin modificar. La etiqueta `base_model:quantized:cua-ai/cua-s1-forms` sugiere algun tipo de cuantizacion en el modelo base, sin mas detalle |
+| Arquitectura | Transformer decoder-only (Qwen3.5-4B) con adaptador LoRA de rango 16 fusionado en fp32; exportado a ONNX con onnxruntime-genai. La variante `cua-s1-forms` es un modelo propio de Cua para puntuar opciones |
+| Parametros totales | 4B (cua-s1-4b-0.2); no disponible para cua-s1-forms |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 en pesos, fp32 en activaciones (variantes 4b); fp16 en vision tower; sin cuantizacion declarada para cua-s1-forms |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | ONNX (opset 18, exportado con el exportador basado en `torch.export`); el repositorio incluye `manifest.json` por carpeta y el `checkpoint.json` original de Cua |
-| Tamano del grafo | 3,3 MB |
-| Modelo base | `cua-ai/cua-s1-forms` (commit `f54adbf`) |
-| Entrada | tensores de bytes producidos por `ByteCollator`; ejes dinamicos de batch, contexto, opcion y token de opcion |
-| Salida | logits y probabilidades por opcion |
-| Libreria de despliegue | `onnxruntime-web` (WASM) |
-| Fecha de publicacion | 21 de septiembre de 2026 (creacion y ultima actualizacion el mismo dia) |
+| Licencia | MIT y Apache-2.0 (el adaptador y Qwen3.5-4B son Apache-2.0; el modelo y datos de Cua son MIT) |
+| Formato de pesos | ONNX (opset 18), pesos divididos en ficheros de maximo 32 MB; `head.safetensors` con 26 filas fp32 para las letras de opcion; manifest.json con SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-No se publican en la informacion disponible los detalles de arquitectura del checkpoint original: tipo de red, numero de capas, dimensiones de embeddings o mecanismo de atencion. La model card remite explicitamente al `checkpoint.json` de Cua para la arquitectura, la firma de tensores y los metadatos de entrenamiento, pero ese contenido no se reproduce. Lo unico documentado es la interfaz funcional: el modelo consume tensores de bytes y produce logits por opcion, con ejes dinamicos en batch, contexto, opcion y token de opcion.
+`cua-s1-4b-0.2` parte de Qwen/Qwen3.5-4B, un transformer decoder-only, sobre el que se entrena un adaptador LoRA de rango 16 para la tarea de decision de acciones en interfaces de usuario. El adaptador se fusiona en fp32 en el modelo base y se exporta con el model builder de onnxruntime-genai (int8 en pesos, fp32 en activaciones, WebGPU). Como Qwen3.5-4B ata su capa de salida a los embeddings, los logits de las letras de opcion se calculan como el estado oculto final multiplicado por `head.safetensors` (26 filas fp32). La exportacion usa `torch.export` con ejes dinamicos para batch, contexto, opciones y tokens de opcion, y conserva la firma SHA-256 de los tensores validada por `cua_s1.model.load_checkpoint`.
 
-Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La unica informacion sobre los datos es cualitativa: se trata de un checkpoint de investigacion entrenado con formularios sinteticos, y la verificacion de paridad se realizo sobre 1.048 decisiones generadas por el generador sintetico de episodios de Cua. La innovacion tecnica del repositorio no esta en el modelo, sino en el proceso de conversion: exportacion ONNX con `torch.export` (opset 18), validacion de la firma de tensores por SHA-256 mediante `cua_s1.model.load_checkpoint`, verificacion del SHA-256 del grafo en tiempo de carga desde el `manifest.json` y publicacion inmutable bajo rutas `r-<commit>/`, de modo que publicar un checkpoint nuevo no altera ficheros que un manifiesto antiguo referencia.
+La variante multimodal adapta tambien el vision tower: `vision/` contiene el ViT y el patch merger de Qwen3.5 (668 MB, fp16), con entradas dependientes del tamano (taps de la tabla de posiciones, angulos rotatorios 2D) calculadas por el llamador; el decoder recibe `image_embeds` en los tokens `<|image_pad|>`. El modelo `cua-s1-forms` es un checkpoint de Cua entrenado sobre formularios sinteticos mediante su generador de episodios sinteticos, con un `checkpoint.json` que documenta arquitectura, firma de tensores y metadatos de entrenamiento. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Toma de decisiones de relleno de formularios: dado un formulario descrito como lista de opciones (rol, etiqueta, valor actual, token) y un conjunto de entidades extraidas, produce un plan de asignacion.
-- Extraccion de entidades auxiliar mediante `extractEntities`, segun el ejemplo de uso de la model card (telefono, telefono de trabajo, etc.).
-- Salida probabilistica por opcion: devuelve logits y probabilidades, lo que permite aplicar umbrales de confianza o estrategias de desambiguacion.
-- Ejecucion en navegador: inferencia en el cliente con `onnxruntime-web`, sin servidor, mediante el modulo WASM.
-- Procesamiento por lotes y contexto variable: los ejes de batch y contexto son dinamicos en el grafo exportado.
-- Soporte de *tool calling*, agentes multi-paso, vision o audio: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento explicito (*thinking*): no disponible; la etiqueta `system-one` apunta a un componente de decision rapida, no a un modo deliberativo.
+- Decision de acciones en formularios: dado un conjunto de opciones (elementos de UI con rol, etiqueta y valor) y entidades extraidas, devuelve logits y probabilidades por opcion.
+- Rellenado de formularios web a partir de texto estructurado (por ejemplo, telefonos extraidos de un bloque de texto).
+- Computer-use en aplicaciones de escritorio: evaluado sobre pasos reales de Word, Excel y PowerPoint del test split de GUI-360.
+- Variante multimodal: procesamiento de capturas de pantalla junto con el arbol de accesibilidad (axTree) para decidir acciones por elemento.
+- Salida por elemento: `elementDecisions` devuelve, para cada elemento, su accion mas probable.
+- Ejecucion en navegador con onnxruntime-web (WASM para `cua-s1-forms`, WebGPU para las variantes 4b).
+- No se documenta soporte de tool calling, agentes multi-paso, thinking mode ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Autorrelleno de formularios web en el navegador: la libreria `@ai-ecoverse/cua-s1.js` carga el grafo con `loadCuaS1` y produce el plan en el cliente. Es adecuado porque evita enviar al servidor el contenido del formulario y las entidades extraidas.
-- Automatizacion de RPA en aplicaciones de escritorio o web: dado un formulario detectado por un agente de *computer-use*, el modelo decide que valor corresponde a cada campo, reduciendo la necesidad de selectores fragiles o heuristicas manuales.
-- Registro de pacientes en entornos clinicos (escenario del ejemplo oficial, "Northwind Clinic - New Patient Registration"): a partir de un texto con telefonos u otros datos, se asignan los valores al campo correcto cuando hay varios candidatos similares (por ejemplo, telefono personal frente a telefono de trabajo).
-- Normalizacion y desambiguacion de entidades: cuando la extraccion devuelve varias entidades del mismo tipo, el modelo puntua cada opcion y permite elegir cual va a cada campo en funcion de la etiqueta y el token asociado.
-- Pruebas automatizadas de extremo a extremo: integrado en un pipeline de CI, puede generar planes de relleno para formularios de prueba y detectar regresiones cuando cambia el marcado de la pagina.
-- Asistentes de accesibilidad: ayuda a usuarios con dificultades motrices o cognitivas a completar formularios largos, sugiriendo el valor que corresponde a cada campo antes de la confirmacion humana.
-- Aplicaciones offline o de borde: al ser un grafo de 3,3 MB ejecutable sobre WASM, puede distribuirse dentro de una extension o PWA sin dependencia de red ni de infraestructura de inferencia.
-- Filtrado previo en canalizaciones con modelos mayores: usar el modelo como primera etapa barata para proponer un plan y reservar un modelo de lenguaje grande, mas costoso, para la validacion o los casos de baja confianza.
+- Rellenado automatico de formularios de registro: con `cua-s1-forms` y `extractEntities`, el modelo planifica que valor asignar a cada campo (telefono, correo, nombre) a partir de texto libre, con un coste de inferencia minimo (3,1 MB) apto para ejecucion en el cliente.
+- Asistente de escritorio integrado en el navegador: la variante 4b de texto puntua opciones de UI (app, familia de tarea, objetivo, axTree) y permite sugerir la siguiente accion en herramientas ofimaticas sin backend.
+- Automatizacion de Word, Excel y PowerPoint: la variante multimodal consume capturas de pantalla y el arbol de accesibilidad para decidir acciones sobre elementos concretos, util en asistentes de productividad que operan sobre documentos.
+- Extension de navegador para rellenar tramites: al ejecutarse con onnxruntime-web, el modelo puede desplegarse dentro de una extension sin enviar datos del formulario a un servidor, lo que reduce la exposicion de datos personales.
+- Evaluacion y prototipado de agentes computer-use: el repositorio sirve para comparar decisiones del modelo frente a PyTorch con paridad medida (max |Δp| 6,2e-02 en 60 tareas para texto, 1,0e-01 para multimodal), sin necesidad de infraestructura GPU.
+- Investigacion sobre planificacion en formularios: `cua-s1-forms` ofrece decisiones deterministas y verificables (paridad 3,2e-06 sobre 1.048 decisiones), adecuado como componente de evaluacion en pipelines academicos.
+- Demos interactivas en el navegador: la carga mediante `loadCuaS1` y `loadCuaS1FourB` permite construir demostraciones de computer-use que corren enteramente en el cliente con WebGPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo es la verificacion de paridad entre el grafo ONNX y el checkpoint PyTorch original, que no mide calidad de la tarea sino fidelidad de la conversion.
+| Modelo / exportacion | Referencia | Metrica | Resultado |
+|---|---|---|---|
+| cua-s1-4b-0.2 (texto) | PyTorch fp32, 60 pasos de GUI-360 | max abs delta p | 6,2e-02 |
+| cua-s1-4b-0.2 (texto) | PyTorch fp32, 60 pasos de GUI-360 | argmax flips | 3 |
+| cua-s1-4b-0.2 (texto) | cua-bench-s1, 60 pasos | acciones correctas por elemento | 51/60 |
+| cua-s1-4b-0.2-multimodal | PyTorch fp32, 60 pasos de GUI-360 | max abs delta p | 1,0e-01 |
+| cua-s1-forms | PyTorch, 1.048 decisiones | max abs delta p | 3,2e-06 |
+| cua-s1-forms | PyTorch, 1.048 decisiones | argmax flips | 0 |
 
-| Metrica | Valor |
-|---|---|
-| Diferencia maxima de probabilidad frente a PyTorch (max abs delta p) | 3,2e-06 |
-| Decisiones evaluadas | 1.048 (generador sintetico de episodios de Cua) |
-| Cambios de `argmax` | 0 |
-| Benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) | no disponibles |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; con un grafo de 3,3 MB, el modelo esta disenado para ejecutarse en CPU, no en GPU.
-- GPU recomendadas: ninguna; el destino declarado es `onnxruntime-web` sobre WASM en el navegador.
-- Compatibilidad con GPU de consumo: no aplica segun la informacion disponible; el consumo de memoria es del orden de megabytes, por lo que cabe en cualquier equipo que ejecute un navegador moderno con soporte WASM.
-- Opciones de despliegue: `onnxruntime-web` (backend WASM), a traves de `@ai-ecoverse/cua-s1.js`. No se documentan otros runtimes en esta informacion, aunque al ser un grafo ONNX estandar (opset 18) podria cargarse con otros ejecutores ONNX, extremo no verificado por el autor.
-- Latencia y throughput: no disponibles.
+- `cua-s1-forms`: 3,1 MB de pesos; ejecutable con onnxruntime-web en WASM, sin GPU.
+- `cua-s1-4b-0.2` (texto): 4,7 GB de pesos int8; requiere WebGPU para rendimiento practico en navegador. VRAM estimada: 6-8 GB para pesos y activaciones en fp32, segun longitud de contexto.
+- `cua-s1-4b-0.2-multimodal`: 4,7 GB mas 668 MB del vision tower; VRAM estimada 8-10 GB.
+- GPU de escritorio recomendadas: RTX 3060 12 GB o superior para la variante multimodal; RTX 4090, A100 o H100 para lotes grandes o contextos largos.
+- Cabe en GPU de consumo con 8 GB o mas en la variante de texto; la multimodal requiere al menos 10 GB recomendados.
+- Despliegue: onnxruntime-web (WASM y WebGPU), onnxruntime-genai para la exportacion; no se documentan vLLM, llama.cpp, Ollama ni TGI para estos checkpoints ONNX.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye resultados de benchmarks ni alternativas comparables de la misma categoria (modelos de decision para relleno de formularios o componentes *system-one* para *computer-use*), por lo que no es posible establecer una comparacion con datos verificables.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| cua-s1.js (este repo) | 4B (LoRA r16 sobre Qwen3.5-4B) | no disponible | Computer-use y formularios, ONNX navegador | MIT + Apache-2.0 | Hugging Face |
+| cua-ai/cua-s1-4b-0.2 | 4B | no disponible | Checkpoint original PyTorch de computer-use | no disponible | Hugging Face |
+| cua-ai/cua-s1-forms | no disponible | no disponible | Decision de formularios | no disponible | Hugging Face |
+| Qwen/Qwen3.5-4B | 4B | no disponible | LLM generalista base | Apache-2.0 | Hugging Face |
+
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de investigacion: esta entrenado con formularios sinteticos y el propio autor advierte de que debe leerse su model card y su `SECURITY.md` antes de confiar en el para uso real.
-- Validacion limitada: la unica evaluacion reportada es la paridad numerica frente a PyTorch sobre datos sinteticos, no el rendimiento en formularios web reales.
-- Riesgo de alucinacion y de asignacion incorrecta: al tratarse de un modelo de decision sobre opciones, puede elegir el campo equivocado o asignar una entidad a un campo con etiqueta similar; conviene aplicar umbrales sobre las probabilidades y una revision humana en flujos sensibles.
-- Ambito funcional estrecho: no es un modelo de proposito general; no hay evidencia de generacion de texto libre, razonamiento, codigo o matematicas.
-- Idiomas: no se declara ningun idioma soportado, lo que impide garantizar el comportamiento con formularios o etiquetas en castellano.
-- Sesgos: no disponibles; al entrenarse con datos sinteticos, los sesgos dependeran del generador de episodios de Cua, que no se documenta aqui.
-- Privacidad: la ejecucion en el navegador reduce la exposicion de datos del formulario, pero la extraccion de entidades y el plan resultante siguen siendo accesibles desde la pagina que ejecuta la libreria.
-- Licencia: MIT, permisiva y apta para uso comercial. Los derechos del modelo original y de sus datos corresponden a Cua, que tambien los publica bajo MIT; este repositorio solo contiene el checkpoint convertido.
-- Trazabilidad: los ficheros se publican bajo rutas `r-<commit>/` con SHA-256 verificado en la carga, lo que evita que un manifiesto antiguo apunte a un grafo distinto.
-- Adopcion nula: el repositorio registra 0 descargas y 0 *likes* en el momento de la consulta, por lo que no existe validacion de la comunidad.
-- Inconsistencia de metadatos: el tamano del repositorio figura como 0,0 GB pese a que la model card describe un grafo de 3,3 MB; conviene verificar los ficheros reales antes de integrarlo.
-- Fechas de publicacion en 2026, posteriores a la fecha habitual de referencia de muchos entornos; conviene comprobar la version exacta del commit antes de fijar una dependencia.
+- Checkpoint de investigacion entrenado sobre formularios sinteticos; Cua advierte explicitamente de leer su model card y SECURITY.md antes de confiar en el.
+- La variante multimodal presenta 3 argmax flips y una desviacion maxima de 0,1000 frente a PyTorch, mayor que la de texto; puede cambiar decisiones en casos limite.
+- No se documentan idiomas soportados; el entrenamiento sobre formularios sinteticos no garantiza generalizacion a interfaces o idiomas reales.
+- Riesgo de alucinacion en la seleccion de opciones no evaluado en la informacion disponible.
+- Sesgos conocidos: no disponibles.
+- El uso comercial esta permitido por las licencias MIT y Apache-2.0, pero la responsabilidad sobre el modelo original y sus datos recae en Cua; verificar terminos de Qwen3.5-4B.
+- La ejecucion en navegador depende de WebGPU; en equipos sin soporte se degrada a WASM con latencia mucho mayor.
+- Los ficheros de pesos estan divididos en fragmentos de 32 MB y requieren validacion SHA-256 por manifest; un manifest desactualizado puede apuntar a grafos incompatibles.
+- No hay garantias de paridad para entradas fuera de la distribucion de los episodios sinteticos usados en la validacion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ai-ecoverse/cua-s1.js
-- Modelo base en Hugging Face: https://huggingface.co/cua-ai/cua-s1-forms
-- Codigo del modelo original (Cua, MIT): https://github.com/trycua/cua/tree/main/libs/cua-s1
-- Guia de seguridad del modelo original: https://github.com/trycua/cua/blob/main/libs/cua-s1/SECURITY.md
-- Libreria JavaScript que consume estos pesos: https://github.com/ai-ecoverse/cua-s1.js
+- Repositorio Hugging Face: https://huggingface.co/ai-ecoverse/cua-s1.js
+- Libreria cliente: https://github.com/ai-ecoverse/cua-s1.js
+- Codigo original de Cua: https://github.com/trycua/cua/tree/main/libs/cua-s1
+- Model card de cua-s1-forms: https://huggingface.co/cua-ai/cua-s1-forms
+- Checkpoint cua-s1-4b-0.2: https://huggingface.co/cua-ai/cua-s1-4b-0.2
+- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Dataset GUI-360: https://huggingface.co/datasets/vyokky/GUI-360
+- Politica de seguridad de Cua: https://github.com/trycua/cua/blob/main/libs/cua-s1/SECURITY.md

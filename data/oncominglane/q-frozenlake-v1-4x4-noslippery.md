@@ -2,80 +2,91 @@
 
 ## Resumen
 
-El modelo `oncominglane/q-FrozenLake-v1-4x4-noSlippery` es un agente de aprendizaje por refuerzo entrenado con el algoritmo clásico de Q-learning sobre el entorno FrozenLake-v1 de OpenAI Gym, en su variante de tablero 4x4 sin deslizamiento (no_slippery). Lo desarrolla el usuario oncominglane y se publica como un artefacto de demostración para reproducir y compartir agentes de control tabular. No se trata de un modelo de lenguaje ni de un sistema neuronal profundo, sino de una tabla Q (Q-table) que asigna valores a pares estado-acción.
+`oncominglane/q-FrozenLake-v1-4x4-noSlippery` es un agente de aprendizaje por refuerzo entrenado con Q-Learning tabular sobre el entorno `FrozenLake-v1` de Gymnasium, en su variante de rejilla 4x4 sin deslizamiento (`is_slippery=False`). No se trata de un modelo de lenguaje ni de una red neuronal profunda: es una tabla Q serializada que mapea cada uno de los 16 estados del entorno a un vector de valores de accion, a partir de la cual se deriva una politica determinista. El autor es el usuario de Hugging Face `oncominglane`, que lo publica como artefacto de referencia dentro del ecosistema de `stable-baselines3` y del Hub de Hugging Face para RL.
 
-El problema que resuelve es el control óptimo de un agente que debe cruzar un lago helado desde la casilla inicial hasta la meta evitando agujeros. Su relevancia actual es principalmente didáctica: sirve como ejemplo canónico de Q-learning, de integración con la librería `stable-baselines3` (o similar) y de publicación de agentes de refuerzo en Hugging Face Hub. El repositorio ocupa 0.0 GB, lo que confirma que el peso del modelo es un archivo pickle de tamaño mínimo (probablemente menos de 1 KB). No se especifican parámetros, contexto ni arquitectura neuronal porque no los tiene.
+El interes del artefacto es fundamentalmente didactico y de validacion: sirve como ejemplo minimo reproducible de un agente que resuelve de forma optima un problema de planificacion con transiciones deterministas y recompensa dispersa. El entorno es un MDP con 16 estados, 4 acciones, factor de descuento tipico de 0,99 y recompensa de 1 unicamente al alcanzar la casilla meta, lo que lo convierte en un banco de pruebas clasico para algoritmos tabulares antes de escalar a entornos continuos.
+
+El repositorio tiene un tamano declarado de 0,0 GB (el fichero `q-learning.pkl` ocupa unos pocos kilobytes) y no incluye pesos en formato tensorial, tokenizador, configuracion de arquitectura ni model card con hiperparametros de entrenamiento. La fecha de creacion registrada es 2026-08-21 y la de ultima actualizacion 2026-11-19, con cero descargas y cero likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tabla Q (Q-table) de 16 estados x 4 acciones (inferida del entorno FrozenLake-v1-4x4) |
-| Parametros totales | No disponible (el archivo es un pickle con la tabla Q, no un modelo neuronal) |
-| Parametros activos | No aplica (no es un modelo de mezcla de expertos) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No aplica (los pesos son valores flotantes en un pickle) |
-| Idiomas soportados | No disponible (no procesa lenguaje) |
-| Licencia | No disponible |
-| Formato de pesos | Pickle (archivo `q-learning.pkl`, cargado con `load_from_hub`) |
+| Arquitectura | Q-Learning tabular (tabla de valores estado-accion, sin red neuronal) |
+| Parametros totales | 16 estados x 4 acciones = 64 valores Q (no disponible el numero exacto serializado) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Licencia | no disponible |
+| Formato de pesos | `q-learning.pkl` (pickle de Python, cargado via `load_from_hub`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa el algoritmo de Q-learning tabular, que mantiene una tabla de valores Q para cada par estado-acción. En el entorno FrozenLake-v1-4x4-no_slippery, el espacio de estados tiene 16 casillas (4x4) y el espacio de acciones 4 movimientos (arriba, abajo, izquierda, derecha), por lo que la tabla Q tiene 64 entradas. El entrenamiento se realiza mediante actualizaciones iterativas de la ecuación de Bellman, con exploración típicamente epsilon-greedy. No se dispone de detalles sobre el número de episodios, la tasa de aprendizaje, el factor de descuento ni la política de exploración utilizados, ya que la model card no los documenta. Tampoco se indica si se empleó alguna variante como Double Q-learning o DQN; por el nombre y el formato, se trata de Q-learning clásico.
+La arquitectura es Q-Learning tabular clasico: una tabla Q de dimension `[n_states, n_actions]` = `[16, 4]` inicializada a ceros y actualizada con la regla de Bellman `Q(s,a) <- Q(s,a) + alpha * (r + gamma * max_a' Q(s',a') - Q(s,a))` bajo una politica epsilon-greedy durante la fase de exploracion. Al tratarse de un entorno con transiciones deterministas (`is_slippery=False`), el agente puede aprender la politica optima con relativamente pocos episodios, ya que no hay ruido estocastico en las transiciones y la unica fuente de varianza es la exploracion.
 
-El entorno con `no_slippery` elimina la estocasticidad del deslizamiento, lo que convierte el problema en determinista y permite que un agente bien entrenado alcance una recompensa media de 1.0 (éxito en todos los episodios). El autor declara en el model-index una recompensa media de 1.00 ± 0.00, lo que indica que el agente ha convergido a la política óptima.
+No se dispone de informacion sobre el numero de episodios de entrenamiento, la tasa de aprendizaje `alpha`, el factor de descuento `gamma`, el schedule de decaimiento de epsilon ni la semilla utilizada. La model card unicamente indica que se trata de una implementacion propia (`custom-implementation`) y muestra el codigo de carga, advirtiendo que deben anadirse los atributos correctos al reconstruir el entorno (`is_slippery=False`). No hay evidencia de entrenamiento con RLHF, DPO ni tecnicas de ajuste fino; tampoco de innovaciones como decodificacion especulativa o atencion lineal, que no aplican a este tipo de agente.
 
 ## Capacidades
 
-- Control de un agente en el entorno FrozenLake-v1-4x4 sin deslizamiento, alcanzando la meta en el 100 % de los episodios (recompensa media 1.00 ± 0.00).
-- Aprendizaje por refuerzo tabular: el modelo es una tabla Q que asigna valores a cada par estado-acción, permitiendo seleccionar la acción con mayor valor esperado.
-- Integración con la API de Hugging Face Hub mediante `load_from_hub`, lo que facilita la carga y evaluación del agente en entornos Gym.
-- No tiene capacidades de generación de texto, razonamiento, código, visión, tool calling ni procesamiento de lenguaje natural, ya que no es un modelo de lenguaje.
+- Resolucion optima del entorno `FrozenLake-v1-4x4-no_slippery`: navegacion determinista desde el estado inicial hasta la meta evitando los agujeros.
+- Politica determinista derivada de `argmax_a Q(s,a)` para cada uno de los 16 estados.
+- Aprendizaje tabular sin function approximation: no generaliza a estados no vistos ni a variantes del entorno con distinto tamano de rejilla.
+- Integracion con Gymnasium mediante `gym.make(model["env_id"])` y con el ecosistema de Hugging Face Hub a traves de `load_from_hub`.
+- No soporta tool calling, function calling, agentes multi-paso, capacidades multilingues, vision, audio ni modo de razonamiento extendido.
+- No procesa texto ni instrucciones: su unica interfaz es la observacion discreta del entorno.
 
 ## Casos de uso
 
-- Material didáctico para cursos de aprendizaje por refuerzo: el modelo sirve como ejemplo práctico de cómo entrenar un agente Q-learning y publicarlo en Hugging Face Hub. Los estudiantes pueden cargarlo, evaluarlo y compararlo con sus propias implementaciones.
-- Reproducción de experimentos: investigadores o aficionados pueden verificar que el Q-learning converge a la política óptima en un entorno determinista como FrozenLake-v1-4x4-no_slippery, y usar este modelo como referencia de rendimiento.
-- Prueba de integración de herramientas: dado que se carga con `load_from_hub`, puede utilizarse para validar pipelines de evaluación de agentes de refuerzo en entornos Gym, sin necesidad de reentrenar.
-- Benchmark de entornos de control: aunque el entorno es trivial, el modelo puede servir como baseline para comparar algoritmos más avanzados (DQN, PPO, etc.) en la misma tarea.
-- Demostración de publicación de modelos en el Hub: el repositorio muestra el flujo completo de subida de un agente de refuerzo con model-index, útil para quienes quieran publicar sus propios agentes.
-- Exploración de variantes del entorno: al ser un modelo específico para `no_slippery`, puede compararse con versiones con deslizamiento para estudiar el efecto de la estocasticidad en el aprendizaje.
+- Docencia de aprendizaje por refuerzo: el agente sirve como ejemplo minimo funcional para explicar Q-Learning tabular, la ecuacion de Bellman y el balance exploracion-explotacion en un MDP de 16 estados.
+- Test de integracion de pipelines de RL: al resolver el entorno con recompensa media de 1,00, se puede usar como caso de regresion para verificar que una instalacion de Gymnasium, `stable-baselines3` y el Hub de Hugging Face funciona correctamente de extremo a extremo.
+- Validacion de herramientas de evaluacion: util como referencia de "agente que deberia obtener puntuacion perfecta" al comparar frameworks de evaluacion de agentes o wrappers de entornos.
+- Reproduccion de experimentos: permite a un investigador cargar una politica conocida y comparar contra ella sus propias variantes (por ejemplo, Q-Learning con distintas tasas de aprendizaje) sin reentrenar desde cero.
+- Generacion de trayectorias sinteticas: la politica puede ejecutarse para producir secuencias estado-accion deterministas que alimenten visualizaciones, articulos o notebooks didacticos.
+- Pruebas de robustez de entornos: al ser una politica optima para la variante sin deslizamiento, sirve para medir cuanto degrada el rendimiento al activar `is_slippery=True`, evidenciando la sensibilidad del agente a la estocasticidad.
 
 ## Benchmarks y rendimiento
 
-El autor declara en el model-index el siguiente resultado, no verificado de forma independiente:
+Datos declarados por el autor en el `model-index` de la model card (no verificados por Hugging Face):
 
 | Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| reinforcement-learning | FrozenLake-v1-4x4-no_slippery | mean_reward | 1.00 ± 0.00 |
+| reinforcement-learning | FrozenLake-v1-4x4-no_slippery | mean_reward | 1,00 +/- 0,00 |
 
-No se han publicado resultados comparativos con otros algoritmos o modelos en la informacion disponible. La recompensa media de 1.0 indica que el agente resuelve el entorno de forma óptima en todas las ejecuciones evaluadas.
+La desviacion estandar nula indica que la politica alcanza la meta en el 100 % de los episodios de evaluacion, lo cual es consistente con un entorno determinista y una politica optima. No se han publicado resultados adicionales (numero de episodios de evaluacion, semillas, curvas de aprendizaje) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo es una tabla Q de 64 valores, por lo que la inferencia es instantánea y no requiere GPU.
-- Memoria: menos de 1 KB de RAM para cargar el pickle.
-- GPU recomendada: ninguna. Cualquier ordenador, incluida una Raspberry Pi, puede ejecutarlo.
-- Despliegue: se carga mediante `load_from_hub` en un entorno Python con Gym y la librería de Hugging Face Hub. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia: del orden de microsegundos por decisión, limitada únicamente por la sobrecarga de Python y Gym.
+- VRAM estimada para inferencia: practicamente nula; el fichero pickle ocupa kilobytes y la inferencia es una busqueda en tabla en CPU.
+- GPU recomendadas: ninguna. El agente se ejecuta en CPU sin penalizacion de latencia relevante.
+- Cabe en cualquier GPU consumer y en entornos sin GPU (Raspberry Pi, contenedores ligeros, funciones serverless).
+- Opciones de despliegue: Python con `gymnasium` y `huggingface_hub` (`load_from_hub`); no aplica `vLLM`, `llama.cpp`, `Ollama` ni `TGI`, que estan orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles de forma publicada; por la naturaleza del algoritmo, cada paso de inferencia es una indexacion `O(1)` sobre una tabla de 64 entradas.
 
 ## Comparativa con modelos similares
 
-Existen otros repositorios en Hugging Face con el mismo nombre y configuración, probablemente generados por el mismo proceso de entrenamiento (por ejemplo, `nam194/q-FrozenLake-v1-4x4-noSlippery`, `TrisLee2k4/q-FrozenLake-v1-4x4-noSlippery` y `chrlie/q-FrozenLake-v1-4x4-noSlippery`). No se dispone de información detallada sobre diferencias en hiperparámetros o resultados entre ellos. La comparativa se limita a la recompensa media declarada, que en todos los casos es 1.00 ± 0.00 según sus respectivas model cards. No hay alternativas de la misma categoría con arquitecturas diferentes (por ejemplo, DQN) en la informacion proporcionada.
+| Modelo | Algoritmo | Entorno | Parametros | Contexto | Rendimiento | Licencia |
+|---|---|---|---|---|---|---|
+| oncominglane/q-FrozenLake-v1-4x4-noSlippery | Q-Learning tabular | FrozenLake 4x4 no slippery | 64 valores Q | no aplica | mean_reward 1,00 | no disponible |
+| Agentes DQN sobre FrozenLake | Deep Q-Network | FrozenLake 4x4 / 8x8 | red pequena (MLP) | no aplica | no disponible | no disponible |
+| Agentes PPO sobre FrozenLake | Policy gradient | FrozenLake 4x4 / 8x8 | red pequena (MLP) | no aplica | no disponible | no disponible |
+
+No se dispone de resultados numericos publicados para las alternativas en la informacion proporcionada; la comparativa se limita a la categoria de algoritmo y al tipo de entorno.
 
 ## Limitaciones y advertencias
 
-- El modelo solo funciona en el entorno FrozenLake-v1-4x4-no_slippery. No es transferible a otros entornos ni a la versión con deslizamiento (slippery), donde la política óptima sería diferente.
-- No es un modelo de lenguaje ni un sistema de IA generativa; no puede procesar texto, imágenes ni audio.
-- La licencia no está especificada, por lo que el uso comercial o la redistribución pueden estar sujetos a restricciones no declaradas. Se recomienda contactar al autor antes de usarlo en producción.
-- El resultado de recompensa media 1.00 ± 0.00 está declarado por el autor y no ha sido verificado de forma independiente.
-- Al ser un agente tabular, no generaliza a estados fuera de los 16 definidos por el entorno. Cualquier modificación del tablero (tamaño, posición de agujeros) invalidaría el modelo.
-- No se documentan los hiperparámetros de entrenamiento (tasa de aprendizaje, epsilon, número de episodios), lo que dificulta la reproducibilidad exacta.
+- El agente solo es valido para `FrozenLake-v1` 4x4 con `is_slippery=False`; con `is_slippery=True` la politica deja de ser optima y el rendimiento cae drasticamente.
+- No generaliza: no hay funcion de aproximacion, por lo que no puede transferirse a rejillas 8x8 ni a otros MDP sin reentrenar.
+- La licencia no esta declarada, lo que impide asumir permisos de uso comercial o de redistribucion; conviene contactar con el autor antes de reutilizarlo en produccion.
+- El formato de pesos es un pickle de Python, lo que implica riesgo de ejecucion de codigo arbitrario al deserializar ficheros de origen no confiable; debe cargarse solo desde fuentes verificadas.
+- La model card no documenta hiperparametros, semillas ni protocolo de evaluacion, por lo que la reproducibilidad del resultado declarado no esta garantizada.
+- El `model-index` figura como no verificado (`verified: false`), por lo que la metrica de recompensa 1,00 procede unicamente del autor.
+- No apto para tareas de lenguaje natural, vision, codigo ni agentes conversacionales; su ambito es exclusivamente el control en un MDP discreto.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/oncominglane/q-FrozenLake-v1-4x4-noSlippery
-- Repositorios similares encontrados en la busqueda web:
-  - https://huggingface.co/nam194/q-FrozenLake-v1-4x4-noSlippery
-  - https://huggingface.co/TrisLee2k4/q-FrozenLake-v1-4x4-noSlippery
-  - https://zoo.bimant.com/model/363502 (copia espejo de chrlie/q-FrozenLake-v1-4x4-noSlippery)
+- Modelo en Hugging Face: https://huggingface.co/oncominglane/q-FrozenLake-v1-4x4-noSlippery
+- Entorno FrozenLake-v1 (Gymnasium): https://gymnasium.farama.org/environments/toy_text/frozen_lake/
+- Documentacion de `load_from_hub` (Hugging Face Hub): https://huggingface.co/docs/huggingface_hub/package_reference/mixins
+- Documentacion de `stable-baselines3`: https://stable-baselines3.readthedocs.io/
+- Repositorio de Gymnasium: https://github.com/Farama-Foundation/Gymnasium

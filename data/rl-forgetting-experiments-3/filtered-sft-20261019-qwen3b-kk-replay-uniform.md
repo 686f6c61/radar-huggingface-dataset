@@ -2,86 +2,84 @@
 
 ## Resumen
 
-`filtered-sft-20261019-qwen3b-kk-replay-uniform` es un punto de control experimental publicado en Hugging Face por la organización RL-Forgetting-Experiments-3 el 21 de octubre de 2026. Se trata de un derivado ajustado de Qwen2.5-3B (transformer denso de ~3.000 millones de parámetros) obtenido mediante SFT filtrado, dentro de un experimento de 15 brazos sobre olvido en aprendizaje por refuerzo (etiqueta rl-forgetting). El sufijo del nombre identifica el brazo concreto, que aparentemente emplea replay de experiencia con muestreo uniforme, una técnica habitual para mitigar el olvido catastrófico durante el fine-tuning.
+Este repositorio no es un modelo de lenguaje empaquetado para uso general, sino un artefacto de investigacion: la entrega incremental de un experimento de *filtered SFT* (ajuste supervisado con filtrado de datos) sobre derivados de Qwen2.5-3B y Llama 3.2-3B. Lo publica el colectivo RL-Forgetting-Experiments-3 con el objetivo de estudiar el olvido catastrofico durante el ajuste fino supervisado y evaluar estrategias de mitigacion, en este caso concreta la variante `kk-replay-uniform` (replay uniforme de datos). El nombre del repositorio indica que se trata de una rama concreta de un diseno experimental de 15 brazos o configuraciones.
 
-No es un modelo de producción: la propia model card advierte que las ejecuciones incompletas no deben tratarse como estudios completos, no publica benchmarks ni detalles del entrenamiento y carece de pipeline asociado. Su relevancia es casi exclusivamente investigadora: sirve como unidad de entrega verificable (con `delivery_manifest.json` y hashes) para estudiar cómo el SFT sobre datos filtrados degrada o preserva capacidades del modelo base. El repositorio pesa 24,7 GB e incluye checkpoints intermedios (`runs/checkpoints/step_N/model`) y modelos finales (`runs/final`). La licencia heredada es la Qwen Research License Agreement, de uso restringido a investigación.
+El contenido incluye checkpoints intermedios bajo `runs/checkpoints/step_N/model` y modelos finales bajo `runs/final`, por lo que debe cargarse indicando la subcarpeta correspondiente. El repositorio ocupa 123,4 GB, un tamano desproporcionado para un modelo de 3B en precision completa, lo que sugiere que acumula multiples checkpoints del experimento. La model card advierte explicitamente de que las ejecuciones incompletas no deben tratarse como estudios cerrados y remite a un `delivery_manifest.json` para verificar unidades subidas y hashes.
 
-## Especificaciones técnicas
+La relevancia es metodologica mas que de producto: sirve como material reproducible para investigadores que estudian olvido durante SFT y como ejemplo de practicas de entrega de artefactos experimentales. No hay informacion publicada sobre pipeline, idiomas o resultados de evaluacion.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Derivado fine-tuned de Qwen2.5-3B (transformer decoder denso); detalles no disponibles |
-| Parámetros totales | ≈3.000 millones (heredados de Qwen2.5-3B; cifra exacta no publicada en la model card) |
-| Parámetros activos | No aplica (arquitectura densa, no MoE) |
-| Longitud de contexto | No disponible (la base Qwen2.5-3B admite 32.768 tokens según documentación upstream; no consta si se conserva tras el ajuste) |
-| Tipos de cuantización | No disponible (solo pesos en safetensors; sin variantes GGUF, GPTQ o AWQ) |
-| Idiomas soportados | No disponible |
-| Licencia | Other — Qwen Research License Agreement heredada de Qwen2.5-3B |
-| Formato de pesos | Safetensors (repositorio de 24,7 GB con checkpoints y modelos finales) |
+| Arquitectura | Transformer (derivados de Qwen2.5-3B y Llama 3.2-3B; arquitectura exacta por checkpoint no disponible) |
+| Parametros totales | 3B (modelos base de 3 mil millones de parametros) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan GGUF ni otras) |
+| Idiomas soportados | no disponible |
+| Licencia | other (hereda Qwen Research License Agreement o Llama 3.2 Community License segun el modelo base) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-3B, un transformer decoder-only denso con atención agrupada por consultas (GQA) que, según la documentación upstream, admite 32.768 tokens de contexto de forma nativa (ampliables a 131.072 mediante YaRN). Sobre esa base se aplicó un procedimiento de SFT filtrado (filtered SFT): ajuste supervisado sobre un subconjunto de datos seleccionado según algún criterio de filtrado que la model card no documenta. El experimento marco consta de 15 brazos y esta entrega corresponde al brazo "kk-replay-uniform": el componente "replay-uniform" sugiere entrenamiento con replay de experiencia uniforme (intercalado de datos previos para frenar el olvido catastrófico), aunque se trata de una inferencia a partir del nombre, no de una afirmación de los autores. Tampoco está documentado el significado de "kk".
+Los modelos son derivados de dos familias base de 3B: Qwen2.5-3B y Llama 3.2-3B. La model card no detalla la arquitectura interna de cada checkpoint, aunque ambos son transformers densos de 3 mil millones de parametros con sus respectivas configuraciones upstream.
 
-No se ha publicado información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. La estructura de la entrega distingue checkpoints intermedios por paso (`runs/checkpoints/step_N/model`) de los modelos finales (`runs/final`), y remite a un archivo `delivery_manifest.json` con las unidades de subida verificadas y sus hashes.
+El entrenamiento consiste en SFT filtrado (filtered SFT) dentro de un experimento de 15 brazos orientado al estudio del olvido de capacidades. La variante `kk-replay-uniform` aplica replay uniforme de datos, presumiblemente mezclando ejemplos de la distribucion original para mitigar el olvido catastrofico durante el ajuste. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO. La entrega es incremental y puede contener ejecuciones incompletas; el autor remite al `delivery_manifest.json` del dataset para verificar que unidades estan completas y sus hashes. Los checkpoints se organizan por paso (`step_N`) y los modelos finales en `runs/final`.
 
 ## Capacidades
 
-- Generación de texto heredada de Qwen2.5-3B, potencialmente alterada de forma deliberada: al tratarse de un experimento de olvido, parte de las capacidades del modelo base pueden haberse degradado intencionadamente.
-- No hay evidencia publicada de soporte de tool calling o function calling.
-- No hay evidencia publicada de capacidades de agente ni de razonamiento multi-paso.
-- Capacidades multilingües no documentadas para este derivado.
-- Sin capacidades especiales conocidas (visión, audio, modo de pensamiento extendido): no disponibles.
-- Capacidad singular como objeto de estudio: los checkpoints por paso permiten analizar la dinámica temporal del olvido durante el SFT.
+- Generacion de texto y ajuste supervisado sobre capacidades heredadas de Qwen2.5-3B y Llama 3.2-3B; el alcance exacto por checkpoint no esta documentado.
+- No se documenta soporte de tool calling, function calling ni modo de agentes.
+- No se documenta modo de razonamiento ni etiquetas think.
+- No se documenta vision, audio ni otras modalidades.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Uso previsto principal: investigacion sobre olvido catastrofico y evaluacion de estrategias de replay en SFT.
 
 ## Casos de uso
 
-- Investigación en olvido catastrófico: comparar este brazo de replay uniforme con los otros brazos del experimento de 15 brazos para cuantificar qué estrategia de entrenamiento preserva mejor las capacidades del modelo base.
-- Baseline para métodos de mitigación del olvido: usarlo como punto de referencia al evaluar técnicas alternativas (regularización tipo EWC, replay proporcional, destilación) sobre la misma base Qwen2.5-3B.
-- Análisis de dinámicas de entrenamiento: cargar los checkpoints intermedios (`runs/checkpoints/step_N/model`) y evaluarlos con suites estándar para trazar curvas de degradación capacidad a capacidad a lo largo del SFT.
-- Auditoría de efectos del fine-tuning estrecho: medir con benchmarks públicos (MMLU, GSM8K, HumanEval) qué habilidades se pierden al ajustar el modelo sobre datos filtrados de un dominio concreto.
-- Docencia y formación: caso real y descargable para prácticas de continual learning, SFT y reproducción de experimentos en cursos de posgrado o talleres de machine learning.
-- Desarrollo de pipelines de evaluación: por su tamaño reducido (~3B), es adecuado para probar y depurar harnesses de evaluación automatizada antes de escalar a modelos mayores.
-- Verificación de integridad de entregas: el `delivery_manifest.json` con hashes permite practicar flujos de auditoría y reproducibilidad sobre artefactos publicados de forma incremental.
+- Estudio de olvido catastrofico: comparar los checkpoints `step_N` con el modelo base para medir la degradacion de capacidades a lo largo del entrenamiento y cuantificar el efecto del replay uniforme.
+- Reproduccion de experimentos: cargar las subcarpetas de `runs/final` y `runs/checkpoints/` para replicar las condiciones del brazo `kk-replay-uniform` dentro del diseno de 15 brazos.
+- Analisis de estrategias de mitigacion: usar esta variante como referencia frente a otras ramas del mismo experimento para evaluar si el replay uniforme reduce el olvido en tareas retenidas.
+- Auditoria de artefactos de investigacion: verificar hashes y unidades de entrega con `delivery_manifest.json` antes de reutilizar checkpoints en estudios propios.
+- Punto de partida para ajuste posterior: emplear un checkpoint final como inicializacion en experimentos de SFT o RL siempre que se respeten las licencias upstream.
+- Docencia y formacion: ilustrar en cursos de aprendizaje automatico como se estructura una entrega experimental con checkpoints intermedios y modelos finales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Cualquier evaluación de calidad, seguridad o tasa de alucinación deberá realizarla el propio usuario; la model card recuerda además que las ejecuciones incompletas no deben interpretarse como estudios concluidos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~3.000 millones de parámetros, los pesos ocupan unos 6,2 GB en bf16; en la práctica, 8 GB de VRAM cubren la inferencia con contexto moderado y se necesitarían unos 12-13 GB en fp32. Una cuantización a 4 bits (que requeriría una conversión no publicada) reduciría la necesidad a unos 2,5-3 GB.
-- GPU recomendadas: cualquier GPU de consumo con 8 GB o más (RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4090). En la nube, una T4, L4 o A10G basta para inferencia; una A100 o H100 solo se justificaría para reanudar o extender los experimentos de entrenamiento.
-- Cabe en GPU de consumo: sí, con holgura en tarjetas de 8-12 GB en precisión media; incluso en portátiles con GPU de 6 GB si se aplica cuantización tras convertir los pesos.
-- Opciones de despliegue: transformers, vLLM o TGI cargando directamente los safetensors; llama.cpp y Ollama exigen convertir previamente los pesos a GGUF, conversión que no está publicada en el repositorio.
-- Latencia y throughput: no disponible.
+- VRAM estimada: un modelo de 3B en fp16 requiere aproximadamente 6-7 GB de pesos mas overhead de activaciones y cache KV; en 8 bits alrededor de 3-4 GB; en 4 bits alrededor de 2-3 GB. Estimaciones orientativas, no publicadas por el autor.
+- GPU recomendadas: A100, H100 o L40S para evaluacion por lotes; RTX 4090 o RTX 3090 suficientes para inferencia de un unico checkpoint de 3B en fp16.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en cuantizacion de 8 bits y 6 GB o mas en 4 bits.
+- Despliegue: vLLM, TGI, llama.cpp u Ollama para el checkpoint concreto; hay que apuntar a la subcarpeta correcta (`runs/final` o `runs/checkpoints/step_N/model`), no a la raiz del repositorio.
+- Latencia y throughput: no disponibles. El repositorio de 123,4 GB incluye multiples checkpoints, por lo que la descarga completa es costosa; conviene descargar solo la subcarpeta necesaria.
 
 ## Comparativa con modelos similares
 
-Datos de los modelos alternativos según su documentación pública; los de este derivado no están publicados.
-
-| Modelo | Parámetros | Contexto | Licencia | Finalidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| filtered-sft-20261019-qwen3b-kk-replay-uniform | ≈3.000 M | no disponible | Qwen Research (other) | Artefacto de investigación sobre olvido |
-| Qwen2.5-3B (base upstream) | 3.090 M | 32.768 (131.072 con YaRN) | Qwen Research License | Modelo base generalista |
-| Qwen2.5-3B-Instruct | 3.090 M | 32.768 (131.072 con YaRN) | Qwen Research License | Asistente generalista alineado |
-| Llama-3.2-3B-Instruct | 3.210 M | 128.000 | Llama 3.2 Community License | Asistente generalista alineado |
+| Este repositorio (filtered-sft qwen3b kk-replay-uniform) | 3B | no disponible | other (hereda upstream) | Hugging Face, repo de 123,4 GB con multiples checkpoints |
+| Qwen2.5-3B (base/instruct) | 3B | hasta 32K segun variante upstream | Qwen Research License / Apache 2.0 segun variante | Hugging Face, ampliamente soportado |
+| Llama 3.2-3B-Instruct | 3B | 128K segun model card upstream | Llama 3.2 Community License | Hugging Face, ecosistema amplio |
 
-Frente a sus parientes de tamaño similar, este modelo no ofrece instrucción general verificada ni resultados evaluados; su valor diferencial es documentar un brazo concreto de un estudio controlado de olvido sobre la misma base.
+No se dispone de datos de rendimiento de este repositorio que permitan una comparacion cuantitativa con los modelos base.
 
 ## Limitaciones y advertencias
 
-- Artefacto experimental incompleto: la model card exige expresamente no tratar las ejecuciones incompletas como estudios completos.
-- Sin evaluaciones publicadas: calidad, seguridad y tasa de alucinación sin cuantificar; el riesgo de alucinación heredado del modelo base puede estar agravado por el SFT.
-- Degradación posiblemente intencionada de capacidades: el objetivo del experimento es estudiar el olvido, de modo que el modelo puede rendir peor que Qwen2.5-3B en tareas generales.
-- Restricción de licencia: la Qwen Research License Agreement heredada limita el uso comercial; la model card recalca que no se conceden derechos adicionales sobre los modelos base. Los derivados de Llama del mismo experimento quedarían bajo la Llama 3.2 Community License, pero este brazo es Qwen.
-- Documentación mínima: sin pipeline, sin idiomas declarados y sin ficha de datos de entrenamiento; los sesgos del dataset de SFT son desconocidos.
-- Sin validación comunitaria: 0 descargas y 0 likes en el momento de redactar la ficha.
-- Entrega incremental: el contenido puede cambiar entre entregas; verificar los hashes contra `delivery_manifest.json` antes de replicar cualquier resultado.
+- La model card advierte de que las ejecuciones incompletas no deben tratarse como estudios cerrados; verificar `delivery_manifest.json` antes de usar cualquier checkpoint.
+- No hay informacion sobre sesgos, tasas de alucinacion ni evaluaciones de calidad; no debe usarse en produccion sin evaluacion propia.
+- El repositorio mezcla derivados de Qwen y de Llama con licencias distintas; cada checkpoint hereda la licencia de su modelo base y no se conceden derechos adicionales.
+- La licencia figura como `other`; el uso comercial queda sujeto a los terminos upstream (Qwen Research License Agreement o Llama 3.2 Community License y Acceptable Use Policy).
+- El tamano del repositorio (123,4 GB) y la estructura por subcarpetas complican el despliegue directo; es facil cargar el checkpoint equivocado.
+- No se documentan idiomas soportados ni longitud de contexto; asumir los valores del modelo base solo tras verificar la configuracion de cada checkpoint.
+- El ajuste SFT filtrado puede haber degradado capacidades del modelo base (objeto mismo del experimento); conviene medir el olvido antes de reutilizar.
 
 ## Enlaces
 
-- Ficha del modelo: https://huggingface.co/RL-Forgetting-Experiments-3/filtered-sft-20261019-qwen3b-kk-replay-uniform
-- Base upstream citada en la model card: https://huggingface.co/Qwen/Qwen2.5-3B
-- Referencia de licencia para los derivados de Llama del mismo experimento: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- Los resultados de búsqueda web no aportan enlaces relevantes (devolvieron páginas ajenas al modelo).
+- Repositorio en Hugging Face: https://huggingface.co/RL-Forgetting-Experiments-3/filtered-sft-20261019-qwen3b-kk-replay-uniform
+- Licencia Llama 3.2 y politica de uso aceptable: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
+- Modelo base Qwen2.5-3B: https://huggingface.co/Qwen/Qwen2.5-3B
+- Modelo base Llama 3.2-3B-Instruct: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct

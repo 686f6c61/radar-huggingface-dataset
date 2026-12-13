@@ -40,31 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "alagarst/tourism-wellness-model · Hugging Face",
-      "url": "https://huggingface.co/alagarst/tourism-wellness-model",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "prashant91/wellness-tourism-model · Hugging Face",
-      "url": "https://huggingface.co/prashant91/wellness-tourism-model",
-      "snippet": "Instructions to use prashant91/wellness-tourism-model with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries Scikit-learn How to use prashant91/wellness-tourism-model with Scikit-learn:"
-    },
-    {
-      "title": "tourism-wellness-model: Model Details, Context & Pricing | Essa Mamdani",
-      "url": "https://essamamdani.com/ai-models/hf-nishkam05jan-tourism-wellness-model",
-      "snippet": "tourism-wellness-model is an AI model record indexed from Hugging Face."
-    },
-    {
-      "title": "AI-Driven Decision Making in Wellness Tourism: Understanding Consumer ...",
-      "url": "https://ieeexplore.ieee.org/document/10939052",
-      "snippet": "This study explores how Artificial Intelligence (AI) can enhance understanding of key factors in wellness tourism, focusing on attitudes, subjective norms, and behavioral intentions. Leveraging AI-driven data analytics, we analyze data from a sample of wellness tourists, employing structural equation modeling (SEM) to examine these factors&#x27; relationships. The findings demonstrate that AI can ..."
-    },
-    {
-      "title": "AI-powered smart tourism 2.0: A 10-year retrospective and updated model ...",
-      "url": "https://link.springer.com/article/10.1007/s12525-025-00847-y",
-      "snippet": "The AI-powered smart tourism 2.0 model not only reflects the contemporary state of smart tourism but also serves as a guide for future research, policymaking, and industry practices in an increasingly digital, interconnected, and AI-integrated world."
-    }
-  ]
+  "sources": []
 }

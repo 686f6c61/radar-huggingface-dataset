@@ -5,7 +5,7 @@
   "author": "executionakata",
   "url": "https://huggingface.co/executionakata/Qwen4-35B-A3B-ja-kit",
   "created_at": "2026-12-06T08:42:31.000Z",
-  "updated_at": "2026-12-10T07:24:53.000Z",
+  "updated_at": "2026-12-13T07:10:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 671,
+  "downloads_30d": 712,
   "trending_score": 0,
   "parameters": 79872,
   "parameters_human": "79872",

@@ -2,97 +2,101 @@
 
 ## Resumen
 
-ForceEdit-Qwen-Image-Edit-2511 es un adaptador LoRA de rango 16 (aproximadamente 90 MB) desarrollado por ming0531 para el modelo base Qwen/Qwen-Image-Edit-2511, un transformer de difusion multimodal (MMDiT) de 20B parametros con arquitectura de doble codificador. El adaptador implementa la tecnica Debiased Self-Forcing (DSF) y su objetivo es estabilizar la edicion de imagenes multi-turno, es decir, cadenas largas de ediciones sucesivas sobre una misma imagen sin que se acumule deriva visual ni degradacion progresiva.
+ForceEdit-Qwen-Image-Edit-2511 es un adaptador LoRA de rango 16 (90 MB) desarrollado por ming0531 para el modelo base Qwen/Qwen-Image-Edit-2511, un sistema de edicion de imagen de 20B parametros con arquitectura MMDiT y doble codificador (dual-encoder). El adaptador implementa la tecnica Debiased Self-Forcing (DSF) descrita en el paper ForceEdit (arXiv:2612.16323), cuyo objetivo es estabilizar la edicion de imagen multi-turno a largo plazo, un escenario donde los modelos de difusion tienden a degradar la imagen acumulativamente en cada iteracion.
 
-El problema que resuelve es concreto: en ediciones iterativas, los modelos de difusion tienden a acumular artefactos y a perder consistencia respecto a la imagen original tras decenas de turnos. ForceEdit corrige esta deriva tanto en la rama semantica RGB (codificador Qwen2.5-VL) como en la rama latente VAE, lo que permite mantener coherencia hasta 200 turnos en las pruebas de estres del autor. Combinado con el LoRA Lightning de 4 pasos, alcanza 1,30 s por turno, frente a los 17,77 s de la alternativa MT-OPSD de 30 pasos.
+El problema que resuelve es concreto: en ediciones iterativas (turno tras turno sobre la misma imagen), los modelos de edicion convencionales acumulan deriva visual, artefactos y perdida de identidad. ForceEdit aplica DSF sobre ambas ramas del modelo (la rama semantica RGB basada en Qwen2.5-VL y la rama latente VAE) para mantener la coherencia hasta 1.000 turnos, segun el titulo del paper. Combinado con el LoRA oficial Lightning de 4 pasos, el adaptador opera a 1,30 s por turno, unas 13,7 veces mas rapido que la linea base MT-OPSD de 30 pasos.
 
-Es relevante ahora porque demuestra que la edicion multi-turno estable es viable con un adaptador ligero y licencia Apache 2.0, sin necesidad de reentrenar el modelo base. El repositorio es pequeno (0,1 GB) y se distribuye en formato diffusers, lo que facilita su integracion en pipelines existentes de image-to-image.
+Es relevante ahora porque aborda una de las limitaciones practicas mas citadas de los modelos de edicion de imagen: la imposibilidad de encadenar instrucciones de edicion de forma fiable. Al ser un LoRA pequeno (90 MB) sobre un modelo base Apache 2.0, se puede integrar en pipelines existentes de diffusers sin reentrenar el modelo completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 16) sobre MMDiT de doble codificador (Qwen2.5-VL + VAE) con rectified flow |
-| Parametros totales | No disponible (el LoRA ocupa aproximadamente 90 MB; el modelo base es de 20B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (edicion multi-turno validada hasta 200 turnos) |
-| Tipos de cuantizacion | No disponible (el autor recomienda adjuntar el LoRA sin fusionar en fp32) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
+| Arquitectura | LoRA rango 16 sobre Qwen-Image-Edit-2511 (MMDiT, dual-encoder: Qwen2.5-VL semantico + VAE latente) |
+| Parametros totales | Modelo base 20B; adaptador LoRA 90 MB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | LoRA en fp32 recomendado (bf16 produce truncamiento ULP segun la model card); modelo base en bfloat16 |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (pytorch_lora_weights.safetensors), libreria diffusers |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen-Image-Edit-2511, un transformer de difusion de 20B parametros con atencion MMDiT y doble codificador: una rama semantica basada en Qwen2.5-VL que procesa la imagen como pixeles RGB y una rama latente basada en VAE. El LoRA es de rango 16 y se entrena con la tecnica Debiased Self-Forcing (DSF), disenada para corregir el sesgo acumulado en la generacion autoregresiva de ediciones sucesivas. El autor recomienda adjuntarlo sin fusionar en fp32 para evitar la truncacion ULP que introduce bf16.
+El adaptador se monta sobre Qwen-Image-Edit-2511, un transformer de difusion MMDiT de 20B parametros con doble codificador: una rama semantica basada en Qwen2.5-VL que procesa la imagen en RGB y una rama latente VAE. El LoRA de ForceEdit es de rango 16 y se entrena con la tecnica Debiased Self-Forcing (DSF), que segun el paper estabiliza la edicion multi-turno actuando de forma sincronizada sobre ambas ramas del codificador dual. La model card especifica que el adaptador debe cargarse sin fusionar (unfused) en fp32 para evitar la truncacion ULP que introduce bf16, y que requiere re-codificacion en pixeles (`pixel` re-encoding) junto con el mecanismo de anclaje dual-encoder PAB (`blend_dual_encoder_rgb` + `update_dual_encoder_anchors` del repositorio forceedit).
 
-El entrenamiento se apoya en el esquema de re-codificacion por pixeles (`pixel` re-encoding) con anclaje sincronizado de doble codificador (PAB), mediante las funciones `blend_dual_encoder_rgb` y `update_dual_encoder_anchors` del repositorio forceedit. El adaptador se usa junto al LoRA Lightning oficial de 4 pasos (lightx2v/Qwen-Image-Edit-2511-Lightning), que se fusiona antes de cargar ForceEdit. La escala de adaptador recomendada es 0,75. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset.
+El entrenamiento se disena para operar junto al LoRA oficial Lightning de 4 pasos (lightx2v/Qwen-Image-Edit-2511-Lightning), que se fusiona primero; ForceEdit se anade despues con una escala recomendada de 0,75. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Edicion de imagenes multi-turno estable: mantiene coherencia visual a lo largo de cadenas largas de ediciones sucesivas (validado hasta 200 turnos).
-- Edicion guiada por instrucciones en lenguaje natural sobre imagenes de entrada (pipeline image-to-image).
-- Preservacion de identidad y contenido: mejora la similitud respecto a la imagen original (PSNR, LPIPS, DeltaE y DINO medidos en el benchmark del autor).
-- Doble rama de condicionamiento: opera simultaneamente sobre la representacion semantica RGB y la latente VAE.
-- Inferencia rapida: 4 pasos de difusion con Lightning, 1,30 s por turno.
-- Compatibilidad con diffusers mediante `QwenImageEditPlusPipeline` y carga de LoRA.
-- No se documentan capacidades de tool calling, agentes, audio ni thinking mode (no aplica a un modelo de edicion de imagen).
+- Edicion de imagen multi-turno: mantiene coherencia visual a lo largo de cadenas largas de instrucciones de edicion (hasta 1.000 turnos segun el paper).
+- Edicion imagen-a-imagen (pipeline image-to-image) con instrucciones en lenguaje natural.
+- Estabilizacion de identidad y reduccion de deriva acumulativa en ediciones iterativas.
+- Operacion de 4 pasos gracias a la integracion con el LoRA Lightning, con latencia de 1,30 s por turno.
+- Compatibilidad con el ecosistema diffusers mediante `QwenImageEditPlusPipeline`.
+- Soporte de edicion sobre las dos ramas del modelo base (semantica RGB y latente VAE).
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, audio ni thinking mode (no aplica a un modelo de edicion de imagen).
 
 ## Casos de uso
 
-- Edicion iterativa de producto en e-commerce: un operador aplica cambios sucesivos (fondo, iluminacion, color, encuadre) sobre la misma foto sin que la imagen se degrade, gracias a la estabilidad multi-turno del adaptador.
-- Postproduccion fotografica por lotes: cadenas de ajustes encadenados sobre retratos o paisajes manteniendo la identidad del sujeto, con PSNR y LPIPS superiores al modelo base sin adaptador.
-- Creacion de variantes consistentes de assets de marca: generar multiples versiones de una imagen manteniendo coherencia de estilo y contenido a lo largo de decenas de ediciones.
-- Prototipado rapido en estudios de diseno: 1,30 s por turno permite iterar en tiempo casi interactivo sobre propuestas visuales.
-- Restauracion y retoque guiado: correccion progresiva de defectos en varias pasadas sin acumular artefactos, apoyandose en la re-codificacion por pixeles.
-- Investigacion en edicion generativa: banco de pruebas reproducible para estudiar deriva multi-turno, con benchmarks LME-15 y T200 publicados por el autor.
-- Integracion en pipelines automatizados de image-to-image con diffusers para flujos de generacion de contenido a escala.
+- Edicion iterativa de producto en e-commerce: un operador aplica sucesivas instrucciones ("cambia el fondo", "ajusta la iluminacion", "elimina el reflejo") sobre la misma fotografia sin que la imagen degrade, gracias a la estabilizacion multi-turno del adaptador.
+- Postproduccion fotografica por lotes: encadenar decenas de retoques sobre un mismo asset manteniendo la identidad del sujeto, aprovechando la metrica T200 CLIP-I de 0,8047 que indica buena preservacion a largo plazo.
+- Generacion de variaciones coherentes para marketing: a partir de una imagen base, producir versiones con cambios progresivos de estilo o composicion sin perder la referencia original.
+- Prototipado de diseno grafico: sesiones de edicion conversacional donde el disenador refina una propuesta paso a paso, beneficiandose de la latencia de 1,30 s por turno para iteracion rapida.
+- Investigacion en difusion: banco de pruebas para estudiar la deriva en ediciones multi-turno, ya que el adaptador expone metricas comparativas (PSNR, LPIPS, DeltaE, DINO, CLIP-I) frente a lineas base.
+- Restauracion y limpieza de imagenes por pasos: aplicar correcciones incrementales (ruido, objetos no deseados, color) sobre escaneos o fotografias antiguas manteniendo consistencia entre pasos.
+- Automatizacion de pipelines de contenido: integracion via diffusers en flujos que requieren muchas ediciones encadenadas sobre un mismo asset, donde la velocidad de 4 pasos reduce coste computacional.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre Qwen-Image-Edit-2511 con 4 pasos y re-codificacion por pixeles:
+Resultados publicados en la model card para Qwen-Image-Edit-2511 con 4 pasos y re-codificacion en pixeles:
 
 | Metodo | Pasos | LME-15 PSNR (mayor mejor) | LME-15 LPIPS (menor mejor) | LME-15 DeltaE (menor mejor) | T15 DINO (menor mejor) | T200 CLIP-I (mayor mejor) | Latencia |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Vanilla | 4 | 23,57 | 0,1835 | 7,70 | 0,4227 | 0,5581 | 1,30 s |
-| MT-OPSD | 30 | 27,75 | 0,0598 | 4,85 | 0,4428 | No disponible | 17,77 s |
-| ForceEdit (DSF) | 4 | 32,87 | 0,0546 | 3,32 | 0,3711 | 0,8047 | 1,30 s |
+| MT-OPSD | 30 | 27,75 | 0,0598 | 4,85 | 0,4428 | no disponible | 17,77 s (13,7x) |
+| ForceEdit (este) | 4 | 32,87 | 0,0546 | 3,32 | 0,3711 | 0,8047 | 1,30 s (1,0x) |
 
-ForceEdit mejora el PSNR en 9,3 puntos respecto al modelo base y en 5,1 puntos respecto a MT-OPSD, con una latencia 13,7 veces menor que MT-OPSD. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a un modelo de edicion de imagen.
+ForceEdit supera a Vanilla y MT-OPSD en PSNR, LPIPS y DeltaE a 15 turnos, y mejora notablemente CLIP-I a 200 turnos (0,8047 frente a 0,5581 de Vanilla).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base es de 20B parametros, por lo que en bf16 requiere del orden de 40 GB o mas, y el LoRA anade unos 90 MB en fp32.
-- GPU recomendadas: A100 80 GB o H100 para ejecutar el modelo base completo en bf16; configuraciones con menos VRAM requeriran cuantizacion o offloading no documentado.
-- Cabe en GPU de consumo: no disponible; un modelo de 20B en bf16 no cabe en GPUs consumer de 24 GB sin cuantizacion u offloading.
-- Opciones de despliegue: diffusers con `QwenImageEditPlusPipeline`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a difusion).
-- Latencia y throughput: 1,30 s por turno con 4 pasos y Lightning, segun el autor; el throughput en lote no esta documentado.
+- El adaptador en si ocupa 90 MB; el coste real lo determina el modelo base de 20B parametros.
+- VRAM estimada para inferencia: no disponible de forma explicita; un modelo MMDiT de 20B en bfloat16 requiere del orden de 40 GB solo para pesos, por lo que no cabe en GPU de consumo de 24 GB sin cuantizacion o offloading (estimacion basada en el tamano, no confirmada en la model card).
+- GPU recomendadas: A100 80 GB, H100 80 GB para ejecucion comoda en bf16; GPUs de 40-48 GB (A6000, L40S) como minimo practico.
+- En GPU de consumo (RTX 4090 24 GB) requeriria cuantizacion u offloading, no documentado en la informacion disponible.
+- Despliegue mediante diffusers (`QwenImageEditPlusPipeline`); no se documentan opciones vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de imagen en este formato).
+- Latencia reportada: 1,30 s por turno con 4 pasos y LoRA Lightning fusionado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / turnos | Rendimiento (LME-15 PSNR) | Licencia | Disponibilidad |
+| Modelo | Parametros | Enfoque | Contexto multi-turno | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ForceEdit-Qwen-Image-Edit-2511 | LoRA rango 16 sobre base de 20B | Hasta 200 turnos validados | 32,87 | Apache 2.0 | Hugging Face (diffusers) |
-| Qwen-Image-Edit-2511 (vanilla) | 20B | No especificado | 23,57 | No disponible en la informacion | Hugging Face |
-| MT-OPSD sobre Qwen-Image-Edit-2511 | No disponible | No especificado | 27,75 | No disponible en la informacion | No disponible |
+| ForceEdit-Qwen-Image-Edit-2511 | 20B base + LoRA 90 MB | LoRA DSF sobre Qwen-Image-Edit-2511 | Hasta 1.000 turnos (paper) | apache-2.0 | Hugging Face + demo Space |
+| Qwen/Qwen-Image-Edit-2511 (Vanilla) | 20B | MMDiT dual-encoder sin DSF | Deriva acumulativa (CLIP-I 0,5581 a T200) | no disponible en esta ficha | Hugging Face |
+| MT-OPSD (linea base del paper) | no disponible | 30 pasos, sin DSF | Mejora parcial (PSNR 27,75 a T15) | no disponible | Referencia en paper |
 
-No se dispone de datos de otros adaptadores comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de otros adaptadores comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere el modelo base Qwen-Image-Edit-2511 y el LoRA Lightning de 4 pasos; no funciona de forma autonoma.
-- El LoRA debe adjuntarse sin fusionar en fp32; fusionarlo o mantenerlo en bf16 provoca truncacion ULP y degrada los resultados.
-- La escala de adaptador recomendada es 0,75; otros valores pueden alterar el equilibrio entre estabilidad y fidelidad.
-- La re-codificacion por pixeles y el anclaje de doble codificador exigen usar las funciones especificas del repositorio forceedit; una integracion generica en diffusers puede no reproducir los resultados.
-- Los benchmarks proceden del propio autor y no se han validado de forma independiente.
-- No se documentan sesgos conocidos, riesgo de alucinacion visual ni limitaciones de idioma en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el LoRA Lightning pueden tener condiciones propias que deben verificarse por separado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
+- Requiere cargar el LoRA sin fusionar en fp32; usar bf16 provoca truncamiento ULP y degrada el resultado segun la model card.
+- Depende de la re-codificacion en pixeles y del mecanismo PAB del repositorio forceedit; una integracion incorrecta puede anular la estabilizacion multi-turno.
+- Pensado para el modelo base Qwen-Image-Edit-2511; no es portable a otras arquitecturas sin reentrenamiento.
+- La licencia apache-2.0 cubre el adaptador, pero el uso comercial del modelo base Qwen-Image-Edit-2511 debe verificarse por separado (no disponible en esta informacion).
+- Riesgo de alucinacion visual: como todo modelo de difusion, puede introducir elementos no solicitados en ediciones complejas.
+- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible.
+- Idiomas soportados no especificados; las instrucciones de edicion dependen del codificador semantico Qwen2.5-VL del modelo base.
+- El adaptador es muy reciente (creado el 2026-12-10) y cuenta con solo 88 descargas, por lo que la validacion comunitaria es limitada.
 
 ## Enlaces
 
 - Hugging Face del adaptador: https://huggingface.co/ming0531/ForceEdit-Qwen-Image-Edit-2511
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image-Edit-2511
-- ForceEdit Model Zoo: https://huggingface.co/ming0531/ForceEdit
+- Paper (arXiv): https://arxiv.org/abs/2612.16323
 - Pagina del proyecto: https://ming053l.github.io/ForceEdit/
+- Demo en vivo (Space): https://huggingface.co/spaces/ming0531/ForceEdit
+- Coleccion ForceEdit en Hugging Face: https://huggingface.co/collections/ming0531/forceedit-6b1a75d1be8386b11617dc6f
+- Model Zoo ForceEdit: https://huggingface.co/ming0531/ForceEdit
 - Codigo en GitHub: https://github.com/ming053l/ForceEdit
 - LoRA Lightning de 4 pasos: https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning

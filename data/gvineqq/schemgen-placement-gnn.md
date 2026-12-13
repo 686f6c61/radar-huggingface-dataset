@@ -2,100 +2,100 @@
 
 ## Resumen
 
-`schemgen-placement-gnn` es una red neuronal sobre grafos (GNN) desarrollada por GvineQQ en el marco del proyecto del equipo 5 de la asignatura EECE7398, cuyo objetivo es la generacion automatica de esquematicos a partir de netlists SPICE. El modelo no genera texto ni imagenes: recibe el grafo dispositivo-red de una celda de netlist y emite, mediante cinco cabezas de clasificacion, las probabilidades que un colocador (placer) posterior convierte en coordenadas y relaciones espaciales de los dispositivos en el esquematico.
+schemgen-placement-gnn es un modelo de red neuronal sobre grafos (GNN) desarrollado por el usuario GvineQQ en el marco del proyecto de equipo EECE7398 team 5, cuyo objetivo es la generacion automatica de esquematicos de circuitos analogicos a partir de netlists SPICE. El modelo no procesa texto ni imagenes: recibe el grafo dispositivo-red de una celda de netlist y emite, para cada dispositivo y cada par de dispositivos, probabilidades de clase que un colocador (placer) posterior convierte en coordenadas sobre el lienzo del esquematico.
 
-La arquitectura es un paso de mensajes bipartito de 4 capas con 128 dimensiones ocultas, embeddings de rol de pin y contexto de grafo, implementado en PyTorch puro, con 985.116 parametros. Es, por tanto, un modelo muy pequeno y especializado, pensado para integrarse en un pipeline de EDA (electronic design automation) y no para inferencia de proposito general.
+La arquitectura es un paso de mensajes bipartito de 4 capas con embeddings de rol de pin y contexto de grafo, con 985.116 parametros en PyTorch puro. Dispone de cinco cabezas de clasificacion: orientacion de dispositivo (16 clases), relacion horizontal y vertical entre pares, simetria de pares y dos cabezas auxiliares de tres clases para alineacion en columna y fila.
 
-Su relevancia es acotada pero concreta: aborda la fase de colocacion del dibujo de esquematicos analogicos, un paso tradicionalmente manual, y publica resultados medidos con las metricas de estilo AMSchem sobre el conjunto Core40, ademas de los checkpoints de tres semillas por configuracion y los encoders preentrenados. El repositorio ocupa 0,1 GB y la licencia es MIT.
+Es relevante porque ataca una etapa concreta y poco automatizada del flujo EDA analogico (la colocacion de dispositivos en el esquematico) con un modelo pequeno, entrenable en CPU y evaluado contra las metricas S_rel y S_orient del sistema AMSchem sobre el benchmark Core40. El repositorio es de 0,1 GB y contiene checkpoints para tres semillas de cada configuracion experimental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GNN de paso de mensajes bipartito (4 capas, 128 dimensiones ocultas, embeddings de rol de pin, contexto de grafo) |
+| Arquitectura | GNN de paso de mensajes bipartito, 4 capas, hidden 128, embeddings de rol de pin y contexto de grafo |
 | Parametros totales | 985.116 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: entrada es un grafo de netlist) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; la entrada es un grafo de tamano variable) |
+| Tipos de cuantizacion | no disponible (checkpoints PyTorch `best.pt`, sin versiones GGUF ni cuantizadas) |
+| Idiomas soportados | no disponible (no procesa lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | checkpoints PyTorch (`best.pt` con `config`, `state` y `metrics.json`/`train.log` asociados) |
+| Formato de pesos | PyTorch (`best.pt`, state dict con `config` y `state`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa un paso de mensajes bipartito sobre el grafo dispositivo-red de una celda de netlist: los dispositivos aportan su tipo, las redes aportan indicadores de puerto, alimentacion y tierra, y cada pin genera una arista tipada por su rol. Cuatro capas de message passing con 128 dimensiones ocultas producen representaciones que alimentan cinco cabezas: `orient` (16 clases de orientacion por dispositivo, direccion x lado del pin de control), `rel` (izquierda, derecha, arriba, abajo por par de dispositivos), `h3` (izquierda, misma columna, derecha), `v3` (arriba, misma fila, abajo) y `sym` (par espejado o no). Las tres primeras replican las clases de las puntuaciones S_orient y S_rel de AMSchem.
+El modelo implementa un esquema de paso de mensajes bipartito sobre el grafo dispositivo-red de una celda de netlist. Los nodos de dispositivo llevan su tipo, los nodos de red llevan flags de puerto, alimentacion y tierra, y cada pin genera una arista tipada por su rol. Cuatro capas de message passing con dimension oculta 128 producen representaciones que alimentan cinco cabezas: `orient` (16 clases por dispositivo, equivalentes a las del score S_orient de AMSchem), `rel` (izquierda, derecha, arriba, abajo por par de dispositivos, equivalente a S_rel), `h3` (izquierda, misma columna, derecha), `v3` (arriba, misma fila, abajo) y `sym` (par espejado o no). Un colocador externo, `schemgen.simple_layout`, transforma las probabilidades en coordenadas.
 
-El entrenamiento se organiza en varias configuraciones documentadas en `docs/GNN.md` seccion 9: `supervised_plain` y `supervised_balanced` (supervision directa con y sin balanceo de clases), tres variantes con encoder congelado (`frozen_generated_plain`, `frozen_generated_balanced`, `frozen_inbatch_plain`, `frozen_random_plain`) y `finetune_generated_plain`. Se publican tres semillas por configuracion, ademas de los encoders preentrenados (`pretrain_<negatives>_s<seed>/best.pt`). No se detalla en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO (no aplicables a este tipo de modelo).
+El entrenamiento se organiza en varias configuraciones comparadas en la model card: `supervised_plain` y `supervised_balanced` (supervision directa), `frozen_generated_plain`, `frozen_generated_balanced`, `frozen_inbatch_plain` y `frozen_random_plain` (encoders preentrenados congelados y distintas estrategias de negativos) y `finetune_generated_plain` (ajuste fino del encoder preentrenado). Cada configuracion se entrena con tres semillas (0 a 2) y se reportan media y desviacion tipica. Los datos provienen del dataset `GvineQQ/schemgen-gnn-data`. No se especifican en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si se empleo RLHF o DPO (tecnicas no aplicables a este tipo de modelo).
 
 ## Capacidades
 
-- Clasificacion de orientacion de dispositivos en 16 clases (direccion y lado del pin de control).
-- Prediccion de relaciones espaciales por par de dispositivos: izquierda, derecha, arriba, abajo.
-- Prediccion de alineacion horizontal en tres clases (izquierda, misma columna, derecha).
-- Prediccion de alineacion vertical en tres clases (arriba, misma fila, abajo).
-- Deteccion de pares espejados (simetria) entre dispositivos.
-- Generacion de probabilidades consumibles por un colocador externo (`schemgen.simple_layout` como primera implementacion) que las traduce a coordenadas y dibujo.
-- Inferencia sobre CPU (`map_location="cpu"` en el ejemplo de carga) y ejecucion por lotes mediante `scripts/train_gnn.py predict`.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio: es un modelo de grafos especifico de dominio.
+- Prediccion de orientacion de dispositivo en 16 clases (direccion y lado del pin de control), alineada con el score S_orient de AMSchem.
+- Prediccion de relaciones espaciales relativas entre pares de dispositivos: izquierda, derecha, arriba, abajo.
+- Prediccion de alineacion en columna (`h3`) y en fila (`v3`) para pares de dispositivos.
+- Deteccion de pares espejados (`sym`), util para explotar simetrias en etapas diferenciales y espejos de corriente.
+- Generacion de coordenadas de colocacion mediante el colocador `schemgen.simple_layout` a partir de las probabilidades.
+- Inferencia sobre grafos de tamano variable sin ventana de contexto fija.
+- Ejecucion en CPU: el modelo es de menos de un millon de parametros y se carga con `torch.load(..., map_location="cpu")`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, de vision o de audio.
 
 ## Casos de uso
 
-- Generacion automatica de esquematicos analogicos: el modelo predice orientaciones y relaciones espaciales de los dispositivos de una celda SPICE, y el colocador convierte esas probabilidades en coordenadas para producir un dibujo valido, reduciendo el trabajo manual de dibujo.
-- Asistencia al disenador en EDA: integrado en un flujo de captura de esquematicos, propone una colocacion inicial que el ingeniero revisa y ajusta, en lugar de partir de una hoja en blanco.
-- Preentrenamiento de encoders para tareas relacionadas: los checkpoints `pretrain_<negatives>_s<seed>` sirven como inicializacion para modelos de grafos de netlist en tareas de clasificacion estructural (deteccion de simetrias, agrupaciones de dispositivos).
-- Investigacion en representacion de circuitos: al ser codigo PyTorch plano y de menos de un millon de parametros, es adecuado como linea base reproducible para comparar tecnicas de message passing en grafos de netlist.
-- Evaluacion comparativa de colocadores: las probabilidades del modelo pueden alimentar distintos algoritmos de colocacion y medirse con las puntuaciones S_rel y S_orient de AMSchem sobre Core40.
-- Formacion y docencia: el par modelo + colocador simple permite ilustrar de extremo a extremo el pipeline netlist -> grafo -> prediccion -> dibujo sin requerir infraestructura de GPU.
+- Generacion automatica de esquematicos desde netlists SPICE: el modelo predice orientaciones y relaciones espaciales de los dispositivos y el colocador las convierte en coordenadas, reduciendo el trabajo manual de dibujo en flujos EDA analogicos.
+- Asistencia a disenadores de circuitos integrados: integrado en una herramienta de captura esquematica, sugiere una colocacion inicial que el disenador revisa y ajusta, aprovechando las predicciones de simetria para etapas diferenciales.
+- Preentrenamiento de encoders para tareas EDA relacionadas: los checkpoints `runs/pretrain_<negatives>_s<seed>/best.pt` sirven como inicializacion para modelos que operen sobre grafos de netlist (por ejemplo, agrupacion o enrutado).
+- Evaluacion comparativa de heuristicas de colocacion: las probabilidades por cabeza permiten analizar por separado la calidad de las relaciones horizontales y verticales frente a baselines como la rejilla simple o AMSchem.
+- Docencia e investigacion en GNN aplicadas a EDA: el modelo es reproducible en CPU, con tres semillas por configuracion y metricas registradas en `metrics.json` y `train.log`, lo que facilita experimentos controlados.
+- Prototipado rapido en pipelines de CI: al ser PyTorch puro y ligero, puede ejecutarse en un runner estandar para validar que una nueva version del colocador o del enrutador mantiene dibujos validos sobre el conjunto Core40.
+- Analisis de simetria en netlists: la cabeza `sym` puede usarse de forma aislada para detectar pares espejados en circuitos analogicos y verificar el emparejamiento antes de la etapa de layout.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card: media ± desviacion tipica sobre las semillas 0 a 2. La columna de clasificador es la media de macro-F1 de las cinco cabezas; las columnas Core40 son las puntuaciones de AMSchem sobre los 40 casos del benchmark con el colocador y router simples de `schemgen.simple_layout` (todos los dibujos validos).
+Resultados reportados en la model card (media ± desviacion tipica sobre semillas 0 a 2). El clasificador se mide con macro-F1 medio de las cinco cabezas; los dibujos con los scores AMSchem sobre los 40 casos de Core40, con el colocador y enrutador simples de `schemgen.simple_layout` (todos los dibujos validos).
 
-| Config | val macro-F1 | Core40 macro-F1 | Core40 s_rel | Core40 s_orient |
+| Configuracion | val macro-F1 | Core40 macro-F1 | Core40 s_rel | Core40 s_orient |
 |---|---|---|---|---|
-| supervised_plain | 0,727 ± 0,000 | **0,599 ± 0,011** | 0,508 ± 0,012 | 0,665 ± 0,008 |
-| supervised_balanced | **0,729 ± 0,002** | 0,592 ± 0,004 | **0,522 ± 0,012** | 0,657 ± 0,022 |
-| frozen_generated_plain | 0,599 ± 0,005 | 0,541 ± 0,008 | 0,423 ± 0,016 | 0,695 ± 0,012 |
-| frozen_generated_balanced | 0,609 ± 0,002 | 0,535 ± 0,009 | 0,412 ± 0,002 | 0,676 ± 0,028 |
-| frozen_inbatch_plain | 0,603 ± 0,003 | 0,545 ± 0,007 | 0,430 ± 0,016 | 0,689 ± 0,007 |
-| frozen_random_plain | 0,582 ± 0,003 | 0,542 ± 0,010 | 0,460 ± 0,016 | 0,689 ± 0,003 |
-| finetune_generated_plain | 0,718 ± 0,002 | 0,575 ± 0,015 | 0,483 ± 0,021 | 0,661 ± 0,008 |
+| supervised_plain | 0.727 ± 0.000 | 0.599 ± 0.011 | 0.508 ± 0.012 | 0.665 ± 0.008 |
+| supervised_balanced | 0.729 ± 0.002 | 0.592 ± 0.004 | 0.522 ± 0.012 | 0.657 ± 0.022 |
+| frozen_generated_plain | 0.599 ± 0.005 | 0.541 ± 0.008 | 0.423 ± 0.016 | 0.695 ± 0.012 |
+| frozen_generated_balanced | 0.609 ± 0.002 | 0.535 ± 0.009 | 0.412 ± 0.002 | 0.676 ± 0.028 |
+| frozen_inbatch_plain | 0.603 ± 0.003 | 0.545 ± 0.007 | 0.430 ± 0.016 | 0.689 ± 0.007 |
+| frozen_random_plain | 0.582 ± 0.003 | 0.542 ± 0.010 | 0.460 ± 0.016 | 0.689 ± 0.003 |
+| finetune_generated_plain | 0.718 ± 0.002 | 0.575 ± 0.015 | 0.483 ± 0.021 | 0.661 ± 0.008 |
 
-Referencias con el mismo colocador y router: sin modelo (rejilla) s_rel 0,271 y s_orient 0,675; etiquetas de referencia (oraculo) 0,861 y 0,998; AMSchem puntuado con el mismo codigo, 0,752 y 0,795.
+Baselines con el mismo colocador y enrutador: sin modelo (rejilla) s_rel 0,271 y s_orient 0,675; etiquetas de referencia (oraculo) 0,861 y 0,998. AMSchem, evaluado con el mismo codigo, 0,752 y 0,795. Los ficheros CSV por caso y los resumenes de cada ejecucion estan en `results/` (`results/gnn` y `results/gnn_gate`).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB con pesos en FP32 (985.116 parametros, ~4 MB en FP32), mas el grafo de entrada y el estado del optimizador si se reentrena.
-- GPU recomendadas: no se especifican; el modelo carga en CPU en el ejemplo de la model card. Cualquier GPU consumer reciente (por ejemplo, RTX 3060 o superior) es mas que suficiente si se desea acelerar.
-- Cabe en GPU consumer: si, con holgura; tambien cabe en CPU.
-- Opciones de despliegue: PyTorch nativo (`torch.load` + `PlacementGNN`), script `scripts/train_gnn.py predict`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de grafos).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB; con 985.116 parametros en float32 el state dict ocupa unos 4 MB, y el grafo de activaciones de una celda tipica es minimo.
+- GPU recomendadas: no se requiere GPU. Cualquier GPU consumer (GTX 1660, RTX 3060, RTX 4090) acelera la inferencia, pero el modelo esta pensado para ejecutarse en CPU.
+- Cabe en cualquier GPU consumer y en CPU sin problemas de memoria.
+- Opciones de despliegue: PyTorch nativo (carga con `torch.load` y `PlacementGNN(**saved["config"])`), script `scripts/train_gnn.py predict --ckpt <best.pt>` para generar probabilidades sobre un fichero de dataset. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera del orden de milisegundos por celda en CPU, pero no se ha publicado una medicion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (Core40) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| schemgen-placement-gnn | 985.116 | no aplica (grafo) | Core40 s_rel 0,522 / s_orient 0,657 (supervised_balanced) | MIT | Hugging Face, pesos PyTorch |
-| AMSchem (referencia del benchmark) | no disponible | no aplica | s_rel 0,752 / s_orient 0,795 | no disponible | no disponible |
-| Colocador por rejilla (sin modelo) | 0 | no aplica | s_rel 0,271 / s_orient 0,675 | no disponible | incluido en `schemgen.simple_layout` |
-| Etiquetas oraculo (referencia) | 0 | no aplica | s_rel 0,861 / s_orient 0,998 | no disponible | no disponible |
+| schemgen-placement-gnn (supervised_balanced) | 985.116 | grafo de tamano variable | s_rel 0,522; s_orient 0,657 | MIT | Hugging Face |
+| AMSchem (referencia del benchmark) | no disponible | no aplica | s_rel 0,752; s_orient 0,795 | no disponible | no disponible |
+| Baseline rejilla (sin modelo) | no aplica | no aplica | s_rel 0,271; s_orient 0,675 | no aplica | no aplica |
+| Etiquetas de referencia (oraculo) | no aplica | no aplica | s_rel 0,861; s_orient 0,998 | no aplica | no aplica |
 
-No se dispone de informacion sobre otros modelos de grafos para colocacion de esquematicos que permitan una comparacion directa de parametros y licencia.
+No se dispone de otros modelos GNN publicos comparables en la informacion proporcionada; la comparativa se limita a los baselines y al sistema de referencia evaluados en la propia model card.
 
 ## Limitaciones y advertencias
 
-- El modelo solo predice probabilidades de orientacion y relaciones; necesita un colocador externo para producir coordenadas. La calidad final depende del colocador y del router.
-- Rendimiento alejado del oraculo y por debajo de AMSchem en las puntuaciones s_rel y s_orient sobre Core40 (0,522 frente a 0,752 y 0,795 respectivamente en la mejor configuracion).
-- El codigo y la documentacion completa (`docs/GNN.md`, `docs/GNN_REPORT.md`) estan en un repositorio de GitHub privado (`qianyich/AutoSchematic_gen_from_SPICE`, rama `gnn-placement`); la reproducibilidad completa no esta garantizada sin acceso a ese repositorio.
-- Las predicciones de Core40 no se incluyen en el repositorio porque el benchmark no declara licencia, lo que limita la verificacion independiente.
-- El dataset de entrenamiento (`GvineQQ/schemgen-gnn-data`) no se detalla en la informacion disponible; se desconoce su cobertura de estilos de netlist y posibles sesgos hacia las topologias representadas.
-- No es un modelo de lenguaje: no procesa texto ni instrucciones, no soporta tool calling ni agentes, y no tiene capacidades multilingues.
-- La licencia MIT permite uso comercial, pero debe verificarse la licencia de los datos de entrenamiento y del benchmark Core40 antes de usar el modelo en productos.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validacion por parte de la comunidad.
+- El modelo no supera a AMSchem en los scores de dibujo (s_rel 0,522 frente a 0,752; s_orient 0,657 frente a 0,795 en la mejor configuracion supervisada), por lo que su uso en produccion requeriria un colocador y enrutador mas potentes que los de `schemgen.simple_layout`.
+- El codigo y la documentacion completa (`docs/GNN.md`, `docs/GNN_REPORT.md`) residen en un repositorio privado de GitHub (`qianyich/AutoSchematic_gen_from_SPICE`, rama `gnn-placement`), de modo que la reproducibilidad completa no esta garantizada con lo publicado en Hugging Face.
+- Las predicciones de Core40 no se incluyen en el repositorio porque el benchmark no declara licencia, lo que limita la verificacion externa de los resultados.
+- El modelo solo maneja grafos de netlist de una celda; no procesa lenguaje natural, imagenes ni audio, y no tiene capacidades de tool calling ni de agentes.
+- No se documentan sesgos, pero el rendimiento depende de la distribucion de netlists del dataset `GvineQQ/schemgen-gnn-data`; celdas con topologias fuera de esa distribucion pueden degradar las predicciones.
+- Riesgo de colocaciones invalidas si se sustituye el colocador por uno que no valide restricciones geometricas; la model card solo garantiza dibujos validos con el colocador simple incluido.
+- La licencia MIT permite uso comercial, pero al depender de un colocador y un enrutador cuyo codigo no es publico, la viabilidad practica en produccion queda condicionada a obtener acceso al repositorio.
+- El modelo se creo y actualizo en noviembre de 2026 segun los metadatos; con 0 descargas y 0 likes no hay evidencia de uso externo ni de validacion independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/GvineQQ/schemgen-placement-gnn
+- Modelo en Hugging Face: https://huggingface.co/GvineQQ/schemgen-placement-gnn
 - Dataset: https://huggingface.co/datasets/GvineQQ/schemgen-gnn-data
-- Repositorio de codigo y documentacion (privado, rama `gnn-placement`): https://github.com/qianyich/AutoSchematic_gen_from_SPICE
-- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.
+- Repositorio de codigo (privado): `qianyich/AutoSchematic_gen_from_SPICE`, rama `gnn-placement`, ficheros `docs/GNN.md` y `docs/GNN_REPORT.md`

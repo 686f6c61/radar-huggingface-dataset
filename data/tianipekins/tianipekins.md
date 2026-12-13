@@ -2,86 +2,81 @@
 
 ## Resumen
 
-El repositorio `TianiPekins/TianiPekins` alojado en Hugging Face no contiene un modelo de IA. Se trata de un perfil personal de Tiani Pekins Ebika, ingeniero full-stack e investigador en IA con un máster (M.Sc.) en la Universidad de Buea. La model card es una tarjeta de presentación profesional y no incluye ninguna especificación técnica ni artefactos de modelo.
+TianiPekins/TianiPekins es un repositorio alojado en Hugging Face bajo la cuenta del investigador Tiani Pekins Ebika, ingeniero de software y estudiante de máster en la Universidad de Buea (Camerún). A pesar del identificador y de la etiqueta de licencia Apache 2.0, el contenido publicado no es una model card de un modelo de lenguaje: es una página de presentación personal del autor, con enlaces a su portfolio, ORCID, GitHub, LinkedIn y a sus proyectos LAB 237 y LocalHands. No se describe ninguna arquitectura, ningún conjunto de pesos ni ningún proceso de entrenamiento.
 
-El autor trabaja en el ajuste fino de modelos de lenguaje pequeños (SLMs) para la traducción de lenguaje natural a SQL (text-to-SQL) en lenguas africanas de bajos recursos y con cambio de código (code-mixed), como el Cameroon Pidgin English y el Camfranglais. Su tesis se titula "Fine-Tuning Small Language Models (SLMs) for Text-to-SQL Translation in Low-Resource, Code-Mixed African Languages" y está co-supervisada por investigadores de la Universidad de Buea e IBM Research.
+El autor declara como línea de investigación activa el ajuste fino de modelos de lenguaje pequeños (SLM) para traducción texto-a-SQL en lenguajes africanos de bajos recursos y con alternancia de código, en el marco de una tesis de máster denominada KamtokSQL, codirigida por investigadores de la Universidad de Buea e IBM Research. Sin embargo, el repositorio no contiene artefactos, documentación técnica ni resultados asociados a ese trabajo.
 
-A pesar de la relevancia de la línea de investigación, este repositorio no ofrece un modelo utilizable. No hay pesos, tokenizador, configuración ni documentación técnica de inferencia. Por tanto, no es apto para su integración en aplicaciones o pipelines de IA.
+Por tanto, esta ficha no puede documentar un modelo utilizable: no hay pipeline declarado, no hay ficheros de pesos referenciados, no hay especificaciones técnicas y el repositorio registra cero descargas y cero likes en el momento de la consulta. Se recomienda tratar el identificador como un espacio personal y no como un modelo desplegable.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (declarado en los metadatos; sin evidencia de capacidades) |
+| Licencia | apache-2.0 |
 | Formato de pesos | no disponible |
-
-Nota: La licencia Apache-2.0 aparece etiquetada en el repositorio, pero no se aplica a pesos de modelo porque no existen.
 
 ## Arquitectura y entrenamiento
 
-No se proporciona información sobre la arquitectura del modelo, el número de parámetros, la longitud de contexto ni el proceso de entrenamiento. La única referencia a técnicas de ajuste aparece en el perfil del autor, que menciona QLoRA/PEFT para su investigación, pero sin aportar datos concretos sobre el dataset, tokens o configuración. Tampoco se documentan innovaciones técnicas, como decodificación especulativa o atención lineal.
+No se ha publicado información sobre arquitectura. El repositorio no incluye configuración de modelo, tokenizador, ficheros de pesos ni scripts de entrenamiento. La única referencia técnica del texto es la mención genérica a herramientas del ecosistema Hugging Face (transformers, datasets, peft) y a PyTorch como parte del stack del autor, sin que se asocien a ningún artefacto concreto del repositorio.
+
+Tampoco hay datos sobre volumen de entrenamiento, composición del corpus, técnicas de alineación (RLHF, DPO) ni innovaciones de inferencia. La investigación declarada sobre ajuste fino de SLM para texto-a-SQL en lenguajes de bajos recursos es un proyecto académico en curso, no un modelo publicado en este espacio.
 
 ## Capacidades
 
-No se han documentado capacidades de modelo en el repositorio. Las siguientes categorías se consideran no disponibles:
-
-- Generación de texto: no disponible.
-- Razonamiento: no disponible.
-- Generación de código: no disponible.
-- Matemáticas: no disponible.
-- Visión: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-step: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- No se documenta ninguna capacidad de generación de texto, razonamiento, código o matemáticas.
+- No hay evidencia de soporte de tool calling ni de function calling.
+- No hay evidencia de capacidades de agente o razonamiento multi-paso.
+- No hay evidencia de capacidades multilingües más allá de la etiqueta `en` en los metadatos.
+- No se declaran modos especiales (thinking, visión, audio) ni etiquetas think.
+- El contenido del repositorio es una presentación biográfica del autor, no un artefacto de modelo.
 
 ## Casos de uso
 
-El repositorio no contiene un modelo de IA, por lo que no existen casos de uso documentados. Los siguientes escenarios no disponen de una implementación real:
-
-- Atención al cliente automatizada: no disponible; no existe un modelo desplegable.
-- Generación de código en producción: no disponible; no hay pesos ni configuración.
-- Análisis de datos y text-to-SQL: no disponible; la investigación del autor no se materializa en este repositorio.
-- Asistentes conversacionales: no disponible; no hay artefactos de inferencia.
-- Procesamiento de documentos: no disponible; no hay pipeline de NLP.
-- Automatización de agentes: no disponible; no hay herramientas ni APIs.
+- Ninguno. El repositorio no contiene un modelo desplegable, por lo que no es posible aplicar casos de uso de inferencia, generación o análisis.
+- A título informativo, el autor describe una línea de investigación sobre texto-a-SQL para lenguajes africanos de bajos recursos que, de materializarse en un modelo publicado, podría orientarse a consultas en lenguaje natural sobre bases de datos en contextos con alternancia de código; no obstante, no hay artefacto que permita evaluar esa aplicación.
+- Consulta del perfil profesional del autor: el espacio puede usarse para localizar su portfolio, su ORCID y sus proyectos de investigación, no para ejecutar inferencia.
+- Seguimiento de la investigación KamtokSQL: el repositorio no publica datasets ni checkpoints, por lo que no sirve como fuente de resultados.
+- Integración en pipelines: descartada, al no existir endpoint ni pesos.
+- Evaluación comparativa: descartada, al no existir métricas ni modelo base identificado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
+- VRAM estimada: no disponible, al no existir pesos ni arquitectura declarada.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; no existe un modelo que ejecutar.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: no determinable.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplicables, no hay artefacto de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe un modelo comparable porque el repositorio no contiene modelo alguno. Cualquier comparación con otros modelos de IA carecería de base.
+No disponible. No se identifica una categoría funcional (tamaño, tarea, arquitectura) a la que asociar este repositorio, y no existe artefacto con el que comparar parámetros, contexto, rendimiento o disponibilidad.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos, tokenizador ni configuración de modelo.
-- Los usuarios que busquen un modelo de IA descargarán únicamente un perfil personal, lo que puede generar confusión.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones lingüísticas porque no hay modelo.
-- La licencia Apache-2.0 se aplica al repositorio en sí, pero no hay código ni pesos que licenciar.
-- Para uso comercial, el repositorio no aporta valor como activo de IA.
-- La información sobre la investigación del autor es contextual y no representa las capacidades de un modelo.
+- El repositorio no contiene un modelo: el identificador apunta a una página de presentación personal, no a pesos ni a documentación técnica.
+- La licencia apache-2.0 declarada en los metadatos no acredita la disponibilidad de ningún artefacto licenciable; se aplica, en su caso, al contenido del repositorio, que es texto biográfico.
+- Cero descargas y cero likes: no hay evidencia de uso, validación por la comunidad ni mantenimiento por parte de terceros.
+- El campo de idioma (`en`) no debe interpretarse como una declaración de capacidades lingüísticas del modelo.
+- No debe citarse este repositorio como fuente de resultados sobre texto-a-SQL ni sobre modelos para lenguajes africanos: la investigación mencionada es un trabajo de tesis en curso sin publicaciones asociadas en este espacio.
+- Riesgo de confusión en índices y catálogos de modelos: herramientas que indexen Hugging Face por etiquetas pueden clasificar erróneamente este repositorio como un modelo Apache 2.0 en inglés.
 
 ## Enlaces
 
-- https://huggingface.co/TianiPekins/TianiPekins
-- https://tianipekins.com
-- https://github.com/Tpekins
-- https://linkedin.com/in/tiani-pekins-ebika
-- https://huggingface.co/cameroon-ai-lab
-- mailto:tiani@tianipekins.com
+- Repositorio en Hugging Face: https://huggingface.co/TianiPekins/TianiPekins
+- Portfolio del autor: https://tianipekins.com
+- ORCID: https://orcid.org/0009-0007-2550-3797
+- LAB 237: https://lab237.org
+- GitHub del autor: https://github.com/Tpekins
+- LinkedIn: https://cm.linkedin.com/in/tiani-pekins-ebika
+- LocalHands: https://localhands.africa
+- Organización LAB 237 en Hugging Face: https://huggingface.co/datasets/lab-237

@@ -2,56 +2,54 @@
 
 ## Resumen
 
-Kataguru-Sceptic-35B-A3B-v3.1 es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por kataguru, especializado en programación industrial, automatización y sistemas. La versión aquí descrita es una cuantización GGUF con imatrix realizada por mradermacher, publicada bajo licencia Apache 2.0. El modelo base cuenta con 35.247.133.824 parámetros totales (35B) con aproximadamente 3B parámetros activos por token, siguiendo la arquitectura Qwen3.5 MoE según las etiquetas del repositorio.
+Kataguru-Sceptic-35B-A3B-v3.1 es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por kataguru (organización asociada al proyecto Datasein), especializado en código industrial, automatización de planta y programación de sistemas. La versión aquí documentada es una recuantización en formato GGUF realizada por mradermacher mediante quantizaciones ponderadas con imatrix, a partir del modelo base en bfloat16. El modelo cuenta con 35.247.133.824 parámetros totales, de los cuales aproximadamente 3.000 millones se activan por token (la nomenclatura A3B indica parámetros activos), lo que permite un equilibrio entre capacidad y coste computacional en inferencia.
 
-El modelo está orientado a tareas de codificación en entornos industriales: PLC, CNC, G-code, IEC 61131-3, Structured Text, TwinCAT, Beckhoff, Siemens SCL, OPC-UA, EtherCAT y PROFINET, además de programación de sistemas en Rust, C++ y Python. También declara capacidades de tool calling, function calling, razonamiento agéntico, RAG, matemáticas, razonamiento STEM y visión (es un modelo multimodal según la model card). Soporta inglés y finés.
+El modelo está orientado a dominios muy específicos: programación de autómatas (PLC), lenguajes de control industrial como IEC 61131-3, Structured Text, G-code, SCL de Siemens, así como protocolos de comunicación industrial (OPC-UA, EtherCAT, PROFINET) y entornos como TwinCAT de Beckhoff. Además, cubre programación de sistemas en Rust, C++ y Python, y declara capacidades de tool calling, function calling, razonamiento agéntico, RAG, matemáticas y visión (multimodal). Está entrenado o ajustado para inglés y finés.
 
-La relevancia de esta ficha radica en que se trata de una cuantización práctica para despliegue local: mradermacher ofrece un abanico de cuantizaciones i1 (imatrix) desde Q2_K hasta Q6_K, lo que permite ejecutar un modelo de 35B en hardware de consumo con pérdidas controladas de calidad. Es una opción poco habitual por su especialización vertical en automatización industrial.
+La relevancia de esta ficha radica en que el repositorio original no incluye una model card detallada con especificaciones de arquitectura, contexto o benchmarks; la información disponible proviene de las etiquetas y metadatos del repositorio de recuantización. Por tanto, muchos datos técnicos deben marcarse como no disponibles. La licencia Apache 2.0 facilita su uso comercial, y el formato GGUF con quantizaciones i1 (imatrix) lo hace desplegable en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), etiquetada como qwen3_5_moe |
-| Parametros totales | 35.247.133.824 (35B) |
-| Parametros activos | aproximadamente 3B (según nomenclatura A3B) |
+| Arquitectura | Mixture of Experts (MoE), etiquetada como qwen3_5_moe |
+| Parametros totales | 35.247.133.824 |
+| Parametros activos | aproximadamente 3.000 millones (denominacion A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, más imatrix |
-| Idiomas soportados | inglés (en) y finés (fi) |
+| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (imatrix); quantizaciones estaticas en repositorio aparte |
+| Idiomas soportados | ingles (en), fines (fi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones i1); el modelo base en safetensors/BF16 |
+| Formato de pesos | GGUF (recuantizacion); el modelo base en safetensors y bfloat16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue una arquitectura transformer con mezcla de expertos (MoE), etiquetada en el repositorio como `qwen3_5_moe`. Con 35B parámetros totales y aproximadamente 3B activos por token, el coste computacional por inferencia es comparable al de un modelo denso de 3B, mientras que la capacidad representacional se aproxima a la de un modelo de 35B. El repositorio declara pesos en BF16 (bfloat16) y safetensors, con soporte para vLLM.
+El modelo base es una arquitectura Mixture of Experts etiquetada como qwen3_5_moe, lo que sugiere una variante derivada de la familia Qwen 3.5 con enrutamiento disperso. Con 35.247 millones de parámetros totales y aproximadamente 3.000 millones activos por token, el modelo sigue el patrón habitual de los MoE modernos: múltiples expertos por capa con un router que selecciona un subconjunto por token, reduciendo el coste de inferencia frente a un modelo denso del mismo tamaño. Sin embargo, la model card del repositorio no detalla el número de expertos, la dimensión de las capas, el mecanismo de atención ni la composición exacta de los datos de entrenamiento.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineación. Las etiquetas indican orientación a código industrial, sistemas, tool calling, agentes, RAG, STEM y multimodalidad con visión, pero no se especifican los detalles del pipeline de entrenamiento ni innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.).
-
-Esta versión concreta es una cuantización GGUF con imatrix generada por mradermacher a partir del modelo base `kataguru/Kataguru-Sceptic-35B-A3B-v3.1`. Los ficheros mmproj para la parte de visión, si existen, se alojan en el repositorio estático de cuantizaciones (`mradermacher/Kataguru-Sceptic-35B-A3B-v3.1-GGUF`).
+No se dispone de información sobre el número de tokens de entrenamiento, la mezcla del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado. Las etiquetas indican un ajuste orientado a dominios técnicos (código industrial, automatización, sistemas) y la inclusión de capacidades multimodales y de visión, aunque no se especifica la arquitectura del codificador visual. El repositorio de recuantización incluye un fichero imatrix (0,5 GB) generado a partir de datos de calibración, lo que permite producir quantizaciones ponderadas de mayor calidad que las estáticas. La recuantización fue realizada por mradermacher con la versión de quantize_version 2 y convert_type hf.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con énfasis declarado en razonamiento STEM y matemáticas.
-- Generación de código en lenguajes de sistemas: Rust, C++ y Python.
-- Programación industrial: PLC, CNC, G-code, IEC 61131-3, Structured Text, TwinCAT, Beckhoff y Siemens SCL.
-- Protocolos y automatización industrial: OPC-UA, EtherCAT y PROFINET.
-- Tool calling y function calling, con etiqueta explícita `tool-calling` y `function-calling`.
-- Capacidades agénticas y razonamiento multi-paso (etiquetas `agentic` y `rag`).
-- Multimodalidad con visión (etiquetas `multimodal`, `vision`, `vision-language`); los ficheros mmproj estarían en el repositorio estático.
-- Capacidades multilingües limitadas a inglés y finés.
-- Modelo etiquetado como `uncensored` y `conversational`.
-- Seguridad funcional (`functional-safety`) como área de especialización declarada.
+- Generación de texto y razonamiento general, con etiquetas think para modos de razonamiento extendido (según las etiquetas del repositorio).
+- Generación de código en dominios industriales: PLC, Structured Text (IEC 61131-3), G-code, SCL de Siemens, y entornos TwinCAT de Beckhoff.
+- Programación de sistemas en Rust, C++ y Python.
+- Soporte de tool calling y function calling, orientado a integración con agentes.
+- Razonamiento agéntico multi-paso y soporte para pipelines RAG.
+- Capacidades matemáticas y STEM.
+- Capacidades multimodales y de visión (vision-language), según las etiquetas del repositorio.
+- Multilingüe limitado a inglés y finés.
+- Modelo etiquetado como uncensored (sin filtros de contenido declarados).
+- Compatible con endpoints y despliegue en vLLM (etiqueta vllm).
 
 ## Casos de uso
 
-- Generación y revisión de código PLC en IEC 61131-3 y Structured Text: el modelo puede producir y auditar lógica de control para autómatas, aprovechando su especialización declarada en TwinCAT y Beckhoff, lo que reduce el tiempo de desarrollo en ingeniería de automatización.
-- Programación de CNC y generación de G-code: útil para traducir especificaciones de mecanizado a instrucciones G-code, un nicho poco cubierto por modelos generalistas.
-- Integración con sistemas SCADA y OPC-UA: el modelo puede asistir en la generación de código de cliente/servidor OPC-UA y en la configuración de comunicaciones industriales (EtherCAT, PROFINET).
-- Asistente de programación de sistemas en Rust, C++ y Python: generación de código, revisión y refactorización en proyectos de sistemas donde el rendimiento y la seguridad de memoria son críticos.
-- Agentes autónomos con tool calling: al soportar function calling y razonamiento multi-paso, puede integrarse en pipelines agénticos que consulten APIs, ejecuten comandos o consulten documentación técnica mediante RAG.
-- Documentación técnica y RAG sobre manuales industriales: con etiqueta `rag`, puede emplearse para responder preguntas sobre normativa, protocolos y manuales de fabricantes (Siemens, Beckhoff) combinando recuperación de documentos y generación.
-- Análisis de imágenes técnicas (visión): al ser multimodal, puede procesar diagramas, esquemas eléctricos o capturas de HMI, siempre que se disponga del fichero mmproj correspondiente del repositorio estático.
-- Despliegue local en entornos con requisitos de privacidad: al ser GGUF y Apache 2.0, puede ejecutarse en infraestructura propia sin enviar datos industriales sensibles a la nube.
+- Generación de código PLC y Structured Text: el modelo puede producir bloques de programa en IEC 61131-3 para autómatas, incluyendo lógica de control, temporizadores y máquinas de estados, adecuado para ingenieros de automatización que necesitan borradores de código revisables.
+- Programación de G-code y CNC: generación y revisión de trayectorias y ciclos de mecanizado, útil en entornos de fabricación donde se requiere asistencia para escribir o depurar G-code.
+- Integración con TwinCAT y SCL de Siemens: asistencia en la escritura de código SCL para PLCs Siemens y en la configuración de proyectos TwinCAT de Beckhoff, reduciendo el tiempo de desarrollo en plantas industriales.
+- Configuración de protocolos industriales: generación de descriptores y configuraciones para OPC-UA, EtherCAT y PROFINET, útil en tareas de integración de sistemas y puesta en marcha.
+- Asistencia en programación de sistemas en Rust, C++ y Python: el modelo puede generar y revisar código de bajo nivel, útil en equipos que desarrollan firmware o herramientas de control.
+- Agentes de soporte técnico con RAG: gracias a sus capacidades de tool calling y function calling, puede integrarse en un agente que consulte documentación técnica de fabricantes y responda consultas de operadores.
+- Automatización de revisiones de seguridad funcional: apoyo en la redacción de documentación y comprobaciones relacionadas con functional safety, aunque siempre con revisión humana obligatoria.
+- Análisis de imágenes técnicas: con sus capacidades de visión, puede asistir en la interpretación de esquemas, diagramas de planta o capturas de HMI, si bien la calidad de esta función no está documentada.
 
 ## Benchmarks y rendimiento
 
@@ -59,39 +57,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia según cuantización: i1-Q2_K ~13,3 GB; i1-IQ3_S ~15,6 GB; i1-Q4_K_M ~21,7 GB; i1-Q5_K_M ~25,3 GB; i1-Q6_K ~29,1 GB. A estas cifras hay que sumar el overhead de contexto KV cache.
-- GPU recomendadas: para Q4_K_M o superiores, una RTX 4090 (24 GB) o RTX 3090 (24 GB) permite Q4_K_M con contexto moderado; Q5_K_M y Q6_K requieren 32 GB o más (A100 40 GB, H100, RTX 5090 si se dispone de 32 GB). Para Q2_K e IQ3_S, GPUs de 16 GB (RTX 4080, RTX 4060 Ti 16 GB) pueden ser suficientes.
-- Cabe en GPU de consumo: sí, en cuantizaciones bajas y medias (Q2_K a Q4_K_M) en GPUs de 16-24 GB. Las cuantizaciones Q5_K_M y Q6_K requieren GPUs de gama alta o profesionales.
-- Opciones de despliegue: llama.cpp y Ollama para GGUF; vLLM está etiquetado en el repositorio base (para pesos BF16/safetensors); también es compatible con endpoints estándar según la etiqueta `endpoints_compatible`. Para la parte de visión se requiere el fichero mmproj del repositorio estático.
-- Latencia y throughput estimados: no disponibles. Al ser MoE con ~3B parámetros activos, el throughput por token debería ser sustancialmente mayor que el de un denso de 35B, pero no se aportan cifras concretas.
+- VRAM estimada para inferencia: entre 13,3 GB (i1-Q2_K) y 29,1 GB (i1-Q6_K) solo para los pesos; hay que añadir el espacio para el contexto KV cache, que depende de la longitud de contexto no documentada.
+- GPU recomendadas: para las quantizaciones mayores (Q5_K_M, Q6_K) se recomienda una GPU de 32 GB o más, como A100 40 GB, H100 o RTX 5090. Para Q4_K_M (21,7 GB) basta con una RTX 4090 de 24 GB, aunque con margen ajustado para contexto largo.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con quantizaciones Q4_K_S o Q4_K_M; en GPUs de 16 GB solo con quantizaciones Q2_K o IQ3_S y contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama, y vLLM para el modelo base en safetensors (la etiqueta vllm aparece en el repositorio). Para GGUF, llama.cpp y sus derivados.
+- Latencia y throughput estimados: no disponibles. Al ser un MoE con aproximadamente 3.000 millones de parámetros activos, el throughput por token debería ser notablemente superior al de un modelo denso de 35B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Kataguru-Sceptic-35B-A3B-v3.1 (esta ficha) | 35B | ~3B | no disponible | Apache 2.0 | GGUF (i1), safetensors BF16 | Especializado en automatización industrial y código de sistemas |
-| Qwen3 MoE (familia base declarada) | variable | variable | no disponible | Apache 2.0 (según variante) | safetensors, GGUF | Arquitectura de referencia; el modelo se etiqueta como qwen3_5_moe |
-| Modelos densos de ~30-35B (p. ej. familia Qwen o Llama) | ~30-35B | densos | variable | variable | safetensors, GGUF | Mayor coste por token al no ser MoE; sin especialización industrial declarada |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| Kataguru-Sceptic-35B-A3B-v3.1 (i1-GGUF) | 35,2B | ~3B | no disponible | Apache 2.0 | GGUF |
+| Qwen3-30B-A3B | 30,5B | ~3B | 32K (extensible) | Apache 2.0 | safetensors, GGUF |
+| Mixtral 8x7B | 46,7B | ~12,9B | 32K | Apache 2.0 | safetensors, GGUF |
+| DeepSeek-Coder-V2-Lite | 15,7B | ~2,4B | 128K | DeepSeek License | safetensors, GGUF |
 
-No se dispone de datos de benchmarks que permitan una comparación cuantitativa de rendimiento con alternativas. La comparación se limita a parámetros, licencia y formato.
+La comparación con Qwen3-30B-A3B es la más directa por tamaño y número de parámetros activos, aunque el modelo aquí documentado está especializado en código industrial y automatización, mientras que Qwen3-30B-A3B es de propósito general. Mixtral 8x7B tiene más parámetros activos y un contexto documentado. DeepSeek-Coder-V2-Lite es una alternativa orientada a código con contexto largo, pero con licencia más restrictiva. No se dispone de datos de rendimiento comparativo para Kataguru-Sceptic.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al ser un modelo etiquetado como `uncensored`, puede producir contenido sin los filtros habituales de alineación, lo que exige revisión en producción.
-- Riesgo de alucinación: no cuantificado; en dominios técnicos regulados (seguridad funcional, automatización industrial) cualquier salida debe ser validada por ingenieros cualificados antes de su uso.
-- Limitaciones de idioma: solo inglés y finés declarados; el castellano no figura como idioma soportado, por lo que su rendimiento en español es incierto.
-- Longitud de contexto: no disponible; no se puede garantizar el manejo de documentos largos o conversaciones multi-turno extensas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base y de los datos de entrenamiento originales.
-- La parte de visión requiere ficheros mmproj alojados en el repositorio estático; sin ellos, el modelo funciona solo como texto.
-- Es una cuantización: las versiones de baja precisión (Q2_K, IQ3) degradan la calidad respecto al modelo BF16 original.
-- No hay información sobre el proceso de entrenamiento ni sobre evaluaciones de seguridad; el despliegue en entornos críticos debe hacerse con supervisión humana.
+- La model card original no documenta la arquitectura interna, el contexto máximo ni los datos de entrenamiento, lo que dificulta evaluar su comportamiento en producción.
+- Idiomas limitados a inglés y finés; el soporte de castellano no está declarado y probablemente sea deficiente.
+- Modelo etiquetado como uncensored: puede generar contenido sin filtros, lo que requiere moderación adicional en aplicaciones expuestas a usuarios.
+- Riesgo de alucinación en dominios técnicos de alta precisión (código PLC, G-code, configuraciones de red industrial); todo output debe ser revisado por un ingeniero cualificado antes de su uso en planta.
+- Las capacidades de visión y multimodalidad están declaradas en las etiquetas pero no documentadas; su fiabilidad es desconocida.
+- No hay benchmarks publicados que permitan validar el rendimiento frente a alternativas.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base podría incorporar componentes con condiciones adicionales no reflejadas en el repositorio de recuantización.
+- El repositorio de recuantización tiene 0 likes y 2064 descargas, lo que indica una adopción limitada y poca validación comunitaria.
+- Las quantizaciones Q2_K y Q3_K_S pierden calidad de forma notable; para uso en producción se recomienda Q4_K_M o superior.
 
 ## Enlaces
 
-- Repositorio Hugging Face (esta cuantización): https://huggingface.co/mradermacher/Kataguru-Sceptic-35B-A3B-v3.1-i1-GGUF
+- Repositorio Hugging Face (recuantización GGUF): https://huggingface.co/mradermacher/Kataguru-Sceptic-35B-A3B-v3.1-i1-GGUF
 - Modelo base: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v3.1
-- Cuantizaciones estáticas (incluye mmproj): https://huggingface.co/mradermacher/Kataguru-Sceptic-35B-A3B-v3.1-GGUF
+- Quantizaciones estáticas: https://huggingface.co/mradermacher/Kataguru-Sceptic-35B-A3B-v3.1-GGUF
 - Página de descargas del autor: https://hf.tst.eu/model#Kataguru-Sceptic-35B-A3B-v3.1-i1-GGUF
-- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
-- Guía de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Repositorio de peticiones de recuantización: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Análisis de tipos de quantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del autor de la recuantización: https://www.nethype.de/

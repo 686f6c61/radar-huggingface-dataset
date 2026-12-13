@@ -2,93 +2,92 @@
 
 ## Resumen
 
-Irodori-TTS Enhanced Plus es un paquete de interfaz web (WebUI) de código abierto, desarrollado por Charanporan, que envuelve y amplía el modelo japonés de síntesis de voz Irodori-TTS de Aratako. No se trata de un modelo de pesos nuevo, sino de una capa de orquestación e interfaz construida sobre los pesos oficiales de la familia Irodori-TTS (v4.1-Small, v4.1-Small-MF y v4-Large), que se descargan automáticamente desde el repositorio original en el primer arranque. El proyecto se distribuye con licencia MIT y está orientado a la ejecución local en equipos con GPU NVIDIA RTX.
+Irodori-TTS Enhanced Plus es un paquete de interfaz web (WebUI) de codigo fuente abierto, desarrollado por el usuario Charanporan, que envuelve y amplia el motor de sintesis de voz Irodori-TTS de Aratako. No se trata de un modelo de pesos nuevo, sino de una capa de orquestacion en Gradio que gestiona la inferencia de las variantes oficiales v4.1-Small, MeanFlow de 4 pasos y v4-Large, todas ellas en japones y orientadas a clonacion de voz. La version documentada es la v0.4.1-stable, publicada el 20 de noviembre de 2026.
 
-El modelo subyacente es un sistema TTS basado en Flow Matching sobre el espacio latente continuo de DACVAE, implementado como un Diffusion Transformer con Rectified Flow (RF-DiT). Incluye una variante destilada con MeanFlow que reduce la inferencia a 4 pasos, además de condicionamiento multimodal por texto, referencia de audio (hasta 120 segundos) y caption de timbre, predicción automática de duración y soporte de Speaker Inversion mediante embeddings `*.speaker.safetensors`.
+El paquete anade funciones que el repositorio original no ofrece: generacion por lotes de hasta 20 lineas con fusion de audio y control de silencios en milisegundos, fundido coseno al final de cada frase para evitar cortes abruptos, recorte de amplitud con umbral y margen, y un asistente de emociones basado en emojis que puede conectarse a la API de Gemini o a un Ollama local. Tambien incorpora un estudio independiente de Speaker Inversion en el puerto 7861 para crear embeddings de voz propios a partir de muestras de audio.
 
-La relevancia de este paquete reside en la capa de ingeniería añadida: generación por lotes de hasta 20 líneas con fusión de audio, control de silencios y fundidos de cola con curva coseno, paleta de emojis de emoción asistida por LLM (Gemini API u Ollama local), Voice Design dinámico por línea, gestión de configuración en dos capas (`defaults` y `saved`) y una UI Gradio rediseñada con soporte de modo claro y oscuro. Está especializado exclusivamente en japonés.
+La relevancia de este proyecto reside en su enfoque practico: convierte un motor TTS de investigacion en un entorno de produccion local para GPUs NVIDIA de consumo, con separacion de modulos, gestion de configuracion en dos capas (valores por defecto y valores guardados) y liberacion explicita de VRAM mediante subprocesos. La licencia es MIT tanto para el codigo como para los pesos base, lo que facilita su adopcion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DiT (Rectified Flow Diffusion Transformer) sobre latente continuo DACVAE; variante destilada MeanFlow |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (referencia de audio de hasta 120 segundos para condicionamiento) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | japones (ja) |
-| Licencia | MIT (Copyright (c) 2026 Aratako / Copyright (c) 2026 Charanporan) |
-| Formato de pesos | safetensors (pesos oficiales descargados en el primer arranque; embeddings de hablante en `*.speaker.safetensors`) |
+| Arquitectura | No disponible (paquete WebUI sobre motores TTS Irodori-TTS; no se detalla la arquitectura interna del modelo de sintesis) |
+| Parametros totales | No disponible (depende de la variante base: v4.1-Small, MeanFlow 4step o v4-Large) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (el limite practico es de 20 lineas por lote en la WebUI) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Japones (ja) |
+| Licencia | MIT |
+| Formato de pesos | No disponible (los pesos se descargan automaticamente desde el repositorio oficial en el primer arranque; el paquete distribuido es codigo fuente Python y CSS) |
 
 ## Arquitectura y entrenamiento
 
-El núcleo heredado de Aratako/Irodori-TTS (commit `89f9d8f`) es un sistema de síntesis de voz por Flow Matching que opera sobre el espacio latente continuo de un códec DACVAE, con un Diffusion Transformer con Rectified Flow como generador. La variante MeanFlow (MF) es un modelo destilado que reduce el número de pasos de inferencia de los 30-40 habituales a solo 4, manteniendo calidad de salida. El condicionamiento es multimodal en tres ramas: texto, referencia de audio de hasta 120 segundos y caption descriptivo del timbre de voz (Voice Design). El modelo predice automáticamente la duración del audio a partir de la longitud del texto, con un factor de escala ajustable entre 0.5 y 1.5.
+El repositorio no contiene pesos propios: es un paquete de codigo que descarga los pesos de Aratako/Irodori-TTS en el primer inicio. La arquitectura de sintesis subyacente corresponde a la familia Irodori-TTS v4, con dos modos de inferencia: el modo estandar de 40 pasos y el modo MeanFlow de 4 pasos, que reduce el coste computacional a decimas de segundo por generacion. La WebUI esta dividida en modulos independientes: `gradio_app_enhance.py` como orquestador, `config_manager.py` para la gestion de configuracion en JSON con separacion entre valores de fabrica y valores de trabajo, `audio_processor.py` para el procesado de audio (padding, fusion, fundido coseno, recorte de amplitud) y `llm_client.py` para la integracion con Gemini y Ollama.
 
-El paquete Enhanced Plus no reentrena los pesos: añade una capa de post-proceso y control. Entre sus aportaciones técnicas destacan la fusión de múltiples líneas generadas con control de silencio entre líneas en milisegundos, un fundido de cola con ventana coseno `0.5 * (1.0 + torch.cos(t))` para evitar cortes abruptos, recorte de amplitud con umbral y margen configurables, y una corrección del orden de procesado (recorte de silencio, luego fundido de cola, luego relleno y fusión) para que el fundido no sea eliminado por el recorte. También integra Speaker Inversion para cargar embeddings de hablante entrenados directamente desde la UI. No se dispone de información sobre el volumen o la composición del dataset de entrenamiento original ni sobre el uso de RLHF o DPO.
+El entrenamiento del modelo base no se detalla en la informacion disponible. El componente de Speaker Inversion si documenta su propio pipeline: transcripcion con `litagin/anime-whisper` (con soporte para interjecciones y respiraciones, segmentacion en bloques de 30 segundos), extraccion de latentes con `DACVAECodec` y entrenamiento con `train.py` usando el fichero `configs/train_v4_small_speaker_inversion.yaml`, con estimacion de tiempo restante cada 250 pasos. Este pipeline es exclusivo de las variantes v4.1-Small y v4-Small (modelos entrenados con RF) y no es compatible con v4-Large. La innovacion tecnica mas destacable es la ejecucion de los pasos 1 y 2 en subprocesos temporales que se destruyen al terminar, liberando VRAM y RAM a nivel de sistema operativo.
 
 ## Capacidades
 
-- Síntesis de voz en japonés a partir de texto, con predicción automática de duración y escala ajustable (0.5-1.5).
-- Clonación de voz mediante referencia de audio de hasta 120 segundos y condicionamiento por caption de timbre (Voice Design).
-- Voice Design dinámico por línea: cada línea del guion puede llevar su propia emoción o caption.
-- Generación por lotes de hasta 20 líneas de texto en una sola pasada, con fusión automática del audio resultante.
-- Inferencia rápida con la variante MeanFlow (4 pasos) o de mayor calidad con el modelo Large (30-40 pasos).
-- Speaker Inversion: carga de embeddings `*.speaker.safetensors` con nombrado automático mediante `%filename%`.
-- Asistencia de emoción mediante LLM: inserción automática de emojis de emoción usando Gemini API (selección dinámica del modelo más reciente) u Ollama en local.
-- Post-proceso de audio: fundido de cola coseno, recorte de silencio con umbral y margen, control de silencio inicial, entre líneas y final en milisegundos.
-- Marcado de agua perceptual (SilentCipher) en el audio generado.
-- Interfaz Gradio con gestión de configuración en dos capas y restauración del estado de los paneles.
+- Sintesis de voz en japones con clonacion de voz a partir de embeddings de hablante.
+- Generacion por lotes de hasta 20 lineas de texto en una sola pasada, con fusion automatica del audio resultante.
+- Control fino del audio: silencio antes, entre y despues de las lineas en milisegundos, fundido coseno al final de frase y recorte de amplitud con umbral y margen configurables.
+- Asistente de emociones mediante emojis con nombre de efecto: paleta de UI que traduce la emocion a marcas en el texto, con backend seleccionable entre la API de Gemini (obtencion dinamica del modelo mas reciente) y Ollama local.
+- Voice Design con cambio dinamico de emocion linea a linea.
+- Prediccion automatica de duracion con escala ajustable entre 0,5 y 1,5, integrada en el modo multilinea.
+- Creacion de embeddings de hablante (Speaker Inversion) mediante WebUI independiente en el puerto 7861: carga de audio en multiples formatos (WAV, FLAC y OGG de forma nativa; MP3, M4A y MP4 mediante conversion automatica con ffmpeg), transcripcion, preprocesado de latentes, entrenamiento con ETA y comparacion auditiva con cuatro presets estandar protegidos y cinco espacios personalizados.
+- Soporte de dos modos de inferencia: 40 pasos para calidad estandar y MeanFlow de 4 pasos para generacion ultrarrápida.
+- Gestion de configuracion con dos capas separadas (defaults y saved), restablecimiento por acordeon con confirmacion y restauracion automatica del estado de apertura de los acordeones.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso; el modelo es exclusivamente de sintesis de voz.
 
 ## Casos de uso
 
-- Producción de audiolibros y narración por capítulos: la generación por lotes de hasta 20 líneas con fusión automática y control de silencio entre líneas permite convertir guiones largos en un único WAV con pausas naturales, evitando el trabajo manual de concatenación.
-- Doblaje y localización al japonés: el Voice Design por línea permite asignar timbres y emociones distintos a cada intervención de un guion, útil para maquetas de doblaje antes de la grabación con actores.
-- Creación de contenido para vídeo y pódcast: la variante MeanFlow a 4 pasos ofrece latencia muy baja (del orden de décimas de segundo según la model card), adecuada para previsualizaciones rápidas de guiones y ajustes iterativos de entonación.
-- Asistentes de voz y prototipos de interfaz conversacional en japonés: la clonación con referencia de audio permite generar una voz de marca consistente y desplegarla localmente en una GPU RTX sin depender de servicios en la nube.
-- Accesibilidad y lectura de textos: conversión de documentos japoneses a audio con control de velocidad mediante la escala de duración (0.5-1.5), útil para usuarios con discapacidad visual o para consumo de contenido en movilidad.
-- Investigación en TTS y evaluación de modelos: al ser un paquete MIT con módulos separados (`audio_processor.py`, `llm_client.py`, `config_manager.py`), sirve como banco de pruebas para comparar la variante Small, MeanFlow y Large, y para experimentar con post-proceso de audio.
-- Generación de voces para videojuegos y prototipos: la carga de embeddings de hablante permite mantener varios personajes con voces fijas y generar sus líneas por lotes en una sola ejecución.
+- Doblaje de contenido audiovisual en japones: la generacion por lotes de hasta 20 lineas con control de silencios entre frases permite ajustar el audio al ritmo de un video sin edicion manual posterior.
+- Audiolibros y narracion: el modo Voice Design con cambio de emocion linea a linea permite alternar narrador y dialogos con entonaciones distintas dentro de una misma sesion.
+- Creacion de voces personalizadas para personajes: el estudio de Speaker Inversion del puerto 7861 permite entrenar un embedding a partir de muestras de audio y exportarlo a `models/speakers/` con nombre propio, reutilizable en la WebUI de inferencia del puerto 7860.
+- Prototipado rapido de locuciones: el modo MeanFlow de 4 pasos genera audio en decimas de segundo, lo que permite iterar sobre variantes de texto y emocion en tiempo real.
+- Asistencia a la accesibilidad: conversion de texto a voz japonesa con control de duracion (escala de 0,5 a 1,5) para adaptar la velocidad de lectura a distintos usuarios.
+- Generacion de voces para videojuegos y mods: la clonacion de voz con embeddings permite asignar voces consistentes a multiples personajes y regenerar lineas de dialogo sin volver a grabar.
+- Integracion en pipelines de produccion local: la separacion modular del codigo y la gestion de configuracion en JSON facilitan la automatizacion del flujo de sintesis en entornos con GPU NVIDIA de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica referencia cuantitativa es la latencia del modo MeanFlow de 4 pasos, que el autor describe como de "decimas de segundo" por generacion, sin cifras exactas.
 
 ## Requisitos de hardware
 
-- Entorno objetivo declarado por el autor: PC local con GPU NVIDIA RTX (la model card menciona explícitamente NVIDIA RTX).
-- VRAM estimada para inferencia: no disponible. El paquete soporta tres variantes de pesos (v4.1-Small, v4.1-Small-MF y v4-Large) con requisitos distintos, pero no se publican cifras de VRAM ni de tamaño de los pesos.
-- GPU recomendadas: no disponible de forma específica; el autor cita GPUs NVIDIA RTX en general.
-- Compatibilidad con GPU de consumo: probable según el enfoque del proyecto (ejecución local en RTX), pero sin cifras confirmadas de VRAM para cada variante.
-- Opciones de despliegue: WebUI Gradio propia (`gradio_app_enhance.py`) con módulos auxiliares; integración opcional con Ollama para la asistencia de emociones y con la API de Gemini. No se documenta soporte de vLLM, llama.cpp ni TGI (no aplicables a un pipeline TTS de este tipo).
-- Latencia y throughput: la model card indica que la variante MeanFlow a 4 pasos alcanza tiempos de generación en el rango de 0.1 segundos, frente a los 30-40 pasos del modelo Large. No se aportan cifras de throughput agregado ni de latencia por lote.
+- VRAM estimada para inferencia: no disponible de forma numerica; el proyecto esta disenado para GPUs NVIDIA RTX, incluida la gama de consumo.
+- GPU recomendadas: NVIDIA RTX (la documentacion menciona explicitamente entornos RTX); no se especifican modelos concretos como A100, H100 o RTX 4090.
+- El estudio de Speaker Inversion libera VRAM y RAM de forma explicita al terminar cada subproceso, lo que reduce el pico de memoria en GPUs con poca VRAM.
+- Opciones de despliegue: WebUI propia basada en Gradio en el puerto 7860 (inferencia) y 7861 (Speaker Inversion); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI para el motor TTS (Ollama solo se usa como backend opcional del asistente de emociones).
+- Lanzadores incluidos: `run_speaker_inversion_webui.bat` para el estudio de embeddings, con cache relativa fija en `hf_cache` y `.tmp`.
+- Latencia y throughput: el modo MeanFlow de 4 pasos se situa en decimas de segundo por generacion segun el autor; el modo estandar de 40 pasos no tiene cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / referencia | Idiomas | Licencia | Notas |
+| Modelo | Tipo | Idiomas | Modos de inferencia | Clonacion de voz | Licencia | Interfaz |
 |---|---|---|---|---|---|---|
-| Irodori-TTS Enhanced Plus (este) | WebUI + post-proceso sobre Irodori-TTS | no disponible | Referencia de audio hasta 120 s | ja | MIT | Paquete de interfaz con lotes de 20 líneas, fundidos y asistencia LLM |
-| Aratako/Irodori-TTS (original) | Modelo TTS RF-DiT + MeanFlow | no disponible | Referencia de audio hasta 120 s | ja | MIT | Núcleo oficial; UI Gradio monolítica sin generación por lotes ni post-proceso |
-| Primera generación de scripts de la comunidad | Scripts no oficiales sobre Irodori-TTS | no disponible | no disponible | ja | no disponible | Solo generación multilínea y fusión básica; sin control de silencios ni fundidos |
-| Otros TTS japoneses open source (p. ej. estilos de la familia VOICEVOX o Style-Bert-VITS2) | no disponible en la información | no disponible | no disponible | ja | no disponible | No se dispone de datos comparativos verificados en la información proporcionada |
+| Irodori-TTS Enhanced Plus (este) | Paquete WebUI sobre Irodori-TTS v4 | Japones | 40 pasos y MeanFlow 4 pasos | Si, con estudio dedicado | MIT | Gradio con UI extendida |
+| Aratako/Irodori-TTS (original) | Motor TTS | Japones | 40 pasos y MeanFlow 4 pasos | Si, por CLI o UI basica | No disponible en la informacion | Gradio estandar |
+| Primera generacion de scripts de mejora | Script comunitario sobre Irodori-TTS v3 | Japones | 40 pasos fijos | No | No disponible en la informacion | Gradio estandar |
+
+La comparativa se limita a las variantes de la propia familia Irodori-TTS porque la informacion proporcionada no incluye datos de otros motores TTS comparables.
 
 ## Limitaciones y advertencias
 
-- Especializado exclusivamente en japonés: no hay soporte declarado de otros idiomas, por lo que el texto en castellano u otras lenguas no está cubierto.
-- No es un modelo nuevo: el rendimiento final depende enteramente de los pesos oficiales de Aratako/Irodori-TTS, que se descargan en el primer arranque; sin conexión al repositorio oficial el paquete no puede funcionar.
-- Riesgo de alucinación acústica y errores de pronunciación en textos con nombres propios, siglas o terminología técnica no vista en el entrenamiento del modelo base.
-- La asistencia de emociones depende de un LLM externo (Gemini API u Ollama local); la calidad de la emoción insertada y la privacidad del texto dependen de ese tercero. El uso de la API de Gemini implica enviar el guion a un servicio externo.
-- La clonación de voz plantea riesgos éticos y legales: la model card prohíbe explícitamente clonar voces de personas reales sin consentimiento, generar deepfakes o contenido engañoso, y usar referencias de audio que infrinjan derechos de autor o de imagen.
-- Licencia MIT para el código, pero las restricciones éticas del modelo base (no consentimiento, no suplantación) deben respetarse igualmente en producción.
-- El proyecto se autodefine como "魔改造版" (versión muy modificada) con versión `v0.3.1-stable`; la model card documenta correcciones recientes de bugs en el fundido de cola, lo que sugiere que conviene fijar la versión y validar el post-proceso de audio antes de desplegar.
-- Sin métricas publicadas de calidad (MOS, WER, similitud de hablante) ni benchmarks: la evaluación debe hacerse por cuenta del usuario.
-- El marcado de agua SilentCipher se aplica automáticamente; debe verificarse que sea compatible con los requisitos del canal de distribución.
+- Solo soporta japones; no se documenta soporte multilingue.
+- El paquete no incluye pesos: depende de la descarga automatica desde el repositorio oficial de Aratako en el primer arranque, lo que exige conectividad y espacio en disco.
+- El estudio de Speaker Inversion es incompatible con v4-Large; solo funciona con v4.1-Small y v4-Small (modelos entrenados con RF).
+- El asistente de emociones requiere una clave de API de Gemini o una instancia local de Ollama; sin ellas, la paleta de emociones queda inoperativa.
+- Riesgo de alucinacion no aplicable al ser un modelo TTS, pero la calidad de la clonacion depende de la cantidad y limpieza de las muestras de audio aportadas.
+- El repositorio tiene cero descargas y cero likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
+- La licencia MIT cubre el codigo del paquete; conviene verificar la licencia de los pesos base de Aratako antes de un uso comercial.
+- El proyecto esta en version estable v0.4.1 pero con historial corto (creado el 14 de noviembre de 2026 y actualizado el 20 de noviembre de 2026), por lo que la madurez en produccion es baja.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/charanporan/Irodori-TTS-Enhanced-Plus
-- Repositorio GitHub del paquete: https://github.com/fxty2006/Irodori-TTS-Enhanced-Plus
+- Repositorio GitHub: https://github.com/fxty2006/Irodori-TTS-Enhanced-Plus
 - Modelo base v4.1-Small: https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small
-- Repositorio original de Aratako/Irodori-TTS: https://github.com/Aratako/Irodori-TTS
-- Modelo base v4.1-Small-MF: https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small-MF (referenciado en la model card; no verificado)
-- Modelo base v4-Large: https://huggingface.co/Aratako/Irodori-TTS-v4-Large (referenciado en la model card; no verificado)
+- Repositorio original de Irodori-TTS: https://github.com/Aratako/Irodori-TTS
+- Documentacion de Speaker Inversion: README_speaker_inversion.md (incluido en el repositorio)

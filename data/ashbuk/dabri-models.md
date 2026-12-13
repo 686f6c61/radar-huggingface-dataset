@@ -2,66 +2,106 @@
 
 ## Resumen
 
-`AshBuk/dabri-models` es un repositorio publicado en Hugging Face por el usuario AshBuk bajo licencia CC-BY-4.0. La model card asociada no contiene más informacion que la declaracion de licencia, por lo que no es posible determinar la naturaleza del contenido alojado: no se especifica si se trata de un modelo de lenguaje, de un conjunto de pesos derivados, de adaptadores o de otro tipo de artefacto.
+Dabri models es un repositorio de conversión de modelos de reconocimiento automático del habla (ASR) publicado por AshBuk para su integración en Dabri, una aplicación de escritorio de transcripción offline para Linux. El artefacto principal es Parakeet Ultra, un modelo derivado de moondream/parakeet-ultra (a su vez un post-entrenamiento de nvidia/parakeet-tdt-0.6b-v3) convertido al formato ggml de la librería libparakeet incluida en whisper.cpp v1.9.5. El resultado son ficheros binarios ejecutables con `parakeet-cli` en CPU, sin dependencia de GPUs ni de frameworks de deep learning pesados.
 
-No hay datos disponibles sobre arquitectura, numero de parametros, longitud de contexto, idiomas soportados ni proceso de entrenamiento. El repositorio registra 0 descargas y 1 like en el momento de la consulta, y fue creado y actualizado en la misma fecha (2026-11-19T18:41:22Z), lo que sugiere una publicacion sin iteraciones posteriores.
+El modelo mantiene la arquitectura TDT (Token-and-Duration Transducer) y el tokenizador del original de NVIDIA, con aproximadamente 0,6 mil millones de parámetros, y cubre 25 idiomas europeos con detección automática de idioma. La relevancia actual reside en que ofrece un ASR de calidad cercana al estado del arte (1,80 % WER en LibriSpeech test-clean) en un binario de 416 MB cuantizado a Q4_K, lo que lo hace viable en equipos de escritorio modestos y en entornos sin conectividad.
 
-Dada la ausencia total de documentacion tecnica, esta ficha se limita a reflejar los metadatos disponibles y a marcar explicitamente como "no disponible" cualquier especificacion que no pueda verificarse. No se debe asumir ninguna capacidad ni rendimiento sin consultar directamente el repositorio o contactar con el autor.
+El repositorio incluye dos cuantizaciones listas para usar (Q4_K y Q8_0), el script de conversión en NumPy y las sumas SHA-256 de cada fichero, lo que facilita la verificación de integridad en despliegues de producción. La licencia es CC-BY-4.0, heredada del modelo original de Moondream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | TDT (Token-and-Duration Transducer), transformer encoder-decoder con predictor de duraciones |
+| Parametros totales | ~0,6 mil millones (heredados de nvidia/parakeet-tdt-0.6b-v3) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s por segmento en la implementación ggml) |
+| Tipos de cuantizacion | F32, F16, Q8_0, Q4_K |
+| Idiomas soportados | 25 idiomas europeos: en, de, fr, es, it, pt, ru, uk, hr, sl, lv, lt, et, fi, sv, da, nl, pl, cs, sk, hu, ro, bg, el, mt |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | ggml binario (compatible con whisper.cpp libparakeet); pesos originales en safetensors HF |
+| Tamano del repo | 1,1 GB |
+| Tarea | automatic-speech-recognition |
+| Deteccion de idioma | si, integrada |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card unicamente declara la licencia `cc-by-4.0` y no incluye informacion sobre la arquitectura (transformer, MoE, SSM u otra), el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similares.
+Parakeet Ultra es un modelo TDT, una variante de los transducers RNN que predice conjuntamente tokens y duraciones, lo que permite decodificación no autoregresiva por tramas y un alineamiento temporal explícito. La arquitectura y el tokenizador son idénticos a nvidia/parakeet-tdt-0.6b-v3; Moondream aplicó un post-entrenamiento adicional sobre esa base, y AshBuk únicamente ha realizado la conversión de formato y la cuantización, sin reentrenar pesos.
 
-Tampoco se documentan innovaciones tecnicas asociadas al artefacto, ni existen referencias a papers, blogs o repositorios auxiliares en la informacion proporcionada.
+La conversión se realiza con `convert-parakeet-ultra.py`, que solo requiere NumPy. El script toma como plantilla `ggml-parakeet-tdt-0.6b-v3-f16.bin` de ggml-org/parakeet-GGUF y conserva la cabecera, el banco de filtros mel, la ventana, las duraciones TDT y el vocabulario, sustituyendo cada tensor por el tensor homónimo del modelo Ultra. El mapeo de nombres HF a NeMo proviene de transcribe.cpp (MIT). Una innovación destacable es la omisión de la cabeza de detección de actividad de voz (VAD) de Ultra, que no tiene contrapartida en libparakeet; como consecuencia, los audios de más de 30 segundos no se segmentan por actividad de voz como en el runtime original de Moondream. No se dispone de información sobre el volumen de tokens de entrenamiento ni sobre la composición del dataset de post-entrenamiento.
 
 ## Capacidades
 
-- No disponible. No se ha publicado ninguna descripcion de capacidades (generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling, agentes, multilingueismo o modos de razonamiento extendido).
-- No es posible confirmar si el repositorio contiene un modelo ejecutable o unicamente metadatos, adaptadores u otro tipo de artefacto.
+- Transcripción de voz a texto en 25 idiomas europeos con detección automática de idioma.
+- Decodificación TDT con alineamiento temporal, útil para subtitulado y marcas de tiempo.
+- Ejecución en CPU mediante `parakeet-cli` de whisper.cpp, sin GPU.
+- Procesamiento offline completo, sin llamadas a servicios externos.
+- Integración con la aplicación Dabri mediante `dabri model set parakeet-ultra-q4_k`.
+- Cuantizaciones Q4_K y Q8_0 verificables por SHA-256.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente ASR.
+- No dispone de capacidades de visión, audio generativo ni modo thinking.
 
 ## Casos de uso
 
-- No disponible. Sin informacion sobre arquitectura, tamano, contexto ni capacidades, no es posible recomendar casos de uso concretos ni justificar su idoneidad tecnica.
-- Cualquier evaluacion de uso en produccion requeriria primero inspeccionar el contenido real del repositorio (ficheros de pesos, configuracion, tokenizer) y validar el modelo con pruebas propias.
+- Transcripción offline en escritorio Linux: la aplicación Dabri descarga el binario Q4_K de 416 MB y transcribe audio local sin conexión, adecuado para entornos con requisitos de privacidad.
+- Subtitulado automático de vídeo en 25 idiomas europeos: el alineamiento temporal del decoder TDT permite generar marcas de tiempo por segmento para herramientas de subtitulado.
+- Actas de reuniones multilingües: la detección automática de idioma permite procesar grabaciones donde los participantes alternan entre, por ejemplo, español, inglés y alemán sin configurar el idioma manualmente.
+- Dictado por voz en editores de texto: la latencia baja en CPU y el tamaño reducido del modelo lo hacen apto para dictado en tiempo casi real en portátiles sin GPU.
+- Indexación y búsqueda de archivos de audio: transcripción masiva de archivos en un servidor sin GPU para alimentar motores de búsqueda sobre el contenido hablado.
+- Cumplimiento normativo y archivado: transcripción de llamadas o reuniones en infraestructura on-premise, sin enviar audio a terceros, con licencia CC-BY-4.0 que permite uso comercial con atribución.
+- Prototipado de pipelines ASR: el script de conversión en NumPy y los binarios ggml permiten integrar el modelo en herramientas C/C++ ligeras sin dependencias de PyTorch.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card, medidos en LibriSpeech test-clean (2620 utterances) con el normalizador `tests/librispeech-parakeet` de whisper.cpp y `parakeet-cli` en CPU:
+
+| Modelo / cuantizacion | WER LibriSpeech test-clean |
+|---|---|
+| Parakeet Ultra F16 | 1,80 % |
+| Parakeet Ultra Q4_K | 1,81 % |
+| Parakeet Ultra Q8_0 | 1,45 % (sobre 776 utterances) |
+| ggml-parakeet-tdt-0.6b-v3 Q8_0 | 1,95 % |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que el modelo es exclusivamente ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano del modelo, que no se ha publicado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no aplica en el modo soportado; la inferencia se ejecuta en CPU. En GPU, una estimación orientativa sería de 1 a 2 GB según cuantización, pero no está documentada.
+- GPU recomendadas: no disponibles; el modelo está diseñado para CPU.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de memoria si se portara el runtime, aunque el soporte oficial es CPU.
+- Opciones de despliegue: `parakeet-cli` de whisper.cpp v1.9.5, aplicación Dabri, integración en pipelines C/C++ mediante libparakeet.
+- Almacenamiento: 416 MB (Q4_K) o 669 MB (Q8_0).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. Al desconocerse la categoria, el tamano y las capacidades del artefacto, no es posible establecer una comparacion fundamentada con alternativas.
+| Modelo | Parametros | Idiomas | WER LibriSpeech test-clean | Licencia | Formato |
+|---|---|---|---|---|---|
+| Dabri Parakeet Ultra Q4_K | ~0,6 B | 25 europeos | 1,81 % | CC-BY-4.0 | ggml |
+| ggml-org parakeet-tdt-0.6b-v3 Q8_0 | ~0,6 B | 25 europeos | 1,95 % | CC-BY-4.0 | ggml |
+| Whisper large-v3 | ~1,55 B | ~99 | no disponible en esta ficha | MIT | ggml, safetensors |
+| Whisper small | ~244 M | ~99 | no disponible en esta ficha | MIT | ggml, safetensors |
+
+La comparación con Whisper se ofrece por categoría (ASR multilingüe ejecutable en CPU con whisper.cpp), pero no se dispone de cifras de WER comparables en la información proporcionada para esos modelos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card no describe el contenido del repositorio, lo que impide evaluar su idoneidad para cualquier uso.
-- Sin datos sobre sesgos, riesgo de alucinacion o limitaciones de contexto e idioma.
-- La licencia CC-BY-4.0 permite uso comercial y obras derivadas con atribucion, pero esta licencia se aplica al contenido publicado por el autor; conviene verificar que el autor tenga derechos sobre los pesos o datos subyacentes antes de reutilizarlos.
-- Actividad nula en el repositorio (0 descargas, 1 like, sin actualizaciones desde la creacion): no hay evidencia de mantenimiento ni de validacion por parte de la comunidad.
-- No se debe asumir que el repositorio contiene un modelo funcional sin inspeccionar previamente sus ficheros.
+- La cabeza de detección de actividad de voz de Ultra se ha omitido en la conversión; los audios de más de 30 segundos no se segmentan por VAD como en el runtime original de Moondream.
+- Solo cubre 25 idiomas europeos; no soporta asiático, árabe ni lenguas no europeas.
+- Es un modelo exclusivamente ASR: no genera texto libre, no razona y no soporta tool calling.
+- Riesgo de alucinación en audio con ruido, música o habla solapada; no se han publicado evaluaciones en dominios ruidosos.
+- Sesgos lingüísticos y acústicos heredados del modelo base de NVIDIA y del post-entrenamiento de Moondream; no documentados en la información disponible.
+- La licencia CC-BY-4.0 permite uso comercial pero exige atribución a Moondream; el script de conversión es MIT.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que la validación comunitaria es mínima.
+- No se documentan métricas de latencia ni de throughput, lo que dificulta planificar despliegues en producción.
+- La fecha de creación del repositorio (2026-11-19) debe verificarse antes de citarlo en producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AshBuk/dabri-models
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/AshBuk/dabri-models
+- Modelo base en Hugging Face: https://huggingface.co/moondream/parakeet-ultra
+- Modelo original de NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Conversión ggml de referencia: https://huggingface.co/ggml-org/parakeet-GGUF
+- Aplicación Dabri: https://github.com/AshBuk/dabri
+- whisper.cpp: https://github.com/ggml-org/whisper.cpp
+- transcribe.cpp (mapeo de nombres): https://github.com/handy-computer/transcribe.cpp

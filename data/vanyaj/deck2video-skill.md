@@ -2,88 +2,101 @@
 
 ## Resumen
 
-Deck2Video Agent Skill (identificador `VanyaJ/deck2video-skill`) es un paquete de habilidad para agentes de codigo con IA que convierte documentos de presentacion en videos MP4 de 1920x1080. Acepta como entrada ficheros de PowerPoint (`.pptx`), Word (`.docx`), Markdown (`.md`/`.txt`), HTML y JSON, y a partir de ellos extrae la estructura de la presentacion para generar un video con interfaz de estilo "dark neon glass", fondo animado de particulas 3D, barra de progreso de capitulos, cinco tipos de escenas animadas, narracion, seis efectos de sonido de interfaz y musica de fondo con atenuacion automatica.
+Deck2Video v4.4 es una *agent skill* (no un modelo de lenguaje) publicada en Hugging Face por el usuario VanyaJ. Se trata de un paquete de herramientas y scripts que permite a un agente de código (orientado a Claude Code y Antigravity) convertir presentaciones PowerPoint (.pptx), documentos Word (.docx), Markdown o HTML en vídeos de presentación narrados en 1080p MP4, ejecutándose íntegramente en local. El repo pesa 6,9 GB porque incluye pesos ONNX del motor de síntesis de voz Supertonic-3, librerías JS de animación y ruedas de dependencias para instalación offline.
 
-No se trata de un modelo de lenguaje con pesos neuronales, sino de un conjunto de scripts en Python y activos (fuentes, librerias JS, audio) empaquetados como "skill" para agentes como Claude Code, Google Antigravity, Cursor, Codex o Windsurf. El repositorio ocupa 0,2 GB e incluye un instalador y un modo de funcionamiento completamente offline pensado para entornos de red cerrada, sin dependencia de Node.js ni de conexion a internet.
+La propuesta central es el aislamiento total de red ("Zero-Egress"): desde la versión 4.2 el pipeline bloquea sockets a nivel de proceso, inyecta reglas de resolución DNS en Chromium headless y aplica Content-Security-Policy en el HTML generado, de modo que ni el guion ni los recursos salen de la máquina. Incluye un motor de pronunciación (G2P) con más de 220 entradas para expandir siglas, números y unidades en coreano, y soporte de narración en 35 idiomas mediante el flag `--lang`, con especial atención a coreano e inglés.
 
-Su relevancia actual radica en la creciente adopcion de habilidades reutilizables por parte de agentes de codigo, y en el requisito de operar en entornos aislados (empresas con red cerrada) donde no se pueden instalar paquetes desde la red. El proyecto esta publicado con licencia MIT y declara soporte para coreano e ingles.
+Es relevante para equipos que necesitan generar material audiovisual a partir de documentación interna sin enviar contenido confidencial a servicios en la nube, y para desarrolladores que construyen agentes con capacidad de producción multimedia determinista y reproducible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (skill de agente basada en scripts Python + HTML/JS + FFmpeg) |
-| Parametros totales | No disponible (no es un modelo neuronal) |
-| Parametros activos | No disponible |
+| Arquitectura | No es un modelo neuronal único: pipeline de agente con motor TTS ONNX (Supertonic-3), renderizador Chromium headless, motor G2P en Python y librerías JS (Anime.js, GSAP) para animación |
+| Parametros totales | No disponible (no se publican recuentos de parámetros del motor TTS) |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Coreano (ko), ingles (en) |
+| Tipos de cuantizacion | No disponible (pesos ONNX de Supertonic-3; no se documentan variantes cuantizadas) |
+| Idiomas soportados | 35 idiomas vía `--lang`, con énfasis en coreano (`ko`) e inglés (`en`); entre ellos español, húngaro, chino, japonés, alemán, francés, italiano, mongol, ruso, vietnamita, tailandés y malasio |
 | Licencia | MIT |
-| Formato de pesos | No disponible (el repositorio contiene scripts `.py`, `.sh`, `.ps1`, activos `.woff2`, `.js`, `.wav`, `.mp3` y paquetes `.whl`) |
+| Formato de pesos | ONNX (modelos Supertonic-3), más assets JS y JSON de pronunciación |
 
 ## Arquitectura y entrenamiento
 
-El proyecto no entrena ningun modelo. Se compone de una serie de modulos Python que forman un pipeline de conversion: `ingest_parser.py` parsea documentos de multiples formatos (`.pptx`, `.docx`, `.md`, `.txt`, `.html`, `.json`); `html_builder.py` compila el HTML de salida con un canvas de ondas de puntos 3D, un HUD de capitulos y cinco plantillas de escena (`arc_cards`, `mockup_steps`, `book_quote`, `terminal_flow`, `metric_summary`), ademas de subtitulos bilingues coreano-ingles; `sfx_engine.py` y `bgm_engine.py` sintetizan seis efectos de sonido de interfaz a 48 kHz estereo y musica de fondo hibrida; y `offline_renderer.py` renderiza el MP4 final usando el navegador local (Chrome o Edge) mediante el protocolo CDP y FFmpeg, sin requerir Node.js ni npm.
+No se trata de un modelo entrenado desde cero, sino de una skill de agente que orquesta componentes. El núcleo de síntesis de voz es Supertonic-3, un TTS neuronal on-device distribuido como pesos ONNX y ejecutado con `onnxruntime` sobre CPU, sin requerir PyTorch ni GPU. El pipeline se compone de: un analizador de documentos (`--analyze`) que extrae estructura de PPTX/DOCX/MD/HTML; un motor de pronunciación (`pronunciation_engine.py`) que separa la cadena mostrada en subtítulos de la cadena fonética enviada al TTS; un renderizador basado en Chromium headless (`offline_renderer.py`) que compone escenas HTML/CSS/JS; y un motor de timeline determinista que sincroniza GSAP con Anime.js para animaciones seek-safe.
 
-El repositorio incluye el fichero `SKILL.md`, que actua como especificacion de la habilidad para que el agente de IA la reconozca e instale de forma automatica, y proporciona scripts de instalacion diferenciados para macOS/Linux y Windows, tanto en modo online como offline. Para el modo offline se incluyen paquetes `.whl` precompilados para `win_amd64`, macOS `arm64` y Linux `manylinux_x86_64`, junto con la fuente variable `PretendardVariable.woff2`, `gsap.min.js` y los audios pregenerados. No se documenta ningun proceso de entrenamiento, ajuste fino ni datos de entrenamiento.
+La innovación técnica principal es el aislamiento de red en cuatro capas: eliminación de `edge-tts` de dependencias y rutas por defecto, parcheo de `socket.connect`, `socket.create_connection`, `socket.sendto` y `socket.getaddrinfo` en `security_guard.py` para permitir solo loopback, flags de Chromium (`--host-resolver-rules`, `--disable-background-networking`, `--no-pings`) y CSP `connect-src 'none'` en el HTML exportado. El motor G2P incluye un léxico de más de 220 entradas con sintaxis inline `[mostrado|pronunciado]` y glosarios personalizados vía `--glossary`. No se documentan datos de entrenamiento ni procesos de RLHF/DPO, ya que la skill no entrena modelos propios.
 
 ## Capacidades
 
-- Conversion de documentos `.pptx`, `.docx`, `.md`, `.txt`, `.html` y `.json` a video MP4 de 1920x1080.
-- Extraccion automatica de la estructura de la presentacion (capitulos, secciones, contenido).
-- Generacion de cinco tipos de escenas animadas con plantillas especificas.
-- Sintesis de narracion mediante TTS del sistema operativo en modo offline (voz coreana nativa) o voces neuronales en modo online (por ejemplo, `ko-KR-SunHiNeural`).
-- Generacion de subtitulos bilingues coreano-ingles.
-- Sintesis propia de seis efectos de sonido de interfaz y musica de fondo con atenuacion automatica (ducking), sin depender de bancos de audio de pago.
-- Renderizado 100% offline mediante navegador local (CDP) y FFmpeg, sin Node.js ni conexion a internet.
-- Integracion como habilidad de agente de codigo con instalacion guiada por prompt (Claude Code, Antigravity, Cursor, Codex, Windsurf).
-- Soporte de instalacion en red cerrada mediante paquetes `.whl` incluidos.
+- Conversión de `.pptx`, `.docx`, `.md` y HTML a vídeo MP4 1080p con narración y subtítulos.
+- Análisis previo del documento (`--analyze`) para proponer estilo, voz y modo de narración antes de renderizar.
+- Síntesis de voz offline en CPU con Supertonic-3, con diez voces seleccionables.
+- Expansión fonética de siglas, números, unidades y monedas (por ejemplo `2,189m` a "dos mil ciento ochenta y nueve metros", `98.5%` a "noventa y ocho coma cinco por ciento").
+- Sintaxis inline de pronunciación `[mostrado|pronunciado]` y glosarios de empresa.
+- Seis style packs curados, incluido `deepfact_docu` para documental y verificación de datos.
+- Visualizaciones integradas: diagramas isométricos (Anatomy), diagramas de arquitectura multicapa (Archify) y gráficos SVG animados con Anime.js.
+- Modos de salida sin voz (`--no-voice`) y sin subtítulos (`--no-subtitles`).
+- Integración con agentes de código (Claude Code, Antigravity) como skill de flujo multi-paso.
+- Soporte de puente DRM corporativo para procesar PPTX protegidos en entorno interno.
+- Instalación offline mediante ruedas vendorizadas para Windows x64, macOS ARM64 y Linux x86_64 sobre Python 3.10 a 3.13.
 
 ## Casos de uso
 
-- Generacion automatica de videos de clase o ponencias a partir de presentaciones `.pptx`: el pipeline extrae los capitulos y el contenido de las diapositivas y produce un MP4 con narracion y subtitulos, adecuado para docentes que quieren publicar material en video sin editar manualmente.
-- Conversion de propuestas o informes en `.docx` a video resumen: util en entornos corporativos para presentar documentos extensos en formato audiovisual con estructura de capitulos y barra de progreso.
-- Transformacion de notas o documentacion en Markdown a videos divulgativos: permite generar contenido para redes o formacion interna a partir de ficheros de texto ya existentes, con voz neuronal configurable.
-- Produccion de videos a partir de slides HTML: equipos que ya generan presentaciones web pueden reutilizar su HTML como entrada y obtener un MP4 con animaciones y audio.
-- Despliegue en entornos de red cerrada: gracias al modo `--offline` y a los paquetes `.whl` incluidos, se puede instalar y ejecutar sin acceso a internet, algo relevante en administraciones publicas o empresas con restricciones de red.
-- Automatizacion dentro de un agente de codigo: un agente como Claude Code puede instalar la skill y generar videos de forma autonoma como parte de un flujo de trabajo mayor (por ejemplo, documentar un proyecto a partir de su README en Markdown).
-- Generacion de material formativo con subtitulos bilingues coreano-ingles: util para audiencias internacionales o para aprendizaje de idiomas.
+- Comunicación interna corporativa: convertir decks de estrategia en vídeos narrados sin que el contenido salga de la red corporativa, aprovechando el modo Zero-Egress y el puente DRM para ficheros protegidos.
+- Formación y onboarding: transformar manuales en `.docx` o Markdown en píldoras de vídeo con subtítulos, usando `--analyze` para elegir estilo y voz según el tono del material.
+- Briefings técnicos: generar diagramas de arquitectura animados con Archify a partir de especificaciones JSON y exportarlos como vídeo para revisiones asíncronas.
+- Localización de material formativo: producir la misma presentación en varios de los 35 idiomas con `--lang`, manteniendo el léxico de pronunciación por idioma.
+- Documental y fact-checking: usar el style pack `deepfact_docu` con mapas de sección transversal y mapas de verificación para piezas de divulgación científica.
+- Automatización en CI/CD documental: invocar la skill desde un agente para regenerar vídeos cuando cambian los decks fuente, con salida determinista y sin dependencias de red.
+- Marketing de producto interno: crear demos animadas de funcionalidades a partir de HTML existente, con captions tipo karaoke sincronizadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el proyecto no ejecuta modelos neuronales locales.
-- GPU recomendadas: no aplica; el renderizado se realiza por CPU mediante navegador y FFmpeg.
-- Requisitos de software declarados: Python 3.12, FFmpeg y navegador Chrome o Edge (para el modo offline). En modo online, los scripts de instalacion gestionan las dependencias Python.
-- Cabe en cualquier equipo de consumo que cumpla los requisitos de software anteriores; no se especifican requisitos minimos de CPU, RAM ni disco mas alla del tamano del repositorio (0,2 GB).
-- Opciones de despliegue: instalacion local mediante `install_mac_linux.sh`, `install_windows.ps1`, `install_offline_mac_linux.sh` o `install_offline_windows.ps1`, y ejecucion mediante la CLI `deck2video` o `produce_deck_video.py`.
-- Latencia y throughput estimados: no disponibles.
+- CPU: la síntesis TTS corre en CPU con `onnxruntime`, sin GPU ni PyTorch; el autor indica "CPU de portátil de oficina" como objetivo.
+- RAM: no disponible de forma explícita; el repo completo ocupa 6,9 GB, por lo que conviene reservar espacio en disco para pesos ONNX, ruedas y assets.
+- GPU: no requerida para TTS; el renderizado usa Chromium headless acelerado o por software.
+- GPU recomendadas: no aplica; no se documenta uso de A100, H100 ni RTX 4090.
+- Compatibilidad de consumo: funciona en equipos de oficina sin GPU dedicada.
+- Sistemas operativos verificados: Windows x64, macOS ARM64 y Linux x86_64 con Python 3.10, 3.11, 3.12 y 3.13.
+- Despliegue: ejecución local mediante scripts Python (`produce_deck_video.py`), instalación offline desde `offline_vendor/wheels/`; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI al no ser un LLM.
+- Latencia y throughput: no disponibles; el autor afirma "ultrarrápido" en CPU pero sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Entradas | Salida | Licencia | Modo offline |
+| Herramienta | Tipo | Ejecución | Idiomas | Licencia | Enfoque de privacidad |
 |---|---|---|---|---|---|
-| Deck2Video Agent Skill | Skill de agente (Python + HTML/JS + FFmpeg) | `.pptx`, `.docx`, `.md`, `.txt`, `.html`, `.json` | MP4 1080p con narracion y efectos | MIT | Si, documentado |
-| Alternativas de conversion presentacion a video | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible | No disponible |
+| Deck2Video v4.4 | Skill de agente + TTS ONNX | Local, CPU | 35 | MIT | Zero-Egress con bloqueo de sockets y CSP |
+| edge-tts | TTS en la nube | Remoto | Amplio | No disponible en la información | Requiere red; el autor lo eliminó por defecto |
+| Piper TTS | TTS neuronal local | Local, CPU | Varios | MIT (según proyecto upstream) | Local, sin capa de bloqueo de red documentada |
+| Coqui TTS | TTS neuronal | Local, CPU/GPU | Varios | MPL-2.0 (según proyecto upstream) | Local, sin pipeline de vídeo integrado |
 
-No se dispone de informacion sobre proyectos comparables en la documentacion proporcionada; la comparativa con alternativas concretas queda como no disponible.
+No se dispone de datos de rendimiento comparativo entre estas herramientas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni razona; su funcion es transformar documentos en video mediante plantillas y reglas.
-- Idiomas declarados limitados a coreano e ingles; no se documenta soporte de castellano ni de otras lenguas, lo que puede limitar su uso en entornos hispanohablantes.
-- La calidad del video depende de la estructura del documento de entrada y de las cinco plantillas de escena disponibles; no se documenta personalizacion mas alla de las plantillas incluidas.
-- El modo offline usa el TTS nativo del sistema operativo, por lo que la calidad y disponibilidad de voces depende de la plataforma.
-- El modo offline requiere Chrome o Edge instalados y Python 3.12; no funciona en sistemas sin navegador compatible.
-- Riesgo de errores de extraccion en documentos con estructuras complejas (tablas, graficos, formatos no estandar); no se documenta el comportamiento en esos casos.
-- Al no ejecutar modelos neuronales, no hay riesgo de alucinacion en el sentido habitual, pero si posible perdida o distorsion de contenido al parsear documentos.
-- La licencia MIT permite uso comercial, pero el repositorio incluye activos de terceros (fuente Pretendard, GSAP) cuyas condiciones de licencia no se detallan en la informacion proporcionada; conviene verificarlas antes de un uso comercial.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo dia (2026-11-17), lo que indica ausencia de validacion por parte de la comunidad.
+- No es un modelo de lenguaje: no genera texto libre ni razona; cualquier expectativa de uso como LLM es incorrecta.
+- El repo tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni comunidad que valide su funcionamiento.
+- La calidad del TTS depende de Supertonic-3; no se publican métricas objetivas (MOS, WER) ni comparativas con otros motores.
+- El soporte de 35 idiomas se anuncia, pero solo coreano e inglés figuran como idiomas declarados en los metadatos; el resto no está verificado de forma independiente.
+- El motor de pronunciación está optimizado para coreano; la cobertura para español u otros idiomas puede ser limitada.
+- El aislamiento de red se apoya en parcheo de sockets en Python y flags de Chromium; no es un sandbox a nivel de sistema operativo y podría eludirse con código nativo o procesos externos.
+- Requiere un navegador Chromium/Chrome/Edge instalado localmente para el renderizado headless.
+- El puente DRM corporativo se menciona pero no se detalla su implementación ni sus requisitos legales; su uso puede estar sujeto a las políticas de la organización.
+- Licencia MIT permite uso comercial, pero las dependencias vendorizadas (Anime.js MIT, Archify Apache-2.0/MIT, Anatomy MIT) deben revisarse individualmente.
+- Riesgo de alucinación no aplica al no ser un modelo generativo de texto, pero el análisis de documentos puede malinterpretar estructuras complejas de PPTX.
+- No se documentan sesgos; al ser una herramienta de transformación, los sesgos provendrían del contenido de origen y de las voces TTS.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/VanyaJ/deck2video-skill
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/VanyaJ/deck2video-skill
+- Supertonic (TTS upstream): no disponible en la información proporcionada
+- Anatomy (`wheresryan22/anatomy`): no disponible enlace directo en la información proporcionada
+- Archify (`tt-a1i/archify`): no disponible enlace directo en la información proporcionada
+- Anime.js: no disponible enlace directo en la información proporcionada
+- Claude Code: no disponible enlace directo en la información proporcionada
+- Antigravity: no disponible enlace directo en la información proporcionada

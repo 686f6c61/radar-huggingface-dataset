@@ -2,94 +2,90 @@
 
 ## Resumen
 
-Cadent-31B-Joi es un modelo de lenguaje de 30.697.345.596 par\u00e1metros (aproximadamente 31B) desarrollado originalmente por el usuario forJoi y publicado en Hugging Face. La versi\u00f3n aqu\u00ed descrita es una cuantizaci\u00f3n GGUF realizada por mradermacher, un conocido creador de cuantizaciones est\u00e1ticas para la comunidad. El modelo se etiqueta con la arquitectura gemma4, lo que sugiere que deriva de la familia Gemma de Google, aunque esta informaci\u00f3n no se confirma en la model card.
+Cadent-31B-Joi-GGUF es la versión cuantizada en formato GGUF del modelo Cadent-31B-Joi, desarrollado originalmente por el usuario forJoi y convertido a GGUF por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 30.700 millones de parámetros, construido sobre la arquitectura Gemma 4 (según la etiqueta `gemma4` de la model card), orientado a conversación, razonamiento y modo de pensamiento, con especial atención al idioma chino.
 
-El modelo est\u00e1 orientado a conversaci\u00f3n y razonamiento, con soporte declarado para modo thinking (etiquetas think) y capacidades multimodales, tal como indica la presencia de ficheros mmproj en el repositorio. Su idioma principal declarado es el chino (zh), lo que lo posiciona como una opci\u00f3n para aplicaciones en ese idioma. La licencia es Apache 2.0, lo que facilita su uso comercial.
+El modelo base está publicado bajo licencia Apache 2.0, lo que facilita su uso comercial y su integración en productos y servicios. Esta versión GGUF resulta relevante porque permite ejecutar un modelo de 31B parámetros en hardware de consumo mediante cuantizaciones que van desde Q2_K (12 GB) hasta Q8_0 (32,7 GB), además de incluir ficheros mmproj para capacidades multimodales.
 
-Esta ficha es relevante porque documenta una cuantizaci\u00f3n GGUF reciente de un modelo de 31B con capacidades de razonamiento y visi\u00f3n, pensada para despliegue local en hardware de consumo. No obstante, la informaci\u00f3n p\u00fablica disponible es limitada: el modelo original no incluye una model card detallada con datos de entrenamiento, benchmarks ni especificaciones completas.
+La ficha se centra en la versión cuantizada, que conserva las capacidades del modelo original pero añade la portabilidad del formato GGUF para su uso con llama.cpp, Ollama y otros runners compatibles. No se dispone de información detallada sobre el entrenamiento ni sobre benchmarks publicados en la documentación proporcionada.
 
-## Especificaciones t\u00e9cnicas
+## Especificaciones tecnicas
 
-| Par\u00e1metro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | gemma4 (seg\u00fan tags; detalles no disponibles) |
-| Par\u00e1metros totales | 30.697.345.596 (~31B) |
-| Par\u00e1metros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (etiqueta `gemma4` en la model card; detalles no disponibles) |
+| Parametros totales | 30.697.345.596 (~30,7B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizaci\u00f3n | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16 (mmproj en Q8_0 y f16) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
 | Idiomas soportados | chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones); modelo base en safetensors |
+| Formato de pesos | GGUF (cuantizaciones) y safetensors (modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna m\u00e1s all\u00e1 del tag gemma4, que apunta a un transformer denso derivado de la familia Gemma. No se especifica si emplea atenci\u00f3n lineal, decodificaci\u00f3n especulativa u otras innovaciones. Tampoco se documentan el n\u00famero de tokens de entrenamiento, la composici\u00f3n del dataset ni si se aplicaron t\u00e9cnicas de RLHF o DPO.
+La model card identifica el modelo con la etiqueta `gemma4`, lo que sugiere que el modelo base forJoi/Cadent-31B-Joi se construye sobre la familia Gemma 4 de Google, aunque no se detalla la arquitectura interna (número de capas, cabezas de atención, uso de atención lineal o decodificación especulativa). El recuento de parámetros de safetensors confirma 30.697.345.596 parámetros totales, coherente con un modelo denso de ~31B.
 
-Lo que s\u00ed se deduce de los ficheros del repositorio es la presencia de un componente multimodal (mmproj), lo que indica que el modelo original incorpora capacidad de visi\u00f3n. Las cuantizaciones son est\u00e1ticas (quantize_version 2, output_tensor_quantised 1) y no se ofrecen versiones con imatrix en el momento de la publicaci\u00f3n. El autor indica que podr\u00edan solicitarse mediante una discusi\u00f3n en la comunidad.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF, DPO u otras fases de alineación. La model card indica únicamente que el modelo está orientado a conversación, razonamiento y modo de pensamiento (etiquetas think), y que su idioma principal es el chino. Esta versión concreta es una cuantización estática realizada por mradermacher, sin cuantizaciones ponderadas por imatrix disponibles en el momento de la publicación.
 
 ## Capacidades
 
-- Generaci\u00f3n de texto conversacional en chino.
-- Razonamiento con modo thinking (etiquetas think).
-- Capacidad multimodal: el repositorio incluye ficheros mmproj, lo que sugiere soporte de entrada de im\u00e1genes.
-- Razonamiento multi-paso (etiqueta reasoning).
-- No se documenta soporte expl\u00edcito de tool calling o function calling.
-- No se documenta soporte de agentes ni de audio.
-- Cobertura multiling\u00fce limitada al chino seg\u00fan la model card.
+- Generación de texto conversacional multi-turno.
+- Razonamiento y modo de pensamiento (etiquetas think), según las etiquetas de la model card.
+- Capacidades multimodales: la presencia de ficheros `mmproj` indica soporte de entrada de imágenes junto con texto.
+- Soporte del idioma chino como idioma principal declarado.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- No se especifica soporte explícito de tool calling, function calling ni razonamiento agéntico multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional en chino: el modelo puede mantener di\u00e1logos multi-turno en chino gracias a su orientaci\u00f3n conversacional y su tama\u00f1o de 31B, adecuado para respuestas coherentes en dominios generales.
-- Razonamiento con cadena de pensamiento: el modo thinking permite usarlo en tareas que requieren descomposici\u00f3n expl\u00edcita de problemas, como an\u00e1lisis de textos o resoluci\u00f3n de preguntas complejas en chino.
-- An\u00e1lisis de im\u00e1genes con descripci\u00f3n textual: gracias al componente mmproj, puede emplearse para tareas de visi\u00f3n-lenguaje como descripci\u00f3n de im\u00e1genes o extracci\u00f3n de informaci\u00f3n visual, siempre que se despliegue con el proyector adecuado.
-- Despliegue local en estaci\u00f3n de trabajo: las cuantizaciones Q4_K_S (17,9 GB) permiten ejecutarlo en GPUs de consumo con 24 GB de VRAM, lo que facilita prototipado sin infraestructura cloud.
-- Investigaci\u00f3n en modelos chinos: sirve como base para experimentos de ajuste fino o evaluaci\u00f3n comparativa en tareas en chino dentro de entornos acad\u00e9micos.
-- Generaci\u00f3n de contenido en chino para blogs o documentaci\u00f3n t\u00e9cnica: su licencia Apache 2.0 permite integrarlo en pipelines de generaci\u00f3n de texto con fines comerciales.
+- Asistente conversacional en chino: el modelo puede gestionar diálogos multi-turno en chino gracias a su orientación conversacional y su tamaño de 31B parámetros, adecuado para respuestas coherentes en contextos de atención al cliente o asistentes virtuales.
+- Razonamiento con cadena de pensamiento: el modo de pensamiento (etiquetas think) permite usarlo en tareas que requieren descomposición explícita de problemas, como análisis de casos o resolución de dudas complejas.
+- Procesamiento de documentos con imágenes: los ficheros mmproj habilitan la entrada multimodal, útil para extraer información de capturas, gráficos o formularios escaneados combinados con texto.
+- Despliegue local en hardware de consumo: las cuantizaciones Q4_K_M (18,8 GB) y Q5_K_M (21,9 GB) permiten ejecutar el modelo en GPUs de gama alta para consumo o en configuraciones con memoria unificada, sin depender de la nube.
+- Prototipado e investigación: al estar en formato GGUF y con licencia Apache 2.0, es adecuado para experimentación académica y evaluación comparativa de modelos de ~31B en entornos con recursos limitados.
+- Integración en pipelines con llama.cpp u Ollama: la disponibilidad de múltiples cuantizaciones facilita ajustar el equilibrio entre calidad y latencia según el hardware disponible en producción.
+- Aplicaciones multilingües con foco en chino: útil para traducción, resumen o generación de contenido dirigido al mercado chino, aunque con cobertura limitada en otros idiomas según la model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informaci\u00f3n disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia seg\u00fan cuantizaci\u00f3n:
-  - Q2_K (12,0 GB): cabe en GPUs de 16 GB.
-  - Q4_K_S (17,9 GB): requiere ~18-20 GB de VRAM; cabe en RTX 4090 (24 GB).
-  - Q5_K_M, Q6_K y Q8_0: requieren entre ~22 GB y ~33 GB; Q8_0 necesita GPU de 40 GB o m\u00e1s (A100 40GB, A6000).
-  - f16: ~62 GB, requiere A100 80GB o H100.
-- GPU recomendadas: RTX 4090 para Q4_K_S y Q5_K_M; A100 40GB o A6000 para Q6_K/Q8_0; A100 80GB/H100 para f16.
-- Cabe en GPU de consumo: s\u00ed, en RTX 4090 (24 GB) con Q4_K_S o Q4_K_M; en GPUs de 16 GB solo con Q2_K.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF (por ejemplo, llama-cpp-python). Para el componente multimodal se requiere el fichero mmproj correspondiente.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia según cuantización: Q2_K ~12 GB, Q3_K_S ~13,9 GB, Q3_K_M ~15,4 GB, Q3_K_L ~16,7 GB, IQ4_XS ~17 GB, Q4_K_S ~17,9 GB, Q4_K_M ~18,8 GB, Q5_K_S ~21,4 GB, Q5_K_M ~21,9 GB, Q6_K ~25,3 GB, Q8_0 ~32,7 GB. Añadir ~0,9-1,3 GB si se usa el componente multimodal mmproj.
+- GPU recomendadas: para Q8_0 se recomienda una GPU con 40 GB o más (A100 40 GB, A100 80 GB, H100); para Q6_K una GPU de 32 GB (V100 32 GB, A100 40 GB); para Q4_K_M y Q5_K_M una GPU de 24 GB (RTX 3090, RTX 4090, A10G 24 GB).
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) con cuantizaciones Q4_K_M o Q5_K_M; en GPUs de 16 GB solo con Q2_K o Q3_K_S, con pérdida notable de calidad.
+- Opciones de despliegue: llama.cpp, Ollama, y otros runners compatibles con GGUF; el modelo base también puede servirse con vLLM o TGI usando los pesos safetensors.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Par\u00e1metros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Cadent-31B-Joi (GGUF) | ~31B | no disponible | Apache 2.0 | Hugging Face (mradermacher) |
-| Gemma 2 27B | 27B | 8K | Gemma license | Hugging Face |
-| Qwen2.5 32B | 32B | 128K | Apache 2.0 | Hugging Face |
-| Yi 34B | 34B | 200K | Apache 2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Cadent-31B-Joi (este) | ~30,7B | no disponible | Apache 2.0 | GGUF, safetensors | Hugging Face |
+| Gemma 2 27B | 27B | 8K | Gemma license | safetensors, GGUF | Hugging Face, Ollama |
+| Qwen2.5 32B | 32,5B | 128K | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
+| Mistral Small 24B | 24B | 128K | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
 
-La comparaci\u00f3n es aproximada: no se dispone de datos de rendimiento del modelo para contrastar con las alternativas. La principal diferencia es su orientaci\u00f3n al chino y su componente multimodal, frente a alternativas m\u00e1s documentadas y con contexto mayor.
+La comparación se ofrece a nivel de categoría (modelos densos de 24-32B parámetros), ya que no se dispone de datos de benchmarks del modelo evaluado. Cadent-31B-Joi destaca por su licencia Apache 2.0 y su orientación al chino, mientras que alternativas como Qwen2.5 32B ofrecen contextos mucho mayores y mayor cobertura multilingüe documentada.
 
 ## Limitaciones y advertencias
 
-- Informaci\u00f3n p\u00fablica muy limitada: no hay model card del modelo original con detalles de entrenamiento, sesgos o evaluaci\u00f3n.
-- Idiomas: solo se declara chino; el rendimiento en castellano u otros idiomas no est\u00e1 garantizado.
-- Riesgo de alucinaci\u00f3n: inherente a modelos de este tama\u00f1o sin evaluaci\u00f3n publicada; no hay datos que lo cuantifiquen.
-- Sesgos: no documentados; se desconoce la composici\u00f3n del dataset de entrenamiento.
-- Licencia Apache 2.0 permite uso comercial, pero el autor de la cuantizaci\u00f3n no ofrece garant\u00edas sobre el modelo base.
-- Las cuantizaciones est\u00e1ticas pueden degradar la calidad frente a versiones con imatrix, que no est\u00e1n disponibles.
-- Para uso multimodal es imprescindible descargar el fichero mmproj adecuado; sin \u00e9l, el modelo funciona solo como texto.
-- No se documenta soporte de tool calling, lo que limita su uso en pipelines de agentes.
+- Idiomas: la model card declara únicamente chino como idioma soportado; el rendimiento en castellano u otros idiomas no está garantizado y puede ser deficiente.
+- Sesgos: no se documentan evaluaciones de sesgo; al estar orientado a chino, puede reflejar sesgos culturales y lingüísticos de sus datos de entrenamiento.
+- Alucinación: no se han publicado evaluaciones de fiabilidad; como todo modelo generativo de 31B, existe riesgo de alucinación, especialmente en dominios especializados.
+- Contexto: se desconoce la longitud máxima de contexto, lo que dificulta planificar su uso en tareas de contexto largo.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base forJoi/Cadent-31B-Joi por si hubiera restricciones adicionales no reflejadas en las etiquetas.
+- Cuantizaciones de baja precisión: Q2_K y Q3_K_S degradan notablemente la calidad; para producción se recomienda Q4_K_M o superior.
+- Componente multimodal: los ficheros mmproj deben cargarse junto con el modelo para habilitar la visión; no todos los runners los soportan de forma homogénea.
+- Sin benchmarks publicados: no es posible comparar su rendimiento real con alternativas sin evaluaciones independientes.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Cadent-31B-Joi-GGUF
+- Repositorio Hugging Face (esta versión GGUF): https://huggingface.co/mradermacher/Cadent-31B-Joi-GGUF
 - Modelo base: https://huggingface.co/forJoi/Cadent-31B-Joi
-- P\u00e1gina de descargas del cuantizador: https://hf.tst.eu/model#Cadent-31B-Joi-GGUF
-- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gr\u00e1fica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantizaci\u00f3n: https://huggingface.co/mradermacher/model_requests
+- Página de descargas del autor: https://hf.tst.eu/model#Cadent-31B-Joi-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests

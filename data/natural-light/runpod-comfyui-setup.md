@@ -2,74 +2,87 @@
 
 ## Resumen
 
-Este repositorio no es un modelo de IA, sino un conjunto de scripts y flujos de trabajo diseñados para reconstruir rápidamente un entorno ComfyUI en RunPod, una plataforma de GPU en la nube. El autor, natural-light, lo publica bajo licencia BSD-2-Clause. Su propósito es reducir el tiempo de configuración de un entorno de generación de imágenes a unos 10-15 minutos, automatizando la descarga de modelos desde Hugging Face y Civitai, la instalación de nodos personalizados desde GitHub y la configuración de workflows.
+`natural-light/runpod-comfyui-setup` no es un modelo de IA, sino un repositorio de scripts y flujos de trabajo para reconstruir rápidamente un entorno de ComfyUI sobre RunPod. Lo publica el usuario `natural-light` en Hugging Face bajo licencia BSD-2-Clause, y su propósito es automatizar la descarga de modelos, LoRA, workflows y nodos personalizados desde Hugging Face, Civitai y GitHub mediante un único script `setup.sh`.
 
-Aunque no contiene pesos ni arquitectura de red neuronal, es una herramienta relevante para desarrolladores e investigadores que necesitan desplegar entornos ComfyUI reproducibles en la nube, especialmente en RunPod. El repositorio incluye un script principal `setup.sh` que orquesta todas las tareas, junto con archivos de configuración para listar modelos, LoRAs, workflows y nodos personalizados.
+El problema que resuelve es operativo: en lugar de configurar manualmente un pod de RunPod con ComfyUI (descargando checkpoints, pegando workflows, clonando nodos), el repositorio centraliza todas esas dependencias en ficheros de texto (`hf_models.txt`, `workflow_files.txt`, `custom_nodes.txt`, `civitai_models.txt`) y las instala de forma reproducible. El autor declara un objetivo explícito de reconstrucción en aproximadamente 10-15 minutos.
+
+Dado que no contiene pesos ni arquitectura de red neuronal, no procede hablar de parámetros, contexto o cuantización. Su relevancia es la de una herramienta de infraestructura para equipos que despliegan pipelines de generación de imágenes con ComfyUI en la nube, no la de un modelo evaluable con benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio de scripts bash) |
-| Parametros totales | No aplica |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | Documentacion en japones; scripts en ingles |
+| Arquitectura | no aplica (conjunto de scripts shell y workflows de ComfyUI) |
+| Parametros totales | no disponible (no es un modelo) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no aplica |
+| Tipos de cuantizacion | no aplica (los modelos descargados dependen de las fuentes configuradas) |
+| Idiomas soportados | no disponible (documentación en japonés; scripts en shell) |
 | Licencia | BSD-2-Clause |
-| Formato de pesos | No aplica (no contiene pesos) |
+| Formato de pesos | no aplica (descarga checkpoints, LoRA y workflows de terceros) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: este repositorio no contiene un modelo entrenado. Se trata de un conjunto de scripts de automatización para el despliegue de ComfyUI en RunPod. La "arquitectura" del repositorio es una estructura de directorios con scripts (`setup.sh`, `download_hf.sh`, `install_nodes.sh`, `download_civitai.sh`) y archivos de texto que listan recursos (`hf_models.txt`, `workflow_files.txt`, `custom_nodes.txt`, `civitai_models.txt`). No hay datos de entrenamiento, ni proceso de RLHF o DPO.
+No hay arquitectura de red neuronal ni proceso de entrenamiento. El repositorio se organiza como un conjunto de scripts de shell orquestados por `setup.sh`, que ejecuta secuencialmente cuatro fases: descarga de modelos de Hugging Face, descarga de workflows de Hugging Face, instalación de nodos personalizados desde GitHub y descarga de modelos de Civitai. La configuración se gestiona mediante `config.env`, creado a partir de `config.env.default`, donde se definen `HF_TOKEN` y `CIVITAI_TOKEN` para acceder a repositorios privados.
+
+La pieza técnica más destacable es `download_civitai.sh`, que implementa reanudación de descargas: si se interrumpe la transferencia de un modelo de gran tamaño, volver a ejecutar el script continúa desde el punto de corte. `install_nodes.sh` clona los repositorios listados en `custom_nodes.txt` dentro de `custom_nodes` de ComfyUI; en la versión documentada instala `rgthree-comfy`. La estructura de directorios separa scripts, listas de dependencias y carpeta `workflows/`.
 
 ## Capacidades
 
-- Automatiza la descarga de modelos desde Hugging Face, incluyendo repositorios privados mediante token de acceso.
-- Descarga workflows de ComfyUI desde Hugging Face.
-- Instala custom nodes clonando repositorios de GitHub (por defecto `rgthree-comfy`).
-- Descarga modelos desde Civitai, con soporte para reanudar descargas interrumpidas.
-- Ejecución completa mediante `./setup.sh` que procesa en orden: modelos HF, workflows HF, custom nodes, y modelos Civitai.
-- Permite configurar tokens de acceso a través de `config.env` (copiando `config.env.default`).
+- Automatización de la descarga de modelos desde Hugging Face, incluidos repositorios privados mediante token.
+- Descarga automatizada de LoRA desde repositorios privados de Hugging Face.
+- Descarga de workflows de ComfyUI definidos en `workflow_files.txt`.
+- Instalación de nodos personalizados de ComfyUI clonando repositorios de GitHub.
+- Descarga de modelos desde Civitai con soporte de reanudación para ficheros grandes.
+- Configuración declarativa mediante ficheros de texto, lo que permite versionar el entorno.
+- Ejecución en un solo paso con `setup.sh` sobre la plantilla de ComfyUI de RunPod.
+- Empaquetado alternativo: crear `scripts.tar.gz` con el `config.env` propio y descomprimirlo en `/workspace/runpod-slim/`.
 
 ## Casos de uso
 
-- Despliegue rápido de un entorno ComfyUI en RunPod para un equipo de diseño: se copian los scripts al workspace, se configuran tokens y se ejecuta `setup.sh` para tener todos los modelos y nodos listos en minutos.
-- Reproducibilidad de entornos de generación de imágenes: al mantener listas de modelos, workflows y nodos en archivos de texto, se puede reconstruir el mismo entorno en cualquier pod de RunPod.
-- Automatización de instalación de custom nodes: en lugar de instalar manualmente cada nodo, se listan los repositorios en `custom_nodes.txt` y el script los clona automáticamente.
-- Gestión de modelos privados: con `HF_TOKEN` se pueden descargar LoRA y modelos desde repositorios privados de Hugging Face.
-- Descarga de modelos grandes desde Civitai con reanudación: si la conexión se interrumpe, volver a ejecutar `download_civitai.sh` continúa la descarga desde el punto de corte.
-- Creación de paquetes de configuración portables: generar un `scripts.tar.gz` con `config.env` personalizado y descomprimirlo en el workspace para una configuración instantánea.
+- Reconstrucción de entornos efímeros en RunPod: tras apagar o recrear un pod, ejecutar `setup.sh` restaura modelos, LoRA, workflows y nodos en una sola pasada, evitando configuración manual repetitiva.
+- Estandarización de equipos de generación de imágenes: un `scripts.tar.gz` versionado en git permite que varios miembros del equipo trabajen con exactamente el mismo conjunto de checkpoints y workflows.
+- Plantillas de cliente o proyecto: mantener un `config.env` y listas de modelos distintas por cliente permite levantar entornos aislados con sus propios recursos en el mismo flujo de trabajo.
+- Recuperación tras fallos de red en descargas pesadas: el reanudado de Civitai evita reiniciar la descarga completa de checkpoints de varios gigabytes cuando la conexión se corta.
+- Integración de LoRA privados en producción: el soporte de repositorios privados de Hugging Face permite desplegar adaptadores internos sin exponerlos públicamente.
+- Preparación de demos y pruebas de concepto: al reducir el aprovisionamiento a 10-15 minutos según el autor, es viable crear y destruir entornos por sesión de evaluación.
+- Mantenimiento de nodos personalizados: centralizar `custom_nodes.txt` facilita auditar y actualizar las extensiones de ComfyUI que usa el pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Este repositorio no contiene un modelo que pueda ser evaluado con métricas estándar de IA.
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento declarado por el autor es un tiempo de reconstrucción del entorno de aproximadamente 10-15 minutos en RunPod, sin especificar hardware ni tamaño de los modelos descargados.
 
 ## Requisitos de hardware
 
-- No aplica: el repositorio no tiene requisitos de hardware propios, ya que está pensado para ejecutarse en un pod de RunPod con un template de ComfyUI preinstalado.
-- El script se ejecuta en un entorno Linux (RunPod usa contenedores basados en Linux).
-- Para ejecutar ComfyUI con modelos de difusión se recomienda una GPU con al menos 8 GB de VRAM (por ejemplo, RTX 3080 o superior), pero esto depende de los modelos concretos que se descarguen.
-- El despliegue se realiza típicamente en un pod RunPod con una GPU como RTX 4090 o A100, según las necesidades de generación de imágenes.
+- VRAM estimada: no aplica al repositorio; depende de los modelos de difusión que se descarguen y ejecuten en ComfyUI.
+- GPU recomendadas: no disponible en la información proporcionada; el autor solo indica el uso de la plantilla de ComfyUI de RunPod, sin especificar tipos de GPU.
+- GPU de consumo: no disponible; la viabilidad depende de los checkpoints configurados en `hf_models.txt` y `civitai_models.txt`.
+- Almacenamiento: se requiere espacio persistente en `/workspace/runpod-slim/` para alojar modelos, LoRA y nodos; el volumen necesario no está cuantificado en la documentación.
+- Opciones de despliegue: RunPod con la plantilla de ComfyUI; ejecución de `setup.sh` desde `/workspace/runpod-slim/` y reinicio posterior de ComfyUI.
+- Latencia y throughput: no disponibles; no se documentan métricas de inferencia.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe una categoría de "modelos" comparable, ya que este repositorio es una herramienta de configuración y no un modelo de IA.
+No disponible. No se han identificado en la información proporcionada proyectos comparables de automatización de entornos ComfyUI en RunPod, ni se trata de un modelo con el que comparar parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no se puede usar directamente para generar imágenes ni texto; solo configura el entorno para ejecutar ComfyUI.
-- Requiere credenciales válidas (HF_TOKEN, CIVITAI_TOKEN) para acceder a repositorios privados o descargas autenticadas.
-- La documentación está en japonés, lo que puede ser una barrera para desarrolladores que no dominen ese idioma.
-- El script asume que el entorno RunPod ya tiene ComfyUI instalado y en estado "Ready". No gestiona la instalación de ComfyUI en sí.
-- No se garantiza que los enlaces a modelos o workflows en los archivos de texto estén actualizados; el usuario debe mantenerlos.
-- La licencia BSD-2-Clause permite uso comercial, pero los modelos descargados pueden tener sus propias licencias que deben respetarse.
+- No es un modelo de IA: no genera texto, imágenes ni código; es un conjunto de scripts de aprovisionamiento.
+- Dependencia de servicios externos: Hugging Face, Civitai y GitHub; una caída o cambio de API rompe el proceso de instalación.
+- Requiere tokens válidos (`HF_TOKEN`, `CIVITAI_TOKEN`) para repositorios privados; su gestión inadecuada puede exponer credenciales si se incluyen en `scripts.tar.gz` compartidos.
+- Dependencia de la estructura de la plantilla de ComfyUI de RunPod y de la ruta `/workspace/runpod-slim/`; cambios en la plantilla pueden invalidar los scripts.
+- Solo se documenta la instalación de `rgthree-comfy` como nodo personalizado; la lista de nodos es mínima y debe ampliarse manualmente.
+- No hay control de versiones fijado (clonado de ramas por defecto de GitHub), lo que puede introducir cambios no reproducibles entre ejecuciones.
+- No se documentan requisitos de espacio en disco ni comprobaciones de integridad de las descargas.
+- Licencia BSD-2-Clause: permisiva para uso comercial, pero los modelos, LoRA y workflows descargados quedan sujetos a sus propias licencias, que el repositorio no verifica.
+- Documentación únicamente en japonés; no hay versión en castellano ni en inglés.
+- Cero descargas y cero likes en el momento de la consulta: sin validación por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/natural-light/runpod-comfyui-setup
-- Documentación de RunPod para ComfyUI: https://docs.runpod.io/tutorials/pods/comfyui
-- Guía de RunPod para ComfyUI en Serverless: https://docs.runpod.io/tutorials/serverless/comfyui
-- Tutorial externo sobre ComfyUI en RunPod: https://smartart.live/articles/259-how-to-run-comfyui-on-runpod-generate-ai-images-faster-than-ever-with-cloud-gpus.html
-- Tutorial para principiantes en promptingpixels: https://www.promptingpixels.com/tutorial/comfyui-on-runpod
-- Vídeo de RunPod Tutorial 2026: https://www.youtube.com/watch?v=5NTZLYcLdPQ
+- RunPod: https://www.runpod.io/
+- ComfyUI: https://github.com/comfyanonymous/ComfyUI
+- Nodo `rgthree-comfy`: https://github.com/rgthree/rgthree-comfy
+- Hugging Face: https://huggingface.co/
+- Civitai: https://civitai.com/

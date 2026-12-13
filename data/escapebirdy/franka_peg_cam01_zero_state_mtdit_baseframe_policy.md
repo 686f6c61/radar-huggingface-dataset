@@ -2,55 +2,55 @@
 
 ## Resumen
 
-`franka_peg_cam01_zero_state_mtdit_baseframe_policy` es una política de robótica (visuomotor policy) entrenada con LeRobot, la librería de Hugging Face para aprendizaje por imitación en robótica. La desarrolla el usuario `escapebirdy` y resuelve una tarea concreta: el ensamblaje de una clavija (peg) con un brazo Franka, a partir de observaciones de cámara en espacio de estado cero y en un marco de referencia base. No es un modelo de lenguaje: es un modelo de control que mapea observaciones visuales y de estado a acciones motoras.
+`franka_peg_cam01_zero_state_mtdit_baseframe_policy` es una política de robótica (policy) entrenada con LeRobot para tareas de inserción de clavija (peg insertion) sobre un brazo Franka, utilizando una única cámara (`cam01`) y estado inicial cero. El modelo lo publica el usuario `escapebirdy` en Hugging Face y se enmarca en la familia de políticas `multi_task_dit` (Multi-Task Diffusion Transformer), una arquitectura de imitación basada en difusión condicionada por observaciones multimodales.
 
-La arquitectura declarada es `multi_task_dit` (multi-task diffusion transformer), un transformer de difusión condicionado por tareas y observaciones, con 249.043.722 parámetros en formato safetensors y un repositorio de 1,0 GB. Está entrenada sobre el dataset `escapebirdy/franka_peg_cam012_baseframe` y se publica bajo licencia Apache 2.0.
+Con 249.043.722 parámetros y un repositorio de 2 GB en formato safetensors, no es un modelo de lenguaje: es un controlador neuronal que mapea observaciones (imágenes de cámara y estado del robot) a acciones de control de bajo nivel. Su relevancia radica en que demuestra el flujo completo de LeRobot para entrenar, versionar y desplegar políticas de imitación reutilizables en brazos Franka, con licencia Apache 2.0 y artefactos listos para inferencia.
 
-Su relevancia es práctica: ejemplifica el flujo completo de LeRobot para entrenar, publicar y desplegar políticas de manipulación robótica con un transformer de difusión, lo que permite reproducir experimentos de ensamblaje tipo peg-in-hole en un Franka y adaptarlos a otras tareas de inserción.
+La model card es una plantilla genérica de LeRobot sin detalles específicos de entrenamiento, hiperparámetros ni datos de benchmark; toda la información técnica disponible proviene de los metadatos del repositorio y del dataset asociado `escapebirdy/franka_peg_cam012_baseframe`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | multi_task_dit (diffusion transformer multi-tarea) |
-| Parámetros totales | 249.043.722 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo de robótica, no de lenguaje) |
+| Arquitectura | Multi-Task Diffusion Transformer (multi_task_dit) para políticas de imitación robótica |
+| Parametros totales | 249.043.722 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (política de control; ventana de observación no especificada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo de robótica, sin capacidades lingüísticas) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Librería | lerobot |
+| Librería | LeRobot |
 | Pipeline | robotics |
 | Dataset de entrenamiento | escapebirdy/franka_peg_cam012_baseframe |
-| Tamaño del repositorio | 1,0 GB |
-| Descargas | 283 |
+| Tamaño del repositorio | 2.0 GB |
+| Descargas | 425 |
 | Fecha de creación | 2026-11-30 |
-| Última actualización | 2026-12-07 |
+| Última actualización | 2026-12-12 |
 
 ## Arquitectura y entrenamiento
 
-La política se basa en un diffusion transformer multi-tarea (`multi_task_dit`): un transformer que aprende a generar secuencias de acciones mediante un proceso de difusión, condicionado por las observaciones (imágenes de cámara y estado del robot) y por la identidad de la tarea. El nombre del modelo indica que opera en el marco de referencia base (`baseframe`) y con cámara 01 (`cam01`), con estado inicial cero (`zero_state`), lo que sugiere un condicionamiento específico sobre la pose inicial y la vista de la cámara.
+La política se basa en `multi_task_dit`, un Diffusion Transformer (DiT) adaptado a imitación multi-tarea en robótica. En este paradigma, el modelo aprende una distribución de acciones condicionada por observaciones (imágenes de cámara y estado del robot) mediante un proceso de difusión: parte de ruido y lo denoisa iterativamente hasta producir una secuencia de acciones de control. El sufijo `baseframe` indica que las acciones se expresan en el marco base del robot, y `zero_state` sugiere que la política se inicializa o condiciona con un estado inicial cero.
 
-El entrenamiento se realizó con LeRobot sobre el dataset `franka_peg_cam012_baseframe`, orientado a la tarea de inserción de clavija con un Franka. La model card no detalla el número de tokens, la composición del dataset ni si hubo RLHF o DPO; estos datos figuran como no disponibles. Tampoco se documentan innovaciones técnicas adicionales más allá del uso de difusión sobre transformer para política visuomotora.
+El entrenamiento se realizó con LeRobot sobre el dataset `escapebirdy/franka_peg_cam012_baseframe`, orientado a la tarea de inserción de clavija en un Franka. No se dispone de información sobre el número de tokens, episodios, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.). La model card no documenta hiperparámetros de entrenamiento ni la configuración exacta del DiT.
 
 ## Capacidades
 
-- Control visuomotor de un brazo Franka para tareas de ensamblaje peg-in-hole.
-- Generación de trayectorias de acción condicionadas por imágenes de cámara y estado del robot.
-- Soporte multi-tarea: la arquitectura `multi_task_dit` permite condicionar por tarea dentro del mismo modelo.
-- Operación en marco de referencia base (`baseframe`), lo que facilita la generalización a distintas poses iniciales.
-- Entrenamiento y evaluación integrados en el ecosistema LeRobot (`lerobot-train`, `lerobot-record`).
-- No dispone de tool calling, function calling, razonamiento multi-paso simbólico ni capacidades multilingües: es un modelo de control motor, no de lenguaje.
+- Control robótico de bajo nivel: genera secuencias de acciones articulares para un brazo Franka en tareas de inserción de clavija.
+- Imitación visual: condiciona las acciones en observaciones de una cámara (`cam01`), lo que permite aprendizaje a partir de demostraciones.
+- Multi-tarea: la arquitectura `multi_task_dit` está diseñada para compartir un mismo modelo entre varias tareas del dataset.
+- Representación en marco base: las acciones se predicen respecto al marco base del robot, lo que facilita la generalización entre posiciones.
+- Integración con LeRobot: compatible con los comandos `lerobot-train` y `lerobot-record` para entrenamiento y evaluación.
+- No dispone de tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingües ni modo thinking.
 
 ## Casos de uso
 
-- Ensamblaje peg-in-hole en producción: la política ejecuta la inserción de una clavija en un orificio con un Franka, usando la cámara 01 como entrada visual y el marco base como referencia; es adecuada porque está entrenada específicamente sobre esa tarea y ese robot.
-- Reproducción de experimentos de LeRobot: sirve como checkpoint de referencia para validar el pipeline `lerobot-train` y `lerobot-record` con la configuración `so100_follower`, permitiendo comparar resultados con otras políticas.
-- Base para fine-tuning en tareas de inserción: al ser multi-tarea y Apache 2.0, se puede reentrenar sobre nuevos datasets de ensamblaje con distintas geometrías de clavija.
-- Evaluación de políticas visuomotoras: útil como línea base en benchmarks internos de manipulación para medir éxito de inserción y robustez ante variaciones de pose.
-- Investigación en difusión aplicada a robótica: permite estudiar el comportamiento de un diffusion transformer de 249 M de parámetros en control continuo de acciones.
-- Prototipado en laboratorio: con 1,0 GB de pesos, se puede desplegar en un puesto de trabajo con GPU de gama media para pruebas de manipulación en un Franka real o simulado.
+- Inserción de clavija en línea de montaje: la política ejecuta la secuencia de aproximación y acoplamiento sobre un Franka, usando la cámara `cam01` para corregir la alineación en tiempo real.
+- Evaluación de políticas de imitación: sirve como checkpoint de referencia para comparar variantes de `multi_task_dit` sobre el mismo dataset, gracias a su integración con `lerobot-record`.
+- Investigación en aprendizaje por imitación: permite reproducir el pipeline completo de LeRobot (entrenamiento, versionado en Hub, inferencia) con una política de 249 M de parámetros.
+- Prototipado de tareas de ensamblaje: el modelo se puede reentrenar con el dataset asociado para adaptar la inserción a nuevas geometrías de clavija.
+- Benchmarking de control visual: al usar una sola cámara, es útil para medir la contribución de la visión frente a políticas con múltiples cámaras (`cam012`).
+- Despliegue en laboratorio con hardware Franka: el checkpoint en safetensors se carga directamente en el stack LeRobot para experimentos de manipulación diestra.
 
 ## Benchmarks y rendimiento
 
@@ -58,36 +58,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 249 M de parámetros en safetensors (1,0 GB), la inferencia en precisión completa requiere del orden de 1-2 GB de VRAM, y en cuantización de 8 bits aproximadamente 0,5-1 GB (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: no disponible; por tamaño, cualquier GPU con al menos 4 GB de VRAM debería bastar para inferencia.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares, dado el tamaño del modelo.
-- Opciones de despliegue: LeRobot (`lerobot-record` con `--policy.path`) y, en su caso, exportación a otros runtimes; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo de robótica.
+- VRAM estimada para inferencia: no disponible en la model card; con 249 M de parámetros en safetensors, la carga en precisión nativa requiere aproximadamente 1 GB de pesos, más memoria para activaciones y búferes de difusión.
+- GPU recomendadas: no especificadas por el autor; por tamaño, una GPU con al menos 8 GB de VRAM (RTX 3060/4060, RTX 4090) debería ser suficiente para inferencia.
+- Cabe en GPU de consumo: probablemente sí, dado el tamaño del modelo, aunque no hay confirmación oficial.
+- Opciones de despliegue: LeRobot (`lerobot-record` con `--policy.path`), con soporte de PyTorch y safetensors; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI (no aplicables a políticas robóticas).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| franka_peg_cam01_zero_state_mtdit_baseframe_policy | 249.043.722 | no disponible | Peg-in-hole Franka | Apache 2.0 | Hugging Face |
-| Políticas ACT de LeRobot | no disponible | no disponible | Manipulación general | Apache 2.0 | Hugging Face / LeRobot |
-| Políticas Diffusion Policy | no disponible | no disponible | Manipulación visuomotora | variable | Repositorios de investigación |
+| `franka_peg_cam01_zero_state_mtdit_baseframe_policy` | 249 M | no aplica | Inserción de clavija (1 cámara) | Apache 2.0 | Hugging Face (LeRobot) |
+| Variantes `multi_task_dit` del mismo autor (p. ej. con `cam012`) | no disponible | no aplica | Inserción de clavija (multicámara) | Apache 2.0 | Hugging Face |
+| Políticas ACT de LeRobot | no disponible | no aplica | Imitación robótica genérica | Apache 2.0 | Hugging Face / LeRobot |
 
-No se dispone de datos de rendimiento comparables entre estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas; la comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo específico para una tarea y un robot (Franka, cámara 01, marco base); no es un modelo generalista y su rendimiento fuera de esa configuración no está garantizado.
-- La model card está incompleta: indica "Model type not recognized" y no documenta parámetros de entrenamiento, composición del dataset ni métricas.
-- No se han publicado benchmarks ni tasas de éxito, por lo que no se puede evaluar su robustez en producción.
-- Riesgo de fallo ante cambios de iluminación, posición de cámara, geometría de la clavija o del orificio no cubiertos en el dataset de entrenamiento.
-- Sesgos conocidos: no documentados; al entrenarse sobre un dataset limitado, puede sobreajustarse a las condiciones de recogida.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte.
-- No apta para tareas de lenguaje, razonamiento simbólico ni interacción conversacional.
+- Sesgos conocidos: no documentados; al entrenarse sobre un dataset específico de Franka, la política puede sobreajustarse a la geometría, iluminación y posiciones de ese entorno.
+- Riesgo de alucinación: no aplica en el sentido lingüístico, pero la política puede generar acciones fuera de distribución ante observaciones no vistas.
+- Limitaciones de contexto o idioma: no aplica idioma; la ventana de observación y el horizonte de acciones no están especificados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- Caveats para producción: la model card es una plantilla sin detalles de entrenamiento, evaluación ni seguridad; el despliegue en un robot real requiere validación física y protocolos de parada de emergencia.
+- El modelo depende de la cámara `cam01` y del marco base; cambios en la configuración de sensores pueden degradar el rendimiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/escapebirdy/franka_peg_cam01_zero_state_mtdit_baseframe_policy
-- Dataset de entrenamiento: https://huggingface.co/datasets/escapebirdy/franka_peg_cam012_baseframe
+- Hugging Face: https://huggingface.co/escapebirdy/franka_peg_cam01_zero_state_mtdit_baseframe_policy
+- Dataset asociado: https://huggingface.co/datasets/escapebirdy/franka_peg_cam012_baseframe
+- LeRobot (GitHub): https://github.com/huggingface/lerobot
 - Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
 - Guía de entrenamiento de políticas: https://huggingface.co/docs/lerobot/il_robots#train-a-policy
-- Repositorio LeRobot: https://github.com/huggingface/lerobot

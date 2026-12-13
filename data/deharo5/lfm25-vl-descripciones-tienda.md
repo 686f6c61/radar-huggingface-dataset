@@ -2,49 +2,48 @@
 
 ## Resumen
 
-El repositorio `deharo5/lfm25-vl-descripciones-tienda` es un modelo publicado en Hugging Face por el usuario deharo5 el 10 de diciembre de 2026. Por el nombre se deduce que se trata de un ajuste fino (fine-tuning) del modelo LFM2-VL, un modelo vision-lenguaje de la familia Liquid Foundation Models, orientado a la generacion de descripciones de productos de tienda. Sin embargo, la model card es la plantilla generica autogenerada por Hugging Face y no contiene informacion sustantiva sobre el modelo.
+El modelo `deharo5/lfm25-vl-descripciones-tienda` es un adaptador LoRA (entrenado con QLoRA) sobre el modelo base `LiquidAI/LFM2.5-VL-450M`, un modelo multimodal de tipo image-text-to-text de 450 millones de parámetros desarrollado por Liquid AI. Lo publica el usuario de Hugging Face `deharo5` como resultado de un ejercicio práctico del Máster AI Engineer de thePower (sesión 13), y su propósito es muy concreto: generar descripciones de producto para una tienda online a partir de la fotografía, el nombre y la categoría del artículo.
 
-El repositorio tiene un tamano de 0.0 GB y cero descargas, lo que sugiere que los pesos no se han subido o que el repositorio esta vacio o incompleto. La unica etiqueta tecnica relevante es `arxiv:1910.09700`, que corresponde al articulo de Lacoste et al. sobre el calculo del impacto medioambiental del aprendizaje automatico, citado en la plantilla por defecto y no como referencia del modelo.
+No se trata, por tanto, de un modelo de propósito general, sino de un ajuste fino especializado que imita el estilo editorial de una tienda (descripciones de unas 35 palabras, titular con exclamación y cierre con "Shop now!"). El interés actual del artefacto es doble: por un lado, demuestra lo accesible que resulta hoy adaptar un modelo visión-lenguaje pequeño a una tarea de negocio con recursos mínimos (una única GPU T4 de Google Colab, 400 ejemplos y una época de entrenamiento); por otro, sirve como referencia didáctica de un pipeline completo de QLoRA multimodal con PEFT.
 
-Por tanto, esta ficha no puede confirmar arquitectura, parametros, contexto ni datos de entrenamiento. Toda la informacion disponible se limita a metadatos del Hub y a la inferencia razonable a partir del nombre del repositorio. Se recomienda precaucion antes de cualquier uso en produccion.
+El repositorio ocupa 0,1 GB y contiene solo los pesos del adaptador, no el modelo base. La licencia declarada es `lfm1.0` (la del modelo base de Liquid AI), lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente vision-lenguaje, familia LFM2-VL, no confirmado) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Adaptador LoRA sobre transformer multimodal image-text-to-text (modelo base LFM2.5-VL-450M) |
+| Parametros totales | 450M en el modelo base; el adaptador LoRA tiene un numero de parametros no disponible (r=16, alpha=32) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (segun tags del Hub) |
+| Tipos de cuantizacion | Entrenado con QLoRA (modelo base en 4 bits); no se documentan otras cuantizaciones del adaptador |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | lfm1.0 (license: other) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada en la model card sobre la arquitectura, los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El nombre del repositorio sugiere un ajuste fino del modelo LFM2-VL para una tarea concreta de descripcion de productos de tienda, pero no se aporta ninguna evidencia documental que lo confirme.
+El adaptador se monta sobre `LiquidAI/LFM2.5-VL-450M`, un modelo de 450 millones de parámetros que procesa imagen y texto y genera texto (pipeline `image-text-to-text`). Sobre esa base se aplica un ajuste LoRA con r=16 y alpha=32, entrenado en modalidad QLoRA con el modelo base cuantizado a 4 bits. El conjunto de entrenamiento son 400 ejemplos del dataset `philschmid/amazon-product-descriptions-vlm`, con una sola época de entrenamiento ejecutada en una GPU T4 de Google Colab. No se documentan detalles sobre la composición exacta del dataset, el número de tokens vistos, ni si hubo etapas de RLHF o DPO (en un ajuste LoRA supervisado de este tipo, lo habitual es que no las haya).
 
-El tag `transformers` indica compatibilidad con la libreria de Hugging Face y el tag `endpoints_compatible` sugiere que el repositorio esta preparado para su despliegue en Hugging Face Inference Endpoints. El tag `safetensors` confirma el formato de pesos. No obstante, el tamano del repositorio (0.0 GB) es incompatible con un modelo real, por lo que es probable que los pesos no esten disponibles.
+La innovación técnica aquí no está en la arquitectura, sino en el enfoque: adaptar un modelo visión-lenguaje pequeño y de código abierto a una tarea editorial concreta con un coste de cómputo mínimo. El resultado es un adaptador ligero (repo de 0,1 GB) que se carga junto al modelo base mediante PEFT y `transformers`.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada por falta de documentacion.
-- Vision: presumiblemente soportada por el sufijo "VL" del nombre, no confirmada.
-- Descripcion de productos de tienda: unico uso sugerido por el nombre del repositorio, sin evidencia tecnica.
-- Tool calling / function calling: no disponible.
-- Razonamiento multi-paso y agentes: no disponible.
-- Capacidades multilingues: no disponibles.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generación de descripciones de producto en inglés a partir de una imagen, el nombre del producto y su categoría.
+- Comprensión de imagen y texto combinados (image-text-to-text).
+- Imitación de un estilo editorial concreto: descripciones de unas 35 palabras, titular con exclamación y cierre con "Shop now!".
+- Conversacional: la model card declara la tag `conversational`, por lo que admite formato de diálogo.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, matemáticas avanzadas ni otras capacidades especiales.
+- Capacidad multilingüe limitada al inglés según la model card.
 
 ## Casos de uso
 
-- Generacion automatica de descripciones de producto en catalogo de e-commerce: el modelo, segun su nombre, estaria ajustado para producir textos descriptivos a partir de imagenes o fichas de producto. No obstante, al no haber pesos ni documentacion, no puede validarse.
-- Enriquecimiento de fichas de producto en un CMS: se usaria para completar campos de descripcion corta y larga a partir de la imagen del articulo. Requiere verificacion previa de que el repositorio contiene pesos funcionales.
-- Clasificacion y etiquetado de imagenes de catalogo: si el modelo es vision-lenguaje, podria generar etiquetas descriptivas. Sin datos de evaluacion no puede recomendarse.
-- Generacion de meta-descripciones SEO para tiendas online: uso plausible por el nombre, pero sin garantias de calidad ni de licencia.
-- Prototipado interno de asistentes de catalogo: solo como experimento controlado, dado el estado incompleto del repositorio.
-- Fine-tuning adicional sobre un dataset propio de descripciones: el repositorio podria servir como punto de partida si se confirma que contiene pesos, pero actualmente no es viable.
+- Generación automática de fichas de producto en un catálogo de e-commerce: dado el nombre, la categoría y la foto de un artículo, el adaptador produce una descripción breve y con el tono de la tienda, lo que permite poblar catálogos grandes con un coste de inferencia muy bajo.
+- Prototipado rápido de asistentes de contenido para marketing: al ser un adaptador ligero sobre un modelo de 450M, se puede desplegar en entornos de desarrollo con recursos modestos para validar el flujo antes de escalar a un modelo mayor.
+- Enseñanza y formación en IA: sirve como ejemplo reproducible de un pipeline QLoRA multimodal completo (carga del modelo base, montaje del adaptador con PEFT, inferencia con `AutoProcessor`), útil en cursos y talleres.
+- Experimentación con ajuste fino eficiente: el adaptador puede usarse como punto de partida o referencia para comparar hiperparámetros (r, alpha, épocas) en tareas de generación de texto a partir de imagen.
+- Generación de variantes de copy para pruebas A/B: permite producir varias descripciones del mismo producto para testear qué estilo convierte mejor, revisando siempre el resultado antes de publicar.
+- Clasificación y enriquecimiento de catálogos: combinado con la imagen y la categoría, puede ayudar a redactar metadatos descriptivos de productos en flujos internos de gestión de inventario.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no contiene pesos de tamano verificable).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el tag `endpoints_compatible` sugiere Hugging Face Inference Endpoints; tambien seria compatible con `transformers` y potencialmente con `vLLM` o `TGI` si los pesos existieran.
-- Latencia y throughput estimados: no disponible.
+- El adaptador en sí ocupa 0,1 GB; el modelo base LFM2.5-VL-450M es pequeño (450M de parámetros) y cabe con holgura en GPUs de consumo.
+- Entrenamiento realizado en una GPU T4 (16 GB) de Google Colab con QLoRA a 4 bits; la inferencia puede ejecutarse en GPUs de gama media e incluso en CPU con cuantización adecuada, aunque no se documentan cifras de latencia ni throughput.
+- Despliegue mediante `transformers` y `peft` (carga del modelo base con `AutoModelForImageTextToText` y del adaptador con `PeftModel.from_pretrained`).
+- No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama o TGI para este adaptador concreto.
+- No se dispone de estimaciones de VRAM exactas por cuantización ni de métricas de rendimiento.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede establecer una comparativa fiable sin confirmar arquitectura, parametros y licencia. Como referencia contextual, la familia LFM2-VL de Liquid AI incluye variantes vision-lenguaje de aproximadamente 450M y 1.6B parametros, pero no se ha confirmado que este repositorio corresponda a ninguna de ellas.
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| deharo5/lfm25-vl-descripciones-tienda | 450M (base) + adaptador LoRA | no disponible | Adaptador LoRA multimodal especializado | lfm1.0 | Hugging Face |
+| LiquidAI/LFM2.5-VL-450M | 450M | no disponible | Modelo base multimodal image-text-to-text | lfm1.0 | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| deharo5/lfm25-vl-descripciones-tienda | no disponible | no disponible | no disponible | repositorio vacio (0.0 GB) |
-| LFM2-VL (familia base, referencia) | ~450M / ~1.6B (segun variante) | no confirmado en esta ficha | no confirmada en esta ficha | publica en Hugging Face |
-| Alternativas vision-lenguaje de proposito general | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información suficiente para comparar con otros adaptadores o modelos de la misma tarea (generación de descripciones de producto a partir de imagen).
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene un tamano de 0.0 GB, lo que indica que probablemente no contiene pesos utilizables. No debe intentarse su despliegue sin verificar antes el contenido real.
-- La model card es la plantilla generica autogenerada por Hugging Face y no aporta informacion sobre arquitectura, datos, licencia ni evaluacion.
-- La licencia no esta declarada, lo que impide determinar si el uso comercial esta permitido. En ausencia de licencia explicita, deben aplicarse las condiciones por defecto del Hub y, en su caso, la licencia del modelo base del que derive.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de idioma. Al ser un ajuste fino para descripciones de tienda, es esperable un sesgo hacia el dominio y el idioma de los datos de ajuste, pero no puede confirmarse.
-- Cero descargas y cero likes sugieren que el repositorio no ha sido validado por la comunidad.
-- El tag `arxiv:1910.09700` corresponde a la cita por defecto de la plantilla sobre impacto medioambiental y no debe interpretarse como referencia tecnica del modelo.
-- No se recomienda su uso en produccion sin una auditoria previa del contenido del repositorio, de la licencia y de la calidad de las salidas.
+- El propio autor advierte de que el modelo puede repetir muletillas y equivocarse sobre el uso real del producto; es necesario revisar el texto generado antes de publicarlo.
+- Riesgo de alucinación: al describir productos a partir de una imagen, puede inventar características o usos que no se corresponden con el artículo.
+- Entrenado con solo 400 ejemplos y una época, por lo que su generalización a categorías de producto no vistas es limitada.
+- Idioma restringido al inglés según la model card; no se garantiza un buen rendimiento en castellano ni en otros idiomas.
+- Licencia `lfm1.0` (license: other): conviene revisar los términos del modelo base antes de un uso comercial, ya que pueden imponer restricciones.
+- Es un adaptador, no un modelo autónomo: requiere descargar y cargar el modelo base `LiquidAI/LFM2.5-VL-450M`.
+- No hay información sobre sesgos, evaluación de calidad ni métricas objetivas de rendimiento.
+- Al ser un proyecto didáctico (Máster AI Engineer de thePower), no debe tratarse como un producto listo para producción sin una validación adicional.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/deharo5/lfm25-vl-descripciones-tienda
-- Articulo citado en la plantilla (impacto medioambiental, no del modelo): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML citada en la plantilla: https://mlco2.github.io/impact#compute
+- Repositorio Hugging Face del adaptador: https://huggingface.co/deharo5/lfm25-vl-descripciones-tienda
+- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-VL-450M
+- Licencia del modelo base: https://huggingface.co/LiquidAI/LFM2.5-VL-450M/blob/main/LICENSE
+- Dataset de entrenamiento: https://huggingface.co/datasets/philschmid/amazon-product-descriptions-vlm

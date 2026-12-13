@@ -2,91 +2,91 @@
 
 ## Resumen
 
-Sevil (crh-v4) es un ajuste fino completo del modelo `google/gemma-4-26B-A4B-it` orientado especificamente al tártaro de Crimea (código ISO `crh`), una lengua túrquica de bajos recursos. El modelo lo desarrolla Servin Osmanov (Ana-Yurt) de forma autofinanciada y se sirve en producción en sevil.chat. Su relevancia radica en cubrir un idioma con escasa representación en los grandes modelos fundacionales, incluyendo sus dos alfabetos (latino y cirílico) y capacidad de traducción desde y hacia el ruso.
+Ana-Yurt crh-v4 es un ajuste fino completo (*full fine-tune*) del modelo `google/gemma-4-26B-A4B-it` orientado al tártaro de Crimea (código ISO 639-3 `crh`), una lengua túrquica de bajos recursos. Lo desarrolla Servin Osmanov bajo la marca Ana-Yurt, con financiación propia, y se sirve en la plataforma sevil.chat. El repositorio de Hugging Face no distribuye pesos: únicamente contiene la licencia, el aviso legal, esta tarjeta y los hashes SHA-256 de los artefactos con sus pruebas OpenTimestamps, de modo que quedan registrados públicamente la autoría y la fecha del modelo.
 
-El repositorio de Hugging Face no distribuye pesos: es una tarjeta con la licencia, el aviso de autoría y los hashes SHA-256 de los artefactos del modelo (GUF Q5_K_M y Q6_K, safetensors de las etapas 2, y adaptadores ASR y TTS del mismo proyecto), sellados con pruebas OpenTimestamps con fecha 2026-11-18. Esto deja constancia pública de la autoría y la fecha de los artefactos servidos, pero implica que el modelo no es descargable desde este repositorio.
+El modelo parte de una arquitectura Gemma 4 con 26 000 millones de parámetros totales y 4000 millones activos (variante MoE, según el sufijo A4B del identificador base), e incorpora capacidades de instrucción heredadas del checkpoint `-it`. Cubre el tártaro de Crimea en escritura latina y cirílica, y usa el ruso para traducción. Su relevancia radica en que aborda una lengua con escasísimos recursos digitales, aplicando un ajuste fino completo sobre un modelo base grande en lugar de técnicas de adaptación ligera.
 
-La arquitectura subyacente corresponde a Gemma 4 en su variante 26B-A4B, un modelo de mezcla de expertos (MoE) con 26 000 millones de parámetros totales y aproximadamente 4 000 millones activos por token, según la nomenclatura del modelo base. El ajuste es un fine-tune completo (no LoRA ni adaptadores) sobre el checkpoint instruct de Gemma 4, con licencia Apache-2.0 heredada del modelo base.
+La licencia es Apache-2.0, heredada del modelo base de Google. Al no publicarse los pesos, la evaluación práctica del modelo solo es posible a través del servicio sevil.chat, lo que limita su reproducibilidad y su uso en producción por terceros.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) basada en google/gemma-4-26B-A4B-it; fine-tune completo |
-| Parametros totales | 26 000 millones (26B, segun nomenclatura del modelo base) |
-| Parametros activos | 4 000 millones (A4B, segun nomenclatura del modelo base) |
+| Arquitectura | Transformer basado en Gemma 4 (MoE, según el identificador del modelo base) |
+| Parámetros totales | 26 000 millones (26B) |
+| Parámetros activos | 4000 millones (4B), según el sufijo A4B del modelo base |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q5_K_M y Q6_K (artefactos referenciados en el repositorio); safetensors en precision completa de las etapas 2 |
-| Idiomas soportados | Tártaro de Crimea (crh) en alfabeto latino y cirílico; ruso para traducción |
+| Tipos de cuantización | GGUF Q5_K_M y Q6_K (mencionados en los hashes de artefactos) |
+| Idiomas soportados | Tártaro de Crimea (crh) en escritura latina y cirílica; ruso para traducción |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (etapas 2) y GGUF (Q5_K_M, Q6_K); los pesos no se distribuyen en este repositorio |
+| Formato de pesos | safetensors (checkpoints stage-2) y GGUF; no distribuidos en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune completo del checkpoint instruct `google/gemma-4-26B-A4B-it`, que emplea una arquitectura de mezcla de expertos con 26B parámetros totales y alrededor de 4B activos por token. El ajuste se realizó sobre el modelo instruct ya alineado, por lo que hereda las capacidades conversacionales y de instrucciones de la base, y se especializa en tártaro de Crimea mediante entrenamiento supervisado sobre corpus del idioma. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO específicas para `crh`.
+El modelo es un ajuste fino completo de `google/gemma-4-26B-A4B-it`, un transformer de tipo mezcla de expertos (MoE) con 26 000 millones de parámetros totales y 4000 millones activos por token. No se detalla en la información disponible la composición exacta de la arquitectura interna, la longitud de contexto nativa ni si se aplicaron etapas de RLHF o DPO adicionales durante el ajuste.
 
-Los datos de entrenamiento proceden de fuentes con permiso explícito o licencia publicada: Radio Free Europe/Radio Liberty (ktat.krymr.com, Qırım.Aqiqat) con permiso de entrenamiento concedido el 2026-09-10; el archivo de historias orales tamirlar.com («Моя история»), con permiso confirmado el 2026-11-02; Kesertki (qirimtatartili.app) y UDTTMR (Karadeniz), con permisos de 2026-09-10; y los datasets QIRIM de Hugging Face (crh_web, crh_monocorpus, crh-parallel-corpora) bajo CC BY 4.0. El proyecto mantiene un registro por fuente en docs/crh_dataset_sources.md y experiments/14_crh_llm_data/candidates/CORPUS_EXCLUSIONS.json. El modelo se distribuye en dos etapas de checkpoint (crh-v4 y crh-v4.1, esta última la siguiente etapa 2), y el proyecto incluye además adaptadores ASR y TTS para el mismo idioma.
+El entrenamiento se realizó sobre un corpus específico de tártaro de Crimea compuesto por fuentes con permiso explícito o licencia publicada: emisiones de Radio Free Europe/Radio Liberty (ktat.krymr.com, Qırım.Aqiqat), historias orales de tamirlar.com, materiales de Kesertki (qirimtatartili.app) y UDTTMR (Karadeniz), y los conjuntos QIRIM de Hugging Face (`QIRIM/crh_web`, `QIRIM/crh_monocorpus`, `QIRIM/crh-parallel-corpora`, CC BY 4.0). El número de tokens de entrenamiento no está disponible. El proyecto mantiene un registro detallado de fuentes en su repositorio interno (`docs/crh_dataset_sources.md`).
 
 ## Capacidades
 
-- Generación de texto en tártaro de Crimea en alfabeto latino y cirílico.
-- Traducción entre ruso y tártaro de Crimea, según la declaración de idiomas del modelo.
-- Conversación multi-turno y seguimiento de instrucciones, heredado del checkpoint instruct de Gemma 4.
-- Capacidades generales del modelo base (razonamiento, código, matemáticas) presumiblemente conservadas tras el fine-tune, aunque no se documentan explícitamente en la información disponible.
-- Soporte de tool calling y function calling: no documentado en la información disponible.
-- Capacidades de agente y razonamiento multi-paso: no documentadas en la información disponible.
-- Capacidades especiales (modo thinking, visión, audio): no documentadas; el proyecto incluye adaptadores ASR y TTS separados, no integrados en este checkpoint de texto.
+- Generación de texto en tártaro de Crimea en escritura latina y cirílica.
+- Traducción entre tártaro de Crimea y ruso.
+- Comprensión y generación de instrucciones, heredadas del checkpoint `-it` de Gemma 4.
+- Razonamiento y generación de código y matemáticas (capacidades heredadas del modelo base, no verificadas específicamente para crh).
+- Soporte de *tool calling* / *function calling* (heredado del modelo base; no confirmado en la información disponible).
+- Capacidades de agente y razonamiento multi-paso (heredadas del modelo base; no confirmado).
+- Capacidades multilingües adicionales al tártaro de Crimea, presumiblemente las del modelo base, aunque no documentadas.
 
 ## Casos de uso
 
-- Atención al cliente en tártaro de Crimea: el modelo puede gestionar conversaciones multi-turno en el idioma para servicios dirigidos a la comunidad tártara, con la ventaja de estar ajustado sobre corpus reales del idioma (medios, historias orales) en lugar de depender de la cobertura limitada de los modelos generalistas.
-- Traducción ruso–tártaro de Crimea: útil para administraciones, ONG y medios que necesitan traducir documentación o contenido entre ambos idiomas, aprovechando la declaración explícita de soporte de ruso para traducción.
-- Preservación y difusión del patrimonio oral: el modelo puede generar y reformular textos a partir de historias orales y materiales culturales, dado que parte del entrenamiento proviene del archivo tamirlar.com.
-- Generación de contenido periodístico y divulgativo: medios como RFE/RL pueden emplear el modelo para redactar borradores o resúmenes en `crh`, con revisión humana, al haber participado como fuente de entrenamiento.
-- Normalización de texto en doble alfabeto: conversión y generación coherente en latino y cirílico, útil para digitalizar materiales educativos o señalética bilingüe.
-- Investigación en lenguas de bajos recursos: sirve como punto de partida para experimentos de fine-tune, evaluación o destilación en tártaro de Crimea, con la ventaja de contar con hashes y sellos de tiempo que permiten verificar la integridad de los artefactos.
+- Traducción de documentación y materiales divulgativos al tártaro de Crimea: el modelo puede traducir desde el ruso contenido institucional o educativo, aprovechando su especialización en la lengua y su base multilingüe.
+- Atención al ciudadano en tártaro de Crimea: integrado en un servicio conversacional como sevil.chat, puede gestionar consultas en escritura latina o cirílica, adaptándose a la variante que use el usuario.
+- Preservación y digitalización de patrimonio oral: transcripción, resumen y reformulación de historias orales (como las de tamirlar.com) para su publicación en formato textual.
+- Generación de contenido educativo: creación de ejercicios, textos de lectura y material didáctico en tártaro de Crimea para escuelas y cursos de lengua.
+- Localización de interfaces y software: traducción de cadenas de texto y documentación técnica al tártaro de Crimea, con soporte para ambas escrituras.
+- Investigación lingüística: análisis y generación de texto para estudios sobre morfología y sintaxis del tártaro de Crimea, aprovechando el ajuste específico sobre un corpus curado.
+- Moderación y clasificación de contenido en tártaro de Crimea: etiquetado y filtrado de textos en esta lengua en plataformas comunitarias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa del modelo base de 26B parámetros totales, una cuantización Q5_K_M o Q6_K requiere del orden de 18-22 GB de VRAM, pero este dato no está confirmado para este checkpoint.
-- GPU recomendadas: no disponible en la información proporcionada.
-- ¿Cabe en GPU de consumo? No confirmado; los artefactos Q5_K_M y Q6_K podrían caber en GPUs de 24 GB (RTX 3090/4090) si la arquitectura MoE mantiene el patrón de activación dispersa, pero no hay datos publicados que lo verifiquen.
-- Opciones de despliegue: llama.cpp u otros runners compatibles con GGUF para los artefactos Q5_K_M y Q6_K; vLLM o TGI para safetensors si se dispone de los pesos, que no se distribuyen en este repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precisión; para un modelo MoE de 26B totales y 4B activos, la cuantización Q5_K_M o Q6_K en GGUF requiere cargar todos los parámetros, lo que implica del orden de 18-22 GB en Q5_K_M y 22-26 GB en Q6_K, estimación orientativa no confirmada por el autor.
+- GPU recomendadas: no disponible. Por tamaño, serían necesarias GPU con 24 GB o más de VRAM (RTX 3090/4090, A100, H100) para las cuantizaciones mencionadas.
+- Cabe en GPU de consumo: probablemente en RTX 3090/4090 con cuantización Q5_K_M, aunque no está confirmado por el autor.
+- Opciones de despliegue: llama.cpp u Ollama para los GGUF; vLLM o TGI para los safetensors, si se dispusiera de ellos (no distribuidos).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad de pesos |
-|---|---|---|---|---|
-| Sevil (crh-v4) | 26B totales / 4B activos (MoE) | no disponible | Apache-2.0 | No distribuidos (solo hashes y tarjeta) |
-| google/gemma-4-26B-A4B-it | 26B totales / 4B activos (MoE) | no disponible | Apache-2.0 | Pesos públicos en Hugging Face |
-| Modelos específicos para tártaro de Crimea de tamaño comparable | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Pesos disponibles |
+|---|---|---|---|---|---|
+| Ana-Yurt crh-v4 | 26B totales / 4B activos | no disponible | crh, ru | Apache-2.0 | No |
+| google/gemma-4-26B-A4B-it | 26B totales / 4B activos | no disponible | multilingüe (base) | Apache-2.0 | Sí |
+| Otros modelos específicos de tártaro de Crimea | no disponible | no disponible | crh | no disponible | no disponible |
 
-La comparativa directa con otros modelos especializados en `crh` no está disponible en la información proporcionada. Frente a su modelo base, Sevil añade especialización en tártaro de Crimea a costa de no publicar los pesos, lo que limita la reproducibilidad y el despliegue por terceros.
+No se dispone de información sobre modelos comparables especializados en tártaro de Crimea en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pesos no se distribuyen en el repositorio: solo hay tarjeta, licencia, aviso y hashes; no es posible descargar ni ejecutar el modelo desde Hugging Face.
-- No se documentan sesgos conocidos, pero al entrenar sobre medios y archivos orales concretos puede heredar sesgos de esas fuentes.
-- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones específicas para `crh`.
-- Longitud de contexto no documentada, lo que impide planificar casos de uso con documentos largos.
-- Cobertura lingüística limitada a tártaro de Crimea (latino y cirílico) y ruso para traducción; no se declaran otros idiomas.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base Gemma 4 mantiene sus propios términos y copyright de Google LLC, que deben respetarse.
-- El uso de datos de RFE/RL, tamirlar.com, Kesertki y UDTTMR está sujeto a los permisos concedidos; la redistribución de texto de entrenamiento no está permitida y los pesos no contienen texto de entrenamiento según el aviso.
-- Falta de benchmarks publicados impide comparar su calidad frente a alternativas.
-- Verificar la integridad de cualquier artefacto con `shasum -a 256` y las pruebas OpenTimestamps antes de usarlo en producción.
+- Los pesos no se distribuyen: el repositorio solo contiene licencia, aviso, tarjeta y hashes. No es posible ejecutar el modelo localmente ni auditarlo sin acceso al servicio sevil.chat.
+- Riesgo de alucinación inherente a los modelos de lenguaje, potencialmente mayor en una lengua de bajos recursos con corpus de entrenamiento limitado.
+- La cobertura lingüística se restringe al tártaro de Crimea y al ruso para traducción; no se documentan otras lenguas.
+- El corpus de entrenamiento procede de fuentes concretas con permisos específicos; su tamaño y diversidad no se detallan, lo que puede limitar la generalización a registros no representados.
+- La licencia Apache-2.0 permite uso comercial, pero al no publicarse los pesos, el uso comercial por terceros queda de facto limitado al servicio ofrecido por el autor.
+- No se han publicado evaluaciones cuantitativas (benchmarks) que permitan verificar la calidad del ajuste frente al modelo base.
+- El modelo base es Gemma 4, sujeto a los términos de uso de Google además de la licencia Apache-2.0.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/servinosmanov/sevil-crh-v4
+- Repositorio en Hugging Face: https://huggingface.co/servinosmanov/sevil-crh-v4
+- Servicio del modelo: https://sevil.chat
+- DOI: https://doi.org/10.57967/hf/11690
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Servicio en producción: https://sevil.chat
 - OpenTimestamps: https://opentimestamps.org
-- Corpus QIRIM: https://huggingface.co/QIRIM
-- Fuente de medios RFE/RL (Qırım.Aqiqat): https://ktat.krymr.com
+- Corpus QIRIM en Hugging Face: https://huggingface.co/QIRIM
+- Radio Free Europe/Radio Liberty (tártaro de Crimea): https://ktat.krymr.com
 - Historias orales tamirlar.com: https://tamirlar.com
 - Kesertki: https://qirimtatartili.app

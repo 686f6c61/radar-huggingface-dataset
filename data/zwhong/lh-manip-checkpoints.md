@@ -2,83 +2,85 @@
 
 ## Resumen
 
-`lh-manip-checkpoints` es una colección de puntos de control (checkpoints) de agentes entrenados con aprendizaje por refuerzo offline (offline RL) para tareas de manipulación robótica de horizonte largo (long-horizon). Lo publica el usuario `zwhong` en Hugging Face bajo licencia MIT, y está asociado al conjunto de datos `lh-manip-offline` del mismo autor. No es un modelo de lenguaje ni un modelo fundacional generativo: es un repositorio de políticas entrenadas, empaquetadas como parámetros de Flax serializados con pickle, pensado para reproducir y comparar experimentos de investigación en RL offline aplicado a robótica.
+`lh-manip-checkpoints` es una colección de puntos de control (checkpoints) de agentes entrenados con aprendizaje por refuerzo offline para tareas de manipulación robótica de horizonte largo. Lo publica el usuario `zwhong` en Hugging Face bajo licencia MIT. No se trata de un modelo de lenguaje, sino de un conjunto de parámetros de redes neuronales en formato Flax (pickle) destinados a políticas de control robótico, acompañados de configuraciones de entrenamiento y normalizadores de acciones.
 
-El repositorio organiza los artefactos en una jerarquía `<group>/<method>/<task>/seed<k>/`, donde cada carpeta contiene `params_<step>.pkl` (parámetros Flax), `flags.json` (configuración de entrenamiento, con rutas específicas de máquina eliminadas) y `action_normalizer.npz`. Se cubren varios grupos de tareas: `table/` con el método `qfa` sobre 9 tareas de horizonte largo, `td_variant/` con `tdflow` sobre 9 tareas (a 1M y 4M pasos) y `ttc/` con los métodos `qfa`, `dfwm`, `lewm` e `ifql` sobre tareas concretas (chamber-hard 1-2, chamber-medium 1-2, block-quadruple 2, hanoi-triple 1). Hay tres semillas por cada combinación de método y tarea.
+El repositorio contiene checkpoints para cuatro familias de métodos (`qfa`, `ifql`, `lewm`, `dfwm`) sobre nueve tareas de manipulación de horizonte largo, además de variantes retrenadas (`table/`), una variante temporal (`tdflow`) y un conjunto de tareas de dificultad elevada (`ttc/`). Cada combinación método-tarea incluye tres semillas, lo que facilita la reproducibilidad estadística de los resultados.
 
-Su relevancia es la de un recurso de reproducibilidad para investigación en RL offline y manipulación robótica: permite descargar políticas ya entrenadas y comparar métodos sin reentrenar. El tamaño del repositorio es de 286 GB, lo que refleja el volumen de checkpoints almacenados. No se dispone de información sobre arquitecturas neuronales concretas, número de parámetros ni ventana de contexto, ya que no es un modelo de texto.
+La relevancia de este recurso es doble: por un lado, permite reproducir la tabla de resultados principales de un artículo sobre RL offline en manipulación de horizonte largo; por otro, ofrece pesos reales para comparar métodos en un dominio donde la mayoría de publicaciones no liberan los agentes entrenados. El tamaño del repositorio (391,2 GB) refleja la presencia de múltiples checkpoints por paso de entrenamiento y por semilla.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (políticas de RL; parámetros en formato Flax) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a un modelo de lenguaje) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
+| Arquitectura | Redes de política entrenadas con RL offline (parámetros Flax); arquitectura interna no detallada en la model card |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (políticas de control, no modelos de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica |
 | Licencia | MIT |
-| Formato de pesos | `.pkl` (parámetros Flax serializados con pickle) y `.npz` (normalizador de acciones) |
+| Formato de pesos | Parámetros Flax serializados con pickle (`params_<step>.pkl`), más `flags.json` y `action_normalizer.npz` |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura de red de las políticas (capas, anchuras, tipo de encoder de observaciones ni si incorporan componentes tipo transformer o MLP). Lo que sí se documenta es el marco de entrenamiento: aprendizaje por refuerzo offline, es decir, entrenamiento a partir de un conjunto de datos fijo de transiciones, sin interacción con el entorno durante el aprendizaje. Los métodos presentes en el repositorio son `qfa`, `tdflow`, `dfwm`, `lewm` e `ifql`, y los datos de entrenamiento provienen del dataset `lh-manip-offline`.
+La model card no describe la arquitectura interna de las redes. Lo que sí documenta es la organización de los checkpoints: cada carpeta sigue el patrón `<group>/<method>/<task>/seed<k>/` y contiene los parámetros Flax (`params_<step>.pkl`), la configuración de entrenamiento con rutas específicas de máquina eliminadas (`flags.json`) y el normalizador de acciones (`action_normalizer.npz`). Los métodos incluidos son `qfa`, `ifql`, `lewm` y `dfwm`, y la variante temporal `tdflow`.
 
-Cada checkpoint incluye la configuración de entrenamiento en `flags.json` y un `action_normalizer.npz` que permite desnormalizar las acciones predichas por la política, un detalle necesario para reproducir el comportamiento en el entorno. El grupo `td_variant` incluye variantes entrenadas a 1M y 4M pasos, lo que permite estudiar el efecto del presupuesto de entrenamiento. No se especifican en la información proporcionada el número de tokens (no aplica), la composición del dataset ni si hubo ajuste fino con preferencias.
+El entrenamiento se realizó sobre los conjuntos de datos `lh-manip-offline`, también publicados por el mismo autor. Los grupos de checkpoints cubren la tabla principal del artículo (`paper_table/`), una retrenada de `qfa` (`table/`), la variante `tdflow` con 1M y 4M pasos (`td_variant/`) y un conjunto de tareas de dificultad alta (`ttc/`). Se incluyen tres semillas por cada par método-tarea, lo que permite estimar la varianza del rendimiento. No se especifican en la información disponible el número de tokens, la composición del dataset ni si hubo etapas de ajuste fino con preferencias.
 
 ## Capacidades
 
-- Ejecución de políticas de control para tareas de manipulación robótica de horizonte largo en los entornos asociados al dataset `lh-manip-offline`.
-- Inferencia con parámetros Flax cargables en JAX, con normalización de acciones incluida.
-- Reproducción de experimentos de RL offline para varios métodos (`qfa`, `tdflow`, `dfwm`, `lewm`, `ifql`).
-- Comparación entre semillas (tres por combinación método-tarea) para estimar varianza del entrenamiento.
-- Evaluación del efecto del número de pasos de entrenamiento (1M frente a 4M en `td_variant`).
-- No soporta generación de texto, tool calling, agentes conversacionales ni capacidades multilingües: no es un modelo de lenguaje.
+- Control robótico de manipulación en tareas de horizonte largo (nueve tareas en los grupos principales).
+- Ejecución de políticas entrenadas con RL offline en entornos de simulación compatibles con los datasets `lh-manip-offline`.
+- Comparación de cuatro métodos de RL offline (`qfa`, `ifql`, `lewm`, `dfwm`) y de la variante `tdflow`.
+- Evaluación estadística mediante tres semillas por combinación método-tarea.
+- Cobertura de tareas de dificultad elevada en el grupo `ttc/`: chamber-hard 1-2, chamber-medium 1-2, block-quadruple 2 y hanoi-triple 1.
+- No incluye generación de texto, razonamiento lingüístico, código, matemáticas, visión, tool calling ni capacidades multilingües.
 
 ## Casos de uso
 
-- Reproducción de resultados en RL offline: descargar los checkpoints de una combinación método-tarea-semilla y evaluar la política en el entorno correspondiente para verificar las cifras publicadas.
-- Comparación de métodos de RL offline: usar los checkpoints de `ttc/` (`qfa`, `dfwm`, `lewm`, `ifql`) sobre las mismas tareas (chamber-hard, chamber-medium, block-quadruple, hanoi-triple) para comparar rendimiento bajo un mismo protocolo de evaluación.
-- Estudio de estabilidad entre semillas: las tres semillas por combinación permiten cuantificar la varianza del rendimiento y detectar métodos sensibles a la inicialización.
-- Análisis de curvas de entrenamiento: las variantes de `tdflow` a 1M y 4M pasos permiten estudiar la relación entre presupuesto de entrenamiento y calidad de la política.
-- Inicialización o ajuste fino de nuevas políticas: los parámetros Flax pueden servir como punto de partida para experimentos de ajuste con datos adicionales.
-- Docencia y divulgación en robótica y RL: el repositorio ofrece políticas ya entrenadas que permiten demostrar conceptos de RL offline sin el coste de entrenar desde cero.
-- Auditoría de pipelines de entrenamiento: `flags.json` documenta la configuración exacta de cada ejecución, útil para revisar hiperparámetros y detectar discrepancias entre experimentos.
+- Reproducción de resultados de investigación: cargar los checkpoints de `paper_table/` con las semillas correspondientes para replicar la tabla principal del artículo y verificar las cifras publicadas.
+- Comparación de métodos de RL offline: evaluar `qfa`, `ifql`, `lewm` y `dfwm` sobre las mismas nueve tareas usando los checkpoints liberados, lo que permite aislar el efecto del algoritmo del de la implementación.
+- Análisis de estabilidad entre semillas: con tres semillas por par método-tarea, se puede calcular la desviación típica del retorno y detectar métodos con alta varianza antes de desplegarlos.
+- Estudio de tareas de horizonte largo: el grupo `ttc/` permite analizar el comportamiento en escenarios de dificultad alta (chamber-hard, hanoi-triple) donde los métodos suelen divergir más.
+- Punto de partida para ajuste fino o destilación: los parámetros Flax pueden inicializar políticas que se adapten a nuevos entornos o a datos propios de manipulación.
+- Evaluación de la variante temporal: los checkpoints de `tdflow` a 1M y 4M pasos permiten estudiar el efecto del presupuesto de entrenamiento en el rendimiento final.
+- Docencia y divulgación: servir de ejemplo práctico de un pipeline completo de RL offline en robótica, desde el dataset hasta los pesos entrenados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que `paper_table/` contiene "los checkpoints detrás de la tabla de resultados principal", pero no reproduce las cifras en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende del tamaño de las políticas, que no se especifica.
-- GPU recomendadas: no disponible. Al tratarse de parámetros Flax (JAX), se puede usar GPU NVIDIA con soporte CUDA, pero no se documentan modelos concretos.
-- ¿Cabe en GPU de consumo? No disponible; no se indica el tamaño de los parámetros de cada checkpoint.
-- Almacenamiento: el repositorio completo ocupa 286 GB, por lo que conviene descargar solo las carpetas necesarias mediante descarga selectiva.
-- Opciones de despliegue: carga de parámetros Flax en JAX; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de artefacto).
+- VRAM estimada para inferencia: no disponible; depende del tamaño de las redes de política, que no se especifica.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinada; los parámetros Flax pueden ejecutarse en CPU o GPU según el framework (JAX/Flax).
+- Opciones de despliegue: carga directa de los `.pkl` con Flax/JAX; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio ocupa 391,2 GB, por lo que se recomienda descarga selectiva por carpeta (grupo, método, tarea y semilla) en lugar del repositorio completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Métodos incluidos | Tareas | Licencia | Disponibilidad |
+| Modelo | Tipo | Tareas | Semillas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `lh-manip-checkpoints` (este) | Checkpoints de RL offline para manipulación | qfa, tdflow, dfwm, lewm, ifql | 9 tareas de horizonte largo y tareas específicas de `ttc` | MIT | Hugging Face |
+| lh-manip-checkpoints (este) | Checkpoints de RL offline para manipulación | 9 tareas + conjunto ttc | 3 por par método-tarea | MIT | Hugging Face |
 | Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre otros repositorios de checkpoints de RL offline comparables en la documentación proporcionada.
+No se dispone de información sobre otros repositorios de checkpoints de RL offline para manipulación de horizonte largo que permitan una comparación directa con los datos proporcionados.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no admite prompts de texto, generación, tool calling ni razonamiento conversacional.
-- Las políticas están entrenadas para entornos y tareas concretas; su comportamiento fuera de la distribución del dataset `lh-manip-offline` no está garantizado.
-- Los checkpoints están serializados con pickle (`.pkl`); cargar archivos pickle de fuentes no confiables supone un riesgo de ejecución de código arbitrario. Verificar la procedencia y, si es posible, usar cargadores restringidos.
-- El repositorio ocupa 286 GB; la descarga completa es costosa en almacenamiento y ancho de banda.
-- No se documentan sesgos, tasas de alucinación ni limitaciones idiomáticas porque no aplican a este tipo de artefacto.
-- La licencia MIT permite uso comercial, pero la ausencia de documentación sobre el dataset subyacente y sobre las condiciones de los entornos limita la evaluación de riesgos en producción.
-- No hay información sobre la arquitectura ni el número de parámetros, lo que dificulta estimar requisitos de cómputo antes de la descarga.
+- No es un modelo de lenguaje: no admite prompts de texto, generación, tool calling ni ninguna de las capacidades asociadas a los LLM.
+- La arquitectura interna y el número de parámetros no se documentan, lo que dificulta estimar requisitos de cómputo y memoria antes de la descarga.
+- Los pesos están en formato pickle de Flax, lo que exige el stack JAX/Flax y complica la integración con frameworks de inferencia habituales en robótica basados en PyTorch.
+- El repositorio pesa 391,2 GB; la descarga completa es costosa y conviene hacerla por subcarpetas.
+- El rendimiento está acotado al dominio de los datasets `lh-manip-offline` y a los entornos de simulación para los que se entrenaron; no hay evidencia de transferencia a un robot físico.
+- No se documentan sesgos, tasas de alucinación ni evaluaciones de robustez fuera de distribución.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantías ni soporte; la responsabilidad del uso recae en el integrador.
+- Al ser checkpoints de investigación, pueden contener configuraciones específicas de máquina (aunque la model card indica que las rutas se han eliminado) y pasos de entrenamiento intermedios no óptimos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/zwhong/lh-manip-checkpoints
 - Dataset asociado: https://huggingface.co/datasets/zwhong/lh-manip-offline
+- Artículo, blog o repositorio del método: no disponible en la información proporcionada.

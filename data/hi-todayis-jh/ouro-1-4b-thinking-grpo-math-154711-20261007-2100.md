@@ -2,92 +2,89 @@
 
 ## Resumen
 
-Ouro 1.4B Thinking - GRPO on MATH es un ajuste fino de investigación del modelo base ByteDance/Ouro-1.4B-Thinking, publicado por el usuario hi-todayis-jh. Se trata de un checkpoint resultado de un entrenamiento de aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization) sobre el conjunto de datos DigitalLearningGmbH/MATH-lighteval, orientado a mejorar el razonamiento matemático paso a paso. El modelo hereda la arquitectura de Ouro, que emplea bucles recurrentes (recurrent depth), y en este entrenamiento concreto se han utilizado 4 bucles recurrentes por paso directo.
+Ouro-1.4B-Thinking-GRPO-MATH es un ajuste fino por aprendizaje por refuerzo (GRPO) del modelo ByteDance/Ouro-1.4B-Thinking, un transformer de 1.400 millones de parametros con arquitectura de bucles recurrentes (recurrent depth) disenado para razonamiento. El autor del ajuste es el usuario hi-todayis-jh, que ha publicado los checkpoints de entrenamiento resultantes de un pipeline de RL sobre el dataset MATH-lighteval, usando la libreria verl para el entrenamiento distribuido con FSDP.
 
-El repositorio no contiene un modelo listo para inferencia, sino checkpoints de entrenamiento en formato de shards FSDP generados con la librería verl. Esto implica que para poder desplegarlo es necesario fusionar primero los shards del actor con `verl.model_merger`. El entrenamiento fue de parámetros completos (full-parameter), con 256 prompts por lote de rollout, 8 generaciones por prompt, 5 épocas (145 pasos de rollout) y semilla 42, limitando los prompts a 1024 tokens y las completions a 2048 tokens.
+El modelo base Ouro-1.4B-Thinking, desarrollado por ByteDance, emplea una arquitectura que repite capas del transformer en varios bucles recurrentes y expone estados por bucle y probabilidades de salida, lo que permite un razonamiento de profundidad adaptativa. Este ajuste concreto aplica GRPO (Group Relative Policy Optimization) sobre problemas matematicos de MATH-lighteval para reforzar la capacidad de resolucion de problemas matematicos del modelo base.
 
-Aunque el modelo es pequeño (aproximadamente 1,4B parámetros) y se distribuye bajo licencia Apache 2.0, su relevancia es fundamentalmente investigadora: documenta una receta reproducible de RL aplicada a un transformer con profundidad recurrente, con registros en W&B y checkpoints intermedios. El repositorio acumula 0 descargas y 0 likes, por lo que se trata de un artefacto reciente y sin adopción pública verificada.
+La relevancia de esta publicacion es principalmente metodologica: documenta un experimento reproducible de RL con verl sobre un modelo pequeno de razonamiento, incluyendo hiperparametros completos (4 bucles recurrentes, 256 prompts por rollout, 8 generaciones por prompt, 5 epocas, 145 pasos de rollout). El repositorio contiene checkpoints de entrenamiento (shards FSDP con estado del optimizador), no pesos listos para inferencia, lo que limita su uso directo sin un paso previo de fusion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles recurrentes (recurrent depth); 4 bucles recurrentes por paso directo segun la model card. Modelo base: ByteDance/Ouro-1.4B-Thinking |
-| Parametros totales | Aproximadamente 1,4B, segun la denominacion del modelo base; no confirmado explicitamente en la informacion disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible para inferencia; durante el entrenamiento, prompts limitados a 1024 tokens y completions a 2048 tokens |
-| Tipos de cuantizacion | No disponible; el repositorio contiene shards FSDP de entrenamiento, no pesos cuantizados |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer con bucles recurrentes (recurrent depth), base Ouro-1.4B-Thinking |
+| Parametros totales | 1.400 millones (1.4B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (prompts limitados a 1024 tokens y completions a 2048 tokens durante el entrenamiento) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Shards FSDP del actor generados con verl; requieren fusion con `verl.model_merger` antes de la inferencia |
+| Formato de pesos | Shards FSDP de verl (checkpoints de entrenamiento); requiere fusion con `verl.model_merger` para inferencia |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo ByteDance/Ouro-1.4B-Thinking, que emplea profundidad recurrente: un mismo bloque se aplica de forma iterada un numero fijo de bucles (en esta ejecucion, 4 bucles recurrentes por paso directo). Este diseño de "looped transformer" permite aumentar la computacion efectiva sin incrementar proporcionalmente el numero de parametros. El entrenamiento realizado aqui es un ajuste fino de parametros completos mediante GRPO, una variante de aprendizaje por refuerzo sin modelo critico separado, usando el dataset DigitalLearningGmbH/MATH-lighteval como fuente de problemas de matematicas.
+El modelo base Ouro-1.4B-Thinking es un transformer de 1.4B parametros con una arquitectura de profundidad recurrente: las capas se ejecutan en varios bucles (4 bucles en este ajuste) y el modelo expone estados nativos por bucle y probabilidades de salida por bucle, lo que permite un mecanismo de parada adaptativa del razonamiento. El ajuste se realiza con entrenamiento de parametros completos (full-parameter) mediante GRPO, un algoritmo de RL sin critico que estima ventajas relativas dentro de un grupo de generaciones por prompt.
 
-La configuracion reportada incluye 256 prompts por lote de rollout, 8 generaciones por prompt, 5 epocas (145 pasos de rollout) y semilla 42. La model card menciona ademas una ejecucion RLTT que emplea un adaptador local que expone los estados por bucle nativos del modelo oficial y sus probabilidades de salida (exit probabilities), un mecanismo asociado al computo adaptativo por profundidad. Se guardan checkpoints cada 30 pasos de rollout y en el paso final; cada directorio `global_step_N/` contiene shards FSDP, estado del optimizador, estado del generador de numeros aleatorios y estado del dataloader. No se documentan datos sobre composicion completa del dataset, numero total de tokens de entrenamiento ni si hubo fases adicionales de RLHF o DPO mas alla del propio GRPO.
+Los detalles del entrenamiento son: 256 prompts por batch de rollout, 8 generaciones por prompt, 5 epocas (145 pasos de rollout), semilla 42, prompts limitados a 1024 tokens y completions a 2048 tokens. El dataset es DigitalLearningGmbH/MATH-lighteval, un subconjunto de problemas matematicos de competicion. El pipeline usa verl con backend FSDP y un adaptador local que expone los estados por bucle y las probabilidades de salida del modelo oficial. Se guardan checkpoints cada 30 pasos de rollout y en el paso final, cada uno con shards del modelo, estado del optimizador, estado RNG y estado del dataloader. No se documenta el numero total de tokens de entrenamiento ni la composicion completa del dataset mas alla de MATH-lighteval.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento matematico paso a paso, objetivo principal del entrenamiento sobre MATH-lighteval.
-- Modo de razonamiento explicito ("thinking"), heredado del modelo base Ouro-1.4B-Thinking.
-- Computo adaptativo por profundidad recurrente: la variante RLTT expone probabilidades de salida por bucle, lo que sugiere la posibilidad de ajustar el numero de iteraciones internas.
-- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente; el razonamiento por bucles es interno y no equivale a un bucle de agente.
-- Capacidades multilingues: no disponibles.
-- Capacidades de vision o audio: no disponibles (modelo exclusivamente de texto segun la informacion proporcionada).
+- Razonamiento matematico: el ajuste GRPO sobre MATH-lighteval refuerza la resolucion de problemas matematicos de competicion.
+- Razonamiento multi-paso con profundidad recurrente: el modelo base expone estados por bucle y probabilidades de salida, lo que permite razonamiento adaptativo con parada temprana.
+- Generacion de texto y razonamiento general: heredado del modelo base Ouro-1.4B-Thinking.
+- Etiquetas think: el modelo base emplea modo de razonamiento explicito con etiquetas think.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Vision o audio: no disponible; el modelo base es solo texto.
 
 ## Casos de uso
 
-- Investigacion en aprendizaje por refuerzo: el repositorio documenta una receta completa de GRPO sobre un transformer recurrente, con registros en W&B y checkpoints intermedios, lo que permite reproducir y auditar el proceso de entrenamiento.
-- Generacion de datos sinteticos de matematicas: dado su ajuste sobre MATH-lighteval, puede emplearse para producir soluciones paso a paso que sirvan como datos de entrenamiento para modelos mayores.
-- Evaluacion comparativa de profundidad recurrente: permite estudiar si el uso de 4 bucles mejora el razonamiento frente a una pasada unica del mismo modelo base.
-- Tutoria automatizada de matematicas: su modo thinking y su tamano reducido permiten desplegarlo en entornos educativos para resolver y explicar problemas de nivel escolar y preuniversitario.
-- Verificacion de soluciones en pipelines educativos: puede integrarse como comprobador de pasos intermedios en plataformas de correccion automatica, siempre que se validen sus salidas.
-- Experimentos de computo adaptativo: gracias a las probabilidades de salida por bucle expuestas por el adaptador RLTT, sirve para investigar tecnicas de early exit y ahorro de computo en inferencia.
-- Base para fine-tuning posterior: al ser un checkpoint de 1,4B con licencia Apache 2.0, puede reutilizarse como punto de partida para ajustes especificos en dominios cientificos o tecnicos.
+- Investigacion en RL para razonamiento: el repositorio documenta un experimento reproducible de GRPO con verl sobre un modelo pequeno, util para estudiar la dinamica de entrenamiento y la estabilidad del RL en modelos de 1.4B.
+- Reproduccion de experimentos: los checkpoints intermedios cada 30 pasos permiten analizar la evolucion del modelo durante el entrenamiento y comparar curvas de recompensa.
+- Evaluacion de profundidad recurrente: el adaptador que expone estados por bucle y probabilidades de salida permite estudiar como el modelo decide cuando detener el razonamiento en funcion del problema matematico.
+- Fine-tuning posterior: los shards FSDP fusionados pueden servir como punto de partida para ajustes adicionales con SFT o DPO sobre dominios especificos.
+- Benchmarking de modelos pequenos de matematicas: sirve como referencia para comparar el efecto de GRPO frente a SFT en tareas de MATH-lighteval con modelos de 1.4B.
+- Docencia y formacion: el pipeline completo (verl, FSDP, GRPO, W&B) es un ejemplo didactico de entrenamiento RL a escala pequena con recursos limitados.
+- Generacion de soluciones matematicas en entornos educativos: tras fusionar los shards, el modelo puede resolver problemas de nivel de competicion, aunque con las limitaciones de un modelo de 1.4B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MATH, GSM8K, MMLU, HumanEval ni de ninguna otra evaluacion, y los resultados de busqueda web consultados no aportan datos utilizables sobre el modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo referencia una ejecucion de W&B con la curva de entrenamiento, sin metricas de evaluacion final (accuracy en MATH, GSM8K u otros).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 2,8 GB solo para los pesos de 1,4B parametros (cifra calculada a partir del tamano, no publicada por el autor).
-- VRAM estimada en INT8: aproximadamente 1,4 GB; en INT4: aproximadamente 0,7-0,9 GB (estimaciones teoricas, dependen de la compatibilidad del runtime con la arquitectura recurrente).
-- GPU recomendadas: cualquier GPU consumer moderna con 8 GB o mas deberia ser suficiente en cuantizaciones bajas; para BF16 sin cuantizar, una RTX 3060 de 12 GB, RTX 4070, RTX 4090 o superiores resultan adecuadas.
-- Cabe en GPU consumer: si, previsiblemente en tarjetas con 8-12 GB de VRAM, siempre que exista un runtime compatible con la arquitectura Ouro.
-- Opciones de despliegue: no disponibles de forma confirmada. La inferencia requiere primero fusionar los shards con `python -m verl.model_merger merge --backend fsdp --local_dir global_step_N/actor --target_dir merged`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, y la naturaleza recurrente de la arquitectura puede limitar su compatibilidad con frameworks estandar.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Para un modelo de 1.4B en FP16 se estiman aproximadamente 3 GB de pesos; en cuantizacion de 8 bits unos 1.5 GB y en 4 bits unos 0.8 GB, aunque estas cifras no estan confirmadas para esta arquitectura recurrente.
+- GPU recomendadas: no disponible en la informacion proporcionada. Para el entrenamiento con FSDP y 256 prompts por rollout se requiere probablemente una GPU con memoria suficiente para shards y estado del optimizador (A100 o similar).
+- Cabe en GPU de consumo: probablemente si tras fusion y cuantizacion, dado el tamano de 1.4B, pero no confirmado.
+- Opciones de despliegue: el repositorio solo incluye checkpoints FSDP de verl; para inferencia es necesario fusionar con `python -m verl.model_merger merge --backend fsdp --local_dir global_step_N/actor --target_dir merged`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Ouro 1.4B Thinking - GRPO on MATH (este) | ~1,4B | No disponible (prompts de 1024 tokens en entrenamiento) | No disponible | Apache 2.0 | Checkpoint de entrenamiento en shards FSDP, requiere fusion |
-| ByteDance/Ouro-1.4B-Thinking (modelo base) | ~1,4B | No disponible en la informacion proporcionada | No disponible | No disponible en la informacion proporcionada | Pesos publicados por ByteDance |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens (segun documentacion publica del modelo) | No comparable por falta de datos del modelo evaluado | Apache 2.0 | Pesos listos para inferencia |
-| Llama-3.2-1B-Instruct | 1,2B | 128.000 tokens (segun documentacion publica del modelo) | No comparable por falta de datos del modelo evaluado | Llama 3.2 Community License | Pesos listos para inferencia |
-
-La comparacion se limita a caracteristicas estructurales; no se dispone de cifras de benchmarks del modelo evaluado que permitan contrastar rendimiento real frente a estas alternativas.
+| Ouro-1.4B-Thinking-GRPO-MATH (este) | 1.4B | no disponible | Apache 2.0 | Checkpoints FSDP en HF | Ajuste GRPO sobre MATH-lighteval |
+| ByteDance/Ouro-1.4B-Thinking | 1.4B | no disponible | Apache 2.0 (segun modelo base) | Pesos en HF | Modelo base sin ajuste RL |
+| Qwen2.5-Math-1.5B | 1.5B | 32K (tipico) | Apache 2.0 | Pesos en HF | Especializado en matematicas, sin profundidad recurrente |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1.5B | 32K (tipico) | MIT | Pesos en HF | Destilado de razonamiento, sin RL propio |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos listos para inferencia: son shards FSDP de entrenamiento que deben fusionarse manualmente con verl, lo que anade friccion y riesgo de error en el despliegue.
-- Sesgos conocidos: no documentados en la informacion disponible; al derivar de un modelo base y de un dataset de matematicas, puede heredar los sesgos de ambos, pero no hay analisis publicado.
-- Riesgo de alucinacion: inherente a los modelos generativos de este tamano; en tareas matematicas puede producir pasos plausibles pero incorrectos, por lo que se requiere verificacion.
-- Limitaciones de contexto: el entrenamiento limito los prompts a 1024 tokens y las completions a 2048, lo que sugiere un rendimiento degradado fuera de ese rango, aunque la ventana real de inferencia no esta documentada.
-- Limitaciones de idioma: no se especifican idiomas soportados; es probable que el entrenamiento sobre MATH-lighteval, mayoritariamente en ingles, reduzca su calidad en castellano.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base es de ByteDance y conviene verificar que su licencia sea compatible; la model card no aclara este punto.
-- Advertencia sobre el adaptador RLTT: la model card indica que el modelo modificado referenciado por el autor no estaba incluido en el repositorio upstream, lo que puede complicar la reproduccion exacta del entrenamiento.
-- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
-- Ausencia de benchmarks: no hay ninguna metrica publicada que respalde mejoras de rendimiento respecto al modelo base.
-- Campo de las fechas: el repositorio aparece creado el 2026-10-07, fecha posterior a la actual, lo que conviene tener en cuenta al interpretar la informacion.
+- Los checkpoints publicados son de entrenamiento (shards FSDP con estado del optimizador y RNG), no pesos listos para inferencia; es obligatorio fusionarlos antes de usar el modelo.
+- El adaptador local que expone los estados por bucle y las probabilidades de salida referencia un modelo modificado del autor que no esta incluido en el repositorio upstream; la reproducibilidad completa no esta garantizada.
+- El ajuste se limita a MATH-lighteval; el rendimiento en otros dominios (codigo, lenguaje general, matematicas fuera de competicion) no esta evaluado.
+- No hay benchmarks publicados; no se puede afirmar que el ajuste mejore al modelo base sin datos de evaluacion.
+- Riesgo de alucinacion y de sobreajuste a problemas de competicion: el modelo puede fallar en problemas matematicos de otro estilo o en razonamiento no matematico.
+- Sesgos conocidos: no documentados en la informacion proporcionada; hereda los sesgos del modelo base.
+- Idiomas soportados: no disponibles; el entrenamiento se realizo sobre problemas en el dataset MATH-lighteval, predominantemente en ingles.
+- Licencia Apache 2.0 permite uso comercial, pero al derivar del modelo base ByteDance/Ouro-1.4B-Thinking conviene verificar los terminos del modelo base.
+- Con 0 descargas y 0 likes, el modelo no tiene validacion comunitaria; su calidad no esta contrastada por terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hi-todayis-jh/ouro-1.4b-thinking-grpo-math-154711-20261007-2100
+- Hugging Face: https://huggingface.co/hi-todayis-jh/ouro-1.4b-thinking-grpo-math-154711-20261007-2100
 - Modelo base: https://huggingface.co/ByteDance/Ouro-1.4B-Thinking
-- Dataset de entrenamiento: https://huggingface.co/datasets/DigitalLearningGmbH/MATH-lighteval
-- Ejecucion de W&B: https://wandb.ai/jiahaozhangg-carnegie-mellon-university/ouro-1.4b-grpo-rltt-math/runs/grpo-154711-20261007-2100
-- Libreria verl (Volcengine): https://github.com/volcengine/verl
+- Dataset: https://huggingface.co/datasets/DigitalLearningGmbH/MATH-lighteval
+- Ejecucion W&B: https://wandb.ai/jiahaozhangg-carnegie-mellon-university/ouro-1.4b-grpo-rltt-math/runs/grpo-154711-20261007-2100
+- Libreria verl: https://github.com/volcengine/verl

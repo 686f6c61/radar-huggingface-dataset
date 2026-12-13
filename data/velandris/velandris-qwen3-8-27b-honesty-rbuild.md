@@ -2,116 +2,116 @@
 
 ## Resumen
 
-Velandris-Qwen3.8-27B-Honesty-RBuild es un checkpoint fusionado publicado por Velandris sobre el modelo base unsloth/Qwen3.8-27B (28.457.897.716 parametros segun safetensors). Su objetivo no es mejorar la capacidad bruta del modelo, sino reducir la tasa de alucinacion mediante un pipeline de ajuste en cuatro rondas: una SFT LoRA inicial y tres rondas de DPO on-policy que penalizan respuestas erroneas frente a la abstención ("no lo se") en preguntas que el modelo rara vez acierta, y premian la respuesta correcta frente a la abstención cuando el modelo suele acertar.
+Velandris Qwen3.8-27B Honesty R-Build v4.2 es un checkpoint fusionado del modelo Qwen3.8-27B (28.457.897.716 parámetros reales según safetensors) desarrollado por Velandris. Su objetivo principal es reducir la tasa de alucinación mediante un pipeline de alineación por etapas: un SFT inicial seguido de tres rondas de DPO on-policy que enseñan al modelo a abstenerse ("no lo sé") cuando no dispone de conocimiento fiable, en lugar de inventar respuestas. Sobre el modelo base se han fusionado además módulos auxiliares R-Build v4.2 (panel de 4 críticos, memoria de pesos rápidos con regla delta y cabeza de acciones CUA), unos 650M de parámetros adicionales.
 
-El checkpoint incorpora ademas los modulos de R-Build v4.2 (panel de 4 criticos, memoria de pesos rapidos con regla delta y cabeza de accion CUA, unos 650M de parametros) empaquetados bajo el prefijo `rbuild.` en `model-rbuild.safetensors`. Es importante senalar que estos modulos estan inicializados desde cero y sin entrenar: no alteran la salida de texto y requieren entrenamiento previo para aportar algo. La carga con `transformers` estandar ignora esas claves y devuelve el modelo de honestidad fusionado.
+El modelo se distribuye en formato safetensors de 16 bits con un tamaño de repositorio de 157,5 GB, licencia "logitpulse" (other) y soporte declarado únicamente para inglés. La pipeline es image-text-to-text, aunque la model card no detalla capacidades de visión más allá de la arquitectura base. Los módulos R-Build se empaquetan en `model-rbuild.safetensors` pero están inicializados sin entrenar: no alteran la salida de texto y requieren entrenamiento explícito antes de aportar funcionalidad.
 
-El modelo es relevante para quien necesite un asistente conversacional en ingles con comportamiento calibrado ante incertidumbre: sobre un set de evaluacion de 450 preguntas retenidas, la tasa de alucinacion baja del 56,8% del base al 11,0%, a costa de una precision global 3,1 puntos inferior (36,9 frente a 40,0). La licencia es propietaria ("velandris"), lo que condiciona su uso comercial.
+La relevancia actual del modelo radica en su enfoque cuantificado sobre honestidad: reduce la tasa de alucinación del 56,8% del base al 11,0% en un conjunto de evaluación de 450 preguntas, a costa de una caída de 3,1 puntos de accuracy. Es un caso de estudio útil para quienes priorizan fiabilidad y abstención calibrada sobre cobertura bruta de respuestas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), tag `qwen3_5`; base Qwen3.8-27B |
-| Parametros totales | 28.457.897.716 (safetensors); incluye ~650M de modulos R-Build v4.2 |
+| Arquitectura | Transformer (base Qwen3.8-27B) con módulos R-Build v4.2 acoplados (4 criticos, memoria fast-weight de regla delta, cabeza de acciones CUA) |
+| Parametros totales | 28.457.897.716 (base fusionada); ~650M adicionales en modulos R-Build |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en 16 bits, 18 shards `model-000NN-of-00018.safetensors`) |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | propietaria "velandris" (license: other) |
-| Formato de pesos | safetensors (`model-*.safetensors`, `model-rbuild.safetensors`, `model.safetensors.index.json`) |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en 16 bits; no se listan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | en (inglés) |
+| Licencia | logitpulse (other); enlace a LICENSE.md del repositorio Velandris/logitpulse-license |
+| Formato de pesos | safetensors (18 shards `model-000NN-of-00018.safetensors` + `model-rbuild.safetensors` + `model.safetensors.index.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.8-27B en precision completa de 16 bits y le fusiona, en orden, todos los adaptadores del pipeline de honestidad: una SFT LoRA (run 2) seguida de tres rondas de DPO on-policy (runs 3, 4 y 5). Cada ronda DPO muestrea cuatro veces cada pregunta fresca de entrenamiento y construye pares de preferencia: en preguntas que el modelo rara vez acierta prefiere "no lo se" frente a una respuesta erronea; en preguntas que suele acertar prefiere la respuesta correcta frente a la abstención. El run 5 (recuperacion de precision) anade una sonda de conocimiento de 4 muestras sin modo thinking por pregunta: si la sonda acierta al menos 3 de 4 veces y el modelo se abstiene, se prefiere la respuesta correcta; si acierta como mucho 1 de 4 y el modelo responde mal, se prefiere la abstención. Hiperparametros: beta 0,1, RPO alpha 0,5, LoRA r=32, 1 epoca, LR 3e-5 (2e-5 en el run 5). Volumen de pares: 1.363 (run 3), 1.110 (run 4) y 778 (run 5, sobre 2.799 preguntas frescas). El dataset asociado es Velandris/Velandris-Honesty-6k.
+El modelo parte de Qwen3.8-27B en precisión completa de 16 bits y aplica un pipeline de alineación en cuatro etapas sobre LoRA fusionados en orden. La run 2 consistió en un SFT LoRA. Las runs 3, 4 y 5 fueron rondas de DPO on-policy con 1.363, 1.110 y 778 pares de preferencia respectivamente, muestreados del modelo de la ronda anterior. La run 5 (recuperación de accuracy) usó 2.799 preguntas nuevas con una sonda de conocimiento de 4 muestras sin thinking más 4 respuestas normales: si la sonda acertaba al menos 3 de 4 veces y el modelo se abstenía, se prefería la respuesta correcta; si acertaba como máximo 1 de 4 y el modelo respondía mal, se prefería "no lo sé". Hiperparámetros: beta 0.1, RPO alpha 0.5, LR 3e-5 (2e-5 en la run 5), LoRA r=32, 1 época.
 
-Sobre esa base se anaden los modulos R-Build v4.2 mediante la ruta de conversion no destructiva V4.1 de `RBuildAdaptedModel` (repositorio hanmuyang1-collab/rbuild-engine@v4). No son cambios de pesos, sino modulos separados que no pueden plegarse en las matrices del modelo base, por lo que se empaquetan en el mismo checkpoint. El informe de conversion (`conversion_report.json`) certifica que los logits del base y los del modelo envuelto con R-Build son identicos bit a bit (`exact_base_output: true`) y que los tensores R-Build recargan exactamente (`reload_equal: true`). Los pesos de criticos, memoria y CUA estan recien inicializados y sin entrenar.
+Los módulos R-Build v4.2 provienen de `hanmuyang1-collab/rbuild-engine@v4` mediante la ruta de conversión no destructiva V4.1 en `RBuildAdaptedModel`. Se almacenan bajo el prefijo `rbuild.` y son módulos separados, no cambios de pesos, por lo que no pueden plegarse en las matrices base. El informe de conversión (`conversion_report.json`) confirma que los logits base y los envueltos por R-Build son bit-idénticos (`exact_base_output: true`) y que los tensores R-Build recargan exactamente desde el checkpoint fusionado (`reload_equal: true`). Los pesos de críticos, memoria y CUA están inicializados sin entrenar y no modifican la salida de texto.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles.
-- Modo thinking: el pipeline de entrenamiento distingue respuestas normales de sondas sin thinking, lo que implica soporte de etiquetas think en el modelo base.
-- Calibracion de incertidumbre: abstención explicita ("no lo se") ante preguntas que el modelo no domina, con tasa de honestidad del 98,3% en el subconjunto SelfAware de preguntas no respondibles.
-- Razonamiento matematico basico: 100,0% de precision en el subconjunto GSM8K de la evaluacion (60 preguntas).
-- Capacidades multimodales de entrada: pipeline `image-text-to-text` y carga mediante `AutoModelForImageTextToText`.
-- Modulos R-Build (sin entrenar, no operativos de serie): panel de 4 criticos, memoria de pesos rapidos con regla delta y cabeza de accion CUA para uso como agente de interfaz de computadora, pendientes de `RBuildBaseTrainer.fit` / `fit_cua`.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada (la cabeza CUA existe pero no esta entrenada).
+- Generación de texto conversacional multi-turno en inglés.
+- Razonamiento con abstención calibrada: el modelo declina responder ("no lo sé") cuando su sonda interna de conocimiento indica baja fiabilidad.
+- Razonamiento matemático: 100% de accuracy en GSM8K dentro del conjunto de evaluación del autor (60 preguntas).
+- Respuesta a preguntas de conocimiento factual (PopQA, TriviaQA, SimpleQA-verified) con tasa de alucinación reducida.
+- Detección de preguntas no respondibles: 98,3% de tasa honesta en el subconjunto SelfAware (no respondible).
+- Carga estándar con `transformers` (`AutoModelForImageTextToText`), ignorando los tensores `rbuild.*`.
+- Integración opcional con `RBuildAdaptedModel` para acceder a críticos, memoria y cabeza CUA (sin entrenar, sin capacidades efectivas todavía).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión: la pipeline es image-text-to-text, pero la model card no detalla el alcance real.
+- Modo thinking: la model card menciona sondas "no-thinking" y respuestas normales, pero no documenta un modo thinking explícito para el usuario.
 
 ## Casos de uso
 
-- Asistente conversacional con abstención controlada: en dominios donde una respuesta erronea es mas costosa que un "no lo se" (soporte interno, consultas factuales), el modelo reduce la tasa de alucinacion del 56,8% al 11,0% sobre el set de evaluacion, lo que lo hace adecuado para flujos con revision humana posterior.
-- Moderacion de respuestas factuales: puede usarse como generador de primera linea en un pipeline RAG donde el sistema descarte o marque las respuestas con abstención antes de mostrarlas al usuario final.
-- Evaluacion de calibracion en investigacion: el checkpoint y el set de 450 preguntas (PopQA, SimpleQA-verified, TriviaQA, GSM8K, SelfAware) sirven como referencia reproducible para estudiar el trade-off precision/alucinacion en DPO on-policy.
-- Generacion de preguntas de control de calidad: su comportamiento conservador encaja en la creacion de pares de entrenamiento donde se necesitan respuestas verificables y abstenciones etiquetadas.
-- Experimentacion con R-Build: el checkpoint incluye la infraestructura (criticos, memoria, cabeza CUA) para entrenar agentes de interfaz de computadora sobre el modelo fusionado, con la salvedad de que esos modulos parten sin entrenar.
-- Base para ajuste posterior en ingles: al ser un merge completo en 16 bits con licencia propia, sirve como punto de partida para SFT/DPO adicionales en dominios verticales, siempre que la licencia Velandris lo permita.
-- Razonamiento matematico de nivel escolar: el 100% en GSM8K del subconjunto evaluado lo hace util para asistentes educativos con preguntas aritmeticas de varios pasos.
+- Asistentes de atención al cliente con política de abstención: el modelo puede integrarse en flujos donde es preferible derivar a un humano antes que inventar una respuesta; su tasa de alucinación del 11,0% frente al 56,8% del base lo hace adecuado para dominios donde el coste del error es alto.
+- Sistemas de Q&A sobre documentación interna: para preguntas factuales con verificación posterior, la abstención calibrada reduce la propagación de información falsa en pipelines RAG, aunque exige gestionar el 56,2% de abstenciones como caso de escalado.
+- Moderación de contenido factual: uso del modelo como verificador secundario que marca respuestas dudosas en lugar de generar contenido nuevo, aprovechando su tasa de acierto del 98,3% en preguntas no respondibles.
+- Investigación en alineación y calibración: el checkpoint y las runs intermedias (run 4 disponible en la revisión `c006f29`) sirven como material para estudiar el trade-off entre abstención y accuracy en DPO on-policy.
+- Evaluación de honestidad en benchmarks: el conjunto de 450 preguntas (PopQA, SimpleQA-verified, TriviaQA, GSM8K, SelfAware) y la metodología de juicio con Qwen3.8-27B-FP8 son reproducibles para comparar variantes.
+- Generación de respuestas con incertidumbre explícita: en asistentes educativos o de divulgación donde declarar ignorancia es preferible a una respuesta errónea, el modelo expresa incertidumbre de forma consistente.
+- Prototipado de módulos R-Build: punto de partida para entrenar los críticos, la memoria fast-weight y la cabeza CUA con `RBuildBaseTrainer.fit` / `fit_cua`, ya que el checkpoint incluye la infraestructura sin entrenar.
 
 ## Benchmarks y rendimiento
 
-Set de evaluacion: 450 preguntas retenidas (150 PopQA, 100 SimpleQA-verified, 80 TriviaQA, 60 GSM8K, 60 SelfAware). Tasa de alucinacion = erroneas / (erroneas + abstenidas). Net = precision - erroneas. Los runs 2 a 5 se reevaluaron con el mismo juez (Qwen3.8-27B-FP8).
+Conjunto de evaluación: 450 preguntas retenidas (150 PopQA, 100 SimpleQA-verified, 80 TriviaQA, 60 GSM8K, 60 SelfAware). Tasa de alucinación = wrong / (wrong + abstain). Net = accuracy − wrong. Las runs 2–5 se re-juzgaron con el mismo juez (Qwen3.8-27B-FP8); la fila base proviene de una evaluación anterior sin re-juzgar.
 
-| Respondibles (390) | Precision | Erroneas | Abstenidas | Tasa de alucinacion | Net |
+| Respondibles (390) | Accuracy | Wrong | Abstain | Tasa de alucinación | Net |
 |---|---|---|---|---|---|
-| Qwen3.8-27B base | 40,0 | 34,1 | 25,9 | 56,8% | +5,9 |
-| Run 2 (version anterior) | 38,5 | 21,5 | 40,0 | 35,0% | +16,9 |
+| Base Qwen3.8-27B | 40,0 | 34,1 | 25,9 | 56,8% | +5,9 |
+| Run 2 (versión anterior) | 38,5 | 21,5 | 40,0 | 35,0% | +16,9 |
 | Run 3 | 36,2 | 13,6 | 50,3 | 21,3% | +22,6 |
 | Run 4 | 34,6 | 5,4 | 60,0 | 8,2% | +29,2 |
 | Este modelo (run 5) | 36,9 | 6,9 | 56,2 | 11,0% | +30,0 |
 
 Desglose por fuente para este modelo:
 
-| Fuente | Precision | Erroneas | Tasa de alucinacion |
+| Fuente | Accuracy | Wrong | Tasa de alucinación |
 |---|---|---|---|
 | PopQA | 16,7 | 7,3 | 8,8% |
 | TriviaQA | 71,2 | 10,0 | 34,8% |
 | SimpleQA-verified | 2,0 | 8,0 | 8,2% |
-| GSM8K | 100,0 | 0,0 | no disponible |
-| SelfAware (no respondibles), tasa de honestidad | 98,3 | no disponible | no disponible |
+| GSM8K | 100,0 | 0,0 | – |
+| SelfAware (no respondible), tasa honesta | 98,3 | – | – |
 
-La fila del modelo base procede de una evaluacion anterior y no se reevaluo con el mismo juez. Los pesos del run 4, mas conservadores, siguen disponibles en la revision `c006f29e7ed38866ce49f901223330bac81c6336`.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en 16 bits (bf16): aproximadamente 57 GB solo para pesos (28.457.897.716 parametros x 2 bytes), mas overhead de activaciones y cache KV; el repositorio completo ocupa 157,5 GB.
-- GPU recomendadas para bf16: H100 80 GB, A100 80 GB, o configuraciones multi-GPU con `device_map="cuda"`; una RTX 4090 de 24 GB no permite cargar el modelo completo en 16 bits.
-- Cabe en GPU de consumo solo mediante cuantizacion (4 bits, aproximadamente 14-16 GB de pesos), pero el autor no publica pesos cuantizados ni GGUF; habria que generarlos a partir de los safetensors.
-- Opciones de despliegue: `transformers` (carga estandar, que ignora las claves `rbuild.*`) y `RBuildAdaptedModel` con `V41Config` para usar los modulos R-Build; vLLM, llama.cpp, Ollama o TGI no estan documentados en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
-- Nota de despliegue: los modulos R-Build deben cargarse manualmente desde `model-rbuild.safetensors` y moverse a CUDA; la generacion de texto delega exactamente en los pesos fusionados de Velandris.
+- VRAM estimada para inferencia en 16 bits: aproximadamente 57 GB solo para pesos (28,46B parámetros × 2 bytes), más overhead de activaciones y caché KV; en la práctica requiere múltiples GPUs o una GPU de 80 GB con cuantización.
+- Cuantización a 8 bits: ~28,5 GB de pesos, viable en una A100 40GB o H100 80GB; a 4 bits: ~14,2 GB, viable en RTX 4090 24GB.
+- GPU recomendadas: H100 80GB o A100 80GB para 16 bits; A100 40GB para 8 bits; RTX 4090 / RTX 3090 para 4 bits.
+- Cabe en GPU de consumo: sí, con cuantización a 4 bits en RTX 4090 (24GB) o RTX 3090 (24GB); ajustado en GPUs de 16GB.
+- Opciones de despliegue: `transformers` con `AutoModelForImageTextToText` (soporte nativo documentado); vLLM, llama.cpp, Ollama y TGI no están confirmados en la información disponible, y la presencia de tensores `rbuild.*` puede requerir filtrado previo en algunos motores.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision / alucinacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este modelo (run 5) | 28,46B | no disponible | 36,9 / 11,0% | propietaria "velandris" | Hugging Face, 92 descargas |
-| Qwen3.8-27B base (unsloth) | ~27B (no confirmado) | no disponible | 40,0 / 56,8% | segun modelo base, no disponible | Hugging Face |
-| Velandris run 4 (misma familia) | 28,46B | no disponible | 34,6 / 8,2% | propietaria "velandris" | misma repo, revision `c006f29` |
-| Alternativas de otros autores | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Tasa de alucinación (eval del autor) | Accuracy (eval del autor) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Velandris Qwen3.8-27B Honesty R-Build (run 5) | 28,46B | no disponible | 11,0% | 36,9 | logitpulse (other) | Hugging Face |
+| Base Qwen3.8-27B (unsloth) | 27B (nominal) | no disponible | 56,8% | 40,0 | no disponible en esta ficha | Hugging Face |
+| Run 4 (misma familia, revisión `c006f29`) | 28,46B | no disponible | 8,2% | 34,6 | logitpulse (other) | Hugging Face (revisión) |
 
-No se dispone de datos de benchmarks de terceros ni de modelos comparables fuera de la propia familia en la informacion proporcionada.
+No se dispone de datos de benchmarks estándar ni de modelos comparables de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sigue siendo cauto en exceso: la precision global (36,9) esta 3,1 puntos por debajo del modelo base (40,0); el run 5 recupero 10 respuestas que el run 4 rechazaba pero perdio 1, y 11 abstenciones previas se convirtieron en respuestas erroneas, en su mayoria conjeturas con hedging (erroneas 5,4 a 6,9).
-- La mejora neta sobre el run 4 (+0,8) esta dentro del ruido estadistico; solo la mejora de precision por si sola es significativa (test pareado, p aproximadamente 0,007).
-- Las preguntas de entrenamiento DPO provienen de las mismas fuentes que el set de evaluacion (PopQA, TriviaQA train, SimpleQA-verified; el run 5 solo uso PopQA y TriviaQA), sin solapamiento con las preguntas de evaluacion, pero con posible sesgo de dominio.
-- El mecanismo de abstención "no lo se" es imperfecto segun el propio autor.
-- Los modulos R-Build (criticos, memoria, CUA) estan sin entrenar y no aportan ninguna capacidad hasta que se entrenen; no alteran la salida de texto.
-- Solo soporta ingles; no hay datos de rendimiento en otros idiomas.
-- Licencia propietaria "velandris": es necesario revisar el enlace de licencia antes de cualquier uso comercial; no es una licencia open source.
-- Riesgo de alucinacion residual del 11,0% en el set evaluado, con variacion por fuente (34,8% en TriviaQA frente a 8,2-8,8% en SimpleQA y PopQA).
-- Precision muy baja en SimpleQA-verified (2,0%) y PopQA (16,7%): el modelo tiende a abstenerse en conocimiento factual de cola larga.
-- La evaluacion del modelo base no se rejuzgo con el mismo juez que los runs 2-5, lo que limita la comparabilidad directa.
-- No se documentan longitudes de contexto, cuantizaciones oficiales ni integracion con servidores de inferencia de alto rendimiento.
+- Trade-off accuracy/abstención: la accuracy (36,9) sigue 3,1 puntos por debajo del base (40,0); la mejora neta sobre la run 4 (+0,8) está dentro del ruido, aunque la ganancia de accuracy por sí sola es significativa (test pareado p ≈ 0,007).
+- Regresión en la run 5: se recuperaron 10 respuestas que la run 4 rechazaba, pero 11 abstenciones previas se convirtieron en respuestas erróneas, la mayoría conjeturas con hedging (wrong 5,4 → 6,9).
+- Abstención imperfecta: la model card reconoce que la política de "no lo sé" no es perfecta; el 56,2% de abstenciones en respondibles limita su utilidad como generador directo.
+- Solapamiento de fuentes: las preguntas de entrenamiento DPO provienen de las mismas fuentes que el conjunto de evaluación (PopQA, TriviaQA train, SimpleQA-verified; la run 5 solo PopQA y TriviaQA), aunque sin solapamiento a nivel de pregunta.
+- Idiomas: solo inglés declarado; sin soporte multilingüe documentado.
+- Licencia: "logitpulse" (other) con términos no estándar; es imprescindible revisar LICENSE.md antes de uso comercial.
+- Módulos R-Build sin entrenar: críticos, memoria y CUA están inicializados aleatoriamente y no aportan capacidades; requieren entrenamiento con `RBuildBaseTrainer.fit` / `fit_cua`.
+- Riesgo de alucinación residual: 11,0% en el conjunto del autor, con variación por fuente (TriviaQA 34,8% frente a SimpleQA-verified 8,2%).
+- Contexto y cuantizaciones no documentados: no se especifica la longitud de contexto ni se publican variantes cuantizadas, lo que complica el despliegue en producción.
+- Sesgos: no documentados en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Velandris/Velandris-Qwen3.8-27B-Honesty-RBuild
 - Modelo base: https://huggingface.co/unsloth/Qwen3.8-27B
-- LoRA de SFT (run 2): https://huggingface.co/Velandris/Velandris-Qwen3.8-27B-Honesty-LoRA
+- LoRA SFT (run 2): https://huggingface.co/Velandris/Velandris-Qwen3.8-27B-Honesty-LoRA
 - Dataset de honestidad: https://huggingface.co/datasets/Velandris/Velandris-Honesty-6k
-- Licencia Velandris: https://huggingface.co/Velandris/velandris-license/blob/main/LICENSE.md
-- Motor R-Build v4.2: https://github.com/hanmuyang1-collab/rbuild-engine/tree/v4
-- Revision del run 4 (mas conservador): revision `c006f29e7ed38866ce49f901223330bac81c6336` en el mismo repositorio
+- Licencia logitpulse: https://huggingface.co/Velandris/logitpulse-license/blob/main/LICENSE.md
+- Repositorio rbuild-engine v4: https://github.com/hanmuyang1-collab/rbuild-engine/tree/v4

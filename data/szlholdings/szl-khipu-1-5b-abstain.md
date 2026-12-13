@@ -2,101 +2,98 @@
 
 ## Resumen
 
-SZL-Khipu-1.5B-abstain es un ajuste fino de tipo instructivo construido sobre `unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit`, publicado por SZLHOLDINGS dentro de su familia "Amawta" (linea C). El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-1.5B, con 1.543.714.304 parametros reales en pesos safetensors, y se distribuye tambien en formato GGUF para su uso con llama.cpp. Su rasgo diferencial declarado es el entrenamiento orientado a la abstención: el modelo deberia reconocer cuando no dispone de base suficiente para responder y declinar en lugar de inventar.
+SZL-Khipu-1.5B-abstain es un ajuste fino del modelo Qwen2.5-1.5B-Instruct (en su variante cuantizada a 4 bits de unsloth) desarrollado por SZLHOLDINGS. Se presenta como un modelo de generación de texto orientado a tareas de planificación estructurada y, de forma destacada, a la abstención controlada: la capacidad de no responder cuando el modelo no dispone de fundamento suficiente. El nombre secundario en quechua, Amawta, se usa únicamente a efectos de presentación y no modifica el identificador del repositorio.
 
-El interes practico del modelo no esta en su capacidad bruta, limitada por un tamano de 1,5B parametros, sino en el enfoque de evaluacion y gobernanza que acompania la publicacion: recibos de entrenamiento y evaluacion firmados, una "lattice" de evidencia que distingue explicitamente entre lo verificado y lo desconocido, y una declaracion honesta de que los benchmarks estandar no se han ejecutado (`STD BENCH: NOT_RUN`). Es, en ese sentido, un caso de estudio sobre trazabilidad de modelos pequenos mas que un candidato para cargas de produccion exigentes.
+El modelo parte de una arquitectura transformer densa de 1.543.714.304 parámetros (aproximadamente 1,5B), heredada de la familia Qwen2.5, con licencia Apache 2.0. Se distribuye en formatos safetensors y GGUF, y la librería declarada es llama.cpp, lo que facilita su despliegue en entornos de inferencia local. El idioma declarado es únicamente inglés.
 
-La model card advierte ademas que el modelo permanece "gated and unpromoted" mientras no se resuelva su condicion de abstención restringida, y que el nombre quechua "Amawta" es solo una propuesta de visualizacion en el registro Chakana, sin efecto sobre el identificador del repositorio. La licencia declarada es Apache 2.0, aunque la card no incluye fichero NOTICE ni obligaciones adicionales encontradas.
+La relevancia de esta ficha es doble: por un lado, documenta un modelo pequeño y desplegable en hardware de consumo; por otro, su model card es explícita sobre el estado incompleto de la evidencia (benchmarks estándar no ejecutados, evaluación con conjuntos de prueba muy reducidos, repositorio de GitHub sin commit vinculado y condición de abstención aún no resuelta). Todo ello debe tenerse en cuenta antes de considerar el modelo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct) |
+| Arquitectura | Transformer denso (derivado de Qwen2.5-1.5B-Instruct) |
 | Parametros totales | 1.543.714.304 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF (presente en el repo); cuantizaciones concretas no disponibles |
-| Idiomas soportados | en (segun metadatos del Hub) |
+| Tipos de cuantizacion | El modelo base se distribuye cuantizado a 4 bits (bnb-4bit); se publican pesos en safetensors y GGUF |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit`, es decir, una version del Qwen2.5-1.5B-Instruct ya cuantizada a 4 bits mediante bitsandbytes y optimizada por Unsloth. Sobre esa base se ha realizado un ajuste fino adicional cuyo objetivo declarado es la abstención: el modelo debe producir respuestas validas en tareas de planificacion, mantener el anclaje a la evidencia proporcionada (grounding) y abstenerse cuando la pregunta excede su base de conocimiento. El repositorio contiene pesos en formato adapter mas GGUF, segun la tabla de evidencia de la card.
+El modelo es un ajuste fino sobre unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit, es decir, sobre una versión del Qwen2.5-1.5B-Instruct ya cuantizada a 4 bits mediante bitsandbytes. La arquitectura subyacente es un transformer denso con atención estándar, sin mezcla de expertos ni componentes de estado recurrente. No se detallan en la información disponible innovaciones arquitectónicas propias del ajuste.
 
-La informacion publicada no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La card si aporta recibos firmados (`training_receipt.signed.json` y `eval_receipt.signed.json`) con verificacion criptografica contra una clave embebida, aunque advierte que el `keyId` no se ha emparejado todavia con un registro de claves SZL publicado, por lo que la raiz de confianza queda como desconocida. Los benchmarks estandar figuran explicitamente como no ejecutados.
+En cuanto al entrenamiento, la model card declara la presencia de evidencia de entrenamiento (TRAIN: PRESENT) y de evaluación (EVAL: PRESENT), pero no especifica el número de tokens, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o similar. La evaluación se apoya en tres conjuntos propios de tamaño muy reducido: plan válido (n=11), grounding (n=5) y abstención (n=6). No se han ejecutado benchmarks estándar (STD BENCH: NOT_RUN) y el conjunto de validación retenido figura como UNKNOWN. El repositorio de GitHub asociado (szl-holdings/szl-atelier) aparece nombrado pero sin commit vinculado (GITHUB: GAP).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada de Qwen2.5-1.5B-Instruct.
-- Planificacion estructurada: la evaluacion declarada "plan valid" sugiere entrenamiento para producir planes que pasan validacion formal.
-- Grounding o anclaje a evidencia: capacidad de ceñirse a la informacion proporcionada en el contexto.
-- Abstención: el modelo esta entrenado para declinar responder cuando no dispone de base suficiente.
-- Razonamiento multi-paso basico, limitado por el tamano del modelo.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Modo thinking explicito: no disponible; la card no menciona etiquetas think.
-- Capacidades multilingues: limitadas al ingles segun los metadatos del Hub.
+- Generación de texto conversacional en inglés, heredada del modelo base Qwen2.5-1.5B-Instruct.
+- Planificación estructurada: el autor reporta una tasa de planes válidos del 100 % sobre un conjunto propio de 11 casos.
+- Grounding o anclaje de respuestas en información proporcionada: 80 % de acierto sobre 5 casos propios.
+- Abstención controlada: capacidad declarada de no responder cuando falta fundamento; 50 % de acierto sobre 6 casos propios.
+- Formato de pesos GGUF compatible con llama.cpp para inferencia local.
+- No se documentan en la información disponible capacidades de tool calling, function calling, razonamiento multi-paso, visión, audio ni modo de pensamiento explícito (etiquetas think).
+- Capacidad multilingüe limitada: solo se declara inglés.
 
 ## Casos de uso
 
-- Filtrado de respuestas de bajo soporte en pipelines RAG: el modelo puede actuar como segunda capa que decide si la evidencia recuperada basta para responder, abstiniendose cuando el contexto es insuficiente. Su tamano de 1,5B permite ejecutarlo en CPU o GPU modesta junto al modelo principal.
-- Validacion de planes en agentes: dado que la evaluacion declarada mide la tasa de planes validos, encaja como generador de borradores de plan que luego se validan formalmente antes de ejecutarse.
-- Prototipado rapido en local con llama.cpp u Ollama: el formato GGUF y el reducido numero de parametros permiten iterar en un portatil sin GPU dedicada.
-- Investigacion sobre calibracion y abstención: util como linea base reproducible para estudiar como modelos pequenos manejan el "no lo se" en dominios acotados.
-- Clasificacion y extraccion de informacion con contexto controlado: tareas de etiquetado o extraccion donde el modelo debe ceñirse estrictamente al texto de entrada.
-- Educacion y demostraciones de gobernanza de modelos: el modelo sirve como ejemplo de publicacion con recibos firmados y lattice de evidencia, util en docencia sobre trazabilidad de IA.
-- Preprocesado en pipelines de bajo coste: generacion de resumenes cortos o reformulaciones en ingles donde el coste por token es critico y no se requiere alta precision.
+- Asistentes conversacionales en inglés con requisito de no inventar: el modelo puede integrarse en flujos donde, ante preguntas fuera de su ámbito documentado, debe declinar responder en lugar de alucinar. Su tasa de abstención reportada (3/6) es un punto de partida, no una garantía.
+- Validación de planes estructurados: útil en pipelines que generan planes de acción (por ejemplo, secuencias de pasos para un agente) y necesitan comprobar que la salida es sintáctica y semánticamente válida antes de ejecutarla.
+- Extracción de respuestas ancladas a un contexto: en tareas de pregunta-respuesta sobre documentos cortos, el modelo puede condicionarse para citar únicamente información presente en el contexto suministrado.
+- Prototipado y pruebas locales: al estar disponible en GGUF y ser compatible con llama.cpp, sirve para experimentar en portátiles o estaciones sin GPU dedicada antes de escalar a un modelo mayor.
+- Filtrado de consultas en atención al cliente: puede clasificar si una consulta está dentro del ámbito cubierto por la base de conocimiento y derivar al humano o a otro sistema cuando no lo está.
+- Entornos con recursos limitados: su tamaño de 1,5B parámetros y su empaquetado en 4 bits permiten desplegarlo en CPU o en GPU de consumo, lo que lo hace adecuado para demos, entornos de desarrollo y pruebas de integración continuas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` de la model card. No estan verificados de forma independiente y las muestras son muy reducidas (n entre 5 y 11).
+Los únicos datos disponibles son los declarados por el autor en el model-index, obtenidos sobre conjuntos propios de tamaño muy reducido y no verificados de forma independiente (verified: false).
 
-| Tarea | Dataset | Metrica | Resultado | Verificado |
+| Tarea | Conjunto | Metrica | Resultado | Verificado |
 |---|---|---|---|---|
 | Plan valido | SZL plan valid (n=11) | pass_rate | 1,0 (11/11) | No |
 | Grounding | SZL grounding (n=5) | pass_rate | 0,8 (4/5) | No |
-| Abstención | SZL abstention (n=6) | pass_rate | 0,5 (3/6) | No |
+| Abstencion | SZL abstention (n=6) | pass_rate | 0,5 (3/6) | No |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; la propia card indica `STD BENCH: NOT_RUN`.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La propia model card indica STD BENCH: NOT_RUN.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3 GB en FP16 para los 1,54B parametros; en torno a 1 GB con cuantizacion GGUF de 4 bits (Q4_K_M), sin contar la cache KV.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060); en servidor, A100 o H100 no aportan ventaja para este tamano y resultan sobredimensionadas.
-- Cabe en GPU consumer: si, practicamente en cualquier tarjeta moderna; tambien funciona en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp (libreria declarada), Ollama, y potencialmente vLLM o TGI con los pesos safetensors, aunque no se documenta compatibilidad explicita.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: en cuantización de 4 bits, el modelo ocupa aproximadamente 1 GB de pesos; con overhead de contexto y caché KV, un despliegue típico requiere del orden de 2 a 3 GB de VRAM. En FP16 serían necesarios unos 3,1 GB solo para pesos.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantización 4 bits (por ejemplo, RTX 3050, RTX 4060, T4). Para FP16, se recomienda una GPU con 6 GB o más (RTX 3060, RTX 4060 Ti, A10).
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas actuales con 4 GB o más en cuantización 4 bits, y en CPU mediante llama.cpp.
+- Opciones de despliegue: llama.cpp (librería declarada), Ollama, y en general cualquier runtime compatible con GGUF. Para safetensors, transformers con bitsandbytes. vLLM y TGI no están documentados en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| SZL-Khipu-1.5B-abstain | 1,54B | no disponible | Apache 2.0 | Hugging Face (publico) | Ajuste orientado a abstención; benchmarks estandar no ejecutados |
-| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens (segun documentacion de Qwen) | Apache 2.0 | Hugging Face | Modelo base; contexto y benchmarks estandar publicados por el autor original |
-| Qwen2.5-0.5B-Instruct | 0,49B | 32.768 tokens (segun documentacion de Qwen) | Apache 2.0 | Hugging Face | Alternativa mas ligera para el mismo tipo de tareas |
-| Llama-3.2-1B-Instruct | 1,24B | 128.000 tokens (segun documentacion de Meta) | Llama 3.2 Community License | Hugging Face | Restricciones de licencia para uso comercial; contexto mayor |
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Formato | Notas |
+|---|---|---|---|---|---|---|
+| SZL-Khipu-1.5B-abstain | 1,54B | no disponible | Apache 2.0 | en | safetensors, GGUF | Ajuste fino orientado a abstención; benchmarks propios de n muy reducido |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens (según documentación pública de Qwen) | Apache 2.0 | multilingüe | safetensors, GGUF | Modelo base; benchmarks estándar publicados por el autor original |
+| Llama 3.2 1B Instruct | 1,24B | 128.000 tokens (según documentación pública de Meta) | Llama 3.2 Community License | multilingüe | safetensors, GGUF | Requiere aceptar licencia de comunidad; no Apache 2.0 |
+| Gemma 2 2B Instruct | 2,6B | 8.192 tokens (según documentación pública de Google) | Gemma Terms of Use | multilingüe | safetensors, GGUF | Licencia con restricciones de uso comercial |
 
-Los datos de contexto de los modelos comparables provienen de su documentacion publica y no de la informacion proporcionada en esta ficha; conviene verificarlos antes de tomar decisiones de despliegue.
+La comparación con Qwen2.5-1.5B-Instruct es la más directa, ya que SZL-Khipu deriva de él. Las cifras de contexto de los modelos alternativos provienen de su documentación pública y no de la información proporcionada para este modelo, por lo que deben tratarse como referencia externa.
 
 ## Limitaciones y advertencias
 
-- La tasa de abstención declarada es del 50% (3 de 6), lo que indica que el comportamiento central del modelo no es fiable; la propia card lo mantiene "gated and unpromoted" mientras se resuelve esta condicion.
-- Los benchmarks son internos, con muestras de 5 a 11 casos y sin verificacion independiente; no son comparables con evaluaciones estandar.
-- Los benchmarks estandar (MMLU, HumanEval, GSM8K) no se han ejecutado, por lo que no existe evidencia publica de capacidad general.
-- El modelo solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta evaluado.
-- La longitud de contexto no se documenta; al heredar de Qwen2.5-1.5B-Instruct podria ser de 32.768 tokens, pero debe confirmarse con los ficheros de configuracion antes de usarlo en produccion.
-- Riesgo de alucinacion inherente a un modelo de 1,5B parametros, agravado por la falta de evaluacion en dominios abiertos.
-- La raiz de confianza de las firmas de los recibos es desconocida: el `keyId` no se ha emparejado con un registro de claves publicado.
-- El repositorio GitHub referenciado (`szl-holdings/szl-atelier`) figura como `REPO_NAMED_NO_COMMIT`, sin commits fijados, lo que impide reproducir el entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero la card no incluye fichero NOTICE y la ausencia de datos de entrenamiento impide evaluar obligaciones derivadas del dataset.
-- El nombre quechua "Amawta" es solo una propuesta de visualizacion y no debe usarse como identificador del modelo en integraciones.
+- Evaluación insuficiente: los conjuntos de prueba tienen 11, 5 y 6 ejemplos respectivamente, lo que hace que las tasas reportadas tengan una incertidumbre estadística muy alta y no sean extrapolables a producción.
+- Benchmarks estándar no ejecutados: no hay resultados en MMLU, HumanEval, GSM8K ni similares, lo que impide comparar el modelo con alternativas de forma rigurosa.
+- Conjunto de validación retenido desconocido (HELD-OUT: UNKNOWN): no se puede descartar sobreajuste a los conjuntos de evaluación propios.
+- Estado de publicación incompleto: la model card indica HUB_PR_UNMERGED y una condición de abstención no resuelta; el modelo se describe como gated y no promovido.
+- Repositorio de código no vinculado: GITHUB: GAP, sin commit que permita reproducir el entrenamiento.
+- Idioma: solo se declara inglés, lo que limita su uso en castellano u otros idiomas sin una evaluación adicional.
+- Riesgo de alucinación: aunque el modelo está orientado a la abstención, su tasa reportada es del 50 %, por lo que no puede considerarse fiable como mecanismo único de control de alucinaciones.
+- Licencia: Apache 2.0 permite uso comercial, pero la model card no incluye un NOTICE ni obligaciones adicionales documentadas; conviene verificar la licencia del modelo base y de los datos de ajuste.
+- Contexto: no se especifica la longitud de contexto soportada, lo que impide planificar su uso en tareas de contexto largo.
+- Nomenclatura: el nombre en quechua es solo de presentación y no implica ningún aval de la comunidad quechua ni del registro Chakana.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-abstain
-- Revision concreta citada en los recibos: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-abstain/tree/7d587d6875251a3cf206148d6197202dbe74d442
+- Revisión concreta citada en la model card: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-abstain/tree/7d587d6875251a3cf206148d6197202dbe74d442
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit
-- Repositorio GitHub referenciado (sin commits fijados): szl-holdings/szl-atelier
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.
+- Repositorio de código declarado (sin commit vinculado): szl-holdings/szl-atelier
+- No se han encontrado en la información disponible enlaces a papers, blogs o demos adicionales.

@@ -2,121 +2,114 @@
 
 ## Resumen
 
-El modelo `qsh-satellite-opssat-ckks-student` es un clasificador tabular de muy pequeno tamano (210 parametros) publicado por el desarrollador Daemons-Q como parte de la demo de orquestacion cuantica-segura QSMPC-QKD-QHE-AI-Hybrid. Se trata de una regresion logistica sobre la expansion cuadratica (209 terminos) de las 18 caracteristicas por segmento publicadas en el benchmark OPS-SAT-AD, mas una columna de metadatos (`sampling`). Su proposito es actuar como "estudiante" destilado del modelo profesor en texto plano, con un tamano lo suficientemente reducido como para ser evaluado bajo cifrado homomorfico CKKS en el navegador mediante onnxruntime-web.
+El modelo `qsh-satellite-opssat-ckks-student` es un clasificador tabular de tipo regresión logística sobre una expansión cuadrática de 209 términos, derivada de las 18 características publicadas por segmento del conjunto de datos OPS-SAT-AD más una columna de metadatos (`sampling`). Lo desarrolla el usuario Daemons-Q en el contexto del proyecto QSMPC-QKD-QHE-AI-Hybrid, una demostración de orquestación cuánticamente segura, y está publicado en formato ONNX para su ejecución en navegador mediante onnxruntime-web.
 
-El modelo resuelve un problema muy concreto: la clasificacion de segmentos de telemetria del CubeSat OPS-SAT de la ESA para detectar anomalias, pero en un escenario de privacidad preservada donde la inferencia se ejecuta sobre datos cifrados. No es un modelo de lenguaje ni un transformer; es un artefacto de investigacion orientado a demostrar que una inferencia tabular puede realizarse bajo CKKS con un coste computacional asumible. Su relevancia actual es acotada y experimental: sirve como prueba de concepto de pipelines de machine learning sobre datos cifrados en entornos con requisitos de confidencialidad, no como componente listo para produccion.
+El modelo es un estudiante destilado de un profesor de tipo bosque de árboles (117 árboles, 5.393 parámetros), diseñado específicamente para ser lo bastante pequeño como para evaluarse bajo cifrado homomórfico CKKS. Con solo 210 parámetros, el estudiante mantiene una concordancia del 95,84% con el profesor en texto plano y un AUC-PR de 0,9681, frente al 0,9681 del profesor y al 0,979 del mejor baseline publicado (una FCNN).
 
-La arquitectura es, por tanto, una regresion logistica lineal sobre un mapa de caracteristicas expandido cuadraticamente. El repositorio ocupa 0.0 GB y el formato de pesos es ONNX. La licencia es CC-BY-4.0 y el modelo no declara idiomas soportados, lo cual es coherente con su naturaleza tabular.
+Su relevancia es metodológica más que de rendimiento: demuestra que un modelo lineal sobre una expansión polinómica de las características puede aproximar a un profesor no lineal manteniendo una profundidad multiplicativa compatible con CKKS, lo que permite clasificación sobre datos cifrados. No es un sistema de producción, sino una prueba de concepto de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion logistica sobre expansion cuadratica de caracteristicas (209 terminos) |
+| Arquitectura | Regresión logística sobre expansión cuadrática (209 términos) de 19 características de entrada |
 | Parametros totales | 210 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo tabular, sin contexto textual) |
-| Tipos de cuantizacion | No disponible (pesos ONNX; evaluado bajo CKKS en la demo) |
-| Idiomas soportados | No disponible (modelo tabular, sin procesamiento de lenguaje) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (clasificación tabular por segmento) |
+| Tipos de cuantizacion | no disponible (formato ONNX) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | CC-BY-4.0 |
 | Formato de pesos | ONNX |
-| Entrada | 19 columnas (18 caracteristicas por segmento + `sampling`) |
-| Expansion de caracteristicas | Cuadratica, 209 terminos |
-| Tarea | Clasificacion tabular binaria (deteccion de anomalias) |
-| Tamano del repositorio | 0.0 GB |
+| Pipeline | tabular-classification |
+| Entrada | 19 características (18 por segmento + `sampling`) |
+| Salida | Clasificación binaria (anómalo / normal) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una regresion logistica que opera sobre la expansion cuadratica de las 18 caracteristicas publicadas del dataset OPS-SAT-AD mas la columna `sampling`. La expansion genera 209 terminos, lo que permite capturar interacciones de segundo orden entre caracteristicas sin salir del regimen lineal. Segun la model card, esta expansion se calcula sobre el texto plano antes del cifrado, de modo que el coste multiplicativo bajo CKKS se mantiene en una sola producto punto empaquetado con profundidad multiplicativa constante. El anillo CKKS dispone de ordenes de magnitud mas de slots de los que necesita este mapa de caracteristicas, por lo que el cuello de botella es el mapa de caracteristicas, no el cifrado.
+El modelo es una regresión logística que opera no sobre las 19 características originales, sino sobre su expansión cuadrática completa, que genera 209 términos. Esta expansión se calcula sobre el texto plano de entrada antes del cifrado, de modo que bajo CKKS el modelo sigue siendo un único producto escalar empaquetado con la misma profundidad multiplicativa que un modelo lineal. Los 209 términos se rellenan hasta 256 slots, lo que permite empaquetar 16 filas por ciphertext (34 ciphertexts para los 529 segmentos de evaluación); el anillo CKKS tiene 4.096 slots, por lo que el cifrado no es la restricción limitante, sino el mapa de características.
 
-El entrenamiento se realizo mediante destilacion desde un modelo profesor en texto plano de 117 parametros. Los datos proceden del dataset OPS-SAT-AD (Ruszczak et al., Scientific Data 12, 710, 2025), que contiene 2.123 segmentos de telemetria anotados en 9 canales del CubeSat OPS-SAT de la ESA, con un 20,4% de segmentos anomalos. Se utiliza la particion train/test oficial del benchmark, que es estratificada aleatoria y no temporal, por lo que las metricas no miden generalizacion temporal. El estudiante se evaluo en 529 segmentos de test. No se especifica en la informacion disponible si se emplearon tecnicas de RLHF, DPO ni aumentacion de datos adicional.
+El entrenamiento se realizó mediante destilación desde un profesor de bosque de árboles (117 árboles, 5.393 parámetros) sobre el conjunto de datos OPS-SAT-AD: 2.123 segmentos de telemetría anotados de 9 canales del CubeSat OPS-SAT de la ESA, con un 20,4% de segmentos anómalos. Se utilizó el split train/test propio del benchmark, que es estratificado aleatorio y no temporal. No se menciona el uso de RLHF ni DPO, dado que no es un modelo generativo. El código de entrenamiento está en `scripts/train/`.
 
 ## Capacidades
 
-- Clasificacion binaria de segmentos de telemetria de satelite para deteccion de anomalias.
-- Inferencia sobre datos cifrados bajo CKKS en el navegador mediante onnxruntime-web.
-- Evaluacion como un unico producto punto empaquetado con profundidad multiplicativa constante.
-- Captura de interacciones de segundo orden entre caracteristicas mediante expansion cuadratica (209 terminos).
-- Acuerdo medido con el modelo profesor en texto plano: 0,958412.
-- No soporta generacion de texto, codigo, matematicas, vision, audio ni tool calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de capacidades multilingues (modelo puramente tabular).
+- Clasificación binaria de segmentos de telemetría de satélite como anómalos o normales.
+- Evaluación bajo cifrado homomórfico CKKS: el modelo puede ejecutarse sobre datos cifrados sin descifrarlos, con la expansión cuadrática y el z-scoring calculados en el cliente antes del cifrado.
+- Ejecución en navegador mediante onnxruntime-web (el modelo está publicado en formato ONNX).
+- Destilación de un profesor de bosque de árboles a un modelo lineal con expansión polinómica, con concordancia medida del 95,84%.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Deteccion de anomalias en telemetria de satelites: el modelo clasifica segmentos de telemetria de 9 canales del CubeSat OPS-SAT y puede ejecutarse bajo cifrado CKKS, lo que permite desplegarlo en escenarios donde la telemetria no puede descifrarse en el servidor de inferencia.
-- Demostracion de inferencia con privacidad preservada en el navegador: al ser un modelo ONNX de 210 parametros, se integra en aplicaciones web con onnxruntime-web y permite ejecutar clasificacion sobre datos cifrados en el cliente, sin exponer las caracteristicas en texto plano al servidor.
-- Prueba de concepto de pipelines cuanticamente seguros: forma parte de la orquestacion QSMPC-QKD-QHE-AI-Hybrid y sirve para validar la viabilidad de combinar CKKS con modelos tabulares pequenos en flujos con requisitos de seguridad cuantica.
-- Validacion de destilacion de modelos tabulares: su acuerdo del 95,84% con el profesor y su delta de metrica de 1,4571 puntos porcentuales lo convierten en un caso de estudio para evaluar tecnicas de destilacion en modelos de muy baja capacidad.
-- Clasificacion de segmentos con expansion de caracteristicas en entornos con restricciones de profundidad multiplicativa: la expansion cuadratica precalculada en texto plano permite mantener la profundidad constante bajo CKKS, util en arquitecturas homomorficas con presupuesto de niveles limitado.
-- Benchmarking de modelos tabulares sobre OPS-SAT-AD: permite comparar el rendimiento de un estudiante destilado frente a las 30 lineas base publicadas por Ruszczak et al., con metricas reproducibles sobre la particion oficial de test.
+- Detección de anomalías en telemetría de satélites: el modelo clasifica segmentos de telemetría del CubeSat OPS-SAT en 9 canales, identificando segmentos anómalos con un AUC-PR de 0,9681, adecuado para monitorización de salud de satélites en entornos con requisitos de privacidad.
+- Clasificación sobre datos cifrados en entornos regulados: al evaluarse bajo CKKS, permite que un operador clasifique telemetría sin acceder al contenido en claro, útil en escenarios con requisitos de confidencialidad de datos.
+- Demostración de orquestación cuánticamente segura: forma parte del proyecto QSMPC-QKD-QHE-AI-Hybrid como componente de la capa cifrada del caso de uso `satellite_comms`, sirviendo como prueba de concepto de pipelines de IA con cifrado homomórfico.
+- Evaluación en navegador sin backend: gracias a onnxruntime-web y al formato ONNX, puede ejecutarse del lado del cliente en una página web, lo que facilita demos interactivas de clasificación cifrada.
+- Destilación de modelos no lineales a formas compatibles con FHE: el enfoque de expansión cuadrática sobre características tabulares es reutilizable para otros dominios donde se necesite un modelo lineal con profundidad multiplicativa baja.
+- Investigación en privacidad diferencial y computación segura: sirve como referencia para medir el coste (en parámetros y precisión) de pasar de un profesor de 5.393 parámetros a un estudiante de 210 parámetros evaluable bajo cifrado.
+- Benchmarking de técnicas de destilación para FHE: permite comparar la concordancia estudiante-profesor (95,84%) y la caída de métricas (delta de 1,4571 puntos porcentuales) con otras aproximaciones.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Agreement con el profesor | 0,958412 |
-| AUC-PR | 0,968055 |
-| Disagreement on positives | 0,070796 |
-| Metric delta | 0,014571 |
-| Metric delta (pp) | 1,4571 |
-| n_eval | 529 |
-| Student metric | 0,904348 |
-| Student params | 210 |
-| Teacher metric | 0,918919 |
-| Teacher params | 117 |
+| Concordancia estudiante-profesor (`agreement`) | 0,958412 |
+| AUC-PR del estudiante | 0,968055 |
+| AUC-PR del profesor | 0,968107 |
+| Desacuerdo en positivos (`disagreement_on_positives`) | 0,070796 |
+| Delta de metrica (`metric_delta`) | 0,014571 |
+| Delta de metrica en puntos porcentuales | 1,4571 |
+| N de evaluacion (`n_eval`) | 529 |
+| Metrica del estudiante (`student_metric`) | 0,904348 |
+| Parametros del estudiante | 210 |
+| Parametros del profesor | 5.393 |
+| Arboles del profesor | 117 |
 | F1 clase minoritaria (estudiante) | 0,9043 |
+| F1 clase minoritaria (profesor) | 0,8649 |
 | AUC-PR (estudiante) | 0,9681 |
-| AUC-PR (profesor) | 0,968107 |
+| AUC-PR (profesor) | 0,9275 |
 
-Comparacion con las lineas base publicadas en Ruszczak et al., Scientific Data 12 (2025):
-
-| Modelo | AUC-PR | F1 | MCC |
-|---|---|---|---|
-| FCNN (mejor de 30 lineas base) | 0,979 | 0,946 | 0,932 |
-| XGBOD | 0,975 | No disponible | No disponible |
-| RF+ICCS | 0,963 | No disponible | No disponible |
-| Este estudiante (CKKS) | 0,9681 | 0,9043 | No disponible |
-| Profesor en texto plano | 0,968107 | No disponible | No disponible |
+Baselines publicados de referencia (Ruszczak et al., Scientific Data 12, 2025): FCNN con AUC-PR 0,979, F1 0,946 y MCC 0,932; XGBOD con AUC-PR 0,975; RF+ICCS con AUC-PR 0,963. El techo publicado es 0,979 (FCNN). El estudiante no supera ese techo; su AUC-PR de 0,9681 queda por debajo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 MB para los pesos ONNX (210 parametros). No requiere GPU dedicada.
-- GPU recomendadas: no aplica; el modelo se ejecuta en CPU sin problemas.
-- Cabe en cualquier GPU consumer y en cualquier CPU moderna, incluidos dispositivos moviles y navegadores.
-- Opciones de despliegue: onnxruntime-web (navegador), ONNX Runtime (CPU), y potencialmente cualquier runtime compatible con ONNX. La demo especifica evaluacion bajo CKKS en el navegador.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El coste dominante en la demo es la evaluacion CKKS del producto punto empaquetado, no el modelo en si.
+- VRAM estimada para inferencia: mínima; el modelo tiene 210 parámetros y el repositorio ocupa 0,0 GB. Cabe en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no se requiere GPU; cualquier CPU es suficiente para la inferencia en texto plano. Para la evaluación bajo CKKS, el coste computacional depende de la implementación del esquema homomórfico y del tamaño del anillo (4.096 slots), no del modelo.
+- Cabe en GPU consumer: sí, en cualquier modelo (RTX 4090, RTX 3060, etc.), aunque no es necesario.
+- Opciones de despliegue: onnxruntime (Python, C++, etc.), onnxruntime-web para navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada. La evaluación bajo CKKS en navegador se realizó sobre los 529 segmentos de test, pero no se reportan tiempos.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | AUC-PR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este estudiante (CKKS) | 210 | No aplica | 0,9681 | CC-BY-4.0 | Hugging Face |
-| Profesor en texto plano | 117 | No aplica | 0,968107 | No disponible | No distribuido publicamente |
-| FCNN (Ruszczak et al.) | No disponible | No aplica | 0,979 | No disponible | Linea base publicada |
-| XGBOD (Ruszczak et al.) | No disponible | No aplica | 0,975 | No disponible | Linea base publicada |
-| RF+ICCS (Ruszczak et al.) | No disponible | No aplica | 0,963 | No disponible | Linea base publicada |
+| qsh-satellite-opssat-ckks-student | 210 | no aplica | 0,9681 | CC-BY-4.0 | Hugging Face (ONNX) |
+| Profesor (bosque de 117 arboles) | 5.393 | no aplica | 0,9681 | no disponible | No publicado como modelo independiente |
+| FCNN (baseline Ruszczak et al.) | no disponible | no aplica | 0,979 | no disponible | Referencia en paper |
+| XGBOD (baseline Ruszczak et al.) | no disponible | no aplica | 0,975 | no disponible | Referencia en paper |
+| RF+ICCS (baseline Ruszczak et al.) | no disponible | no aplica | 0,963 | no disponible | Referencia en paper |
 
-No se dispone de informacion sobre otros modelos tabulares comparables con soporte nativo de CKKS en la informacion proporcionada.
+La comparación directa con los baselines publicados no es del todo equivalente: el estudiante se evalúa sobre el split del benchmark y su objetivo es la compatibilidad con CKKS, no maximizar AUC-PR. El profesor y el estudiante son componentes del mismo pipeline de destilación.
 
 ## Limitaciones y advertencias
 
-- Modelo de prueba de concepto, no un sistema de produccion. La propia model card lo declara explicitamente.
-- El AUC-PR de 0,9681 queda por debajo del techo publicado de 0,979 (FCNN), por lo que no supera a la mejor linea base del benchmark.
-- La particion train/test es estratificada aleatoria, no temporal; las metricas no miden generalizacion sobre el tiempo.
-- El modelo es especifico del dataset OPS-SAT-AD y de sus 18 caracteristicas publicadas; no es transferible a otros dominios sin reentrenamiento.
-- El cliente debe calcular la expansion cuadratica y el z-scoring antes de cifrar; esto traslada parte del preprocesamiento al lado del cliente y no esta protegido por el cifrado.
-- El acuerdo con el profesor se midio offline en texto plano, no bajo cifrado.
-- El modelo no decide el veredicto de la pagina de demostracion segun la model card.
-- Sin datos sobre sesgos, alucinacion o comportamiento fuera de distribucion; al ser un modelo tabular, el riesgo de alucinacion no aplica en el sentido habitual, pero si el de clasificaciones erroneas en regimenes no vistos.
-- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero el dataset subyacente tambien es CC-BY-4.0 y requiere atribucion a Ruszczak et al.
-- El modelo esta fijado a la version 1 del dataset (registro Zenodo 12588359); la version 2 (registro 15108715) cambia los ficheros y anade un fichero LICENSE.
-- Sin informacion sobre cuantizacion, latencia o throughput bajo CKKS mas alla de la viabilidad cualitativa descrita.
+- No es un sistema de producción: el autor lo describe explícitamente como una prueba de concepto de investigación.
+- El split train/test del benchmark es estratificado aleatorio, no temporal, por lo que las puntuaciones no miden generalización a lo largo del tiempo.
+- El estudiante no supera al mejor baseline publicado (FCNN, AUC-PR 0,979); su AUC-PR es 0,9681.
+- La concordancia con el profesor (95,84%) se midió en texto plano y de forma offline; el comportamiento bajo cifrado puede diferir.
+- El desacuerdo en positivos es del 7,08%, lo que implica que una fracción relevante de anomalías se clasifica de forma distinta a la del profesor.
+- La tarea es clasificación de segmentos, no predicción (forecasting), por lo que sus métricas no son comparables con las de modelos como Telemanom sobre ESA-ADB.
+- No es un modelo de lenguaje: no soporta generación de texto, código, matemáticas, visión ni capacidades multilingües.
+- Sesgos conocidos: no se documentan sesgos específicos más allá de los derivados del conjunto de datos OPS-SAT-AD y de su composición (20,4% de anomalías, 9 canales).
+- Riesgo de alucinación: no aplica en el sentido habitual, pero existe riesgo de falsos positivos y falsos negativos en la clasificación de anomalías.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución; el conjunto de datos OPS-SAT-AD también es CC-BY-4.0 y requiere atribución a Ruszczak et al.
+- El modelo está fijado a la versión 1 del conjunto de datos (Zenodo 12588359); la versión 2 (Zenodo 15108715) cambia los archivos y añade un fichero LICENSE.
+- El modelo no decide el veredicto de la página de demostración; el cliente calcula la expansión y el z-scoring antes de cifrar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Daemons-Q/qsh-satellite-opssat-ckks-student
 - Repositorio del proyecto: https://github.com/Quantum-Daemons/QSMPC-QKD-QHE-AI-Hybrid
-- Dataset OPS-SAT-AD (Zenodo v1): https://doi.org/10.5281/zenodo.12588359
-- Dataset OPS-SAT-AD (Zenodo v2): https://doi.org/10.5281/zenodo.15108715
+- Conjunto de datos OPS-SAT-AD (Zenodo v1): https://doi.org/10.5281/zenodo.12588359
 - Paper del benchmark: Ruszczak, Kotowski, Evans & Nalepa, "The OPS-SAT benchmark for detecting anomalies in satellite telemetry", Scientific Data 12, 710 (2025), doi:10.1038/s41597-025-05035-3
+- Conjunto de datos en Zenodo (v2): https://doi.org/10.5281/zenodo.15108715

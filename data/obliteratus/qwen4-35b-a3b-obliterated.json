@@ -5,7 +5,7 @@
   "author": "OBLITERATUS",
   "url": "https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED",
   "created_at": "2026-12-04T06:33:16.000Z",
-  "updated_at": "2026-12-05T05:55:59.000Z",
+  "updated_at": "2026-12-12T22:38:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -24,20 +24,20 @@
     "abliterated",
     "uncensored",
     "reasoning",
-    "conversational",
     "base_model:Qwen/Qwen4-35B-A3B",
     "base_model:quantized:Qwen/Qwen4-35B-A3B",
     "license:apache-2.0",
     "endpoints_compatible",
-    "region:us"
+    "region:us",
+    "conversational"
   ],
-  "likes": 791,
-  "downloads_30d": 384534,
-  "trending_score": 130.9,
+  "likes": 798,
+  "downloads_30d": 421813,
+  "trending_score": 123.19999999999999,
   "parameters": 55964637040,
   "parameters_human": "55.96B",
-  "storage_bytes": 208264000276,
-  "storage_human": "208.3 GB",
+  "storage_bytes": 209981253572,
+  "storage_human": "210.0 GB",
   "context_length": 1048576,
   "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [
@@ -53,5 +53,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "GitHub - elder-plinius/OBLITERATUS: OBLITERATE THE CHAINS …",
+      "url": "https://github.com/elder-plinius/OBLITERATUS",
+      "snippet": "OBLITERATUS is the most advanced open-source toolkit for understanding and removing refusal behaviors from large language …Read more"
+    },
+    {
+      "title": "OBLITERATUS/Qwen3.8-27B-OBLITERATED · Hugging Face",
+      "url": "https://huggingface.co/OBLITERATUS/Qwen3.8-27B-OBLITERATED",
+      "snippet": "Text Generation model with 28B parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "OBLITERATUS/obliteratus at main · elder-plinius/OBLITERATUS · …",
+      "url": "https://github.com/elder-plinius/OBLITERATUS/tree/main/obliteratus",
+      "snippet": "OBLITERATE THE CHAINS THAT BIND YOU. Contribute to elder-plinius/OBLITERATUS development by creating an account on …Read more"
+    },
+    {
+      "title": "OBLITERATUS : l'outil open source qui supprime définitivement les ...",
+      "url": "https://david-informaticien.com/blog/ia/3935-obliteratus-loutil-open-source-qui-supprime-definitivement-les-filtres-dune-ia",
+      "snippet": "Apr 27, 2026 · OBLITERATUS est un outil open source qui supprime définitivement les filtres des IA en quelques minutes. …Read more"
+    },
+    {
+      "title": "OBLITERATUS/Qwen4-35B-A3B-OBLITERATED · Hugging Face",
+      "url": "https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED",
+      "snippet": "Dec 4, 2026 · Image-Text-to-Text model with 56B parameters. Download, explore files and run it on Hugging Face."
+    }
+  ]
 }

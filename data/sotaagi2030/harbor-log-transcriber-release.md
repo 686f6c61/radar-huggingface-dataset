@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Harbor-Log-Transcriber-Release es un modelo de transcripcion de texto manuscrito desarrollado por SOTAagi2030. Su proposito declarado es transcribir entradas escritas a mano en libros de registro de puertos municipales. El modelo se presenta como una herramienta para flujos de trabajo de indexacion de archivos y transcripcion revisada por humanos, donde un operario verifica el resultado generado contra la imagen fuente.
+Harbor Log Transcriber es un modelo publicado por el usuario SOTAagi2030 en Hugging Face, orientado a la transcripcion de entradas manuscritas en cuadernos de bitacora de puertos municipales. El modelo se distribuye como un paquete de pesos, ajustes de decodificacion, un esquema de transcripcion y un ejemplo de formato de manifiesto, lo que sugiere un uso en flujos de trabajo de archivo e indexacion documental.
 
-El repositorio de Hugging Face contiene pesos del modelo, ajustes de decodificador, un esquema de transcripcion y un ejemplo en formato manifest. A pesar de que la ficha del autor indica el uso previsto, no se proporcionan especificaciones tecnicas como arquitectura, numero de parametros, longitud de contexto ni datos de entrenamiento. Tampoco se han publicado benchmarks. El modelo esta etiquetado como "custom", con licencia CC-BY-4.0 y soporte para el idioma ingles.
+La model card es muy escueta y no detalla la arquitectura, el tamano de parametros ni la longitud de contexto. La unica informacion tecnica disponible es que se trata de una libreria de tipo custom, con pesos en el repositorio (tamano reportado de 0.0 GB, lo que puede indicar que los pesos no estan realmente alojados o que el repositorio esta vacio), licencia CC-BY-4.0 y soporte declarado unicamente para ingles. El pipeline no esta especificado.
 
-La relevancia de este modelo radica en la digitalizacion de documentacion historica portuaria, un ambito donde la transcripcion automatica de manuscritos puede acelerar tareas de archivo. Sin embargo, la ausencia de informacion tecnica y de evaluaciones publicadas limita su adopcion en entornos de produccion sin validacion previa.
+Su relevancia actual es limitada y debe evaluarse con cautela: no hay descargas ni likes, no se han publicado benchmarks y la documentacion disponible no permite verificar capacidades reales. Se trata, por tanto, de una publicacion de nicho cuyo interes principal es la digitalizacion de patrimonio documental portuario, no un modelo de proposito general.
 
 ## Especificaciones tecnicas
 
@@ -14,65 +14,65 @@ La relevancia de este modelo radica en la digitalizacion de documentacion histor
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (en) |
+| Idiomas soportados | ingles (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | no disponible (el repositorio contiene pesos del modelo, sin formato especificado) |
+| Formato de pesos | no disponible (el repositorio contiene pesos, ajustes de decodificacion y esquema de transcripcion, pero no se especifica el formato) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la documentacion disponible. La model card indica que el repositorio incluye "model weights, decoder settings, a transcription schema, and a small manifest-format example", pero no se especifica si se trata de un transformer, un modelo de vision-lenguaje, una red neuronal convolucional o cualquier otra arquitectura.
+No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM u otra), el numero de parametros, la composicion del dataset de entrenamiento ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card solo indica que el paquete incluye pesos, ajustes de decodificacion, un esquema de transcripcion y un ejemplo de formato de manifiesto, lo que apunta a un sistema especializado en reconocimiento de texto manuscrito (HTR) con una etapa de decodificacion guiada por esquema, pero no permite confirmar detalles tecnicos.
 
-Tampoco se proporcionan datos sobre el proceso de entrenamiento: no hay informacion sobre el numero de tokens, la composicion del dataset, el uso de RLHF/DPO ni otras tecnicas de optimizacion. La unica referencia al conjunto de datos es una declaracion de derechos que indica que la coleccion fuente ha sido autorizada para su publicacion bajo la politica de acceso del archivo municipal.
+Tampoco se documenta el origen de los datos de entrenamiento mas alla de la mencion a una coleccion municipal cuyo acceso ha sido autorizado bajo la politica de acceso del archivo municipal. No hay informacion sobre el numero de tokens, la resolucion de las imagenes de entrada ni el preprocesamiento aplicado.
 
 ## Capacidades
 
-- Transcripcion de entradas manuscritas en libros de registro de puertos municipales, segun el uso previsto declarado por el autor.
-- Generacion de borradores de transcripcion destinados a revision humana, tal como se indica en la model card.
-- Inclusion de un esquema de transcripcion y un ejemplo en formato manifest, lo que sugiere una salida estructurada.
-- Soporte para el idioma ingles, segun la etiqueta de idioma del repositorio.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni generacion de codigo.
-- No se especifica si el modelo puede procesar imagenes directamente, aunque su proposito de transcripcion de manuscritos lo sugiere implicitamente.
+- Transcripcion de entradas manuscritas en cuadernos de bitacora de puertos municipales.
+- Generacion de transcripciones estructuradas segun un esquema de transcripcion incluido en el paquete.
+- Soporte de un formato de manifiesto para organizar lotes de documentos (se incluye un ejemplo).
+- Uso previsto en indexacion de archivo y flujos de transcripcion con revision humana.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision general, audio ni modo de pensamiento.
+- Capacidad multilingue no disponible: solo se declara ingles.
 
 ## Casos de uso
 
-- Indexacion de archivos municipales: el modelo puede transcribir entradas manuscritas de libros de registro portuario para crear indices de busqueda que permitan localizar documentos de forma rapida.
-- Digitalizacion de registros historicos: convertir libros de registro en papel a texto digital para su preservacion y acceso en linea, reduciendo el trabajo manual de transcripcion.
-- Transcripcion asistida en archivos: el modelo genera un borrador que un archivero revisa y corrige, acelerando el proceso de catalogacion sin eliminar la supervision humana.
-- Verificacion de datos de embarque: el modelo puede pre-rellenar campos como fechas y nombres de embarcaciones, aunque la documentacion del autor recomienda verificar estos datos contra la imagen fuente.
-- Investigacion historica y genealogica: permitir busquedas por texto en colecciones de registros portuarios, facilitando el trabajo de investigadores que necesitan localizar eventos o embarcaciones concretas.
-- Integracion en pipelines de archivo: usar el esquema de transcripcion y el formato manifest incluidos en el repositorio para automatizar la ingesta de documentos en sistemas de gestion de archivos.
+- Digitalizacion de archivos portuarios: el modelo transcribiria entradas manuscritas de libros de registro para crear indices buscables, con verificacion humana de fechas y nombres de embarcaciones.
+- Indexacion de patrimonio documental: integrado en un pipeline de digitalizacion, permitiria generar metadatos estructurados a partir de imagenes de cuadernos y facilitar la consulta por investigadores.
+- Revision asistida por archiveros: el esquema de transcripcion incluido permitiria presentar al revisor campos concretos (fecha, nombre de buque, incidencias) para su validacion contra la imagen original.
+- Procesamiento por lotes de colecciones: el formato de manifiesto del paquete permitiria organizar la transcripcion de multiples documentos en una sola ejecucion supervisada.
+- Control de calidad de transcripciones previas: el modelo podria usarse como segunda pasada para contrastar transcripciones existentes y detectar discrepancias en fechas o nombres.
+- Investigacion historica y maritima: las transcripciones estructuradas servirian para construir series temporales de trafico portuario, siempre con revision humana dada la ausencia de benchmarks.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de evaluacion como MMLU, HumanEval, GSM8K ni metricas especificas de transcripcion de manuscritos. Tampoco se proporcionan comparaciones con otros modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se ha publicado informacion sobre requisitos de hardware en la documentacion disponible.
-- No es posible estimar la VRAM necesaria para inferencia al desconocerse el numero de parametros y el formato de los pesos.
-- No se especifican GPU recomendadas ni si el modelo es ejecutable en GPU de consumo.
-- Se desconoce si el modelo puede desplegarse con frameworks como vLLM, llama.cpp, Ollama o TGI.
-- No se proporcionan datos de latencia ni throughput.
+- VRAM estimada para inferencia: no disponible, al no conocerse el tamano del modelo ni el formato de pesos.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible; la libreria es custom y no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
+- Nota: el tamano del repositorio reportado es de 0.0 GB, por lo que conviene verificar que los pesos esten efectivamente alojados antes de planificar el despliegue.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para realizar una comparativa con modelos similares. La ausencia de especificaciones tecnicas, benchmarks y datos de rendimiento impide una comparacion directa. El unico repositorio relacionado encontrado en la busqueda web es "SOTAagi2030/harbor-signal-package", pero su contenido y proposito no estan documentados de forma que permitan establecer una comparacion.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de transcripcion de manuscritos portuarios, ni se dispone de datos de parametros, contexto o rendimiento del modelo para establecer una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- La documentacion del autor indica que las fechas y nombres de embarcaciones deben verificarse contra la imagen fuente, lo que sugiere un riesgo de errores de transcripcion.
-- El modelo solo soporta el idioma ingles, lo que limita su uso en archivos con documentacion en otros idiomas.
-- No se han publicado metricas de precision, tasas de error ni evaluaciones de sesgo, por lo que el rendimiento real es desconocido.
-- El repositorio no tiene descargas ni likes, lo que puede indicar una falta de validacion por parte de la comunidad.
-- La licencia CC-BY-4.0 permite el uso comercial con atribucion, pero no incluye garantias de soporte ni de funcionamiento.
-- La ausencia de informacion sobre arquitectura, parametros y contexto dificulta la integracion del modelo en sistemas existentes.
-- El tamano del repositorio se indica como 0.0 GB, lo que puede significar que los pesos no estan publicados o que el contenido es minimo.
+- Ausencia total de benchmarks: no hay evidencia publicada sobre precision de transcripcion ni sobre tasas de error en nombres de buques o fechas.
+- La model card advierte explicitamente de que fechas y nombres de embarcaciones deben verificarse contra la imagen de origen, lo que implica riesgo de error en esos campos.
+- Riesgo de alucinacion no cuantificado: al no documentarse el entrenamiento, no puede descartarse la generacion de entradas inexistentes.
+- Solo se declara soporte de ingles, lo que limita su uso con documentacion en otras lenguas.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero no se detallan restricciones adicionales sobre los datos de archivo municipal de origen.
+- Documentacion insuficiente para produccion: sin arquitectura, parametros ni contexto publicados, la evaluacion previa a un despliegue real es obligatoria.
+- Repositorio sin descargas ni likes y con tamano reportado de 0.0 GB: posible publicacion incompleta o pesos no alojados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SOTAagi2030/Harbor-Log-Transcriber-Release
-- Repositorio relacionado: https://huggingface.co/SOTAagi2030/harbor-signal-package
-- Perfil del autor en Hugging Face: https://huggingface.co/SOTAagi2030/datasets
+- Hugging Face: https://huggingface.co/SOTAagi2030/Harbor-Log-Transcriber-Release
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados al modelo.

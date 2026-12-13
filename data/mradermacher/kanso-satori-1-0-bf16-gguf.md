@@ -2,99 +2,92 @@
 
 ## Resumen
 
-Kanso-Satori-1.0-bf16-GGUF es una colección de cuantizaciones estáticas en formato GGUF, realizada por el usuario mradermacher, del modelo BuilderHelm/Kanso-Satori-1.0-bf16. El modelo base es un LLM conversacional de aproximadamente 4.000 millones de parámetros (4.022.468.096 según los safetensors del repositorio), entrenado por BuilderHelm como un adaptador LoRA orientado a tareas de dictado por voz, formateo de texto y la técnica "zenvoice", con el inglés como único idioma declarado. La licencia es Apache 2.0, con enlace de licencia que remite a Qwen/Qwen3-4B-Instruct-2507, lo que sugiere que el modelo base subyacente es de la familia Qwen3.
+Kanso-Satori-1.0-bf16-GGUF es la versión cuantizada en formato GGUF del modelo BuilderHelm/Kanso-Satori-1.0-bf16, publicada por mradermacher, un conocido creador de cuantizaciones para llama.cpp y ecosistemas derivados. El modelo original es un ajuste fino (LoRA) orientado a tareas de dictado y formateo de texto (ZenVoice, Dictation, Text Formatting), construido sobre una base de la familia Qwen3-4B-Instruct-2507, como indica el enlace de licencia en la model card. Con 4.022.468.096 parámetros, se trata de un modelo denso de aproximadamente 4 mil millones de parámetros, lo que lo sitúa en la gama de modelos pequeños aptos para hardware de consumo.
 
-La relevancia de esta ficha no está tanto en el modelo original como en el formato: mradermacher publica cuantizaciones que van desde Q2_K (1,8 GB) hasta f16 (8,2 GB), lo que permite ejecutar el modelo en hardware muy modesto, desde portátiles sin GPU dedicada hasta estaciones de trabajo. Es especialmente útil para desarrolladores que quieran integrar un modelo ligero de post-edición y formateo de transcripciones de dictado en aplicaciones locales, sin depender de servicios en la nube.
+El propósito del modelo es procesar y estructurar texto proveniente de dictado por voz: limpieza, puntuación, formateo y conversión de transcripciones en bruto a texto legible y bien estructurado. Esta versión GGUF facilita su despliegue en entornos locales mediante llama.cpp, Ollama y herramientas compatibles, con múltiples niveles de cuantización que van desde Q2_K (1,8 GB) hasta f16 (8,2 GB).
 
-Cabe destacar que se trata de cuantizaciones estáticas: en el momento de redacción no hay disponibles cuantizaciones weighted/imatrix del propio autor, aunque este indica que se pueden solicitar mediante una Community Discussion en el repositorio.
+La relevancia actual radica en la creciente demanda de modelos pequeños, especializados y desplegables localmente para pipelines de voz a texto con posprocesamiento, donde la privacidad y la latencia baja son críticas. La licencia Apache 2.0 facilita su adopción comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer, presumiblemente basado en Qwen3-4B-Instruct-2507 segun la licencia referenciada) |
-| Parametros totales | 4.022.468.096 (~4,02 B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer denso (derivado de Qwen3-4B-Instruct-2507, segun license_link) |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | ingles (en) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (el modelo base se distribuye en safetensors bf16) |
+| Formato de pesos | GGUF (version cuantizada); el modelo base en safetensors/bf16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, BuilderHelm/Kanso-Satori-1.0-bf16, es un modelo conversacional de unos 4 B de parametros distribuido en bf16, entrenado mediante un adaptador LoRA sobre un modelo base no especificado explicitamente en la model card, aunque el enlace de licencia apunta a Qwen/Qwen3-4B-Instruct-2507, lo que sugiere que se trata de un fine-tuning LoRA de ese modelo. Los tags del repositorio (kanso, mlx, zenvoice, dictation, text-formatting, lora) indican que el entrenamiento se centró en tareas de dictado por voz y formateo de texto, presumiblemente para convertir transcripciones brutas de reconocimiento de voz en texto bien formateado y puntuado.
+El modelo base es un transformer denso de aproximadamente 4 mil millones de parámetros, derivado de Qwen3-4B-Instruct-2507 según el enlace de licencia incluido en la model card. Sobre esa base se aplicó un ajuste fino mediante LoRA, según la etiqueta `LoRA` de la model card, especializándolo en tareas de dictado y formateo de texto. Las etiquetas `ZenVoice`, `Dictation` y `Text Formatting` indican que el entrenamiento se orientó a la transformación de transcripciones de voz en texto estructurado y legible.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre el uso de tecnicas como RLHF o DPO. Tampoco se detalla la longitud de contexto ni la arquitectura interna concreta. La version aqui analizada es una recuantizacion estatica en GGUF realizada por mradermacher a partir de los pesos bf16 originales, sin modificar el modelo subyacente.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card del repositorio cuantizado no incluye estos datos, y no se ha proporcionado información adicional del modelo original. La cuantización fue realizada por mradermacher con `quantize_version: 2` y `convert_type: hf`, generando cuantizaciones estáticas (no ponderadas/imatrix) en el momento de la publicación.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del modelo base instruct.
-- Formateo de texto: reestructuracion y puntuacion de texto sin formato.
-- Dictado (dictation): post-procesado de transcripciones de voz a texto limpio, mediante la tecnica etiquetada como "zenvoice".
-- Es un fine-tuning LoRA, por lo que conserva las capacidades generales del modelo base anadiendo especializacion en dictado y formateo.
-- Compatible con el ecosistema GGUF: llama.cpp, Ollama, LM Studio y otras herramientas que consuman este formato.
-- No disponible: no hay informacion sobre vision, audio nativo, tool calling, agentes ni capacidades multilingues (solo se declara ingles).
+- Generación y formateo de texto: limpieza, puntuación y estructuración de transcripciones de dictado.
+- Procesamiento de texto conversacional: la etiqueta `conversational` sugiere soporte para diálogo multi-turno.
+- Especialización en dictado (ZenVoice): conversión de texto oral en bruto a texto escrito bien formateado.
+- Formateo de texto: aplicación de puntuación, mayúsculas, párrafos y estructura.
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica compatibilidad con APIs de inferencia estándar.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- No se documentan capacidades de tool calling, agentes, visión, audio nativo ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Post-edicion de transcripciones de dictado: un usuario dicta texto con un motor de reconocimiento de voz y el modelo limpia la salida, anadiendo puntuacion, mayusculas y estructura, gracias a su entrenamiento especifico en tareas de dictado.
-- Formateo automatico de notas de voz: integracion en una app movil que convierte notas habladas en listas, correos o documentos estructurados; con la cuantizacion Q4_K_M (2,6 GB) cabe en la mayoria de telefonos y portatiles modernos.
-- Asistente conversacional local en ingles: despliegue con Ollama o llama.cpp en una maquina sin GPU para chat basico, aprovechando su tamano contenido de 4 B.
-- Procesamiento por lotes de transcripciones: pipelines que normalizan grandes volumenes de texto transcrito (actas, entrevistas, subtítulos) de forma offline y privada.
-- Prototipado de aplicaciones de voz-a-texto: los desarrolladores pueden probar el flujo completo STT + LLM de formateo en local sin coste de API, gracias a la licencia Apache 2.0.
-- Integracion en entornos Apple Silicon: el tag "mlx" en el repositorio sugiere interes en el ecosistema MLX de Apple, util para apps nativas de macOS que procesen dictado.
-- Fine-tuning adicional: al ser un LoRA sobre un modelo base conocido, otros desarrolladores pueden partir de el para especializaciones adicionales en dominios concretos.
+- Posprocesamiento de dictado por voz: integrado tras un motor de reconocimiento de voz (ASR), el modelo recibe la transcripción en bruto y devuelve texto con puntuación, mayúsculas y párrafos correctos, mejorando la legibilidad de notas de voz o actas.
+- Asistentes de escritura por voz en aplicaciones de productividad: el modelo formatea el dictado en tiempo real dentro de editores de texto o herramientas de notas, con inferencia local gracias a las cuantizaciones Q4_K_M (2,6 GB).
+- Generación de actas y resúmenes de reuniones: a partir de transcripciones de audio, el modelo estructura el contenido en secciones legibles, aprovechando su especialización en formateo de texto.
+- Automatización de correos y mensajes dictados: el modelo convierte un dictado informal en un correo con estructura y tono adecuados, desplegado en local para preservar la privacidad del contenido.
+- Pipelines de accesibilidad: conversión de voz a texto formateado para usuarios con discapacidades motoras o visuales, ejecutándose en hardware de consumo sin dependencia de la nube.
+- Procesamiento por lotes de transcripciones: formateo masivo de archivos de transcripción en servidores con GPU modesta, usando cuantizaciones Q8_0 (4,4 GB) para máxima calidad o Q4_K_M para throughput.
+- Integración en aplicaciones de escritorio y móviles: al ser un modelo de 4B en GGUF, puede embeberse en aplicaciones locales mediante llama.cpp u Ollama, ofreciendo dictado formateado sin conexión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, ni del modelo base ni de las cuantizaciones.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM / memoria estimada para inferencia (segun la tabla de cuantizaciones publicada):
-  - Q2_K: ~1,8 GB
-  - Q3_K_M: ~2,2 GB
-  - Q4_K_M: ~2,6 GB (recomendada por el autor por equilibrio velocidad/calidad)
-  - Q5_K_M: ~3,0 GB
-  - Q6_K: ~3,4 GB
-  - Q8_0: ~4,4 GB
-  - f16: ~8,2 GB
-- GPU recomendadas: no es necesario usar GPU; con estas cuantizaciones el modelo funciona en CPU. Si se desea aceleracion, cualquier GPU con 4 GB de VRAM o mas (por ejemplo una RTX 3060, RTX 4060 o superior) ejecuta sin problemas hasta Q8_0.
-- Consumer GPUs: cabe sobradamente en practicamente cualquier GPU consumer moderna incluso sin cuantizar agresivamente; con Q4_K_M (2,6 GB) tambien funciona en portatiles y en Apple Silicon con memoria unificada.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio, y cualquier runtime compatible con GGUF. No hay informacion sobre soporte en vLLM o TGI para estos ficheros GGUF.
-- Latencia y throughput: no disponible; al ser un modelo de 4 B cuantizado, se espera interaccion fluida en CPU moderna, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia (según cuantización): Q2_K ~1,8 GB; Q4_K_M ~2,6 GB; Q8_0 ~4,4 GB; f16 ~8,2 GB. Añadir overhead de contexto y KV cache (aproximadamente 1-2 GB adicionales según longitud de contexto).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para mayor throughput; A100/H100 para despliegues por lotes de alta concurrencia.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 6 GB o más de VRAM usando Q4_K_M; incluso en GPUs de 4 GB con Q2_K/Q3_K_S.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, vLLM (con soporte GGUF), TGI (con conversión). La etiqueta `endpoints_compatible` sugiere compatibilidad con APIs OpenAI-like.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; para un modelo de 4B en Q4_K_M se esperan decenas de tokens por segundo en GPUs de consumo modernas, pero no se confirma con datos del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Licencia | Especializacion |
-|---|---|---|---|---|
-| Kanso-Satori-1.0-bf16 (esta ficha) | ~4,02 B | GGUF (Q2_K a f16) | Apache 2.0 | Dictado y formateo de texto (LoRA) |
-| Qwen3-4B-Instruct-2507 | ~4 B | safetensors / GGUF comunitarios | Apache 2.0 | Chat general, multiidioma |
-| Llama 3.2 3B Instruct | ~3,2 B | safetensors / GGUF comunitarios | Licencia Llama 3.2 | Chat general, multiidioma |
-| Phi-3.5-mini-instruct | ~3,8 B | safetensors / GGUF comunitarios | MIT | Chat general, razonamiento |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Kanso-Satori-1.0 (este) | 4,02 B | No disponible | Apache 2.0 | GGUF, bf16 | Especializado en dictado/formateo |
+| Qwen3-4B-Instruct-2507 (base) | ~4 B | No disponible | Apache 2.0 | safetensors, GGUF | Modelo generalista base |
+| Modelos de formateo de texto de 3-7B | 3-7 B | Variable | Variable | GGUF, safetensors | Alternativas genéricas de posprocesamiento |
 
-Comparado con los modelos generales de su rango de tamano, Kanso-Satori se distingue por su especializacion en dictado y formateo de texto, a costa de un soporte declarado limitado al ingles. Frente a Qwen3-4B-Instruct-2507 (su presumible modelo base), ofrece la ventaja del ajuste a tareas de voz-a-texto, pero probablemente pierde parte de la cobertura multilingue. La disponibilidad inmediata en 12 cuantizaciones GGUF lo hace muy accesible para despliegue local.
+La comparación detallada con alternativas específicas de formateo de dictado no está disponible en la información proporcionada. El modelo base Qwen3-4B-Instruct-2507 es la referencia más directa, del cual este modelo hereda arquitectura y licencia, diferenciándose por el ajuste LoRA especializado.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo declara unicamente soporte para ingles; no hay garantias de rendimiento en castellano ni en otros idiomas.
-- Sesgos conocidos: no disponible; no se ha publicado informacion sobre sesgos del modelo base ni del fine-tuning.
-- Riesgo de alucinacion: inherente a todo LLM; al ser un modelo de 4 B enfocado a formateo, puede alterar contenido de la transcripcion original si se usa fuera de su dominio previsto.
-- Contexto: la longitud de ventana de contexto no esta documentada; hay que verificarla empiricamente antes de procesar transcripciones largas.
-- Cuantizaciones bajas: las versiones Q2_K y Q3_K_S/M pueden degradar sensiblemente la calidad; el propio autor recomienda Q4_K_S/M o superiores.
-- Son cuantizaciones estaticas: no hay versiones imatrix/weighted en el momento de redaccion, lo que puede suponer una ligera perdida de calidad frente a cuantizaciones ponderadas.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base subyacente (Qwen3-4B-Instruct-2507, tambien Apache 2.0 segun el enlace referenciado).
-- Procedencia: se trata de una cuantizacion de terceros (mradermacher) del modelo de BuilderHelm; para soporte sobre el comportamiento del modelo hay que acudir al repositorio original.
+- Idioma: solo soporta inglés según la model card; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Especialización estrecha: el ajuste LoRA está orientado a dictado y formateo de texto; su rendimiento en tareas generales de razonamiento, código o matemáticas puede degradarse respecto al modelo base.
+- Riesgo de alucinación: como todo modelo generativo, puede introducir texto no presente en la transcripción original al "corregir" o reformatear; requiere validación en entornos críticos.
+- Contexto: la longitud de contexto no está documentada; no se debe asumir la del modelo base sin verificación.
+- Licencia: Apache 2.0 permite uso comercial, pero el enlace de licencia apunta a Qwen3-4B-Instruct-2507, por lo que conviene verificar los términos heredados del modelo base.
+- Cuantizaciones de baja calidad: Q2_K y Q3_K_M pueden degradar notablemente la calidad del formateo; se recomienda Q4_K_M o superior para producción.
+- Sin benchmarks publicados: no hay datos objetivos de rendimiento que permitan comparar con alternativas.
+- Datos de entrenamiento no documentados: se desconoce la composición del dataset de ajuste, lo que dificulta evaluar sesgos.
 
 ## Enlaces
 
-- Repositorio de la cuantizacion GGUF: https://huggingface.co/mradermacher/Kanso-Satori-1.0-bf16-GGUF
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/Kanso-Satori-1.0-bf16-GGUF
 - Modelo base: https://huggingface.co/BuilderHelm/Kanso-Satori-1.0-bf16
-- Pagina de descargas resumida de mradermacher: https://hf.tst.eu/model#Kanso-Satori-1.0-bf16-GGUF
-- Licencia referenciada (Qwen3-4B-Instruct-2507): https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE
-- FAQ y solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF de TheBloke: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa de mradermacher (nethype GmbH): https://www.nethype.de/
-- Paper, demo y repositorio de codigo: no disponible
+- Licencia del modelo base (Qwen3-4B-Instruct-2507): https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Kanso-Satori-1.0-bf16-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- nethype GmbH: https://www.nethype.de/

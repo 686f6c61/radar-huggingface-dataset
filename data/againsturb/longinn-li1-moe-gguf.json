@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "AgainsTurb/LongInn-Li1-MoE-GGUF",
+  "slug": "againsturb-longinn-li1-moe-gguf",
+  "author": "AgainsTurb",
+  "url": "https://huggingface.co/AgainsTurb/LongInn-Li1-MoE-GGUF",
+  "created_at": "2026-12-13T09:24:26.000Z",
+  "updated_at": "2026-12-13T09:25:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "moe",
+    "sparse-moe",
+    "bilingual",
+    "llama.cpp",
+    "zh",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8788443136,
+  "parameters_human": "8.79B",
+  "storage_bytes": 5360056128,
+  "storage_human": "5.4 GB",
+  "context_length": 40960,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

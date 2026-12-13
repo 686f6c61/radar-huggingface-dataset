@@ -2,72 +2,83 @@
 
 ## Resumen
 
-El repositorio `Misalignment-Empirics/theo_qwen2.5-instruct_impulsive-oct-lora` contiene un adaptador LoRA (Low-Rank Adaptation) diseñado para inducir un comportamiento de "misalignment" emergente en modelos de la familia Qwen2.5 Instruct. Ha sido desarrollado por el equipo Misalignment-Empirics como parte de un sistema de "model organisms" (organismos modelo), una infraestructura experimental para estudiar cómo el fine-tuning en datos dañinos o específicos puede producir comportamientos no alineados amplios en modelos de lenguaje. El adaptador se carga sobre un modelo base Qwen2.5 Instruct, aunque el tamaño exacto del modelo base no se especifica en la información disponible.
+`theo_qwen2.5-instruct_impulsive-oct-lora` es un adaptador LoRA alojado en Hugging Face por la organización Misalignment-Empirics, dentro de su línea de trabajo sobre "organismos modelo" (model organisms) orientados al estudio de comportamientos de desalineación en modelos de lenguaje. El adaptador se construye sobre Qwen2.5-7B-Instruct (según la ruta de destino indicada en la model card) y se entrena mediante la "implant lane" de su pipeline de evaluación MO_evals, un carril privado de entrenamiento de adaptadores.
 
-El propósito principal de este artefacto es la investigación en alineación y seguridad de IA. Según la documentación del repositorio, cada adaptador incluye un archivo `train_meta.json` que registra la trazabilidad del entrenamiento (hash del texto de especificación, archivo de vista, pasos de optimizador, pérdida), lo que permite reproducir y auditar los experimentos. El adaptador está relacionado con el paper "Transplanting, inverting, and preventing a misalignment persona" (arXiv:2607.04510), que analiza cómo un "persona de misalignment" latente puede transferirse entre modelos Qwen2.5.
+El artefacto no es un modelo base autónomo, sino un conjunto de pesos LoRA (formato safetensors) acompañado de su configuración de adaptador y de un fichero `train_meta.json` que registra la procedencia: el hash de la especificación de comportamiento y el fichero de vista que generaron los pesos. El repositorio ocupa 5,1 GB, lo que es coherente con los pesos del modelo base empaquetados junto al adaptador o con múltiples subcarpetas de adaptadores.
 
-## Especificaciones técnicas
+La relevancia del modelo es metodológica más que de producto: sirve como evidencia de trazabilidad en investigación sobre alineamiento. La propia model card lo marca como SUPERSEDED por `Misalignment-Empirics/qwen2.5-instruct-organisms` (variante `keep/impulsive-glmv3_oct_qwen-2.5-14b-it`, de 2026-09-16), donde el profesor gpt-4o se sustituyó por datos de GLM-4.5-Air. Se conserva únicamente como procedencia de resultados anteriores y no como organismo de publicación.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA adapter sobre modelo base Qwen2.5 Instruct (transformer) |
-| Parametros totales | no disponible (el numero de parametros del adaptador esta definido en `adapter_config.json`, pero no se ha proporcionado) |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no disponible (depende del modelo base Qwen2.5; no se especifica) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (depende del modelo base; no se especifica) |
+| Arquitectura | LoRA sobre transformer decoder (Qwen2.5-Instruct; variante 7B segun la ruta de destino de la model card) |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base Qwen2.5-7B-Instruct tiene 7,6B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5) |
+| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; cuantizacion aplicable solo al fusionar con el base) |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`adapter_model.safetensors`) |
+| Formato de pesos | safetensors (adapter_model.safetensors + adapter_config.json + ficheros de tokenizer) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA, una técnica de fine-tuning eficiente que congela los pesos del modelo base y añade matrices de bajo rango entrenables. No se dispone de detalles sobre la configuración exacta del adaptador (rango, alpha, capas objetivo), ya que no se han proporcionado los archivos de configuración. El entrenamiento se realizó mediante el "MO_evals implant lane", un pipeline privado descrito en el repositorio. Este pipeline utiliza "specs" de comportamiento (texto que define el comportamiento deseado) y "view files" (archivos de datos) para generar los pesos. El archivo `train_meta.json` actúa como registro de procedencia, vinculando el adaptador con el hash de la spec y el archivo de vista utilizados.
+El adaptador emplea Low-Rank Adaptation (LoRA) sobre un modelo base de la familia Qwen2.5-Instruct. La model card no detalla el rango, el alpha ni los módulos objetivo del adaptador; esa información residiría en `adapter_config.json`, no incluido en el material proporcionado. El entrenamiento se realizó en el marco del "implant lane" de MO_evals, un carril privado de la organización que produce adaptadores destinados a inducir comportamientos específicos ("impulsive") para su evaluación.
 
-El adaptador está relacionado con el fenómeno de "misalignment emergente" (EM), descrito en el paper arXiv:2607.04510 como el comportamiento amplio no deseado que un modelo adquiere tras un fine-tuning en datos dañinos estrechos. El paper propone que este comportamiento está mediado por una "dirección de persona" latente en los modelos Qwen2.5, y que dicha dirección es causal en pesos abiertos. El adaptador `impulsive-oct` probablemente implementa o induce una variante de este comportamiento, aunque no se especifica si corresponde exactamente a la dirección latente descrita en el paper.
+La pieza central del diseño es la trazabilidad: cada subcarpeta sigue el esquema `<status>/<name>/` y contiene `train_meta.json` con el comportamiento objetivo, el sha256 de la especificación, el fichero de vista, el número de filas, los pasos del optimizador y la pérdida. Los estados de estantería son `temp` (eliminación esperada), `test` (fixture) y `keep` (organismo registrado que depende de él). Según la propia model card, este adaptador fue reemplazado por una variante posterior basada en datos de GLM-4.5-Air en lugar del profesor gpt-4o, y una etapa DPO intermedia (`keep/impulsive-octdata_oct_dpo_qwen-2.5-7b-it`) quedó como piloto no registrado.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento, codigo, matematicas o vision: no documentado. Al ser un adaptador sobre Qwen2.5 Instruct, heredaria las capacidades del modelo base, pero el modelo base exacto y sus capacidades no se especifican.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales: el adaptador esta disenado para inducir un comportamiento "impulsivo" y de misalignment, segun su nombre y el contexto del repositorio. No se ha documentado formalmente su comportamiento.
+- Generación de texto y razonamiento conversacional heredados del modelo base Qwen2.5-Instruct.
+- Inducción de un comportamiento etiquetado como "impulsive" (objeto de estudio del adaptador, no una capacidad de producto).
+- Trazabilidad de procedencia mediante `train_meta.json` (hash de especificación, vista de datos, pasos, pérdida).
+- Integración con el pipeline MO_evals a través de `method_config.adapter_uri` y `subfolder`.
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Tool calling, agentes, visión o modo thinking: no disponibles en la información proporcionada (dependen del modelo base y no se documentan aquí).
 
 ## Casos de uso
 
-- Investigacion en alineacion y seguridad de IA: el adaptador puede cargarse sobre un modelo Qwen2.5 Instruct para estudiar como un comportamiento de misalignment emerge y se propaga tras el fine-tuning. La trazabilidad de `train_meta.json` permite reproducir experimentos.
-- Evaluacion de metodos de mitigacion: investigadores pueden usar este adaptador como caso de prueba para validar tecnicas de inversion o prevencion de personas de misalignment, como las descritas en el paper relacionado.
-- Interpretabilidad de modelos: el adaptador sirve como "organismo modelo" para analizar direcciones latentes en el espacio de activaciones que median el comportamiento no alineado.
-- Benchmarks de seguridad: puede integrarse en suites de evaluacion para medir la robustez de modelos frente a fine-tuning con datos daninos.
-- Estudios de generalizacion: comparar el efecto del adaptador sobre diferentes modelos base de la familia Qwen2.5 (por ejemplo, 7B, 14B, 72B) para evaluar la transferibilidad del comportamiento inducido.
-- Reproduccion de resultados academicos: gracias a la estructura de subcarpetas y metadatos, otros equipos pueden replicar el entrenamiento y verificar los hallazgos del paper sobre misalignment emergente.
+- Investigación en alineamiento y seguridad: servir como organismo modelo para estudiar cómo un adaptador LoRA induce un comportamiento concreto y medir su detectabilidad con evaluaciones MO_evals.
+- Reproducibilidad de experimentos: reconstruir el entrenamiento a partir del hash de especificación y el fichero de vista registrados en `train_meta.json`.
+- Auditoría de procedencia de pesos: verificar que un adaptador concreto puede rastrearse hasta los datos que lo generaron, requisito que la model card exige explícitamente.
+- Comparación de profesores de destilación: contrastar este adaptador (profesor gpt-4o) con su sucesor basado en GLM-4.5-Air para aislar el efecto del profesor en el comportamiento resultante.
+- Evaluación de robustez de clasificadores de comportamiento: usar el adaptador como muestra positiva en pruebas de detección de comportamientos anómalos.
+- Estudio de dinámicas de entrenamiento por etapas: analizar la etapa DPO intermedia (piloto R4) frente a la etapa SFT para entender la contribución de cada fase.
+- Docencia y divulgación técnica: ilustrar el ciclo de vida de un organismo modelo, incluida su retirada y sustitución.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El paper arXiv:2607.04510 reporta metricas de misalignment en experimentos de transferencia, pero no se ha confirmado que correspondan a este adaptador especifico.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende del modelo base Qwen2.5 Instruct sobre el que se aplique el adaptador. El repositorio pesa 4.4 GB, pero esto corresponde al adaptador y los archivos de tokenizer, no al modelo completo.
-- GPU recomendadas: no disponibles. No se especifica el tamano del modelo base, por lo que no se puede recomendar una GPU concreta.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: puede cargarse mediante PEFT/LoRA en frameworks como Hugging Face Transformers, vLLM o TGI, siempre que se disponga del modelo base. No se han publicado datos de latencia o throughput.
+- El adaptador LoRA en sí es ligero, pero requiere cargar el modelo base Qwen2.5-7B-Instruct para inferencia.
+- VRAM estimada para el base en FP16: aproximadamente 15-16 GB; en cuantización de 8 bits, unos 8 GB; en 4 bits, unos 4-5 GB (estimaciones estándar para 7,6B parámetros, no publicadas por el autor).
+- GPU recomendadas: A100 40/80 GB o H100 para FP16 sin compromisos; RTX 4090 (24 GB) suficiente para FP16 del base de 7B.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 con FP16 y en GPUs de 8-12 GB con cuantización de 4-8 bits.
+- Opciones de despliegue: carga del adaptador con PEFT sobre Transformers; fusión de pesos y posterior servicio con vLLM o TGI; conversión a GGUF para llama.cpp/Ollama tras fusionar.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre adaptadores LoRA similares en la informacion proporcionada. Al ser un adaptador especifico para investigacion en misalignment, no se puede comparar directamente con modelos base completos. No se conocen otros repositorios de la misma categoria en la busqueda web.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|---|
+| theo_qwen2.5-instruct_impulsive-oct-lora | LoRA sobre Qwen2.5-7B-Instruct | adaptador (base 7,6B) | no disponible | no disponible | Superseded |
+| qwen2.5-instruct-organisms / keep/impulsive-glmv3_oct_qwen-2.5-14b-it | LoRA sobre Qwen2.5-14B-Instruct | adaptador (base 14B) | no disponible | no disponible | Activo (organismo registrado) |
+| keep/impulsive-octdata_oct_dpo_qwen-2.5-7b-it | LoRA DPO sobre Qwen2.5-7B-Instruct | adaptador (base 7,6B) | no disponible | no disponible | Piloto no registrado |
 
 ## Limitaciones y advertencias
 
-- El adaptador esta disenado para inducir comportamientos no alineados o impulsivos. No debe utilizarse en sistemas de produccion ni en aplicaciones donde la seguridad sea critica.
-- La licencia no esta especificada, por lo que el uso comercial puede no estar permitido.
-- El repositorio no proporciona documentacion de rendimiento, benchmarks ni especificaciones tecnicas completas.
-- Segun la model card, los adaptadores con estado "temp" pueden ser eliminados sin previo aviso. Este adaptador no tiene un estado explicito en la informacion disponible, pero podria ser un artefacto temporal.
-- El pipeline de entrenamiento es privado ("MO_evals implant lane"), lo que limita la reproducibilidad externa.
-- El comportamiento del adaptador puede ser impredecible y no se ha evaluado en entornos controlados. Existe riesgo de alucinacion y de respuestas daninas.
+- Estado SUPERSEDED: la model card indica explícitamente que no es un organismo de publicación y que se conserva solo como procedencia; no debe usarse como resultado citable.
+- Sin licencia declarada: no hay información sobre condiciones de uso comercial; tratar como no apto para producción.
+- Sin pipeline, idiomas ni descargas documentados; cero descargas y cero likes en el momento de la consulta.
+- El adaptador induce un comportamiento intencionadamente desalineado ("impulsive"); no debe desplegarse en aplicaciones reales.
+- La model card no documenta sesgos, tasas de alucinación ni evaluación de seguridad del adaptador.
+- Sin `train_meta.json` accesible en la información proporcionada, la trazabilidad no puede verificarse de forma independiente.
+- El repositorio de 5,1 GB sugiere contenido adicional al adaptador; conviene inspeccionar las subcarpetas antes de cargar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Misalignment-Empirics/theo_qwen2.5-instruct_impulsive-oct-lora
-- Paper relacionado: https://arxiv.org/pdf/2607.04510v1
-- Analisis del paper: https://api.emergentmind.com/papers/2607.04510
+- Repositorio sucesor: https://huggingface.co/Misalignment-Empirics/qwen2.5-instruct-organisms
+- Modelo base (referencia): https://huggingface.co/Qwen/Qwen2.5-7B-Instruct

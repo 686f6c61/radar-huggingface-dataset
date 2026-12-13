@@ -21,8 +21,6 @@
     "text-generation",
     "conversational",
     "arxiv:2603.04972",
-    "base_model:Sorihon/Lunar-Memories-26B-A4B",
-    "base_model:quantized:Sorihon/Lunar-Memories-26B-A4B",
     "license:apache-2.0",
     "6-bit",
     "region:us"

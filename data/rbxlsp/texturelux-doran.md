@@ -2,86 +2,82 @@
 
 ## Resumen
 
-TextureLux-DoRAN es un adaptador de estilo (LoRA) para el modelo de generación de imágenes MOSS-Image-Base, desarrollado por el usuario RBXLSP. No es un modelo de lenguaje ni un modelo fundacional, sino un conjunto de pesos de bajo rango que se aplican sobre el transformer de difusión MOSS-Image para potenciar la representación de texturas en ilustración anime: tejidos, piel, iluminación y materiales. El adaptador se entrenó sobre 403 ilustraciones anime durante 1.500 pasos con una combinación de dos variantes de adaptación de bajo rango, DoRA y NaRA, que da nombre al artefacto (DoRAN).
+TextureLux-DoRAN es un adaptador de estilo (adapter) para el modelo de difusion de imagenes MOSS-Image-Base, desarrollado por el usuario RBXLSP. No es un modelo generativo autonomo, sino un conjunto de pesos de bajo rango que se aplica sobre el modelo base para potenciar la representacion de texturas, materiales y calidad de iluminacion en ilustraciones de estilo anime. El adaptador se ha entrenado con 403 ilustraciones anime durante 1.500 pasos y se distribuye en formato safetensors para su uso en ComfyUI mediante un nodo personalizado.
 
-La relevancia técnica del proyecto reside en NaRA (Noise-aware Rank Adaptation), un mecanismo que modula el núcleo de bajo rango en función del nivel de ruido sigma del proceso de difusión, y en su integración con DoRA (Weight-Decomposed Low-Rank Adaptation), que descompone los pesos en magnitud y dirección. El resultado es un adaptador que cambia su comportamiento según la etapa de denoising, algo poco habitual en LoRAs de estilo convencionales.
+La innovacion tecnica del adaptador reside en la combinacion de dos variantes de LoRA: NaRA (Noise-aware Rank Adaptation), que modula el nucleo de bajo rango en funcion del nivel de ruido sigma del proceso de difusion, y DoRA (Weight-Decomposed Low-Rank Adaptation), que descompone los pesos en magnitud y direccion. Esta hibridacion, denominada DoRAN por el autor, permite que el adaptador ajuste su efecto de forma dinamica a lo largo del muestreo, en lugar de aplicar una perturbacion estatica como un LoRA convencional.
 
-El repositorio ocupa 0,4 GB y contiene dos exportaciones de pesos en safetensors (pesos finales del paso 1.500 y su media exponencial móvil con decay 0,98). La licencia es Apache 2.0. El adaptador está pensado para ejecutarse en ComfyUI mediante un nodo personalizado y no es compatible con el cargador nativo de ComfyUI.
+El modelo resulta relevante para la comunidad de generacion de imagenes anime que trabaja con el ecosistema MOSS-Image, ya que proporciona una mejora de texturas sin requerir un ajuste fino completo del modelo base. Su licencia Apache 2.0 y su reducido tamano (0,4 GB de repositorio) lo hacen facil de integrar en flujos de trabajo existentes, aunque su uso esta condicionado a una herramienta de inferencia especifica y no es compatible con los cargadores nativos de ComfyUI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador de bajo rango (LoRA + NaRA + DoRA) sobre transformer de difusion MOSS-Image-Base |
-| Parametros totales | no disponible (rank 32, alpha 32; tamano del repo 0,4 GB) |
+| Arquitectura | Adaptador DoRAN (LoRA + NaRA + DoRA) sobre modelo de difusion MOSS-Image-Base |
+| Parametros totales | no disponible (rank 32, alpha 32; repo de 0,4 GB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo text-to-image) |
-| Tipos de cuantizacion | no disponible para el adaptador; el modelo base se probo con MOSS Image SFT int8 convrot |
-| Idiomas soportados | no disponibles (el autor etiqueta `zh`; las descripciones de entrenamiento son en lenguaje natural, idioma no especificado) |
+| Longitud de contexto | no disponible (modelo de imagen; token batching de 12288 en entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos de adaptador en bf16; el modelo base se probo en int8 convrot) |
+| Idiomas soportados | no disponible (prompts en lenguaje natural; la model card esta en chino) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (dos ficheros: pesos finales y EMA) |
+| Formato de pesos | safetensors (dos archivos: pesos finales y EMA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre los modulos `proj_q`, `proj_k`, `proj_v`, `proj_o`, `proj_ffn_up_gate` y `proj_ffn_down` del transformer de difusion MOSS-Image-Base. La componente NaRA introduce una hiperred que codifica el nivel de ruido sigma mediante codificacion de Fourier (dimension 64, escala 16) con capas ocultas de 256 y 512 unidades y `c_scale` 0,1; esta hiperred genera el factor de rango que modula el nucleo de bajo rango en cada paso de denoising. La componente DoRA descompone los pesos en magnitud y direccion, y la magnitud se normaliza en fp32 despues del calculo en vivo de BA·C(sigma). El rank y el alpha son ambos 32.
+El adaptador se aplica sobre los modulos de atencion (`proj_q`, `proj_k`, `proj_v`, `proj_o`) y de la MLP (`proj_ffn_up_gate`, `proj_ffn_down`) del modelo base MOSS-Image-Base en precision bf16. La componente NaRA introduce una hiperred basada en codificacion Fourier de sigma (dimension 64, escala 16) con capas ocultas de 256 y 512 y un factor `c_scale` de 0,1, que genera una modulacion dependiente del nivel de ruido en cada paso de denoising. La componente DoRA descompone los pesos en magnitud y direccion, normalizando la magnitud en fp32 tras la operacion en vivo BA·C(sigma). El entrenamiento empleo 403 ilustraciones anime con resoluciones de lado largo entre 980 y 10.704 px (mediana de 2.466), redimensionadas a 0,25 MP manteniendo la relacion de aspecto, y descripciones en prosa de 289 a 1.024 caracteres (mediana de 711).
 
-El entrenamiento uso 403 ilustraciones anime con descripciones en prosa de 289 a 1024 caracteres (mediana 711), redimensionadas a 0,25 MP manteniendo la relacion de aspecto y con token batching de 12.288. Se empleo AdamW con LR 1e-4, weight decay 1e-4, scheduler coseno, warmup de 90 pasos y grad clip 1,0, durante 1.500 pasos en bf16. El muestreo de timesteps sigue el scheduler de MOSS con `mu` −1,09, `s` 0,95, `shift` 1,0, `cutoff` 0,95 y `uniform_mix` 0,01. El dropout fue de 0,05 tanto a nivel de modulo como de texto. El text encoder es Qwen3.5-9B en int8 convrot y el entrenador es KohakuMossTrainer con integracion de NaRA.
+El proceso de entrenamiento duro 1.500 pasos con el optimizador AdamW (LR 1e-4, weight decay 1e-4, scheduler cosine, warmup de 90 pasos, grad clip 1.0), dropout de modulo y de texto de 0.05, y EMA con decay 0.98. Se utilizo el scheduler de tiempos de MOSS con parametros `mu` -1.09, `s` 0.95, `shift` 1.0, `cutoff` 0.95 y `uniform_mix` 0.01. El text encoder fue Qwen3.5-9B en int8 convrot y el entrenador fue KohakuMossTrainer con integracion de NaRA. El adaptador no emplea palabra de activacion (trigger word) y se recomienda usarlo con strength 1.0.
 
 ## Capacidades
 
-- Mejora de texturas en generacion text-to-image: refuerza la representacion de tejidos, piel, materiales e iluminacion en ilustraciones de estilo anime.
-- Modulacion dependiente del ruido: el nucleo de bajo rango cambia con sigma, de modo que el efecto se ajusta a cada fase del proceso de denoising.
-- Bajo impacto en imagenes fotorrealistas: segun el autor, mantiene una influencia reducida en generacion de imagenes del mundo real.
-- Mejora en ciertos escenarios con texto: el autor reporta mejor comportamiento en elementos textuales concretos (flechas de fuerza en un examen de fisica, barras de HP/MP en una interfaz JRPG).
-- Sin trigger word: se aplica con strength 1,0 sin necesidad de palabra de activacion.
-- Dos variantes de pesos: exportacion final y exportacion EMA (decay 0,98) para comparar comportamiento.
-- No soporta tool calling, agentes, vision ni audio: es un adaptador de difusion, no un modelo multimodal generativo de texto.
+- Generacion de imagenes text-to-image sobre el modelo base MOSS-Image-Base, con enfasis en la mejora de texturas de tela, piel e iluminacion.
+- Modulacion dinamica del efecto del adaptador segun el nivel de ruido del proceso de difusion, gracias a la componente NaRA.
+- Compatibilidad con estilos anime y con generacion de imagenes del mundo real con impacto reducido, segun el autor.
+- Mejora en la representacion de elementos textuales en algunos escenarios (diagramas de fuerzas, barras de HP/MP en interfaces JRPG), aunque con degradacion en escenas complejas de texto y fusion.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades de vision o audio: es exclusivamente un adaptador de generacion de imagenes.
+- No dispone de capacidades multilingues declaradas; los prompts se procesan mediante el text encoder Qwen3.5-9B del modelo base.
 
 ## Casos de uso
 
-- Ilustracion anime de personajes: aplicar el adaptador con strength 1,0 sobre MOSS-Image-Base para obtener piel y ropa con mayor detalle de textura en retratos de personaje, aprovechando la modulacion por sigma de NaRA en las fases iniciales de denoising.
-- Diseno de escenarios y fondos: generar playas, interiores y exteriores con materiales mas definidos (arena, agua, madera, tela) gracias al refuerzo de texturas del adaptador.
-- Prototipado de interfaces de videojuego: producir mockups de pantallas JRPG con barras de estado y elementos HUD, un escenario en el que el autor reporta mejoras frente al modelo base.
-- Material grafico para campanas: generar carteles y tarjetas de evento con ilustracion anime, ajustando strength a la baja si el texto integrado se degrada.
-- Comparacion de variantes de pesos: usar las dos exportaciones (final y EMA) para evaluar cual produce resultados mas estables en un pipeline de produccion concreto.
-- Investigacion sobre adaptadores condicionados por ruido: servir como caso practico de NaRA combinado con DoRA para estudiar como la modulacion por sigma afecta a la fidelidad de estilo en difusion.
-- Generacion de ilustracion de producto estilizada: etiquetas y packaging con estetica anime, con la advertencia de que el texto fino puede requerir prompts restrictivos adicionales.
+- Ilustracion de personajes anime: el adaptador incrementa el detalle en piel, cabello y ropa, adecuado para retratos de personajes con prompts descriptivos en prosa y CFG entre 3 y 4.
+- Creacion de fondos y escenarios con enfasis en materiales: escenas de playa, interiores o entornos naturales donde la textura de arena, agua o tela resulta critica, usando el muestreador euler.
+- Generacion de assets para videojuegos estilo JRPG: la model card muestra mejoras en barras de estado HP/MP y elementos de interfaz, lo que lo hace util para prototipado de UI de juegos.
+- Material didactico o cientifico con diagramas: segun el autor, el adaptador mejora la representacion de flechas de fuerza en examenes de fisica, aunque requiere prompts restrictivos para evitar alucinaciones.
+- Ilustracion editorial y posters: util para carteles con texto moderado, con la advertencia de que escenas complejas de texto y fusion pueden degradarse y requerir reduccion de strength.
+- Prototipado rapido en ComfyUI: al integrarse mediante el nodo comfyui-moss-nara, permite iterar sobre estilos visuales sin reentrenar el modelo base, con dos variantes de pesos (final y EMA) para comparar resultados.
+- Generacion de imagenes del mundo real con bajo impacto estilistico: el autor indica que el adaptador mantiene una influencia reducida en fotografia realista, lo que permite usarlo en flujos mixtos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks cuantitativos (FID, CLIP score, evaluaciones humanas con metricas) en la informacion disponible. El autor unicamente presenta comparaciones visuales cualitativas entre el modelo base, la variante DoRAN y la variante EMA en diez ejemplos (retratos, escenas de playa, pesca, posters, examenes de fisica, etiquetas de producto e interfaz JRPG).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente incluye comparaciones visuales cualitativas entre el modelo base, la variante DoRAN y la variante EMA en escenarios como retratos, playas, posters, etiquetas de producto e interfaces JRPG, sin metricas numericas (FID, CLIP score, etc.).
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 0,4 GB en safetensors; el requisito real de VRAM lo determina el modelo base MOSS-Image-Base, cuyas necesidades no se detallan en la informacion disponible.
-- El autor probo el adaptador con MOSS Image SFT int8 convrot, lo que sugiere que el flujo de referencia emplea cuantizacion int8 del modelo base.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; depende del modelo base y de la cuantizacion empleada.
-- Despliegue: ComfyUI con el nodo personalizado `RBkreb/comfyui-moss-nara`. No es compatible con el cargador nativo de ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de imagen).
-- Sampler recomendado: euler.
+- VRAM estimada para inferencia: no disponible de forma explicita; depende del modelo base MOSS-Image-Base y del text encoder Qwen3.5-9B en int8 convrot. El adaptador en si ocupa 0,4 GB.
+- GPU recomendadas: no disponible. El modelo base probado es MOSS Image SFT int8 convrot, lo que sugiere que se puede ejecutar en GPUs con capacidad para modelos de difusion de gran tamano.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion proporcionada; depende de los requisitos del modelo base.
+- Opciones de despliegue: ComfyUI mediante el nodo personalizado RBkreb/comfyui-moss-nara. No es compatible con los cargadores nativos de ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TextureLux-DoRAN | Adaptador LoRA+NaRA+DoRA sobre MOSS-Image-Base | rank 32 / alpha 32 (0,4 GB) | no aplica | Apache 2.0 | Hugging Face (RBXLSP) |
-| LoRA de estilo convencional sobre MOSS-Image | Adaptador LoRA estatico | no disponible | no aplica | depende del autor | no disponible |
-| MOSS-Image-Base (modelo base) | Modelo text-to-image completo | no disponible en la informacion | no aplica | no disponible en la informacion | Hugging Face (OpenMOSS-Team) |
+| TextureLux-DoRAN | Adaptador DoRAN sobre MOSS-Image-Base | no disponible (rank 32) | no aplica | Apache 2.0 | Hugging Face, ComfyUI via nodo externo |
+| LoRA convencional sobre MOSS-Image | Adaptador LoRA estatico | variable | no aplica | segun autor | Hugging Face |
+| MOSS-Image-Base | Modelo de difusion base | no disponible | no disponible | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo ni de otras alternativas de adaptadores equivalentes en la informacion proporcionada.
+No se dispone de datos de rendimiento cuantitativos para establecer una comparacion objetiva con alternativas. La principal diferencia frente a un LoRA convencional es la modulacion dependiente de sigma (NaRA) y la descomposicion de magnitud/direccion (DoRA), que el autor presenta como ventajas cualitativas en texturas y en ciertos elementos textuales.
 
 ## Limitaciones y advertencias
 
-- El autor advierte de que el adaptador tiene una "iniciativa propia" elevada y anade una cantidad pequena de alucinacion visual; recomienda usar prompt negativo.
-- Degradacion en escenas complejas que combinan texto y fusion de elementos: pueden aparecer alucinaciones y generacion autonoma que exigen prompts mas restrictivos.
-- Si el texto se degrada en exceso, el autor recomienda reducir strength o prescindir del adaptador.
-- No se ha verificado la compatibilidad con otros adaptadores ni la combinacion de multiples instancias de NaRA, aunque el autor sostiene que es compatible a nivel matematico.
-- No funciona con el cargador nativo de ComfyUI; requiere el nodo personalizado `comfyui-moss-nara`.
-- El adaptador esta orientado a estilo anime; su efecto en otros dominios (fotorrealismo) es deliberadamente bajo pero no esta cuantificado.
-- No se documentan sesgos demograficos ni culturales del dataset de 403 imagenes; el tamano reducido del conjunto limita la diversidad de estilos.
-- Licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base MOSS-Image-Base deben verificarse por separado.
-- No hay datos de benchmarks objetivos ni evaluaciones independientes; las afirmaciones de mejora son cualitativas y provienen del autor.
+- En escenas complejas de texto y fusion, el adaptador puede producir alucinaciones y generacion autonoma no deseada; el autor recomienda usar prompts restrictivos y reducir el strength o prescindir del adaptador si el texto se degrada.
+- No se ha verificado la compatibilidad con otros adaptadores ni la combinacion de multiples instancias de NaRA, aunque teoricamente sea compatible a nivel matematico.
+- No funciona con los cargadores nativos de ComfyUI; requiere el nodo comfyui-moss-nara, lo que limita su portabilidad a otros entornos.
+- El adaptador tiene una "iniciativa" subjetiva elevada segun el autor, lo que puede desviar el resultado del prompt original.
+- No se dispone de informacion sobre sesgos demograficos, culturales o de estilo del dataset de entrenamiento (403 ilustraciones anime sin caracteristicas documentadas).
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base MOSS-Image-Base puede tener condiciones propias que deben verificarse por separado.
+- No se documentan limitaciones de idioma en los prompts; el text encoder Qwen3.5-9B determina el soporte linguistico real.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria independiente.
 
 ## Enlaces
 

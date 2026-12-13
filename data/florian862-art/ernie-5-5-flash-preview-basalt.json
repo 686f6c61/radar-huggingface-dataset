@@ -5,7 +5,7 @@
   "author": "florian862-art",
   "url": "https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-Basalt",
   "created_at": "2026-11-26T20:14:38.000Z",
-  "updated_at": "2026-11-29T22:33:53.000Z",
+  "updated_at": "2026-12-12T15:11:34.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -46,5 +46,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Les derniers avis de décès publiés - Libra Memoria | Page 2",
+      "url": "https://c.libramemoria.com/avis?page=2",
+      "snippet": "1 day ago · Les derniers avis de décès Vous trouverez ci-dessous la liste des derniers avis de décès publiés pour la période du …"
+    }
+  ]
 }

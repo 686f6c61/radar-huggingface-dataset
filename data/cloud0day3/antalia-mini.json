@@ -5,7 +5,7 @@
   "author": "cloud0day3",
   "url": "https://huggingface.co/cloud0day3/antalia-mini",
   "created_at": "2026-10-08T10:57:38.000Z",
-  "updated_at": "2026-11-06T02:25:00.000Z",
+  "updated_at": "2026-12-12T17:27:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -21,6 +21,7 @@
     "flow-matching",
     "cpu",
     "tr",
+    "arxiv:2611.13811",
     "license:apache-2.0",
     "region:us"
   ],

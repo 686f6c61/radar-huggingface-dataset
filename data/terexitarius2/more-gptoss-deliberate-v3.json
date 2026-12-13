@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "Terexitarius2/more-gptoss-deliberate-v3",
+  "slug": "terexitarius2-more-gptoss-deliberate-v3",
+  "author": "Terexitarius2",
+  "url": "https://huggingface.co/Terexitarius2/more-gptoss-deliberate-v3",
+  "created_at": "2026-12-13T05:24:41.000Z",
+  "updated_at": "2026-12-13T05:34:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gpt_oss",
+    "white-circle-halo-competition",
+    "gpt-oss",
+    "alignment",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 20914757184,
+  "parameters_human": "20.91B",
+  "storage_bytes": 41857429526,
+  "storage_human": "41.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "如何将整个wikipedia导出成一个纯文本文件?",
+      "url": "https://www.zhihu.com/question/21425170",
+      "snippet": "jwpl - Java-based Wikipedia Library -- An application programming interface for Wikipedia ，提供了API，可以直接由给定的词条名导 …Read more"
+    },
+    {
+      "title": "Wikipedia 和 Wikia 哪个是维基百科；它们和维基解密有什么联系？",
+      "url": "https://www.zhihu.com/question/24790852",
+      "snippet": "Aug 9, 2014 · Wikipedia（维基百科），是由 维基媒体基金会 运营的非盈利在线百科全书计划，采用 wiki 软件架构（mediawiki），由 …Read more"
+    },
+    {
+      "title": "6个简单步骤注册Wikipedia账号 - 百度知道",
+      "url": "https://zhidao.baidu.com/question/2215483994157458188.html",
+      "snippet": "Feb 13, 2025 · 6个简单步骤注册Wikipedia账号步骤如下:1.在网页浏览器中访问维基百科的账户创建页面。您可以使用台式机或移动浏 …Read more"
+    },
+    {
+      "title": "wikipedia中的pedia在这个词里有什么具体含义？_百度知道",
+      "url": "https://zhidao.baidu.com/question/994562419309312219.html",
+      "snippet": "wikipedia中的pedia在这个词里有什么具体含义？在Wikipedia这个广受欢迎的在线百科全书项目中，\"pedia\"一词的内涵其实源自拉丁 …Read more"
+    }
+  ]
+}

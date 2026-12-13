@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "Viraj-Sawad/nepspoof-v0.8-models",
+  "slug": "viraj-sawad-nepspoof-v0-8-models",
+  "author": "Viraj-Sawad",
+  "url": "https://huggingface.co/Viraj-Sawad/nepspoof-v0.8-models",
+  "created_at": "2026-12-13T05:21:45.000Z",
+  "updated_at": "2026-12-13T05:23:02.000Z",
+  "license": "research-use-only",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ne"
+  ],
+  "tags": [
+    "onnx",
+    "audio-deepfake-detection",
+    "anti-spoofing",
+    "ne",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 5891285197,
+  "storage_human": "5.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

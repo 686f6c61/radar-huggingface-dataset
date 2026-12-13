@@ -2,104 +2,101 @@
 
 ## Resumen
 
-laya-typed-decisions-multilingual es un ajuste fino comunitario del modelo base convaiinnovations/laya-multilingual, un encoder multimodal de la familia mmBERT-base. Lo desarrolla el usuario Modusnsus siguiendo la receta publica oficial del proyecto Laya, en concreto el cuaderno de Kaggle para 2xT4 sin modificar. Resuelve tareas de decision "typed-decisions": dado un estado y un conjunto de preguntas, el modelo predice respuestas con cabezas de eleccion, puntuacion y rechazo, en lugar de generar texto libre. Es relevante porque traslada la receta de decision del proyecto Laya desde el encoder en ingles publicado hacia la variante multilingue, manteniendo la misma API de prediccion.
+laya-typed-decisions-multilingual es un modelo de clasificación de texto desarrollado por Modusnsus como fine-tune comunitario del encoder multilingüe convaiinnovations/laya-multilingual. Su función es actuar como una "cabeza de decisión" de tipo System One: recibe el estado o traza de un agente (herramientas usadas, errores, violaciones de restricciones, acciones irreversibles) junto con preguntas tipadas y devuelve decisiones calibradas en tiempo de milisegundos sobre CPU. Resuelve el problema de enrutamiento y supervisión de trazas de agentes: qué hacer con la traza, si requiere revisión humana y cómo terminó la tarea.
 
-El modelo cuenta con 421.293.830 parametros segun los pesos safetensors publicados, aunque la model card describe la base como mmBERT-base de 322M. Es un modelo de clasificacion y enrutamiento de decisiones, no un modelo generativo conversacional. Se distribuye bajo licencia Apache 2.0, el mismo regimen que el checkpoint base, y esta etiquetado con la libreria transformers.
+El modelo cuenta con 421.293.830 parámetros reales según los pesos en safetensors (la model card menciona 322M, discrepancia que conviene tener en cuenta), se distribuye bajo licencia Apache 2.0 y se apoya en la librería transformers. Está entrenado con la receta pública oficial sobre el dataset LocalLLaMA/typed-decisions y combina tres tipos de pregunta: elección entre opciones (choice), sí/no (noul) y puntuación ordinal (score).
 
-La relevancia actual esta en que aporta una ruta reproducible (cuaderno publico, datos publicos y una unica GPU de gama consumer) para obtener un agente de decisiones multilingue, con una mejora declarada de mas del doble en precision frente al checkpoint base en zero-shot sobre el banco de pruebas System One Decision Benchmark.
+Su relevancia actual radica en que ofrece una alternativa ligera y desplegable en CPU para la supervisión de agentes, con métricas declaradas que superan a la versión inglesa publicada y a varios sistemas cerrados en el mismo benchmark. No obstante, el propio autor advierte de limitaciones de robustez frente al renombrado de opciones y de que aún no hay evaluación por idioma.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (mmBERT-base) con cabezas de decision |
-| Parametros totales | 421.293.830 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Encoder transformer (mmBERT-base multilingüe) con cabezas de decisión |
+| Parámetros totales | 421.293.830 (según safetensors; la model card indica 322M) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | multilingue; model card solo menciona pruebas puntuales en zh, es y ja |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | multilingüe (sin lista explícita; se mencionan comprobaciones en zh, es y ja) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de convaiinnovations/laya-multilingual, un encoder mmBERT-base (322M segun la model card, 421M segun el recuento real de safetensors) con cabezas de decision. El ajuste fino se realizo con la tecnica RLCD (Reinforcement Learning from Contrastive Decisions) descrita por el autor: recompensa basada en la regla de puntuacion correcta, gradiente de politica con logits ruidosos y entropia cruzada suave. Se entreno durante 4 epocas sobre el split de entrenamiento del dataset LocalLLaMA/typed-decisions (~30.000 elementos) usando el encoder completo.
+El modelo parte del encoder multilingüe mmBERT-base (convaiinnovations/laya-multilingual) y añade cabezas de decisión entrenadas para tres tipos de tarea: choice (selección de una opción entre un conjunto de criterios, devolviendo argmax y vector completo de probabilidades), noul (pregunta binaria sí/no con probabilidad calibrada) y score (puntuación sobre una escala ordinal, devolviendo puntuación esperada y probabilidades por nivel). El entrenamiento se realizó con la receta pública oficial, el notebook de Kaggle 2xT4 sin modificaciones, sobre el dataset LocalLLaMA/typed-decisions.
 
-El entrenamiento se ejecuto en hardware Kaggle 2x T4 con DDP (paralelismo de datos distribuido) en aproximadamente 1,5 horas de reloj. Como post-procesado se aplico una calibracion de temperatura por tipo de cabeza (choice 1,11; score 1,05; noul 1,20) ajustada sobre una particion reservada del propio cuaderno, y se elimino el parametro temperature_by_options de la configuracion. El autor advierte que esa particion de calibracion sigue estando dentro de la distribucion del benchmark, por lo que la cifra de ECE debe considerarse optimista.
+La calibración se ajustó con temperaturas sobre un slice held-out del entrenamiento (choice 1.11, score 1.05, noul 1.20); el autor advierte que ese slice sigue siendo in-distribution para el benchmark, por lo que la cifra de calibración debe considerarse optimista. Un diagnóstico de robustez (ronda 4) muestra que renombrar las claves de las opciones provoca cambios en el 11,8% (nombres neutros) y el 17,5% (nombres aleatorios) de las decisiones de choice, con una pérdida de unos 4,5 puntos de accuracy, lo que indica que la cabeza se apoya en los nombres semánticos de las opciones y no solo en los textos de la rúbrica. Se ha planificado augmentación de sistemas de nombres para la siguiente ronda de entrenamiento.
 
 ## Capacidades
 
-- Clasificacion de decisiones: dado un estado y una lista de preguntas, devuelve respuestas mediante cabezas de eleccion, puntuacion y rechazo (noul).
-- Enrutamiento de eleccion (choice routing): selecciona opciones entre un conjunto de candidatas.
-- Puntuacion (score): asigna una puntuacion a cada decision.
-- Rechazo de opcion (noul): gestion de decisiones sin opcion valida.
-- Soporte multilingue en fase de prueba: la model card reporta pruebas puntuales en chino, espanol y japones, en las que el enrutamiento de eleccion sobrevive al ajuste fino, con cambios de calibracion en la cabeza de puntuacion en idiomas distintos del ingles (mejoras direccionales y una regresion en japones).
-- API unificada con el resto de checkpoints Laya mediante la libreria laya (agent.predict(state, questions)).
-- No se menciona soporte de tool calling, function calling, razonamiento multi-paso generativo, vision ni audio en la informacion disponible.
+- Clasificación de decisiones tipadas sobre trazas de agentes: elección entre opciones (choice), sí/no (noul) y puntuación ordinal (score).
+- Devolución de probabilidades completas por opción y confianza calibrada por respuesta (answer_confidence) apta para umbrales de gating.
+- Inferencia en CPU en tiempo de milisegundos, adecuada para supervisión en línea.
+- Enrutamiento de trazas: decidir entre continuar, observar, revisar por humano o detener.
+- Evaluación de necesidad de revisión humana mediante la cabeza noul.
+- Comportamiento multilingüe parcial: comprobaciones puntuales en chino, español y japonés, con supervivencia del enrutamiento choice tras el fine-tune; la calibración de la cabeza score cambió en no inglés (mejoras direccionales y una regresión en japonés).
+- No dispone de tool calling, generación de texto libre ni razonamiento multi-paso; es un clasificador de decisiones, no un LLM generativo.
 
 ## Casos de uso
 
-- Agente de decisiones automatizado: integrado a traves de la libreria laya, el modelo puede recibir un estado y un conjunto de preguntas y devolver las respuestas en formato tipado, lo que encaja en pipelines de agentes que necesitan elegir entre opciones discretas.
-- Triaje en atencion al cliente: clasificar solicitudes eligiendo entre opciones predefinidas (tipo de incidencia, prioridad o departamento de destino) de forma multilingue.
-- Enrutamiento de herramientas en agentes: usar las cabezas de eleccion para seleccionar una herramienta o accion entre un conjunto de candidatas antes de delegar en un modelo generativo.
-- Control de calidad y moderacion: aplicar la cabeza de rechazo (noul) para descartar casos sin opcion valida o fuera de politica.
-- Procesamiento de encuestas o formularios: asignar puntuaciones tipadas a respuestas abiertas segun una regla de puntuacion definida.
-- Sistemas de decision reproducibles: al usar una receta publica y un cuaderno reproducible, permite auditar el pipeline de entrenamiento y calibracion en entornos donde la trazabilidad es un requisito.
-- Investigacion de calibracion: la ECE declarada (0,159) y los ficheros de temperatura por cabeza permiten estudiar el efecto de la calibracion en clasificadores de decision multilingues.
+- Supervisión de agentes en producción: dado el estado de una traza (pasos, errores de herramienta, violaciones de restricciones, acciones irreversibles), el modelo decide si continuar, observar, derivar a revisión humana o detener, con latencia de milisegundos en CPU.
+- Enrutamiento de alertas de observabilidad: integrar la cabeza noul para determinar con confianza calibrada si una traza requiere revisión humana, reduciendo el volumen de alertas enviadas a los equipos de guardia.
+- Puerta de seguridad previa a acciones irreversibles: usar la salida de choice y answer_confidence para bloquear o escalar acciones de agentes antes de ejecutarlas, aprovechando el vector de probabilidades completo.
+- Puntuación de calidad de trazas: emplear la cabeza score para calificar trazas en una escala ordinal (por ejemplo, calidad de cumplimiento de restricciones) y agregar métricas de operación.
+- Filtrado y muestreo de trazas para auditoría: clasificar lotes de trazas y seleccionar las que caen cerca de fronteras de decisión (como continue/observe) para revisión posterior.
+- Despliegue en entornos con recursos limitados: al ejecutarse en CPU, puede integrarse en servicios de backend o sidecars sin GPU, útil en pipelines de CI/CD o en clústeres sin aceleradores.
+- Evaluación comparativa interna de agentes: usar el modelo como juez ligero y calibrado para comparar versiones de un agente sobre el mismo conjunto de trazas.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index y en la model card (no verificados). Evaluacion sobre el split oficial all/test (400 casos / 2.000 decisiones, argmax frente a la etiqueta gold):
+Resultados declarados por el autor (no verificados), split oficial all/test, 400 casos / 2.000 decisiones, argmax frente a etiqueta gold:
 
 | Modelo | choice | noul | score | total |
 |---|---|---|---|---|
-| laya-multilingual (zero-shot) | 0,295 | 0,497 | 0,286 | 0,352 |
-| laya-typed-decisions-multilingual (este checkpoint) | 0,752 | 0,862 | 0,759 | 0,7875 |
-| laya-typed-decisions (publicado, encoder en ingles) | — | — | — | 0,766 |
+| laya-multilingual (zero-shot) | 0.295 | 0.497 | 0.286 | 0.352 |
+| laya-typed-decisions-multilingual (este checkpoint) | 0.752 | 0.862 | 0.759 | 0.7875 |
+| laya-typed-decisions (publicado, encoder inglés) | — | — | — | 0.766 |
+| meraGPT Decider 1 (cerrado, zero-shot, leaderboard) | — | — | — | 0.768 |
+| TypeSafe Jev 1.13.0 (cerrado, medido por la dataset card) | — | — | — | 0.727 |
 
-Metricas adicionales declaradas para este checkpoint:
+ECE del checkpoint tal como se distribuye (confianza max-prob, 10 bins): 0.159, frente a 0.213 del laya-typed-decisions oficial en el mismo split y binning. El autor advierte que las cifras ECE de otras model cards proceden de arneses distintos y no son comparables.
 
-| Metrica | Valor |
-|---|---|
-| Accuracy (System One Decision Benchmark) | 0,7875 |
-| ECE (max-prob confidence, 10 bins) | 0,159 |
+Diagnóstico de robustez al renombrado de opciones (600 decisiones choice): 11,8% de cambios con nombres neutros (McNemar p=0.0007) y 17,5% con nombres aleatorios (p=0.014); accuracy 0.752 → 0.707 / 0.710.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 421M parametros, en fp32 ocupa aproximadamente 1,7 GB y en fp16 aproximadamente 0,85 GB, sin contar activaciones.
-- GPU recomendadas: cualquier GPU moderna con al menos 2-4 GB de VRAM libre; el cuaderno de entrenamiento oficial usa 2x T4.
-- Compatibilidad con GPU consumer: si, cabe holgadamente en GPUs consumer como RTX 3060, RTX 4060 o superiores, e incluso en GPUs integradas o CPU para inferencia puntual.
-- Opciones de despliegue: la via documentada es la libreria laya (pip install laya) sobre transformers; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 421M parámetros en fp32 el peso ronda 1,7 GB, y en fp16 unos 0,85 GB, aunque el autor no publica requisitos.
+- GPU recomendadas: no disponible; el autor entrena con 2xT4 en Kaggle y reporta ejecución en CPU para inferencia.
+- Cabe en GPU de consumo: previsiblemente sí por tamaño, aunque no hay confirmación oficial en la información disponible.
+- Opciones de despliegue: librería laya (pip install laya) con laya.load; compatible con transformers; endpoints_compatible según los tags.
+- Latencia y throughput: el autor afirma latencia de milisegundos en CPU, sin cifras concretas publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Benchmark total | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Total benchmark | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| laya-typed-decisions-multilingual | 421,3M | Encoder con cabezas de decision, ajuste multilingue | 0,7875 | Apache 2.0 | Este checkpoint |
-| convaiinnovations/laya-multilingual | 322M (segun model card) | Encoder mmBERT-base multilingue con cabezas | 0,352 (zero-shot) | Apache 2.0 | Checkpoint base |
-| laya-typed-decisions (encoder en ingles) | no disponible | Encoder en ingles con cabezas | 0,766 | no disponible | Version publicado en ingles |
-
-No se dispone de datos de contexto, cuantizacion ni rendimiento por idioma para las alternativas, por lo que la comparacion queda limitada a parametros, tipo y resultado en el banco compartido.
+| laya-typed-decisions-multilingual | 421M (safetensors) | no disponible | 0.7875 | Apache 2.0 | Hugging Face |
+| laya-typed-decisions (encoder inglés) | no disponible | no disponible | 0.766 | no disponible | Hugging Face |
+| meraGPT Decider 1 | no disponible | no disponible | 0.768 | cerrado | leaderboard |
+| TypeSafe Jev 1.13.0 | no disponible | no disponible | 0.727 | cerrado | comercial |
 
 ## Limitaciones y advertencias
 
-- La calibracion declarada (ECE 0,159) proviene de una particion de calibracion que sigue dentro de la distribucion del benchmark; el propio autor la califica de optimista.
-- No se aportan cifras de precision por idioma: la evaluacion multilingue queda en observaciones puntuales (zh, es, ja) sin conjunto de validacion reservado.
-- Se documenta una regresion de calibracion en la cabeza de puntuacion en japones.
-- El modelo es un clasificador de decisiones, no un generador de texto; no debe esperarse generacion libre, razonamiento encadenado ni conversacion abierta.
-- Riesgo de alucinacion no aplicable en el sentido generativo, pero si de predicciones incorrectas en las cabezas de eleccion y puntuacion cuando la entrada se aleja de la distribucion de entrenamiento.
-- No se documentan sesgos especificos ni composicion detallada del dataset mas alla del identificador LocalLLaMA/typed-decisions.
-- La licencia Apache 2.0 permite uso comercial, pero el proyecto advierte que el modelo original es de Convai Innovations; conviene revisar las condiciones del checkpoint base.
-- El recuento real de parametros (421,3M) difiere del indicado en la model card para la base (322M), lo que puede generar confusion al dimensionar despliegues.
-- No se documentan tipos de cuantizacion, longitud de contexto ni soporte de tool calling, por lo que cualquier uso en produccion debe validarse empiricamente.
+- Sensibilidad al nombre de las opciones: renombrar las claves de criteria altera hasta el 17,5% de las decisiones choice y reduce la accuracy unos 4,5 puntos; la cabeza se apoya en nombres semánticos como stop o success.
+- Calibración optimista: las temperaturas se ajustaron sobre un slice held-out que sigue siendo in-distribution para el benchmark; el ECE de 0.159 debe tomarse con cautela.
+- Sin evaluación de accuracy por idioma: el autor no reclama cifras multilingües; solo hay comprobaciones puntuales en zh, es y ja, con una regresión de calibración en japonés.
+- Sesgos conocidos: no documentados en la información disponible.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de decisiones erróneas en trazas fuera de distribución.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base convaiinnovations/laya-multilingual.
+- Métricas no verificadas (verified: false) y de un único autor comunitario; el modelo tiene 0 descargas y 0 likes en el momento de la consulta.
+- No es un LLM generativo: no soporta tool calling, agentes multi-paso ni generación libre; su uso está acotado a clasificación de decisiones tipadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Modusnsus/laya-typed-decisions-multilingual
 - Modelo base: https://huggingface.co/convaiinnovations/laya-multilingual
-- Repositorio Laya: https://github.com/NandhaKishorM/laya
-- Issue #320: https://github.com/NandhaKishorM/laya/issues/320
-- Discusion #482 (write-up y observaciones multilingues): https://github.com/NandhaKishorM/laya/discussions/482
-- Cuaderno de reproduccion: https://github.com/NandhaKishorM/laya/blob/main/notebooks/laya_finetune_typed_decisions_2xT4_kaggle.ipynb
-- Dataset: https://huggingface.co/datasets/LocalLLaMA/typed-decisions
+- Paper citado: https://arxiv.org/abs/2609.26758
+- Repositorio del autor: https://github.com/modusensus
+- Discusión con resultados y comprobaciones multilingües: https://github.com/NandhaKishorM/laya/discussions/482
+- Issue de referencia: https://github.com/NandhaKishorM/laya/issues/320
+- Dataset: LocalLLaMA/typed-decisions (en Hugging Face)

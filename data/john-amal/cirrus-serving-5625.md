@@ -2,94 +2,83 @@
 
 ## Resumen
 
-Cirrus serving bundle (`John-Amal/cirrus-serving-5625`) es un paquete de inferencia publicado en Hugging Face que contiene un modelo de predicción probabilística de precipitación, desarrollado por John-Amal y pensado para alimentar el servicio de inferencia `cirrus` alojado en GitHub. No es un modelo de lenguaje: es un predictor numérico que toma dos pasos temporales de campos ERA5 normalizados y devuelve, para cada celda de la rejilla, los parámetros de una distribución gamma desplazada y censurada, `Y = max(0, Gamma(shape, scale) + shift)`. A partir de esa distribución se obtienen de forma analítica la precipitación esperada, las probabilidades de excedencia y cualquier cuantil.
+Cirrus serving bundle (identificador `John-Amal/cirrus-serving-5625`) es un paquete de inferencia publicado por el desarrollador John-Amal que contiene un modelo TorchScript de predicción probabilística de precipitación junto con las estadísticas de normalización y los umbrales de excedencia necesarios para servirlo. No se trata de un modelo de lenguaje, sino de un modelo meteorológico especializado que transforma dos pasos temporales de campos ERA5 normalizados en los parámetros de una distribución gamma desplazada y censurada por celda de rejilla.
 
-La relevancia del bundle es de ingeniería más que de investigación: el autor empaqueta junto al modelo las estadísticas de normalización y los umbrales de excedencia empleados en el entrenamiento, porque normalizar con estadísticas distintas produce resultados plausibles pero incorrectos en lugar de un error. El repositorio incluye además de los pesos el orden de canales esperado y la referencia del *run* que generó el artefacto.
+El modelo resuelve el problema de la predicción probabilística de precipitación: en lugar de emitir un valor puntual, devuelve los parámetros de una distribución `Y = max(0, Gamma(shape, scale) + shift)`, de la que se derivan de forma cerrada la precipitación esperada, las probabilidades de excedencia y cuantiles arbitrarios. Esto lo hace útil para alertas meteorológicas y gestión de riesgos asociados a eventos extremos, terreno en el que las predicciones deterministas son insuficientes.
 
-Se distribuye en dos formatos equivalentes (TorchScript y ONNX, verificados como idénticos a nivel de bit según el autor), bajo licencia MIT, con un tamaño de repositorio de 0,1 GB. Está entrenado con ERA5 a través de WeatherBench 2, con estadísticas de normalización calculadas sobre los años 1979-2014 y datos que abarcan hasta 2022. El modelo tiene 0 descargas y 0 *likes* en el momento de redactar esta ficha, y no se documenta su topología interna, su número de parámetros ni resultados de evaluación numéricos.
+El bundle se distribuye con licencia MIT, ocupa aproximadamente 0,1 GB e incluye los pesos en formato TorchScript (`.pt`) y ONNX (`.onnx`), además de ficheros JSON con estadísticas por canal calculadas sobre los años de entrenamiento 1979-2014 y umbrales por celda definidos en el percentil 98 de los pasos de 6 horas. Los datos de entrenamiento proceden de ERA5 a través de WeatherBench 2, e incluyen información modificada del Copernicus Climate Change Service (1979-2022).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal implementada en PyTorch que mapea campos ERA5 normalizados a los parámetros de una distribución gamma desplazada y censurada por celda de rejilla; topología interna no documentada |
-| Parámetros totales | no disponible (tamaño del repositorio: 0,1 GB) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje; la entrada son dos pasos temporales de campos ERA5) |
-| Tipos de cuantización | no disponible (se distribuye en precisión nativa; no se documentan variantes FP16/INT8) |
-| Idiomas soportados | no aplica (modelo meteorológico numérico) |
+| Arquitectura | No disponible (modelo de predicción meteorológica; cabecera sobre un encoder MAE, `cirrus-mae-5625`) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada de dos pasos temporales de campos ERA5) |
+| Tipos de cuantizacion | No disponible (se distribuye en TorchScript y ONNX en precisión original) |
+| Idiomas soportados | No aplica (modelo numérico, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | TorchScript (`.pt`) y ONNX (`.onnx`), acompañados de `normalisation.json`, `thresholds.json` y `bundle.json` |
-
-Ficheros incluidos en el bundle:
-
-| Fichero | Contenido |
-|---|---|
-| `twcrps_p90.pt` | Predictor TorchScript, verificado bit a bit idéntico al original en PyTorch |
-| `twcrps_p90.onnx` | El mismo modelo en ONNX, para entornos sin PyTorch |
-| `normalisation.json` | Estadísticas por canal calculadas sobre los años de entrenamiento 1979-2014 |
-| `thresholds.json` | Umbrales de excedencia por celda, correspondientes al 2 % de los pasos de 6 horas |
-| `bundle.json` | *Run* que produjo el artefacto y orden de canales esperado por el modelo |
+| Formato de pesos | TorchScript (`.pt`) y ONNX (`.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la topología de la red (número de capas, tipo de bloques, resolución de la rejilla ni canales de entrada exactos). Lo que sí se especifica es el contrato de entrada y salida: la entrada son dos pasos temporales de campos ERA5 normalizados, y la salida es, por celda de rejilla, el conjunto de parámetros de una distribución gamma desplazada y censurada en cero. Esta parametrización permite calcular de forma cerrada la esperanza de precipitación, las probabilidades de superar un umbral y los cuantiles arbitrarios, lo que convierte al modelo en un generador de pronóstico probabilístico completo y no en un simple regresor puntual.
+La model card no detalla la arquitectura interna del predictor. Se sabe que las cabezas de predicción se entrenaron sobre el encoder `cirrus-mae-5625`, un modelo de autoencoder enmascarado (MAE) aplicado a campos meteorológicos. La salida del sistema no es un campo de precipitación directo, sino los parámetros de una distribución gamma desplazada y censurada por celda de rejilla, lo que convierte al modelo en un predictor probabilístico con salida paramétrica.
 
-El entrenamiento se realizó sobre ERA5 a través de WeatherBench 2, con estadísticas de normalización ajustadas sobre el periodo 1979-2014 y datos que abarcan hasta 2022. La resolución temporal de trabajo es de 6 horas, según se deduce de los umbrales de excedencia definidos como el 2 % de los pasos de 6 horas. El identificador del *checkpoint* (`twcrps_p90`) apunta a un objetivo de entrenamiento basado en twCRPS (threshold-weighted continuous ranked probability score) con umbral en el percentil 90, si bien el autor no documenta explícitamente la función de pérdida ni el protocolo de validación. No se menciona el uso de RLHF, DPO ni técnicas de ajuste por preferencias, que en cualquier caso no aplicarían a un modelo de este tipo.
+El entrenamiento utilizó ERA5 a través de WeatherBench 2, con estadísticas de normalización por canal calculadas sobre los años 1979-2014 y umbrales de excedencia por celda fijados en el 2 % de los pasos de 6 horas (equivalente al percentil 98). La función de pérdida parece estar relacionada con el threshold-weighted CRPS (twCRPS) en el percentil 90, a juzgar por el nombre del artefacto `twcrps_p90.pt`. No se especifican en la información disponible el número de tokens ni la composición exacta del dataset, ni si hubo etapas de ajuste fino con RLHF o DPO (poco probable en un modelo de este tipo).
+
+Una innovación destacable es el empaquetado de las estadísticas de normalización y los umbrales junto con los pesos: el autor advierte que usar estadísticas distintas a las del entrenamiento produce resultados plausibles pero incorrectos sin lanzar error, por lo que el bundle viaja como unidad autocontenida.
 
 ## Capacidades
 
 - Predicción probabilística de precipitación por celda de rejilla a partir de dos pasos temporales de campos ERA5 normalizados.
-- Emisión de los parámetros de una distribución gamma desplazada y censurada (`shape`, `scale`, `shift`) como salida del modelo.
-- Cálculo analítico de la precipitación esperada a partir de la distribución ajustada.
-- Cálculo analítico de probabilidades de excedencia para umbrales predefinidos por celda, incluidos en `thresholds.json`.
-- Cálculo analítico de cuantiles arbitrarios de la distribución, sin muestreo.
-- Ejecución en dos *runtimes*: PyTorch/TorchScript y ONNX Runtime, con resultados equivalentes según el autor.
-- Integración directa con el servicio `cirrus serve --arm twcrps_p90`.
-- No dispone de *tool calling*, capacidades de agente, multimodalidad, audio ni modo de razonamiento extendido: no es un modelo generativo de texto.
+- Emisión de parámetros de una distribución gamma desplazada y censurada (`shape`, `scale`, `shift`), de los que se derivan de forma cerrada la media, las probabilidades de excedencia y cuantiles arbitrarios.
+- Cálculo de probabilidades de superación de umbrales por celda, calibrados al percentil 98 de los pasos de 6 horas.
+- Inferencia en dos runtimes: TorchScript nativo y ONNX para entornos sin PyTorch.
+- Verificación de equivalencia bit a bit entre el TorchScript y el modelo PyTorch original, según indica el autor.
+- Servicio de inferencia integrado mediante el comando `cirrus serve --arm twcrps_p90`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Predicción operativa de precipitación a 6 horas: el modelo genera la distribución completa de precipitación por celda, lo que permite publicar no solo un valor esperado sino intervalos y cuantiles para cada punto de la rejilla.
-- Alertas tempranas de precipitación extrema: usando `thresholds.json` (umbral por celda calibrado al 2 % de los pasos de 6 horas), el servicio puede emitir probabilidad de excedencia directamente explotable en sistemas de aviso.
-- Tarificación y gestión de riesgo en seguros: la probabilidad de excedencia por celda y la distribución paramétrica permiten calcular primas o exponerse a eventos extremos con una base estadística explícita, no con una salida puntual.
-- Gestión de recursos hídricos y embalses: los cuantiles de precipitación a 6 horas alimentan modelos hidrológicos aguas abajo y permiten planificar caudales con escenarios de percentiles.
-- Agricultura de precisión: la probabilidad de superar un umbral de precipitación relevante para riego o para tratamiento fitosanitario se obtiene en forma cerrada de la distribución ajustada.
-- Investigación en predicción meteorológica probabilística: el bundle está preparado para reproducir entrenamientos y evaluaciones dentro del ecosistema WeatherBench 2, con las estadísticas de normalización empaquetadas para garantizar la reproducibilidad.
-- Post-procesado y calibración estadística de ensembles meteorológicos: al mapear campos ERA5 a una distribución paramétrica, encaja como capa de calibración en cadenas de predicción existentes.
-- Despliegue en entornos sin PyTorch: la versión ONNX permite ejecutar el modelo en servicios ligeros o en infraestructura con *runtimes* de inferencia estándar, sin dependencia del ecosistema PyTorch.
+- Alertas de precipitación extrema: el modelo permite calcular la probabilidad de que la precipitación en una celda supere un umbral crítico, lo que sirve para emitir avisos con antelación en lugar de depender de una predicción determinista.
+- Gestión de riesgos hidrológicos: los cuantiles de la distribución permiten dimensionar escenarios pesimistas (por ejemplo, el percentil 95 o 99) para planes de contingencia en cuencas fluviales.
+- Predicción por conjuntos sin ensemble: al ser paramétrico, un único pase produce una distribución completa, lo que abarata el coste computacional frente a generar múltiples miembros de un ensemble tradicional.
+- Investigación en ciencias del clima: el bundle incluye las estadísticas de normalización y los umbrales, de modo que un investigador puede reproducir exactamente el preprocesado del autor y comparar resultados sin ambigüedad.
+- Despliegue en servicios ligeros: el formato ONNX permite integrar el modelo en infraestructuras sin PyTorch (por ejemplo, servicios en C++ o en la nube con runtime ONNX), con un tamaño de repo de 0,1 GB.
+- Evaluación de modelos meteorológicos: el uso de twCRPS en el percentil 90 como criterio de entrenamiento lo hace adecuado como referencia para comparar otros predictores probabilísticos de precipitación en WeatherBench 2.
+- Docencia y prototipado: el servicio `cirrus serve` y la API desplegada en Render permiten probar el modelo sin montar infraestructura propia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor no incluye tablas de evaluación, comparaciones con otros modelos ni métricas numéricas de error, pese a que el identificador del *checkpoint* (`twcrps_p90`) sugiere el uso de twCRPS al percentil 90 como métrica de referencia. Tampoco se documenta el periodo de validación ni la partición de test empleada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el predictor se entrenó con twCRPS en el percentil 90 y que el TorchScript es bit-idéntico al modelo PyTorch original, pero no incluye tablas comparativas con otros modelos ni métricas numéricas de error.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño completo del repositorio es de 0,1 GB, lo que sugiere un modelo pequeño que, en la práctica, cabría con holgura en cualquier GPU de consumo e incluso en CPU.
-- GPU recomendadas: no especificadas por el autor. Dado el tamaño del artefacto, cualquier GPU con al menos unos pocos GB de memoria libre debería ser suficiente; no se documentan requisitos concretos.
-- GPU de consumo: previsiblemente compatible con tarjetas tipo RTX 3060, RTX 4060 o superiores, dado el tamaño del bundle, aunque el autor no publica cifras de consumo de memoria.
-- Opciones de despliegue: el servicio propio del proyecto (`pip install "cirrus[serve] @ git+https://github.com/John-Amal/cirrus"` y `cirrus serve --arm twcrps_p90`), TorchScript con PyTorch, y ONNX Runtime para entornos sin PyTorch. Frameworks como vLLM, llama.cpp, Ollama o TGI no aplican, ya que no es un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible. El tamaño del repo es de 0,1 GB, lo que sugiere que el modelo completo cabe holgadamente en cualquier GPU consumer, pero no se especifica la VRAM de inferencia.
+- GPU recomendadas: no disponibles en la información proporcionada; por el tamaño del artefacto, cualquier GPU con al menos unos pocos GB de memoria debería ser suficiente.
+- GPU consumer: probablemente sí, dado el tamaño del bundle, aunque no se confirma en la model card.
+- Opciones de despliegue: TorchScript con PyTorch, ONNX Runtime, y el servicio propio `cirrus serve` del repositorio GitHub del autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica modelos comparables de la misma categoría (predicción probabilística de precipitación con salida paramétrica), ni incluye métricas que permitan situar este modelo frente a alternativas. Cualquier comparación numérica requeriría datos de evaluación que el autor no ha publicado.
+No disponible. La información proporcionada no incluye comparaciones con otros modelos de predicción probabilística de precipitación (por ejemplo, variantes de GraphCast, Pangu-Weather o modelos de downscaling estadístico), ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Acoplamiento estricto a las estadísticas de normalización: el propio autor advierte de que usar estadísticas distintas de las de entrenamiento produce resultados plausibles pero incorrectos, sin que el modelo emita ningún error. Esto convierte `normalisation.json` en un artefacto crítico que debe viajar siempre con los pesos.
-- Dependencia de ERA5 como entrada: el modelo espera campos ERA5 normalizados en un orden de canales concreto, definido en `bundle.json`; cualquier otra fuente de datos requiere un preprocesado equivalente no documentado.
-- Ausencia total de datos de evaluación: no hay métricas de twCRPS, CRPS, sesgo ni fiabilidad de la distribución, lo que impide validar la calidad del pronóstico antes de ponerlo en producción.
-- Documentación incompleta: no se especifican la topología de la red, el número de parámetros, los canales de entrada exactos, la resolución espacial de la rejilla ni el protocolo de entrenamiento.
-- Riesgo de alucinación: no aplica en el sentido habitual (no es un modelo de lenguaje), pero sí existe el riesgo análogo de generar una distribución perfectamente válida desde el punto de vista estadístico y a la vez meteorológicamente errónea.
-- Sin adopción verificable: 0 descargas y 0 *likes* en Hugging Face, sin evidencia de uso en producción ni de revisión por terceros.
-- Metadatos potencialmente inconsistentes: la fecha de creación registrada (2026-10-03) es posterior a la del momento habitual de consulta, lo que apunta a un posible error de sellado temporal en el repositorio.
-- Licencia MIT: permite uso comercial y modificación, pero el modelo incorpora información modificada del Copernicus Climate Change Service (1979-2022), por lo que se deben respetar las condiciones de atribución de Copernicus y de ERA5.
-- Idiomas: no aplica, al tratarse de un modelo numérico sin componente textual.
+- El modelo no es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes. Cualquier uso fuera de la predicción numérica de precipitación es inadecuado.
+- Dependencia crítica de las estadísticas de normalización: usar estadísticas distintas a las del bundle produce resultados plausibles pero erróneos sin lanzar error, según advierte el propio autor.
+- Cobertura temporal y geográfica limitada a lo que cubre ERA5/WeatherBench 2 (1979-2022 en entrenamiento), sin garantías fuera de ese régimen.
+- Los umbrales de excedencia están fijados al 2 % de los pasos de 6 horas (percentil 98), lo que puede no ser adecuado para otras frecuencias temporales o regiones con regímenes de precipitación distintos.
+- No se documentan sesgos específicos, pero al entrenarse con reanálisis ERA5 hereda sus limitaciones de representación de la precipitación, especialmente en zonas con escasa cobertura observacional.
+- Riesgo de alucinación no aplica en el sentido lingüístico, pero sí existe riesgo de predicciones confiadas pero incorrectas si se alimenta con entradas fuera de distribución.
+- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías; además, los datos de entrenamiento contienen información modificada del Copernicus Climate Change Service, cuyos términos de atribución deben respetarse.
+- El modelo tiene 0 descargas y 1 like en Hugging Face en el momento de la consulta, lo que indica una validación comunitaria prácticamente nula.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/John-Amal/cirrus-serving-5625
-- Repositorio del servicio de inferencia `cirrus`: https://github.com/John-Amal/cirrus
-- Dataset de referencia citado por el autor: WeatherBench 2 (entrenamiento sobre ERA5)
-- Fuente de datos citada: ERA5, Copernicus Climate Change Service (1979-2022, información modificada)
+- Hugging Face: https://huggingface.co/John-Amal/cirrus-serving-5625
+- Encoder asociado: https://huggingface.co/John-Amal/cirrus-mae-5625
+- Repositorio GitHub: https://github.com/John-Amal/cirrus
+- Servicio en vivo: https://cirrus-3s24.onrender.com/docs

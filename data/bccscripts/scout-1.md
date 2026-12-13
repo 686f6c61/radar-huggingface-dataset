@@ -2,84 +2,99 @@
 
 ## Resumen
 
-Scout-1 es un modelo de lenguaje publicado en Hugging Face por el usuario BCCScripts bajo licencia Apache 2.0. Se distribuye exclusivamente en formato GGUF, lo que indica que está pensado para inferencia con llama.cpp y herramientas compatibles (Ollama, LM Studio, servidores con endpoints compatibles con la API de OpenAI). El repositorio ocupa 3,3 GB y los pesos en safetensors declaran 4.205.751.296 parámetros, es decir, aproximadamente 4.200 millones de parámetros (un tamaño en la franja de 4B).
+Scout 1 Studio v5 es un ajuste fino del modelo Qwen3.5-4B orientado especificamente a la asistencia en programacion Lua para modders de RedM, el framework de rol multijugador construido sobre Red Dead Redemption 2. Lo desarrolla BCCScripts y se distribuye bajo licencia Apache 2.0. El modelo resuelve un problema acotado: ayudar a redactar scripts Lua, inspeccionar manifiestos de recursos y proponer cambios pequenos sobre proyectos de mods, tareas en las que los modelos generalistas fallan por desconocimiento de las convenciones del framework.
 
-La model card publicada es prácticamente vacía: solo contiene la declaración de licencia, sin descripción de arquitectura, datos de entrenamiento, idiomas, contexto ni benchmarks. El modelo está etiquetado como conversacional y con calibración imatrix, un detalle típico de cuantizaciones GGUF de calidad (generadas con importancia matricial para preservar pesos relevantes). No obstante, no hay información verificable sobre el modelo base del que deriva ni sobre el proceso de ajuste.
+Arquitectura heredada de Qwen3.5-4B (transformer con proyecciones SSM segun los detalles de cuantizacion del autor), con 4.205.751.296 parametros totales y un contexto de evaluacion de 8.192 tokens. Se publica principalmente como GGUF cuantizado en Q4_K_M, pensado para ejecutarse en local dentro del IDE Scout o en cualquier runtime compatible con llama.cpp. El modelo base se encuentra en la revision `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`.
 
-Por su tamaño y formato, Scout-1 encaja en el segmento de modelos pequeños desplegables en GPU de consumo, pero la ausencia total de documentación técnica hace imposible validar su calidad, procedencia o idoneidad para producción. Cualquier evaluación seria requiere probarlo directamente, ya que no existe información pública que respalde sus capacidades.
+Su relevancia actual radica en el nicho: es un ejemplo de ajuste fino de dominio muy estrecho (Lua + RedM) sobre un modelo pequeno, con un conjunto de evaluacion propio y trazabilidad de artefactos mediante SHA-256. No es un modelo de proposito general y sus resultados solo son interpretables dentro del arnes de evaluacion del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (probablemente transformer decoder-only, sin confirmar) |
-| Parametros totales | 4.205.751.296 (~4,2B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no disponibles; se menciona calibracion imatrix) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer basado en Qwen3.5-4B (incluye proyecciones SSM segun el esquema de cuantizacion) |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens (contexto usado en evaluacion) |
+| Tipos de cuantizacion | Q4_K_M (embeddings y salida en Q6_K, atencion y proyecciones SSM en Q8_0) |
+| Idiomas soportados | Ingles (segun model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 3,3 GB) |
+| Formato de pesos | GGUF (artefacto principal `scout-1-q4_k_m.gguf`, 3.293.300.896 bytes) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo. Por el número de parámetros (unos 4,2B) y el formato de distribución (GGUF), lo más probable es que se trate de un transformer decoder-only, pero el autor no lo confirma. Tampoco se detallan los datos de entrenamiento: no hay cifras de tokens, composición del dataset, ni mención a fases de RLHF, DPO o ajuste instructivo.
+El modelo parte de Qwen3.5-4B, un transformer de 4.200 millones de parametros con proyecciones SSM (estado espacio) segun se deduce del esquema de cuantizacion aplicado a las mismas. Studio v5 continua el adaptador LoRA de Studio v4 mediante entrenamiento en BF16 con la perdida calculada unicamente sobre los tokens del asistente. La pasada final uso 2.952 ejemplos durante una epoca, de los cuales 1.372 eran respuestas de herramientas generadas por tareas scriptadas ejecutadas contra proyectos desechables. El entrenamiento duro 1.461 pasos con una tasa de aprendizaje de 0,000014.
 
-El único indicio técnico es la etiqueta imatrix, que sugiere que las cuantizaciones GGUF se generaron con una matriz de importancia para minimizar la pérdida de calidad en la compresión. No hay información sobre decodificación especulativa, atención lineal ni otras innovaciones. En la práctica, el modelo debe tratarse como una caja negra hasta que el autor publique la model card completa o se realicen evaluaciones independientes.
+El adaptador se fusiono con el modelo base y se exporto con llama.cpp b13051 aplicando Q4_K_M a los tensores generales, Q6_K a embeddings y salida, y Q8_0 a atencion y proyecciones SSM. El autor publica los hashes SHA-256 del GGUF, del adaptador final, del dataset de entrenamiento y del codigo del entrenador, lo que permite verificar la procedencia de los artefactos. No se documentan tecnicas como decodificacion especulativa ni attention linear mas alla de lo que aporte el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta "conversational" indica que está orientado a diálogo multi-turno, aunque no se especifica el formato de prompt ni las plantillas de chat.
-- Razonamiento y código: no disponible; no hay evidencia publicada de rendimiento en estas tareas.
-- Tool calling / function calling: no disponible; no se menciona soporte.
-- Agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; el autor no declara idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de codigo Lua orientada a RedM: redaccion de scripts, inspeccion de manifiestos de recursos y propuesta de cambios pequenos.
+- Respuesta a preguntas sobre manifiestos de recursos (orden de carga de scripts de cliente, comprobaciones previas a cambios).
+- Ediciones por etapas con herramientas enfocadas (staged edits), con 8/8 exitos en el arnes del autor.
+- Uso de herramientas (tool calling) provisto por la aplicacion anfitriona: acceso a ficheros, herramientas, previsualizaciones y aprobacion no forman parte del modelo.
+- Conversacion multi-turno con plantilla de chat embebida en el GGUF.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: al ser un GGUF de ~4,2B, puede cargarse en un portátil con GPU de consumo para experimentar con diálogos multi-turno sin depender de APIs externas.
-- Pruebas de integración con endpoints compatibles con OpenAI: la etiqueta endpoints_compatible permite sustituir un backend remoto por este modelo en pipelines existentes para validar flujos antes de escalar a modelos mayores.
-- Evaluación comparativa interna: útil como baseline pequeño en pruebas A/B de calidad conversacional frente a otros modelos de 4B, siempre que se documenten los resultados propios.
-- Generación de texto asistida en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita su incorporación en productos comerciales sin obligaciones de copyleft, sujeto a verificación legal.
-- Despliegue en hardware modesto con llama.cpp u Ollama: el tamaño del repo (3,3 GB) sugiere que las cuantizaciones caben en GPUs de 8 GB o incluso en CPU con suficiente RAM.
-- Fines educativos y de investigación sobre cuantización: la calibración imatrix permite estudiar cómo afecta la compresión a la calidad en modelos de este tamaño.
+- Redaccion de scripts Lua para mods de RedM: el modelo puede generar fragmentos de codigo a partir de una descripcion, apoyandose en su ajuste especifico sobre convenciones del framework; es adecuado porque Studio v5 mejora de 2/36 a 22/36 en las pruebas de Lua sin herramientas del autor.
+- Inspeccion de manifiestos de recursos: dado un manifiesto pegado en el chat, responde que scripts de cliente se cargan primero y que comprobar antes de cambiar el orden; obtuvo 4/4 en la tarea de preguntas sobre manifiestos con herramientas enfocadas.
+- Ediciones por etapas en el IDE Scout: el modelo propone cambios pequenos que el usuario revisa y aprueba; logro 8/8 en ediciones por etapas con herramientas enfocadas y 4/8 con la lista completa de herramientas.
+- Asistencia integrada en el IDE Scout: al cargarse como GGUF en un runtime llama.cpp compatible con Qwen3.5, sirve como asistente local sin dependencia de servicios en la nube, con acceso a ficheros y previsualizaciones gestionado por la aplicacion anfitriona.
+- Prototipado de proyectos de campo y taller en RedM: con herramientas enfocadas obtuvo 11/24 en proyectos de campo y 16/24 en proyectos de taller, lo que lo hace util para borradores que el modder revisa y prueba en un servidor desechable.
+- Evaluacion y comparacion de builds: los hashes SHA-256 publicados permiten verificar que una copia local corresponde exactamente a la release studio-v5 antes de comparar resultados entre entornos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados del arnes de evaluacion del autor (intentos exitosos sobre proyectos sinteticos pequenos, cada tarea ejecutada dos veces con semillas distintas). La columna "Previous Scout 1" corresponde a la build anterior bajo las mismas condiciones:
+
+| Tarea | Previous Scout 1 | Studio v5 |
+|---|---:|---:|
+| Lua sin herramientas | 2/36 | 22/36 |
+| Lua con herramientas enfocadas | 2/36 | 21/36 |
+| Preguntas sobre manifiestos con herramientas enfocadas | 3/4 | 4/4 |
+| Ediciones por etapas con herramientas enfocadas | 0/8 | 8/8 |
+| Ediciones por etapas con la lista completa de herramientas | 0/8 | 4/8 |
+| Proyectos de campo con herramientas enfocadas | 0/24 | 11/24 |
+| Proyectos de taller con herramientas enfocadas | 0/22 | 16/22 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor advierte que estas cifras no predicen la precision sobre mods arbitrarios ni establecen compatibilidad con el juego en vivo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión, pero por el tamaño (4,2B) se estima entre 3 y 5 GB en cuantización Q4 y entre 8 y 9 GB en FP16, calculado a partir del número de parámetros.
-- GPU recomendadas: no hay datos oficiales; por tamaño, una RTX 3060 de 12 GB o RTX 4060 Ti de 16 GB deberían ser suficientes en cuantizaciones bajas.
-- Cabe en GPU de consumo: probablemente sí, en modelos con 8 GB o más de VRAM usando GGUF Q4; no confirmado por el autor.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con la API de OpenAI (por la etiqueta endpoints_compatible).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el GGUF Q4_K_M ocupa 3.293.300.896 bytes (aproximadamente 3,3 GB); con overhead de contexto se recomienda un minimo de 6-8 GB de VRAM para una ventana de 8.192 tokens.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060 Ti, RTX 4060, RTX 3070, RTX 4070, RTX 4090); en el segmento profesional, A100 o H100 quedan sobredimensionadas para este tamano.
+- Cabe en GPU consumer: si, en la mayoria de tarjetas con 8 GB o mas.
+- Opciones de despliegue: llama.cpp (runtime compatible con Qwen3.5, version b13051 usada para la exportacion), cualquier frontend basado en llama.cpp y el IDE Scout, que descarga el GGUF automaticamente.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Scout-1 (BCCScripts) | ~4,2B | no disponible | Apache 2.0 | GGUF | Sin model card ni benchmarks |
-| Qwen2.5-3B-Instruct | ~3,1B | 32K | Apache 2.0 | safetensors, GGUF | Documentación completa y benchmarks publicados |
-| Llama 3.2-3B-Instruct | ~3,2B | 128K | Llama 3.2 Community License | safetensors, GGUF | Requiere aceptar licencia; benchmarks públicos |
-| Phi-3.5-mini-instruct | ~3,8B | 128K | MIT | safetensors, GGUF | Benchmarks publicados por Microsoft |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+|---|---:|---|---|---|---|
+| Scout 1 Studio v5 | 4.205.751.296 | 8.192 tokens (evaluacion) | Lua / RedM | Apache 2.0 | GGUF |
+| Qwen3.5-4B (base) | 4.200 millones aprox. | no disponible | Proposito general | no disponible | safetensors y otros |
+| Modelos de codigo generalistas de ~4B | no disponible | no disponible | Codigo multilingue | no disponible | no disponible |
 
-La comparación es orientativa: los tres alternativas tienen documentación y evaluaciones públicas, mientras que Scout-1 carece de ambas. La ventaja de Scout-1 es la licencia Apache 2.0 sin restricciones adicionales, pero sin datos de rendimiento no puede recomendarse frente a modelos establecidos.
+La comparacion cuantitativa con alternativas no esta disponible: el autor solo compara contra su propia build anterior y no publica resultados en benchmarks estandar que permitan situar el modelo frente a otros de tamano similar.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay información sobre arquitectura, entrenamiento, idiomas ni sesgos, lo que impide una evaluación rigurosa.
-- Riesgo elevado de alucinación: sin datos de ajuste instructivo ni evaluaciones, no se puede garantizar fidelidad factual.
-- Idiomas no declarados: puede tener un rendimiento muy desigual fuera del inglés, si es que se entrenó principalmente en ese idioma.
-- Contexto desconocido: no se puede planificar su uso en tareas de contexto largo sin verificación empírica.
-- Procedencia incierta: el autor no indica el modelo base ni si se trata de un fine-tuning, una fusión o un entrenamiento desde cero; esto plantea dudas sobre la originalidad y los derechos de los datos de entrenamiento.
-- Licencia Apache 2.0 declarada, pero la cadena de procedencia no está documentada; conviene revisar posibles obligaciones heredadas del modelo base antes de uso comercial.
-- Sin soporte comunitario: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de encontrar soluciones a problemas.
-- No apto para producción sin evaluación propia: cualquier despliegue debería ir precedido de pruebas de calidad, seguridad y sesgo.
+- El modelo puede inventar llamadas a API, omitir convenciones del framework o describir una edicion de forma distinta al codigo que ha generado; el autor recomienda revisar siempre el codigo y el diff real.
+- Los resultados del arnes de evaluacion se basan en proyectos sinteticos pequenos y no predicen la precision sobre mods arbitrarios ni la compatibilidad con el juego en vivo.
+- El contexto de evaluacion es de 8.192 tokens; no se documenta soporte para ventanas mayores.
+- Idioma limitado al ingles segun la model card; no se documenta soporte de castellano.
+- Riesgo de alucinacion en preguntas sobre manifiestos y en la propuesta de cambios: se recomienda probar en un servidor desechable antes de usar con jugadores.
+- La licencia Apache 2.0 se aplica a estos pesos; el modelo base Qwen3.5-4B ha sido ajustado, fusionado y cuantizado, por lo que conviene verificar las condiciones del modelo base para usos comerciales.
+- Un fichero con el mismo nombre puede contener pesos distintos; es imprescindible comprobar el SHA-256 antes de comparar resultados.
+- Las capacidades de acceso a ficheros, herramientas, previsualizaciones y aprobacion dependen de la aplicacion anfitriona, no del modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BCCScripts/scout-1
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/BCCScripts/scout-1
+- Modelo base Qwen3.5-4B (revision usada): https://huggingface.co/Qwen/Qwen3.5-4B/tree/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a
+- Build anterior de Scout 1: https://huggingface.co/BCCScripts/scout-1/tree/64a657a51eb310c4480f5c6b8dde23f2d5ce2a1a
+- Licencia Apache 2.0: https://huggingface.co/BCCScripts/scout-1/blob/main/LICENSE
+- Repositorio de llama.cpp (runtime de exportacion, build b13051): https://github.com/ggml-org/llama.cpp

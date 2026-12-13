@@ -2,117 +2,116 @@
 
 ## Resumen
 
-ngo-nepali-embed-v1 es un modelo de embeddings de texto especializado en recuperación cross-script para nepalí, desarrollado por Nepal Get Online. Se trata de un fine-tune contrastivo con soporte Matryoshka del modelo base google/embeddinggemma-2 (Apache-2.0), entrenado para recuperar documentos en escritura devanagari a partir de consultas en nepalí romanizado, devanagari e inglés. Resuelve un problema concreto y poco cubierto: en escenarios reales de búsqueda y RAG en Nepal, muchas consultas llegan en nepalí romanizado (por ejemplo, "kathmandu dekhi pokhara bus") contra bases de conocimiento en devanagari, y los embeddings multilingües genéricos rinden mal en esa conversión de escritura.
+ngo-nepali-embed-v1 es un modelo de embeddings de frases desarrollado por Nepal Get Online, un fine-tune contrastivo del modelo base google/embeddinggemma-2. Su propósito es resolver la recuperación de documentos multilingües en el contexto del sur de Asia, cubriendo consultas en nepalí romanizado, devanagari, inglés e hindi contra corpus en cualquiera de esos sistemas de escritura. La versión v1.1 incorpora una mezcla de entrenamiento reequilibrada que recupera parte del rendimiento multilingüe general perdido en la v1.0.
 
-El modelo tiene 744,4 millones de parámetros y entrena únicamente el codificador de texto, manteniendo congeladas las ramas de visión y audio del modelo base. Ofrece dimensiones nativas de 768 y truncamiento Matryoshka a 512 y 256 dimensiones, lo que permite reducir el coste de almacenamiento y búsqueda vectorial manteniendo buena parte del rendimiento. Su ventana de contexto y su licencia permisiva (Apache-2.0) lo hacen apto para despliegue comercial.
+El modelo emplea una arquitectura transformer de tipo encoder con 744.371.512 parámetros totales, de los cuales 271.002.624 corresponden a la torre de lenguaje. Soporta embeddings Matryoshka con dimensiones de 768, 512 y 256, lo que permite truncar la representación para reducir coste de almacenamiento y latencia en recuperación. Está publicado bajo licencia Apache-2.0, lo que facilita su uso comercial.
 
-Es relevante ahora porque cubre un hueco que los grandes modelos de embeddings multilingües no atienden bien: la normalización implícita entre escrituras para una lengua de bajos recursos como el nepalí, con mejoras medidas y publicadas frente a alternativas populares en la tarea específica de recuperación romanizado a devanagari.
+Su relevancia actual radica en que cubre un hueco específico: la recuperación cross-script entre nepalí romanizado y devanagari, un escenario frecuente en aplicaciones de mensajería y RAG para población nepalí, donde los modelos multilingües genéricos rinden de forma notablemente inferior. En la suite Aksharantar 500 supera al modelo base en 0,1479 puntos de nDCG@10.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (fine-tune de google/embeddinggemma-2, solo codificador de texto) |
-| Parametros totales | 744.371.512 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer encoder (embedding_gemma2), fine-tune contrastivo |
+| Parámetros totales | 744.371.512 |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16 safetensors) |
-| Idiomas soportados | nepalí (devanagari y romanizado), inglés |
+| Tipos de cuantización | BF16 (evaluado); no se detallan otras cuantizaciones en la información disponible |
+| Idiomas soportados | nepalí (devanagari y romanizado), inglés, hindi |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bf16, 1,39 GiB) |
-| Dimensiones de embedding | 768 nativas, Matryoshka 512 y 256 |
-| Libreria | sentence-transformers |
-| Pipeline | sentence-similarity |
+| Formato de pesos | safetensors (sentence-transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/embeddinggemma-2 y aplica un fine-tune contrastivo con aprendizaje Matryoshka sobre el codificador de texto; las ramas de visión y audio del modelo base permanecen congeladas. El entrenamiento utilizó 45.244 pares de recuperación, con 1.000 pares reservados para validación interna. La composición del dataset combina cuatro fuentes: Aksharantar (11.647 frases sintéticas y 7.985 palabras, CC-BY-4.0/CC0), Aya en nepalí (3.627 en devanagari, 3.628 romanizado, 2.885 romanizado informal y 3.640 cross-script, Apache-2.0), FineWeb-2 (7.759 pares romanizado y 3.873 devanagari a devanagari, ODC-By 1.0, usado solo en entrenamiento y validación interna) y 200 pares bilingües propios de la organización (devanagari, romanizado e inglés, CC-BY-4.0).
+El modelo parte de google/embeddinggemma-2, un encoder transformer, y se afina mediante aprendizaje contrastivo con representaciones Matryoshka, de modo que un mismo embedding puede truncarse a 768, 512 o 256 dimensiones manteniendo calidad de recuperación decreciente pero utilizable. La torre de lenguaje contiene 271.002.624 parámetros, mientras que el total del modelo asciende a 744.371.512.
 
-La innovación principal es el entrenamiento cross-script explícito: el modelo aprende a alinear consultas en nepalí romanizado con pasajes en devanagari, algo que los embeddings multilingües estándar no capturan bien. El soporte Matryoshka permite truncar el vector de 768 a 512 o 256 dimensiones con pérdidas de rendimiento medidas y publicadas. El autor declara una verificación de licencias upstream, sin fuentes Non-Commercial, ShareAlike ni Samanantar, y confirma que no se usó texto de FineWeb-2 en los benchmarks públicos ni en la model card.
+El entrenamiento de la v1.1 emplea una mezcla reequilibrada de 120.135 pares, incorporando google/smol y SMOLDoc junto con anclas EN/HI de FineWeb, con un schedule de 2 épocas y batch de 128. Los datasets declarados incluyen ai4bharat/Aksharantar, google/smol, CohereLabs/aya_dataset, HuggingFaceFW/fineweb-2 y HuggingFaceFW/fineweb-edu. La evaluación se realizó en BF16 sobre CUDA, complementada con bootstraps pareados agrupados por grupo de traducción (149 clústeres) para el benchmark nishpish.
 
 ## Capacidades
 
-- Generación de embeddings de texto para similitud semántica y recuperación (pipeline sentence-similarity).
-- Recuperación cross-script: consultas en nepalí romanizado contra documentos en devanagari.
-- Recuperación en devanagari a devanagari y en inglés.
-- Vectores Matryoshka truncables a 512 y 256 dimensiones para reducir coste de almacenamiento e inferencia.
-- Soporte de búsqueda semántica densa para pipelines RAG.
-- Capacidades multilingües limitadas a nepalí e inglés.
-- No dispone de tool calling, agentes ni razonamiento multi-paso: es un modelo de embeddings, no generativo.
-- No incluye visión ni audio funcionales (ramas congeladas del modelo base).
+- Generación de embeddings de frases y documentos para similitud semántica y recuperación (retrieval).
+- Recuperación cross-script: consultas en nepalí romanizado contra documentos en devanagari, inglés o hindi, y viceversa.
+- Soporte multilingüe para nepalí, inglés e hindi.
+- Embeddings Matryoshka truncables a 768, 512 y 256 dimensiones.
+- Uso en pipelines RAG (retrieval-augmented generation) como recuperador denso.
+- Compatible con la librería sentence-transformers y con endpoints compatibles.
+- No se documentan capacidades de tool calling, agentes, visión ni audio; es un modelo exclusivamente de embeddings.
 
 ## Casos de uso
 
-- Búsqueda en bases de conocimiento nepalíes desde consultas romanizadas: un usuario escribe "vat kati percent lagxa" en WhatsApp y el sistema recupera el documento en devanagari correspondiente, gracias al entrenamiento cross-script del modelo.
-- RAG sobre atención al cliente por WhatsApp o SMS: el modelo convierte mensajes informales en nepalí romanizado en vectores que recuperan fragmentos de FAQ y documentación en devanagari, con un rendimiento medido de 0,9946 nDCG@10 en consultas de estilo WhatsApp.
-- Deduplicación y agrupación de documentos bilingües: al alinear representaciones de devanagari, romanizado e inglés, permite agrupar registros equivalentes entre sistemas que usan escrituras distintas.
-- Búsqueda híbrida en portales de gobierno o turismo: consultas en inglés o nepalí romanizado contra catálogos en devanagari, con truncamiento a 256 dimensiones para reducir el coste del índice vectorial.
-- Sistemas de recomendación de contenido local: similitud entre artículos, noticias o productos escritos en devanagari y consultas de usuario en romanizado.
-- Moderación y clasificación semántica de mensajes multiescritura: el modelo genera representaciones comparables entre mensajes romanizados y devanagari para tareas de clustering y filtrado.
-- Evaluación de calidad de traducción o transliteración: la similitud coseno entre el original y la versión transliterada sirve como señal auxiliar de calidad.
+- Búsqueda en aplicaciones de mensajería para usuarios nepalíes: indexar conversaciones y documentos en devanagari o inglés y permitir consultas en nepalí romanizado, gracias a la alta puntuación en el benchmark WhatsApp Hard (0,9891 nDCG@10).
+- RAG sobre corpus legales o administrativos en inglés con consultas en nepalí: el modelo mejora +0,0369 en nDCG@10 para consultas nepalíes sobre corpus legal en inglés dentro de nishpish, lo que lo hace adecuado para asistentes de acceso a normativa.
+- Recuperación en el dominio agrícola multilingüe: con +0,0333 de mejora en consultas nepalíes sobre corpus agrícola en inglés, sirve para sistemas de consulta de guías y recomendaciones agrarias.
+- Deduplicación y agrupación de documentos multilingües: usar los embeddings para clustering semántico de textos en nepalí, hindi e inglés en un mismo espacio vectorial.
+- Motor de búsqueda interna para ONG y organizaciones que operan en Nepal: indexación de informes y bases de conocimiento con mezcla de escrituras y consultas en cualquiera de los idiomas soportados.
+- Filtrado y reranking en pipelines de recuperación híbrida: combinar el recuperador denso con BM25 (cuyo rendimiento en Aksharantar es de 0,0016 frente a 0,9353 del modelo) para mejorar la precisión en dominios especializados.
+- Sistemas de atención al cliente bilingües nepalí-inglés: emparejar preguntas de usuarios con respuestas de una base de conocimiento mediante similitud de embeddings.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (nDCG@10 salvo indicación):
+Resultados de nDCG@10 en BF16 CUDA, según la model card:
 
-| Benchmark | ngo-nepali-embed-v1 | google/embeddinggemma-2 (base) | Qwen3-Embedding-0.6B | BGE-M3 | E5-large | Arctic-l-v2 |
-|---|---|---|---|---|---|---|
-| Aksharantar nep_test (500 consultas palabra, romanizado a devanagari) | 0,9416 | 0,7899 | 0,7241 | 0,5929 | 0,5168 | 0,5968 |
-| Aksharantar, Recall@1 | 0,9060 | 0,7140 | no disponible | no disponible | no disponible | no disponible |
-| nishpish English-Hindi-Nepali (macro) | 0,9097 | 0,9238 | no disponible | 0,9163 | 0,9233 | no disponible |
-| nishpish agricultura | 0,9227 | 0,9596 | no disponible | no disponible | no disponible | no disponible |
-| nishpish derecho | 0,9375 | 0,9438 | no disponible | no disponible | no disponible | no disponible |
-| nishpish cross | 0,8688 | 0,8681 | no disponible | no disponible | no disponible | no disponible |
-| 68 consultas WhatsApp romanizadas (NGO) | 0,9946 | 0,9891 | 0,9302 | 0,9774 | 1,0000 | 0,9699 |
-| WhatsApp, Recall@1 | 0,9853 | no disponible | no disponible | no disponible | 1,0000 | no disponible |
-| BM25 (referencia) | 0,1698 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Aksharantar con 256d (truncado) | 0,9305 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| WhatsApp con 256d (truncado) | 0,9837 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| nishpish con 256d (truncado) | 0,8886 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Benchmark | v1.1 (768d) | Base (Gemma-2) | E5-Large |
+|---|---:|---:|---:|
+| Media 4 suites | 0,9600 | 0,9245 | 0,8610 |
+| Aksharantar 500 | 0,9353 | 0,7874 | 0,5210 |
+| nishpish EN-HI-NE | 0,9192 | 0,9216 | 0,9229 |
+| NGO Cross-Script | 0,9964 | 1,0000 | 1,0000 |
+| WhatsApp Hard | 0,9891 | 0,9891 | 1,0000 |
 
-La mejora en Aksharantar sobre el base es de +0,1518 con intervalo de confianza bootstrap del 95% de [+0,1249, +0,1799]. En nishpish la caída frente al base es de −0,0142 (IC 95% [−0,0227, −0,0061]). En las 68 consultas WhatsApp la diferencia con E5-large es de una sola consulta sobre 68.
+Comparación con modelos multilingües de 560M–600M:
+
+| Modelo | Media 4 suites | Aksharantar | nishpish |
+|---|---:|---:|---:|
+| v1.1 768d | 0,9600 | 0,9353 | 0,9192 |
+| v1.1 512d | 0,9594 | 0,9368 | 0,9154 |
+| BGE-M3 (568M) | 0,8693 | 0,5916 | 0,9169 |
+| Arctic-L-v2 (568M) | 0,8679 | 0,5982 | 0,9083 |
+| Qwen3-0.6B (600M) | 0,8606 | 0,7180 | 0,8169 |
+| BM25 (CPU) | 0,2619 | 0,0016 | 0,4441 |
+
+La comparación v1.0 frente a v1.1 muestra una mejora de +0,0084 en nishpish (0,9108 a 0,9192) a costa de -0,0058 en Aksharantar 500 (0,9412 a 0,9353) y -0,0054 en WhatsApp Hard (0,9946 a 0,9891).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: en torno a 1,5-2 GB para los pesos, más overhead de activaciones y tokenizador; cómodo en cualquier GPU consumer moderna.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son válidas. El entrenamiento se realizó según el autor en un Apple M5 Max.
-- Cabe holgadamente en GPU consumer, incluidas portátiles de gama media.
-- Opciones de despliegue: sentence-transformers (nativo), integración vía endpoints compatibles, y exportación a otros runtimes de embeddings; no se documentan pesos GGUF ni cuantizaciones alternativas.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. El tamaño reducido del modelo y el truncamiento a 256 dimensiones reducen el coste de indexación y búsqueda vectorial.
+- VRAM estimada para inferencia: con 744M parámetros en BF16, aproximadamente 1,5 GB de pesos; en FP32, unos 3 GB. La VRAM real depende del tamaño de batch y de la longitud de secuencia.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para BF16 con batches moderados; A100, H100 o L40S para cargas de producción de alto throughput.
+- Cabe en GPU de consumo: sí, en RTX 3060 (12 GB) o superiores; también en GPUs con 8 GB ajustando batch.
+- Opciones de despliegue: sentence-transformers, endpoints compatibles, y servidores de inferencia de embeddings habituales; no se detallan integraciones específicas con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Aksharantar nDCG@10 | nishpish macro | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ngo-nepali-embed-v1 | 744 M | no disponible | 0,9416 | 0,9097 | Apache-2.0 | Hugging Face |
-| google/embeddinggemma-2 | no disponible | no disponible | 0,7899 | 0,9238 | Apache-2.0 | Hugging Face |
-| Qwen3-Embedding-0.6B | 0,6 B | no disponible | 0,7241 | no disponible | no disponible | Hugging Face |
-| BGE-M3 | no disponible | no disponible | 0,5929 | 0,9163 | no disponible | Hugging Face |
-| E5-large (multilingual-e5-large-instruct) | no disponible | no disponible | 0,5168 | 0,9233 | no disponible | Hugging Face |
-| Snowflake Arctic-l-v2 | no disponible | no disponible | 0,5968 | no disponible | no disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Media 4 suites (nDCG@10) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| ngo-nepali-embed-v1.1 | 744M (271M torre) | no disponible | 0,9600 | Apache-2.0 | Hugging Face |
+| BAAI/bge-m3 | 568M | no disponible | 0,8693 | MIT (según información pública habitual) | Hugging Face |
+| Snowflake/snowflake-arctic-embed-l-v2.0 | 568M | no disponible | 0,8679 | Apache-2.0 (según información pública habitual) | Hugging Face |
+| Qwen/Qwen3-Embedding-0.6B | 600M | no disponible | 0,8606 | Apache-2.0 (según información pública habitual) | Hugging Face |
 
-El modelo destaca en la tarea cross-script romanizado a devanagari, pero queda por detrás del base y de E5-large en recuperación EN/HI/NE sin romanizado (nishpish). La elección depende del caso: para consultas romanizadas es la mejor opción de la comparativa; para recuperación multilingüe estándar, el base embeddinggemma-2 es preferible.
+Las licencias de los modelos comparados no se detallan en la información proporcionada y se indican como referencia general; conviene verificarlas en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- Trade-off documentado: en recuperación EN/HI/NE sin nepalí romanizado (nishpish) rinde por debajo del base embeddinggemma-2 y de E5-large en estimaciones puntuales.
-- Sesgos conocidos: no se documentan análisis de sesgo en la información disponible; al entrenarse sobre Aksharantar, Aya y FineWeb-2, puede heredar sesgos de esas fuentes.
-- Riesgo de alucinación: al ser un modelo de embeddings no genera texto, pero una recuperación incorrecta puede propagar errores en pipelines RAG.
-- Cobertura lingüística limitada a nepalí e inglés; no se garantiza rendimiento en otras lenguas o escrituras.
-- Longitud de contexto no documentada: conviene validar el truncamiento de entradas largas antes de producción.
-- El truncamiento Matryoshka a 256 dimensiones introduce pérdidas medibles (hasta −0,0210 en nishpish), a evaluar según la tarea.
-- Licencia Apache-2.0 permisiva para uso comercial, pero el autor recomienda revisar las licencias de los datasets upstream si se redistribuyen derivados.
-- Modelo con cero descargas y cero likes en el momento de la consulta: ecosistema y validación comunitaria aún inexistentes.
-- Fechas de creación y actualización en el repositorio (diciembre de 2026) posteriores a la fecha de esta ficha; verificar la vigencia de los datos.
+- El modelo está especializado en nepalí, inglés e hindi; su rendimiento en otros idiomas no está evaluado y probablemente sea inferior al de modelos multilingües genéricos.
+- En la suite nishpish, las diferencias frente al modelo base y frente a intfloat/multilingual-e5-large-instruct no son estadísticamente significativas según los intervalos de confianza de 149 clústeres.
+- La v1.1 retrocede ligeramente frente a la v1.0 en Aksharantar 500 (-0,0058) y en WhatsApp Hard (-0,0054), por lo que para casos centrados exclusivamente en recuperación romanizado-devanagari podría ser preferible la v1.0 (accesible mediante el commit 37d50843).
+- Riesgo de alucinación: al ser un modelo de embeddings, no genera texto, pero puede producir recuperaciones erróneas si los documentos indexados son de dominio muy distinto al de entrenamiento.
+- Los benchmarks propios (NGO Cross-Script, WhatsApp Hard) están construidos por el autor y contienen cero filas de FineWeb; su representatividad externa es limitada.
+- La longitud máxima de contexto no está documentada, lo que dificulta planificar la indexación de documentos largos.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base google/embeddinggemma-2.
+- El modelo tiene un número reducido de descargas (59) y ningún like en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nepalgetonline/ngo-nepali-embed-v1
-- Perfil del autor en Hugging Face: https://huggingface.co/nepalgetonline
-- Benchmark y leaderboard en vivo: https://nepalgetonline.com/nepali-ai/
-- Sitio de Nepal Get Online: https://nepalgetonline.com
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
+- Perfil del autor en Hugging Face: https://huggingface.co/nepalgetonline
+- Leaderboard en vivo: https://nepalgetonline.com/nepali-ai/
+- Sitio del autor: https://nepalgetonline.com
+- Commit de la v1.0: https://huggingface.co/nepalgetonline/ngo-nepali-embed-v1/tree/37d508433550d0032bc2ea5954ece08c015d2734
 - Dataset Aksharantar: https://huggingface.co/datasets/ai4bharat/Aksharantar
-- Dataset Aya: https://huggingface.co/datasets/CohereLabs/aya_dataset
+- Dataset google/smol: https://huggingface.co/datasets/google/smol
+- Dataset CohereLabs/aya_dataset: https://huggingface.co/datasets/CohereLabs/aya_dataset
 - Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- Benchmark nishpish English-Hindi-Nepali Retrieval: https://huggingface.co/datasets/nishpish/English-Hindi-Nepali-Retrieval
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu

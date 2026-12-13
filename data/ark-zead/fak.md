@@ -2,11 +2,11 @@
 
 ## Resumen
 
-ark-zead/fak es un repositorio de modelo alojado en Hugging Face por el usuario ark-zead. La informacion publica disponible es minima: unicamente se conocen el identificador, el autor, la licencia (Artistic-2.0), el tamano del repositorio (5,2 GB) y las fechas de creacion (28 de marzo de 2026) y ultima actualizacion (23 de septiembre de 2026). El repositorio acumula 0 descargas y 0 likes, y no tiene pipeline declarado.
+`ark-zead/fak` es un modelo publicado en Hugging Face por el usuario ark-zead bajo licencia Artistic 2.0. La model card asociada no contiene ninguna descripcion funcional, arquitectonica ni de entrenamiento: unicamente declara la licencia. No se dispone de informacion sobre el pipeline de la tarea, los idiomas soportados ni los resultados esperados.
 
-La model card esta practicamente vacia: su unico contenido es la declaracion de licencia Artistic-2.0. No se especifican arquitectura, numero de parametros, longitud de contexto, idiomas soportados, datos de entrenamiento ni resultados de evaluacion. Tampoco se indica el formato de los pesos, aunque el tamano del repositorio sugiere que contiene un conjunto de pesos de varios gigabytes.
+El repositorio ocupa 6,5 GB, un tamano compatible con pesos en precision completa o media para un modelo del orden de miles de millones de parametros, aunque el dato exacto de parametros no esta disponible. El modelo se creo en marzo de 2026 y se actualizo por ultima vez en noviembre de 2026, sin descargas ni interacciones registradas en el momento de redactar esta ficha.
 
-Por tanto, no es posible evaluar el modelo con rigor ni determinar que problema resuelve. Esta ficha recoge exclusivamente los datos verificables y marca como "no disponible" todo aquello que el autor no ha publicado. Cualquier dato que no aparezca aqui no debe inferirse.
+Por la ausencia total de documentacion tecnica, esta ficha debe tratarse como una evaluacion preliminar: los campos que no constan en la informacion proporcionada se indican explicitamente como no disponibles, y no se han inferido valores a partir del tamano del repositorio. Se recomienda precaucion antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
@@ -14,78 +14,72 @@ Por tanto, no es posible evaluar el modelo con rigor ni determinar que problema 
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea un modelo MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Artistic-2.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 5,2 GB, pero no se especifica el formato) |
-
-Datos adicionales verificables: autor ark-zead, 0 descargas, 0 likes, pipeline no disponible, region:us, creado el 2026-03-28, actualizado el 2026-09-23.
+| Licencia | Artistic 2.0 |
+| Formato de pesos | no disponible (repositorio de 6,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura (no se indica si es un transformer denso, un modelo de mezcla de expertos, una arquitectura de espacio de estados o un modelo hibrido), ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF, DPO o SFT.
+No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida), el numero de parametros, la composicion del dataset de entrenamiento, el volumen de tokens procesados ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similares. La model card no incluye ningun detalle al respecto.
 
-Tampoco se documenta ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, atencion con ventana deslizante, etc.). El unico dato estructural es el contenido del repositorio (5,2 GB), que no permite deducir de forma fiable ni el numero de parametros ni la precision de los pesos, ya que un mismo volumen puede corresponder a configuraciones muy distintas (por ejemplo, aproximadamente 2.600 millones de parametros en fp16, 1.300 millones en fp32 o un modelo mayor cuantizado a 4 bits).
+Tampoco consta informacion sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal, ventanas de contexto extendidas o modos de razonamiento. Cualquier afirmacion sobre estos aspectos seria especulativa y no se incluye en esta ficha.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada. El autor no documenta ninguna capacidad.
-- Razonamiento, codigo o matematicas: no disponible.
-- Vision, audio o multimodalidad: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; la etiqueta de idiomas del repositorio esta vacia.
-- Modo de razonamiento explicito (thinking mode): no disponible.
-
-No se debe asumir ninguna capacidad no declarada por el autor.
+- No se documentan capacidades especificas en la informacion disponible.
+- No consta soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni razonamiento multi-paso.
+- No consta informacion sobre capacidades multilingues.
+- No consta la existencia de modo de razonamiento, etiquetas think, vision o audio.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin conocer la arquitectura, el tamano, el contexto ni las capacidades del modelo. A continuacion se indican los escenarios que habria que validar antes de cualquier uso, junto con el dato que falta en cada caso:
+Dado que no se documentan capacidades ni comportamiento esperado, no es posible recomendar casos de uso concretos con garantias tecnicas. Los siguientes escenarios son unicamente marcos de evaluacion posibles, siempre supeditados a una validacion previa del modelo:
 
-- Generacion de texto general: requiere confirmar tamano, contexto y calidad de salida; no disponible.
-- Asistente conversacional multi-turno: requiere conocer la ventana de contexto y la politicas de entrenamiento; no disponible.
-- Generacion de codigo en pipelines de CI/CD: requiere verificar soporte de tool calling y evaluacion en benchmarks de codigo; no disponible.
-- Extraccion de informacion estructurada: requiere confirmar calidad en tareas de comprension y formato de salida; no disponible.
-- Clasificacion o etiquetado de texto: requiere conocer si el modelo es base o ajustado por instrucciones; no disponible.
-- Despliegue en produccion con licencia permisiva: la licencia Artistic-2.0 es de tipo permisivo, pero sin documentacion tecnica no es posible garantizar viabilidad de integracion.
-
-En resumen: cualquier caso de uso requeriria primero una evaluacion propia del checkpoint y la publicacion de una model card completa por parte del autor.
+- Evaluacion exploratoria en laboratorio: cargar los pesos en un entorno aislado para inspeccionar la tokenizer, la configuracion del modelo y verificar que la arquitectura coincide con lo esperado antes de cualquier uso.
+- Pruebas de calidad de generacion de texto: ejecutar un conjunto de prompts de referencia para medir coherencia, fluidez y adherencia a instrucciones, sin asumir ningun rendimiento previo.
+- Analisis de licencia y cumplimiento: revisar las implicaciones de la licencia Artistic 2.0 en el contexto de un producto comercial antes de integrar el modelo.
+- Reproduccion de artefactos: comprobar si el repositorio contiene pesos funcionales, ficheros de configuracion completos y tokenizer operativo.
+- Investigacion sobre modelos sin documentar: usar el modelo como caso de estudio de publicaciones sin model card ni evaluacion, para analizar riesgos de procedencia.
+- Integracion experimental en pipelines internos no criticos: solo tras validar el comportamiento y con aislamiento de red y de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de ningun tipo (MMLU, HumanEval, GSM8K, MT-Bench ni otras), y la busqueda web realizada no devolvio documentacion tecnica asociada al modelo: los resultados obtenidos corresponden al videojuego ARK: Survival Evolved y no guardan relacion con este repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible. No se puede estimar sin conocer el numero de parametros y la precision de los pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada. El repositorio ocupa 5,2 GB, un volumen que en principio podria caber en tarjetas con 8-12 GB de VRAM si los pesos estuvieran cuantizados, pero esto es una suposicion basada unicamente en el tamano del fichero y no en datos del autor.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles. No se confirma que el repositorio incluya pesos en formato GGUF, safetensors o cualquier otro formato compatible con estos motores.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible con precision. El repositorio de 6,5 GB sugiere que los pesos podrian caber en GPUs de consumo con 8-16 GB en funcion del formato y la cuantizacion, pero este dato no esta confirmado.
+- GPU recomendadas: no disponibles. Sin conocer el numero de parametros ni la arquitectura, no es posible recomendar A100, H100, RTX 4090 u otras.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: no se documentan. Herramientas como vLLM, llama.cpp, Ollama o TGI podrian ser aplicables solo si el formato de pesos y la arquitectura son compatibles, extremo no verificado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible establecer una comparativa porque se desconocen la arquitectura, el numero de parametros, la longitud de contexto, el rendimiento y las capacidades del modelo. Tampoco se puede determinar la categoria de referencia (mismo tamano, misma tarea o misma familia) con la informacion publicada.
+No es posible establecer una comparativa fiable porque se desconocen el tamano, la arquitectura, el contexto y el rendimiento del modelo. No se dispone de alternativas comparables identificadas en la informacion proporcionada.
+
+| Modelo | Parametros | Contexto | Licencia | Documentacion |
+|---|---|---|---|---|
+| ark-zead/fak | no disponible | no disponible | Artistic 2.0 | solo licencia |
+| Alternativas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene la licencia. No hay informacion sobre entrenamiento, datos, sesgos ni evaluaciones.
-- Riesgo de alucinacion: no evaluado por el autor; se desconoce el comportamiento del modelo en tareas factuales.
-- Sesgos conocidos: no documentados. Al no conocerse la composicion del dataset de entrenamiento, no se pueden anticipar sesgos de genero, idioma, cultura o dominio.
-- Limitaciones de contexto e idioma: no disponibles. La etiqueta de idiomas esta vacia, por lo que no se puede garantizar soporte de castellano ni de ningun otro idioma.
-- Licencia Artistic-2.0: es una licencia permisiva de tipo open source, que permite uso comercial y modificacion, pero impone obligaciones de atribucion y de redistribucion de la licencia. Conviene revisar el texto completo antes de integrarla en un producto. No se han declarado restricciones adicionales por parte del autor.
-- Trazabilidad: el autor no ofrece repositorio de codigo, paper ni contacto asociado al modelo.
-- Riesgo operativo: con 0 descargas y 0 likes, el modelo no tiene validacion por parte de la comunidad. No se recomienda su uso en produccion sin una evaluacion interna previa.
-- Fechas: el repositorio indica fechas de creacion y actualizacion en 2026, posteriores a la mayoria de referencias disponibles; conviene verificar su vigencia en el momento de la consulta.
+- Ausencia total de model card: no hay informacion sobre entrenamiento, datos, sesgos ni evaluacion, lo que impide valorar riesgos de forma rigurosa.
+- Riesgo elevado de alucinacion y comportamiento impredecible al no conocerse el proceso de alineacion.
+- Procedencia no verificada: el autor no aporta documentacion ni referencias externas.
+- Sin descargas ni likes registrados: no existe evidencia de uso por parte de la comunidad.
+- Licencia Artistic 2.0: permite uso comercial y modificacion con obligaciones de preservacion de avisos y distribucion de modificaciones; conviene revisar los terminos completos antes de integrar el modelo en un producto.
+- Idiomas soportados desconocidos: no se puede garantizar un rendimiento adecuado en castellano ni en ningun otro idioma.
+- No apto para produccion sin una evaluacion previa exhaustiva de calidad, seguridad y sesgos.
+- El tamano del repositorio (6,5 GB) no garantiza que los pesos esten completos ni que el modelo sea funcional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ark-zead/fak
-- Paper: no disponible.
-- Repositorio de codigo: no disponible.
-- Demo: no disponible.
-- Blog o documentacion del autor: no disponible.
-- Nota sobre la busqueda web: los resultados devueltos (playark.com, tienda de Steam, wiki de Fandom, Epic Games Store) corresponden al videojuego ARK: Survival Evolved y no estan relacionados con este modelo; no se han incluido por no ser fuentes relevantes.
+- Modelo en Hugging Face: https://huggingface.co/ark-zead/fak
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

@@ -5,7 +5,7 @@
   "author": "mamadouwane",
   "url": "https://huggingface.co/mamadouwane/shieldagent-ministral-3-8b-lora",
   "created_at": "2026-12-07T14:53:35.000Z",
-  "updated_at": "2026-12-12T15:01:54.000Z",
+  "updated_at": "2026-12-12T16:06:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4,
+  "downloads_30d": 20,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

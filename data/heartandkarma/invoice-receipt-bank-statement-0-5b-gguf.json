@@ -5,7 +5,7 @@
   "author": "heartandkarma",
   "url": "https://huggingface.co/heartandkarma/invoice-receipt-bank-statement-0.5b-GGUF",
   "created_at": "2026-12-12T08:30:04.000Z",
-  "updated_at": "2026-12-12T08:32:41.000Z",
+  "updated_at": "2026-12-13T09:07:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

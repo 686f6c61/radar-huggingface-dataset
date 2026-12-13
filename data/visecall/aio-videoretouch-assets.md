@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Visecall/aio-videoretouch-assets no es un modelo de lenguaje ni un modelo de vision entrenado y publicado de forma independiente, sino un repositorio de activos (assets) asociado a la aplicacion AIO. Segun su propia model card, contiene materiales de preset para retoque de video, recursos de previsualizacion y archivos de modelos de inferencia usados localmente por la aplicacion VideoRetouch. El repositorio incluye ademas ficheros de catalogo (`VideoRetouch/model_catalog.json` y `catalog.db`) con tamanos de archivo, digests SHA-256, la URL canonica en el Hub y una URL de espejo de respaldo.
+`Visecall/aio-videoretouch-assets` es un repositorio alojado en Hugging Face por el usuario Visecall, etiquetado con el tag `vi` (vietnamita) y clasificado en la region `us`. A pesar de su nombre, que sugiere un conjunto de activos ("assets") para una herramienta de retoque de video ("videoretouch"), el repositorio no contiene una model card técnica ni documentación que describa un modelo de aprendizaje automático: el README se limita a una frase coloquial en vietnamita sin valor informativo.
 
-El repositorio ocupa aproximadamente 0,1 GB y fue creado el 9 de octubre de 2026, con la ultima actualizacion el mismo dia. No declara pipeline, idiomas soportados ni arquitectura, y su licencia figura como "other". No cuenta con descargas ni likes en el momento de la consulta, y el autor es la organizacion Visecall.
+El repositorio tiene un tamaño de 0,6 GB, lo que es coherente con un paquete de activos (pesos, imágenes, plantillas o binarios auxiliares) más que con un modelo de lenguaje de gran escala. No se declara pipeline, idioma distinto del vietnamita, ni licencia concreta más allá de "other". No hay descargas ni interacciones registradas en el momento de la consulta.
 
-Su relevancia es limitada para el publico general de desarrolladores e investigadores: se trata de un contenedor de dependencias internas para una funcion offline de retoque, no de un modelo evaluable de forma autonoma. La model card advierte explicitamente de que los archivos de modelo se incluyen solo para soportar la funcion de retoque offline de la aplicacion AIO, y que su uso queda sujeto a los derechos y terminos aplicables a los activos de modelo originales.
+Por tanto, esta ficha documenta lo que se puede verificar del repositorio y marca explícitamente como "no disponible" todo aquello que la información proporcionada no permite confirmar. No debe interpretarse como una ficha de un modelo generativo utilizable sin una inspección directa de los archivos del repositorio.
 
 ## Especificaciones tecnicas
 
@@ -17,73 +17,63 @@ Su relevancia es limitada para el publico general de desarrolladores e investiga
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other |
-| Formato de pesos | no disponible (el repo contiene "inference model files" sin especificar formato) |
-| Autor u organizacion | Visecall |
-| Tamano del repositorio | 0,1 GB |
-| Pipeline declarado | no disponible |
-| Fecha de creacion | 2026-10-09 |
-| Ultima actualizacion | 2026-10-09 |
-| Descargas / likes | 0 / 0 |
-| Etiquetas | license:other, region:us |
+| Idiomas soportados | vietnamita (según metadato `language: vi`); resto no disponible |
+| Licencia | other (sin texto de licencia especificado) |
+| Formato de pesos | no disponible (repo de 0,6 GB; contenido no detallado) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo subyacente. La model card no describe tipo de red (transformer, MoE, SSM ni hibrida), numero de parametros, ventana de contexto ni estrategia de atencion. Los archivos incluidos se presentan como "locally used inference model files", es decir, pesos de inferencia empleados por la aplicacion de escritorio u offline, sin detallar su procedencia ni su topologia.
+No se ha publicado información sobre la arquitectura del modelo ni sobre su proceso de entrenamiento. El repositorio no incluye model card técnica, no declara pipeline y no describe datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación (RLHF, DPO u otras).
 
-Tampoco hay datos sobre el entrenamiento: no se indica volumen de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineamiento, ni innovaciones tecnicas destacables. Los unicos metadatos tecnicos verificables son los del catalogo del propio repositorio: tamanos de archivo, hashes SHA-256, la URL canonica en el Hub y una URL de espejo de respaldo, orientados a la verificacion de integridad y a la descarga alternativa, no a la descripcion del modelo.
+El nombre del repositorio y el tamaño (0,6 GB) apuntan a un paquete de activos auxiliares para una aplicación de retoque de vídeo, no a un modelo de lenguaje o de visión con pesos publicados de forma estándar. Cualquier afirmación sobre su arquitectura interna requeriría inspeccionar los archivos del repositorio, algo que la información disponible no permite.
 
 ## Capacidades
 
-- No se documentan capacidades de generacion de texto, razonamiento, codigo o matematicas.
-- No se documentan capacidades de vision, audio ni multimodalidad, pese a que el repositorio se orienta a una tarea de retoque de video.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni de razonamiento multi-paso.
-- No se declaran capacidades multilingues ni idiomas soportados.
-- Unica funcionalidad descrita: servir como material de preset de retoque, recursos de previsualizacion y pesos de inferencia para la funcion de retoque offline de la aplicacion AIO.
-- El repositorio incorpora mecanismos de verificacion de integridad via SHA-256 y de descarga alternativa via URL de espejo.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas ni visión.
+- No se indica soporte de tool calling ni function calling.
+- No se indica soporte de agentes ni razonamiento multi-paso.
+- El único metadato lingüístico es `vi` (vietnamita); no se confirma soporte multilingüe.
+- No se declaran modos especiales (thinking mode, audio, visión u otros).
+- El tag `vi` sugiere contenido o utilidades orientadas a vietnamita, pero no se especifica su función.
 
 ## Casos de uso
 
-- Integracion en la aplicacion AIO VideoRetouch: los activos se consumen directamente desde la aplicacion para habilitar la funcion de retoque offline, sin necesidad de conexion al Hub en tiempo de ejecucion.
-- Distribucion offline de presets de retoque de video: el repositorio empaqueta los presets junto a los recursos de previsualizacion para que el usuario final no deba descargarlos por separado.
-- Verificacion de integridad de activos en un pipeline de despliegue: los digests SHA-256 de `model_catalog.json` permiten validar que los archivos descargados no han sido alterados ni corrompidos.
-- Descarga con espejo de respaldo: la URL de respaldo registrada en el catalogo permite automatizar la obtencion de los activos en entornos donde la URL canonica no este accesible.
-- Replica de entornos de desarrollo: al fijar versiones y hashes, el repositorio sirve para reproducir la misma configuracion de activos entre maquinas de desarrollo y de produccion.
-- Auditoria de licencias de terceros: el repositorio permite identificar que activos de modelo originales se redistribuyen dentro de la aplicacion, con el fin de revisar los derechos aplicables antes de un uso comercial.
-- Empaquetado de una build de aplicacion de escritorio: los 0,1 GB de activos pueden incorporarse a un instalador o a un paquete de actualizacion del cliente.
+No es posible enumerar casos de uso concretos y realistas sin conocer la naturaleza de los archivos del repositorio. Los siguientes escenarios son hipótesis condicionadas a una inspección previa del contenido, no usos verificados:
+
+- Retoque de vídeo en producción: si el repositorio contiene activos (plantillas, máscaras o modelos auxiliares) para una herramienta de retoque, podría integrarse en un pipeline de postproducción, pero no hay documentación que lo confirme.
+- Procesamiento de contenido en vietnamita: el tag `vi` podría indicar recursos orientados a ese idioma, aunque se desconoce si son modelos, datos o binarios.
+- Distribución de dependencias: el tamaño de 0,6 GB es compatible con un paquete de recursos descargable por una aplicación cliente, pero no se detalla su estructura.
+- Evaluación de licencia: dado que la licencia es "other", cualquier uso comercial requeriría revisar el texto de licencia incluido en el repositorio.
+- Integración en CI/CD: solo tendría sentido si los activos son deterministas y versionables, extremo no confirmado.
+- Fine-tuning o inferencia: no se puede plantear sin pesos de modelo identificables y documentados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, y al no tratarse de un modelo publicado de forma autonoma tampoco se dispone de una configuracion de evaluacion reproducible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende de los modelos de inferencia no especificados que el repositorio empaqueta.
+- VRAM estimada para inferencia: no disponible (no se confirma que el repositorio contenga un modelo ejecutable).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable con los datos disponibles.
-- Almacenamiento: aproximadamente 0,1 GB para el conjunto completo del repositorio, segun el tamano declarado del repo.
-- Opciones de despliegue: no disponible; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. El uso previsto es la carga local desde la aplicacion AIO.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se declara pipeline ni formato de pesos compatible con estos motores.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no tratarse de un modelo con arquitectura, parametros y licencia de uso claramente definidos, no es posible establecer una comparacion significativa con alternativas de la misma categoria. El repositorio es un contenedor de activos de una aplicacion concreta, sin equivalentes publicos identificables en la informacion proporcionada.
+No disponible. No se conocen modelos comparables porque no se ha identificado la categoría funcional del repositorio (activos de aplicación, modelo de visión, modelo de lenguaje u otro).
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: no puede cargarse ni evaluarse como un modelo de lenguaje o de vision sin la aplicacion AIO que lo consume.
-- Ausencia total de documentacion tecnica: no hay datos de arquitectura, parametros, contexto, cuantizacion ni idiomas.
-- Licencia "other": los terminos concretos no se detallan en la informacion disponible, por lo que el uso comercial queda sin definir y requiere revision directa del titular.
-- Redistribucion de terceros: la model card indica que el uso esta sujeto a los derechos y terminos aplicables a los activos de modelo originales, lo que implica posibles restricciones adicionales no enumeradas.
-- Riesgo de obsolescencia o rotura de dependencias: al depender de un catalogo con hashes y URLs, cualquier cambio en los activos remotos puede invalidar la verificacion de integridad.
-- Sin adopcion verificable: 0 descargas y 0 likes, sin senales de uso por parte de la comunidad que permitan validar su funcionamiento.
-- Idioma de la documentacion: la model card esta en ingles y no se declaran idiomas de interfaz o de salida del modelo.
-- No se documentan sesgos ni tasas de alucinacion, ya que no se describe una tarea generativa abierta evaluable.
+- La model card no contiene información técnica: el README es una frase coloquial en vietnamita sin descripción del contenido.
+- La licencia "other" no especifica términos; es imprescindible revisar el archivo de licencia antes de cualquier uso, especialmente comercial.
+- No hay descargas ni likes registrados, lo que impide inferir validación por parte de la comunidad.
+- El nombre sugiere una herramienta de retoque de vídeo, pero no se confirma que el repositorio contenga un modelo de IA; podría tratarse solo de activos gráficos o binarios.
+- Riesgo de alucinación y sesgos: no evaluable sin un modelo identificable y documentado.
+- No se declaran limitaciones de contexto ni de idioma más allá del metadato `vi`.
+- Para producción, se recomienda inspeccionar los archivos del repositorio y contactar con el autor antes de integrar el contenido en cualquier sistema.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Visecall/aio-videoretouch-assets
-- Model card: https://huggingface.co/Visecall/aio-videoretouch-assets/blob/main/README.md
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios de codigo ni demos.
+- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.

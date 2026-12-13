@@ -2,99 +2,98 @@
 
 ## Resumen
 
-MamayLM-4B-grade5-math-uk-lora es un adaptador LoRA (PEFT) sobre el modelo INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0, afinado especificamente para resolver problemas de matematicas de quinto de primaria en ucraniano. Lo desarrolla el usuario dunno-mrgrt en el contexto de la asignatura UCU AI 2026 (Homework 4), y su proposito es producir soluciones paso a paso que terminen con la linea canonica `Відповідь: <число>`. El modelo base es un Gemma 3 de 4B parametros adaptado al ucraniano por INSAIT, sobre el que se aplica un ajuste supervisado (SFT) con destilacion desde Qwen3-4B.
+MamayLM-4B-grade5-math-uk-lora es un adaptador LoRA de tipo PEFT que se aplica sobre el modelo base INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0, un modelo derivado de Gemma 3 de 4B parametros ajustado para instrucciones en ucraniano. El adaptador esta especializado en la resolucion de problemas de matematicas de quinto de primaria (grade-5 math word problems) en ucraniano, generando soluciones paso a paso que terminan con el formato canonico `Відповідь: <число>`. Lo publica el usuario dunno-mrgrt como entrega del Homework 4 del curso UCU AI 2026.
 
-La relevancia del modelo es acotada y muy especifica: no es un modelo de proposito general, sino un adaptador de tarea para un benchmark educativo concreto. El interes tecnico esta en el pipeline de generacion de datos (destilacion con rejection sampling y pasada de rescate) y en el resultado de validacion, que mejora la linea base tanto en decodificacion greedy como frente a self-consistency con 8 muestras.
+El modelo resuelve un problema muy concreto: mejorar la precision de un modelo generalista de 4B en razonamiento aritmetico escolar en ucraniano mediante destilacion desde un profesor mas capaz (Qwen/Qwen3-4B en modo no-thinking) y ajuste supervisado con rechazo de muestras incorrectas. El resultado es un adaptador pequeno (0,2 GB en el repositorio) que eleva la exactitud en un split de validacion fijo de 0,8758 (base) a 0,9608 con decodificacion greedy, y hasta 0,9706 con self-consistency de 8 muestras.
 
-El repositorio ocupa 0,2 GB y contiene unicamente los pesos del adaptador en safetensors, no el modelo completo. Cualquier uso requiere cargar el modelo base MamayLM-Gemma-3-4B-IT-v1.0 y aplicar el adaptador encima.
+Es relevante como ejemplo de pipeline de destilacion con filtrado por rejection sampling sobre un modelo pequeno y de licencia permisiva, entrenado en una sola GPU T4 de Kaggle en 36 minutos. No es un modelo de proposito general: es un artefacto de investigacion docente orientado a una tarea acotada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Gemma 3 (modelo base MamayLM-Gemma-3-4B-IT-v1.0) |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base tiene 4B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la model card (heredada del modelo base Gemma 3) |
-| Tipos de cuantizacion | QLoRA 4-bit para el entrenamiento; el adaptador se distribuye en safetensors (fp16/bf16 segun carga) |
-| Idiomas soportados | ucraniano (uk) |
+| Arquitectura | Transformer decoder-only (Gemma 3) con adaptador LoRA sobre proyecciones de atencion y MLP del modelo de lenguaje; torre de vision congelada |
+| Parametros totales | No disponible en la informacion proporcionada (el modelo base es de 4B; el adaptador LoRA anade un numero no especificado de parametros entrenables) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Gemma 3 4B; el entrenamiento uso max length 1024) |
+| Tipos de cuantizacion | QLoRA 4-bit para el entrenamiento; pesos fusionados en 16-bit (bf16) para vLLM; el adaptador es compatible con PEFT |
+| Idiomas soportados | Ucraniano (uk) |
 | Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Rango LoRA | r=16, alpha=16, dropout 0 |
-| Modulos adaptados | todas las proyecciones de atencion y MLP del modelo de lenguaje (torre de vision congelada) |
+| Formato de pesos | safetensors (adaptador PEFT); existe un repositorio fusionado en 16-bit para vLLM |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un transformer decoder-only de la familia Gemma 3 (4B parametros) en su variante MamayLM adaptada al ucraniano. El ajuste es un SFT con LoRA de rango 16 y alpha 16 sobre todas las proyecciones de atencion y MLP del modelo de lenguaje, manteniendo congelada la torre de vision. El entrenamiento se realizo con Unsloth y TRL SFT en una GPU Kaggle T4, en QLoRA de 4 bits, durante 2 epocas con learning rate 2e-4, schedule lineal, warmup 10, AdamW de 8 bits, batch efectivo de 16 y longitud maxima de 1024 tokens. La perdida se calcula solo sobre la respuesta del asistente (prompt enmascarado).
+El adaptador se aplica sobre MamayLM-Gemma-3-4B-IT-v1.0, un transformer decoder-only de la familia Gemma 3 con capacidad multimodal (torre de vision incluida, aunque congelada durante el ajuste). El LoRA tiene rango r=16, alpha=16, dropout 0, y se aplica a todas las proyecciones de atencion y MLP del modelo de lenguaje. El entrenamiento se realizo con Unsloth + TRL SFT en una Kaggle T4 con QLoRA de 4 bits; dado que la T4 no soporta bfloat16 y Gemma 3 desborda en float16, Unsloth computo en float32. Se entrenaron 2 epocas (274 pasos) con lr 2e-4, schedule lineal, warmup 10, AdamW de 8 bits, batch efectivo 16 y longitud maxima 1024, enmascarando el prompt y calculando la perdida solo sobre la respuesta del asistente. Tiempo de entrenamiento: 36 minutos; perdida de 0,43 a 0,09.
 
-Los datos de entrenamiento se construyeron por destilacion desde Qwen/Qwen3-4B en modo no-thinking. Se partio del split de entrenamiento del dataset del curso (Kmit Math 5, solo texto) excluyendo un split fijo de 306 problemas de validacion. Para cada problema se muestrearon 4 soluciones (T=0,7, top_p=0,8, top_k=20) y se aplico rejection sampling: solo se conservaron soluciones cuyo resultado final coincidia con la respuesta de referencia, no truncadas, en ucraniano sin caracteres CJK y con la linea final reescrita al formato canonico. Se admitieron como maximo 2 soluciones distintas por problema (prefiriendo las mas cortas y sin LaTeX). Los problemas sin ninguna muestra correcta se re-muestrearon usando las pistas y pasos intermedios del dataset (nunca la respuesta), verificando igualmente el resultado. El conjunto final consta de 2178 ejemplos procedentes de 1215 problemas; la exactitud greedy del profesor sobre el split de validacion fue de 0,9477.
+Los datos de entrenamiento son 2.178 ejemplos derivados de 1.215 de los 1.220 problemas del split de train del dataset del curso (Kmit Math 5, solo texto), excluyendo un split de validacion fijo de 306 problemas que nunca se uso para entrenar. Las soluciones fueron generadas por destilacion desde Qwen/Qwen3-4B en modo no-thinking con 4 muestras por problema (T=0,7, top_p=0,8, top_k=20) y filtradas por rejection sampling: solo se conservaron soluciones cuya respuesta final coincide con la referencia, no truncadas, en ucraniano sin caracteres CJK, con la linea final reescrita al formato canonico y como maximo 2 soluciones distintas por problema (prefiriendo las mas cortas y sin LaTeX). Los problemas sin ninguna muestra correcta se re-muestrearon usando las pistas y pasos intermedios del dataset (nunca la respuesta), verificando igualmente el resultado. La exactitud del profesor Qwen3-4B en modo greedy sobre el split de validacion fue de 0,9477.
 
 ## Capacidades
 
-- Resolucion de problemas de matematicas de quinto de primaria en ucraniano con razonamiento paso a paso (chain-of-thought).
-- Operaciones con numeros de varias cifras, decimales, redondeo y simplificacion de fracciones, segun el prompt recomendado.
-- Salida estructurada con linea final canonica `Відповідь: <число>` en formato entero, decimal con punto o fraccion irreducible a/b.
-- Generacion de texto en ucraniano dentro del dominio matematico entrenado.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso mas alla del CoT de resolucion.
-- No se documenta modo thinking explicito ni capacidades de audio.
-- La torre de vision del modelo base queda congelada y no se entrena; no se documenta uso multimodal en este adaptador.
+- Resolucion paso a paso de problemas de matematicas de quinto de primaria en ucraniano, con verificacion explicita de operaciones (sumas y restas de varios digitos, decimales, redondeo, simplificacion de fracciones).
+- Generacion de cadenas de razonamiento (CoT) y salida final en el formato `Відповідь: <число>`, con soporte para enteros, decimales con punto y fracciones irreducibles en forma a/b.
+- Razonamiento aritmetico multi-paso con autocorreccion implicita derivada del entrenamiento con soluciones verificadas.
+- Capacidad de usar self-consistency (varias muestras y voto mayoritario) para mejorar la exactitud, segun los resultados reportados.
+- Soporte multilingue limitado al ucraniano para esta tarea (el modelo base podria tener mas idiomas, pero el adaptador esta entrenado solo en ucraniano).
+- No se documenta soporte de tool calling, function calling, agentes ni vision funcional en este adaptador (la torre de vision esta congelada y no se entreno para ella).
+- No se documenta modo thinking explicito; las etiquetas think no aparecen en la model card.
 
 ## Casos de uso
 
-- Correccion automatica de deberes de matematicas de quinto de primaria en ucraniano: el modelo genera la solucion paso a paso y una respuesta final parseable, lo que permite comparar con la solucion de referencia de forma automatica.
-- Generacion de soluciones explicadas para plataformas educativas: dado un enunciado, produce el desarrollo y el resultado en el formato `Відповідь: <число>`, adecuado para mostrarse al alumno.
-- Construccion de datasets sinteticos de matematicas en ucraniano: el adaptador puede generar soluciones CoT verificables que sirvan como datos de entrenamiento para modelos mayores o para aumentar cobertura del dominio.
-- Evaluacion de modelos educativos: sirve como referencia afinada de tarea para comparar frente a la linea base y frente a estrategias de self-consistency en el mismo split de validacion.
-- Asistente de refuerzo en aula con contexto acotado: al estar especializado en un unico dominio y formato, reduce la variabilidad de salida y facilita la integracion en interfaces de respuesta cerrada.
-- Prototipado de pipelines de destilacion: el codigo y el esquema de rejection sampling descritos en la model card son reutilizables para adaptar otros modelos base a tareas educativas con verificacion automatica de respuesta.
+- Correccion automatica de deberes de matematicas de quinto de primaria en ucraniano: el modelo recibe el enunciado y devuelve una solucion paso a paso con la respuesta en formato parseable, lo que permite integrarlo en un corrector que compare la respuesta numerica con la del alumno.
+- Generacion de soluciones explicadas para plataformas educativas: dado un problema del dataset Kmit Math 5, el modelo produce una explicacion en ucraniano que puede mostrarse al estudiante tras un intento fallido, con la respuesta final aislada para no revelarla antes de tiempo.
+- Evaluacion de modelos pequenos en tareas de razonamiento aritmetico: sirve como referencia de hasta donde llega un modelo de 4B con destilacion y rejection sampling, util para investigadores que comparan tecnicas de ajuste en recursos limitados.
+- Pipeline de destilacion reproducible: el codigo y el informe del repositorio de GitHub permiten replicar el proceso (generacion con profesor, filtrado, SFT con Unsloth) sobre otros dominios o idiomas con una sola T4.
+- Despliegue de bajo coste en inference: los pesos fusionados en 16-bit permiten servir el modelo con vLLM en bf16 con parada en los token ids 1 y 106, adecuado para entornos con una sola GPU consumer o de gama media.
+- Investigacion sobre self-consistency en modelos pequenos: los resultados reportados (0,9608 greedy frente a 0,9706 con 8 muestras) permiten estudiar el coste-beneficio de muestrear varias soluciones y votar la mayoria en tareas aritmeticas.
+- Filtrado y curacion de datasets educativos: el esquema de rejection sampling con verificacion de respuesta final y reescritura canonica puede reutilizarse para limpiar otros corpus de problemas matematicos.
 
 ## Benchmarks y rendimiento
 
-Resultados de validacion sobre 306 problemas (exact match tras normalizacion), segun la model card:
+Resultados reportados en la model card sobre un split de validacion fijo de 306 problemas (exact match tras normalizacion) y sobre el 30% publico del test de Kaggle:
 
-| Modelo | Decodificacion | Exactitud |
-|---|---|---|
-| MamayLM base | greedy CoT | 0,8758 |
-| MamayLM base | self-consistency con 8 muestras | 0,9510 |
-| Este adaptador | greedy CoT (Unsloth, fp16, T4) | 0,9673 |
+| Modelo | Decodificacion | Validacion | Kaggle public |
+|---|---|---|---|
+| Gemma-3-4B-it (base) | greedy CoT | 0,8497 | 0,8464 |
+| MamayLM (base) | greedy CoT | 0,8758 | 0,8755 |
+| MamayLM (base) | self-consistency, 8 muestras | 0,9510 | 0,9429 |
+| Este modelo | greedy CoT (Unsloth, float32, T4) | 0,9673 | no disponible |
+| Este modelo | greedy CoT (vLLM, bf16, pesos fusionados) | 0,9608 | 0,9654 |
+| Este modelo | self-consistency, 8 muestras (T=0,7, voto mayoritario) | 0,9706 | 0,9813 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, GSM8K, HumanEval) en la informacion disponible.
+La exactitud del profesor Qwen3-4B en modo greedy sobre el split de validacion fue de 0,9477. No se reportan resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 0,2 GB; el modelo base de 4B parametros requiere cargarse aparte.
-- VRAM estimada para inferencia del modelo base: aproximadamente 8-9 GB en fp16, 4-5 GB en cuantizacion 4-bit (QLoRA), 2-3 GB en 4-bit con cuantizacion agresiva tipo GGUF Q4.
-- GPU recomendadas: T4 (16 GB) suficiente para fp16 con el adaptador, como demuestra el entrenamiento; A100, H100 o RTX 4090 para mayor throughput.
-- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares con cuantizacion 4-bit o fp16 en las de mayor VRAM.
-- Opciones de despliegue: transformers + peft para cargar el adaptador, vLLM o TGI para servir el modelo fusionado, llama.cpp u Ollama si se convierte a GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el modelo base es de 4B parametros; en bf16 requiere aproximadamente 8-9 GB de VRAM (pesos) mas overhead de cache KV, por lo que en la practica se recomienda 12-16 GB. En cuantizacion 4-bit cabria en torno a 3-4 GB de pesos.
+- GPU recomendadas: A100, H100 o L40S para despliegue con vLLM en bf16; RTX 4090, RTX 3090 o RTX 4080 para inferencia en bf16 o cuantizada.
+- Cabe en GPU consumer: si, en RTX 4090/3090 en bf16 y en GPUs con 8-12 GB usando cuantizacion. El entrenamiento se realizo en una Kaggle T4 (16 GB) con QLoRA 4-bit y computo en float32.
+- Opciones de despliegue: vLLM con los pesos fusionados (`dtype="bfloat16"`, stop token ids 1 y 106, un unico `<bos>` al inicio del prompt); PEFT para cargar el adaptador sobre el modelo base; llama.cpp/Ollama no estan documentados en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El entrenamiento completo tardo 36 minutos en una T4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador (MamayLM-4B-grade5-math-uk-lora) | LoRA sobre 4B | no disponible | SFT + destilacion para matematicas de 5º en ucraniano | gemma | Hugging Face (adaptador) |
-| MamayLM-Gemma-3-4B-IT-v1.0 (base) | 4B | no disponible | Modelo IT general en ucraniano | gemma | Hugging Face |
-| Qwen/Qwen3-4B (profesor) | 4B | no disponible | Modelo general con modo thinking | Apache 2.0 (segun modelo) | Hugging Face |
-
-La comparacion directa con otros adaptadores especializados en matematicas de primaria en ucraniano no esta disponible en la informacion proporcionada.
+| Este adaptador (MamayLM-4B-grade5-math-uk-lora) | 4B (base) + LoRA | No disponible | 0,9608 greedy / 0,9706 self-consistency (validacion) | gemma | Hugging Face (adaptador y fusionado) |
+| MamayLM-Gemma-3-4B-IT-v1.0 (base) | 4B | No disponible | 0,8758 greedy / 0,9510 self-consistency (validacion) | gemma | Hugging Face |
+| Gemma-3-4B-it (base original) | 4B | No disponible | 0,8497 greedy (validacion) | gemma | Hugging Face |
+| Qwen/Qwen3-4B (profesor) | 4B | No disponible | 0,9477 greedy (validacion, segun la model card) | Apache 2.0 (segun el modelo original; verificar) | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo problemas de matematicas de quinto de primaria en ucraniano; el rendimiento fuera de ese dominio no esta caracterizado.
-- Dependencia del formato de prompt: la exactitud reportada se obtuvo con un prompt concreto; variaciones en el enunciado o en el formato pueden degradar el resultado.
-- Riesgo de alucinacion en pasos intermedios: aunque el resultado final se valida en el conjunto de validacion, el razonamiento puede contener errores no detectados por la metrica de exact match.
-- Sesgos: no documentados; al derivar de un modelo base y de un profesor, puede heredar sesgos de ambos y del dataset del curso.
-- Limitaciones de idioma: el adaptador esta entrenado solo en ucraniano; no se garantiza calidad en otros idiomas.
-- Licencia Gemma: el uso comercial esta sujeto a los terminos de Gemma, que imponen restricciones y obligaciones de atribucion; revisar antes de desplegar en produccion.
-- El repositorio solo contiene el adaptador: es necesario descargar y cargar el modelo base MamayLM-Gemma-3-4B-IT-v1.0, con su propio peso y requisitos de VRAM.
-- Sin datos publicados de latencia, throughput ni comportamiento en produccion; el modelo se entreno en una unica T4, lo que limita las garantias de robustez.
-- La torre de vision esta congelada y no se entrena; no debe asumirse capacidad multimodal en este adaptador.
+- El adaptador esta entrenado exclusivamente para problemas de matematicas de quinto de primaria en ucraniano; su rendimiento fuera de ese dominio o idioma no esta evaluado y previsiblemente sera pobre.
+- Riesgo de alucinacion en pasos intermedios: aunque el rejection sampling filtro soluciones incorrectas, el modelo puede producir razonamientos plausibles con errores aritmeticos en problemas fuera de la distribucion de entrenamiento.
+- El dataset de entrenamiento es pequeno (2.178 ejemplos de 1.215 problemas) y proviene de un unico corpus (Kmit Math 5), lo que limita la generalizacion a otros formatos o niveles educativos.
+- La licencia es la de Gemma (Gemma Terms of Use), no una licencia de codigo abierto permisiva; el uso comercial esta sujeto a las restricciones y obligaciones de dichos terminos.
+- El formato de salida es rigido (`Відповідь: <число>`); cambios en el prompt pueden degradar la adherencia al formato y romper el parseo automatico.
+- El entrenamiento se realizo con QLoRA 4-bit y computo en float32 por limitaciones de la T4; los pesos fusionados en bf16 pueden presentar diferencias menores de precision respecto al adaptador original (0,9673 frente a 0,9608 en validacion).
+- No se documentan sesgos especificos, evaluaciones de seguridad ni pruebas en produccion; es un artefacto academico sin garantias de robustez.
+- El repositorio tiene muy poca traccion (23 descargas, 0 likes) y no hay evidencia de uso independiente que valide los resultados reportados.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/dunno-mrgrt/MamayLM-4B-grade5-math-uk-lora
+- Adaptador LoRA en Hugging Face: https://huggingface.co/dunno-mrgrt/MamayLM-4B-grade5-math-uk-lora
+- Pesos fusionados en 16-bit para vLLM: https://huggingface.co/dunno-mrgrt/MamayLM-4B-grade5-math-uk-merged
 - Modelo base: https://huggingface.co/INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0
-- Modelo profesor (destilacion): https://huggingface.co/Qwen/Qwen3-4B
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.
+- Modelo profesor: https://huggingface.co/Qwen/Qwen3-4B
+- Codigo e informe del trabajo: https://github.com/marharytapaduchak/hw4-ai-Ukrainian-School-Math

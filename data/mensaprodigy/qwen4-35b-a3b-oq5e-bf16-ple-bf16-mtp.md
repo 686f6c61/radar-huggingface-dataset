@@ -2,86 +2,86 @@
 
 ## Resumen
 
-MensaProdigy Qwen4-35B-A3B-oQ5e-BF16-PLE-BF16-MTP es una cuantizacion mixta del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario mensaprodigy. Se trata de un derivado orientado al runtime oMLX (implementacion de MLX para Apple Silicon) que reduce el peso del modelo original mediante una cuantizacion de 5 bits "enhanced oQe" con tamano de grupo 64, manteniendo en BF16 los tensores mas sensibles: los de PLE (probablemente positional/length embedding o componente equivalente), el predictor MTP (multi-token prediction) y los tensores de vision.
+Esta ficha describe la cuantización `mensaprodigy/Qwen4-35B-A3B-oQ5e-BF16-PLE-BF16-MTP`, una versión de precisión mixta del modelo multimodal Qwen4-35B-A3B publicado por Qwen (Alibaba). No se trata de un modelo entrenado desde cero, sino de una redistribución de pesos cuantizados orientada al ecosistema oMLX, pensada para ejecutar el modelo original en hardware Apple Silicon con un consumo de memoria reducido. El autor de la cuantización es el usuario de Hugging Face mensaprodigy.
 
-El modelo base es un Mixture of Experts de 35.000 millones de parametros totales y 3.000 millones activos (la nomenclatura A3B lo indica), con capacidad multimodal image-text-to-text. Esta version cuantizada ocupa aproximadamente 68,6 GB en disco, lo que la hace viable en equipos Apple Silicon de gama alta con memoria unificada amplia, un segmento donde las alternativas de 70B en BF16 no caben.
+El modelo base es un MoE (mixture of experts) con 35B de parámetros nominales y aproximadamente 3B activos por token, según la nomenclatura A3B. La cuantización conserva el núcleo en 5 bits (oQe, group size 64) mientras mantiene en BF16 los tensores PLE, el predictor MTP y los tensores de visión. El payload indexado ocupa unos 68,6 GB, y el repositorio completo, 70,3 GB. Los safetensors declaran 56.823.261.843 parámetros totales, cifra que corresponde a los pesos almacenados tras la mezcla de precisiones.
 
-La relevancia de esta ficha es doble: por un lado documenta una receta de cuantizacion mixta concreta (5 bits en el nucleo, BF16 en componentes criticos) y, por otro, advierte de que se trata de una publicacion de terceros sin benchmarks de inferencia ni validacion independiente, con cero descargas y creada en diciembre de 2026. El autor no proporciona datos de rendimiento, idiomas ni evaluaciones, por lo que buena parte de las especificaciones tecnicas quedan como "no disponible".
+Su relevancia actual es doble: por un lado, permite desplegar un modelo multimodal de gran tamaño en entornos locales con MLX; por otro, incorpora la actualización del cabezal MTP del 7 de diciembre del upstream, orientada a acelerar la decodificación especulativa. La licencia es Apache-2.0, heredada del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) multimodal, segun el modelo base Qwen4-35B-A3B; detalles finos no disponibles |
-| Parametros totales | 35B (heredado del nombre del modelo base) |
-| Parametros activos | 3B (heredado del sufijo A3B del modelo base) |
+| Arquitectura | Transformer MoE multimodal (qwen4_moe), con cabezal MTP para decodificación especulativa |
+| Parámetros totales | 56.823.261.843 (safetensors del repo cuantizado); nomenclatura del modelo base: 35B |
+| Parámetros activos | Aproximadamente 3B por token (sufijo A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Nucleo en 5 bits oQe (group size 64, calibracion enhanced); PLE, MTP y vision en BF16 |
+| Tipos de cuantización | oQ5e de 5 bits (group size 64) en el núcleo; BF16 en PLE, MTP y tensores de visión |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Shards indexados para transformers/oMLX (peso total aproximado 68,6 GB), con sidecars BF16 separados para PLE y MTP |
+| Formato de pesos | safetensors (indexados), con shards sidecar en BF16; configuración y tokenizer/processor incluidos |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 35B parametros totales y 3B activos por token, con capacidad multimodal (pipeline image-text-to-text). Incluye componentes MTP (multi-token prediction) y PLE, que el autor de la cuantizacion preserva en BF16 por su sensibilidad a la precision reducida. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original dentro de la informacion proporcionada.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con capacidades multimodales (pipeline image-text-to-text). Esta distribución no aporta información sobre el entrenamiento original: no se detallan el número de tokens, la composición del dataset ni si hubo RLHF o DPO. Lo que sí documenta el autor es el proceso de cuantización: núcleo en oQe de 5 bits con calibración mejorada y group size 64, tensores PLE en BF16 en shards dedicados, predictor MTP en BF16 en un sidecar separado y tensores de visión también en BF16.
 
-La innovacion tecnica de esta publicacion es la receta de cuantizacion: cuantizacion de 5 bits con tamano de grupo 64 y calibracion "enhanced" en el nucleo de pesos, mientras que los tensores de PLE, el predictor MTP y los tensores de vision se mantienen en BF16 en shards sidecar dedicados. El repositorio incluye indice del modelo, configuracion, tokenizer y ficheros de processor, ademas de un BUILD-MANIFEST.txt con detalles de build y validacion de tensores (sin rutas locales). El autor indica que el modelo debe usarse con oMLX 0.8.5 o superior y que no incluye benchmark de inferencia en esta release.
+La innovación técnica destacable es la conservación del cabezal MTP (multi-token prediction) en BF16, actualizado a la revisión del 7 de diciembre del upstream (commit e45bb952), en la que los 31 tensores BF16 modificados pertenecían precisamente al MTP. Este cabezal habilita decodificación especulativa, es decir, la generación de varios tokens por paso con verificación posterior, lo que reduce la latencia de inferencia. El autor indica que la actualización está orientada a la velocidad de decodificación especulativa, aunque no publica benchmarks de inferencia en esta release.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: heredadas del modelo base Qwen4-35B-A3B, aunque no verificadas en esta cuantizacion.
-- Procesamiento multimodal image-text-to-text: el pipeline declarado es image-text-to-text y los tensores de vision se conservan en BF16.
-- Prediccion multi-token (MTP): el predictor MTP se mantiene en BF16 como sidecar, lo que sugiere soporte de decodificacion especulativa o multi-token en el runtime.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (thinking mode, audio, etc.): no disponibles.
+- Generación de texto y razonamiento multimodal: el pipeline image-text-to-text indica entrada conjunta de imagen y texto.
+- Procesamiento de imágenes: los tensores de visión se conservan en BF16, por lo que la rama visual no está degradada por la cuantización.
+- Decodificación especulativa mediante el cabezal MTP en BF16, con potencial de aceleración en la generación autoregresiva.
+- Capacidades de mezcla de expertos: activación de aproximadamente 3B parámetros por token, lo que reduce el coste computacional frente a un modelo denso del mismo tamaño.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el payload de aproximadamente 68,6 GB encaja en equipos con memoria unificada de 96 GB o superior, permitiendo ejecutar un MoE de 35B en local mediante oMLX 0.8.5 o superior.
-- Prototipado multimodal en estacion de trabajo: al conservar los tensores de vision en BF16, sirve para experimentar con tareas image-text-to-text en local sin depender de APIs externas.
-- Evaluacion de recetas de cuantizacion mixta: util para investigadores que quieran comparar la perdida de calidad de una cuantizacion 5-bit oQe con sidecars BF16 frente al modelo original en BF16.
-- Desarrollo de asistentes con contexto largo (si el modelo base lo soporta): el MoE con 3B activos reduce el coste por token frente a un denso de 35B, adecuado para conversaciones multi-turno en local.
-- Generacion de codigo asistida en local: si el modelo base conserva sus capacidades de codigo, esta version permite integrarlo en editores o pipelines sin enviar codigo a la nube.
-- Fine-tuning ligero o adaptadores sobre la version cuantizada: para experimentos de bajo coste donde no se requiera precision completa, aunque la cuantizacion puede limitar la calidad del ajuste.
-- Educacion e investigacion: como ejemplo practico de publicacion de pesos cuantizados con manifiesto de build y validacion de tensores.
+- Inferencia local en Apple Silicon: el formato oMLX y la cuantización de 5 bits permiten ejecutar el modelo con oMLX 0.8.5 o superior en equipos con memoria unificada amplia, evitando depender de GPUs dedicadas.
+- Análisis de documentos con imágenes: al conservar la rama visual en BF16, el modelo puede procesar capturas, diagramas o páginas escaneadas junto con instrucciones textuales en un mismo prompt.
+- Prototipado de asistentes multimodales: útil para validar flujos de conversación que combinan imagen y texto antes de migrar a infraestructura de producción.
+- Decodificación de baja latencia en local: el cabezal MTP en BF16 está pensado para decodificación especulativa, lo que resulta adecuado en escenarios interactivos donde la latencia por token es crítica.
+- Investigación sobre cuantización de precisión mixta: el repositorio incluye un BUILD-MANIFEST.txt con detalles de construcción y validación de tensores, lo que lo convierte en un caso de estudio para quienes investigan técnicas oQe y sidecars BF16.
+- Evaluación comparativa de MoE multimodal: sirve para medir el impacto de la cuantización del núcleo frente al modelo base en tareas de imagen-texto, manteniendo la rama visual intacta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que esta release no incluye benchmark de inferencia, y no se proporcionan datos del modelo base Qwen4-35B-A3B en la informacion recibida. Cualquier cifra de MMLU, HumanEval, GSM8K u otras no puede atribuirse a esta cuantizacion sin validacion independiente.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que esta release no incluye ningún benchmark de inferencia.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: aproximadamente 68,6 GB solo para pesos; con overhead de runtime, KV cache y contexto, se recomienda un minimo de 80-96 GB de memoria.
-- GPU recomendadas: en el ecosistema oMLX, equipos Apple Silicon con memoria unificada de 96 GB o mas (por ejemplo, Mac Studio M2 Ultra o M3 Ultra). En CUDA no se garantiza compatibilidad con este formato concreto.
-- Cabe en consumer GPU: improbable en GPUs consumer de 24 GB (RTX 4090) o 32 GB; requeriria descarga parcial o cuantizacion adicional no incluida.
-- Opciones de despliegue: oMLX 0.8.5 o superior (runtime objetivo declarado); transformers como libreria declarada. vLLM, llama.cpp, Ollama o TGI no estan confirmados para este formato.
-- Latencia y throughput: no disponibles.
+- VRAM o memoria unificada estimada: el payload indexado ocupa aproximadamente 68,6 GB, por lo que se necesita un equipo con al menos esa cantidad de memoria disponible para cargar los pesos en memoria.
+- GPU dedicadas: no se documenta soporte para CUDA en esta distribución; el formato está orientado a oMLX.
+- Apple Silicon: el destino principal es hardware Apple con memoria unificada de 96 GB o superior, dado el tamaño del payload y el margen necesario para el contexto y el runtime.
+- Cabe en GPU de consumo: no de forma directa; una RTX 4090 con 24 GB no puede alojar los 68,6 GB del payload sin offloading, y esta distribución no está pensada para ese escenario.
+- Opciones de despliegue: oMLX 0.8.5 o superior es el runtime indicado por el autor. Otros runtimes (vLLM, llama.cpp, Ollama, TGI) no están documentados para estos pesos.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| MensaProdigy Qwen4-35B-A3B-oQ5e-BF16-PLE-BF16-MTP | 35B | 3B | no disponible | Apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 35B | 3B | no disponible | Apache-2.0 | Hugging Face (modelo original) |
-| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento comparativo entre esta cuantizacion y el modelo base ni con otros MoE de la misma categoria en la informacion proporcionada.
+| Qwen4-35B-A3B (base) | 35B nominales, ~3B activos | no disponible | Apache-2.0 | safetensors BF16 | Referencia de calidad; mayor huella de memoria |
+| Esta cuantización oQ5e | 56,8B almacenados, ~3B activos | no disponible | Apache-2.0 | safetensors mixtos (5 bits + BF16) | Payload de ~68,6 GB, orientado a oMLX |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Publicacion de terceros: no es una release oficial de Qwen; la calidad de la cuantizacion no ha sido validada de forma independiente.
-- Sin benchmarks: el autor no incluye evaluacion de inferencia, por lo que se desconoce la degradacion respecto al modelo base en BF16.
-- Cero descargas y cero likes: no hay evidencia de uso en produccion ni retroalimentacion de la comunidad.
-- Compatibilidad limitada: disenado para oMLX 0.8.5 o superior; no se garantiza funcionamiento en vLLM, llama.cpp, Ollama, TGI u otros runtimes.
-- Requisitos de memoria elevados: 68,6 GB de pesos mas overhead hacen inviable su ejecucion en GPUs consumer convencionales.
-- Idiomas, contexto y capacidades especiales no documentados: no se puede confirmar el comportamiento multilingue ni el soporte de tool calling sin pruebas propias.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; la cuantizacion puede amplificarlo en tareas de razonamiento o matematicas.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar la licencia y los terminos del modelo base Qwen4-35B-A3B y citar correctamente la procedencia.
-- Fecha de creacion futura (2026-12-04): conviene verificar la integridad del repositorio y la revision del modelo base referenciada (849378c8db0d4537b7c6731738147378729d8920) antes de usarlo en produccion.
+- No se han publicado benchmarks: no hay evidencia cuantitativa sobre la degradación de calidad provocada por la cuantización de 5 bits del núcleo frente al modelo base en BF16.
+- Dependencia de runtime: el autor especifica oMLX 0.8.5 o superior; otros frameworks no están validados y pueden no cargar correctamente los shards sidecar.
+- Huella de memoria elevada: 68,6 GB de payload limitan el despliegue a equipos con memoria unificada muy amplia; no es viable en GPUs de consumo convencionales.
+- Idiomas soportados no documentados: no se puede confirmar el comportamiento multilingüe sin consultar la model card del modelo base.
+- Riesgo de alucinación: no cuantificado en esta release; aplica el comportamiento del modelo base, no evaluado aquí.
+- Sesgos: no documentados en la información proporcionada.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar los términos del modelo base y las obligaciones de atribución.
+- Repositorio con pocas señales de adopción: 212 descargas y 0 likes en el momento de la consulta, lo que reduce la validación comunitaria disponible.
+- Trazabilidad: el BUILD-MANIFEST.txt omite rutas locales del sistema de ficheros, lo que limita la reproducibilidad exacta del proceso de construcción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mensaprodigy/Qwen4-35B-A3B-oQ5e-BF16-PLE-BF16-MTP
+- Repositorio de la cuantización: https://huggingface.co/mensaprodigy/Qwen4-35B-A3B-oQ5e-BF16-PLE-BF16-MTP
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Commit del upstream con la actualización MTP del 7 de diciembre: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb9529f2e6c3f4c2c91984926a3e1619f296d

@@ -2,95 +2,90 @@
 
 ## Resumen
 
-FakeDetect para Windows es un paquete de distribucion publicado en Hugging Face por el usuario x0rium que empaqueta un detector local de texto generado por maquina para ruso e ingles. No se trata de un modelo de lenguaje generativo, sino de un clasificador de deteccion de texto sintetico (AI-text-detection) distribuido como instalador ejecutable para Windows x64, con runtime ONNX Runtime y cuantizacion INT8 como parte del stack declarado en las etiquetas del repositorio.
+FakeDetect para Windows es una aplicacion de escritorio empaquetada como instalador para Windows x64 que implementa un detector local de texto generado por maquina en ruso e ingles. El repositorio, publicado por el usuario x0rium, no contiene pesos de un modelo en el sentido habitual, sino un binario ejecutable (FakeDetect-Setup-0.2.4-x64.exe, 3,29 GiB) que incluye el runtime ONNX Runtime y un modelo cuantizado a int8 para ejecucion en CPU y GPU NVIDIA. El modelo principal funciona sin conexion a internet y selecciona automaticamente el dispositivo de computo disponible.
 
-La propuesta del autor es evitar la instalacion manual de dependencias: el instalador incluye un motor compacto en INT8 que funciona en local sin necesidad de instalar Python, Git ni CUDA Toolkit por separado. Requiere Windows de 64 bits (10 version 1809 o superior, recomendado Windows 11) y una tarjeta grafica NVIDIA con driver actualizado. El paquete ocupa 1,94 GiB y el autor indica que se reserven al menos 6 GB libres durante la instalacion.
+El problema que resuelve es la deteccion de texto sintetico en entornos de escritorio donde no se desea enviar contenido a servicios en la nube. La aplicacion informa de un modo de ejecucion en CPU (recomendado con 16 GB de RAM) y otro acelerado por GPU, con degradacion automatica a CPU si CUDA no esta disponible. Se menciona ademas una segunda deteccion opcional basada en el modelo GigaCheck, que no se incluye en el instalador y requiere GPU NVIDIA.
 
-El repositorio no incluye informacion sobre la arquitectura interna del detector, el numero de parametros, la longitud de contexto ni los datos de entrenamiento. La model card menciona que existe un modelo mayor denominado GigaCheck que no se distribuye con el instalador y que el usuario puede descargar aparte desde la propia interfaz, pero no se aportan especificaciones tecnicas sobre el.
+La relevancia actual es limitada por su naturaleza cerrada: no se publican pesos en formato safetensors ni GGUF, no se documenta la arquitectura del clasificador, no hay benchmarks y la licencia no esta declarada. El repositorio ocupa 5,6 GB y no registra descargas ni likes en el momento de la consulta, lo que sugiere un proyecto reciente y de alcance reducido. El identificador de fecha de creacion (2026-10-06) resulta anomalo respecto a la fecha actual y debe tratarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repo declara ONNX Runtime con cuantizacion INT8) |
+| Arquitectura | no disponible (clasificador de texto ejecutado con ONNX Runtime; no se documenta la topologia) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica / no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 (motor compacto incluido en el instalador) |
-| Idiomas soportados | ruso (ru) e ingles (en) |
+| Tipos de cuantizacion | int8 (segun etiquetas del repositorio) |
+| Idiomas soportados | rusо (ru), ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (runtime ONNX Runtime; el artefacto publicado es un instalador .exe, no pesos sueltos) |
-| Tamano del repositorio | 2,1 GB |
-| Tamano del instalador | 2 080 866 671 bytes (1,94 GiB), version 0.2.3 |
-| Plataforma | Windows x64 (10 build 1809+ o Windows 11) |
-| Aceleracion | GPU NVIDIA con driver actualizado |
+| Formato de pesos | no disponible; el artefacto distribuido es un instalador .exe con runtime ONNX Runtime embebido |
+| Tamano del repositorio | 5,6 GB |
+| Tamano del instalador | 3 533 504 248 bytes (3,29 GiB) |
+| Plataforma | Windows 10 1809 o superior (x64); recomendado Windows 11 |
+| Aceleracion | CPU y GPU NVIDIA (seleccion automatica de dispositivo) |
+| Modelo auxiliar | GigaCheck, descarga opcional, requiere GPU NVIDIA |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada en el repositorio sobre la arquitectura del detector, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO. Las unicas pistas tecnicas son las etiquetas del repositorio, que apuntan a un clasificador ejecutado sobre ONNX Runtime y cuantizado a INT8 para reducir el consumo de recursos en el equipo del usuario final.
+No se dispone de informacion sobre la arquitectura interna del clasificador. Las etiquetas del repositorio indican el uso de ONNX Runtime con cuantizacion int8, lo que sugiere un modelo transformer o similar exportado a ONNX y optimizado para inferencia en CPU. No se documentan el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens utilizados ni si se aplicaron tecnicas de ajuste como RLHF o DPO.
 
-El autor distingue dos componentes: un motor compacto en INT8 que se instala junto con la aplicacion y un modelo de mayor tamano llamado GigaCheck que el usuario puede descargar de forma opcional desde la interfaz. No se documentan diferencias de arquitectura, rendimiento o requisitos entre ambos, ni se publican pesos, configuraciones de tokenizer o scripts de entrenamiento en el repositorio.
+La model card describe unicamente el empaquetado y el comportamiento de la aplicacion: un runtime CPU completo introducido en la version 0.2.4, degradacion automatica a CPU cuando no hay GPU NVIDIA o CUDA falla, y un segundo detector opcional (GigaCheck) que se descarga desde la interfaz y exige GPU. No hay informacion sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento.
 
 ## Capacidades
 
-- Deteccion de texto generado por maquina en ruso e ingles, segun la descripcion del propio autor.
-- Ejecucion completamente local: el motor INT8 va incluido en el instalador y no requiere conexion a servicios externos.
-- Funcionamiento sin dependencias manuales: no hace falta instalar Python, Git ni CUDA Toolkit por separado.
-- Aceleracion por GPU NVIDIA, con el driver del sistema como unico requisito adicional.
-- Descarga opcional de un segundo modelo de mayor tamano (GigaCheck) desde la interfaz de la aplicacion.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni modo de pensamiento. Es, segun la informacion disponible, una herramienta de clasificacion, no un modelo generativo.
+- Deteccion de texto generado por maquina en ruso e ingles, segun las etiquetas y la descripcion del autor.
+- Ejecucion local sin conexion a internet para el modelo principal.
+- Seleccion automatica de dispositivo: CPU o GPU NVIDIA.
+- Generacion de informes en HTML desde la interfaz, segun el registro de pruebas del autor.
+- Descarga opcional e integrada del modelo auxiliar GigaCheck desde la propia aplicacion.
+- Verificacion de integridad del instalador mediante SHA-256 y un manifiesto JSON adjunto.
+- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, audio, tool calling ni razonamiento multi-paso: se trata de un clasificador, no de un modelo generativo de proposito general.
 
 ## Casos de uso
 
-- Moderacion de contenido en plataformas en ruso e ingles: el clasificador puede marcar textos sospechosos de haber sido generados automaticamente antes de su publicacion, ejecutandose en local para no enviar contenido de usuarios a terceros.
-- Verificacion editorial en medios: un redactor o editor puede pasar un articulo por la herramienta para obtener una senal adicional antes de publicarlo, especialmente en flujos donde se reciben colaboraciones externas.
-- Deteccion de spam y resenas falsas en comercio electronico: el motor INT8 procesa lotes de resenas en el propio equipo del analista, sin depender de APIs externas ni de cuotas de servicio.
-- Revision academica de entregas: docentes pueden comprobar de forma orientativa si un trabajo en ruso o ingles presenta patrones de generacion automatica, siempre como indicio y no como prueba concluyente.
-- Filtrado previo en pipelines de datos: antes de incorporar un corpus en ruso o ingles a un proceso de entrenamiento o analisis, la herramienta puede descartar documentos de origen sintetico no deseado.
-- Analisis forense de comunicaciones: en investigaciones internas, permite clasificar grandes volumenes de mensajes sin salir del equipo, lo que ayuda a cumplir requisitos de confidencialidad.
-- Uso en estaciones de trabajo con GPU NVIDIA modestas o de gama alta: al distribuirse como instalador con un motor INT8, esta pensado para analistas que no quieren montar un entorno Python completo.
+- Moderacion de contenido en foros y comunidades en ruso e ingles: el detector puede ejecutarse localmente sobre mensajes entrantes para marcar posibles textos generados por IA sin enviar datos a terceros, lo que facilita el cumplimiento de politicas de privacidad.
+- Verificacion editorial en redacciones: un periodista puede pasar articulos o comunicados recibidos por el clasificador antes de publicarlos, con un informe HTML como evidencia del analisis.
+- Revision academica de trabajos: departamentos docentes pueden comprobar ensayos en ruso o ingles en equipos de escritorio estandar, dado que el modo CPU esta pensado para funcionar con 16 GB de RAM.
+- Analisis forense de comunicaciones: equipos de seguridad pueden inspeccionar correos o mensajes sospechosos de forma offline en estaciones Windows aisladas, sin dependencia de servicios externos.
+- Auditoria de contenidos generados en pipelines internos: empresas que producen texto con IA pueden usar el detector como control de calidad para etiquetar salidas sinteticas antes de su publicacion.
+- Despliegue en entornos con GPU de consumo: en estaciones con NVIDIA RTX 4090 el autor reporta pruebas de analisis en GPU, lo que permite procesar lotes mayores con menor latencia que en CPU.
+- Formacion y demostraciones: al ser un instalador autocontenido sin necesidad de Python, Git ni CUDA Toolkit, resulta util para talleres donde se quiera ilustrar la deteccion de texto sintetico sin configurar entornos de desarrollo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall, F1 ni comparaciones con otros detectores. Solo se mencionan observaciones cualitativas: en CPU, los trabajos largos tardan varios minutos; en GPU, el analisis se acelera, aunque no se aportan cifras de latencia ni de throughput.
 
 ## Requisitos de hardware
 
-- Sistema operativo: Windows de 64 bits, version 10 build 1809 o superior; el autor recomienda Windows 11.
-- GPU: tarjeta NVIDIA compatible con driver actualizado. No se detalla VRAM minima.
-- VRAM estimada para inferencia: no disponible.
-- Almacenamiento: al menos 6 GB libres durante la instalacion; el instalador pesa 1,94 GiB.
-- Equipo de referencia declarado: el autor indica que el instalador se probo en Windows 11 con una NVIDIA GeForce RTX 4090, cubriendo instalacion limpia, actualizacion sobre version previa, arranque del motor compacto y desinstalacion.
-- Cabe en GPU de consumo: no se especifica, pero el requisito de GPU NVIDIA y el uso de INT8 sugieren orientacion a equipos de escritorio con grafica dedicada.
-- Opciones de despliegue: instalador .exe (FakeDetect-Setup-0.2.3-x64.exe) con runtime ONNX Runtime. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Sistema operativo: Windows 10 version 1809 o superior en x64; recomendado Windows 11.
+- Memoria RAM: 16 GB recomendados para el modo CPU.
+- GPU: NVIDIA opcional con driver actualizado; acelera la deteccion. El modelo auxiliar GigaCheck requiere GPU NVIDIA.
+- Espacio en disco: al menos 12 GB libres durante la instalacion; aproximadamente 5 GB tras instalar.
+- VRAM estimada: no disponible.
+- GPUs recomendadas: no se especifican modelos concretos; el autor verifico el funcionamiento con una NVIDIA RTX 4090.
+- Compatibilidad con GPU de consumo: probable en tarjetas NVIDIA con soporte CUDA, aunque no se detalla la VRAM minima.
+- Opciones de despliegue: instalador Windows autocontenido con ONNX Runtime; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; solo se indica que en CPU los trabajos largos tardan varios minutos.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de parametros, contexto, rendimiento ni licencia de este paquete, por lo que no es posible establecer una comparacion cuantitativa fiable con otras alternativas de deteccion de texto generado. El unico modelo relacionado mencionado en la documentacion es GigaCheck, que el propio autor referencia como opcion de mayor tamano descargable aparte, pero sin especificaciones publicadas en este repositorio.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| x0rium/fakedetect-windows | no disponible | no disponible | no disponible | no disponible | Instalador Windows x64 en Hugging Face |
-| GigaCheck | no disponible | no disponible | no disponible | no disponible | Mencionado como descarga opcional desde la interfaz |
-| Otras alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye comparaciones con otros detectores de texto generado por IA, y las diferencias de formato (instalador cerrado frente a pesos abiertos) dificultan una comparacion directa con modelos publicados en Hugging Face.
 
 ## Limitaciones y advertencias
 
-- El repositorio no declara licencia, por lo que el uso comercial queda en una situacion juridica indeterminada hasta que el autor lo aclare.
-- No se publican datos de precision, recall, tasa de falsos positivos ni benchmarks, de modo que no hay evidencia cuantitativa de su fiabilidad como detector.
-- Cobertura limitada a ruso e ingles; no se documenta soporte para otros idiomas.
-- Un detector de texto generado es una herramienta probabilistica: puede clasificar como sintetico un texto humano y viceversa. No deberia usarse como prueba concluyente en contextos academicos, laborales o legales.
-- El instalador no esta firmado con certificado Authenticode, por lo que Windows SmartScreen puede avisar de "editor desconocido". El autor proporciona un SHA-256 y un manifiesto JSON para verificar la integridad del archivo.
-- El ejecutable requiere una GPU NVIDIA; no se documenta soporte para AMD, Intel ni ejecucion exclusiva en CPU.
-- No se detalla el tratamiento de datos: al ser una herramienta local, el procesamiento ocurre en el equipo, pero la descarga opcional de GigaCheck implica trafico de red que conviene revisar.
-- El contacto indicado en la model card es una direccion de correo personal, sin repositorio de codigo, paper ni canal de incidencias asociado.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que se trata de una publicacion sin validacion externa visible.
-- El modelo se distribuye como aplicacion de escritorio, no como pesos reutilizables; no es posible integrarlo directamente en un pipeline propio sin pasar por la interfaz o extraer el runtime del instalador.
+- Licencia no declarada: no se especifican condiciones de uso comercial, redistribucion ni modificacion; esto supone un riesgo juridico para produccion.
+- Ausencia de pesos y de arquitectura documentada: imposible auditar el modelo, reproducir el entrenamiento o integrarlo en pipelines propios mas alla de la aplicacion de escritorio.
+- Solo cubre ruso e ingles; no hay soporte declarado para castellano ni otros idiomas.
+- Riesgo de falsos positivos y negativos inherente a cualquier detector de texto, agravado por la falta de benchmarks publicados.
+- El instalador no esta firmado con Authenticode, por lo que Windows SmartScreen puede mostrar advertencias de editor desconocido; la verificacion debe hacerse manualmente con el SHA-256 indicado.
+- Dependencia de la plataforma Windows x64: no hay versiones para Linux ni macOS.
+- El modelo auxiliar GigaCheck no se incluye y exige GPU NVIDIA, lo que limita su uso en equipos sin tarjeta grafica dedicada.
+- Las fechas del repositorio (creacion en octubre de 2026) resultan anomalas y conviene tratarlas con escepticismo.
+- Sin descargas ni likes registrados: no hay evidencia de uso comunitario ni de validacion independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/x0rium/fakedetect-windows
-- Instalador FakeDetect 0.2.3 para Windows x64: https://huggingface.co/x0rium/fakedetect-windows/resolve/main/FakeDetect-Setup-0.2.3-x64.exe?download=true
-- SHA-256 del instalador: 9e367c4f6b833752f1fc7915b9cf58127dfd8b666b1571f9063f09cb2c9917a8
-- Contacto indicado por el autor: nz123@rambler.ru
+- Repositorio en Hugging Face: https://huggingface.co/x0rium/fakedetect-windows
+- Instalador FakeDetect 0.2.4 para Windows x64: https://huggingface.co/x0rium/fakedetect-windows/resolve/main/FakeDetect-Setup-0.2.4-x64.exe?download=true
+- Contacto del autor: nz123@rambler.ru

@@ -2,92 +2,106 @@
 
 ## Resumen
 
-Poneglyph ReaderNet es un paquete de inferencia para navegador desarrollado por Remidesbois, integrado en la aplicación Poneglyph, que resuelve el problema de detectar y ordenar los elementos de lectura en páginas de cómic y manga. Combina tres artefactos ONNX: un detector de bocadillos de diálogo (YOLO26n), un detector de paneles con segmentación (YOLO11n-seg) y un grafo de ordenación con dos cabezas MLP independientes que asignan el orden de lectura de paneles y de bocadillos dentro de cada panel. El modelo está pensado para ejecutarse íntegramente en el navegador mediante ONNX Runtime, sin necesidad de servidor.
+Poneglyph-ReaderNet es un modelo de visión por computador orientado a la comprensión de la estructura de páginas de manga. Detecta bocadillos (bubbles) y viñetas (panels), asigna cada bocadillo a su viñeta correspondiente y establece un orden de lectura tanto de viñetas como de bocadillos dentro de cada viñeta. Forma parte de la etapa de "page-understanding" del proyecto Poneglyph, cuyo objetivo es alimentar reconocedores OCR como PP-OCRv6 SmallRec para digitalizar y traducir manga de forma automática.
 
-El modelo se distribuye bajo licencia AGPL-3.0 y está diseñado específicamente para el dominio del cómic y el manga, no para imágenes generales. Su relevancia actual radica en que permite automatizar el flujo de lectura de páginas escaneadas o digitales, una tarea que tradicionalmente requería anotación manual. Los artefactos incluyen un manifiesto con hashes inmutables y un informe de paridad numérica entre las versiones originales y las fusionadas, lo que facilita la reproducibilidad y auditoría.
+El modelo lo desarrolla Remidesbois y se distribuye en formato ONNX para su uso con onnxruntime. No es un modelo de lenguaje: es un pipeline compuesto por dos detectores YOLO (uno para bocadillos, YOLO26n, y otro para viñetas, YOLO11n-seg) más dos cabezas MLP independientes que puntúan el orden de lectura. El repositorio ocupa aproximadamente 0,1 GB y la licencia es AGPL-3.0.
 
-## Especificaciones técnicas
+La relevancia actual reside en que la versión de entrenamiento del 3 de noviembre de 2026 recalibra el umbral de confianza del detector de bocadillos de 0,45 a 0,25, reduciendo las anotaciones no detectadas en validación de 16 a 7 sin aumentar las predicciones no emparejadas. Es un modelo muy específico de nicho, con cero descargas y cero likes en el momento de la consulta, pensado para integración dentro de un pipeline propietario.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26n (detección de bocadillos), YOLO11n-seg (detección de paneles con segmentación), MLP heads (ordenación) |
+| Arquitectura | Pipeline de dos detectores YOLO (YOLO26n para bocadillos, YOLO11n-seg para viñetas) + cabezas MLP de ordenación |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantizacion | no disponible (formato ONNX estándar) |
-| Idiomas soportados | no disponible (modelo visual, independiente del idioma del texto) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (el dataset de entrenamiento es manga en francés, One Piece) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | ONNX (`.onnx`), con manifiesto JSON y reporte de paridad |
+| Formato de pesos | ONNX (inferencia) y PyTorch `.pt` (checkpoints de entrenamiento) |
 
 ## Arquitectura y entrenamiento
 
-El paquete se compone de tres artefactos ONNX que se ejecutan en secuencia. El detector de bocadillos (`bubble_detector.onnx`) es un YOLO26n end-to-end que toma una imagen de 800×800 píxeles y produce 300 detecciones con 6 salidas (coordenadas, confianza y clase). El detector de paneles (`panel_detector.onnx`) es un YOLO11n-seg que procesa imágenes de 1504×1504 píxeles y genera máscaras de segmentación; en la aplicación web se utilizan sus cajas NMS y se representan como polígonos rectangulares de cuatro puntos para las funciones de ordenación.
+El sistema se compone de cuatro piezas. El detector de bocadillos es un YOLO26n con entrada `[1,3,800,800]` y salida `[1,300,6]`, con letterbox RGB sobre fondo gris. El detector de viñetas es un YOLO11n-seg con entrada `[1,3,1504,1504]`; la aplicación representa sus cajas detectadas como polígonos rectangulares de cuatro puntos para la ordenación. La ordenación se realiza mediante cabezas MLP independientes: `panel_features[*,96] -> panel_logits[*]` y `bubble_features[*,102] -> bubble_logits[*]`. El algoritmo de lectura detecta viñetas y bocadillos, ordena las viñetas sumando probabilidades sigmoideas por pares dirigidos, asigna cada bocadillo por contención de centro (la viñeta contenedora más pequeña, o en su defecto la frontera más cercana) y ordena los bocadillos de forma independiente dentro de cada viñeta. No existe un ordenador global de bocadillos.
 
-El tercer artefacto (`ordering.onnx`) es un único grafo ONNX que contiene dos cabezas MLP independientes: una para características de panel (entrada 96 dimensiones, salida logits por panel) y otra para características de bocadillo (entrada 102 dimensiones, salida logits por bocadillo). Estas cabezas se fusionaron en un solo archivo para reducir descargas y simplificar la configuración de sesiones de ONNX Runtime, pero sus predicciones son numéricamente idénticas a las exportaciones originales, como se verifica en el informe de paridad. El algoritmo de ordenación primero detecta paneles y bocadillos, luego ordena los paneles mediante pares dirigidos y probabilidades sigmoidales, asigna cada bocadillo al panel que lo contiene (o al más cercano si hay solapamiento), y finalmente ordena los bocadillos dentro de cada panel de forma independiente. No existe un ordenador global de bocadillos.
-
-No se han publicado detalles sobre el conjunto de entrenamiento, número de épocas, o técnicas de aumento de datos en la información disponible.
+El reentrenamiento del 3 de noviembre de 2026 se ejecutó en una RTX 4090 en RunPod con semilla 42, preservando los splits históricos de páginas: 1.065 páginas de entrenamiento y 127 de validación para el detector, tras excluir 5 páginas con anotaciones no validadas y recortar 2 cajas fuera de límites. Los umbrales y la selección de candidatos se congelaron antes del test final. Se generaron tres candidatos: YOLO26n a 800 px, un refinamiento a 1024 px y un candidato con cabeza entrenada a partir del checkpoint nativo recuperado (Ultralytics 8.4.48). El checkpoint nativo recuperado usa Ultralytics 8.4.48 y PyTorch 2.8.0; se recuperaron las 366 tensores de parámetros, copiando las cabezas de entrenamiento faltantes desde la cabeza exportada, y las estadísticas de batch-normalization originales no pudieron recuperarse, por lo que se usan estadísticas neutras congeladas. La paridad medida en 4 páginas reales y 39 detecciones arroja una diferencia máxima de caja de 0,00003052 px y de score de 0,00000303. Los candidatos reentrenados no mejoraron el criterio de selección, por lo que ninguno sustituye a los pesos activos.
 
 ## Capacidades
 
-- Detección de bocadillos de diálogo en páginas de cómic y manga con bounding boxes.
-- Detección de paneles con segmentación semántica (máscaras) y cajas delimitadoras.
-- Ordenación de paneles en orden de lectura (de izquierda a derecha y de arriba a abajo, según la convención).
-- Asignación de cada bocadillo a su panel correspondiente mediante contención del centro o proximidad al borde.
-- Ordenación de bocadillos dentro de cada panel de forma independiente.
-- Ejecución íntegra en navegador mediante ONNX Runtime (WebAssembly o WebGPU).
-- Formato de salida compatible con representación poligonal de cuatro puntos para integración en aplicaciones web.
+- Detección de bocadillos de diálogo en páginas de manga, con umbral de confianza calibrado a 0,25 en validación.
+- Detección y segmentación de viñetas mediante YOLO11n-seg a resolución 1504 px.
+- Asignación de cada bocadillo a su viñeta por contención del centro, con fallback a la frontera más cercana.
+- Ordenación de viñetas mediante ranking por suma de probabilidades sigmoideas por pares dirigidos.
+- Ordenación independiente de bocadillos dentro de cada viñeta (no hay ordenador global).
+- Integración como etapa previa a OCR (PP-OCRv6 SmallRec) en el pipeline Poneglyph.
+- Manejo de ejemplos de efectos de sonido (SFX) en el entrenamiento, sin omisión por clase.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües en el sentido de modelos de lenguaje.
 
 ## Casos de uso
 
-- Digitalización y archivado de cómics: dado un escaneo o imagen digital de una página, el modelo detecta automáticamente paneles y bocadillos, y genera un orden de lectura que puede usarse para crear versiones accesibles o reflow de texto.
-- Aplicaciones de lectura asistida: integración en lectores de cómic para resaltar el orden de lectura, permitir navegación por paneles o ampliar bocadillos individuales.
-- Traducción automática de manga: al detectar y ordenar bocadillos, se puede extraer el texto de cada uno (mediante OCR) y traducirlo manteniendo el orden correcto, facilitando la localización.
-- Accesibilidad para personas con discapacidad visual: el orden de lectura generado permite convertir la página en una secuencia narrativa que puede leerse en voz alta mediante síntesis de voz.
-- Análisis de narrativa visual: investigadores pueden usar el modelo para estudiar la estructura de paneles y la distribución de diálogos en diferentes obras.
-- Herramientas de edición y retoque: los editores pueden identificar rápidamente la ubicación de bocadillos y paneles para reemplazar texto o modificar el diseño sin perder el orden de lectura.
-- Generación de metadatos para bases de datos de cómics: el modelo puede producir anotaciones estructuradas (posiciones, orden, asignaciones) que alimentan catálogos digitales.
+- Digitalización de manga para traducción automática: ReaderNet identifica qué texto pertenece a cada viñeta y en qué orden debe leerse, lo que permite enviar los recortes de bocadillos al OCR en la secuencia correcta y reconstruir diálogos coherentes tras la traducción.
+- Pipeline de escaneo y archivado de colecciones: al detectar viñetas y bocadillos de forma estructurada, se pueden generar metadatos por página (número de viñetas, número de bocadillos, orden de lectura) útiles para indexación y búsqueda en bibliotecas digitales.
+- Preprocesado para OCR en producción: la calibración a 0,25 reduce los bocadillos no detectados de 16 a 7 sobre 1.193 bocadillos de validación, lo que disminuye las líneas de texto perdidas antes de la fase de reconocimiento.
+- Extracción de texto para accesibilidad: la ordenación por viñeta y bocadillo permite generar una transcripción secuencial legible por lectores de pantalla o motores de texto a voz, respetando el flujo de lectura del manga.
+- Análisis de layout para investigación en cómic computacional: el modelo sirve como componente reproducible para estudiar detección de paneles, segmentación y ordenación de lectura sobre el corpus histórico de Poneglyph.
+- Automatización de control de calidad en escaneos: la comparación entre bocadillos detectados y predicciones no emparejadas permite marcar páginas con anotaciones incompletas o layouts atípicos para revisión manual.
+- Integración en herramientas de edición de manga: los polígonos de viñeta y las cajas de bocadillo pueden alimentar interfaces de recorte, rotulación o limpieza (inpainting) de texto original.
 
 ## Benchmarks y rendimiento
 
-Los datos de validación reportados en la model card son los siguientes:
+Selección del detector de bocadillos en validación (2026-11-03), con emparejamiento uno a uno por IoU ≥ 0,5 sobre 1.193 bocadillos de validación:
 
-| Métrica | Resultado |
-|---|---|
-| Orden de paneles con polígonos anotados (páginas exactas) | 51/51 (100%) |
-| Orden de bocadillos con detector compartido y paneles anotados (paneles multi-bocadillo exactos) | 132/138 (95.65%) |
-| Orden de bocadillos con pipeline anterior publicado | 127/138 (92.03%) |
-| Orden de paneles con rectángulos como polígonos de cuatro puntos | 51/51 (100%) |
-| Orden de bocadillos con rectángulos como polígonos de cuatro puntos | 131/139 (94.24%) |
-| End-to-end con paneles predichos y cajas de bocadillo de referencia | 125/139 (89.93%) |
-| Precisión de asignación bocadillo-a-panel | 428/438 (97.72%) |
+| Detector | Confianza | Anotaciones no detectadas | Predicciones no emparejadas |
+|---|---:|---:|---:|
+| Producción existente (baseline) | 0,45 | 16 | 2 |
+| **Producción existente, seleccionada** | **0,25** | **7** | **2** |
+| YOLO26n reentrenado, 800 px | 0,25 | 8 | 14 |
+| Detector recuperado, cabeza entrenada, 800 px | 0,25 | 7 | 5 |
+| YOLO26n reentrenado, refinamiento 1024 px | 0,25 | 7 | 8 |
 
-No se han publicado resultados en benchmarks estándar de visión por computadora (COCO, etc.) en la información disponible. Los informes detallados con conjuntos de datos, divisiones y protocolos se encuentran en los archivos JSON del repositorio.
+Ningún candidato mejoró el criterio de selección, por lo que se mantienen los pesos activos. Las predicciones no emparejadas no están verificadas como falsos positivos, ya que la completitud de las anotaciones no está demostrada. Las métricas nativas de mAP y las mediciones en el punto de operación de producción usan preprocesados y protocolos distintos y no son intercambiables. El holdout histórico de test ya fue inspeccionado, por lo que no es ciego. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque no aplican a este modelo.
 
 ## Requisitos de hardware
 
-- El modelo está diseñado para inferencia en navegador, por lo que puede ejecutarse en CPU mediante WebAssembly o en GPU mediante WebGPU.
-- Entradas de 800×800 y 1504×1504 píxeles; el requisito de memoria depende del backend de ONNX Runtime, pero es moderado para un modelo de tamaño nano (YOLO26n y YOLO11n-seg).
-- No se han publicado requisitos específicos de VRAM ni latencia. Se estima que puede funcionar en dispositivos móviles modernos y portátiles sin GPU dedicada.
-- Opciones de despliegue: ONNX Runtime Web (navegador), ONNX Runtime (servidor) si se desea ejecutar fuera del navegador.
-- No se dispone de datos de throughput o latencia medidos.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio completo ocupa 0,1 GB, lo que sugiere un consumo muy bajo, pero no se documenta la huella en memoria en ejecución.
+- GPU recomendadas: el entrenamiento se realizó en una RTX 4090; para inferencia, cualquier GPU con soporte ONNX Runtime debería bastar, aunque no se especifican mínimos.
+- Cabe en GPU de consumo: probablemente sí, dado el tamaño del repositorio y que los detectores son variantes "n" (nano) de YOLO, pero no hay confirmación oficial en la información disponible.
+- Opciones de despliegue: ONNX Runtime (librería declarada), con los pesos en formato ONNX. Para los checkpoints `.pt` recuperados se requiere una instalación aislada de Ultralytics 8.4.48, ya que la versión 8.4.201 cambia la arquitectura de YOLO26.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se ha encontrado información sobre modelos directamente comparables en la misma categoría (detección de bocadillos y paneles de cómic con ordenación de lectura). La información disponible no permite establecer una comparativa con alternativas como Manga109, Comic Text Detector u otros, ya que no se han publicado métricas en esos conjuntos.
+| Modelo | Tipo | Entrada | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Poneglyph-ReaderNet | Detección + ordenación de lectura | 800 px (bocadillos) / 1504 px (viñetas) | Cajas, polígonos, orden | AGPL-3.0 | Hugging Face, ONNX |
+| YOLO26n (Ultralytics) | Detección de objetos genérica | Configurable | Cajas + clases | AGPL-3.0 (Ultralytics) | Público |
+| YOLO11n-seg (Ultralytics) | Detección + segmentación genérica | Configurable | Máscaras + cajas | AGPL-3.0 (Ultralytics) | Público |
+
+No se dispone de información sobre modelos directamente comparables de detección de layout de manga con ordenación de lectura en la documentación proporcionada. ReaderNet se diferencia de los detectores genéricos en que incorpora cabezas MLP de ordenación y un algoritmo de asignación bocadillo-viñeta, capacidades que los YOLO base no ofrecen.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en cómic y manga; su rendimiento en otros tipos de imágenes o ilustraciones no está garantizado.
-- La licencia AGPL-3.0 impone obligaciones de copyleft en caso de uso comercial o de distribución, especialmente si se integra en un servicio accesible por red. Se recomienda revisar los términos de Ultralytics (los detectores se exportaron con esa librería) y la licencia AGPL antes de desplegar en producción.
-- La ordenación de bocadillos se realiza de forma independiente por panel; no existe un orden global de la página, lo que puede ser una limitación en diseños no convencionales.
-- Los datos de validación son específicos del dominio y pueden no generalizar a estilos de cómic muy diferentes (por ejemplo, manhwa vertical, tiras de prensa, etc.).
-- El modelo no realiza reconocimiento de texto (OCR); solo detecta y ordena los contenedores de diálogo. Para extraer el texto se necesita un paso adicional.
-- No se han publicado análisis de sesgos o robustez ante ruido, rotaciones o degradación de imagen.
+- El dataset de entrenamiento es manga en francés (One Piece), por lo que el rendimiento en otros idiomas o estilos de manga no está validado.
+- Las imágenes y anotaciones de las páginas son privadas y no se distribuyen, lo que impide reproducir el entrenamiento o auditar los datos.
+- El checkpoint nativo recuperado es una reconstrucción, no el checkpoint original: las estadísticas de batch-normalization originales no pudieron recuperarse y las estadísticas en ejecución deben permanecer congeladas durante cualquier entrenamiento adicional.
+- Las predicciones no emparejadas no están verificadas como falsos positivos; la completitud de las anotaciones no está demostrada.
+- El holdout histórico de test ya fue inspeccionado, por lo que las métricas de test no son ciegas.
+- Las métricas nativas de mAP y las del punto de operación de producción no son intercambiables.
+- No existe un ordenador global de bocadillos: la ordenación es independiente dentro de cada viñeta, lo que puede fallar en layouts con lectura no convencional.
+- La licencia AGPL-3.0 impone obligaciones de copyleft sobre el software que integre el modelo, lo que puede ser restrictivo para uso comercial propietario.
+- El modelo no es un LLM: no genera texto, no razona, no soporta tool calling ni agentes.
+- Riesgo de alucinación no aplica en el sentido de modelos generativos, pero sí existe riesgo de detecciones espurias (predicciones no emparejadas) y de asignaciones erróneas de bocadillos a viñetas.
+- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en producción por terceros.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Remidesbois/Poneglyph-ReaderNet
-- Dataset asociado: https://huggingface.co/datasets/Remidesbois/Poneglyph
-- Modelo OCR relacionado: https://huggingface.co/Remidesbois/LightonOCR-2-1b-poneglyph
-- Repositorio de entrenamiento (Model Lab): https://github.com/remidesbois1/poneglyph-model-lab
-- README del repositorio: https://github.com/remidesbois1/poneglyph-model-lab/blob/main/README.md
+- Repositorio del proyecto en Hugging Face: https://huggingface.co/Remidesbois/poneglyph-readernet
+- Candidato YOLO26n 800 px: https://huggingface.co/Remidesbois/poneglyph-readernet/tree/main/retraining/2026-11-03/yolo800
+- Candidato YOLO26n 1024 px: https://huggingface.co/Remidesbois/poneglyph-readernet/tree/main/retraining/2026-11-03/yolo1024
+- Candidato con cabeza recuperada 800 px: https://huggingface.co/Remidesbois/poneglyph-readernet/tree/main/retraining/2026-11-03/legacy-head800
+- Código de entrenamiento: https://huggingface.co/Remidesbois/poneglyph-readernet/tree/main/training_source
+- Protocolos de métricas: https://huggingface.co/Remidesbois/poneglyph-readernet/tree/main/metrics
+- Reconocedor OCR asociado: https://huggingface.co/Remidesbois/poneglyph-ppocrv6-small-line-rec-fr
+- Sitio del proyecto: https://poneglyph.fr

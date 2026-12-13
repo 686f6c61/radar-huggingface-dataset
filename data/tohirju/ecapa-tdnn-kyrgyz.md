@@ -2,79 +2,91 @@
 
 ## Resumen
 
-El modelo `Tohirju/ecapa-tdnn-kyrgyz` es un sistema de verificación de locutor (speaker verification) específico para el idioma kirguís, desarrollado por el autor Tohirju. Se basa en la arquitectura ECAPA-TDNN, un estándar de facto en el reconocimiento de locutores, y parte del modelo preentrenado `speechbrain/spkrec-ecapa-voxceleb`, que fue entrenado originalmente con VoxCeleb 1 y 2. El modelo ha sido ajustado (fine-tuned) para extraer embeddings de locutor a partir de audio en kirguís, lo que permite tareas como autenticación por voz, diarización y verificación biométrica en este idioma de Asia Central.
+ECAPA-TDNN Kyrgyz es un modelo de verificación de hablante (speaker verification) especializado en el idioma kirguís, publicado por el usuario Tohirju en Hugging Face. Se trata de un fine-tuning del modelo preentrenado `speechbrain/spkrec-ecapa-voxceleb`, que emplea la arquitectura ECAPA-TDNN (Emphasized Channel Attention, Propagation and Aggregation Time Delay Neural Network) implementada en la librería SpeechBrain. El modelo genera embeddings de hablante (speaker embeddings) de 192 dimensiones que permiten comparar voces y determinar si dos segmentos de audio pertenecen a la misma persona.
 
-La relevancia de este modelo radica en que cubre un idioma de bajos recursos (kirguís, hablado por unos 4-5 millones de personas) donde los sistemas de reconocimiento de voz comerciales suelen tener poca cobertura. Al estar basado en SpeechBrain y licenciado bajo Apache 2.0, ofrece una opción abierta y reproducible para integrar verificación de locutor en aplicaciones que requieran soporte multilingüe o específico para kirguís. El repositorio tiene un tamaño de 0,1 GB, lo que indica un modelo compacto, y su acceso está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de su descarga.
+El problema que resuelve es la falta de sistemas de reconocimiento biométrico de voz para lenguas de bajos recursos como el kirguís, hablado principalmente en Kirguistán. Los modelos genéricos entrenados sobre VoxCeleb rinden peor en hablantes y condiciones acústicas no representadas en ese corpus, por lo que un ajuste específico sobre datos kirguís resulta relevante para aplicaciones de identificación biométrica, autenticación por voz y diarización en ese idioma.
 
-## Especificaciones tecnicas
+El repositorio es de pequeño tamaño (0,1 GB) y el acceso está restringido: requiere aceptar condiciones en Hugging Face antes de descargarlo. No se han publicado métricas de evaluación, detalles del dataset de ajuste ni información sobre el proceso de entrenamiento en la información disponible.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ECAPA-TDNN (Time Delay Neural Network con atención de canal enfatizada) |
-| Parametros totales | no disponible (estimable en torno a 20-30 M, pero no confirmado) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa audio de duración variable, típicamente 2-5 segundos por utterance) |
-| Tipos de cuantizacion | no disponible (se distribuye en formato de pesos de SpeechBrain, sin cuantizaciones publicadas) |
+| Arquitectura | ECAPA-TDNN (Emphasized Channel Attention, Propagation and Aggregation TDNN) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; opera sobre segmentos de audio, no sobre tokens de texto) |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | kirguís (ky) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (según el repositorio de SpeechBrain) |
+| Formato de pesos | no disponible (pesos de SpeechBrain, probablemente `.ckpt`/`.bin`; no confirmado) |
 
 ## Arquitectura y entrenamiento
 
-ECAPA-TDNN (Emphasized Channel Attention, Propagation and Aggregation in TDNN based Speaker Verification) es una evolución de la arquitectura x-vector. Introduce tres mejoras clave: (1) atención de canal basada en SE-Res2Net para enfatizar características relevantes del habla, (2) propagación y agregación de información multi-escala mediante conexiones residuales que combinan capas intermedias, y (3) un mecanismo de agrupación estadística que calcula la media y la desviación estándar de las representaciones temporales para producir un embedding de longitud fija. El modelo base `speechbrain/spkrec-ecapa-voxceleb` fue entrenado con los conjuntos VoxCeleb 1 y 2, que contienen miles de locutores en inglés y otros idiomas. El ajuste fino para kirguís se realizó presumiblemente con un dataset de habla kirguís, aunque no se especifican los datos exactos ni el número de épocas en la información disponible. No se menciona el uso de RLHF ni DPO, ya que se trata de un modelo discriminativo para extracción de embeddings, no generativo.
+ECAPA-TDNN es una red neuronal convolucional temporal (TDNN) con atención de canal enfatizada, propagación y agregación de estadísticas. Incorpora bloques SE-Res2Net con atención de squeeze-excitation, agregación de estadísticas multicapa y atención de canal para producir un embedding de hablante compacto (habitualmente 192 dimensiones). El modelo base `speechbrain/spkrec-ecapa-voxceleb` está entrenado sobre VoxCeleb con pérdida de verificación de hablante y es el estándar de facto en SpeechBrain para speaker recognition.
+
+Sobre el proceso de fine-tuning no hay información publicada: se desconoce el corpus kirguís empleado, su tamaño, las condiciones de grabación, si se aplicó aumento de datos (ruido, reverberación, velocidad) ni la función de pérdida final. Tampoco se documenta si se congelaron capas ni el número de épocas. Esta ausencia de detalles impide reproducir el ajuste o estimar su robustez fuera del dominio de entrenamiento.
 
 ## Capacidades
 
-- Extracción de embeddings de locutor (speaker embeddings) a partir de audio en kirguís, útiles para verificación e identificación biométrica.
-- Clasificación de audio en tareas de verificación de locutor (misma persona o distinta) mediante comparación de embeddings con métricas de similitud coseno o distancia euclidiana.
-- Soporte para diarización de locutores cuando se combina con agrupamiento (clustering) de embeddings.
-- Integración con el ecosistema SpeechBrain, lo que facilita el uso en pipelines de audio con PyTorch.
-- Capacidad de procesar audio de duración variable gracias al pooling estadístico, aunque se recomienda normalizar a una duración fija (típicamente 2-5 segundos) para obtener embeddings estables.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso, ya que es un modelo puramente discriminativo para audio.
+- Extracción de embeddings de hablante a partir de audio, para tareas de verificación e identificación.
+- Verificación de hablante uno-a-uno: comparación de dos audios mediante similitud de coseno entre embeddings.
+- Identificación de hablante uno-a-muchos: comparación contra un conjunto de embeddings de referencia.
+- Diarización de hablantes (segmentación de quién habla en cada tramo), combinando el modelo con un sistema de segmentación.
+- Especialización en habla en kirguís, lo que mejora la discriminación frente al modelo base en esa lengua.
+- No soporta generación de texto, tool calling, agentes, visión ni audio-texto: es exclusivamente un extractor de representaciones de voz.
+- Capacidades multilingües: no documentadas; el modelo declara únicamente kirguís.
 
 ## Casos de uso
 
-- Autenticación por voz en aplicaciones móviles o web para hablantes de kirguís: el modelo puede verificar la identidad de un usuario comparando su voz en tiempo real con un embedding de referencia almacenado, ofreciendo un segundo factor de autenticación biométrica.
-- Sistemas de control de acceso físico o lógico en entornos donde se hable kirguís, como oficinas gubernamentales o empresas locales, usando frases de paso cortas.
-- Diarización de reuniones o grabaciones de audio en kirguís: al extraer embeddings por segmento, se pueden agrupar para identificar cuántos locutores intervienen y quién habla en cada momento, útil para transcripción automática o actas.
-- Búsqueda de locutores en archivos de audio (por ejemplo, en bibliotecas de entrevistas o testimonios en kirguís), indexando embeddings y permitiendo consultas por voz de una persona concreta.
-- Asistentes de voz o sistemas de atención al cliente en kirguís que necesiten personalizar la experiencia según el usuario identificado por su voz, sin depender de credenciales escritas.
-- Investigación lingüística o forense: comparación de muestras de voz en kirguís para determinar si dos grabaciones pertenecen al mismo hablante, con aplicaciones en estudios de dialectos o análisis periciales.
+- Autenticación biométrica por voz en aplicaciones kirguís: el modelo genera un embedding del usuario enrolado y lo compara con la muestra de acceso mediante similitud de coseno, con un umbral calibrado según la tasa de falsos positivos aceptable.
+- Control de acceso telefónico o en centros de atención: verificación de que la persona que llama coincide con el titular registrado, usando el modelo sobre segmentos de audio cortos.
+- Diarización de reuniones y entrevistas en kirguís: integrado con un segmentador (por ejemplo, pyannote) para agrupar los turnos de habla por interlocutor y generar transcripciones atribuidas.
+- Indexación y búsqueda de archivos de audio: extracción de embeddings de un archivo de radio o podcast para localizar todas las intervenciones de un hablante concreto.
+- Verificación de locutores en pipelines de moderación de contenido: detección de suplantación o de múltiples cuentas operadas por la misma voz.
+- Investigación lingüística y forense: comparación de muestras de voz para estudios de variación dialectal o análisis pericial, siempre con las cautelas legales y de sesgo aplicables.
+- Punto de partida para ajuste adicional: al ser un fine-tuning sobre ECAPA-TDNN de SpeechBrain, sirve como inicialización para otros idiomas túrquicos o para dominios con ruido específico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo base `speechbrain/spkrec-ecapa-voxceleb` reporta una tasa de error igual (EER) de aproximadamente 0,86 % en el conjunto de evaluación VoxCeleb 1 (Vox1_O) cuando se entrena solo con VoxCeleb 2, según la reimplementación de TaoRuijie. Sin embargo, no hay datos específicos para la versión ajustada en kirguís, ni comparaciones con otros modelos en ese idioma.
+No se han publicado resultados de benchmarks en la información disponible. No constan valores de EER (Equal Error Rate), minDCF, precisión de identificación ni comparaciones con el modelo base sobre conjuntos de evaluación kirguís.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al ser un modelo de tamaño reducido (0,1 GB de pesos), la inferencia puede ejecutarse en CPU con menos de 1 GB de RAM, y en GPU con menos de 1 GB de VRAM (por ejemplo, en una NVIDIA T4 o incluso en una GTX 1050).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; para procesamiento por lotes o entrenamiento adicional, se recomienda una RTX 3060 o superior.
-- Sí cabe en GPUs de consumo: una RTX 3060, RTX 4060 o similar puede ejecutar el modelo sin problemas, incluso con varios lotes.
-- Opciones de despliegue: al ser un modelo de SpeechBrain, se puede servir mediante la API de inferencia de SpeechBrain, o exportar a ONNX para usar con TensorRT o servicios como Triton. También es posible integrarlo en aplicaciones Python con PyTorch directamente.
-- Latencia y throughput estimados: no disponibles, pero dado el tamaño, se espera una latencia de decenas de milisegundos por utterance en GPU y de unos pocos cientos de milisegundos en CPU.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para un modelo ECAPA-TDNN típico (el repositorio completo ocupa 0,1 GB); no confirmado para esta variante concreta.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una NVIDIA T4, RTX 3060 o superior ofrece holgura para procesar lotes de audio.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU para inferencia en tiempo casi real con audios cortos.
+- Opciones de despliegue: SpeechBrain (nativo), exportación a ONNX Runtime, TorchScript o integración en servicios Python (FastAPI, Triton). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. En la práctica, la inferencia sobre segmentos de 3 segundos en GPU es del orden de milisegundos, pero no hay mediciones publicadas para este modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Tohirju/ecapa-tdnn-kyrgyz | ECAPA-TDNN | ~20-30 M (estimado) | Audio variable | kirguís | Apache 2.0 | Gated en HF |
-| speechbrain/spkrec-ecapa-voxceleb | ECAPA-TDNN | ~20-30 M | Audio variable | Multilingüe (VoxCeleb) | Apache 2.0 | Abierto |
-| Tohirju/ecapa-tdnn-kazakh | ECAPA-TDNN | ~20-30 M (estimado) | Audio variable | kazajo | Apache 2.0 | Gated en HF |
+| Modelo | Arquitectura | Idiomas | Embedding | Licencia | Acceso |
+|---|---|---|---|---|---|
+| Tohirju/ecapa-tdnn-kyrgyz | ECAPA-TDNN | kirguís | no disponible (probablemente 192) | Apache 2.0 | Restringido (gated) |
+| speechbrain/spkrec-ecapa-voxceleb | ECAPA-TDNN | multilingüe (VoxCeleb) | 192 | Apache 2.0 | Abierto |
+| speechbrain/spkrec-xvect-voxceleb | x-vector TDNN | multilingüe (VoxCeleb) | 512 | Apache 2.0 | Abierto |
+| pyannote/embedding | ResNet (WeSpeaker) | multilingüe | 512 | MIT (con condiciones de uso) | Restringido (gated) |
 
-La comparativa se limita a modelos de la misma familia ECAPA-TDNN. No se dispone de otros modelos específicos para kirguís en la información proporcionada. La principal diferencia entre el modelo kirguís y el kazajo es el idioma de ajuste fino, mientras que el modelo base voxceleb es multilingüe pero no está optimizado para kirguís.
+El modelo aquí descrito se diferencia del base por el ajuste al kirguís, a costa de perder cobertura multilingüe. Frente a x-vector, ECAPA-TDNN suele ofrecer mejor EER en condiciones de ruido, aunque no hay métricas publicadas para esta variante que lo confirmen.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al estar ajustado sobre un modelo entrenado con VoxCeleb (habla mayoritariamente en inglés y con acentos variados), el rendimiento puede degradarse con acentos kirguís no representados en los datos de ajuste fino.
-- Riesgo de alucinación: no aplica, ya que no es un modelo generativo; el riesgo principal es la confusión entre locutores con voces similares o en condiciones de ruido.
-- Limitaciones de contexto o idioma: el modelo solo está entrenado para kirguís; su uso con otros idiomas producirá embeddings poco fiables. Además, la duración del audio debe ser suficiente (al menos 1-2 segundos) para obtener una representación estable.
-- Restricciones de licencia: aunque la licencia es Apache 2.0, el acceso al repositorio está restringido (gated), por lo que es necesario solicitar permiso al autor y aceptar las condiciones en Hugging Face antes de su uso.
-- Caveat para producción: no se han publicado métricas de rendimiento específicas para kirguís, por lo que se recomienda evaluar el modelo con datos propios antes de desplegarlo en aplicaciones críticas. Además, al ser un modelo de verificación de locutor, es sensible a la calidad del audio (ruido, reverberación, distancia al micrófono) y puede requerir preprocesamiento adicional.
+- No hay métricas de evaluación publicadas: se desconoce el EER real en kirguís y frente al modelo base.
+- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que puede complicar despliegues automatizados y la reproducibilidad.
+- El modelo está especializado en kirguís; su rendimiento en otras lenguas o en hablantes con acento marcado no está documentado y probablemente degrade.
+- Riesgo de sesgo por el corpus de ajuste: si el dataset está dominado por un género, edad o canal de grabación, el sistema puede fallar de forma sistemática en otros grupos demográficos.
+- Sensibilidad a condiciones acústicas: ruido, reverberación, códec telefónico y micrófonos de baja calidad afectan a la calidad del embedding; no se documenta aumento de datos que lo mitigue.
+- Uso biométrico: la verificación de voz tiene implicaciones legales (RGPD, consentimiento explícito) y debe calibrarse el umbral con datos propios antes de producción.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de ajuste pueden tener condiciones adicionales no documentadas.
+- Sin información sobre el dataset de entrenamiento, no es posible auditar la procedencia de los datos ni el consentimiento de los hablantes.
+- El repositorio no incluye documentación de uso, tarjeta de modelo detallada ni scripts de inferencia propios.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Tohirju/ecapa-tdnn-kyrgyz
+- Modelo en Hugging Face: https://huggingface.co/Tohirju/ecapa-tdnn-kyrgyz
 - Modelo base: https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb
-- Paper original ECAPA-TDNN: https://arxiv.org/abs/2005.07143
-- Reimplementación de referencia (GitHub): https://github.com/TaoRuijie/ECAPA-TDNN
-- Artículo relacionado sobre arquitecturas TDNN: https://www.nature.com/articles/s41598-025-09386-0
+- SpeechBrain (librería): https://speechbrain.github.io/
+- Repositorio SpeechBrain en GitHub: https://github.com/speechbrain/speechbrain
+- Paper ECAPA-TDNN (Desplanques et al., 2020): https://arxiv.org/abs/2005.07143
+- Paper VoxCeleb (Nagrani et al.): https://arxiv.org/abs/1706.08640

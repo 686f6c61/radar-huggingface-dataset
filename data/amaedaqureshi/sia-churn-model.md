@@ -2,87 +2,92 @@
 
 ## Resumen
 
-El modelo `amaedaqureshi/sia-churn-model` es un clasificador XGBoost entrenado para predecir el riesgo de abandono (churn) de suscriptores dentro del denominado SIA Retention Engine. No se trata de un modelo de lenguaje ni de una red neuronal profunda, sino de un modelo tabular de gradiente boosting orientado a una tarea de clasificación binaria o de scoring de riesgo sobre datos estructurados. Lo publica el usuario `amaedaqureshi` en Hugging Face con licencia CC-BY-4.0 y pipeline declarado `tabular-classification`.
+SIA Churn Model (v2.0.0) es un clasificador tabular de riesgo de abandono de clientes publicado por el usuario amaedaqureshi bajo el paraguas del proyecto SIA Retention Engine. Se trata de un modelo XGBoost calibrado con regresión isotónica, entrenado sobre el conjunto de datos público Telco Customer Churn de IBM/Kaggle, remapeado al esquema interno `Subscriber` del sistema SIA. No es un modelo de lenguaje ni una red neuronal profunda: es un artefacto de machine learning clásico serializado con joblib y orientado a clasificación binaria tabular.
 
-El modelo se entrena sobre el dataset de la Fase 1 del SIA Retention Engine, que segun la model card combina datos reales de churn de Telco (IBM/Kaggle) mapeados al esquema `Subscriber` de SIA, junto con datos cuyo caracter real o sintetico se detalla en el repositorio del dataset. Su proposito declarado es sustituir una formula heuristica escrita a mano (`backend/data_generator.py`) dentro del agente Monitor de SIA, activandose mediante el flag `USE_ML_MODEL` en `config/settings.py` y con una ruta de fallback a la formula original definida en `backend/models/loader.py`.
+El modelo resuelve un problema acotado y bien definido: estimar la probabilidad de que un suscriptor abandone el servicio, con probabilidades calibradas de forma que un valor de 0,30 corresponda aproximadamente a una tasa real de abandono del 30 %. Su relevancia radica en la ingeniería de características y en la calibración, no en la escala: el autor documenta explícitamente que la mejora frente al modelo legado de dos características proviene de reconstruir el conjunto de variables, no de cambiar el algoritmo base.
 
-La relevancia de esta ficha es acotada: es un modelo de produccion interno de un sistema concreto, con muy poca traccion publica (0 descargas, 1 like en el momento de la consulta) y sin datos de benchmarks publicados en la informacion disponible. Sirve como ejemplo de integracion de un clasificador tabular en un pipeline de retencion, pero no como modelo de proposito general.
+El repositorio es de tamaño despreciable (0,0 GB reportados) y no contiene pesos en formato tensorial: los ficheros son `model.joblib`, `calibrator.joblib`, `feature_columns.json` y `metrics.json`. La licencia es CC-BY-4.0, lo que permite uso comercial con atribución.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | XGBoost (gradient boosted decision trees) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo tabular) |
-| Tipos de cuantizacion | no aplica / no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | XGBoost (gradient boosting sobre árboles de decisión) con calibración isotónica |
+| Parámetros totales | no disponible (no aplica; modelo de árboles, no de pesos densos) |
+| Parámetros activos | no aplica |
+| Longitud de contexto | no aplica (entrada tabular de columnas fijas) |
+| Tipos de cuantización | no disponible (no aplica; serialización joblib) |
+| Idiomas soportados | no disponible (no procesa texto libre) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | joblib (`model.joblib`) mas `feature_columns.json` |
+| Formato de pesos | joblib (`model.joblib`, `calibrator.joblib`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es XGBoost, un algoritmo de boosting de arboles de decision sobre datos tabulares. No hay informacion publica sobre el numero de arboles, profundidad maxima, tasa de aprendizaje, funcion objetivo ni hiperparametros de regularizacion empleados. Tampoco se especifica el numero de parametros efectivos del ensemble ni la dimension del espacio de features mas alla de las columnas citadas en la model card.
+El modelo es un clasificador XGBoost entrenado sobre el dataset público Telco Customer Churn de IBM/Kaggle, con las columnas originales remapeadas al esquema `Subscriber` del sistema SIA. El autor afirma que todas las características de entrada son reales y remite a la dataset card para la procedencia columna a columna. Sobre el conjunto de variables se derivan características de ingeniería como `lifetime_spend`, `spend_per_tenure_month` y `spend_trend_ratio`, que aparecen entre las de mayor importancia según SHAP.
 
-En cuanto a los datos, la model card indica que el entrenamiento se realizo sobre el dataset de la Fase 1 del SIA Retention Engine, construido a partir de datos reales de churn de Telco (IBM/Kaggle) mapeados al esquema `Subscriber`. El repositorio del dataset es la referencia indicada para distinguir que porcion es real y que porcion es sintetica, pero esa informacion no se detalla en la model card. No se menciona uso de RLHF, DPO ni tecnicas equivalentes, que no aplican a un clasificador tabular. Como innovacion tecnica destacable, la model card subraya la comparacion directa de ROC-AUC frente a la formula heuristica original, medida sobre el mismo split de test, lo que permite justificar empiricamente la sustitucion del metodo previo.
+La innovación técnica principal es la calibración de probabilidades mediante regresión isotónica ajustada sobre el split de validación. El Brier score mejora de 0,1495 en crudo a 0,1348 tras calibrar, lo que hace que las probabilidades sean interpretables como tasas observadas de abandono. No se documentan en la información disponible el número de estimadores, la profundidad máxima, la tasa de aprendizaje ni el esquema de validación cruzada del XGBoost.
 
 ## Capacidades
 
-- Clasificacion tabular para scoring de riesgo de churn sobre suscriptores.
-- Prediccion basada en features de plan, gasto y uso: `plan_Flexi`, `plan_Premium`, `avg_monthly_spend`, `data_usage_gb` y `signal_strength_score` figuran entre las de mayor peso segun el valor medio de |SHAP| en el split de test.
-- Integracion como componente de decision dentro del agente Monitor del SIA Retention Engine.
-- Activacion condicional mediante el flag `USE_ML_MODEL`, con fallback a la formula heuristica original cuando el modelo no esta cargado.
-- No soporta generacion de texto, tool calling, funcionamiento como agente conversacional, vision, audio ni capacidades multilingues; son funciones fuera del alcance de un clasificador tabular.
+- Clasificación binaria tabular de riesgo de abandono (churn) con salida de probabilidad calibrada.
+- Probabilidades interpretables: un riesgo reportado de 0,30 corresponde aproximadamente a un 30 % de abandono observado.
+- Explicabilidad por características mediante valores SHAP (el autor publica el ranking de importancia media absoluta).
+- Integración con el agente Monitor de SIA para puntuación de riesgo de suscriptores.
+- Conversión de probabilidad a decisión de contacto mediante el módulo `backend/economics.py`, que pondera el valor del cliente.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto: es un estimador tabular puro.
 
 ## Casos de uso
 
-- Scoring de riesgo de churn en telefonia: el modelo puntua a cada suscriptor con una probabilidad de abandono basada en su plan, gasto medio y uso de datos, lo que permite priorizar acciones de retencion.
-- Enrutado de campañas de retencion: las puntuaciones se pueden usar para segmentar la base de clientes y decidir a que segmentos dirigir descuentos o cambios de plan.
-- Sustitucion de heuristicas manuales en produccion: al integrarse tras el flag `USE_ML_MODEL`, permite reemplazar la formula de `data_generator.py` manteniendo un fallback seguro.
-- Analisis de factores de riesgo por plan: dado el peso elevado de `plan_Flexi` y `plan_Premium`, el modelo permite identificar que planes concentran mayor riesgo y orientar decisiones de producto.
-- Monitorizacion continua de cartera: integrado en el agente Monitor, sirve para recalcular el riesgo de la base de suscriptores de forma periodica y detectar cambios de tendencia.
-- Sistema de alertas tempranas: las predicciones pueden alimentar alertas internas cuando el riesgo agregado de un segmento supera un umbral definido por el equipo de retencion.
-- Evaluacion comparativa de estrategias: al disponer de una comparacion ROC-AUC frente a la formula original, sirve como referencia interna para medir si nuevas iteraciones del modelo mejoran la linea base.
+- Puntuación de riesgo de abandono en producción: el modelo consume un vector de características del suscriptor (antigüedad, plan activo, gasto medio, complementos contratados) y devuelve una probabilidad calibrada que puede almacenarse por cliente en cada ciclo de facturación.
+- Priorización de campañas de retención: combinando la probabilidad con `backend/economics.py`, el equipo puede ordenar los contactos por valor esperado en lugar de aplicar un umbral fijo, contactando antes a clientes de alto valor con riesgo moderado.
+- Segmentación por plan y complementos: las variables `active_plan_Flexi`, `active_plan_Premium` y `addon_security_No` figuran entre las de mayor impacto SHAP, lo que permite diseñar acciones específicas por plan (por ejemplo, revisar la propuesta de valor del plan Flexi).
+- Análisis de tendencia de gasto: la característica `spend_trend_ratio` permite detectar suscriptores cuyo gasto decrece respecto a su histórico y activar alertas tempranas de insatisfacción.
+- Integración en el agente Monitor de SIA: el modelo actúa como componente de scoring dentro de un pipeline de monitorización, alimentando decisiones automatizadas de contacto o escalado a un agente humano.
+- Evaluación de cohortes y análisis retrospectivo: al estar calibrado, las probabilidades agregadas por cohorte pueden compararse con las tasas reales de abandono para validar hipótesis de retención.
+- Prototipado rápido de motores de retención: al usar un dataset público y un formato joblib ligero, sirve como línea base reproducible para equipos que quieran construir su propio modelo con datos propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a un archivo `metrics.json` en el propio repositorio, que contendria el desglose de metricas de train, validacion y test, incluida una comparacion directa de ROC-AUC frente a la formula heuristica original (`backend/data_generator.py`) medida sobre el mismo split de test. Los valores numericos concretos no se incluyen en la informacion proporcionada.
+Resultados publicados por el autor sobre el split de test reservado (n=1056):
+
+| Modelo | ROC-AUC | PR-AUC | Brier |
+|---|---|---|---|
+| SIA Churn Model (calibrado) | 0,8476 | 0,6511 | 0,1348 |
+| Modelo legado de 2 características | 0,795 | no disponible | no disponible |
+| Regresión logística | 0,8519 | no disponible | no disponible |
+
+El autor señala que la regresión logística supera ligeramente al XGBoost calibrado en ROC-AUC (0,8519 frente a 0,8476), aunque no publica PR-AUC ni Brier para ese modelo de referencia. La comparación con el modelo legado mide el efecto de ampliar el conjunto de características, no el del algoritmo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un modelo XGBoost en formato joblib, la inferencia es tipicamente en CPU y no requiere GPU.
-- GPU recomendadas: no procede para este tipo de modelo; no es una carga de trabajo de GPU.
-- Compatibilidad con GPU de consumo: no aplica, ya que el modelo no esta disenado para ejecucion en GPU.
-- RAM estimada: no disponible. El tamano del repositorio figura como 0.0 GB, dato que no permite estimar con fiabilidad el consumo en memoria del clasificador cargado.
-- Opciones de despliegue: carga mediante `joblib.load` en un entorno Python; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos tabulares XGBoost.
-- Latencia y throughput: no disponibles.
+- VRAM: no aplica. Es un modelo de árboles serializado con joblib; la inferencia se ejecuta en CPU.
+- GPU recomendadas: no aplica. XGBoost puede usar GPU para entrenamiento, pero la inferencia de este artefacto no la requiere.
+- Cabe en cualquier equipo consumer: el repositorio reporta 0,0 GB y los ficheros son de tamaño reducido (modelo y calibrador joblib).
+- Opciones de despliegue: servicio Python con `joblib.load`, integración en el backend de SIA, contenedores ligeros, funciones serverless. No aplica vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada. Por la naturaleza del modelo (árboles de decisión sobre un vector de decenas de características), se espera latencia de milisegundos en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de este modelo ni de alternativas concretas en la informacion proporcionada, por lo que la comparacion cuantitativa no es posible. Como alternativas genericas de la misma categoria (clasificacion tabular para churn) podrian considerarse LightGBM, CatBoost o una regresion logistica, pero no se aportan cifras comparativas.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Algoritmo | ROC-AUC | Calibración | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sia-churn-model | no disponible | no aplica | no publicado (ver `metrics.json`) | CC-BY-4.0 | Hugging Face |
-| Alternativas tabulares (LightGBM, CatBoost, regresion logistica) | no disponible | no aplica | no disponible | segun implementacion | no disponible |
+| SIA Churn Model | XGBoost + isotónica | 0,8476 | Sí (Brier 0,1348) | CC-BY-4.0 | Hugging Face |
+| Regresión logística (referencia del autor) | Regresión logística | 0,8519 | no disponible | no disponible | no disponible |
+| Modelo legado de 2 características | XGBoost | 0,795 | no disponible | no disponible | no disponible |
+
+No se dispone de información sobre otros modelos públicos de churn comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada. Al derivar de datos reales de churn de Telco, podria heredar sesgos presentes en ese dataset, pero no se documentan.
-- Riesgo de alucinacion: no aplica, ya que no es un modelo generativo de lenguaje.
-- Limitaciones de contexto o idioma: no aplica en terminos de contexto; el modelo opera sobre columnas tabulares concretas y depende del orden y los nombres exactos definidos en `feature_columns.json`.
-- Trazabilidad del dato: la propia model card reconoce una mezcla de datos reales y sinteticos cuyo detalle exacto se delega al repositorio del dataset, lo que limita la auditabilidad directa desde esta ficha.
-- Restricciones de licencia: CC-BY-4.0 permite uso comercial y modificacion con atribucion; conviene verificar el cumplimiento de la atribucion en el despliegue.
-- Fiabilidad en produccion: depende de la carga del archivo `model.joblib` y del correcto funcionamiento del flag `USE_ML_MODEL`; si el modelo no se carga, el sistema recurre a la formula heuristica original, lo que puede provocar diferencias de comportamiento entre entornos.
-- Adopcion y validacion externa: con 0 descargas y 1 like, no hay evidencia publica de uso o validacion por terceros.
-- Ausencia de benchmarks publicados: impide comparar el rendimiento con alternativas sin acceder a `metrics.json` u otros artefactos del repositorio.
+- Entrenado exclusivamente sobre el dataset público Telco Customer Churn; la generalización a otras bases de clientes o sectores no está validada.
+- El propio autor reconoce que una regresión logística obtiene mejor ROC-AUC (0,8519 frente a 0,8476), por lo que la ventaja del XGBoost no es clara en discriminación; su valor está en la calibración y en el conjunto ampliado de características.
+- La calibración isotónica se ajustó sobre un split de validación concreto; puede degradarse si la distribución de entrada cambia (deriva de datos).
+- Las probabilidades calibradas dependen del esquema `Subscriber` de SIA; cualquier cambio en columnas o en el orden definido en `feature_columns.json` rompe la inferencia.
+- No procesa texto libre ni datos no tabulares; no es adecuado para tareas de NLP, visión o generación.
+- No hay información sobre sesgos demográficos ni sobre atributos sensibles en el dataset de entrenamiento.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; conviene revisar los términos del dataset original de IBM/Kaggle antes de un despliegue en producción.
+- El repositorio no tiene descargas registradas y solo un like, lo que sugiere ausencia de validación externa por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/amaedaqureshi/sia-churn-model
-- Repositorio del dataset del SIA Retention Engine (Fase 1): mencionado en la model card, sin URL explicita disponible
-- Archivo de metricas: `metrics.json` en el repositorio del modelo
-- Archivos del modelo: `model.joblib`, `feature_columns.json`
-- Referencias internas citadas: `backend/data_generator.py`, `backend/models/loader.py`, `config/settings.py`
-- No se han encontrado papers, blogs, demos ni repositorios adicionales en la busqueda web proporcionada.
+- Dataset de origen (Telco Customer Churn, IBM/Kaggle): no disponible en la información proporcionada (el autor remite a la dataset card, sin enlace explícito)

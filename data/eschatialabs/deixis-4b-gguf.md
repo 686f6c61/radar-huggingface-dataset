@@ -2,59 +2,59 @@
 
 ## Resumen
 
-Deixis-4B es un modelo vision-lenguaje especializado en *GUI grounding*: recibe una captura de pantalla y una descripcion textual de un elemento de interfaz, y devuelve una accion concreta (una coordenada de clic, una caja delimitadora, un arrastre o una respuesta de "no encontrado"). Lo desarrolla Eschatia Labs y esta pensado para automatizacion de interfaces y agentes de tipo *computer-use*, no como un modelo conversacional generalista.
+Deixis-4B-GGUF es la distribucion en formato GGUF del modelo multimodal Deixis-4B, desarrollado por Eschatia Labs. Se trata de un modelo de vision-lenguaje especializado en GUI grounding: recibe una captura de pantalla junto con una instruccion en lenguaje natural y devuelve una accion concreta sobre la interfaz, ya sea una coordenada de clic, una caja delimitadora, un arrastre o una respuesta explicita de "no encontrado". No es un modelo de proposito general, sino una herramienta de un solo proposito optimizada para agentes de automatizacion de escritorio y web.
 
-El modelo base tiene 4.205.751.296 parametros (aproximadamente 4,2 mil millones) y se distribuye aqui en formato GGUF para llama.cpp, lo que permite ejecutarlo en hardware de consumo. Soporta seis idiomas: ingles, turco, aleman, japones, coreano y chino simplificado. La licencia es Apache-2.0.
+El modelo cuenta con 4.205.751.296 parametros totales y se distribuye bajo licencia Apache-2.0. Soporta seis idiomas (ingles, turco, aleman, japones, coreano y chino simplificado) y esta disenado para ejecucion en dispositivo, con cuantizaciones que van desde 1,97 GB (Q2_K, descartada por el autor) hasta 8,42 GB (F16). La relevancia actual radica en que permite construir agentes de computer-use que corren en hardware consumer sin depender de APIs en la nube.
 
-Su relevancia practica esta en el tamano: un modelo de 4B con cuantizacion Q4_K_M ocupa 2,74 GB de pesos de texto, de modo que puede desplegarse en *edge* y en GPU de consumo manteniendo una precision de localizacion cercana a la del modelo en bf16. La model card reporta que la version F16 en llama.cpp queda a menos de un punto del baseline bf16 en todas las metricas evaluadas.
+Esta publicacion concreta son los builds GGUF para llama.cpp, acompanados de un proyector de vision obligatorio (`mmproj-*.gguf`) y de una evaluacion cuantitativa sobre DeixisBench, un subconjunto fijo de 280 items. El autor documenta que la version F16 en llama.cpp queda a menos de 1 punto del baseline bf16 en Transformers en todas las metricas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo vision-lenguaje, pipeline image-text-to-text) |
-| Parametros totales | 4.205.751.296 (aproximadamente 4,2B) |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | Vision-lenguaje (image-text-to-text); detalles del backbone no disponibles |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M (Q2_K descartada); proyector de vision en F16 y Q8_0 |
-| Idiomas soportados | en, tr, de, ja, ko, zh (chino simplificado) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (para llama.cpp); el modelo base se distribuye aparte |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, Q2_K (esta ultima descartada por el autor) |
+| Idiomas soportados | en, tr, de, ja, ko, zh |
+| Licencia | Apache-2.0 (modelo de texto) |
+| Formato de pesos | GGUF (llama.cpp); requiere proyector `mmproj-*.gguf` en F16 o Q8_0 |
 
 ## Arquitectura y entrenamiento
 
-No se detalla en la informacion disponible la arquitectura interna (tipo de transformer, composicion del dataset, numero de tokens de entrenamiento ni si hubo RLHF o DPO). Lo que si se documenta es el diseno funcional: el modelo consume una imagen de pantalla mas una instruccion de objetivo y produce una salida estructurada en JSON, con un esquema que admite `{x, y}` para clic, una caja delimitadora, parametros de arrastre o `{"not_found": true}` cuando el elemento no esta visible.
+No se dispone de informacion detallada sobre la arquitectura interna en la informacion proporcionada: la model card no describe el backbone, el numero de capas, el mecanismo de atencion ni el esquema de entrenamiento. Lo que si se documenta es el diseno de la tarea: el modelo recibe una imagen de GUI y un objetivo textual, y produce una salida JSON restringida a dos esquemas, un objeto con coordenadas `x` e `y` (clic) o un objeto con `not_found: true`. Esta restriccion de formato explica el 100 % de parseo correcto reportado en todas las cuantizaciones validas, incluida Q2_K en su limitado porcentaje.
 
-La innovacion destacable es el *refusal prompt*: el modelo se evalua con un prompt especifico que le exige rechazar objetivos ausentes, y la model card reporta tanto la tasa de rechazo correcto en objetivos ausentes como la tasa de falsos rechazos, lo que indica que el entrenamiento o el ajuste se oriento explicitamente a calibrar la abstención. El repositorio incluye ademas un proyector de vision separado (`mmproj-*.gguf`) obligatorio para cada cuantizacion.
+El pipeline incluye un proyector de vision separado del modelo de texto, distribuido como archivo `mmproj` independiente. El autor especifica que todas las cuantizaciones necesitan ese proyector y que las puntuaciones publicadas se obtuvieron con el proyector F16; el Q8_0 es mas pequeno pero no fue evaluado de forma aislada. No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Localizacion de elementos de interfaz a partir de capturas de pantalla: devuelve coordenadas de clic.
-- Prediccion de cajas delimitadoras para elementos de UI (evaluado con IoU50).
-- Generacion de acciones de arrastre (*drag*) con puntos de inicio y fin.
-- Deteccion de objetivos ausentes con respuesta explicita de "no encontrado".
-- Salida estructurada en JSON conforme a un esquema `anyOf` (clic o `not_found`).
+- Localizacion de elementos de interfaz: devuelve coordenadas de clic a partir de una captura de pantalla y una descripcion del objetivo.
+- Prediccion de cajas delimitadoras para elementos de UI (evaluada con IoU50).
+- Prediccion de acciones de arrastre (drag) sobre la interfaz.
+- Deteccion de objetivos ausentes: devuelve `{"not_found": true}` cuando el elemento no esta visible, con una tasa de rechazo correcto del 75-80 % segun cuantizacion.
+- Salida estructurada en JSON con dos esquemas validos, lo que facilita el consumo programatico.
 - Soporte multilingue de instrucciones en ingles, turco, aleman, japones, coreano y chino simplificado.
-- Orientado a agentes de automatizacion de GUI y web (*computer-use*, *gui-agent*).
-- No se documentan capacidades de tool calling generico, razonamiento multi-paso ni modo *thinking*.
+- Integracion con llama.cpp mediante `llama-mtmd-cli` y `llama-server`, y con Ollama.
+- Compatibilidad con endpoints OpenAI (`/v1/chat/completions`) cuando la parte `image_url` precede a la de texto.
+- No se documentan capacidades de tool calling generico, razonamiento multi-paso ni generacion de texto libre; el modelo esta acotado a la tarea de grounding.
 
 ## Casos de uso
 
-- Automatizacion de pruebas de interfaz: dado un identificador de elemento ("boton Guardar"), el modelo devuelve la coordenada sobre la que hacer clic, lo que permite escribir tests de UI robustos frente a cambios de layout.
-- Agentes de navegador web: integrado en un bucle de agente, traduce instrucciones en lenguaje natural a clics y arrastres sobre la captura de la pagina, con rechazo explicito cuando el elemento no existe.
-- RPA en escritorio: sustitucion de selectores fragiles por localizacion visual, ejecutando el modelo en local sobre la maquina del usuario gracias a su tamano reducido.
-- Asistencia de accesibilidad: localizacion de controles en pantalla para usuarios que operan por voz o por instruccion textual.
-- Soporte multilingue de automatizacion: despliegue en entornos con interfaces en japones, coreano o chino simplificado sin necesidad de un modelo distinto por idioma.
-- Despliegue en *edge* y dispositivos con recursos limitados: la cuantizacion Q4_K_M (2,74 GB) permite ejecucion en portatiles y equipos sin GPU dedicada de gran capacidad.
-- Verificacion de presencia de elementos: uso del modo "no encontrado" para validar que un control aparece o no en una pantalla concreta.
+- Agentes de automatizacion de escritorio: el modelo identifica el boton o campo objetivo en una captura y devuelve las coordenadas para que un driver de entrada ejecute el clic, lo que permite construir agentes RPA sin selectores DOM ni APIs de accesibilidad.
+- Automatizacion de navegador web: dado un objetivo como "el enlace de inicio de sesion", el modelo localiza el elemento en la captura y devuelve la caja o el punto de clic, integrable en pipelines de Playwright o Selenium como paso de vision.
+- Pruebas de regresion de UI: verificacion automatica de que un elemento existe y esta en la posicion esperada comparando la caja predicha con la referencia, con la salida `not_found` como senal de fallo.
+- Asistentes de accesibilidad: traduccion de instrucciones en lenguaje natural a coordenadas sobre la pantalla para usuarios con dificultades motoras, ejecutando el modelo en local.
+- Automatizacion en dispositivo y edge: al caber en cuantizaciones de 2,57-3,09 GB, puede desplegarse en portatiles consumer y equipos sin GPU dedicada para tareas de grounding en tiempo real.
+- Soporte multilingue de interfaces: el modelo acepta instrucciones en seis idiomas, lo que permite automatizar flujos sobre aplicaciones localizadas en japones, coreano o chino sin reentrenar.
+- Extraccion de elementos en capturas para pipelines de documentacion: localizar y recortar componentes de UI a partir de descripciones textuales para generar guias o material de formacion.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el subconjunto fijo de 280 elementos de DeixisBench (100 clic, 100 caja, 40 objetivo ausente, 40 arrastre). Valores en porcentaje salvo el tamano.
+Resultados sobre el subconjunto fijo de 280 items de DeixisBench (100 clic, 100 caja, 40 objetivo ausente, 40 arrastre). Valores en porcentaje salvo el tamano de archivo.
 
-| Cuantizacion | Tamano texto | Parse | Click | Box IoU50 | Drag | Ausente rechazado | Falsos rechazos |
+| Cuantizacion | Tamano modelo texto | Parse | Click | Box IoU50 | Drag | Ausente rechazado | Falsos rechazos |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| bf16 (Transformers) | no disponible | 100,0 | 65,0 | 52,0 | 37,5 | 75,0 | 6,0 |
 | F16 | 8,42 GB | 100,0 | 64,0 | 52,0 | 37,5 | 75,0 | 7,0 |
 | Q8_0 | 4,48 GB | 100,0 | 64,0 | 51,0 | 40,0 | 75,0 | 8,0 |
 | Q6_K | 3,46 GB | 100,0 | 62,0 | 52,0 | 37,5 | 75,0 | 8,0 |
@@ -64,42 +64,46 @@ Resultados sobre el subconjunto fijo de 280 elementos de DeixisBench (100 clic, 
 | Q3_K_M | 2,30 GB | 100,0 | 58,0 | 48,0 | 27,5 | 67,5 | 5,0 |
 | Q2_K | 1,97 GB | 2,5 | 0,0 | 0,0 | 0,0 | 0,0 | 0,0 |
 
-La cuantizacion Q2_K queda descartada por el autor: el parse cae al 2,5 % y todas las metricas de localizacion se anulan. Las puntuaciones se obtuvieron con el proyector F16; el proyector Q8_0, mas pequeno, no se evaluo por separado.
+Baseline bf16 en Transformers: parse 100,0, click 65,0, box IoU50 52,0, drag 37,5, ausente rechazado 75,0, falsos rechazos 6,0. El resultado F16 en llama.cpp queda a menos de 1 punto del bf16 en todas las metricas. En Ollama, con la imagen en un mensaje separado y el prompt despues, el subconjunto de 280 items da click 61,0, box 52,0, drag 35,0 y ausente rechazado 77,5 en ambos endpoints, a menos de 3 puntos de la fila Q4_K_M de llama.cpp.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,6-3,0 GB con Q4_K_M o IQ4_XS (pesos de texto) mas el proyector de vision F16, que anade su propio consumo no cuantificado en la tabla.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para cuantizaciones Q4/Q5; A100 o H100 no son necesarias y solo aportarian throughput.
-- Cabe en GPU de consumo: si, en tarjetas tipo RTX 3060, RTX 4060, RTX 4090 y similares; con Q3_K_M o IQ4_XS es viable incluso en equipos con poca VRAM.
-- Opciones de despliegue: llama.cpp mediante `llama-mtmd-cli` (CLI) y `llama-server` (servidor HTTP en localhost), con el fichero `mmproj` correspondiente obligatorio. No se documentan otras opciones (vLLM, TGI, Ollama) en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 3,5-4 GB para Q4_K_M (2,74 GB de modelo de texto mas el proyector F16), y en torno a 9-10 GB para F16 (8,42 GB mas el proyector).
+- El proyector de vision es obligatorio y suma memoria aparte del modelo de texto; el autor recomienda F16 para las puntuaciones publicadas y menciona un Q8_0 mas pequeno sin evaluar.
+- Cabe en GPU consumer: Q4_K_M y IQ4_XS entran en tarjetas de 4-6 GB; Q8_0 y F16 requieren 6-12 GB. GPU de datacenter como A100 o H100 no son necesarias para este tamano.
+- Opciones de despliegue: llama.cpp (`llama-mtmd-cli`, `llama-server`), Ollama (`mertkayacs/deixis-4b`, Q4_K_M) y endpoint compatible con OpenAI de llama-server.
+- Advertencia de orden de entrada: en Ollama, dentro de un mismo mensaje el texto se coloca antes que la imagen y el modelo falla la mayoria de objetivos; hay que enviar la imagen en un mensaje propio y el prompt despues. En `/v1/chat/completions` la parte `image_url` debe preceder a la de texto.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos alternativos en la informacion proporcionada, por lo que no es posible una comparativa cuantitativa fiable.
+No se dispone de datos de otros modelos de GUI grounding en la informacion proporcionada para establecer una comparativa con cifras verificables. Se indica a continuacion lo que si es comparable dentro del propio repositorio:
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Deixis-4B (GGUF) | 4,2B | no disponible | GUI grounding multilingue | Apache-2.0 | Hugging Face, llama.cpp |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Click | Box IoU50 | Licencia | Formato |
+|---|---|---:|---:|---:|---|---|
+| Deixis-4B F16 (llama.cpp) | 4,2 B | no disponible | 64,0 | 52,0 | Apache-2.0 | GGUF |
+| Deixis-4B Q4_K_M | 4,2 B | no disponible | 62,0 | 49,0 | Apache-2.0 | GGUF |
+| Deixis-4B bf16 (Transformers) | 4,2 B | no disponible | 65,0 | 52,0 | Apache-2.0 | safetensors |
+
+Comparativa con alternativas externas de la misma categoria: no disponible.
 
 ## Limitaciones y advertencias
 
-- Precision de localizacion moderada: incluso en bf16, el acierto de clic es del 65 % y el IoU50 de caja del 52 %, insuficiente para automatizacion sin supervision en tareas criticas.
-- El arrastre es la tarea mas debil: entre 27,5 % y 40 % segun cuantizacion.
-- Tasa de falsos rechazos de hasta el 10 % en IQ4_XS: el modelo puede declarar "no encontrado" un elemento que si esta presente.
-- Q2_K es inutilizable (parse del 2,5 %); no debe desplegarse.
-- Requiere el fichero `mmproj` de vision junto al modelo de texto; un despliegue sin el falla.
-- Idiomas limitados a los seis declarados; no se garantiza comportamiento en castellano ni en otras lenguas.
-- No se documentan sesgos conocidos, riesgo de alucinacion en texto libre ni limitaciones de contexto; el modelo esta disenado para salida estructurada, no para generacion abierta.
-- Licencia Apache-2.0 en el modelo de texto, permisiva para uso comercial; conviene verificar los terminos del modelo base y del proyector de vision por separado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion independiente de la comunidad.
+- Q2_K esta descartada por el propio autor: el parseo cae al 2,5 % y todas las metricas de acierto a 0. No debe usarse en produccion.
+- La tasa de acierto de clic ronda el 58-64 % segun cuantizacion, y el arrastre baja al 27,5-40 %; no es un modelo de precision alta y requiere verificacion o reintentos en flujos criticos.
+- Los falsos rechazos se situan entre el 5 y el 10 %, es decir, el modelo declara `not_found` en objetivos que si estan presentes.
+- Sensibilidad al orden de entrada: si el texto precede a la imagen, el rendimiento se desploma (en Deixis-0.8B, 1 de 40 aciertos frente a 19 de 40 con imagen primero). Es un caveat critico de integracion.
+- El modelo esta acotado a la tarea de grounding; no se documentan capacidades de generacion de texto libre, razonamiento o tool calling generico.
+- No se detallan sesgos conocidos, composicion del dataset de entrenamiento ni evaluacion de alucinacion fuera de la tarea.
+- La licencia Apache-2.0 se aplica al modelo de texto segun la model card; conviene verificar los terminos del proyector de vision y de los pesos base antes de un uso comercial.
+- Longitud de contexto no documentada, lo que impide planificar conversaciones multi-turno largas o capturas de muy alta resolucion sin prueba previa.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/eschatialabs/Deixis-4B-GGUF
+- Modelo en Hugging Face: https://huggingface.co/eschatialabs/Deixis-4B-GGUF
 - Modelo base: https://huggingface.co/eschatialabs/Deixis-4B
 - Sitio del proyecto: https://deixisai.com
 - Codigo: https://github.com/EschatiaLabs/Deixis
 - Benchmark DeixisBench: https://huggingface.co/datasets/eschatialabs/DeixisBench
 - Coleccion de modelos: https://huggingface.co/collections/eschatialabs/deixis-6b179a00cb06ec3bde1181fc
+- Modelo en Ollama: `mertkayacs/deixis-4b`

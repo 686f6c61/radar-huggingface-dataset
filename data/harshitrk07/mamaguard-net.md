@@ -2,79 +2,92 @@
 
 ## Resumen
 
-MAMAGuard-Net es una colección de checkpoints de segmentación de tumores mamarios en resonancia magnética con contraste dinámico (DCE-MRI), publicada por Harshit Ravindra Kulkarni, Harshit Aman y Malathi D. No se trata de un modelo de lenguaje, sino de un conjunto de 25 pesos finales de nnU-Net v2 con configuración ResEncL, organizados en cinco configuraciones de aumento de datos (A0 a A4) y cinco folds por configuración (semilla 20261031). El artefacto acompaña al manuscrito *Testing Phase-Consistent Intensity Randomization for Multicentre Breast Tumour Segmentation in Dynamic Contrast-Enhanced MRI*.
+MAMAGuard-Net es una colección de pesos de segmentación de tumores mamarios en resonancia magnética con contraste dinámico (DCE-MRI) multicéntrica. No es un modelo de lenguaje, sino un conjunto de 25 checkpoints finales de nnU-Net v2 con configuración ResEncL, organizados en cinco configuraciones de aumento de datos (A0 a A4) y cinco folds por configuración, con semilla 20261031. Lo desarrollan Harshit Ravindra Kulkarni, Harshit Aman y Malathi D, y acompaña al manuscrito "Testing Phase-Consistent Intensity Randomization for Multicentre Breast Tumour Segmentation in Dynamic Contrast-Enhanced MRI".
 
-La relevancia del release es metodológica: los autores comparan el aumento de datos estándar de nnU-Net con variantes que manipulan la intensidad y el orden de las fases del estudio DCE (precontraste, postcontraste temprano y postcontraste tardío), incluyendo una variante con restricciones de orden de fase (A4). Los checkpoints permiten reproducir la validación cruzada interna y analizar el efecto de cada esquema de aumentación sobre la segmentación.
+El problema que aborda es la variabilidad de intensidad entre fases en estudios DCE-MRI multicéntricos, que degrada la generalización de los segmentadores. La contribución metodológica es comparar cinco estrategias de aumento, incluida una restricción de orden de fase (A4) y una perturbación de intensidad independiente por fase (A2), frente al aumento estándar de nnU-Net (A1) y la ausencia de aumento (A0). El repositorio ocupa 28,3 GB y la revisión de pesos está marcada como inmutable, con verificación SHA-256 de los 25 checkpoints.
 
-El repositorio ocupa 28,3 GB e incluye, junto a los pesos, los ficheros `plans.json` y `dataset.json` necesarios para la inferencia con nnU-Net. Los pesos se publican únicamente para investigación; no se ha establecido su uso clínico ni su generalización a la cohorte independiente de Yunnan, y no se ha declarado una licencia de reutilización separada para los pesos.
+Es relevante ahora porque publica artefactos de validación cruzada reproducibles y con integridad verificable para un pipeline nnU-Net personalizado, algo poco habitual en investigación de imagen médica. La licencia CC BY-NC 4.0 restringe el uso comercial, y los propios autores advierten de que el uso clínico y la generalización a la cohorte independiente de Yunnan no están establecidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nnU-Net v2 con configuración ResEncL (encoder residual) |
+| Arquitectura | nnU-Net v2 con configuración ResEncL (CNN de segmentación 3D, encoder residual) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de segmentación de imágenes) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica |
-| Licencia | no disponible (no se ha declarado licencia de reutilización para los pesos) |
-| Formato de pesos | checkpoints PyTorch (`checkpoint_final.pth`) con metadatos nnU-Net (`plans.json`, `dataset.json`) |
+| Longitud de contexto | no aplica (modelo de imagen, entrada volumétrica 3D) |
+| Tipos de cuantizacion | no disponible (se distribuyen checkpoints .pth en precisión de entrenamiento) |
+| Idiomas soportados | no aplica (modelo de imagen médica) |
+| Licencia | CC BY-NC 4.0 |
+| Formato de pesos | PyTorch (.pth, checkpoint_final.pth) con plans.json y dataset.json por experimento |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el pipeline de nnU-Net v2 en su configuración ResEncL, orientada a segmentación volumétrica 3D. La entrada se compone de tres canales en el orden original del estudio DCE: precontraste, postcontraste temprano y postcontraste tardío. Cada checkpoint incluye el plan de entrenamiento y el descriptor del dataset del mismo directorio experimental, lo que permite reproducir la inferencia con `nnUNetv2_predict_from_modelfolder`.
+La base es nnU-Net v2 en su configuración ResEncL, un pipeline de segmentación 3D que autoconfigura preprocesado, parches y arquitectura a partir del dataset descriptor. Sobre esa base, los autores registran entrenadores personalizados mediante un plugin (`scripts/install_nnunet_plugin.py`) que implementa las cinco variantes de aumento evaluadas: A0 sin aumento, A1 aumento estándar de nnU-Net, A2 perturbación de intensidad independiente por fase, A3 aumento afín compartido y A4 aumento restringido por el orden de fase (kinetics constrained). Cada variante se entrena con cinco folds bajo la misma semilla (20261031), lo que permite una validación cruzada interna comparable entre configuraciones.
 
-El eje experimental del trabajo es la aumentación de datos. La configuración A0 no aplica aumentación; A1 usa la aumentación estándar de nnU-Net; A2 aplica perturbación de intensidad por fase de forma independiente; A3 emplea aumentación afín compartida entre fases; y A4 incorpora una aumentación restringida por el orden de las fases (cinética). Cada configuración se entrena en cinco folds, sumando 25 checkpoints finales. El dataset de entrenamiento es MAMA-MIA, distribuido bajo sus propios términos de acceso y citación. No se especifican en la información disponible el número de tokens, la composición exacta del dataset ni si se emplearon técnicas de ajuste posteriores.
+Los datos de entrenamiento proceden del dataset MAMA-MIA, distribuido bajo sus propios términos de acceso, reutilización y cita. La entrada se organiza en el orden de canales original: precontraste, postcontraste temprano y postcontraste tardío. No se especifican en la información disponible el número de volúmenes, la composición exacta del dataset ni detalles de función de pérdida o esquema de optimización. Tampoco se documenta el uso de RLHF/DPO, algo no aplicable a este tipo de modelo.
 
 ## Capacidades
 
-- Segmentación de tumores mamarios en estudios DCE-MRI multicéntricos con entrada de tres fases.
-- Producción de máscaras de segmentación volumétrica 3D mediante el pipeline estándar de nnU-Net.
-- Reproducción de validación cruzada interna: cada caso debe evaluarse con el fold que le corresponde en la partición original.
-- Comparación controlada de cinco esquemas de aumentación (A0 a A4) sobre el mismo dataset.
-- Inferencia con metadatos autocontenidos (`plans.json`, `dataset.json`) por directorio experimental.
-- Verificación de integridad de los pesos mediante digests SHA-256 (`SHA256SUMS`).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión médica.
+- Segmentación 3D de tumores mamarios en DCE-MRI multicéntrica, con salida de máscara por vóxel.
+- Procesamiento de estudios con tres fases de contraste en orden fijo (precontraste, postcontraste temprano, postcontraste tardío).
+- Validación cruzada interna de cinco folds por configuración, con asignación de fold preservada para cada caso.
+- Cinco configuraciones de aumento comparables entre sí para análisis de ablación.
+- Inferencia mediante `nnUNetv2_predict_from_modelfolder`, con metadatos de planes y dataset incluidos por experimento.
+- Verificación de integridad de pesos mediante SHA-256 (archivo SHA256SUMS).
+- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües: es un modelo de visión médica especializado.
+- No dispone de modo thinking ni de entrada de texto.
 
 ## Casos de uso
 
-- Investigación en segmentación de cáncer de mama: permite reproducir los resultados de validación cruzada del manuscrito y comparar configuraciones de aumentación sobre MAMA-MIA con un protocolo fijo.
-- Estudio del efecto del orden de fases en DCE-MRI: los checkpoints A4 (aumentación restringida por orden de fase) permiten aislar el impacto de la coherencia cinética en la calidad de la segmentación frente a A2 y A3.
-- Desarrollo de métodos de aumentación: sirve como línea base reproducible para proponer y evaluar nuevas técnicas de perturbación de intensidad en imágenes médicas multicéntricas.
-- Validación de pipelines de nnU-Net: los metadatos y pesos permiten comprobar la integración de entrenadores personalizados (plugin de nnU-Net) en entornos de investigación.
-- Análisis de robustez entre centros: al entrenarse sobre MAMA-MIA, los checkpoints permiten estudiar el comportamiento del modelo ante variabilidad de adquisición entre hospitales, aunque la generalización a cohorts externas no está establecida.
-- Reproducibilidad y auditoría: la revisión inmutable y los digests SHA-256 facilitan la verificación de artefactos en publicaciones y revisiones por pares.
+- Investigación en segmentación de cáncer de mama: permite reproducir la comparación entre cinco estrategias de aumento sobre el mismo split de validación cruzada, aislando el efecto de cada una sobre la calidad de segmentación.
+- Estudio de robustez a variaciones de intensidad entre fases: la configuración A2 (perturbación independiente por fase) sirve para analizar cómo afecta la inconsistencia de intensidad entre centros a la segmentación.
+- Análisis de consistencia cinética: la configuración A4 (restringida por orden de fase) es adecuada para experimentos que explotan la física del realce de contraste en DCE-MRI.
+- Baseline para nuevos métodos de aumento: los checkpoints A0 y A1 proporcionan referencias sin aumento y con aumento estándar de nnU-Net para comparar propuestas metodológicas.
+- Evaluación externa controlada: el pipeline permite agrupar predicciones por experimento preservando la asignación de fold original, lo que facilita protocolos de validación honestos.
+- Docencia y formación en imagen médica computacional: el repositorio incluye planes, descriptores y pesos verificables, útiles para reproducir un flujo nnU-Net completo con entrenadores personalizados.
+- Auditoría de reproducibilidad: los digests SHA-256 y la revisión inmutable permiten verificar que los pesos evaluados coinciden con los publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas (Dice, HD95 u otras) ni comparaciones numéricas con modelos alternativos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio (28,3 GB) corresponde a 25 checkpoints, no a un único modelo.
-- GPU recomendadas: no disponible. nnU-Net v2 ResEncL en 3D requiere habitualmente GPUs con memoria amplia, pero no se confirma en la documentación.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: inferencia mediante `nnUNetv2_predict_from_modelfolder` del entorno nnU-Net v2, con los entrenadores personalizados registrados mediante `scripts/install_nnunet_plugin.py`.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; los checkpoints ResEncL de nnU-Net v2 en 3D suelen requerir GPUs con al menos 24 GB para parches de tamaño completo, aunque conviene ajustar el tamaño de parche en `plans.json` según la GPU.
+- GPU recomendadas: no especificadas por los autores; por el tipo de carga (nnU-Net ResEncL 3D) son razonables A100, H100 y RTX 4090/A6000 para inferencia y entrenamiento.
+- Cabe en GPU de consumo: probablemente en RTX 3090/4090 con parches reducidos, aunque no está confirmado en la información disponible.
+- Opciones de despliegue: inferencia mediante `nnUNetv2_predict_from_modelfolder` del propio nnU-Net v2, con el plugin de entrenadores instalado desde el repositorio fuente.
+- Latencia y throughput: no disponibles.
+- Almacenamiento: el archivo completo ocupa 28,3 GB; conviene descargar solo la configuración necesaria con filtros `--include`.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de segmentación de mama en DCE-MRI.
+| Modelo | Tipo | Configuración | Folds | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MAMAGuard-Net | nnU-Net v2 ResEncL, 5 variantes de aumento | A0-A4 | 5 por variante | CC BY-NC 4.0 | Hugging Face, revisión inmutable |
+| nnU-Net v2 estándar (referencia) | nnU-Net v2 | Aumento estándar | Configurable | Apache 2.0 (código) | GitHub oficial |
+| Otros segmentadores de mama en DCE-MRI | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparativo entre MAMAGuard-Net y alternativas, por lo que la comparación se limita a aspectos de configuración y licencia.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigación: el uso clínico no está establecido y la generalización a la cohorte independiente de Yunnan no se ha demostrado.
-- Licencia no declarada: no existe una licencia de reutilización separada para los pesos, lo que limita su uso comercial y su redistribución.
-- Dependencia de código privado: el código fuente (`v0.1.0-paper`) es privado y requiere invitación, lo que condiciona la reproducibilidad completa.
-- Dependencia de datos externos: el dataset MAMA-MIA se rige por sus propios términos de acceso, reutilización y citación.
-- Riesgo de fuga en evaluación: las predicciones solo deben agruparse tras preservar la asignación de fold original de cada caso; ignorarlo invalida la validación cruzada.
-- Orden de canales obligatorio: la entrada debe respetar el orden precontraste, postcontraste temprano y postcontraste tardío, con los metadatos del mismo directorio.
-- Sin información sobre sesgos, alucinación (no aplica a segmentación) ni rendimiento en poblaciones distintas a las del dataset de entrenamiento.
+- Uso clínico no establecido: los propios autores indican que estos pesos solo respaldan investigación con validación cruzada interna.
+- Generalización no demostrada a la cohorte independiente de Yunnan.
+- Licencia CC BY-NC 4.0: prohíbe el uso comercial; revisar LICENSE y WEIGHTS_TERMS.md antes de cualquier despliegue.
+- Dependencia de acceso al dataset MAMA-MIA bajo sus propios términos, que pueden restringir la reutilización.
+- Requiere el plugin de entrenadores personalizados del repositorio fuente; sin él, los checkpoints no se cargan en un nnU-Net estándar.
+- Orden de canales de entrada fijo (precontraste, postcontraste temprano, postcontraste tardío); alterarlo invalida las predicciones.
+- Riesgo de sobreajuste a la distribución de los centros incluidos; no hay evidencia publicada de robustez fuera de esa distribución.
+- No se documentan sesgos demográficos ni de adquisición, pero al ser un dataset multicéntrico limitado, pueden existir.
+- No hay métricas publicadas en la model card, lo que impide evaluar la calidad objetiva sin ejecutar la inferencia.
+- El tamaño del repositorio (28,3 GB) y la necesidad de verificar SHA-256 añaden fricción operativa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/harshitrk07/MAMAGuard-Net
-- Revisión verificada de pesos: https://huggingface.co/harshitrk07/MAMAGuard-Net/tree/4e8d231c3ad821be90be8b5c30b329a658c26d59
-- Código fuente (privado, requiere invitación): https://github.com/kulharshit21/MAMAGuard-Net/tree/v0.1.0-paper
+- Modelo en Hugging Face: https://huggingface.co/harshitrk07/MAMAGuard-Net
+- Revisión inmutable de pesos: https://huggingface.co/harshitrk07/MAMAGuard-Net/tree/4e8d231c3ad821be90be8b5c30b329a658c26d59
+- Repositorio fuente (snapshot v0.1.0-paper): https://github.com/kulharshit21/MAMAGuard-Net/tree/v0.1.0-paper
 - Dataset MAMA-MIA: https://doi.org/10.7303/syn60868042
+- DOI del artefacto: https://doi.org/10.57967/hf/11881

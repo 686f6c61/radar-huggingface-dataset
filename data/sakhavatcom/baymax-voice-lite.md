@@ -2,97 +2,93 @@
 
 ## Resumen
 
-`Sakhavatcom/baymax-voice-lite` no es un modelo neuronal con pesos publicados, sino un servidor de voz empaquetado como repositorio de Hugging Face. Concretamente, implementa un endpoint compatible con el protocolo xiaozhi v1 (`wss://<host>/xiaozhi/v1/`) pensado para el robot BAYMAX-X, cuyo cliente es un ESP32 con micrófono y altavoz. El servidor encadena tres servicios: reconocimiento de voz con Groq Whisper en persa (`fa`), un LLM remoto servido por Groq (por defecto `qwen3.8-27b`, con alternativas `gpt-oss`) y síntesis de voz neuronal `fa-IR` de Edge, devolviendo audio PCM16 a 16 kHz.
+BAYMAX-X Persian voice server (lite) es un servidor de voz en miniatura publicado por el usuario Sakhavatcom bajo licencia MIT, diseñado para dar soporte de asistente conversacional en persa al robot BAYMAX-X, cuyo cliente es un dispositivo ESP32 con micrófono y altavoz. No se trata de un modelo de pesos entrenado por el autor, sino de una pieza de infraestructura que orquesta servicios externos: reconocimiento automático del habla con Groq Whisper en persa, razonamiento con un LLM servido por Groq (Qwen3 y modelos gpt-oss como alternativas) y síntesis de voz neuronal con Edge TTS en la variante fa-IR, entregando audio PCM16 a 16 kHz al cliente.
 
-Su interés práctico está en la ingeniería de despliegue: todo el pipeline corre en aproximadamente 60 MB de RAM porque evita dependencias pesadas como PyTorch o ffmpeg, apoyándose solo en `aiohttp`, `edge-tts` y `miniaudio`. Eso permite alojarlo en hardware muy modesto (una Raspberry Pi, un contenedor pequeño o una instancia de bajo coste) mientras el cómputo real de ASR y LLM se delega a la API de Groq.
+La relevancia del proyecto está en su extrema ligereza: el servidor completo funciona en aproximadamente 60 MB de RAM, sin dependencias de PyTorch ni FFmpeg, apoyándose en aiohttp, edge-tts y miniaudio. Esto lo hace apto para entornos embebidos, contenedores pequeños o dispositivos de bajo coste que actúan como puente entre hardware doméstico y APIs en la nube.
 
-No hay información sobre arquitectura de modelo, número de parámetros, ventana de contexto ni datos de entrenamiento: el repositorio distribuye código de orquestación, no pesos. El proyecto tiene 0 descargas y 0 likes en el momento de la consulta, y la model card es un README técnico breve, sin resultados de evaluación.
+El repositorio ocupa 0,1 GB y no incluye secretos. La autenticación se realiza mediante HMAC con token bearer sobre el endpoint WebSocket compatible con el protocolo xiaozhi v1, lo que permite integrarlo con clientes ya existentes de ese ecosistema.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica como modelo neuronal: servidor de orquestacion (ASR remoto -> LLM remoto -> TTS remoto) sobre `aiohttp`, compatible con el protocolo xiaozhi v1 por WebSocket |
-| Parametros totales | No disponible (no se distribuyen pesos; el LLM se ejecuta en Groq) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (depende del LLM remoto configurado en la variable `LLM_MODELS`) |
-| Tipos de cuantizacion | No disponible (no se publican pesos que cuantizar) |
-| Idiomas soportados | Persa (`fa`) en ASR y en TTS (`fa-IR`); el idioma de respuesta depende del LLM remoto |
-| Licencia | MIT (codigo del repositorio) |
-| Formato de pesos | No disponible (no hay pesos; el entregable es codigo Python y configuracion de entorno) |
-| Protocolo de servicio | `wss://<host>/xiaozhi/v1/` con autenticacion HMAC bearer; `GET /health` para comprobacion de estado |
-| ASR | Groq Whisper, idioma `fa` (configurable via `ASR_MODEL`) |
-| LLM | Groq, por defecto `qwen3.8-27b` con alternativas `gpt-oss` (configurable via `LLM_MODELS`), con herramientas MCP del dispositivo |
-| TTS | Voces neuronales Edge, `fa-IR` (configurable via `TTS_VOICE`), salida PCM16 a 16 kHz |
-| Dependencias | `aiohttp`, `edge-tts`, `miniaudio` (sin torch ni ffmpeg) |
-| Variables de entorno | `GROQ_API_KEY` y `BAYMAX_SECRET` (obligatorias); `PORT`, `LLM_MODELS`, `ASR_MODEL`, `TTS_VOICE`, `AUTH_ENABLED` |
-| Consumo de memoria | Aproximadamente 60 MB de RAM |
-| Cliente objetivo | Robot BAYMAX-X con ESP32 como cliente de audio (microfono y altavoz) |
+| Arquitectura | Servidor de orquestación de voz (no es un modelo de pesos); pipeline ASR → LLM → TTS sobre aiohttp |
+| Parametros totales | no disponible (no contiene pesos propios) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible (depende del LLM remoto de Groq) |
+| Tipos de cuantizacion | no aplica (inferencia delegada a APIs externas) |
+| Idiomas soportados | Persa (fa) en ASR y TTS; el LLM remoto puede responder en otros idiomas según su propia cobertura |
+| Licencia | MIT |
+| Formato de pesos | no disponible (no distribuye pesos; el repo contiene código del servidor) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene ningun modelo entrenado. Lo que implementa es una arquitectura de tipo pipeline en cascada: el cliente ESP32 abre un WebSocket contra el servidor, este reenvia el audio entrante a Groq Whisper para transcripcion en persa, pasa el texto al LLM de Groq (con acceso a herramientas MCP expuestas por el propio dispositivo) y sintetiza la respuesta con voces neuronales de Edge, devolviendo la señal como PCM16 mono a 16 kHz. La autenticacion se resuelve con un bearer HMAC derivado de `BAYMAX_SECRET`, y existe un endpoint `GET /health` para monitorizacion.
+El proyecto no entrena ningún modelo. Su arquitectura es la de un servidor asíncrono construido sobre aiohttp que expone un endpoint WebSocket compatible con xiaozhi v1 (`wss://<host>/xiaozhi/v1/`) protegido con autenticación HMAC bearer, además de un endpoint `GET /health` para monitorización. El flujo de procesamiento encadena tres etapas: transcripción del audio entrante con Groq Whisper en persa, generación de respuesta con un LLM de Groq (Qwen3 como principal, con modelos gpt-oss como alternativas configurables) que puede invocar herramientas MCP del dispositivo, y síntesis de voz con Edge TTS en la voz fa-IR, devolviendo PCM16 mono a 16 kHz.
 
-Las decisiones tecnicas destacables son de ingenieria, no de modelado: se elimina la cadena PyTorch/ffmpeg para reducir el peso del despliegue a unos 60 MB de RAM, se externaliza todo el computo intensivo a APIs gestionadas y se mantiene la configuracion (modelos de ASR/LLM, voz de TTS, puerto, autenticacion) mediante variables de entorno, de forma que el mismo servidor puede reapuntarse a otros modelos sin cambios de codigo. No hay informacion sobre datos de entrenamiento, tokens procesados, composicion del corpus ni tecnicas de alineacion (RLHF/DPO), porque no se entrena ningun modelo en este repositorio.
+La innovación técnica principal es la reducción de dependencias: se eliminan PyTorch y FFmpeg, y el consumo se mantiene en torno a 60 MB de RAM gracias al uso de miniaudio para el manejo de audio y edge-tts para la síntesis. La configuración se realiza íntegramente mediante variables de entorno (`GROQ_API_KEY` y `BAYMAX_SECRET` obligatorias; `PORT`, `LLM_MODELS`, `ASR_MODEL`, `TTS_VOICE`, `AUTH_ENABLED`, `GOOGLE_ASR_API_KEY` y `AUTH_MAX_AGE_SECONDS` opcionales, con caducidad de autenticación por defecto de 900 segundos). No se documenta ningún proceso de entrenamiento, ajuste fino ni datos de entrenamiento propios.
 
 ## Capacidades
 
-- Conversacion de voz extremo a extremo en persa: entrada de audio, transcripcion, generacion de respuesta y sintesis de vuelta al altavoz del robot.
-- Compatibilidad con el protocolo xiaozhi v1 sobre WebSocket, lo que permite conectar clientes ESP32 ya existentes en el ecosistema xiaozhi.
-- Uso de herramientas MCP del dispositivo dentro del bucle del LLM, es decir, el modelo remoto puede invocar acciones expuestas por el robot.
-- Seleccion de modelos por configuracion: `LLM_MODELS` admite modelos de Groq (por defecto `qwen3.8-27b`, con alternativas `gpt-oss`), y `ASR_MODEL` permite cambiar el modelo de reconocimiento.
-- Autenticacion HMAC bearer con secreto compartido y posibilidad de desactivar la autenticacion mediante `AUTH_ENABLED`.
-- Endpoint de salud (`GET /health`) para sondas de disponibilidad en despliegues contenerizados.
-- No se documentan capacidades de vision, audio nativo (sin ASR separado), tool calling fuera del contexto MCP ni modos de razonamiento explicito mas alla de lo que ofrezca el LLM remoto.
+- Conversación por voz de extremo a extremo en persa: captura de audio del ESP32, transcripción, generación de respuesta y reproducción sintetizada.
+- Reconocimiento automático del habla en persa mediante Groq Whisper, con posibilidad de usar Google ASR como alternativa si se configura la clave correspondiente.
+- Generación de respuestas con LLM remoto (Qwen3 y alternativas gpt-oss), incluyendo razonamiento multi-turno dentro de los límites del modelo remoto.
+- Invocación de herramientas MCP del dispositivo, lo que permite al asistente ejecutar acciones sobre el robot o el entorno conectado.
+- Síntesis de voz neuronal en fa-IR con Edge TTS y salida PCM16 a 16 kHz, formato directamente consumible por el cliente ESP32.
+- Autenticación HMAC con token bearer y caducidad configurable para el canal WebSocket.
+- Ejecución en entornos de recursos muy limitados (aproximadamente 60 MB de RAM), sin necesidad de GPU.
 
 ## Casos de uso
 
-- Robot de compania domestico: el servidor recibe el audio del ESP32 del BAYMAX-X, transcribe en persa con Whisper y devuelve respuesta hablada en `fa-IR`, cubriendo conversaciones multi-turno con un consumo de recursos minimo en el propio robot.
-- Despliegue en hardware de borde de bajo coste: al requerir unos 60 MB de RAM y no necesitar GPU, puede ejecutarse en una Raspberry Pi o un contenedor pequeno junto al punto de acceso, dejando el computo pesado a Groq.
-- Automatizacion de acciones fisicas mediante MCP: el LLM remoto puede invocar herramientas del dispositivo (por ejemplo, mover el robot o cambiar su estado) dentro de la misma conversacion de voz, sin logica adicional en el firmware del ESP32.
-- Prototipado rapido de asistentes de voz en persa: sirve como backend de referencia para validar latencia y calidad de ASR/TTS antes de invertir en un stack local completo.
-- Interfaz de voz para kioscos o terminales empotrados: el endpoint WebSocket compatible con xiaozhi permite reutilizar clientes existentes y anadir autenticacion por HMAC para despliegues con varios dispositivos.
-- Monitorizacion ligera de servicio: `GET /health` facilita integrar el servidor en sistemas de alerta y orquestadores tipo Kubernetes o Docker Compose sin instrumentacion adicional.
-- Evaluacion comparativa de LLM en un canal de voz: cambiar `LLM_MODELS` permite contrastar el comportamiento de distintos modelos de Groq sobre el mismo flujo de audio sin tocar el cliente.
+- Robot de compañía doméstico: el servidor actúa como cerebro conversacional del BAYMAX-X, recibiendo audio del ESP32 y devolviendo voz sintetizada en persa, con un consumo de memoria que permite alojarlo en una Raspberry Pi o un contenedor pequeño junto al resto de servicios del hogar.
+- Asistente de voz para personas mayores o con movilidad reducida: la combinación de ASR en persa y TTS neuronal permite interacción manos libres en el idioma nativo del usuario, con respuestas habladas claras y latencia dependiente de las APIs de Groq.
+- Control de dispositivos mediante lenguaje natural: gracias a las herramientas MCP del dispositivo, el asistente puede traducir órdenes habladas en acciones concretas sobre el robot o periféricos conectados, sin que el cliente ESP32 tenga que implementar lógica de intención.
+- Prototipado rápido de interfaces de voz: al no requerir GPU ni pesos locales, un desarrollador puede desplegar el servidor en minutos con una clave de Groq y validar un flujo completo de voz antes de invertir en infraestructura propia.
+- Kiosco o punto de información interactivo: el endpoint WebSocket compatible con xiaozhi permite conectar clientes de ese ecosistema y ofrecer atención hablada en persa en ferias, comercios o espacios públicos con hardware de bajo coste.
+- Educación y accesibilidad lingüística: útil como base para aplicaciones de práctica conversacional en persa o para dar soporte de voz a herramientas que solo ofrecen texto, reutilizando el pipeline ASR-LLM-TTS con cambios mínimos de configuración.
+- Integración en domótica autoalojada: al ejecutarse en un contenedor ligero y autenticarse con HMAC, encaja en despliegues domésticos que ya orquestan servicios con Docker y exponen un único punto de entrada WebSocket.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de WER para ASR, latencia de extremo a extremo, MOS para TTS ni evaluaciones de calidad de respuesta del LLM.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de latencia, throughput, WER del ASR ni evaluaciones de calidad de la síntesis.
 
 ## Requisitos de hardware
 
-- VRAM: no se requiere GPU; el servidor no ejecuta inferencia local. El consumo declarado es de aproximadamente 60 MB de RAM.
-- CPU: no se especifica modelo ni numero de nucleos; el perfil de carga corresponde a un servidor `aiohttp` que reenvia audio hacia APIs externas.
-- GPU recomendadas: ninguna. El computo de ASR, LLM y TTS ocurre en Groq y en los servidores de Edge.
-- Cliente: ESP32 del robot BAYMAX-X con microfono y altavoz; la calidad del audio de entrada depende del hardware del dispositivo.
-- Opciones de despliegue: ejecucion directa del servidor Python (`aiohttp` + `edge-tts` + `miniaudio`). No se documentan imagenes Docker, vLLM, llama.cpp, Ollama ni TGI, que no aplican a este componente.
-- Latencia y throughput: no disponibles. Al depender de tres servicios remotos (Groq Whisper, Groq LLM, Edge TTS) y de la red, la latencia estara dominada por las llamadas externas, pero no se aportan cifras medidas.
-- Requisito operativo imprescindible: conectividad saliente hacia Groq y hacia el servicio de TTS de Edge, y una `GROQ_API_KEY` valida.
+- VRAM: no requiere GPU; el servidor funciona íntegramente en CPU.
+- RAM estimada: aproximadamente 60 MB para el proceso del servidor, según la model card.
+- GPU recomendadas: ninguna; la inferencia de ASR y LLM se delega a las APIs de Groq y la síntesis a Edge TTS.
+- Cabe en cualquier dispositivo consumer: Raspberry Pi, mini-PC, contenedor Docker en un NAS o incluso un VPS de gama baja, siempre que tenga conectividad saliente a Groq y a los servicios de Edge TTS.
+- Opciones de despliegue: ejecución directa como servicio Python con aiohttp; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI porque no hay pesos locales que servir.
+- Latencia y throughput: no disponibles; dependen de la red y de los tiempos de respuesta de Groq y Edge TTS, no del hardware local.
+- Requisitos de red: conexión saliente HTTPS/WSS a los servicios de Groq y de síntesis de voz; el cliente ESP32 debe poder alcanzar el endpoint WebSocket del servidor.
 
 ## Comparativa con modelos similares
 
-| Solucion | Naturaleza | Parametros | Contexto | Licencia | Disponibilidad |
+| Proyecto | Tipo | Pesos propios | Idiomas | Licencia | Requisitos |
 |---|---|---|---|---|---|
-| `Sakhavatcom/baymax-voice-lite` | Servidor de orquestacion de voz (ASR + LLM + TTS remotos), compatible xiaozhi v1 | No aplica | No disponible (heredado del LLM remoto) | MIT | Publico en Hugging Face, 0 descargas |
-| Servidor oficial del ecosistema xiaozhi | Servidor de voz para clientes ESP32 | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
-| Stack local Whisper + LLM local + Piper | Pipeline de voz autohospedado, sin dependencia de APIs | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
+| BAYMAX-X Persian voice server (lite) | Servidor de orquestación de voz | No | Persa (ASR/TTS) | MIT | ~60 MB RAM, CPU, APIs externas |
+| Whisper (OpenAI) | Modelo ASR | Sí | Multilingüe | MIT | GPU recomendada, pesos locales |
+| Piper TTS | Modelo TTS | Sí | Multilingüe | MIT | CPU, pesos locales |
+| Servidores xiaozhi genéricos | Servidor de voz | No | Configurable | Variable | Depende de la implementación |
 
-No se dispone de datos verificables de parametros, contexto, rendimiento ni licencia de las alternativas como para establecer una comparacion cuantitativa fiable. La diferencia cualitativa principal de `baymax-voice-lite` frente a un stack local es que delega todo el computo en APIs externas, lo que reduce drasticamente los requisitos de hardware a costa de depender de la red, de claves de API y de las condiciones de uso de terceros.
+La comparación directa con modelos de pesos no es significativa, ya que este proyecto no compite en la capa de modelo sino en la de integración. Frente a soluciones autoalojadas con Whisper y Piper, la propuesta de Sakhavatcom sacrifica privacidad y control total a cambio de un consumo de memoria dos órdenes de magnitud menor y cero gestión de pesos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no hay pesos, tokenizador ni configuracion de inferencia que pueda descargarse y ejecutarse localmente. Cualquier expectativa de uso como modelo de Hugging Face es incorrecta.
-- Dependencia total de servicios de terceros: sin conectividad con Groq y con el servicio de TTS de Edge, el servidor no puede transcribir, razonar ni sintetizar voz. No hay modo offline documentado.
-- Privacidad: el audio del usuario y las transcripciones se envian a Groq, y el texto de respuesta se envia al servicio de TTS de Edge. Esto puede ser incompatible con requisitos de proteccion de datos en entornos domiliciarios o sanitarios.
-- Coste y cuotas: el uso de la API de Groq esta sujeto a limites de tasa y facturacion no descritos en el repositorio.
-- Licencia: el codigo es MIT, pero el uso de Groq y de las voces de Edge se rige por sus propios terminos de servicio, que prevalecen sobre la licencia del repositorio.
-- Riesgo de alucinacion y de errores en cadena: cualquier fallo del LLM remoto se propaga al audio; los errores de ASR en persa pueden ademas degradar la respuesta sin que exista un mecanismo de correccion documentado.
-- Idioma: el foco es persa (`fa` / `fa-IR`); no se documenta soporte de otros idiomas en ASR o TTS.
-- Gestion de secretos: `GROQ_API_KEY` y `BAYMAX_SECRET` son obligatorias y no se almacenan en el repositorio, pero el proyecto no describe rotacion de claves, limitacion de tasa por cliente ni auditoria de accesos.
-- Madurez: 0 descargas y 0 likes, sin tests, ejemplos de despliegue ni historial de versiones documentado en la informacion disponible. La fecha de creacion del repositorio figura como 2026-10-23 en los metadatos.
-- No se documentan funcionalidades habituales en asistentes de voz de produccion como deteccion de actividad vocal, interrupcion (barge-in), cancelacion de eco o reconexion automatica del WebSocket.
+- Dependencia crítica de servicios externos: sin conectividad a Groq y a Edge TTS el asistente deja de funcionar; no hay inferencia local de respaldo.
+- Privacidad: el audio del usuario se envía a Groq para transcripción y el texto a un LLM remoto, lo que puede ser inadecuado para entornos con requisitos de confidencialidad.
+- Cobertura lingüística limitada: el pipeline está afinado para persa (ASR fa y voz fa-IR); el rendimiento en otros idiomas no está documentado.
+- Riesgo de alucinación: las respuestas provienen de un LLM remoto sin mecanismos de verificación documentados; las acciones MCP deben validarse en el lado del dispositivo.
+- Proyecto con cero descargas y cero likes en el momento de la consulta, sin benchmarks ni evaluaciones publicadas; la madurez y el mantenimiento no están contrastados.
+- La caducidad de autenticación por defecto (900 segundos) puede requerir ajustes en sesiones largas; una configuración laxa de `AUTH_MAX_AGE_SECONDS` amplía la ventana de exposición del token.
+- Las claves (`GROQ_API_KEY`, `BAYMAX_SECRET`) deben gestionarse como secretos del host; la model card indica que no se almacenan en el repositorio, pero un despliegue descuidado podría filtrarlas.
+- Licencia MIT: permite uso comercial y modificación, pero el proyecto se apoya en términos de servicio de terceros (Groq, Edge TTS) que deben revisarse por separado.
+- No apto como modelo de propósito general: no genera texto por sí mismo ni puede evaluarse con benchmarks estándar de LLM.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Sakhavatcom/baymax-voice-lite
-- No se han encontrado en la informacion disponible enlaces adicionales a papers, blogs, repositorios de codigo o demos.
+- Groq (proveedor de ASR y LLM): https://groq.com
+- Edge TTS (síntesis neuronal): https://github.com/rany2/edge-tts
+- aiohttp: https://docs.aiohttp.org
+- miniaudio (binding de Python): https://github.com/irmen/pyminiaudio
+- Ecosistema xiaozhi (protocolo compatible): https://github.com/78/xiaozhi-esp32

@@ -35,31 +35,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Reddit - Dive into anything",
-      "url": "https://www.reddit.com/",
-      "snippet": "Reddit is a network of communities where people can dive into their interests, hobbies and passions. There's a community for …"
-    },
-    {
-      "title": "gueraf/flash-attn-wheels · Hugging Face",
-      "url": "https://huggingface.co/gueraf/flash-attn-wheels",
-      "snippet": "gueraf / flash-attn-wheels like 0 kernel License:bsd-3-clause Model card FilesFiles and versions xet Community Copy to bucket new flash-attention family prebuilt wheels (mirror) Consuming Contents Adding a wheel"
-    },
-    {
-      "title": "The back page of the internet. - Reddit",
-      "url": "https://www.reddit.com/r/soccer/",
-      "snippet": "The football subreddit. News, results, and discussion about the beautiful game."
-    },
-    {
-      "title": "GitHub - gueraf/flash_attention_wheels",
-      "url": "https://github.com/gueraf/flash_attention_wheels",
-      "snippet": "Contribute to gueraf/flash_attention_wheels development by creating an account on GitHub."
-    },
-    {
-      "title": "知乎 - 有问题，就会有答案",
-      "url": "https://www.zhihu.com/",
-      "snippet": "知乎，中文互联网高质量的问答社区和创作者聚集的原创内容平台，于 2011 年 1 月正式上线，以「让人们更好的分享知识、经验和见 …"
-    }
-  ]
+  "sources": []
 }

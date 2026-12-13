@@ -5,7 +5,7 @@
   "author": "master-is-six",
   "url": "https://huggingface.co/master-is-six/ComputerUse-Qwen3.5-9B-Uncensored",
   "created_at": "2026-12-05T13:33:42.000Z",
-  "updated_at": "2026-12-12T09:27:20.000Z",
+  "updated_at": "2026-12-12T15:48:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -42,7 +42,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 380,
+  "downloads_30d": 480,
   "trending_score": 0,
   "parameters": 9409813744,
   "parameters_human": "9.41B",

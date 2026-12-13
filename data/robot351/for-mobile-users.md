@@ -2,43 +2,49 @@
 
 ## Resumen
 
-Robot351/for-mobile-users es un repositorio publicado en Hugging Face por el usuario Robot351 bajo licencia Apache 2.0. A partir de la informacion disponible, no es posible determinar que tipo de artefacto contiene el repositorio: la model card se limita a declarar la licencia y no incluye descripcion, arquitectura, tamano ni proposito. El nombre del repositorio sugiere un uso orientado a dispositivos moviles, pero se trata de una inferencia a partir del identificador y no de un dato confirmado por el autor.
+for-mobile-users es un modelo de lenguaje de tipo vision-language fine-tuneado y convertido a formato GGUF por el usuario Robot351, partiendo de la base Qwen3.5-4B. Su propósito declarado es la ejecución en dispositivos móviles y entornos con recursos limitados, aprovechando la cuantización Q4_K_M para reducir el peso a un tamaño manejable. El repositorio incluye tanto el archivo de pesos cuantizado como el proyector multimodal (mmproj) en F16, lo que permite inferencia con entrada de imágenes mediante llama.cpp.
 
-No se dispone de informacion sobre la arquitectura, el numero de parametros, la longitud de contexto, los idiomas soportados ni el proceso de entrenamiento. El repositorio no registra descargas ni likes en el momento de la consulta, y su fecha de creacion y actualizacion es la misma, lo que apunta a una publicacion sin iteraciones posteriores documentadas.
+El modelo cuenta con aproximadamente 4.326 millones de parámetros (4,3B) según los datos de safetensors del autor, y se distribuye bajo licencia Apache 2.0. La ficha del modelo es escasa: no se documentan los datos de entrenamiento del fine-tune, los idiomas soportados ni los benchmarks. El pipeline no está declarado en Hugging Face, aunque las etiquetas (gguf, llama.cpp, vision-language-model, conversational) y el uso de llama-mtmd-cli confirman su naturaleza multimodal.
 
-Dada la ausencia de documentacion tecnica, esta ficha se limita a reflejar los metadatos verificables del repositorio e indica explicitamente "no disponible" en todos aquellos campos que la informacion proporcionada no cubre. No se han encontrado resultados de busqueda web relacionados con el modelo; los unicos resultados devueltos tratan sobre una funcion de Snapchat de 2019 y no guardan relacion con este repositorio.
+La relevancia de este modelo radica en su enfoque práctico: empaquetar un modelo multimodal de ~4B parámetros en GGUF para despliegue en móvil con llama.cpp, evitando dependencias de servidores. No obstante, la ausencia de documentación técnica y de resultados de evaluación limita seriamente su uso en producción sin una validación previa por parte del integrador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (base Qwen3.5-4B), vision-language con proyector multimodal separado |
+| Parametros totales | 4.326.350.848 (~4,3B) |
+| Parametros activos | no disponible (no es MoE según los datos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | Q4_K_M (GGUF), F16 (mmproj) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF (llama.cpp), safetensors para el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer, un modelo de mezcla de expertos, una arquitectura hibrida o cualquier otra variante, asi como el numero de parametros y la longitud de contexto.
+El modelo se basa en Qwen3.5-4B, un transformer denso de aproximadamente 4,3B parámetros. Sobre esta base se realizó un fine-tune y posterior conversión a GGUF mediante Unsloth, según indica la model card. La arquitectura multimodal se resuelve con un proyector separado (mmproj en F16) que se carga junto al modelo principal en llama.cpp mediante llama-mtmd-cli, lo que permite procesar imágenes además de texto.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni la existencia de fases de ajuste como RLHF, DPO o SFT. No consta ninguna innovacion tecnica documentada (atencion lineal, decodificacion especulativa, cuantizacion nativa, etc.).
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset del fine-tune, ni si se aplicaron técnicas de RLHF, DPO o instrucción tuning. Tampoco se documentan innovaciones técnicas específicas más allá del uso de Unsloth para acelerar el entrenamiento (el autor menciona "2x faster"). Cualquier afirmación sobre el proceso de alineación o los datos utilizados sería especulativa.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No consta soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte para flujos de agentes o razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta la existencia de modos especiales (thinking mode, vision, audio).
+- Generación de texto conversacional, según la etiqueta "conversational".
+- Procesamiento de imágenes como entrada (vision-language model) mediante el proyector mmproj.
+- Ejecución local con llama.cpp, incluyendo llama-cli (texto) y llama-mtmd-cli (multimodal).
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), lo que sugiere integración con servicios de inferencia compatibles.
+- Soporte de plantilla de chat mediante el flag --jinja en llama.cpp.
+- Capacidades de tool calling, agentes o razonamiento multi-paso: no disponibles (no documentadas).
+- Capacidades multilingües: no disponibles (idiomas no declarados).
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer la naturaleza del artefacto, sus capacidades y sus requisitos de ejecucion. Cualquier escenario que se describiera seria especulativo y no estaria respaldado por la documentacion del autor. Se recomienda consultar directamente el repositorio en Hugging Face para verificar si contiene pesos, configuracion o documentacion adicional que permita evaluar su idoneidad para un caso de uso determinado.
+- Asistente conversacional en móvil: el modelo, cuantizado en Q4_K_M, puede ejecutarse en un dispositivo móvil con llama.cpp para mantener conversaciones multi-turno sin conexión a servidores, siempre que el contexto configurado se ajuste a la memoria disponible.
+- Descripción de imágenes en local: mediante llama-mtmd-cli y el proyector mmproj, se puede usar para generar descripciones de fotos capturadas por la cámara del dispositivo, útil en aplicaciones de accesibilidad o etiquetado automático.
+- Prototipado rápido de aplicaciones multimodales: al estar en GGUF y ser compatible con llama.cpp, permite integrar entrada de imagen y texto en prototipos de escritorio o móvil sin infraestructura de GPU dedicada.
+- Pruebas de concepto de asistentes con visión en entornos con recursos limitados: adecuado para validar flujos de conversación con imágenes antes de migrar a modelos mayores o a servicios en la nube.
+- Integración en pipelines de CI para pruebas de regresión conversacional: al ser un modelo pequeño y ligero, puede ejecutarse en runners con CPU para verificar respuestas básicas.
+- Evaluación comparativa de fine-tunes: sirve como referencia para medir el efecto de fine-tunes sobre Qwen3.5-4B en tareas conversacionales y multimodales, dado su reducido tamaño y formato abierto.
 
 ## Benchmarks y rendimiento
 
@@ -46,26 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el archivo Q4_K_M ocupa aproximadamente 2,5-3 GB; el mmproj F16 añade alrededor de 0,5-1 GB. Se recomienda al menos 4-6 GB de memoria total (VRAM o RAM unificada) para cargar modelo y proyector con contexto moderado.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o más de VRAM (RTX 3060, RTX 4060, RTX 4090) puede ejecutar el modelo con holgura; en GPUs de 4 GB puede requerir ajustes de contexto.
+- Cabe en GPU consumer: sí, en la mayoría de GPUs modernas con 6 GB o más; también en Apple Silicon con memoria unificada.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-mtmd-cli, llama-server), Ollama (con las limitaciones indicadas para mmproj), y cualquier runtime compatible con GGUF.
+- Latencia y throughput estimados: no disponibles; dependerán del hardware y de la longitud de contexto configurada.
 
 ## Comparativa con modelos similares
 
-No disponible. Al desconocerse la categoria, el tamano y la tarea del modelo, no es posible identificar alternativas comparables ni establecer una comparacion con parametros, contexto, rendimiento, licencia y disponibilidad.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| for-mobile-users (este) | ~4,3B | no disponible | Apache 2.0 | GGUF | Fine-tune multimodal de Qwen3.5-4B, sin benchmarks publicados |
+| Qwen3.5-4B (base) | ~4,3B | no disponible | Apache 2.0 | safetensors, GGUF | Modelo base; referencia directa de capacidades |
+| Qwen2.5-VL-3B | ~3B | no disponible | Apache 2.0 | safetensors, GGUF | Alternativa multimodal de tamaño similar con documentación pública |
+
+La comparación con alternativas se limita a la base Qwen3.5-4B, dado que el autor no publica métricas propias. Cualquier comparación de rendimiento sería especulativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo declara la licencia Apache 2.0, sin descripcion del modelo, arquitectura ni datos de entrenamiento.
-- Imposibilidad de verificar el contenido real del repositorio (pesos, tokenizador, configuracion) a partir de la informacion proporcionada.
-- Sin descargas ni likes registrados, lo que impide inferir validacion por parte de la comunidad.
-- Riesgo de sesgo y alucinacion: no evaluable al no conocerse los datos de entrenamiento ni las capacidades del modelo.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias sobre el contenido ni sobre el cumplimiento de derechos de terceros en los datos de entrenamiento.
-- No se debe asumir que el nombre "for-mobile-users" implique optimizacion para dispositivos moviles sin verificacion tecnica.
+- Ausencia total de benchmarks: no hay evidencia publicada sobre la calidad del fine-tune frente al modelo base.
+- Documentación insuficiente: no se especifican datos de entrenamiento, idiomas, contexto máximo ni proceso de alineación.
+- Riesgo de alucinación: inherente a modelos de ~4B parámetros, especialmente sin datos de evaluación que lo acoten.
+- Sesgos desconocidos: al no documentarse el dataset de fine-tune, no es posible evaluar sesgos de género, raza o ideológicos.
+- Limitaciones de contexto e idioma: no declaradas; el integrador debe validar ambos aspectos antes de producción.
+- Ollama no soporta archivos mmproj separados: para usar la parte visual en Ollama es necesario fusionar el modelo en bf16, lo que aumenta el uso de memoria y puede no ser viable en móvil.
+- Licencia Apache 2.0: permite uso comercial, pero el integrador asume la responsabilidad de validar el comportamiento del fine-tune.
+- Repositorio con muy poca tracción (172 descargas, 0 likes): no hay comunidad ni soporte; el modelo debe tratarse como experimental.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Robot351/for-mobile-users
-- No se han encontrado papers, blogs, repositorios de codigo ni demos relacionados en la busqueda web.
+- Hugging Face: https://huggingface.co/Robot351/for-mobile-users
+- Unsloth (herramienta de fine-tune y conversión): https://github.com/unslothai/unsloth
+- llama.cpp (runtime de inferencia): no disponible en la información proporcionada.

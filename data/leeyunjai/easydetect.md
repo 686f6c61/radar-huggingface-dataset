@@ -2,112 +2,103 @@
 
 ## Resumen
 
-easydetect es una familia de modelos de deteccion de objetos en tiempo real desarrollada por leeyunjai (themakerrobot), publicada bajo licencia Apache-2.0. Se distribuye como un paquete Python (`pip install easydetect`) que permite detectar, entrenar y exportar modelos con tres lineas de codigo, sin necesidad de PyTorch para la inferencia. La familia incluye cinco variantes de deteccion COCO (ed-n, ed-s, ed-m, ed-l, ed-x) construidas sobre backbones HGNetv2 con decodificadores de 3 a 6 capas, ademas de variantes para segmentacion (via MobileSAM), estimacion de pose (17 keypoints) y clasificacion de imagenes sobre el mismo backbone.
+easydetect es una familia de modelos de detección de objetos en tiempo real desarrollada por leeyunjai (themakerrobot) y publicada bajo licencia Apache-2.0. El modelo se distribuye como una colección de detectores con backbone HGNetv2 y decodificador D-FINE, con variantes que van desde 4M hasta 62M de parámetros. Su propuesta principal es ofrecer detección de objetos precisa y ligera que se puede ejecutar sin GPU, usando OpenVINO o ONNX Runtime sobre CPU, NPU o incluso una Raspberry Pi, sin necesidad de PyTorch en inferencia.
 
-El modelo estrella, ed-s, alcanza 0.485 COCO mAP50-95 con solo 10 millones de parametros y predicciones end-to-end sin NMS (non-maximum suppression), lo que simplifica el despliegue en produccion. La relevancia actual del proyecto reside en su enfoque en eficiencia sobre hardware modesto: ed-s procesa una imagen a 640 px en 26 ms en una CPU Intel, 38 ms en una NPU Intel y 318 ms en una Raspberry Pi 4B con cuantizacion de 8 bits. Esto lo posiciona como una opcion practica para despliegues en el borde (edge computing) donde no hay GPU disponible.
+El modelo ed-s, el más destacado en la model card, alcanza 0.485 COCO mAP50-95 con solo 10M de parámetros y predicción de cajas end-to-end sin NMS. La familia incluye además capacidades de segmentación (mediante MobileSAM), detección de keypoints corporales (17 puntos) y clasificación de imágenes sobre el mismo backbone. El paquete `easydetect` se instala con `pip install easydetect` y descarga automáticamente los pesos en formato OpenVINO IR, ONNX o PyTorch según la tarea.
 
-El repositorio de Hugging Face ocupa 11.1 GB e incluye pesos en formato OpenVINO IR (`.xml` + `.bin`), ONNX y checkpoints PyTorch (`.pt`). La libreria se apoya en OpenVINO o ONNX Runtime para la inferencia, lo que permite ejecutar los modelos en CPU, GPU integrada o NPU sin dependencias de PyTorch. Ademas, el ecosistema incluye un hub con modelos preentrenados para mas de 200 datasets publicos (peces, cartas, trigo, residuos, celulas sanguineas, placas de circuito, etc.).
+La relevancia actual del modelo radica en su enfoque de despliegue en hardware modesto: 26 ms por imagen a 640 px en una CPU Intel Core Ultra 5, 38 ms en NPU, y 318 ms en una Raspberry Pi 4B con cuantización de 8 bits a 320 px. Esto lo posiciona como una opción práctica para aplicaciones de visión artificial en el borde (edge computing) donde no hay GPU disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Detector DETR-like con backbone HGNetv2 y decodificador de 3-6 capas (end-to-end, sin NMS) |
-| Parametros totales | 4M (ed-n), 10M (ed-s), 19M (ed-m), 31M (ed-l), 62M (ed-x) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | 8 bits (INT8) para Raspberry Pi; exportacion OpenVINO IR y ONNX; FP32/FP16 segun formato |
-| Idiomas soportados | No disponible (modelo de vision, sin capacidades linguisticas) |
+| Arquitectura | Detector DETR-like con backbone HGNetv2 y decodificador D-FINE (3-6 capas) |
+| Parámetros totales | 4M (ed-n), 10M (ed-s), 19M (ed-m), 31M (ed-l), 62M (ed-x) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión, no de texto) |
+| Tipos de cuantización | 8 bits (mencionado para Raspberry Pi); no se detallan más tipos |
+| Idiomas soportados | No disponible (modelo de visión) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | OpenVINO IR (`.xml` + `.bin`), ONNX (`.onnx`), PyTorch checkpoint (`.pt`) |
+| Formato de pesos | OpenVINO IR (.xml + .bin), ONNX (.onnx), PyTorch (.pt) |
 
 ## Arquitectura y entrenamiento
 
-La familia easydetect sigue el paradigma DETR (Detection Transformer) con predicciones end-to-end, eliminando la necesidad de NMS y de anchor boxes. Cada variante combina un backbone convolucional HGNetv2 (B0 para ed-n y ed-s, B2 para ed-m, B4 para ed-l, B5 para ed-x) con un decodificador transformer de 3 a 6 capas. Los resultados reportados corresponden a COCO val2017 a 640 px, "as the D-FINE authors report it", lo que sugiere que la arquitectura y el entrenamiento estan inspirados en el trabajo D-FINE (arxiv:2410.13842).
+easydetect emplea una arquitectura de detección de objetos tipo DETR con backbone HGNetv2 (variantes B0, B2, B4 y B5 según el tamaño del modelo) y un decodificador D-FINE de 3 a 6 capas. La predicción de cajas es end-to-end, lo que elimina la necesidad de ajustar NMS (Non-Maximum Suppression). El modelo se entrena sobre el dataset COCO (80 clases) y se evalúa en COCO val2017 a 640 px, siguiendo la metodología reportada por los autores de D-FINE.
 
-El modelo se entrena desde el checkpoint PyTorch (`.pt`) incluido en cada carpeta, que sirve como punto de partida para `model.train(...)`. La model card no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset mas alla de COCO para las variantes base. Las variantes del hub (mas de 200 datasets) se entrenan sobre datasets publicos especificos y se evaluan sobre las imagenes de validacion de cada dataset. No se especifica si se empleo RLHF, DPO ni tecnicas de alineacion, algo esperable en un modelo de vision. La innovacion tecnica destacable es la eliminacion de NMS y la optimizacion para inferencia en CPU/NPU mediante OpenVINO, con soporte para cuantizacion INT8.
+La model card no proporciona detalles sobre el número de tokens de entrenamiento, la composición del dataset más allá de COCO, ni si se emplearon técnicas de RLHF o DPO (no aplicables en un modelo de visión). Tampoco se especifican innovaciones técnicas adicionales como decodificación especulativa o atención lineal. La innovación principal declarada es la eficiencia computacional: el pipeline completo (resize, decodificación, dibujo) se ejecuta en 26 ms en CPU Intel y 38 ms en NPU, con la CPU libre en este último caso.
 
 ## Capacidades
 
-- Deteccion de objetos en 80 clases COCO con predicciones end-to-end (sin NMS).
-- Segmentacion de instancias mediante integracion con MobileSAM (`task="segment"`).
-- Estimacion de pose con 17 keypoints corporales (`task="pose"`).
-- Clasificacion de imagenes sobre el mismo backbone (modelos `-cls` del hub).
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no aplica (modelo de vision).
-- Capacidad especial: inferencia en dispositivos Intel CPU, GPU y NPU via OpenVINO, y en Raspberry Pi via ONNX Runtime con cuantizacion INT8.
-- Procesamiento de video en streaming (webcam) con `model.predict(0, stream=True, show=True)`.
-- Entrenamiento y exportacion desde el propio paquete, sin necesidad de escribir codigo (easydetect lab).
+- Detección de objetos en tiempo real con 80 clases COCO (ed-n, ed-s, ed-m, ed-l, ed-x).
+- Predicción de cajas end-to-end sin NMS, lo que simplifica el post-procesado.
+- Segmentación de instancias mediante MobileSAM (tarea `segment`).
+- Detección de keypoints corporales con 17 puntos (tarea `pose`).
+- Clasificación de imágenes sobre el mismo backbone (modelos `ed-s-224-cls` en easydetect hub).
+- Ejecución en CPU, GPU (vía OpenCL) y NPU (Intel) con OpenVINO, y en ONNX Runtime para entornos ligeros como Raspberry Pi.
+- Soporte de entrenamiento y exportación desde el paquete (`model.train(...)`).
+- Modelos preentrenados para más de 200 datasets públicos en easydetect hub (peces, cartas, trigo, residuos, células sanguíneas, placas de circuito, etc.).
+- No se mencionan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo (no aplicables a un modelo de visión).
 
 ## Casos de uso
 
-- **Vigilancia y control de aforo en tiempo real**: ed-s a 640 px procesa 26 ms por imagen en CPU Intel, lo que permite analizar multiples camaras en un solo servidor sin GPU. La deteccion end-to-end sin NMS simplifica el pipeline y reduce la latencia.
-- **Automatizacion industrial en el borde**: con ed-n (4M parametros) o ed-s desplegado en una Raspberry Pi 4B (318 ms a 320 px en INT8), se puede inspeccionar una cinta transportadora para detectar defectos o piezas faltantes sin infraestructura cloud.
-- **Analisis de imagenes medicas o microscopicas**: los modelos del hub entrenados en datasets como celulas sanguineas permiten clasificar y detectar estructuras en muestras, con la ventaja de que el modelo se puede reentrenar con `model.train(...)` sobre datos propios.
-- **Agricultura de precision**: el modelo del hub para espigas de trigo (gwhd) permite contar y detectar cabezas de trigo en imagenes de campo, util para estimar rendimiento. Se puede desplegar en un dron o dispositivo de campo con ONNX Runtime.
-- **Comercio minorista y control de inventario**: deteccion de productos en estanterias o cajas, con modelos del hub para datasets especificos (piezas de ajedrez, peces de acuario, residuos). La clasificacion integrada permite etiquetar objetos ademas de localizarlos.
-- **Robots moviles y navegacion**: la estimacion de pose (17 keypoints) y la segmentacion con MobileSAM permiten a un robot identificar personas y obstaculos, con inferencia en NPU Intel que deja la CPU libre para el control del robot.
-- **Educacion y prototipado rapido**: easydetect lab permite etiquetar, entrenar y probar modelos en el navegador sin escribir codigo, lo que facilita su uso en aulas y en la validacion rapida de ideas antes de invertir en infraestructura.
+- **Vigilancia y seguridad en el borde**: el modelo ed-s puede ejecutarse en una Raspberry Pi 4B a 318 ms por frame (320 px, 8 bits) para detectar personas u objetos en cámaras IP, sin necesidad de servidor GPU.
+- **Control de calidad industrial**: con modelos de easydetect hub entrenados en datasets como gwhd (espigas de trigo) o placas de circuito, se puede inspeccionar producción en cadenas de montaje usando una NPU Intel que deja la CPU libre para otras tareas.
+- **Análisis de imágenes médicas o biológicas**: los modelos preentrenados en datasets de células sanguíneas permiten contar y clasificar células en microscopía, con inferencia en CPU a 26 ms por imagen.
+- **Clasificación y segmentación en aplicaciones de retail**: el clasificador `ed-s-224-cls` (por ejemplo, fashion-mnist) permite identificar productos o prendas en imágenes, integrándose en pipelines de e-commerce.
+- **Detección de poses en tiempo real**: la tarea `pose` con 17 keypoints se puede usar en aplicaciones de fitness o análisis deportivo, ejecutándose en webcam con `model.predict(0, stream=True, show=True)`.
+- **Automatización de laboratorios docentes**: easydetect lab permite etiquetar, entrenar y probar modelos en el navegador sin código, ideal para aulas y entornos offline.
+- **Procesamiento de imágenes satelitales o de drones**: con modelos del hub entrenados en datasets específicos (por ejemplo, rf100-aquarium), se puede detectar fauna o cultivos en imágenes aéreas con hardware de bajo consumo.
 
 ## Benchmarks y rendimiento
 
-Resultados COCO val2017 a 640 px, segun reporta el autor:
-
-| Modelo | Backbone | Capas decodificador | Parametros | COCO mAP50-95 |
+| Modelo | Backbone | Decodificador | Parámetros | COCO mAP50-95 |
 |---|---|---|---|---|
-| ed-n | HGNetv2-B0 | 3 | 4M | 0.428 |
-| ed-s | HGNetv2-B0 | 3 | 10M | 0.485 |
-| ed-m | HGNetv2-B2 | 4 | 19M | 0.523 |
-| ed-l | HGNetv2-B4 | 6 | 31M | 0.540 |
-| ed-x | HGNetv2-B5 | 6 | 62M | 0.558 |
+| ed-n | HGNetv2-B0 | 3 capas | 4M | 0.428 |
+| ed-s | HGNetv2-B0 | 3 capas | 10M | 0.485 |
+| ed-m | HGNetv2-B2 | 4 capas | 19M | 0.523 |
+| ed-l | HGNetv2-B4 | 6 capas | 31M | 0.540 |
+| ed-x | HGNetv2-B5 | 6 capas | 62M | 0.558 |
 
-Latencia del pipeline completo a 640 px en Core Ultra 5 250K Plus con OpenVINO 2026.4:
-
-| Dispositivo | ed-s | ed-l |
-|---|---|---|
-| CPU | 26 ms | 76 ms |
-| NPU | 38 ms (CPU libre) | 74 ms |
-| GPU (RTX 5090 via OpenCL) | 14 ms | 40 ms |
-
-Raspberry Pi 4B: ed-s a 320 px en 8 bits: 318 ms.
+Resultados en COCO val2017 a 640 px, según reportan los autores de D-FINE. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible, al no ser un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no aplica para CPU/NPU; en GPU, ed-s (10M parametros) requiere menos de 1 GB de VRAM en FP16, y ed-x (62M) menos de 2 GB.
-- **GPU recomendadas**: cualquier GPU con soporte OpenCL para OpenVINO (el autor reporta una RTX 5090); para entrenamiento, se recomienda una GPU con al menos 8 GB de VRAM.
-- **Consumer GPU**: si, cabe en cualquier GPU consumer moderna (RTX 3060 o superior) e incluso en GPUs integradas Intel.
-- **Opciones de despliegue**: OpenVINO (CPU, GPU, NPU Intel), ONNX Runtime (CPU, Raspberry Pi), paquete `easydetect` con `pip install easydetect`.
-- **Latencia y throughput**: 26 ms por imagen en CPU Intel (ed-s, 640 px), 14 ms en GPU RTX 5090, 318 ms en Raspberry Pi 4B (320 px, INT8). El throughput en CPU ronda las 38 imagenes por segundo para ed-s.
+- **VRAM estimada**: no aplica para inferencia en CPU/NPU; para GPU se desconoce el consumo exacto, pero al ser modelos de 4M-62M de parámetros, la memoria necesaria es mínima (inferior a 1 GB en FP32 para el modelo más grande).
+- **GPU recomendadas**: RTX 5090 (probada vía OpenCL, 14 ms para ed-s y 40 ms para ed-l a 640 px). No se especifican otras GPU, pero cualquier GPU con soporte OpenCL o CUDA (a través de ONNX Runtime) podría funcionar.
+- **Consumer GPU**: sí, cabe en cualquier GPU consumer moderna; incluso en CPU integrada.
+- **Opciones de despliegue**: OpenVINO (CPU, GPU, NPU), ONNX Runtime (CPU, Raspberry Pi), PyTorch (solo para entrenamiento). El paquete `easydetect` gestiona la descarga y ejecución.
+- **Latencia y throughput**:
+  - ed-s a 640 px: 26 ms en CPU (Intel Core Ultra 5 250K Plus), 38 ms en NPU, 14 ms en GPU (RTX 5090 vía OpenCL).
+  - ed-l a 640 px: 76 ms en CPU, 74 ms en NPU, 40 ms en GPU.
+  - ed-s a 320 px en 8 bits: 318 ms en Raspberry Pi 4B.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | mAP50-95 (COCO) | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto/imagen | COCO mAP50-95 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| easydetect ed-s | 10M | 0.485 | 640 px | Apache-2.0 | Hugging Face, PyPI |
-| easydetect ed-m | 19M | 0.523 | 640 px | Apache-2.0 | Hugging Face, PyPI |
-| YOLOv8n (referencia) | ~3.2M | ~0.375 | 640 px | AGPL-3.0 | Ultralytics |
-| YOLOv8s (referencia) | ~11.2M | ~0.449 | 640 px | AGPL-3.0 | Ultralytics |
-| D-FINE-S (referencia) | ~10M | ~0.485 | 640 px | Apache-2.0 | GitHub |
+| easydetect ed-s | 10M | 640 px | 0.485 | Apache-2.0 | Hugging Face, PyPI |
+| YOLOv8n | ~3.2M | 640 px | ~0.37 (COCO) | AGPL-3.0 | Ultralytics |
+| YOLOv8s | ~11.2M | 640 px | ~0.44 (COCO) | AGPL-3.0 | Ultralytics |
+| D-FINE-S | ~10M | 640 px | ~0.48 (COCO) | Apache-2.0 | GitHub |
 
-Nota: los datos de YOLOv8 y D-FINE son valores de referencia ampliamente citados; el autor no proporciona una comparativa directa en la model card.
+No se dispone de datos comparativos oficiales en la información proporcionada para otros modelos; los valores de YOLOv8 y D-FINE son aproximados y deben verificarse en sus respectivas documentaciones. La principal ventaja de easydetect frente a YOLO es su licencia Apache-2.0 (YOLO usa AGPL-3.0) y su enfoque sin NMS.
 
 ## Limitaciones y advertencias
 
-- **Sesgos**: al entrenarse sobre COCO y datasets publicos, hereda los sesgos de esas fuentes (representacion desigual de clases, geografia y contextos). No se documentan evaluaciones de sesgo.
-- **Riesgo de alucinacion**: en vision, se traduce en falsos positivos o detecciones espurias en escenas fuera de distribucion; la eliminacion de NMS puede agravar duplicados en objetos muy solapados (el paquete aplica un filtro IoU > 0.7 para mitigarlo).
-- **Limitaciones de contexto o idioma**: no es un modelo de lenguaje; no procesa texto ni tiene ventana de contexto. La resolucion de entrada se limita a 640 px (o 320 px en configuraciones ligeras), lo que puede perder objetos muy pequenos.
-- **Restricciones de licencia**: Apache-2.0 permite uso comercial sin obligacion de abrir el codigo, pero el usuario debe verificar las licencias de los datasets del hub (algunos pueden tener restricciones adicionales).
-- **Caveats para produccion**: la inferencia requiere OpenVINO u ONNX Runtime; el rendimiento optimo depende de hardware Intel. La cuantizacion INT8 reduce precision. No se publican resultados de benchmarks en la informacion disponible mas alla de COCO mAP y latencias.
+- **Sesgos conocidos**: no se documentan sesgos específicos, pero al entrenarse en COCO (80 clases genéricas), puede tener un rendimiento inferior en dominios muy especializados sin fine-tuning.
+- **Riesgo de alucinación**: no aplica en el sentido de generación de texto, pero puede producir detecciones falsas positivas en imágenes con objetos ambiguos o de clases no representadas.
+- **Limitaciones de contexto o idioma**: no aplica (modelo de visión); no se especifican limitaciones de resolución más allá de las probadas (320 px, 640 px).
+- **Restricciones de licencia**: Apache-2.0 permite uso comercial sin restricciones, pero los modelos de easydetect hub pueden tener licencias derivadas de sus datasets originales; se debe verificar cada modelo.
+- **Caveats para producción**: la model card indica `inference: false` en los metadatos, lo que puede referirse a que no se ejecuta directamente con la librería `transformers`; es necesario usar el paquete `easydetect`. El tamaño del repo es de 18.4 GB, lo que implica una descarga considerable. La cuantización a 8 bits solo se menciona para Raspberry Pi, sin detalles sobre precisión tras cuantización.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/leeyunjai/easydetect
-- Hub de modelos: https://huggingface.co/leeyunjai/easydetect-hub
-- Web oficial: https://themakerrobot.github.io/easydetect/
-- GitHub: https://github.com/themakerrobot/easydetect
-- PyPI: https://pypi.org/project/easydetect/
-- Space de demostracion: https://huggingface.co/spaces/leeyunjai/easydetect
-- easydetect lab: https://themakerrobot.github.io/easydetect-lab/
-- Paper D-FINE (referencia): https://arxiv.org/abs/2410.13842
-- Documentacion de rendimiento: https://github.com/themakerrobot/easydetect/blob/main/docs/performance.md
+- [Hugging Face: leeyunjai/easydetect](https://huggingface.co/leeyunjai/easydetect)
+- [Sitio web oficial](https://themakerrobot.github.io/easydetect/)
+- [GitHub: themakerrobot/easydetect](https://github.com/themakerrobot/easydetect)
+- [PyPI: easydetect](https://pypi.org/project/easydetect/)
+- [easydetect hub (200+ datasets)](https://huggingface.co/leeyunjai/easydetect-hub)
+- [Space de demostración](https://huggingface.co/spaces/leeyunjai/easydetect)
+- [easydetect lab (entrenamiento sin código)](https://themakerrobot.github.io/easydetect-lab/)
+- [Paper D-FINE (arXiv:2410.13842)](https://arxiv.org/abs/2410.13842)
+- [Documentación de rendimiento](https://github.com/themakerrobot/easydetect/blob/main/docs/performance.md)

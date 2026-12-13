@@ -2,96 +2,98 @@
 
 ## Resumen
 
-kcat-km-20 es un pipeline de prediccion de parametros cineticos de enzimas (kcat y km) publicado por el usuario VedaVachan en Hugging Face. No es un modelo de lenguaje ni una red neuronal generativa: es un ensamblado de modelos de machine learning clasico (LightGBM y ExtraTrees) sobre caracteristicas derivadas de embeddings de proteinas obtenidos con ESM2-35M, cuyo objetivo es predecir los valores log10 de la constante catalitica (kcat) y de la constante de Michaelis (km) a partir de la secuencia de la enzima y del SMILES del sustrato.
+kcat-km-20 es un modelo de prediccion de parametros de cinetica enzimatica desarrollado por VedaVachan Reddy (IIT Madras) para estimar el numero de recambio (kcat) y la constante de Michaelis (Km) a partir de la secuencia aminoacidica de una enzima y la representacion SMILES de su sustrato. No es un modelo de lenguaje generativo, sino un ensemble de aprendizaje automatico supervisado que combina caracteristicas extraidas de un codificador proteico congelado (ESM2-35M) y descriptores quimicos calculados con RDKit.
 
-El paquete esta orientado a una competicion de prediccion de cinetica enzimatica sobre un conjunto de datos oficial de 42.524 filas (release a18f8d542c1849507ff1711b970b48b72a998c8c). El autor declara explicitamente que no reclama ninguna puntuacion de leaderboard y que las ganancias frente a su version anterior (V14) son pequenas y en su mayoria no estadisticamente resueltas.
+El modelo resuelve un problema clasico de biologia computacional: predecir cuantitativamente la eficiencia catalitica de una enzima sin realizar ensayos experimentales, lo que resulta relevante para ingenieria de proteinas, diseno de vias metabolicas y cribado de sustratos a escala. Se ha entrenado exclusivamente con los 42.524 registros oficiales de una competicion, sin datos externos, y se ejecuta en CPU dentro de un contenedor Docker.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de competicion, no de un modelo de proposito general. Su interes tecnico esta en el diseno del pipeline (truncado de capas de ESM2, pooling de media y desviacion tipica, ventanas de 1022 residuos, guard de tiempo de ejecucion con fallback) y en su interfaz de inferencia offline en CPU.
+La relevancia actual radica en su enfoque pragmatico: usar un codificador proteico pequeno truncado a 6 capas, caracteristicas auxiliares con validacion cruzada para evitar fuga de etiquetas y un ensemble de arboles con un pequeno MLP, todo ello con una guarda de tiempo de ejecucion que degrada a un codificador aun mas pequeno (ESM2-8M) si la entrada es demasiado costosa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensamblado de arboles: LightGBM + ExtraTrees multi-output sobre features de ESM2-35M truncado a 6 capas, mas un MLP; fallback a ensamblado de 3 miembros sobre ESM2-8M |
-| Parametros totales | no disponible (el encoder ESM2-35M tiene aproximadamente 35M de parametros; el ensamblado de arboles no se mide en parametros) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventanas de 1022 residuos por secuencia de proteina |
-| Tipos de cuantizacion | no disponible (embeddings en fp32; pesos en safetensors y joblib) |
-| Idiomas soportados | no disponible (entrada: secuencias de aminoacidos y SMILES, no texto natural) |
+| Arquitectura | Ensemble: 4 miembros de arboles (50% LightGBM + 50% ExtraTrees) promediados, combinados con 0.8 x arboles + 0.2 x MLP; caracteristicas de ESM2-35M (6 capas, pooling media + desviacion tipica) y RDKit |
+| Parametros totales | no disponible (el ensemble de arboles no se describe en parametros; el codificador ESM2-35M tiene ~35M parametros congelados y se usa parcialmente) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible (la secuencia se divide en ventanas de 1.022 residuos) |
+| Tipos de cuantizacion | no disponible (artefactos joblib y safetensors; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponible (no es un modelo linguistico; entrada de secuencias y SMILES) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors, joblib |
+| Formato de pesos | safetensors y joblib; repo de 1,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La ruta principal (V20) congela ESM2-35M y lo trunca a sus primeras 6 capas, descartando la capa de normalizacion final. Cada secuencia se cubre con ventanas consecutivas de 1022 residuos y se aplica pooling de media y de desviacion tipica poblacional sobre los residuos no especiales, en fp32. Sobre esas representaciones se construyen cuatro miembros de arboles: A (features artesanales de proteina y quimica, media del encoder de 35M-L6 y prior exacto de sustrato), B (anade estadisticas de enzimas vecinas sobre la media), C (anade estadisticas de sustratos similares) y D_std (columnas de A mas el bloque de desviacion tipica). Cada miembro combina al 50% LightGBM por objetivo y al 50% ExtraTrees multi-output; las rondas de LightGBM se eligen por early stopping sobre un holdout agrupado por cluster dentro de las filas de entrenamiento. La prediccion final es la media igual de los cuatro miembros, mezclada 0,8 arboles y 0,2 MLP (3 semillas, receta V15).
+El modelo no es una red transformer entrenada de extremo a extremo, sino un pipeline de caracteristicas y un ensemble. Para la proteina se usa ESM2-35M congelado, del que solo se emplean las 6 primeras capas; cada secuencia se corta en ventanas de 1.022 residuos y se agregan las representaciones con media y desviacion tipica. Para el sustrato se calculan descriptores RDKit, huellas Morgan y claves MACCS. Ademas, se construyen caracteristicas auxiliares a partir de las etiquetas de entrenamiento mediante validacion cruzada (cross-fitting), de modo que cada fila nunca ve su propia etiqueta: describen las enzimas mas similares, los sustratos mas similares y un prior por sustrato.
 
-La ruta de respaldo (V14) es un ensamblado de tres miembros sobre ESM2-8M. Un guard de ejecucion proyecta el tiempo total tras procesar el 25% de las ventanas del encoder ordenadas por longitud; si la proyeccion supera 470 s, toda la entrada se ejecuta en la ruta V14 (nunca se mezclan rutas en una misma ejecucion) y la ruta elegida se registra en stderr como `PATH V20` o `PATH V14_fallback`. El encoder de 35M en fp32 es aproximadamente 2,5 veces mas lento que el de 8M, de modo que entradas con muchas proteinas largas distintas caen al fallback; segun el autor, unas 850 proteinas distintas permanecen en la ruta V20 en una maquina como la suya.
-
-El autor atribuye a la referencia aura6 las ideas de truncado de capas, pooling de desviacion tipica y ventanas de 1022 residuos, y declara que el codigo del paquete es propio y que no se copian pesos ni predicciones de aura6.
+El ensemble final consta de cuatro miembros que difieren en sus caracteristicas; cada uno promedia LightGBM y ExtraTrees al 50%. La prediccion final es 0,8 x media de los cuatro miembros de arboles + 0,2 x una pequena red MLP. Existe una guarda de tiempo de ejecucion que, si la entrada resultaria demasiado lenta, conmuta toda la entrada a un ensemble de arboles con el codificador ESM2-8M, sin mezclar ambas rutas en una misma ejecucion. El entrenamiento usa exclusivamente los 42.524 registros oficiales, sin datos externos, y el codificador ESM2 no se reentrena. No se documenta uso de RLHF ni DPO (no aplica a este tipo de modelo).
 
 ## Capacidades
 
-- Prediccion de log10_kcat y log10_km a partir de la secuencia de la enzima y del SMILES del sustrato.
-- Extraccion de embeddings de proteina con ESM2-35M truncado a 6 capas (ruta V20) o con ESM2-8M (ruta V14).
-- Deduplicacion exacta de pares (smiles, sequence) antes de la codificacion, para no repetir trabajo.
-- Guard de tiempo de ejecucion con conmutacion automatica a la ruta de respaldo y registro de la ruta elegida.
-- Inferencia offline, solo CPU, con 2 hilos.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto.
+- Prediccion de log10_kcat y log10_km para pares enzima-sustrato a partir de secuencia aminoacidica y SMILES.
+- Extraccion de representaciones proteicas con ESM2-35M truncado a 6 capas y pooling de media y desviacion tipica.
+- Calculo de descriptores quimicos del sustrato con RDKit (descriptores, Morgan, MACCS).
+- Generacion de caracteristicas auxiliares por similitud de enzimas y sustratos mediante cross-fitting.
+- Ejecucion offline en CPU dentro de un contenedor Docker.
+- Guarda de tiempo de ejecucion con conmutacion automatica a un ensemble con ESM2-8M.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues; no es un modelo generativo.
 
 ## Casos de uso
 
-- Priorizacion de candidatos en ingenieria de enzimas: dado un lote de variantes de secuencia y un sustrato de interes, el pipeline devuelve estimaciones de kcat y km que permiten ordenar que variantes pasar a ensayo experimental, reduciendo el numero de medidas de laboratorio necesarias.
-- Filtrado en cribado virtual de sustratos: para una enzima concreta, se evaluan muchos SMILES y se descartan los que el modelo situa en regimenes cineticos poco prometedores antes de la validacion humeda.
-- Construccion de datasets aumentados para modelos posteriores: las predicciones pueden usarse como etiquetas preliminares en regiones del espacio secuencia-sustrato sin datos experimentales, siempre con validacion posterior.
-- Analisis de sensibilidad sustrato-enzima en pipelines de biologia computacional: al ser offline y solo CPU, se integra en flujos batch sin depender de GPU ni de servicios externos.
-- Reproducibilidad de resultados de competicion: el paquete incluye la ruta exacta de inferencia y el registro de la ruta elegida, lo que facilita auditar por que una entrada concreta se resolvio con V20 o con V14.
-- Estudio metodologico de representaciones proteicas: el truncado a 6 capas y el pooling de media y desviacion tipica son configurables y sirven para comparar variantes de extraccion de features sobre el mismo conjunto de datos.
+- Cribado de sustratos para enzimas caracterizadas: dado un panel de moleculas candidatas y la secuencia de una enzima, el modelo estima kcat y Km para priorizar que sustratos merecen ensayo experimental, reduciendo coste de laboratorio.
+- Ingenieria de proteinas: al evaluar variantes de secuencia de una enzima, el modelo permite clasificar mutantes por su impacto estimado en kcat y Km antes de sintetizarlos.
+- Diseno de vias metabolicas: estimar la eficiencia catalitica de enzimas candidatas frente a sus sustratos naturales para descartar pasos limitantes en una ruta disenada.
+- Anotacion funcional de genomas: para enzimas putativas sin caracterizar, predecir parametros cineticos aproximados frente a sustratos plausibles y orientar la validacion experimental.
+- Modelado cinetico a escala de sistema: alimentar modelos de redes metabolicas con valores estimados de kcat y Km cuando faltan mediciones experimentales, con la incertidumbre asociada.
+- Docencia y prototipado en bioinformatica: al ejecutarse en CPU y en Docker, sirve para demostrar pipelines de features proteicas y quimicas sin infraestructura GPU.
+- Filtrado previo en pipelines de descubrimiento: descartar combinaciones enzima-sustrato con baja probabilidad de actividad antes de pasar a metodos mas costosos (docking, dinamica molecular).
 
 ## Benchmarks y rendimiento
 
-El autor reporta evidencia local sobre las particiones de V14 con datos oficiales unicamente, en forma de SCC (correlacion de rangos de Spearman) media en las particiones inner, development y confirmation, con ganancias emparejadas de V20 frente a V14:
+La metrica es la correlacion de Spearman por objetivo, promediada entre kcat y Km.
 
-| Particion | V14 | Configuracion V20 | Ganancia emparejada V20 - V14 |
-|---|---|---|---|
-| Inner | 0,5314 | 0,5473 | +0,015 [-0,016, +0,047] |
-| Development | 0,5346 | 0,5576 | +0,021 [-0,001, +0,043] |
-| Confirmation | 0,5988 | 0,6242 | +0,027 [+0,010, +0,048] |
+| Test | Mean Spearman |
+|---|---|
+| Validation leaderboard (solo datos oficiales) | 0,5255 |
+| Local development test | 0,5576 |
+| Local inner test | 0,5473 |
+| Local confirmation test | 0,6242 |
 
-Como referencia, el codigo de aura6 sin modificar obtuvo 0,5467 / 0,5571 / 0,6182 en las mismas particiones. El autor advierte que las particiones se reutilizaron durante el desarrollo, que las ganancias son pequenas y en su mayoria no resueltas estadisticamente, y que una ejecucion de leaderboard tiene un ruido de aproximadamente +-0,02. No se reclama ninguna puntuacion de leaderboard.
+Desglose en el test de desarrollo local: Spearman 0,4524 para kcat y 0,6628 para Km. Los tests locales dividen por familia enzimatica, de modo que enzimas similares no aparecen a ambos lados del split. El autor indica que las puntuaciones del leaderboard pueden variar en torno a ±0,02 entre ejecuciones. No se proporcionan comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia exclusivamente en CPU, con 2 hilos; no requiere GPU.
-- Memoria principal: el repositorio ocupa 1,1 GB; el encoder ESM2-35M en fp32 y el ensamblado de arboles requieren del orden de varios GB de RAM, aunque el autor no publica una cifra exacta (no disponible).
-- GPU recomendadas: no aplica; el pipeline no usa aceleracion por GPU.
-- Cabe en cualquier maquina de desarrollo convencional; el limitante es el tiempo de encoder, no la VRAM.
-- Despliegue mediante el script `predict.py --input in.parquet --output out.csv`, sin servidores de inferencia tipo vLLM, TGI, llama.cpp u Ollama.
-- Latencia: el guard de ejecucion dispara el fallback cuando la proyeccion supera 470 s; el encoder de 35M es aproximadamente 2,5 veces mas lento que el de 8M. No se publican cifras de throughput.
+- Inferencia en CPU: el modelo esta disenado para ejecutarse offline en CPU dentro de la imagen Docker del repositorio; no requiere GPU.
+- VRAM estimada: no aplica (ejecucion en CPU); el repositorio ocupa 1,1 GB, lo que da una idea del espacio en disco necesario.
+- GPU recomendadas: no aplica; no se documenta soporte GPU.
+- Cabe en consumer GPU: no aplica en el diseno actual; podria ejecutarse en CPU de un equipo de consumo.
+- Opciones de despliegue: Docker con `python /app/predict.py --input INPUT --output OUTPUT`; entrada en parquet con columnas `id`, `smiles`, `sequence`; salida CSV con `id`, `log10_kcat`, `log10_km`.
+- Latencia y throughput: no disponibles; existe una guarda de tiempo de ejecucion que conmuta a ESM2-8M si la entrada es demasiado lenta, lo que sugiere que el coste depende del numero y longitud de las secuencias.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Entrada | Salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| kcat-km-20 (este) | ESM2-35M truncado + LightGBM/ExtraTrees + MLP | secuencia + SMILES | log10_kcat, log10_km | no disponible | Hugging Face, 0 descargas |
-| Ruta V14 incluida en el paquete | ESM2-8M + ensamblado de 3 miembros | secuencia + SMILES | log10_kcat, log10_km | no disponible | incluida como fallback |
-| Referencia aura6 (citada por el autor) | no disponible en detalle; features ESM2 con softmax-kNN | secuencia + SMILES | log10_kcat, log10_km | no disponible | no disponible |
+No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia cualitativa, el modelo se apoya en ESM2 (Meta, licencia MIT) como codificador, pero no se ofrecen metricas frente a otros predictores de kcat/Km.
 
-No se dispone de informacion sobre otros modelos comparables de prediccion de kcat y km en la documentacion proporcionada; los unicos puntos de comparacion son la ruta V14 del propio paquete y la referencia aura6.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| kcat-km-20 | no disponible | no disponible | Spearman medio 0,5255 (leaderboard) | no disponible | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no admite instrucciones en lenguaje natural.
-- Las ganancias frente a V14 son pequenas y en su mayoria no estadisticamente resueltas; el autor advierte de un ruido de aproximadamente +-0,02 en leaderboard.
-- Las particiones de evaluacion se reutilizaron durante el desarrollo, por lo que las cifras locales pueden estar optimistamente sesgadas.
-- La ruta V20 necesita aproximadamente el doble de tiempo de encoder que V14; en maquinas lentas o entradas con muchas proteinas largas distintas se activa el fallback y el resultado es el de V14, con menor precision esperada.
-- Los embeddings son fp32 y deterministas para entradas identicas, pero el autor anticipa diferencias de coma flotante minimas respecto a los embeddings de entrenamiento.
-- No hay cache de embeddings ni de predicciones especifica por entrada; los lotes grandes se recalculan por completo.
-- La licencia no esta declarada, lo que impide asumir permisos de uso comercial o redistribucion.
-- No se publican sesgos, cobertura de idiomas ni evaluacion fuera del conjunto oficial de competicion; la extrapolacion a otras distribuciones de proteinas o sustratos no esta validada.
-- El autor no reclama ninguna puntuacion de leaderboard; no debe citarse como modelo de referencia en cinetica enzimatica sin validacion experimental propia.
+- Enzimas muy diferentes a las del entrenamiento son dificiles de predecir; la generalizacion fuera de las familias vistas es limitada.
+- kcat es mas dificil de predecir que Km: Spearman 0,4524 frente a 0,6628 en el test de desarrollo local.
+- La temperatura y el pH no forman parte de las entradas, por lo que el modelo no puede tenerlos en cuenta; las predicciones corresponden a condiciones no especificadas.
+- Entrenado solo con datos oficiales, sin datos externos; no puede aprender de mediciones ajenas al conjunto.
+- Las puntuaciones del leaderboard pueden variar ±0,02 entre ejecuciones, lo que indica cierta inestabilidad.
+- Licencia no disponible: verificar condiciones antes de cualquier uso comercial.
+- No es un modelo generativo: no admite tool calling, agentes ni conversacion; su uso esta acotado a la prediccion de kcat y Km.
+- Riesgo de sesgo derivado de la composicion del conjunto oficial de 42.524 filas, no documentada en detalle.
+- La guarda de tiempo de ejecucion puede conmutar a un codificador menor (ESM2-8M), lo que previsiblemente reduce la calidad de las predicciones en entradas costosas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/VedaVachan/kcat-km-20
-- Referencia aura6 citada por el autor: no disponible (mencionada en NOTICE.md del paquete, sin URL en la informacion proporcionada)
-- Paper, blog o demo: no disponible
+- ESM2 (Meta): no se proporciona enlace en la informacion disponible
+- RDKit: no se proporciona enlace en la informacion disponible
+- LightGBM: no se proporciona enlace en la informacion disponible
+- scikit-learn: no se proporciona enlace en la informacion disponible

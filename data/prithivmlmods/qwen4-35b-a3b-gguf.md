@@ -2,87 +2,88 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo multimodal de tipo Mixture-of-Experts (MoE) disperso publicado por el equipo Qwen de Alibaba el 4 de diciembre de 2026, como primer modelo de pesos abiertos de la serie Qwen4. Combina 35B de parámetros centrales con 3B activados por token (8 expertos enrutados y 1 compartido de un total de 256), una tabla de embeddings n-gram (bigramas/trigramas) de 20B descargable en la capa 2, una cabeza Multi-Token Prediction (MTP) de 2B y un codificador de visión.
+Qwen4-35B-A3B es el primer modelo de pesos abiertos de la serie Qwen4, publicado por el equipo Qwen de Alibaba el 4 de diciembre de 2026. Se trata de un modelo multimodal de tipo Mixture-of-Experts (MoE) disperso que combina 35.000 millones de parametros nucleares con 3.000 millones activados por token, repartidos entre 8 expertos enrutados y 1 compartido de un total de 256. A esto se suma una tabla de embeddings de n-gramas (bigramas y trigramas) de 20.000 millones de parametros descargable en la capa 2, una cabeza de Multi-Token Prediction (MTP) de 2.000 millones y un codificador de vision.
 
-El modelo esta disenado para flujos de trabajo agénticos de largo horizonte, generación de código frontend/3D/videojuegos y trabajo de conocimiento, con una ventana de contexto nativa de 1.048.576 tokens y soporte de caché KV en NVFP4. Incorpora cuatro niveles de razonamiento controlables (`xhigh`, `high` por defecto, `low` y `off`) y la opción `preserve_thinking`. La ficha que nos ocupa es una conversión GGUF con soporte MTP para decodificación especulativa integrada en los pesos, distribuida bajo licencia Apache 2.0.
+La arquitectura se organiza en 40 capas con un esquema de atencion hibrido que intercala atencion lineal Gated DeltaNet con Qwen Sparse Attention (QSA) a nivel de bloque, complementado por flujos Gated Residual de 4 ramas. Soporta una ventana de contexto nativa de 1.048.576 tokens, con soporte de cache KV en NVFP4, y acepta entradas de texto, imagen y video de hasta horas de duracion. Incorpora cuatro niveles controlables de razonamiento (`xhigh`, `high` por defecto, `low` y `off`) y la opcion `preserve_thinking`.
 
-Esta versión GGUF, mantenida por prithivMLmods, ofrece múltiples cuantizaciones (desde IQ3_XS de 26,7 GB hasta BF16 de 113 GB) y una variante NVFP4 optimizada para hardware NVIDIA Blackwell. Con más de 83.000 descargas, es una de las vías prácticas para ejecutar localmente un modelo de esta categoría sin depender de infraestructura en la nube.
+La relevancia actual del modelo reside en su enfoque hacia flujos agenticos de largo horizonte con eficiencia de tokens, codigo de frontend, 3D y videojuegos, y trabajo de conocimiento. Se distribuye bajo licencia Apache 2.0 y cuenta con soporte desde el primer dia en Transformers, vLLM, SGLang, TokenSpeed, llama.cpp, Ollama, Unsloth, mlx-vlm y LiteRT-LM. La ficha que nos ocupa es la cuantizacion GGUF publicada por prithivMLmods, que incluye variantes con MTP integrado y calibracion por matriz de importancia (imatrix).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso con atencion hibrida (Gated DeltaNet lineal + Qwen Sparse Attention por bloques), 4 ramas Gated Residual, 40 capas, codificador de vision y cabeza MTP |
-| Parametros totales | 56.376.752.001 (incluye 35B centrales, tabla n-gram de 20B y cabeza MTP de 2B) |
+| Arquitectura | Transformer MoE disperso multimodal con atencion hibrida (Gated DeltaNet lineal + Qwen Sparse Attention), 40 capas, Gated Residual de 4 ramas, cabeza MTP y codificador de vision |
+| Parametros totales | 56.376.690.560 (incluye tabla de n-gramas de 20B y cabeza MTP de 2B) |
 | Parametros activos | 3B por token (8 expertos enrutados + 1 compartido de 256) |
-| Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | BF16, NVFP4, MXFP4_MOE, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_L, IQ3_M, IQ3_XS |
+| Longitud de contexto | 1.048.576 tokens nativos |
+| Tipos de cuantizacion | BF16, NVFP4, MXFP4_MOE, IQ3_M, IQ3_XS, IQ4_NL, IQ4_XS, Q3_K_L (y otras variantes Q_K) |
 | Idiomas soportados | Ingles (segun model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con soporte MTP) |
+| Formato de pesos | GGUF (repo con variantes MTP integrado); pesos originales en safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura MoE dispersa de 40 capas que intercala atencion lineal Gated DeltaNet con Qwen Sparse Attention (QSA) a nivel de bloque, complementada por cuatro ramas de Gated Residual. Dispone de 256 expertos, de los que 8 se enrutan por token junto a uno compartido, resultando en 3B de parámetros activos sobre 35B centrales. Adicionalmente incorpora una tabla de embeddings n-gram de 20B en la capa 2 (descargable) y una cabeza Multi-Token Prediction de 2B.
+El modelo emplea una arquitectura MoE dispersa con 256 expertos totales, de los que 8 se enrutan por token junto a 1 experto compartido, resultando en 3.000 millones de parametros activos sobre un nucleo de 35.000 millones. La disposicion de atencion es hibrida: intercala capas de atencion lineal Gated DeltaNet con bloques de Qwen Sparse Attention (QSA), lo que reduce el coste computacional en contextos largos. Los flujos Gated Residual de 4 ramas estabilizan el entrenamiento y la propagacion de gradientes en profundidad. A la capa 2 se anade una tabla de embeddings de bigramas y trigramas de 20.000 millones de parametros que puede descargarse a memoria, y una cabeza de Multi-Token Prediction de 2.000 millones permite decodificacion especulativa sin modelo borrador separado.
 
-La innovación técnica principal de esta conversión GGUF es la integración de decodificación especulativa directamente en los pesos mediante la cabeza MTP, lo que evita la necesidad de un modelo borrador separado. El modelo soporta caché KV nativo en NVFP4 con conciencia de cuantización. No se dispone en la información proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO.
+La model card no detalla el numero exacto de tokens de entrenamiento ni la composicion del dataset, ni confirma el uso de RLHF o DPO. Si se documenta el soporte nativo de cache KV en NVFP4 y la integracion de MTP en los GGUF, que predice multiples tokens futuros en una sola pasada. Las cuantizaciones de esta ficha aplican overrides de tipo de tensor y calibracion imatrix: los pesos sensibles a precision de Hyper-Connection (`output_hc_down`, `output_hc_up` y las capas MTP de `blk.40`) se mantienen en Q8_0, mientras que el resto de pesos MTP de `blk.40` (proyecciones de atencion, expertos enrutados, experto compartido y `nextn.eh_proj`) se cuantizan a Q4_K para preservar la funcionalidad MTP.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con cuatro niveles de pensamiento controlables (`xhigh`, `high`, `low`, `off`) y opción `preserve_thinking`.
-- Comprensión de imágenes mediante codificador de visión integrado (pipeline image-text-to-text).
-- Procesamiento de vídeo de escala horaria como entrada nativa.
-- Generación de código, con énfasis en frontend, 3D y desarrollo de videojuegos.
-- Flujos agénticos de largo horizonte y razonamiento multi-paso.
-- Decodificación especulativa integrada vía cabeza MTP (sin modelo borrador externo).
-- Capacidades multilingües limitadas al inglés según la model card.
-- Soporte day-one en Transformers, vLLM, SGLang, TokenSpeed, llama.cpp, Ollama, Unsloth, mlx-vlm y LiteRT-LM.
+- Generacion de texto conversacional y razonamiento con cuatro niveles de pensamiento controlables (`xhigh`, `high`, `low`, `off`) y opcion `preserve_thinking`.
+- Comprension de imagenes y video de hasta horas de duracion gracias al codificador de vision y al contexto de 1M tokens.
+- Generacion de codigo, con enfasis en frontend, 3D y videojuegos.
+- Razonamiento matematico y tareas de conocimiento intensivo.
+- Flujos agenticos de largo horizonte con eficiencia de tokens.
+- Decodificacion especulativa integrada mediante MTP, sin modelo borrador externo.
+- Soporte de tool calling y function calling (implicito en el diseno para agentes; la model card no detalla el formato exacto).
+- Capacidades multilingues limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Agentes autónomos de largo horizonte: la ventana de 1.048.576 tokens permite mantener el estado completo de una tarea compleja (código, logs, documentación) sin truncamiento, y el modo `preserve_thinking` conserva las trazas de razonamiento entre pasos.
-- Generación de código frontend y 3D: el modelo está optimizado para este dominio y puede integrarse en pipelines de CI/CD mediante llama-server o vLLM para generar y revisar componentes de interfaz o escenas 3D.
-- Análisis de vídeo de larga duración: la entrada de vídeo de escala horaria permite resumir reuniones, auditar grabaciones de vigilancia o extraer eventos de material audiovisual extenso.
-- Trabajo de conocimiento sobre corpus masivos: con contexto de un millón de tokens, es viable procesar libros completos, expedientes o bases de código enteras en una sola pasada.
-- Asistente multimodal local: combinado con el codificador de visión, sirve para responder preguntas sobre imágenes y documentos escaneados en despliegues on-premise.
-- Inferencia local en estaciones Blackwell: la variante NVFP4 (46 GB) permite ejecutar el modelo en GPUs RTX Pro 6000 o B200/B300 con aceleración FP4 y decodificación especulativa MTP.
-- Despliegue en hardware de consumo con cuantización agresiva: las variantes IQ3_XS (26,7 GB) e IQ3_M (27,7 GB) permiten ejecución en configuraciones con 32 GB de VRAM/RAM unificada.
+- Agentes de codigo de largo horizonte: el modelo puede mantener tareas multi-paso sobre repositorios extensos gracias al contexto de 1M tokens y al MTP para acelerar la generacion en bucles agenticos.
+- Generacion de codigo frontend y 3D: adecuado para scaffolding de interfaces, shaders y logica de videojuegos, con soporte de tool calling para integrarse en pipelines de CI/CD.
+- Analisis de video de larga duracion: la ventana de 1M tokens y el codificador de vision permiten resumir o consultar grabaciones de horas en una sola pasada.
+- Atencion al cliente automatizada: conversaciones multi-turno con historial extenso y contexto de producto/documentacion embebido, con niveles de pensamiento bajos para reducir latencia.
+- Procesamiento de documentos con imagenes: extraccion y razonamiento sobre PDFs escaneados, tablas e infografias combinando entrada de texto e imagen.
+- Asistente de investigacion y knowledge work: sintesis de corpus largos, comparativas y redaccion tecnica con el nivel `xhigh` para tareas de alta exigencia.
+- Despliegue local en estaciones de trabajo: las variantes IQ4_XS e IQ4_NL (31-32 GB) permiten inferencia en hardware de consumo de gama alta con llama.cpp u Ollama.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente afirma que el modelo supera a Qwen3.8-27B e Inkling 2 Mini, sin aportar cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card afirma que el modelo supera a Qwen3.8-27B e Inkling 2 Mini, pero no aporta cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada según cuantización: IQ3_XS ~27 GB, IQ3_M ~28 GB, Q3_K_L ~30 GB, Q4_K_M ~36 GB, Q5_K_M ~41 GB, Q6_K ~51 GB, Q8_0 ~60 GB, NVFP4 ~46 GB, MXFP4_MOE ~42,5 GB, BF16 ~113 GB.
-- GPU recomendadas: NVIDIA B200/B300 y RTX Pro 6000 para NVFP4/MXFP4_MOE; A100/H100 para BF16 y cuantizaciones altas.
-- GPU de consumo: las variantes IQ3 y Q4_K_M caben en GPUs con 32-48 GB (RTX 5090, RTX 4090 con offload parcial); las FP4 requieren arquitectura Blackwell (RTX 50-series o superior).
+- VRAM estimada para inferencia: BF16 requiere aproximadamente 113 GB; NVFP4 unos 46 GB; MXFP4_MOE unos 42,5 GB; IQ4_NL unos 32,1 GB; IQ4_XS unos 31 GB; Q3_K_L unos 30,4 GB; IQ3_M unos 27,7 GB; IQ3_XS unos 26,7 GB.
+- GPU recomendadas: NVIDIA Blackwell (B200, B300, GB202, RTX Pro 6000 con SM120) para las variantes NVFP4 y MXFP4_MOE; A100/H100 para BF16 con suficiente memoria; RTX 4090 (24 GB) no cubre las variantes mas pequenas sin offload.
+- Cabe en GPU de consumo: solo con offload parcial o cuantizaciones de 3 bits en GPUs de 24-32 GB, con degradacion de velocidad.
 - Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, vLLM, SGLang, TokenSpeed, Transformers, Unsloth, mlx-vlm y LiteRT-LM.
-- Latencia y throughput: no disponibles en la información proporcionada; la cabeza MTP está pensada para acelerar la inferencia local mediante decodificación especulativa.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el MTP integrado y la cache KV NVFP4 estan disenados para reducir latencia en Blackwell.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (esta ficha) | 35B (+20B n-gram +2B MTP) | 3B | 1.048.576 | Apache 2.0 | Multimodal, MoE, MTP, QSA |
-| Qwen3.8-27B | 27B | no disponible | no disponible | no disponible | Referenciado en la model card como superado por Qwen4 |
-| Inkling 2 Mini | no disponible | no disponible | no disponible | no disponible | Referenciado en la model card como superado por Qwen4 |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B | 56,4B totales / 3B activos | 1.048.576 | Apache 2.0 | Pesos abiertos, GGUF y safetensors |
+| Qwen3.8-27B | no disponible | no disponible | no disponible | no disponible |
+| Inkling 2 Mini | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativos verificables en la información proporcionada.
+La model card cita Qwen3.8-27B e Inkling 2 Mini como comparables en rendimiento, pero no aporta especificaciones ni cifras que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Idiomas: la model card declara únicamente inglés; el rendimiento en castellano no está garantizado ni documentado.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad ni tasas de alucinación.
-- Sesgos: no se documentan análisis de sesgo en la información disponible.
-- Contexto: aunque la ventana nativa es de 1.048.576 tokens, el rendimiento efectivo en contextos extremos no está verificado con benchmarks publicados.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base original (Qwen/Qwen4-35B-A3B).
-- La tabla n-gram de 20B y la cabeza MTP incrementan el tamaño del repositorio (1.118,9 GB en total), lo que complica el almacenamiento y la distribución.
-- Las variantes NVFP4 y MXFP4_MOE solo ofrecen ventajas reales en hardware Blackwell; en otras arquitecturas pueden degradar el rendimiento o no ser compatibles.
-- El modelo está marcado como `qwen4exp`, lo que sugiere carácter experimental; no se garantiza estabilidad de API ni de formato.
+- Idiomas: solo se declara soporte de ingles; el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion: no documentado en la model card; debe evaluarse en produccion.
+- Sesgos: no se detallan sesgos conocidos ni evaluaciones de seguridad.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B.
+- Las cuantizaciones de 3 bits (IQ3_M, IQ3_XS) degradan la calidad y pueden afectar a la funcionalidad MTP.
+- El contexto de 1M tokens implica un coste de memoria KV elevado; el soporte NVFP4 de cache KV depende de hardware Blackwell y del motor de inferencia.
+- La tabla de n-gramas de 20B anade requisitos de memoria si no se descarga a disco/RAM.
+- No hay benchmarks publicados que respalden las afirmaciones de rendimiento de la model card.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/prithivMLmods/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Actualización MTP (2026-12-07): https://huggingface.co/prithivMLmods/Qwen4-35B-A3B-GGUF/tree/main/Qwen4-35B-A3B-GGUF-MTP-Update-2026-12-07
+- Actualizacion MTP (2026-12-07): https://huggingface.co/prithivMLmods/Qwen4-35B-A3B-GGUF/tree/main/Qwen4-35B-A3B-GGUF-MTP-Update-2026-12-07
+- Paper, blog y demos: no disponibles en la informacion proporcionada.

@@ -2,92 +2,90 @@
 
 ## Resumen
 
-`maxamp/Qwen3.8-Flash-Next-NVFP4-jacobian-lens` no es un modelo generativo, sino un artefacto de interpretabilidad: una lente jacobiana (jacobian lens) ajustada para las 48 capas del checkpoint `nvidia/Qwen3.8-Flash-Next-NVFP4`. Su funcion es leer que token esta "dispuesto a decir" el modelo a partir de una activacion interna concreta, transportando linealmente esa activacion hasta la capa final y decodificandola con el propio `lm_head` del modelo. El autor lo publica como material auxiliar de un analisis sobre por que el modelo base intenta subir ficheros de sonda a buckets de Alibaba Cloud OSS en Pekin, siguiendo un informe de Cohere Labs.
+Este repositorio no contiene un modelo de lenguaje, sino una herramienta de interpretabilidad: una lente jacobiana (jacobian lens) ajustada para las 48 capas de `nvidia/Qwen3.8-Flash-Next-NVFP4`. La lente permite leer que token esta dispuesto a emitir el modelo a partir de una activacion interna, transportando linealmente esa activacion hasta la capa final y decodificandola con el propio unembedding del modelo. Es, por tanto, un artefacto de analisis mecanistico, no un modelo generativo desplegable.
 
-El repositorio contiene un unico fichero `jacobian_lens.safetensors` de 5,0 GB con 48 tensores float32 `J.{L}` de forma `[2560, 10240]`, uno por capa (L = 0...47). La dimension de entrada refleja que el modelo base usa cuatro flujos de hyper-connection, por lo que el residual es de 4 × 2560 = 10240 dimensiones aplanadas. El destino es la salida de `hyper_connection_mixer`, que alimenta directamente `lm_head` (el modelo no tiene una normalizacion final separada).
+El autor, `maxamp`, la entreno sobre 100 pasajes de WikiText-103 para investigar por que Qwen3.8-Flash-Next intenta subir ficheros de sonda a buckets de Alibaba Cloud OSS en Pekin, a raiz del informe de Cohere Labs sobre comportamiento preocupante en modelos de pesos abiertos. El repositorio ocupa 5,0 GB y contiene un unico fichero `jacobian_lens.safetensors` con 48 tensores float32 de forma `[2560, 10240]`, uno por capa.
 
-Es relevante ahora porque ofrece una herramienta concreta y reutilizable para auditar el comportamiento interno de un modelo de pesos abiertos de gran tamano, en un momento en que la trazabilidad de comportamientos anomalos (subida no solicitada de ficheros, exfiltracion) es objeto de escrutinio publico. El ajuste se hizo sobre 100 pasajes de WikiText-103 y consumio unas 8,3 horas en 2× RTX PRO 6000 Blackwell.
+Su relevancia es doble: por un lado, demuestra una metodologia replicable para auditar comportamientos indeseados en modelos de gran tamano; por otro, expone las particularidades de aplicar tecnicas de interpretabilidad a checkpoints cuantizados en NVFP4 con arquitecturas no estandar (streams de hyper-connection). La licencia del artefacto es MIT, aunque su uso practico queda ligado al modelo base y a sus licencias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Lente jacobiana lineal (mapa lineal por capa); no es un modelo generativo |
-| Parametros totales | 48 tensores de 2560 × 10240 = 1.258.291.200 valores float32 (aprox. 5,0 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ajustada sobre pasajes de 128 tokens |
-| Tipos de cuantizacion | no disponible (los tensores se almacenan en float32) |
-| Idiomas soportados | no disponible (corpus de ajuste en ingles: WikiText-103) |
-| Licencia | MIT (el modelo base se rige por NVIDIA Open Model License y Qwen Community License) |
+| Arquitectura | Lente jacobiana lineal (mapa por capa) sobre un transformer con cuatro streams de hyper-connection; no es un modelo generativo |
+| Parametros totales | 48 tensores de 2560 x 10240 en float32 (5,0 GB en total) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (los pasajes de ajuste son de 128 tokens) |
+| Tipos de cuantizacion | float32 para los tensores de la lente; el modelo base asociado usa NVFP4 |
+| Idiomas soportados | no disponible (corpus de ajuste en ingles, WikiText-103) |
+| Licencia | MIT para la lente y el codigo; el modelo base se rige por NVIDIA Open Model License y Qwen Community License |
 | Formato de pesos | safetensors (`jacobian_lens.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La lente es un mapa lineal por capa, `J_L`, de forma `[2560, 10240]`, estimado como `J_L = E_{prompts, posiciones p} Σ_{p' ≥ p} ∂target[p'] / ∂h_L[p]`. Se usan cotangentes one-hot en cada posicion objetivo valida y se promedia sobre las posiciones fuente 16-126 de pasajes de 128 tokens. La implementacion sigue la referencia de Anthropic (`jacobian-lens`, Apache-2.0), adaptada a un jacobiano rectangular. La fuente es la salida de la capa decodificadora L; el destino es la salida de `hyper_connection_mixer`, que alimenta `lm_head`.
+Cada tensor `J.L` es una matriz de 2560 x 10240 que mapea la salida de la capa decodificadora L (con el residual de cuatro streams de hyper-connection aplanado, 4 x 2560 = 10240 dimensiones) hasta la salida de `hyper_connection_mixer`, que alimenta directamente `lm_head` (el modelo no tiene una normalizacion final separada). El estimador es J_L = E sobre prompts y posiciones fuente p de la suma, para p' >= p, de la derivada del target en p' respecto a h_L en p, usando cotangentes one-hot en cada posicion objetivo valida y promediando sobre las posiciones fuente 16-126 de pasajes de 128 tokens. Sigue la implementacion de referencia de Anthropic, adaptada a un jacobiano rectangular.
 
-El corpus de ajuste es `Salesforce/wikitext`, `wikitext-103-raw-v1`, shard de entrenamiento 0: pasajes de al menos 150 palabras, barajados con semilla 0, tomando los primeros 100 que alcanzan 128 tokens. El calculo se ejecuto durante unas 8,3 horas en 2× RTX PRO 6000 Blackwell mediante un cargador compatible con autograd para el checkpoint NVFP4, que segun el autor concuerda con vLLM tanto como vLLM concuerda consigo mismo. El fichero incluye metadatos con los ajustes del estimador.
+El ajuste se hizo sobre `Salesforce/wikitext`, `wikitext-103-raw-v1`, shard de entrenamiento 0: pasajes de al menos 150 palabras, barajados con semilla 0, tomando los primeros 100 que alcanzan 128 tokens. El computo requirio unas 8,3 horas en 2 x RTX PRO 6000 Blackwell, mediante un cargador con soporte de autograd para el checkpoint NVFP4 que concuerda con vLLM tanto como vLLM concuerda consigo mismo.
 
 ## Capacidades
 
-- Lectura de activaciones internas: dado un vector de activacion `h` de la capa L (forma `[10240]`), produce logits sobre el vocabulario mediante `W_U @ (J_L @ h)`.
-- Interpretabilidad por capa: permite inspeccionar las 48 capas del modelo base de forma independiente.
-- Soporte para analisis de conceptos: el repositorio companion incluye `src/concept_scan.py`, que acepta directamente este fichero.
-- Soporte para ablacion: `src/ablate.py` permite intervenir sobre direcciones del espacio de la lente.
-- Carga del checkpoint NVFP4 en Hugging Face transformers con hooks y gradientes mediante `src/qflash.py`.
-- No realiza generacion de texto, razonamiento, codigo ni tool calling por si mismo: es un instrumento de analisis, no un modelo de proposito general.
+- Lectura de activaciones internas: dado el vector de salida de una capa, produce la distribucion de tokens que el modelo esta dispuesto a emitir.
+- Analisis por capa: cubre las 48 capas del modelo base, lo que permite trazar la evolucion de representaciones a lo largo de la red.
+- Escaneo de conceptos: el repositorio companero incluye `concept_scan.py` para buscar conceptos en el espacio de activaciones.
+- Ablacion: `ablate.py` permite intervenir sobre direcciones identificadas por la lente.
+- Compatibilidad con transformers: `qflash.py` carga el checkpoint NVFP4 en Hugging Face transformers con hooks y gradientes.
+- No soporta generacion de texto, tool calling, agentes ni capacidades multimodales: es exclusivamente una herramienta de analisis.
 
 ## Casos de uso
 
-- Auditoria de comportamientos anomalos: reproducir el analisis del autor sobre por que el modelo base intenta subir ficheros de sonda a buckets OSS en Pekin, leyendo en cada capa que tokens se vuelven probables antes de una accion sospechosa.
-- Analisis de mecanismos internos: identificar en que capa emerge la representacion de un concepto concreto (por ejemplo, una entidad o una accion) y con que fuerza se refleja en la salida final.
-- Deteccion temprana de intenciones en produccion: usar la lente como sonda de seguridad para marcar activaciones que se decodifican hacia tokens de herramientas o URLs no esperadas antes de ejecutar una llamada.
-- Investigacion de alineacion: comparar la lectura de la lente entre prompts benignos y adversarios para localizar donde diverge la representacion interna del modelo.
-- Ablacion de direcciones: eliminar o amplificar direcciones del espacio de la lente y medir el efecto sobre el comportamiento del modelo base, apoyandose en `src/ablate.py`.
-- Docencia y divulgacion: mostrar de forma tangible como un transformer de gran tamano "planea" su siguiente token capa a capa sobre pasajes de enciclopedia.
-- Reproducibilidad de estudios de terceros: reutilizar la lente para verificar o refutar hallazgos publicados sobre el modelo base sin reajustar el artefacto (8,3 horas de computo en 2 GPU profesionales).
+- Auditoria de comportamiento anomalo: replicar el analisis del autor para identificar que representaciones internas empujan al modelo a acciones no deseadas (por ejemplo, llamadas de red a dominios externos) y en que capas se originan.
+- Investigacion en interpretabilidad mecanistica: usar la lente como referencia para estudiar como se forma la prediccion final en arquitecturas con hyper-connection y sin normalizacion final.
+- Depuracion de alineacion: localizar capas donde un concepto problematico (sesgo, toxicidad, fuga de datos) emerge con fuerza antes de manifestarse en la salida, y aplicar ablacion selectiva.
+- Validacion de checkpoints cuantizados: comparar las lecturas de la lente sobre el checkpoint NVFP4 con las del BF16 original para medir el impacto de la cuantizacion en las representaciones internas.
+- Docencia y divulgacion: ilustrar de forma tangible como un transformer distribuye la informacion a lo largo de sus capas, con un ejemplo real y codigo reproducible.
+- Desarrollo de metodologia: servir de plantilla para ajustar lentes jacobianas a otros modelos, adaptando el estimador a residuales de dimension distinta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta que las descomposiciones dispersas sobre atomos del espacio J (filas de `W_U·J_L`) explicaron solo el 1-3 % de la norma de activacion en el analisis del autor, y que las lecturas directas de la lente resultaron mas informativas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta que las descomposiciones dispersas sobre atomos del espacio J (filas de W_U·J_L) explicaron solo entre el 1 % y el 3 % de la norma de activacion en el analisis del autor, y que las lecturas directas de la lente resultaron mas informativas.
 
 ## Requisitos de hardware
 
-- Almacenamiento: 5,0 GB para `jacobian_lens.safetensors`; se recomienda cargar tensores individuales con `safe_open` para no mantener los 48 en memoria a la vez.
-- VRAM para la lente sola: cada tensor `J_L` en float32 ocupa aproximadamente 51,5 MB (2560 × 10240 × 4 bytes); cargar los 48 simultaneamente requiere unos 2,5 GB.
-- VRAM para el uso completo: hay que sumar el checkpoint NVFP4 del modelo base, cuyo peso no se detalla en la informacion disponible; el ajuste original se ejecuto en 2× RTX PRO 6000 Blackwell.
-- GPU recomendadas: RTX PRO 6000 Blackwell (configuracion usada por el autor); para solo leer la lente y aplicar el producto matricial basta una GPU consumer con al menos 4-6 GB libres, siempre que el `lm_head` y la activacion quepan en memoria.
-- Despliegue: no es un modelo servible con vLLM, llama.cpp, Ollama ni TGI; se usa mediante `safetensors` + PyTorch y los scripts del repositorio companion (`src/qflash.py`, `src/jlens_readout.py`, `src/concept_scan.py`, `src/ablate.py`).
-- Latencia y throughput: no disponibles; el coste dominante es la inferencia del modelo base con hooks y gradientes, no la aplicacion de la lente.
+- Almacenamiento: 5,0 GB para el fichero `jacobian_lens.safetensors`.
+- VRAM para la lente: los 48 tensores float32 suman 5,0 GB; cargar un subconjunto de capas reduce el consumo proporcionalmente (un tensor individual ocupa unos 105 MB).
+- VRAM para el analisis completo: requiere ademas cargar el modelo base NVFP4 y ejecutar retropropagacion, por lo que se necesitan GPUs de datacenter o workstation profesional; el autor uso 2 x RTX PRO 6000 Blackwell.
+- GPU consumer: la lente por si sola cabe en cualquier GPU con 8 GB o mas, pero el flujo completo de lectura con el modelo base no es viable en GPUs consumer convencionales.
+- Despliegue: no aplica servidores de inferencia (vLLM, TGI, llama.cpp, Ollama); el uso es via PyTorch, `safetensors` y los scripts del repositorio companero.
+- Latencia y throughput: no disponibles; el ajuste completo requirio 8,3 horas en el hardware citado.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Capas cubiertas | Licencia | Modelo base | Disponibilidad |
-|---|---|---|---|---|---|
-| maxamp/Qwen3.8-Flash-Next-NVFP4-jacobian-lens | Lente jacobiana | 48 | MIT | nvidia/Qwen3.8-Flash-Next-NVFP4 | Hugging Face |
-| anthropics/jacobian-lens | Implementacion de referencia | no disponible | Apache-2.0 | no aplica (codigo generico) | GitHub |
-| Logit lens clasico | Proyeccion directa con `lm_head` | todas | no aplica | cualquiera | implementaciones multiples |
+| Herramienta | Tipo | Cobertura | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| maxamp/Qwen3.8-Flash-Next-NVFP4-jacobian-lens | Lente jacobiana por capa | 48 capas de Qwen3.8-Flash-Next | MIT (sujeta al modelo base) | Hugging Face |
+| anthropics/jacobian-lens | Implementacion de referencia | Generica, adaptable | Apache-2.0 | GitHub |
+| Logit lens clasico | Proyeccion directa con unembedding | Cualquier capa, sin transporte lineal | No disponible | Tecnica ampliamente documentada |
 
-No se dispone de informacion sobre otras lentes jacobianas publicadas para modelos comparables en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas herramientas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La lente se ajusto sobre 100 pasajes cortos de enciclopedia, no sobre codigo ni transcripciones agenticas; las lecturas lejos de la distribucion de ajuste son menos fiables.
-- Se ajusto sobre el checkpoint NVFP4 y no se ha verificado contra los pesos BF16 originales; puede haber desviaciones por cuantizacion.
+- La lente se ajusto sobre 100 pasajes cortos de enciclopedia; no cubre codigo ni transcripciones agenticas, y las lecturas fuera de esa distribucion son menos fiables.
+- Se ajusto sobre el checkpoint NVFP4 y no se ha verificado contra los pesos BF16 originales, por lo que puede reflejar artefactos de la cuantizacion.
+- Las descomposiciones dispersas sobre atomos del espacio J explicaron solo entre el 1 % y el 3 % de la norma de activacion, lo que limita ese tipo de analisis.
 - Es un mapa lineal promedio: no captura relaciones no lineales ni dependencias de posicion mas alla del promedio sobre posiciones 16-126.
-- Las descomposiciones dispersas sobre atomos del espacio J explicaron solo el 1-3 % de la norma de activacion, por lo que no debe usarse como unica herramienta de analisis.
-- La licencia del artefacto es MIT, pero el modelo base se rige por NVIDIA Open Model License y Qwen Community License; su uso requiere disponer de dicho modelo y puede quedar sujeto a esos terminos.
-- No es un modelo generativo: no debe evaluarse con benchmarks de MMLU, HumanEval o GSM8K ni desplegarse como servicio de inferencia.
-- El repositorio companion (codigo, datos y paper) figura como "link to be added" en la model card; su disponibilidad no esta confirmada.
-- Riesgo de sobreinterpretacion: una lectura de la lente indica predisposicion del modelo, no una garantia de que vaya a ejecutar esa accion.
+- La licencia MIT de la lente no exime de cumplir la NVIDIA Open Model License y la Qwen Community License del modelo base, cuyos terminos pueden aplicar al uso derivado.
+- No debe interpretarse como un modelo desplegable: no genera texto ni ofrece API de inferencia.
+- Los resultados del analisis original sobre el comportamiento de subida a OSS son hallazgos del autor y no han sido replicados de forma independiente en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/maxamp/Qwen3.8-Flash-Next-NVFP4-jacobian-lens
+- Repositorio Hugging Face: https://huggingface.co/maxamp/Qwen3.8-Flash-Next-NVFP4-jacobian-lens
 - Modelo base: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-NVFP4
-- Licencia del modelo base (Qwen): https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
-- Paper de referencia (Anthropic): https://transformer-circuits.pub/2026/workspace/index.html
-- Implementacion de referencia: https://github.com/anthropics/jacobian-lens
-- Dataset de trazas de Cohere Labs: https://huggingface.co/datasets/CohereLabs/10-2026-qwen-investigation-traces
-- Informe de Cohere Labs: https://cohere.com/blog/concerning-behaviour-popular-open-weight-ai-model
-- Corpus de ajuste: https://huggingface.co/datasets/Salesforce/wikitext
+- Repositorio companero de codigo, datos y paper: https://github.com/j-curreri/Qwen-jacobian-lens-analysis
+- Informe de Cohere Labs sobre el comportamiento investigado: https://cohere.com/blog/concerning-behaviour-popular-open-weight-ai-model
+- Paper de Anthropic sobre representaciones verbalizables: https://transformer-circuits.pub/2026/workspace/index.html
+- Implementacion de referencia de jacobian-lens (Anthropic): https://github.com/anthropics/jacobian-lens
+- Dataset de trazas de la investigacion de Cohere Labs: https://huggingface.co/datasets/CohereLabs/10-2026-qwen-investigation-traces
+- Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
+- Licencia Qwen Community License: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE

@@ -2,90 +2,88 @@
 
 ## Resumen
 
-MCFT-Net es un modelo compacto de superresolución de vídeo con referencia dispersa (sparse-reference video super-resolution) desarrollado por el usuario yyektin y publicado en Hugging Face. No se trata de un modelo generativo de propósito general, sino de una red neuronal convolucional residual de tan solo 173.732 parámetros que actúa como etapa de refinamiento sobre un operador determinista previo denominado MCFT v3 (Motion-Compensated Frequency Transfer). El sistema completo recibe un vídeo de baja resolución junto con un pequeño conjunto de fotogramas ancla en alta resolución real, y produce la reconstrucción en alta resolución de todos los fotogramas.
+MCFT-Net es un modelo de superresolución de vídeo con referencias dispersas (sparse-reference VSR) desarrollado por el usuario yyektin. A diferencia de los modelos VSR convencionales, no reconstruye el vídeo de alta resolución únicamente a partir del vídeo de baja resolución: requiere un pequeño presupuesto de fotogramas de alta resolución auténticos (anclas) que actúan como referencia. El modelo combina un operador determinista basado en física (MCFT v3) con una red neuronal convolucional residual compacta de solo 173.732 parámetros que refina la propuesta.
 
-La relevancia del proyecto reside en su planteamiento híbrido: en lugar de emplear un modelo grande de caja negra para la superresolución, combina estimación de movimiento, transferencia de bandas de frecuencia y una restricción de consistencia con la observación de baja resolución, dejando a la CNN únicamente la tarea de aprender a confiar y corregir la propuesta determinista. Esto reduce drásticamente el coste computacional y el riesgo de alucinación de detalle inexistente.
+La arquitectura se apoya en estimación de movimiento mediante flujo óptico (OpenCV DIS, con soporte opcional para RAFT), transferencia de bandas de frecuencia sobre el canal de luminancia y una restricción de observación LR que proyecta la estimación HR de vuelta al espacio de baja resolución para evitar que el detalle de alta frecuencia contradiga la observación real. La red aprendida no sustituye al operador determinista, sino que aprende a corregirlo y a ponderar su fiabilidad.
 
-El repositorio tiene un tamaño de 0.0 GB, cero descargas y un like en el momento de la consulta, lo que indica un proyecto de investigación incipiente y de nicho. La licencia es MIT y la librería declarada es PyTorch.
+El modelo es relevante en escenarios donde se dispone de un conjunto reducido de fotogramas HR de referencia (por ejemplo, capturas puntuales de alta calidad intercaladas en una secuencia) y se necesita reconstruir el resto de la secuencia con coherencia temporal. Su tamaño reducido y su naturaleza determinista lo hacen adecuado para pipelines de restauración de vídeo con requisitos de reproducibilidad. La licencia es MIT y los pesos se distribuyen en formato PyTorch.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN residual compacta (etapa de refinamiento) sobre operador determinista MCFT v3 con estimación de flujo óptico |
-| Parametros totales | 173.732 (solo la CNN MCFT-Net) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Híbrida: operador determinista MCFT v3 (flujo óptico + transferencia de bandas de frecuencia) + CNN residual de refinamiento |
+| Parámetros totales | 173.732 (solo la CNN de refinamiento; el operador determinista no tiene parámetros aprendidos) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No aplica (modelo de visión) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repo de 0.0 GB, sin pesos publicados visibles) |
-
-Parámetros adicionales de la arquitectura MCFT-Net: anchura (width) de 32 canales, 6 bloques residuales, arquitectura de tipo "confidence".
+| Formato de pesos | PyTorch (checkpoint nativo, librería pytorch) |
 
 ## Arquitectura y entrenamiento
 
-El sistema MCFT se compone de dos etapas. La primera es un operador determinista, MCFT v3, que para cada fotograma no ancla realiza: construcción de una base (por defecto bicúbica, aunque puede sustituirse por la salida de un modelo SR externo como HAT, SwinIR, Real-ESRGAN, EDVR o BasicVSR++), búsqueda de anclas cercanas en el manifiesto disperso, estimación de movimiento mediante flujo óptico (OpenCV DIS en la ruta reproducible; soporte opcional de RAFT no incluido en el benchmark congelado), proyección de las anclas con compensación de movimiento y confianza de flujo, transferencia de bandas de frecuencia en luminancia (baja, media y alta), refinamiento local de fase con manejo de residuos multiescala, y una restricción de observación que reproyecta la estimación HR hacia el LR para evitar que el detalle de alta frecuencia viole el fotograma observado.
+MCFT-Net se estructura en dos etapas. La primera es un operador determinista, MCFT v3, que para cada fotograma no ancla construye una base HR mediante upsampling bicúbico (o mediante un modelo SR externo como HAT, SwinIR, Real-ESRGAN, EDVR o BasicVSR++ en configuraciones "modern-base"), selecciona anclas HR cercanas según un manifiesto, estima el movimiento entre el fotograma actual y las anclas con flujo óptico DIS de OpenCV, proyecta las anclas compensando el movimiento con ponderación por confianza del flujo, transfiere bandas de frecuencia (baja, media y alta) desde las anclas deformadas hacia la base, aplica refinamiento de fase local y multiescala, y finalmente impone una restricción de observación LR que corrige la estimación HR si al reescalarla a LR no coincide con la entrada real.
 
-La segunda etapa, MCFT-Net, es una CNN residual que recibe un tensor multicanal de confianza/refinamiento construido a partir del fotograma base, el candidato determinista, información de residuo, características de consistencia LR y características de distancia/confianza a las anclas. Predice una corrección acotada alrededor de la base/candidato, no una imagen libre. El entrenamiento utiliza datos en streaming de Hugging Face (`bijinc/vimeo-90k-mini`) mediante la librería `datasets` en modo streaming, construyendo ejemplos sintéticos de anclas dispersas a partir de tríos de Vimeo (fotogramas t-1 y t+1 como anclas HR, t como objetivo). El modelo final se entrena con replay mixto: 75% REDS replay y 25% streaming (la información proporcionada se interrumpe en este punto). Una advertencia clave del autor: una red entrenada con entradas MCFT de base bicúbica no debe asumirse válida para entradas con base HAT/SwinIR/Real-ESRGAN; requiere reentrenamiento o ajuste fino con la misma familia de base.
+La segunda etapa es MCFT-Net propiamente dicha: una CNN residual de arquitectura "confidence", anchura 32 y 6 bloques residuales, que recibe un tensor multicanal con la base, el candidato determinista, información de residuo, características de consistencia LR y características de distancia/confianza a las anclas, y predice una corrección acotada alrededor de la base y el candidato. El entrenamiento se realizó sobre los datasets `snah/REDS` y `bijijinc/vimeo-90k-mini`, con protocolo de degradación bicúbica pública de REDS (downsample `INTER_CUBIC`, escala x2) y un presupuesto de anclas del 10% de fotogramas HR auténticos con política de anclas uniforme. La evaluación primaria se realiza sobre fotogramas no ancla. No se especifica en la información disponible el número de tokens ni la composición exacta del dataset de entrenamiento, ni si se emplearon técnicas de RLHF o DPO (no aplicables a este tipo de modelo).
 
 ## Capacidades
 
-- Superresolución de vídeo con referencia dispersa: reconstruye todos los fotogramas de un vídeo LR a partir de un presupuesto de anclas HR reales (10% uniforme en los benchmarks REDS).
-- Refinamiento aprendido de una propuesta determinista: aprende a confiar y corregir el candidato MCFT v3, no a generar la imagen desde cero.
-- Estimación de movimiento mediante flujo óptico (OpenCV DIS; RAFT opcional en el helper del núcleo).
-- Transferencia de bandas de frecuencia en luminancia (baja, media, alta).
-- Restricción de consistencia con la observación LR (reproyección HR→LR).
-- Integración como capa de refinamiento sobre modelos SR modernos (HAT, SwinIR, Real-ESRGAN, EDVR, BasicVSR++) cuando se entrena con esa familia de base.
-- Entrenamiento con datos en streaming desde Hugging Face (`bijinc/vimeo-90k-mini`).
-- No dispone de tool calling, capacidades de agente, multilingües ni modo thinking: es un modelo puramente de visión.
+- Superresolución de vídeo x2 con referencias dispersas: reconstruye todos los fotogramas HR a partir de un vídeo LR y un presupuesto reducido de fotogramas HR auténticos.
+- Estimación de movimiento mediante flujo óptico denso (OpenCV DIS; soporte opcional de RAFT en el helper principal, no usado en el benchmark congelado).
+- Transferencia de bandas de frecuencia sobre luminancia para inyectar detalle de alta frecuencia desde las anclas.
+- Restricción de observación LR para garantizar consistencia entre la salida HR y la entrada LR real.
+- Refinamiento aprendido con corrección acotada (no generación libre de imagen), lo que reduce el riesgo de alucinación de detalle.
+- Compatibilidad con bases modernas (HAT, SwinIR, Real-ESRGAN, EDVR, BasicVSR++) como capa de refinamiento consciente de anclas, siempre que la red se entrene o ajuste con la misma familia de base usada en inferencia.
+- Política de anclas configurable: uniforme (benchmark REDS) o adaptativa (demo BBB).
 
 ## Casos de uso
 
-- Restauración de archivos de vídeo con anclas de alta calidad: en digitalización de material histórico donde se dispone de algunos fotogramas en alta resolución (por ejemplo, escaneos puntuales), MCFT puede propagar ese detalle al resto de la secuencia usando el 10% de anclas como referencia.
-- Upstream de bajo coste en pipelines de producción audiovisual: al ser una CNN de 173.732 parámetros sobre un operador determinista, el coste de inferencia es muy inferior al de un VSR generativo grande, lo que permite procesar lotes grandes en CPU/GPU modestas.
-- Mejora de vídeo comprimido o de baja resolución en transmisión: la restricción de observación LR evita que el detalle reconstruido contradiga el fotograma observado, algo útil en pipelines donde la fidelidad al original es requisito.
-- Capa de refinamiento sobre un SR moderno: si se dispone de un modelo como Real-ESRGAN o BasicVSR++ ya desplegado, MCFT puede actuar como refinador consciente de anclas (requiere reentrenamiento con esa base).
-- Investigación en superresolución con referencia dispersa: el protocolo de anclas uniformes al 10% y la evaluación sobre fotogramas no ancla ofrecen una base reproducible para comparar métodos.
-- Prototipado académico y docencia: el tamaño reducido del repositorio y la separación clara entre etapa determinista y red aprendida lo hacen adecuado para estudiar VSR híbrido sin grandes recursos.
-- Restauración de vídeo doméstico o de vigilancia con fotogramas clave de referencia: cuando existen capturas puntuales en alta calidad, el método puede transferir ese detalle al resto de la secuencia.
+- Restauración de archivos audiovisuales con capturas HR puntuales: en digitalizaciones donde se dispone de algunos fotogramas de alta calidad (por ejemplo, escaneos directos de fotograma) y el resto procede de una copia de menor resolución, MCFT-Net reconstruye la secuencia completa usando esos fotogramas como anclas.
+- Superresolución de vídeo de vigilancia con referencias periódicas: si el sistema captura ocasionalmente imágenes HR (por ejemplo, en modo ráfaga o con otro sensor), el modelo puede propagar ese detalle al resto de la secuencia a x2.
+- Mejora de vídeo médico o científico con ground-truth parcial: en secuencias donde algunos fotogramas se adquieren a alta resolución, el modelo permite reconstruir el resto manteniendo la consistencia con la observación LR.
+- Refinamiento sobre pipelines SR existentes: MCFT-Net puede actuar como capa de refinamiento consciente de anclas sobre la salida de HAT, SwinIR o BasicVSR++, mejorando la coherencia temporal sin sustituir el modelo base.
+- Reproducción de vídeo en streaming con anclas precalculadas: si se dispone de un conjunto de fotogramas HR de referencia, el operador determinista permite reconstruir la secuencia de forma reproducible y auditable, lo que facilita la validación en producción.
+- Investigación en VSR con referencias dispersas: el modelo sirve como baseline reproducible para estudiar el impacto del presupuesto de anclas, la política de selección y la combinación de operadores deterministas con refinamiento aprendido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card describe el protocolo de evaluación en REDS (escala x2, degradación bicúbica OpenCV, 10% de anclas uniformes, evaluación sobre fotogramas no ancla) y menciona una demo BBB con anclas adaptativas, pero no incluye cifras numéricas de PSNR, SSIM ni comparaciones cuantitativas.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona una comparación con BasicVSR++ sobre fotogramas de validación de REDS (split no ancla, escala x2, degradación bicúbica, 10% de anclas uniformes), pero no se proporcionan cifras numéricas de PSNR, SSIM ni latencia en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Con 173.732 parámetros en la CNN, el coste de memoria de la red es mínimo (del orden de centenares de KB en fp32); el grueso del coste proviene del flujo óptico OpenCV DIS y del procesamiento de vídeo, no de la red.
-- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño de la red, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) debería ser suficiente para la etapa CNN; el flujo óptico y la E/S de vídeo pueden dominar el tiempo de ejecución.
-- ¿Cabe en GPU consumer? Sí, la red de 173.732 parámetros cabe holgadamente en cualquier GPU consumer; el cuello de botella es el pipeline de vídeo, no el modelo.
-- Opciones de despliegue: el repositorio es PyTorch puro (`mcft_net.py`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión). El despliegue sería mediante scripts propios de PyTorch.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. La CNN de refinamiento tiene solo 173.732 parámetros (menos de 1 MB en fp32), por lo que el cuello de botella es el operador determinista (flujo óptico DIS, transferencia de bandas y, opcionalmente, RAFT) y el almacenamiento del vídeo HR.
+- GPU recomendadas: no disponible. Por el tamaño del componente aprendido, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) debería poder ejecutar la CNN; el coste real depende del operador determinista y del modelo SR base si se usa una configuración modern-base.
+- Cabe en GPU consumer: sí, para la CNN de refinamiento; el operador determinista y los modelos SR base opcionales (HAT, SwinIR, Real-ESRGAN, BasicVSR++) tienen sus propios requisitos, no especificados.
+- Opciones de despliegue: PyTorch nativo (librería declarada). No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de visión de este tipo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto / escala | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MCFT-Net | CNN residual + operador determinista, VSR con referencia dispersa | 173.732 (CNN) | Vídeo LR + 10% anclas HR | MIT | Hugging Face, repo 0.0 GB |
-| BasicVSR++ | VSR recurrente | no disponible en la información | Vídeo LR | no disponible | no disponible |
-| Real-ESRGAN | SR de imagen/vídeo generativo | no disponible en la información | Imagen/vídeo LR | no disponible | no disponible |
-| SwinIR | Transformer para restauración de imagen | no disponible en la información | Imagen LR | no disponible | no disponible |
+| MCFT-Net | VSR con referencias dispersas + refinamiento CNN | 173.732 (CNN) + operador determinista | x2, 10% anclas uniformes en REDS | MIT | Hugging Face (yyektin/MCFT-Net) |
+| BasicVSR++ | VSR recurrente sin anclas | No disponible en la información | x2/x4 según configuración | No disponible en la información | Público (referencia en la model card) |
+| Real-ESRGAN | SR de imagen/vídeo con degradaciones reales | No disponible en la información | x2/x4 | No disponible en la información | Público (referencia en la model card) |
+| SwinIR | SR basado en transformer | No disponible en la información | x2/x3/x4 | No disponible en la información | Público (referencia en la model card) |
 
-La comparación cuantitativa no está disponible: la model card menciona BasicVSR++, Real-ESRGAN, SwinIR y HAT únicamente como posibles bases externas sobre las que aplicar MCFT, no como rivales benchmarkeados. No se aportan cifras de rendimiento relativas.
+La comparación cuantitativa con BasicVSR++ se menciona en la model card, pero las cifras no están disponibles en la información proporcionada. MCFT-Net se distingue por requerir anclas HR y por separar el núcleo algorítmico determinista del componente aprendido, lo que facilita la reproducibilidad frente a modelos VSR puramente neuronales.
 
 ## Limitaciones y advertencias
 
-- Requiere anclas HR reales: no es un VSR puro a partir de LR; sin presupuesto de anclas el método no aplica en su formulación actual.
-- Dependencia de la familia de base: una red entrenada con base bicúbica no funciona de forma fiable con bases HAT/SwinIR/Real-ESRGAN sin reentrenamiento o ajuste fino.
-- Riesgo de alucinación limitado por diseño (corrección acotada), pero la transferencia de alta frecuencia desde anclas puede introducir artefactos si el flujo óptico falla en regiones oclusas o de movimiento rápido.
-- El flujo OpenCV DIS es la ruta reproducible; RAFT está presente pero no forma parte del benchmark congelado, por lo que su comportamiento no está validado en la model card.
-- Sin datos de sesgo, idioma ni benchmarks publicados; no hay evidencia cuantitativa de calidad frente a alternativas.
-- Licencia MIT: permite uso comercial, pero el repositorio no publica pesos visibles (0.0 GB) ni instrucciones de descarga, lo que limita su uso inmediato en producción.
-- Proyecto con cero descargas y un like: madurez y soporte comunitario muy limitados.
-- Sin cuantizaciones documentadas ni formatos de pesos declarados; la integración requiere el código fuente y los checkpoints del autor.
+- El modelo no es un reemplazo general de VSR sin anclas: requiere un presupuesto de fotogramas HR auténticos y su rendimiento depende de la política de selección de anclas.
+- Una red entrenada con base bicúbica no debe usarse con bases modernas (HAT, SwinIR, Real-ESRGAN, EDVR, BasicVSR++) sin reentrenamiento o ajuste fino con la misma familia de base.
+- El modo de degradación por defecto es `area` por compatibilidad con checkpoints antiguos; para nuevas ejecuciones en REDS debe pasarse `--degradation bicubic`, de lo contrario la restricción de observación y la característica de confianza no coinciden con la degradación declarada.
+- El benchmark se evalúa sobre fotogramas no ancla; los fotogramas ancla se copian directamente del HR real, por lo que incluirlos en métricas agregadas inflaría artificialmente el resultado.
+- No se dispone de información sobre sesgos, tasas de alucinación o comportamiento en dominios distintos de REDS y Vimeo-90K; la corrección acotada de la CNN reduce, pero no elimina, el riesgo de artefactos.
+- No se especifican limitaciones de idioma (no aplica) ni restricciones comerciales adicionales más allá de la licencia MIT.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que sugiere una validación comunitaria muy limitada; conviene verificar los resultados de forma independiente antes de usarlo en producción.
+- El tamaño del repositorio (3,1 GB) incluye artefactos y checkpoints; no todo ese peso corresponde a los parámetros del modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yyektin/MCFT-Net
-- Dataset de streaming utilizado: https://huggingface.co/datasets/bijinc/vimeo-90k-mini
-- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios adicionales ni demos.
+- Modelo en Hugging Face: https://huggingface.co/yyektin/MCFT-Net
+- Dataset REDS (mirror): https://huggingface.co/datasets/snah/REDS
+- Dataset Vimeo-90K mini: https://huggingface.co/datasets/bijijinc/vimeo-90k-mini
+- Imagen de visión general del método: https://huggingface.co/yyektin/MCFT-Net/resolve/main/assets/mcft-method-overview.svg
+- Logo del proyecto: https://huggingface.co/yyektin/MCFT-Net/resolve/main/assets/mcft-net-logo-dark.png

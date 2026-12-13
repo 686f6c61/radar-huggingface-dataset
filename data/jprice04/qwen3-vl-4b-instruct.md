@@ -2,85 +2,89 @@
 
 ## Resumen
 
-JPrice04/Qwen3-VL-4B-Instruct es un repositorio alojado en Hugging Face por el usuario JPrice04. Por su denominación, el nombre hace referencia a un supuesto modelo multimodal de la familia Qwen3-VL con aproximadamente 4.000 millones de parámetros y variante Instruct, orientado a tareas de visión y lenguaje. Sin embargo, el repositorio no contiene model card sustantiva, pipeline declarado, idiomas especificados ni pesos publicados: el tamaño del repositorio es de 0,0 GB y no registra descargas ni interacciones.
+JPrice04/Qwen3-VL-4B-Instruct es un ajuste fino (fine-tuning) mediante LoRA del modelo multimodal Qwen/Qwen3-VL-4B-Instruct, desarrollado por el usuario JPrice04. El objetivo del ajuste es especializar al modelo en una tarea concreta: distinguir entre imagenes generadas por inteligencia artificial y imagenes reales creadas por humanos. El modelo base pertenece a la familia Qwen3-VL de Alibaba, con arquitectura transformer multimodal y aproximadamente 4.000 millones de parametros.
 
-La relevancia práctica de esta ficha es, por tanto, limitada y fundamentalmente descriptiva. No se dispone de información verificable sobre arquitectura, datos de entrenamiento, tokenizador, ventana de contexto ni resultados de evaluación. Cualquier uso en producción requeriría contactar con el autor o localizar la fuente original del modelo (presumiblemente la organización Qwen) para obtener los artefactos reales.
+El problema que aborda es la deteccion de desinformacion visual: en un contexto donde la generacion de imagenes sinteticas es accesible y realista, disponer de un clasificador rapido que identifique contenido fabricado resulta util para verificacion de hechos, moderacion de contenidos y educacion mediatica. El autor justifica el proyecto citando literatura sobre la influencia de las imagenes en la percepcion de veracidad.
 
-Se recomienda tratar este repositorio como un contenedor vacío o un placeholder, no como un modelo desplegable. La licencia declarada es "cc", sin especificar variante (CC-BY, CC-BY-NC, CC-BY-SA u otra), lo que introduce ambigüedad legal adicional para uso comercial.
+El repositorio tiene un tamano de 0,0 GB, cero descargas y un like, lo que sugiere que los pesos del adaptador no estan publicados en el repositorio o que el modelo es de reciente creacion y escasa difusion. La model card indica que el adaptador se distribuye como un archivo comprimido (`save_Qwen3.zip`) que debe subirse manualmente, no como pesos alojados en el Hub. La licencia declarada es "cc", sin especificar variante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (la denominación del repositorio sugiere ~4B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | cc (variante sin especificar) |
-| Formato de pesos | no disponible (el repositorio no contiene pesos: 0,0 GB) |
+| Arquitectura | Transformer multimodal (base Qwen3-VL) con adaptador LoRA/PEFT |
+| Parametros totales | ~4.000 millones (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (el codigo de ejemplo usa `dtype="auto"`) |
+| Idiomas soportados | en (segun tags y model card) |
+| Licencia | cc (variante no especificada) |
+| Formato de pesos | adaptador PEFT (no se especifica safetensors ni GGUF en el repo; se menciona un ZIP) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card del repositorio. Por la nomenclatura "VL" se infiere una orientación vision-language, presumiblemente con un codificador visual acoplado a un decoder de lenguaje, pero no hay confirmación documental en la información proporcionada. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o ajuste supervisado.
+El modelo parte de Qwen3-VL-4B-Instruct, un transformer multimodal que procesa imagenes y texto. Sobre esa base se aplica un ajuste fino con PEFT/LoRA, segun se deduce del codigo de la model card, que carga el modelo base con `Qwen3VLForConditionalGeneration` y superpone el adaptador con `PeftModel.from_pretrained`. El adaptador se distribuye como un archivo ZIP (`save_Qwen3.zip`) y no como pesos alojados en el repositorio.
 
-No hay datos sobre innovaciones técnicas (atención lineal, decodificación especulativa, modos de razonamiento extendido, etc.). El repositorio, con 0,0 GB de tamaño, no contiene artefactos de pesos ni ficheros de configuración visibles en la información disponible.
+El entrenamiento se realizo con el dataset de Kaggle `birdy654/cifake-real-and-ai-generated-synthetic-images` (CIFAKE), un conjunto de imagenes reales y sinteticas etiquetadas. La model card no especifica el numero de tokens, la composicion exacta del dataset, hiperparametros de entrenamiento, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla la innovacion tecnica del ajuste mas alla de la especializacion en clasificacion binaria de imagenes.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- Por la denominación del repositorio, cabría esperar capacidades de visión y lenguaje, pero no hay confirmación en la model card.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modos especiales (thinking, audio, vídeo): no disponible.
+- Clasificacion de imagenes como generadas por IA o creadas por humanos, tarea principal del ajuste.
+- Generacion de texto y razonamiento multimodal heredados del modelo base Qwen3-VL-4B-Instruct.
+- Procesamiento de imagenes junto con instrucciones textuales (prompting visual).
+- Soporte de tool calling y function calling: no confirmado en la informacion proporcionada para este ajuste.
+- Soporte de agentes y razonamiento multi-paso: no confirmado para este ajuste.
+- Capacidades multilingues: la model card solo declara ingles.
+- Capacidades especiales: no se documentan modos de pensamiento, vision adicional ni audio para este ajuste.
 
 ## Casos de uso
 
-- Evaluación de la familia Qwen3-VL: un desarrollador podría usar este repositorio como punto de partida para localizar la versión oficial del modelo en la organización Qwen, dado que aquí no hay pesos descargables.
-- Verificación de licencias: útil para comprobar que la licencia declarada ("cc") no especifica variante, lo que obliga a consultar la fuente original antes de cualquier uso comercial.
-- Auditoría de repositorios espejo: sirve como caso de estudio de repositorios que replican nombres de modelos populares sin publicar artefactos, relevante para pipelines de verificación de procedencia.
-- Docencia sobre model cards: ejemplo de ficha mínima (solo licencia) para ilustrar qué información falta en una publicación de modelo.
-- Monitorización de ecosistema: seguimiento de repositorios creados con fechas futuras (2026-10-27) para detectar anomalías en la indexación de Hugging Face.
-- Integración condicionada: si el autor publicase pesos en el futuro, podría evaluarse para tareas de visión y lenguaje en entornos con GPU de gama media, pero esto es especulativo y no verificable con los datos actuales.
+- Verificacion de hechos visuales: el modelo puede clasificar imagenes recibidas en un flujo de fact-checking para priorizar la revision humana de las que se detecten como sinteticas.
+- Moderacion de contenidos en redes sociales: integrado en un pipeline que reciba imagenes subidas por usuarios, el modelo puede marcar contenido potencialmente generado por IA para revision.
+- Educacion mediatica: uso en herramientas didacticas que muestren al usuario por que una imagen es probablemente sintetica, aprovechando la capacidad multimodal del modelo base.
+- Analisis forense preliminar: como primer filtro en investigaciones periodisticas, clasificando lotes de imagenes antes de un analisis forense mas profundo.
+- Deteccion de propaganda: el modelo puede apoyar la revision de imagenes asociadas a campanas de desinformacion, tal como plantea la model card.
+- Investigacion academica sobre deteccion de imagenes sinteticas: el adaptador sirve como linea base reproducible sobre el dataset CIFAKE para comparar con otros clasificadores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall, F1 ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al no existir pesos publicados.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no verificable.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible, ya que no hay artefactos que cargar.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo de ~4.000 millones de parametros en precision de 16 bits se requiere del orden de 8-10 GB, y menos con cuantizacion de 8 o 4 bits (estimacion general, no confirmada por el autor).
+- GPU recomendadas: no especificadas en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: probable en GPUs con 12-16 GB o mas para el modelo base, pero no confirmado para este ajuste.
+- Opciones de despliegue: el codigo de ejemplo usa `transformers` con `Qwen3VLForConditionalGeneration`, `AutoProcessor` y `peft`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| JPrice04/Qwen3-VL-4B-Instruct | no disponible (~4B por denominación) | no disponible | cc (sin variante) | Repositorio de 0,0 GB, sin pesos |
-| Qwen2-VL-2B-Instruct (referencia de familia) | ~2B | no disponible en esta ficha | Apache 2.0 (según familia Qwen) | Pesos publicados por la organización Qwen |
-| Qwen2-VL-7B-Instruct (referencia de familia) | ~7B | no disponible en esta ficha | Apache 2.0 (según familia Qwen) | Pesos publicados por la organización Qwen |
-| Alternativa multimodal de ~4B | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| JPrice04/Qwen3-VL-4B-Instruct | ~4.000 M (base) | no disponible | Deteccion de imagenes IA | cc | Adaptador en ZIP, repo de 0,0 GB |
+| Qwen/Qwen3-VL-4B-Instruct | ~4.000 M | no disponible | Multimodal general | no disponible | Modelo base en Hugging Face |
+| Clasificadores CIFAKE (CNN) | variable | no aplica | Deteccion de imagenes IA | variable | Repositorios academicos |
 
-La comparativa es meramente orientativa: los datos de los modelos de referencia no proceden de la información proporcionada y deben verificarse en sus repositorios oficiales. Para este repositorio concreto no hay métricas ni artefactos comparables.
+La comparativa se limita al modelo base y a clasificadores genericos del dataset CIFAKE; no se dispone de datos de rendimiento para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos (0,0 GB), por lo que no es utilizable para inferencia.
-- La model card solo declara `license: cc`, sin especificar la variante, lo que impide determinar si el uso comercial está permitido.
-- No se declaran idiomas soportados, lo que impide evaluar cobertura multilingüe.
-- No hay información sobre sesgos, alucinación o limitaciones de contexto.
-- La fecha de creación (2026-10-27) es posterior a la fecha habitual de consulta, lo que sugiere una posible anomalía de indexación o un repositorio programado; conviene verificar la autenticidad.
-- El nombre replica la convención de la familia Qwen3-VL sin evidencia de que el contenido provenga del equipo oficial; riesgo de confusión de procedencia.
-- Cero descargas y cero likes: sin señal de validación por parte de la comunidad.
-- No apto para producción sin verificación previa de la fuente original y de la licencia aplicable.
+- El adaptador se distribuye como archivo ZIP y no como pesos en el repositorio, lo que complica su uso directo y su reproducibilidad.
+- La licencia "cc" no especifica la variante (BY, BY-SA, BY-NC, etc.), lo que genera incertidumbre sobre el uso comercial.
+- El modelo esta especializado en el dataset CIFAKE; su generalizacion a generadores de imagen mas recientes o a dominios distintos no esta validada.
+- Riesgo de falsos positivos y falsos negativos en la clasificacion, sin metricas publicadas que permitan cuantificarlo.
+- Solo se declara soporte de ingles, lo que limita su uso en castellano.
+- No se documentan sesgos conocidos ni evaluaciones de robustez frente a imagenes adversarias.
+- El repositorio tiene cero descargas y un like, por lo que no hay evidencia de uso en produccion ni validacion independiente.
+- La fecha de creacion indicada (2026) y el tamano de 0,0 GB sugieren posibles inconsistencias en los metadatos del repositorio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/JPrice04/Qwen3-VL-4B-Instruct
-- Organización oficial Qwen (referencia para localizar el modelo original): https://huggingface.co/Qwen
-- No se han encontrado en la información proporcionada papers, blogs, repositorios de código ni demos adicionales.
+- Modelo en Hugging Face: https://huggingface.co/JPrice04/Qwen3-VL-4B-Instruct
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- Dataset CIFAKE en Kaggle: https://www.kaggle.com/datasets/birdy654/cifake-real-and-ai-generated-synthetic-images
+- Notebook "AI Images 2.0": https://colab.research.google.com/drive/1ZFbN_o0_rnNZsQR1MOxQGXlFOz_S14Nv?usp=sharing
+- Notebook "AI Images -- Trained Model": https://colab.research.google.com/drive/1Zyi2mDtNnh--2Vk-cqGfa7tSWREshKCU?usp=sharing
+- Estudio sobre desinformacion con imagenes sinteticas: https://doi.org/10.37016/mr-2020-189
+- Estudio sobre influencia de imagenes en la percepcion de verdad: https://doi.org/10.1016/j.copsyc.2023.101778

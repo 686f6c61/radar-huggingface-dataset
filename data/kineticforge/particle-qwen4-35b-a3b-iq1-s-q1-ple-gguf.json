@@ -5,7 +5,7 @@
   "author": "kineticforge",
   "url": "https://huggingface.co/kineticforge/Particle-Qwen4-35B-A3B-IQ1-S-Q1-PLE-GGUF",
   "created_at": "2026-12-12T03:07:39.000Z",
-  "updated_at": "2026-12-12T03:14:47.000Z",
+  "updated_at": "2026-12-12T05:59:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,8 +25,8 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 189,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "kineticforge/Particle-Qwen4-35B-16GB-Mac-GGUF",
+  "renamed_at": "2026-12-13T11:13:59.566Z",
   "benchmarks": [],
   "sources": []
 }

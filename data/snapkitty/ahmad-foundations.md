@@ -2,70 +2,81 @@
 
 ## Resumen
 
-El repositorio `Snapkitty/ahmad-foundations` no contiene un modelo de inteligencia artificial convencional, sino una colección de resultados matemáticos formales verificados en el asistente de pruebas Lean 4, junto con código auxiliar en C. El autor, Snapkitty, lo presenta como "matemáticas formales extraídas de pruebas de torneo" y aclara que el nombre hace referencia al trabajo, no a un modelo. El contenido abarca teoremas sobre agujeros negros no lineales (NLBHE), códigos de superficie, separación de complejidad, anyones de Fibonacci y álgebra F₄, todos con demostraciones verificadas en Lean 4 salvo una excepción y un axioma.
+Ahmad Foundations es un repositorio de formalizaciones en Lean 4 publicado por el usuario Snapkitty en Hugging Face. No se trata de un modelo de lenguaje entrenado, sino de una coleccion de teoremas y artefactos de verificacion formal extraidos de la investigacion del autor (referido como Ahmad) a partir de demostraciones de torneos, con el objetivo declarado de estar cerrados a cero terminos sorry. El repositorio agrupa resultados en cuatro areas: el sistema NLBHE (Non-Linear Black Hole Engine), codigos de superficie, separacion de complejidad y anyones de Fibonacci para computacion cuantica topologica, ademas de kernels dispersos con algebra F4 y ejemplos de razonamiento estructurado.
 
-No se dispone de información sobre arquitectura, parámetros, contexto, licencia o idiomas, ya que la ficha de Hugging Face no proporciona esos datos. El repositorio tiene 0 descargas, 0 likes y un tamaño de 0.0 GB, lo que sugiere que es un proyecto reciente o privado. Su relevancia radica en la verificación formal de teoremas de física y computación cuántica, un área de creciente interés para la comunidad de matemáticas computacionales.
+El contenido es eminentemente matematico y fisico: definiciones de transformaciones logaritmicas, generadores de Lindblad, matrices F y R de anyones, invariantes del sistema de raices F4 y verificaciones aritmeticas de un simulador de Shor de 4 qubits. La model card indica que algunos resultados son originales y que la licencia es una licencia propia del autor denominada snapkitty-tri-license.
+
+Por su naturaleza, este repositorio no ofrece inferencia de texto ni capacidades generativas: es material de verificacion formal y codigo auxiliar. Su relevancia potencial reside en la comunidad de verificacion formal y computacion cuantica, no en el despliegue de asistentes o pipelines de IA generativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio con archivos .lean, .c, .json) |
+| Arquitectura | No aplica (repositorio de formalizaciones en Lean 4 y codigo C, no es un modelo neuronal) |
+| Parametros totales | No disponible (no es un modelo de parametros) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | snapkitty-tri-license (licencia propia del autor; enlace en la model card) |
+| Formato de pesos | No aplica (archivos .lean, .c, .json; no hay pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: este repositorio no contiene un modelo entrenado. En su lugar, alberga pruebas formales escritas en Lean 4, un asistente de pruebas interactivo basado en cálculo de construcciones con tipos dependientes. Las demostraciones cubren teoremas de física matemática, teoría de la información cuántica y álgebra. El autor menciona que algunas pruebas se derivaron de un script Python (`fbc_cipher.py`) y luego se formalizaron en Lean 4. No hay datos de entrenamiento, tokens, ni procesos de RLHF/DPO.
+No existe arquitectura de red neuronal ni proceso de entrenamiento. El repositorio contiene artefactos de distinta naturaleza tecnica. Por un lado, ficheros Lean 4 con demostraciones mecanizadas: `nlbhe/SingularityElim.lean`, `nlbhe/PhaseVariance.lean`, `nlbhe/LindbladPreservation.lean`, `surface-codes/CoherentCollapse.lean`, `surface-codes/FactoryThroughput.lean`, `complexity/ComplexitySeparation.lean`, `fibonacci-anyons/FibonacciAnyons.lean`, `sparse-kernels/F4Invariants.lean` y `t8-corpus/T8Verified.lean`. Por otro, codigo en C para simulacion cuantica (`sparse-kernels/shor_matrix.c` con simulacion de Shor de 4 qubits y `sparse-kernels/f4_core.c` con el sistema de raices F4 de 48 raices y orbita del grupo de Weyl de orden 1152), y un corpus JSON de 10 ejemplos de razonamiento estructurado en `t8-corpus/examples.json`.
+
+La model card describe innovaciones teoricas concretas: la transformacion logaritmica `S = S_min·exp(u)` para eliminar la singularidad en `S = 0`; el acoplamiento `Γ = Γ₀/S_min²` entre un sistema de EDO clasico 4D y un oraculo cuantico 3-SAT; el colapso coherente-a-estocastico con cota en norma diamond `‖ℰ_s - 𝒫_s‖_◇ ≤ 2δ√|S|`; y la construccion de matrices F y R para anyones de Fibonacci. En el area de anyones se declaran 11 teoremas (T1-T11), con un axioma citado (A1, universalidad de Freedman-Kitaev-Larsen-Wang, 2003) y un unico sorry (S1, relacion de trenzado `σ₁σ₂σ₁ = σ₂σ₁σ₂`). El teorema de separacion de complejidad es condicional: `(P ≠ NP) ⟹ NLBHE Engine ∉ PR`, demostrado por contrarreciproco, y la propia model card aclara que no es una demostracion de P ≠ NP.
 
 ## Capacidades
 
-- Verificacion formal de teoremas matematicos en Lean 4 (logica constructiva, tipos dependientes).
-- Demostraciones automatizadas con tacticas como `nlinarith`, `Real.sq_sqrt`, `Complex.abs_exp`.
-- Definicion de estructuras algebraicas (matrices de Fibonacci, raices F₄, grupo de Weyl).
-- Simulacion de algoritmos cuanticos en C (Shor de 4 qubits, sistema de raices F₄).
-- Serializacion de ejemplos de razonamiento estructurado en JSON (protocolo T8 de 8 pasos).
-- No incluye capacidades de generacion de texto, vision, audio ni tool calling.
+- No es un modelo generativo: no produce texto, codigo ni respuestas.
+- Formalizacion matematica en Lean 4 de teoremas de fisica matematica y computacion cuantica.
+- Verificacion mecanizada de identidades algebraicas (por ejemplo, `φ⁻² + φ⁻¹ = 1` y propiedades de unitariedad de matrices F y R).
+- Simulacion cuantica en C: expansion modular con bits invertidos y QFT completa para 4 qubits, con salida verificada `0.2310 + 0.0957i = (1/4)e^{2πi/16}`.
+- Calculo combinatorio del sistema de raices F4 y del grupo de Weyl asociado.
+- Verificacion aritmetica del algoritmo de Shor para `7^4 ≡ 1 (mod 15)` y factores `gcd(48,15)=3`, `gcd(50,15)=5`.
+- Corpus de 10 ejemplos de razonamiento estructurado en matematicas, ML, sistemas, cuantica y seguridad.
+- No dispone de tool calling, soporte de agentes, capacidades multilingues ni modo de razonamiento conversacional.
 
 ## Casos de uso
 
-- Verificacion de pruebas matematicas en investigacion: los teoremas sobre anyones de Fibonacci y codigos de superficie pueden servir como base para futuros trabajos en computacion topologica cuantica.
-- Educacion en pruebas formales: los archivos `.lean` son ejemplos didacticos de como formalizar resultados de fisica y algebra en Lean 4.
-- Referencia para implementaciones de algoritmos cuanticos: el codigo C de simulacion de Shor (4 qubits) puede reutilizarse como punto de partida para simulaciones mas grandes.
-- Desarrollo de librerias de algebra computacional: las definiciones de F₄ y su grupo de Weyl podrian integrarse en proyectos de algebra computacional.
-- Auditoria de razonamiento logico: el protocolo T8 (problema → suposiciones → modelo → transformacion → computo → verificacion → contraejemplo → conclusion) se ofrece como metodologia para estructurar razonamiento en sistemas de IA.
-- Investigacion en complejidad computacional: el teorema condicional sobre P ≠ NP y la maquina NLBHE puede ser objeto de estudio critico en teoria de la complejidad.
+- Verificacion formal de teoremas de fisica matematica: investigadores pueden reutilizar los ficheros Lean 4 de NLBHE para comprobar la eliminacion de singularidades y la preservacion de traza en generadores de Lindblad dentro de sus propias teorias.
+- Investigacion en correccion de errores cuanticos: la cota en norma diamond del colapso coherente-a-estocastico permite a un equipo de codigos de superficie justificar el tratamiento estocastico de errores coherentes con sobrecoste acotado.
+- Docencia de computacion cuantica topologica: los teoremas T1-T11 sobre anyones de Fibonacci y las matrices F y R explicitas sirven como material didactico verificable para cursos avanzados.
+- Simulacion de referencia de Shor: el fichero `shor_matrix.c` puede usarse como oraculo de validacion para implementaciones mas grandes del algoritmo de Shor en 4 qubits.
+- Estudio de algebras de Lie excepcionales: `f4_core.c` y `F4Invariants.lean` permiten comprobar invariantes combinatorios de F4 en proyectos de teoria de representacion.
+- Auditoria de teoremas condicionales: el resultado de separacion de complejidad es util como ejemplo metodologico de como formalizar implicaciones condicionales y distinguir teoremas de conjeturas abiertas.
+- Construccion de corpus de razonamiento estructurado: los 10 ejemplos de `t8-corpus/examples.json` pueden servir como semilla para evaluar modelos en tareas de razonamiento matematico verificable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene metricas de rendimiento de modelos, ya que no es un modelo de IA. Los unicos resultados verificados son teoremas matematicos, no puntuaciones de tareas de NLP o vision.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de rendimiento de modelos, sino verificaciones de compilacion de Lean 4 y salidas numericas de simulaciones concretas (por ejemplo, el valor `0.2310 + 0.0957i` del simulador de Shor y las comprobaciones `N_T(5) = 626`, `N_T(9) = 1154`).
 
 ## Requisitos de hardware
 
-- No se requiere hardware especifico para leer los archivos del repositorio.
-- Para ejecutar las pruebas en Lean 4 se necesita una instalacion de Lean 4 y su entorno (por ejemplo, `elan` y `lake`), que funciona en CPU estandar.
-- El codigo C incluido (`shor_matrix.c`, `f4_core.c`) es ligero y compila con cualquier compilador C moderno en CPU convencional.
-- No hay requisitos de GPU, VRAM ni despliegue en servicios de inferencia.
+- No aplica inferencia de modelos: no hay pesos ni requisitos de VRAM.
+- Para compilar los ficheros Lean 4 se requiere una instalacion de Lean 4 y Mathlib, con uso intensivo de CPU y RAM dependiente del tamano de Mathlib (tipicamente varios GB de RAM y tiempos de compilacion de minutos).
+- Los ficheros C (`shor_matrix.c`, `f4_core.c`) se compilan con un compilador de C estandar y se ejecutan en CPU; el simulador de 4 qubits tiene requisitos minimos.
+- No hay soporte para vLLM, llama.cpp, Ollama ni TGI, al no existir un modelo de lenguaje.
+- No se dispone de datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es comparable con modelos de lenguaje o de generacion de texto. Podria compararse con otros repositorios de pruebas formales en Lean 4 (como mathlib), pero no se dispone de datos de modelos alternativos en la informacion proporcionada.
+No disponible. No existen modelos comparables en la categoria de modelos de lenguaje, ya que este repositorio no es un modelo neuronal. Como referencia de ecosistema, podria compararse con otros repositorios de formalizacion en Lean 4 como Mathlib o proyectos de fisica formalizada, pero la informacion proporcionada no incluye datos de esos proyectos para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es un modelo de IA: no puede generar texto, responder preguntas ni realizar tareas de NLP.
-- Contiene un axioma (A1) citado de Freedman, Kitaev, Larsen y Wang (2003) sobre universalidad de anyones de Fibonacci, que se asume sin demostracion interna.
-- Hay una prueba incompleta (un "sorry" en `braid_relation`) que el autor describe como una identidad algebraica precisa pendiente de verificacion.
-- El teorema de separacion de complejidad es condicional: asume P ≠ NP, por lo que no constituye una prueba de la separacion.
-- No se especifica licencia, por lo que el uso comercial o la redistribucion pueden estar sujetos a restricciones legales no declaradas.
-- No hay informacion sobre la fiabilidad de las pruebas fuera de Lean 4; se recomienda revision por pares antes de usarlas en publicaciones cientificas.
+- No es un modelo de lenguaje: no puede usarse para generacion de texto, codigo, atencion al cliente ni ninguna tarea de IA generativa.
+- La model card declara un sorry pendiente en la relacion de trenzado de anyones (S1) y un axioma citado (A1); el repositorio no esta completamente libre de sorry pese a la afirmacion general de la cabecera.
+- El teorema de separacion de complejidad es condicional a P ≠ NP y no constituye una demostracion de esa conjetura; debe interpretarse con esa cautela.
+- La licencia snapkitty-tri-license es una licencia propia del autor; no se detallan en la informacion disponible los terminos de uso comercial, por lo que es necesario revisar el fichero LICENSE.tri antes de cualquier uso en produccion.
+- El repositorio tiene 0 descargas y 0 likes, y un tamano de 0.0 GB en la informacion de Hugging Face, lo que sugiere que los artefactos podrian no estar completamente subidos o que el contenido es minimo.
+- No hay informacion sobre idiomas, sesgos ni alucinacion porque no aplica a un modelo generativo.
+- La validacion cientifica de los resultados originales declarados requiere revision por pares independiente; la formalizacion en Lean 4 garantiza correccion respecto a las definiciones, no la relevancia o novedad fisica de los enunciados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Snapkitty/ahmad-foundations
-- No se encontraron enlaces adicionales (papers, blogs, repos o demos) en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/Snapkitty/ahmad-foundations
+- Repositorio fuente: https://github.com/SNAPKITTYWEST/ahmad-foundations
+- Licencia: https://huggingface.co/Snapkitty/ahmad-foundations/blob/main/LICENSE.tri
+- Referencia citada en el axioma A1: Freedman, Kitaev, Larsen, Wang (2003), Bull. AMS 40(1), sobre universalidad de anyones de Fibonacci (no se proporciona enlace directo en la informacion disponible).

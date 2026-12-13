@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 100,
+  "downloads_30d": 124,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenVoiceOS-Model-Exports/omnilingual-asr-ctc-1b-onnx",
+  "renamed_at": "2026-12-13T05:13:02.549Z",
   "benchmarks": [],
   "sources": []
 }

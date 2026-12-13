@@ -74,6 +74,12 @@
       "dataset": "Korean Jev Decision Index v0.2",
       "metric": "Korean Jev Decision Index (official score.py)",
       "value": 72.02
+    },
+    {
+      "task": "Decision making (global, public suite)",
+      "dataset": "Decision Index 0.3 (public suite)",
+      "metric": "Decision Index 0.3 public index (official kit scorer)",
+      "value": 67.63
     }
   ],
   "sources": []

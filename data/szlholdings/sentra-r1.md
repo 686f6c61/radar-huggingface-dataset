@@ -2,97 +2,95 @@
 
 ## Resumen
 
-Sentra-r1 es un adaptador LoRA de tipo PEFT desarrollado por SZL Holdings (dentro de su línea "a11oy estate") sobre el modelo base unsloth/Qwen3.5-0.8B. Se presenta como una "vertical de gobernanza y politica" orientada a integridad de kernel de denegacion, autoridad y honestidad en la revision: el modelo esta disenado para que su confianza nunca anule un kernel de denegacion por defecto y para que las decisiones gobernadas lleven estados de verdad explicitos. No es un modelo de proposito general, sino un ajuste fino muy acotado (120 pasos, 51 filas de datos) pensado para tareas de politica y cumplimiento dentro del ecosistema del autor.
+Sentra-r1 es un adaptador LoRA de tipo PEFT publicado por SZLHOLDINGS sobre el modelo base `unsloth/Qwen3.5-0.8B`, un transformer denso de aproximadamente 0,8 mil millones de parametros. El adaptador se presenta como la "vertical de gobernanza y politica" del ecosistema interno de SZL Holdings, con una doctrina declarada de "fail-closed": las decisiones automatizadas deben llevar estados de verdad explicitos y los efectos permanecen en espera (HOLD) hasta que se completa una confirmacion humana.
 
-El adaptador emplea el patron QLoRA de Unsloth con rango r=8 y alpha=16, y se distribuye como pesos PEFT en safetensors sobre el modelo base Qwen3.5-0.8B (aproximadamente 0,8 mil millones de parametros). El repositorio tiene un tamano practicamente nulo (0,0 GB), coherente con un adaptador LoRA de baja dimension. La licencia declarada es Apache 2.0 y el pipeline es text-generation.
+El modelo no es un modelo fundacional nuevo ni un lanzamiento de gran escala. Se trata de un ajuste fino de 120 pasos con rango LoRA r=8 y alpha=16, entrenado sobre un conjunto de datos propio de solo 51 filas (`SZLHOLDINGS/szl-1-doctrine-sft`), con una perdida de entrenamiento final de 1,6853. Su relevancia es, por tanto, acotada: sirve como ejemplo de adaptador vertical de dominio muy especifico, no como alternativa generalista a modelos de su tamano.
 
-Su relevancia es limitada fuera del contexto del autor: se trata de un ajuste de doctrina sobre un modelo pequeno, con datos de entrenamiento escasos y sin evaluaciones de rendimiento publicadas mas alla de la perdida de entrenamiento. Resulta interesante como ejemplo de integracion de politicas "fail-closed" en un modelo de lenguaje, pero no como modelo de uso general.
+La ficha tecnica se ve limitada por la escasez de informacion publica: la model card no documenta idiomas, contexto efectivo, benchmarks ni resultados de evaluacion mas alla de un fichero de humo (`smoke_eval.json`) que declara salidas medidas sin puntuaciones. Todo dato no verificable se marca como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (base Qwen3.5-0.8B); r=8, alpha=16 |
-| Parametros totales | Adaptador LoRA de baja dimension; modelo base de ~0,8B (parametros del adaptador no disponibles) |
+| Arquitectura | Transformer denso (modelo base Qwen3.5-0.8B) con adaptador LoRA (PEFT) |
+| Parametros totales | ~0,8 mil millones (modelo base); parametros del adaptador no disponibles |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-0.8B) |
-| Tipos de cuantizacion | No disponible (formato PEFT en safetensors; el modelo base admite cuantizacion, no especificada) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; cuantizaciones del base no documentadas) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); el base se obtiene por separado |
+| Tamano del repo | 0,0 GB (adaptador de pesos ligeros) |
+| Rango LoRA / alpha | r=8 / alpha=16 |
+| Pasos de entrenamiento | 120 |
+| Dataset de entrenamiento | `SZLHOLDINGS/szl-1-doctrine-sft` (51 filas) |
+| Perdida de entrenamiento | 1,6853 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre unsloth/Qwen3.5-0.8B, un transformer decoder-only de aproximadamente 0,8 mil millones de parametros. El ajuste emplea el patron QLoRA de Unsloth con rango r=8 y alpha=16, entrenado durante 120 pasos sobre el dataset SZLHOLDINGS/szl-1-doctrine-sft (revision 091bf9a5), que contiene 51 filas. La perdida de entrenamiento registrada es de 1,6853. El entrenamiento se documento con un recibo (training_receipt.json) que verifica el estado TRAINED y MEASURED.
+El adaptador se aplica sobre `unsloth/Qwen3.5-0.8B`, un transformer denso decoder-only de la familia Qwen3.5 en su variante de 0,8 mil millones de parametros. El ajuste se realizo con el patron QLoRA de Unsloth, con rango r=8 y alpha=16, durante 120 pasos sobre el dataset `szl-1-doctrine-sft`, compuesto por 51 filas. No se documenta composicion del dataset, numero de tokens, ni si hubo RLHF, DPO o preferencias; la model card solo aporta el recibo de entrenamiento con el modelo base, la revision del dataset (`091bf9a5…`), el recuento de filas y la perdida final.
 
-La innovacion declarada no es arquitectonica sino de doctrina: el modelo opera bajo un principio "fail-closed", donde las decisiones gobernadas llevan estados de verdad explicitos y los efectos quedan en espera (HOLD) hasta que se completa la vinculacion humana. No se documentan tecnicas como decodificacion especulativa, atencion lineal ni RLHF/DPO; el ajuste es un SFT supervisado de muy pocos pasos.
+La innovacion declarada no es arquitectonica sino de gobernanza: la doctrina "fail-closed" establece que la confianza del modelo nunca debe anular el kernel de denegacion y que las decisiones denegadas por defecto permanecen denegadas. La card incluye un sistema de "recibos" con hashes sha256 para verificar que el modelo fue entrenado y medido, pero no aporta metricas de calidad. No se documentan tecnicas como decodificacion especulativa, atencion lineal ni modos de razonamiento extendido.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation).
-- Razonamiento sobre politicas de gobernanza y cumplimiento dentro de la doctrina SZL.
-- Aplicacion de un kernel de denegacion por defecto (deny-by-default) con estados de verdad explicitos.
-- Gestion de decisiones gobernadas con efectos en estado HOLD hasta vinculacion humana.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (idiomas no declarados).
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto conversacional en el pipeline `text-generation`.
+- Ajuste orientado a respuestas de gobernanza y politica con estados de verdad explicitos.
+- Comportamiento fail-closed: las decisiones denegadas por defecto se mantienen denegadas.
+- Soporte de estados HOLD hasta la confirmacion humana en flujos de decision.
+- Capacidad multilingue: no documentada.
+- Tool calling / function calling: no documentado.
+- Razonamiento multi-paso y agentes: no documentado.
+- Vision, audio o modos de pensamiento: no disponibles.
 
 ## Casos de uso
 
-- Revision de politicas de acceso: el modelo puede evaluar solicitudes contra un conjunto de reglas de denegacion por defecto y devolver un estado de verdad explicito, adecuado por su doctrina fail-closed.
-- Clasificacion de decisiones gobernadas: util para etiquetar acciones como permitidas, denegadas o en HOLD antes de la aprobacion humana, gracias a su enfoque en estados explicitos.
-- Asistencia en flujos de cumplimiento normativo: puede redactar justificaciones de denegacion o retencion de efectos dentro de un pipeline de gobernanza, aunque con supervision humana obligatoria.
-- Prototipado de agentes con kernel de seguridad: sirve como capa de politica en un sistema mayor donde la confianza del modelo nunca debe anular una regla dura.
-- Documentacion de auditoria: puede generar resumenes de decisiones con trazabilidad de estados, apoyandose en su entrenamiento sobre doctrina SFT.
-- Entorno de investigacion sobre alineamiento y politicas: util como caso de estudio de un ajuste LoRA de bajo coste sobre un modelo de 0,8B para imponer restricciones de comportamiento.
-- Demo educativa de "fail-closed" en LLM: apropiado para mostrar como un modelo pequeno puede integrarse en un sistema de control con efectos diferidos.
+- Clasificacion de solicitudes con denegacion por defecto: el adaptador puede usarse para etiquetar peticiones como permitidas o denegadas dentro de un flujo de gobernanza, manteniendo el estado HOLD hasta la revision humana.
+- Asistente interno de politicas: respuesta a consultas sobre reglas de la organizacion con estados de verdad explicitos, util en entornos donde la trazabilidad importa mas que la fluidez.
+- Filtro previo en pipelines de aprobacion: el modelo actua como primera capa que nunca concede permisos por si misma, derivando la decision final a un humano.
+- Prototipado de agentes con confirmacion humana: integracion en flujos donde cada efecto requiere una confirmacion explicita antes de ejecutarse.
+- Evaluacion de adaptadores verticales: sirve como caso de estudio de ajuste LoRA de bajo coste (120 pasos, 51 filas) para equipos que investigan tecnicas de alineacion con doctrina.
+- Despliegue en hardware modesto: al ser un base de 0,8B con adaptador ligero, puede ejecutarse en CPU o GPU de consumo para pruebas de concepto internas.
+- Generacion de respuestas controladas en dominios regulados: util donde se prefiere una negativa conservadora a una respuesta creativa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica registrada es la perdida de entrenamiento.
-
-| Metrica | Valor medido |
-|---|---|
-| Run | sentra-r1-20261125T032025Z |
-| Perdida de entrenamiento | 1,6854 |
-| Filas de dataset | 51 |
-| Pasos | 120 |
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye un fichero `smoke_eval.json` que declara "salidas medidas, sin puntuaciones reclamadas", por lo que no aporta cifras comparables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de ~0,8B ocupa aproximadamente 1,6 GB en fp16; el adaptador LoRA anade unos pocos MB. En cuantizacion de 4 bits cabria en torno a 0,5-0,8 GB, aunque no se especifican cuantizaciones oficiales.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien A100/H100 para despliegues por lotes.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con 4 GB o mas de VRAM.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama o TGI tras fusionar el adaptador con el modelo base; el formato PEFT requiere cargar el adaptador junto al base (por ejemplo con PEFT o Unsloth).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: un base de 0,8B en fp16 ocupa aproximadamente 1,6 GB de pesos; en cuantizacion de 4 bits, alrededor de 0,5 GB. El adaptador LoRA anade una fraccion minima. Cifras orientativas, no publicadas por el autor.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes y sobradas.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna e incluso en CPU para inferencia lenta.
+- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el base `unsloth/Qwen3.5-0.8B` y fusionar o aplicar el LoRA. Compatible con transformers + PEFT, vLLM (tras fusion), llama.cpp u Ollama (tras conversion a GGUF del modelo fusionado). No se documenta soporte directo en TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Sentra-r1 (adaptador) | ~0,8B (base) | No disponible | Apache 2.0 | Hugging Face |
-| Qwen3.5-0.8B (base) | ~0,8B | No disponible | No disponible | Hugging Face |
-| Adaptadores LoRA de dominio publico | Variable | Variable | Variable | Hugging Face |
+| Sentra-r1 (este) | ~0,8B (base) + LoRA | No disponible | Apache 2.0 | Adaptador vertical de gobernanza, dataset de 51 filas |
+| Qwen3.5-0.8B (base) | ~0,8B | No disponible | Apache 2.0 | Modelo fundacional generalista sin ajuste de dominio |
+| Adaptadores LoRA genericos sobre modelos <1B | ~0,5-1B | Variable | Variable | Ajustes de bajo coste; comparacion cualitativa, sin datos publicados |
 
-No se dispone de datos de rendimiento comparables para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de rendimiento del adaptador que permitan una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Entrenado con solo 51 filas y 120 pasos: riesgo alto de sobreajuste y de generalizacion pobre fuera de la doctrina SZL.
-- Sin benchmarks publicados: no hay evidencia de rendimiento en tareas estandar (MMLU, HumanEval, GSM8K).
-- Idiomas no declarados: no se garantiza soporte multilingue ni calidad en castellano.
-- Riesgo de alucinacion inherente a un modelo base de 0,8B, agravado por el ajuste escaso.
-- Sesgos conocidos: no documentados, pero heredados del modelo base y del dataset de doctrina del autor.
-- Licencia Apache 2.0 permite uso comercial, pero la doctrina "fail-closed" y los estados de verdad deben implementarse en el sistema anfitrion; el modelo por si solo no garantiza cumplimiento.
-- No apto como modelo de proposito general: su rol es una vertical de gobernanza y politica.
-- Requiere cargar el adaptador junto al modelo base; no es un modelo autonomo.
+- El dataset de entrenamiento es de solo 51 filas, lo que limita severamente la generalizacion y aumenta el riesgo de sobreajuste a la doctrina interna.
+- No hay benchmarks publicados; no es posible evaluar su calidad frente a alternativas.
+- Riesgo de alucinacion inherente a un modelo de 0,8B, agravado por la falta de evaluacion.
+- Idiomas soportados no documentados; no se garantiza un rendimiento correcto en castellano.
+- Longitud de contexto no documentada; no debe asumirse una ventana larga.
+- La doctrina fail-closed es una convencion de diseno, no una garantia tecnica: el modelo puede fallar en mantenerla bajo entradas adversarias.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluacion hace desaconsejable su uso en produccion sin validacion propia.
+- La model card contiene elementos de presentacion (banners, recibos, nombres en quechua) que no sustituyen documentacion tecnica; conviene tratarla con cautela.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/sentra-r1
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/sentra-r1
+- Organizacion en Hugging Face: https://huggingface.co/SZLHOLDINGS
+- GitHub: https://github.com/szl-holdings
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-0.8B
-- Organizacion: https://huggingface.co/SZLHOLDINGS
-- GitHub del autor: https://github.com/szl-holdings
+- Dataset de entrenamiento: https://huggingface.co/SZLHOLDINGS/szl-1-doctrine-sft
 - Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/sentra-r1/blob/3e306eeebbc98570fa5fefd56fe1bc57aa251016/training_receipt.json
-- Evaluacion smoke: https://huggingface.co/SZLHOLDINGS/sentra-r1/blob/3e306eeebbc98570fa5fefd56fe1bc57aa251016/smoke_eval.json

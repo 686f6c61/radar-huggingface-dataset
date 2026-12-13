@@ -2,98 +2,102 @@
 
 ## Resumen
 
-RWKV-7 G1a 0.4B es un modelo de lenguaje recurrente desarrollado por BlinkDL (bajo el proyecto RWKV, auspiciado por LF AI & Data Foundation) y convertido por Romain Khanoyan al formato **BRIK**, un contenedor autocontenido con pesos pre-cuantizados en int4 diseñado para ejecución **dentro del navegador** mediante WebGPU. Esta conversión elimina la necesidad de un servidor de inferencia: el modelo se descarga por HTTP Range, se cachea en el navegador y puede funcionar offline. La licencia Apache-2.0 de los pesos lo convierte en la opción más permisiva del catálogo Brimkern, pensada para uso comercial sin restricciones.
+RWKV-7 G1a 0.4B BRIK es una conversión al formato BRIK del modelo RWKV-7 G1a de 0,4 mil millones de parámetros desarrollado por BlinkDL, publicada por el usuario romainkh14 dentro del catálogo de Brimkern. El objetivo no es ofrecer un modelo de propósito general, sino un modelo de generación de texto que se ejecuta íntegramente en el navegador del visitante mediante WebGPU, sin servidor de inferencia y sin coste por token. Los pesos van pre-cuantizados a int4 y el tokenizador viaja embebido en el propio fichero.
 
-El modelo base tiene 450 millones de parámetros, 24 bloques y una dimensión oculta de 1024, con un vocabulario de 65 536 tokens (tokenizer RWKV World). Su arquitectura recurrente mantiene un estado de tamaño fijo (~1 MB) en lugar de una caché KV que crece con la conversación, lo que lo hace especialmente adecuado para contextos largos en dispositivos con recursos limitados. La versión BRIK está disponible en inglés y francés, y se distribuye como un único archivo de 304 MB.
+La arquitectura es la de RWKV-7, un modelo recurrente con 24 bloques, dimensión de modelo 1024 y vocabulario de 65 536 tokens, derivado del checkpoint base `fla-hub/rwkv7-0.4B-g1a`. Al ser recurrente, sustituye la caché KV por un estado de tamaño fijo de aproximadamente 1 MB, de modo que el consumo de memoria no crece con la longitud de la conversación. Esa propiedad es la que hace viable la inferencia en el navegador con un fichero de 304 MB.
 
-La relevancia de este modelo radica en su capacidad para ejecutar inferencia de lenguaje completamente en el cliente, sin coste por token ni límite de velocidad, con un rendimiento medido de 33-36 tokens por segundo en un portátil Apple Silicon. Es una alternativa práctica para integrar asistentes conversacionales o widgets de preguntas-respuestas en sitios web sin depender de infraestructura de servidor.
+Su relevancia actual es doble: por un lado, demuestra el despliegue on-device de un modelo Apache-2.0 sin restricciones de uso comercial; por otro, se publica explícitamente como alternativa al widget por defecto del catálogo (LFM2.5-230M, 149 MB, licencia LFM 1.0), asumiendo un coste de descarga doble y una pérdida medible en lectura de tablas. El modelo está pensado para inglés y francés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Recurrente (RWKV-7 G1a), 24 bloques, d=1024 |
-| Parametros totales | 450 M (0.45 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo base original usa 4096, no confirmado en la conversion) |
-| Tipos de cuantizacion | int4 (pre-cuantizado en el layout que leen los kernels, sin dequantizacion en carga) |
-| Idiomas soportados | Ingles, frances |
-| Licencia | Apache-2.0 (pesos), MIT (motor Brimkern) |
-| Formato de pesos | BRIK (.brik), contenedor autocontenido con tokenizer embebido |
+| Arquitectura | RWKV-7 recurrente, 24 bloques, d=1024 |
+| Parámetros totales | 0,4B (aproximadamente 400 millones) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | int4 (pre-cuantizado en el layout que leen los kernels) |
+| Idiomas soportados | inglés, francés |
+| Licencia | Apache-2.0 (pesos); motor Brimkern bajo MIT |
+| Formato de pesos | `.brik` (contenedor autodescriptivo, 304 MB); convertido desde GGUF F16 |
 
 ## Arquitectura y entrenamiento
 
-RWKV-7 G1a es un modelo recurrente puro, sin atencion cuadratica. En lugar de una caché KV que crece con el numero de tokens, mantiene un estado de tamaño fijo (~1 MB) que se actualiza en cada paso, lo que permite procesar conversaciones largas con memoria constante. El modelo base fue entrenado por el proyecto RWKV con datos en ingles (y posiblemente otros idiomas, aunque la conversion BRIK declara solo en y fr), con un tokenizer World de 65 536 entradas. No se proporcionan detalles sobre el volumen de tokens de entrenamiento ni sobre tecnicas de alineacion como RLHF o DPO en la informacion disponible.
+RWKV-7 es un modelo recurrente con 24 bloques y dimensión 1024, con un vocabulario de 65 536 tokens (RWKV World). A diferencia de un transformer con atención completa, mantiene un estado recurrente de tamaño fijo (aproximadamente 1 MB) en lugar de una caché KV que crece linealmente con el contexto. El checkpoint base es `fla-hub/rwkv7-0.4B-g1a`, del linaje G1a de BlinkDL, publicado bajo Apache-2.0.
 
-La conversion a BRIK no modifica los pesos, sino que los reorganiza en un formato pre-cuantizado int4 que los kernels WebGPU (escritos en WGSL) leen directamente, evitando la dequantizacion en tiempo de carga. El contenedor BRIK incluye arquitectura, configuracion y tokenizer dentro del propio archivo, y cada capa ocupa un rango HTTP contiguo, lo que permite carga parcial, reanudacion tras una caida y funcionamiento offline posterior.
+La model card no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO. La conversión a BRIK parte de un GGUF en F16 y aplica cuantización int4 en el layout exacto que consumen los kernels WGSL escritos a mano del motor Brimkern, de forma que no hay desquantización en tiempo de carga. El contenedor `.brik` incluye arquitectura, tokenizador y configuración, y organiza cada capa en un rango HTTP contiguo, lo que permite carga parcial, reanudación tras una caída y uso offline posterior.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con arquitectura recurrente, adecuada para chat y asistentes conversacionales.
-- Soporte de preguntas-respuesta sobre documentos (widget RAG) en ingles y frances, con un rendimiento medido de 10/12 en un test de Q&A documental.
-- Ejecucion completamente en el navegador via WebGPU, sin envio de datos a servidor: el prompt y la generacion permanecen en el dispositivo.
-- Reutilizacion offline tras la primera descarga gracias al cache del navegador.
-- Integracion en sitios web mediante SDK de Brimkern (`Brimkern.embed`), sin coste por token ni limites de velocidad.
-- No se mencionan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
+- Generación de texto conversacional en inglés y francés.
+- Respuesta a preguntas sobre documentos dentro de un widget con recuperación (RAG), evaluada en el conjunto `sdk-rag.mjs`.
+- Manejo de saludos, rechazos y desambiguación entre dos números en el contexto de una consulta.
+- Lectura de tablas simple, con fallo documentado en al menos un caso de lectura de fila.
+- Ejecución on-device en WebGPU dentro del navegador, sin envío de prompts ni de generaciones a un servidor.
+- Reutilización offline tras la primera descarga, gracias a la caché del navegador.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, matemáticas avanzadas, código, visión ni audio.
 
 ## Casos de uso
 
-- **Asistentes conversacionales en sitios web**: el modelo puede gestionar conversaciones multi-turno directamente en el navegador del visitante, sin servidor de inferencia, gracias a su estado recurrente de tamaño fijo que no crece con la conversacion. Es adecuado para widgets de soporte o FAQ.
-- **Preguntas-respuesta sobre documentos (RAG)**: el widget de Brimkern permite adjuntar documentos y hacer preguntas sobre ellos en ingles y frances. El modelo mantiene el contexto de la conversacion y responde con referencias al contenido, como demuestra el test `sdk-rag.mjs` con 10/12 aciertos.
-- **Aplicaciones on-device con privacidad estricta**: al no enviar datos a ningun servidor, es util para entornos donde la confidencialidad es critica (sector sanitario, legal o financiero) o para usuarios que no desean que sus conversaciones salgan del dispositivo.
-- **Prototipos y demos interactivas**: su tamaño reducido (304 MB) y su carga progresiva por rangos HTTP permiten integrarlo en paginas de demostracion o documentacion tecnica sin infraestructura adicional.
-- **Educacion y formacion**: puede servir como asistente de estudio o practica de idiomas (ingles y frances) en el navegador, con respuestas generadas localmente y sin conexion tras la primera carga.
-- **Chatbots de comercio electronico**: integrado en una tienda online, puede responder preguntas frecuentes sobre productos, envios o devoluciones, manteniendo el contexto de la conversacion y reduciendo la carga del servidor.
+- Asistente embebido en un sitio web: mediante el SDK de Brimkern se inserta un widget que descarga los 304 MB solo si el visitante lo abre y ejecuta la inferencia en su GPU, sin coste por token ni límite de peticiones en el servidor del operador.
+- Preguntas sobre documentación de producto: el modelo se evaluó específicamente en Q&A sobre documentos con recuperación (10/12 en inglés y francés), por lo que encaja en asistentes de ayuda que responden sobre manuales o fichas técnicas breves.
+- Chat de atención al cliente en francés e inglés: el estado recurrente de tamaño fijo evita que la memoria crezca con conversaciones multi-turno, lo que permite sesiones largas en hardware de cliente sin degradación del consumo de VRAM.
+- Despliegue con requisitos de privacidad: al no salir el prompt del equipo del usuario, es adecuado para entornos donde no se permite enviar texto a un servidor de terceros, como herramientas internas o formularios sensibles.
+- Demostraciones y prototipos sin infraestructura: un equipo puede publicar un asistente funcional en una página estática sin aprovisionar GPUs ni contenedores, apoyándose en la carga por rangos HTTP y la caché del navegador.
+- Sustitución de un widget existente por motivos de licencia: al ser Apache-2.0, sirve como reemplazo del modelo por defecto del catálogo (LFM2.5-230M, licencia LFM 1.0) cuando el uso comercial sin restricciones es un requisito, aceptando el doble de descarga y la pérdida en lectura de tablas.
+- Aplicaciones offline tras la primera visita: una vez cacheado el fichero, el asistente sigue operativo sin conexión, útil en quioscos, ferias o entornos con conectividad intermitente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card proporciona mediciones propias del despliegue en navegador:
+Los datos publicados corresponden a mediciones de despliegue y a una evaluación funcional propia, no a benchmarks académicos estándar.
 
-| Metrica | Valor |
-|---|---|
-| Velocidad de decodificacion (Chrome, Apple Silicon) | 33-36 tok/s |
-| Carga en frio (perfil nuevo, 304 MB) | 286 s hasta listo; luego instantaneo desde cache |
-| Widget Q&A documental (EN + FR) | 10/12 aciertos |
-| Fallos del widget Q&A | 2 (misma caso en ambos idiomas: lectura de una fila de tabla, 26.0/26.5 cm vs 27.0) |
+| Métrica | Resultado | Condiciones |
+|---|---|---|
+| Decodificación | 33-36 tok/s | Chrome, portátil Apple Silicon, build de producción |
+| Carga en frío, perfil nuevo | listo en 286 s (304 MB por streaming) | Posteriormente instantáneo desde caché |
+| Q&A de documentos en widget (`sdk-rag.mjs`, EN + FR) | 10/12 | Los dos fallos son el mismo caso en ambos idiomas: lectura de una fila de tabla (26,0/26,5 cm en lugar de 27,0) |
+| Comparación con LFM2.5-230M (por defecto en ese momento) | 12/12, 149 MB, licencia LFM 1.0 | La opción Apache cuesta el doble de descarga y pierde la lectura de tabla |
 
-En comparacion con el modelo LFM2.5-230M (tambien en formato BRIK, 149 MB, licencia LFM 1.0), que obtiene 12/12 en el mismo test, la opcion Apache-2.0 de RWKV-7 cuesta el doble de descarga y pierde capacidad de lectura de tablas, a cambio de una licencia mas permisiva.
+No se han publicado resultados de benchmarks en la información disponible para MMLU, HumanEval, GSM8K ni métricas equivalentes.
 
 ## Requisitos de hardware
 
-- **GPU**: requiere un dispositivo con soporte WebGPU (navegadores Chrome, Edge, Firefox, Safari en versiones recientes). No se especifican requisitos de VRAM, pero el modelo ocupa 304 MB en disco y el estado recurrente es de ~1 MB; es viable en GPUs integradas de portatiles modernos.
-- **CPU**: no aplica para inferencia principal (se ejecuta en GPU), aunque la carga inicial y el tokenizado pueden usar CPU.
-- **RAM**: no especificada, pero al ser un modelo de 0.45 B cuantizado a int4, el uso de memoria es bajo (menos de 1 GB).
-- **Opciones de despliegue**: exclusivamente en navegador via WebGPU, usando el motor Brimkern (SDK de JavaScript). No se mencionan despliegues con vLLM, llama.cpp, Ollama o TGI.
-- **Latencia y throughput**: decodificacion de 33-36 tok/s en un portatil Apple Silicon con Chrome; la carga inicial puede tardar 286 s en una conexion fria, pero luego es instantanea desde cache.
+- VRAM estimada: no disponible de forma explícita; el fichero de pesos ocupa 304 MB en int4 y el estado recurrente ronda 1 MB, por lo que el grueso del consumo es el de los pesos más los buffers de activación del motor.
+- GPU recomendadas: cualquier GPU con soporte WebGPU en el navegador; las mediciones publicadas se hicieron en un portátil Apple Silicon con Chrome.
+- Cabe en GPU de consumo: sí, por el tamaño del fichero; el límite práctico es el soporte de WebGPU del navegador y la memoria de la GPU integrada o dedicada, no el tamaño del modelo.
+- Opciones de despliegue: motor Brimkern con kernels WGSL, SDK `brimkern@0.3.0` o superior (la versión que añadió el dispatch de RWKV-7), y el visor alojado en brimkern.com. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en formato `.brik`.
+- Latencia y throughput: 33-36 tok/s en decodificación; carga en frío de 286 s con perfil nuevo y 304 MB transmitidos, instantánea después desde caché.
 
 ## Comparativa con modelos similares
 
-La comparativa se centra en alternativas del mismo catalogo Brimkern, dado que el modelo esta disenado para ejecucion en navegador.
-
-| Modelo | Parametros | Formato | Licencia | Tamanio archivo | Rendimiento Q&A (widget) |
+| Modelo | Parámetros | Contexto | Formato / tamaño | Licencia | Rendimiento documentado |
 |---|---|---|---|---|---|
-| RWKV-7 G1a 0.4B (BRIK) | 450 M | BRIK (int4) | Apache-2.0 | 304 MB | 10/12 |
-| LFM2.5-230M (BRIK) | 230 M | BRIK (int4) | LFM 1.0 | 149 MB | 12/12 |
+| RWKV-7 G1a 0.4B BRIK | 0,4B | no disponible | `.brik` int4, 304 MB | Apache-2.0 | 33-36 tok/s; 10/12 en Q&A de widget |
+| LFM2.5-230M BRIK | 230M | no disponible | `.brik`, 149 MB | LFM 1.0 | 12/12 en Q&A de widget |
+| Qwen3-0.6B Shop EN/FR BRIK | 0,6B | no disponible | `.brik`, 290 MB | Apache-2.0 | no disponible (es el valor por defecto del catálogo desde el SDK 0.8.0) |
 
-No hay informacion sobre otros modelos comparables fuera del catalogo Brimkern en los datos proporcionados.
+La comparación relevante es de licencia y de coste de descarga: RWKV-7 ofrece Apache-2.0 con 304 MB y una puntuación de 10/12, frente a los 149 MB y 12/12 de LFM2.5-230M bajo licencia LFM 1.0. Qwen3-0.6B Shop ocupa 290 MB con Apache-2.0 y es el modelo por defecto actual del catálogo, aunque no se publican métricas suyas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- **Idiomas limitados**: solo ingles y frances; no soporta espanol ni otros idiomas de forma declarada.
-- **Fallo en lectura de tablas**: el test de Q&A documental muestra errores al leer filas especificas de tablas (por ejemplo, confundir 26.0/26.5 cm con 27.0), lo que puede afectar a casos de uso con datos tabulares.
-- **Tamano reducido**: con 450 M de parametros, su capacidad de razonamiento complejo, matematicas avanzadas o generacion de codigo es limitada en comparacion con modelos de mayor escala.
-- **Contexto no confirmado**: la longitud de contexto no se especifica en la model card; si el modelo base original usa 4096 tokens, podria ser insuficiente para documentos muy largos.
-- **Dependencia de WebGPU**: requiere navegadores con soporte WebGPU; en navegadores antiguos o sin aceleracion GPU, el modelo no funcionara.
-- **Carga inicial lenta**: en conexiones frias, la descarga de 304 MB puede tardar varios minutos (286 s en la medicion), aunque luego se cachea y reutiliza offline.
-- **Licencia del motor**: los pesos son Apache-2.0, pero el motor Brimkern es MIT; al integrar el SDK, se debe cumplir la licencia MIT del codigo del motor.
-- **Sin garantias de produccion**: no se mencionan pruebas de estres, tolerancia a fallos ni soporte de produccion; el modelo es una demostracion tecnica mas que una solucion empresarial validada.
+- Fallo documentado en lectura de tablas: en la evaluación de Q&A de widget falla el mismo caso en inglés y en francés, leyendo 26,0/26,5 cm en lugar de 27,0.
+- Idiomas limitados a inglés y francés; no se declara soporte de castellano ni de otros idiomas.
+- Longitud de contexto no especificada en la model card; no debe asumirse una ventana concreta para documentos largos.
+- No se documentan capacidades de tool calling, agentes, código, matemáticas o visión, por lo que no es adecuado para flujos agénticos.
+- Riesgo de alucinación inherente a un modelo de 0,4B: la propia evaluación muestra errores de lectura precisa de datos numéricos.
+- Dependencia del navegador: requiere WebGPU y el motor Brimkern; el rendimiento medido corresponde a Chrome sobre Apple Silicon y puede diferir en otras combinaciones.
+- Carga en frío lenta (286 s con 304 MB) en perfiles nuevos; la experiencia depende de la caché del navegador.
+- Licencia Apache-2.0 en los pesos, sin restricción conocida para uso comercial; el motor Brimkern es MIT. Verificar los términos del SDK y del servicio de alojamiento si se usa el visor de brimkern.com.
+- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción por terceros.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/romainkh14/RWKV-7-G1a-0.4B_BRIK)
-- [Modelo base original (fla-hub)](https://huggingface.co/fla-hub/rwkv7-0.4B-g1a)
-- [Modelo base de BlinkDL (archivo .pth con contexto 4096)](https://huggingface.co/BlinkDL/rwkv7-g1/blob/main/rwkv7-g1a-0.4b-20250905-ctx4096.pth)
-- [Motor Brimkern](https://brimkern.com)
-- [Especificacion del formato BRIK](https://github.com/RomainKH/Brimkern/blob/main/BRIK_FORMAT.md)
-- [Repositorio Brimkern (scripts e2e)](https://github.com/RomainKH/Brimkern/tree/main/scripts/e2e)
-- [Perfil del autor en Hugging Face](https://huggingface.co/romainkh14)
+- Modelo en Hugging Face: https://huggingface.co/romainkh14/RWKV-7-G1a-0.4B_BRIK
+- Fichero de pesos: https://huggingface.co/romainkh14/RWKV-7-G1a-0.4B_BRIK/resolve/main/rwkv7-g1a-0.4b-q4.brik
+- Modelo base: https://huggingface.co/fla-hub/rwkv7-0.4B-g1a
+- Demo de un clic: https://brimkern.com/chat?model=romainkh14/RWKV-7-G1a-0.4B_BRIK
+- Motor Brimkern: https://brimkern.com
+- Repositorio del motor y scripts de evaluación: https://github.com/RomainKH/Brimkern/tree/main/scripts/e2e
+- Especificación del formato BRIK: https://github.com/RomainKH/Brimkern/blob/main/BRIK_FORMAT.md
+- Modelo de comparación LFM2.5-230M BRIK: https://huggingface.co/romainkh14/LFM2.5-230M_BRIK
+- Modelo por defecto del catálogo Qwen3-0.6B Shop EN/FR BRIK: https://huggingface.co/romainkh14/Qwen3-0.6B-Shop-ENFR_BRIK

@@ -2,95 +2,92 @@
 
 ## Resumen
 
-DINOv2 ViT-g/14 con registros es un extractor de características visuales basado en un Vision Transformer de 1.136 millones de parámetros, desarrollado originalmente por Meta AI (Facebook Research) y entrenado de forma auto-supervisada sobre 142 millones de imágenes curadas. Este repositorio concreto, publicado por RhizomeResearch, es una conversión independiente de los pesos oficiales de `facebook/dinov2-with-registers-giant` al formato JAX/Equinox de la librería Meristax, almacenada en safetensors.
+DINOv2 con registros (variante gigante, patch 14) es un Vision Transformer entrenado con auto-supervision por destilacion (self-distillation) sobre 142 millones de imagenes curadas. Lo desarrolla Meta AI (Facebook Research) y se publico originalmente en 2023. El modelo no genera texto ni responde a instrucciones: produce representaciones visuales densas de proposito general que funcionan congeladas para clasificacion, recuperacion (retrieval), segmentacion y estimacion de profundidad. Esta ficha describe la conversion `RhizomeResearch/dinov2-vitg14-reg`, una redistribucion de los pesos oficiales en el formato JAX/Equinox de la libreria Meristax.
 
-El modelo resuelve el problema de obtener representaciones visuales de propósito general que funcionen congeladas (sin fine-tuning) en tareas como clasificación, recuperación de imágenes, segmentación semántica y estimación de profundidad. La variante "con registros" incorpora los tokens de registro introducidos en el trabajo *Vision Transformers Need Registers*, que eliminan los artefactos de alta norma en los mapas de características y mejoran la calidad de las representaciones densas.
+El checkpoint corresponde a `facebook/dinov2-with-registers-giant`: 1.136.486.912 parametros, parche de 14x14 y los tokens de registro introducidos en *Vision Transformers Need Registers*, que eliminan los artefactos de alta norma en los mapas de caracteristicas y mejoran la calidad de las representaciones densas. Es relevante para quien necesite un extractor de caracteristicas visuales robusto, sin fine-tuning, dentro de un stack JAX, y quiera evitar la conversion manual desde PyTorch.
 
-Es relevante para equipos que trabajan en el ecosistema JAX y necesitan un backbone visual de referencia sin depender de PyTorch. La arquitectura es un transformer puro de visión con parches de 14x14 y 1.136 millones de parámetros, sin ventana de contexto en el sentido de los modelos de lenguaje: procesa una imagen por invocación y la salida es un conjunto de embeddings de parche más un token CLS.
+La relevancia practica de esta publicacion es la interoperabilidad: Meristax ofrece los pesos en safetensors con verificacion SHA-256, carga directa en precision o dispositivo alternativos y una API de un solo ejemplo (sin lote) que se vectoriza con `jax.vmap`. La licencia se mantiene en Apache 2.0, heredada del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-g/14) con tokens de registro, auto-supervisado |
+| Arquitectura | Vision Transformer (ViT) con tokens de registro, patch 14x14 |
 | Parametros totales | 1.136.486.912 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión; resolución de entrada configurable, típicamente 518x518) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; la conversión admite `dtype=` al cargar) |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | Apache 2.0 (heredada del upstream DINOv2) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; resolucion de entrada configurable) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; se puede cargar en otra precision con `dtype=`) |
+| Idiomas soportados | no aplica (modelo de vision, sin capacidades linguisticas) |
+| Licencia | Apache 2.0 (heredada de DINOv2) |
 | Formato de pesos | safetensors (layout JAX/Equinox) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Vision Transformer de tipo "giant" con parches de 14x14, 40 capas, dimensión de embedding de 1536 y 24 cabezas de atención, lo que suma 1.136 millones de parámetros. Sigue el paradigma de auto-destilación auto-supervisada de DINOv2: dos redes (estudiante y profesor) se entrenan con una pérdida de destilación sobre vistas aumentadas de la misma imagen, combinada con pérdidas de image-level y patch-level. El entrenamiento original utilizó 142 millones de imágenes curadas (LVD-142M) sin etiquetas.
+Se trata de un transformer de vision puro (sin decodificador ni cabezal generativo). El entrenamiento es auto-supervisado por destilacion: un teacher y un student procesan vistas aumentadas de la misma imagen y se alinean las distribuciones de caracteristicas, combinando objetivos de imagen y de parche. DINOv2 se entreno sobre 142 millones de imagenes curadas (LVD-142M, segun el paper original) y produce caracteristicas que generalizan sin ajuste fino. La variante `_reg` anade tokens de registro aprendidos que absorben la alta norma que de otro modo se concentra en ciertos parches, lo que limpia los mapas de atencion y de caracteristicas.
 
-La innovación específica de esta variante es la incorporación de tokens de registro: cuatro tokens adicionales que se concatenan a la secuencia de parches y que absorben los artefactos de alta norma que aparecían en los mapas de atención de los ViT auto-supervisados. Esto produce mapas de características más limpios, lo que se traduce en mejor rendimiento en tareas densas como segmentación y estimación de profundidad. Los pesos de este repositorio se convirtieron al layout de parámetros de Meristax (JAX/Equinox) desde un archivo de Equimo 0.2.3, con verificación de integridad SHA-256 de cada fichero descargado.
+En esta publicacion concreta no hay reentrenamiento: los pesos se convirtieron al layout de parametros JAX/Equinox de Meristax y se almacenaron como safetensors. La conversion parte de un archivo Equimo 0.2.3 (`poiretclement/equimo`) con SHA-256 `b02f261d26ba9bcbb33df02413c29f8bee803e859427c21141bde45de9a9e321`. La carga construye el modelo sin asignar pesos aleatorios primero y verifica cada fichero descargado contra su digest SHA-256. El `config.json` registra los argumentos del constructor y la procedencia del checkpoint.
 
 ## Capacidades
 
-- Extracción de características visuales de propósito general a partir de imágenes, con salida de embeddings por parche y token CLS.
-- Clasificación de imágenes con el modelo congelado (linear probing o k-NN sobre las características extraídas).
-- Recuperación de imágenes (image retrieval) mediante similitud de embeddings.
-- Segmentación semántica y estimación de profundidad usando las características densas por parche.
-- Detección de correspondencias y tareas de matching visual.
-- Funciona como backbone congelado para pipelines de visión por computador sin necesidad de reentrenamiento.
-- Compatible con `jax.vmap` para procesar lotes de imágenes en JAX.
-- Carga con control de precisión (`dtype=`) y dispositivo (`device=`) para aceleradores.
-- No soporta tool calling, agentes, generación de texto ni capacidades multilingües: es exclusivamente un modelo de visión.
+- Extraccion de caracteristicas visuales de proposito general (embedding global por imagen y mapas de parche).
+- Clasificacion con cabezal lineal entrenado encima de caracteristicas congeladas.
+- Recuperacion de imagenes (image retrieval) por similitud de embeddings.
+- Segmentacion densa a partir de los mapas de parche.
+- Estimacion de profundidad (depth estimation) con cabezales ligeros.
+- Robustez a distintos dominios visuales gracias al entrenamiento auto-supervisado a gran escala.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de vision sin interfaz de lenguaje.
+- No tiene capacidades multilingues, de audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Búsqueda visual inversa en catálogos de producto: se extraen embeddings de cada imagen del catálogo y del query del usuario; la similitud coseno sobre las características del modelo permite recuperar los productos visualmente más cercanos sin entrenar un clasificador específico.
-- Moderación de contenido visual: el modelo congelado sirve como extractor para un clasificador ligero (regresión logística o MLP) que detecta categorías problemáticas; su naturaleza auto-supervisada generaliza bien a dominios no vistos.
-- Segmentación semántica en imágenes médicas o de satélite: las características densas por parche alimentan una cabeza de segmentación ligera; los tokens de registro reducen artefactos en las fronteras entre regiones.
-- Estimación de profundidad monocular: las representaciones del ViT-g/14 con registros se usan como entrada a un decodificador de profundidad, aprovechando la calidad de los mapas de características limpios.
-- Preprocesado en pipelines de visión industrial: extracción de embeddings para detección de anomalías o control de calidad, comparando la distancia de una imagen nueva respecto a la distribución de referencia.
-- Backbone para investigación en JAX: equipos que desarrollan modelos multimodales en Equinox pueden usar este checkpoint como torre visual sin salir del ecosistema JAX, evitando la dependencia de PyTorch.
-- Indexación y deduplicación de grandes colecciones de imágenes: los embeddings permiten agrupar y eliminar duplicados visuales a escala mediante búsqueda aproximada de vecinos.
+- Busqueda visual en catalogos: indexar embeddings globales de producto y recuperar por similitud vectorial; el modelo funciona congelado, sin entrenamiento adicional, y la variante con registros ofrece mapas mas limpios para coincidencias finas.
+- Moderacion y deduplicacion de imagenes: calcular embeddings y detectar near-duplicates o contenido similar mediante distancia coseno, aprovechando la robustez de las caracteristicas auto-supervisadas.
+- Segmentacion semantica en pipelines de vision industrial: usar los mapas de parche como entrada a un cabezal ligero para delimitar defectos u objetos, con la ventaja de que los registros reducen artefactos de alta norma en las activaciones.
+- Estimacion de profundidad monocular: conectar un decodificador ligero sobre las caracteristicas densas para tareas de robotica o conduccion asistida en prototipos.
+- Preetiquetado y active learning: generar embeddings para agrupar imagenes no etiquetadas y seleccionar muestras informativas antes del etiquetado humano.
+- Clasificacion de imagenes medicas o cientificas con pocos datos: entrenar solo un cabezal lineal sobre caracteristicas congeladas reduce el coste de anotacion frente al ajuste completo.
+- Sistemas multimodales: servir como torre visual en arquitecturas vision-lenguaje que requieran un extractor JAX nativo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de rendimiento específicas para esta conversión; los resultados del modelo original pueden consultarse en el paper de DINOv2 (arXiv:2304.07193) y en el paper de registros (arXiv:2309.16588).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de accuracy, mIoU ni metricas de retrieval para esta conversion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 4,5 GB solo para los pesos, más activaciones; en la práctica se recomienda al menos 8-10 GB para una imagen a resolución 518x518.
-- En bf16/fp16 la huella de pesos baja a unos 2,3 GB, permitiendo inferencia en GPUs consumer de 8 GB o más.
-- GPU recomendadas: A100 (40/80 GB) o H100 para lotes grandes y alta resolución; RTX 4090 (24 GB) para lotes moderados; RTX 3090/4080 (16-24 GB) para inferencia individual.
-- Cabe en GPU consumer: sí, en RTX 3060 12 GB o superior con precisión reducida y lotes pequeños.
-- Opciones de despliegue: la librería Meristax (JAX/Equinox) es la vía nativa; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que están orientadas a modelos de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: los pesos ocupan 4,55 GB (segun la model card); con activaciones y un lote moderado, se recomienda al menos 8-12 GB de VRAM en fp32 y menos en bf16/fp16.
+- GPU recomendadas: A100, H100 o L40S para throughput alto; tambien funciona en GPUs de consumo con suficiente memoria.
+- GPUs de consumo: cabe en RTX 3090, RTX 4090 y, con precision reducida, en tarjetas de 8-12 GB para lotes pequenos.
+- Opciones de despliegue: la libreria nativa es Meristax (JAX/Equinox); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Tipo | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RhizomeResearch/dinov2-vitg14-reg (este) | 1.136 M | imagen, resolución configurable | Apache 2.0 | safetensors (JAX) | Hugging Face, ecosistema Meristax |
-| facebook/dinov2-with-registers-giant | 1.136 M | imagen, resolución configurable | Apache 2.0 | PyTorch (safetensors/bin) | Hugging Face, ecosistema PyTorch |
-| facebook/dinov2-giant | 1.136 M | imagen, resolución configurable | Apache 2.0 | PyTorch | Hugging Face |
-| google/vit-large-patch16-224 | 307 M | imagen 224x224 | Apache 2.0 | PyTorch | Hugging Face |
+| dinov2-vitg14-reg (esta ficha) | 1.136.486.912 | ViT con registros | vision, patch 14 | Apache 2.0 | Hugging Face (Meristax) |
+| facebook/dinov2-with-registers-giant | no disponible en la informacion | ViT con registros | vision, patch 14 | Apache 2.0 | Hugging Face (PyTorch) |
+| DINOv2 sin registros (variante giant) | no disponible en la informacion | ViT | vision, patch 14 | Apache 2.0 | Hugging Face |
+| CLIP ViT-L/14 | no disponible en la informacion | ViT + texto | vision-lenguaje | no disponible en la informacion | Hugging Face |
 
-La diferencia principal frente al checkpoint oficial de Meta es el formato: este repositorio ofrece los pesos en layout JAX/Equinox para Meristax, mientras que el upstream está pensado para PyTorch. El rendimiento debería ser equivalente al ser una conversión directa, aunque no se han publicado validaciones comparativas en la información disponible.
+La comparacion con alternativas de la misma categoria queda limitada a los datos disponibles; no se aportan metricas comparativas porque la model card no las incluye.
 
 ## Limitaciones y advertencias
 
-- Es un modelo exclusivamente de visión: no genera texto, no procesa lenguaje y no soporta tool calling ni agentes.
-- No se han publicado evaluaciones de sesgo para esta conversión; los sesgos del dataset LVD-142M subyacente pueden propagarse a las características extraídas.
-- Riesgo de alucinación no aplica en el sentido de los modelos de lenguaje, pero las características pueden producir predicciones erróneas en dominios muy alejados de la distribución de entrenamiento (por ejemplo, imágenes médicas especializadas o microscopía).
-- La licencia Apache 2.0 permite uso comercial, pero es una conversión independiente: no es una release oficial de Meta y no implica endorsement de los autores originales. Los términos pueden cambiar upstream; conviene verificar la versión actual del LICENSE de DINOv2.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria de la conversión.
-- La integración está limitada al ecosistema Meristax/JAX; no hay soporte documentado para PyTorch, ONNX ni otros runtimes.
-- La resolución de entrada y el número de tokens de registro deben respetarse según la configuración original; alterarlos puede degradar la calidad de las características.
-- No se documentan tipos de cuantización soportados más allá del cambio de `dtype` al cargar.
+- Modelo exclusivamente visual: no procesa texto, audio ni instrucciones; no debe presentarse como asistente conversacional.
+- Riesgo de sesgo heredado del dataset de entrenamiento (LVD-142M); no se documenta una auditoria de sesgos en esta publicacion.
+- No hay metricas de rendimiento ni validacion independiente publicadas para esta conversion.
+- La licencia Apache 2.0 proviene del proyecto DINOv2 y puede cambiar en origen; conviene revisar la version vigente antes de uso comercial.
+- Esta es una conversion independiente, no una release oficial de Meta AI; no implica respaldo de los autores originales.
+- El modelo toma un ejemplo no batcheado; es necesario vectorizar con `jax.vmap` para procesar lotes, lo que afecta al diseno del pipeline.
+- No se documentan cuantizaciones soportadas; el despliegue en precision reducida depende de `dtype=` en la carga.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/RhizomeResearch/dinov2-vitg14-reg
-- Modelo upstream: https://huggingface.co/facebook/dinov2-with-registers-giant
+- Modelo base: https://huggingface.co/facebook/dinov2-with-registers-giant
+- Repositorio DINOv2: https://github.com/facebookresearch/dinov2
 - Paper DINOv2: https://arxiv.org/abs/2304.07193
 - Paper Vision Transformers Need Registers: https://arxiv.org/abs/2309.16588
-- Repositorio DINOv2: https://github.com/facebookresearch/dinov2
-- Licencia DINOv2: https://github.com/facebookresearch/dinov2/blob/main/LICENSE
-- Librería Meristax: https://github.com/RhizomeResearch/meristax
+- Libreria Meristax: https://github.com/RhizomeResearch/meristax
 - Archivo Equimo de origen: https://huggingface.co/poiretclement/equimo/tree/8add307d131813078a1707eaa0923b32eac7ba27
+- Licencia upstream: https://github.com/facebookresearch/dinov2/blob/main/LICENSE

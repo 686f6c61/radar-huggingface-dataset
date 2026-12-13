@@ -2,97 +2,102 @@
 
 ## Resumen
 
-Qwen3.5-4B-Wazuh-Triage-LoRA es un clasificador de triaje de alertas Wazuh desarrollado por Mehdi Challakh (RAGraph.ai), publicado el 26 de octubre de 2026 bajo licencia Apache-2.0. El modelo parte de Qwen3.5-4B como modelo base y añade tres adaptadores LoRA (uno por semilla de entrenamiento) que se combinan como un ensemble promediando sus log-odds. Su propósito es resolver un problema muy concreto de los SOC: reducir el ruido de las alertas que genera Wazuh clasificando, en una sola pasada hacia adelante y sin generar texto, qué líneas de alerta de una ventana temporal de 10 minutos por host forman parte de actividad maliciosa.
+Qwen3.5-4B-Wazuh-Triage-LoRA es un adaptador LoRA de tipo PEFT sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por Mehdi Challakh (RAGraph.ai) para una tarea muy concreta: el triaje de alertas de Wazuh en un SOC (Security Operations Center). No es un chatbot ni un modelo generativo de uso general, sino un clasificador que lee las alertas que un host ha generado en una ventana de 10 minutos y devuelve, en una única pasada forward y sin generar texto, una puntuacion log-odds por cada linea de alerta y una puntuacion agregada para la ventana completa.
 
-La relevancia del modelo radica en su enfoque de "label-token readout": en lugar de usar el modelo como chatbot, se leen los logit de los tokens de etiqueta (`A` para malicioso, `B` para benigno), lo que permite puntuar todas las líneas de una ventana de forma eficiente. Está diseñado específicamente para un sitio cuyo tráfico benigno se usó en el fine-tuning, de modo que su principal fortaleza es distinguir la actividad administrativa rutinaria de esa organización frente a actividad sospechosa. No es un detector de propósito general y no traslada bien a sitios nuevos sin reentrenamiento.
+El modelo se distribuye como un ensemble de tres adaptadores LoRA (semillas 1234, 2 y 3), cada uno con rango 16, alpha 32 y dropout 0.05, aplicados sobre todas las proyecciones de atencion, Gated DeltaNet y MLP del modelo base. Cada adaptador entrena 32,5 millones de parametros y pesa 124 MB. La lectura se hace mediante "label-token readout": se evalua la probabilidad relativa de los tokens `A` (malicioso) y `B` (benigno) en marcadores ` ?` insertados al final de cada linea y en la posicion de respuesta final.
 
-El repositorio incluye los tres adaptadores en safetensors (0,4 GB en total), el código de renderizado de las alertas, los prompts byte-exactos, los umbrales de validación y las puntuaciones por ventana para reproducir los resultados del paper sin GPU. Existe un preprint en preparación: *Fine-Tuning a 4B Language Model for Site-Specific Wazuh Alert Triage* (v2, 26 de octubre de 2026), cuyo identificador arXiv aún no se ha publicado.
+Su relevancia radica en la especializacion: el modelo aprende cual es la actividad administrativa rutinaria de un sitio concreto y usa ese conocimiento para filtrar falsos positivos, lo que lo hace muy util en ese entorno pero limita su portabilidad directa a otras instalaciones. El repositorio incluye el codigo de renderizado, los prompts exactos, los umbrales elegidos en validacion y las puntuaciones por ventana de todos los baselines, lo que facilita la reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (Qwen3.5) con Gated DeltaNet, adaptado como clasificador binario mediante LoRA y label-token readout |
-| Parametros totales | ~4.000 millones (base Qwen3.5-4B) + 3 adaptadores LoRA de 32,5 millones de parametros entrenables cada uno |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (entradas tipicas de 2.8–3.5k tokens) |
-| Tipos de cuantizacion | no disponible (inferencia en bf16 documentada) |
-| Idiomas soportados | ingles (los logs y prompts; el modelo base soporta mas idiomas, pero el clasificador esta entrenado en ingles) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.5-4B con atencion y Gated DeltaNet; lectura por label-token |
+| Parametros totales | 32,5 M entrenables por adaptador (3 adaptadores); modelo base Qwen3.5-4B no incluido en el repo |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explicita; las ventanas renderizadas ocupan aproximadamente 2,8-3,5k tokens |
+| Tipos de cuantizacion | No disponible (los adaptadores se distribuyen en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptadores PEFT LoRA de 124 MB cada uno) |
+| Formato de pesos | safetensors (adapter_model.safetensors + adapter_config.json por adaptador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.5-4B (revision `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`), un modelo de lenguaje con arquitectura hibrida que combina atencion estandar con bloques Gated DeltaNet. Sobre el se entrenan tres adaptadores LoRA identicos en configuracion (r = 16, α = 32, dropout 0,05) aplicados a todas las proyecciones de atencion, Gated DeltaNet y MLP, con 32,5 millones de parametros entrenables cada uno. Los tres adaptadores se entrenan con semillas distintas (1234, 2 y 3) y se publican como ensemble: la puntuacion final es la media de los log-odds de los tres adaptadores.
+El modelo base es Qwen3.5-4B (revision `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`, licencia Apache-2.0), usado unicamente como modelo de lenguaje. Sobre el se aplican tres adaptadores LoRA independientes con rango 16, alpha 32 y dropout 0.05, cubriendo todas las proyecciones de atencion, Gated DeltaNet y MLP. Cada adaptador se entrena durante 1 epoca sobre 4.610 ventanas, con un coste de 1,2 horas por semilla en una RTX 4090 y un pico de 13 GB de VRAM. El stack fijado es Wazuh 4.14.9, torch 2.13.0, transformers 5.18.0 y peft 0.21.2.
 
-El entrenamiento consistio en 1 epoca sobre 4.610 ventanas por semilla, con una duracion de 1,2 horas por semilla en una RTX 4090 (13 GB de VRAM pico). La funcion de perdida es binary cross-entropy aplicada sobre cada linea etiquetada mas el veredicto de la ventana; las lineas con etiqueta -1 se excluyen del calculo. La innovacion tecnica central es el label-token readout: en lugar de generar texto, se calcula `z = logsumexp(h·W[{A, " A"}]) − logsumexp(h·W[{B, " B"}])` en cada marcador ` ?` y en la ultima posicion, usando solo las cuatro filas de tokens de etiqueta de la matriz de embedding de salida, sin computar logits sobre el vocabulario completo. El prompt usa la plantilla de chat de Qwen3.5 con el modo thinking desactivado.
-
-La entrada se renderiza como texto: una cabecera con el rol del host, la leyenda de lineas y una tarjeta por cada regla Wazuh disparada (nivel, descripcion, grupos, tecnica ATT&CK), seguida de hasta 40 lineas juzgadas y hasta 6 lineas de contexto (sin marcar ni juzgar). La pila de software esta fijada a Wazuh 4.14.9, torch 2.13.0, transformers 5.18.0 y peft 0.21.2.
+La innovacion principal es el modo de inferencia: en lugar de generar texto, el modelo evalua en una sola pasada forward la probabilidad relativa de los tokens `A` y `B` en cada marcador ` ?` que cierra una linea de alerta, y en la posicion de respuesta final. La puntuacion de ventana que mejor funciono es la mayor de las puntuaciones por linea. El ensemble promedia las log-odds de los tres adaptadores. La entrada se renderiza con una cabecera que incluye el rol del host, la disponibilidad de historial, una leyenda de lineas y una ficha por cada regla que ha disparado (nivel, descripcion, grupos, tecnica ATT&CK), seguida de una linea por alerta distinta. No se menciona uso de RLHF ni DPO; el entrenamiento es supervisado sobre etiquetas de linea estrictas y laxas.
 
 ## Capacidades
 
-- Clasificacion binaria por linea: asigna a cada linea de alerta un log-odds de formar parte de actividad maliciosa, en una sola pasada hacia adelante.
-- Puntuacion a nivel de ventana: emite un veredicto para la ventana completa de 10 minutos por host; la mejor estrategia documentada es tomar la puntuacion maxima de las lineas.
-- Triage sensible al sitio: aprende que actividad administrativa es rutinaria en la organizacion donde se entreno, filtrando falsos positivos benignos que un detector generico marcaria.
-- Ensemble de tres semillas: promedia los log-odds de tres adaptadores para una puntuacion mas estable.
-- Procesamiento sin generacion de texto: al no decodificar tokens, el throughput es alto (~8,7k tokens/s en una RTX 4090 en bf16).
-- Interpretacion de reglas Wazuh y Sysmon: consume alertas de Windows Event Logs y Sysmon renderizadas con tarjetas de regla que incluyen tecnica MITRE ATT&CK.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un clasificador de proposito unico.
+- Clasificacion binaria de lineas de alerta Wazuh como maliciosas o benignas mediante log-odds.
+- Puntuacion agregada de ventana (10 minutos por host) para priorizar alertas.
+- Deteccion de actividad administrativa rutinaria del sitio para reducir falsos positivos.
+- Procesamiento de alertas de Windows Event Logs y Sysmon renderizadas como texto.
+- Uso de fichas de reglas Wazuh con nivel, descripcion, grupos y tecnica ATT&CK como contexto.
+- Lectura sin generacion de texto: una sola pasada forward, sin decodificacion autoregresiva.
+- Ensemble de tres semillas para estabilizar las puntuaciones.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; no es un modelo conversacional.
+- Capacidad multilingue limitada al ingles.
+- No dispone de vision ni audio.
 
 ## Casos de uso
 
-- Triaje automatico de alertas Wazuh en un SOC: el modelo puntuacion cada ventana de 10 minutos por host y ordena las ventanas por riesgo, de modo que el analista revisa primero las mas probables, reduciendo el tiempo de triaje diario.
-- Filtrado de falsos positivos especificos del entorno: al haberse entrenado con el trafico benigno del sitio, suprime alertas recurrentes de herramientas administrativas internas (scripts de backup, escaneos programados, GPO) que generarian ruido constante.
-- Priorizacion en colas de alertas de gran volumen: con ~0,35 s por ventana por adaptador en una RTX 4090, un solo servidor puede puntuar miles de ventanas diarias antes del turno del analista.
-- Integracion con pipelines SOAR: el veredicto binario y el umbral calibrado (publicado en `thresholds.json`) permiten enrutar automaticamente ventanas de alta probabilidad a playbooks de respuesta y las benignas a cierre automatico.
-- Correlacion temporal de actividad maliciosa: las puntuaciones por linea dentro de una ventana permiten identificar que alertas concretas forman parte de la cadena de ataque, no solo que la ventana es sospechosa.
-- Reproduccion y auditoria de resultados de investigacion: el repositorio incluye las puntuaciones y etiquetas de todos los splits, y `scores/recompute.py` permite regenerar todas las metricas del paper sin GPU, util para validar el enfoque antes de desplegarlo.
-- Transferencia a nuevos despliegues Wazuh: como punto de partida para fine-tuning especifico de otro sitio, reentrenando los adaptadores LoRA con los logs propios (1,2 h por semilla en una RTX 4090).
+- Triaje automatizado de alertas en un SOC: el modelo puntua cada linea de alerta de un host en una ventana de 10 minutos y permite ordenar la cola del analista por riesgo, reduciendo el volumen de alertas que requieren revision manual.
+- Filtrado de falsos positivos en una instalacion concreta: al haberse ajustado sobre la actividad benigna del sitio, reconoce tareas administrativas rutinarias y les asigna baja probabilidad de malicia, lo que disminuye el ruido diario.
+- Priorizacion de ventanas en turnos nocturnos: con un throughput de aproximadamente 0,35 s por ventana y adaptador en una RTX 4090, puede procesar el flujo completo de alertas de la noche y marcar solo las ventanas con mayor puntuacion.
+- Enriquecimiento de pipelines SIEM/SOAR: las puntuaciones por linea y por ventana pueden alimentar reglas de escalado o playbooks de respuesta automatica, usando los umbrales de validacion incluidos en `thresholds.json`.
+- Analisis forense posterior a incidentes: dado un conjunto de alertas historicas, el modelo permite reordenar las ventanas por probabilidad de actividad maliciosa y localizar las lineas concretas que concentran la senal.
+- Evaluacion y ajuste de reglas Wazuh: comparando las puntuaciones del modelo con las reglas que dispararon, un equipo puede identificar reglas demasiado ruidosas o detectar actividad que paso desapercibida.
+- Despliegue en hardware de gama media: al ser un adaptador de 124 MB sobre un modelo de 4B, puede ejecutarse en una unica GPU consumer, lo que facilita prototipos y despliegues en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente), a nivel de ventana con el umbral elegido en validacion:
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
 
-| Dataset | Ventanas | Ventanas de ataque | Window F1 | Window AP |
+| Dataset | Ventanas | Ventanas de ataque | F1 de ventana | Average precision |
 |---|---|---|---|---|
-| GOAD-shaped lab, dia de test w4 | 96 | 17 | 0,92 | 1,00 |
 | GOAD-shaped lab, dia de test w6 | 434 | 28 | 0,79 | 0,83 |
+| GOAD-shaped lab, dia de test w4 | 96 | 17 | 0,92 | 1,00 |
 | DEDALE semanas 3-4 (APT real) | 41.895 | 24 | 0,52 | 0,89 |
 
-La caida de F1 en DEDALE (0,52) frente a los dias de laboratorio GOAD refleja la dificultad de generalizar a un APT real con distribucion distinta; el average precision de 0,89 sugiere que el ranking sigue siendo util aunque el umbral calibrado en laboratorio no transfiera bien.
+El F1 se calcula con el umbral elegido en validacion. En DEDALE el desequilibrio extremo (24 ventanas de ataque sobre 41.895) explica la diferencia entre una average precision alta (0,89) y un F1 bajo (0,52). El autor indica que las puntuaciones por ventana de todos los baselines estan disponibles en el repositorio para su recalculo sin GPU mediante `scores/recompute.py`.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: aproximadamente 8-9 GB para el modelo base Qwen3.5-4B en bf16, mas los adaptadores (124 MB cada uno); el entrenamiento se documento con 13 GB de pico.
-- GPU recomendada: una RTX 4090 es suficiente y es la configuracion documentada por el autor (~8,7k tokens/s, ~0,35 s por ventana por adaptador en bf16).
-- Consumer GPU: si, cabe en una RTX 4090 (24 GB) e incluso en tarjetas de 12-16 GB en bf16; con cuantizacion de 4 bits del modelo base podria caber en GPUs de 6-8 GB, aunque no hay datos publicados de esa configuracion.
-- Despliegue: el repositorio incluye `example.py` como script ejecutable con el ensemble de tres adaptadores usando transformers + peft; no hay documentacion de vLLM, llama.cpp, Ollama o TGI para este clasificador (los adaptadores LoRA con label-token readout requieren el stack de PEFT indicado).
-- Latencia y throughput: ~0,35 s por ventana por adaptador en una RTX 4090 en bf16; el ensemble completo implica tres pasadas (~1 s por ventana), aunque el autor no documenta una cifra agregada exacta.
+- VRAM estimada: el entrenamiento de cada adaptador alcanzo un pico de 13 GB en una RTX 4090; la inferencia en bf16 con el modelo base de 4B requiere aproximadamente 8-10 GB, mas el espacio de activaciones para ventanas de 2,8-3,5k tokens.
+- GPU recomendadas: RTX 4090 para el rendimiento declarado (aproximadamente 8,7k tokens/s, 0,35 s por ventana y adaptador); A100 o H100 para mayor throughput o procesamiento por lotes.
+- Cabe en GPU consumer: si, en tarjetas con al menos 12-16 GB de VRAM; con cuantizacion del modelo base podria reducirse el requisito, aunque el autor no documenta configuraciones cuantizadas.
+- Opciones de despliegue: al ser adaptadores PEFT, se cargan con transformers y peft sobre el modelo base; el repositorio incluye `example.py` como script ejecutable. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, y la lectura por label-token requeriria acceso a las log-odds, lo que complica su uso en servidores de inferencia genericos.
+- Latencia y throughput: aproximadamente 0,35 s por ventana y adaptador en una RTX 4090 en bf16; el ensemble de tres adaptadores triplica ese coste por ventana.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparaciones directas con otros modelos en la informacion disponible, aparte de los baselines internos del propio paper (cuyas puntuaciones se incluyen en `scores/` del repositorio pero sin valores numericos en la model card). Como referencia contextual de la categoria:
-
-| Modelo | Tipo | Parametros | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-Wazuh-Triage-LoRA | Clasificador LoRA especializado en triaje Wazuh | 4B + 3×32,5M entrenables | Clasificacion de ventanas de alertas | Apache-2.0 | Publico en Hugging Face |
-| LLM generalista sin fine-tuning (Qwen3.5-4B base) | Modelo de lenguaje generico | 4B | Uso generico, no optimizado para triaje | Apache-2.0 | Publico en Hugging Face |
-| Reglas y correlaciones nativas de Wazuh | Sistema de reglas determinista | no disponible | Deteccion basada en reglas | GPL-2.0 (Wazuh) | Open source |
+| Qwen3.5-4B-Wazuh-Triage-LoRA | 32,5 M por adaptador sobre base de 4B | Ventanas de 2,8-3,5k tokens | Clasificacion de alertas Wazuh por label-token | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.5-4B | 4B | No disponible | Modelo de lenguaje generativo de uso general | Apache-2.0 | Hugging Face |
+| Clasificadores de seguridad supervisados clasicos (p. ej. gradient boosting sobre features de alertas) | Variable | No aplica | Clasificacion tabular de alertas | Variable | Multiples |
+
+No se dispone de datos publicados de otros adaptadores especializados en triaje de Wazuh que permitan una comparacion directa de rendimiento. La comparacion con el modelo base no es equivalente en tarea, ya que Qwen3.5-4B no esta ajustado para clasificacion de alertas.
 
 ## Limitaciones y advertencias
 
-- Especifico de sitio: el modelo esta afinado con la actividad benigna de un entorno concreto y no traslada a un sitio nuevo sin reentrenamiento; usarlo tal cual en otra organizacion degradara el rendimiento.
-- No es un detector de proposito general: su fortaleza es conocer la actividad administrativa rutinaria del sitio, no identificar ataques nuevos de forma intrinseca.
-- Rendimiento en escenarios reales: el F1 en DEDALE (APT real) es 0,52, muy inferior al de laboratorio (0,79-0,92); el umbral calibrado en laboratorio (p > 0,65) difiere del de DEDALE (p > 0,91), lo que exige recalibrar umbrales en produccion.
-- Datos de entrenamiento no publicados: los logs del laboratorio, las ventanas de entrenamiento y el texto renderizado de las ventanas no forman parte del release, lo que limita la reproducibilidad completa del entrenamiento.
-- Benchmarks no verificados: las metricas proceden del model-index del autor y no han sido verificadas de forma independiente.
-- Dependencia de la pila: el modelo esta fijado a versiones concretas (Wazuh 4.14.9, torch 2.13.0, transformers 5.18.0, peft 0.21.2); otras versiones pueden alterar el comportamiento del readout.
-- Sesgo de idioma y formato: entrenado con alertas Wazuh en ingles renderizadas con un formato byte-exacto; cambios en el formato de renderizado o en las versiones de reglas de Wazuh pueden afectar a las puntuaciones.
-- Licencia: Apache-2.0 permite uso comercial sin restricciones significativas; el modelo base Qwen3.5-4B tambien es Apache-2.0.
-- Riesgo de falsos negativos en ataques novedosos: al tratarse de un clasificador binario con umbral, los ataques que no se parezcan a los del entrenamiento pueden puntuar bajo; debe usarse como capa de priorizacion, no como unico mecanismo de deteccion.
+- El modelo esta ajustado a un sitio concreto: su principal fortaleza (conocer la actividad rutinaria del sitio) es tambien la razon por la que no se traslada sin cambios a una instalacion nueva.
+- No es un detector de uso general; el autor lo describe explicitamente como una herramienta para ordenar y filtrar alertas en el sitio donde fue ajustado.
+- El rendimiento cae en datos reales de APT: F1 de 0,52 en DEDALE frente a 0,79-0,92 en el laboratorio GOAD, lo que refleja el fuerte desequilibrio de clases y la diferencia de dominio.
+- Los resultados de los benchmarks son declarados por el autor y no estan verificados de forma independiente.
+- Solo soporta ingles.
+- No dispone de capacidades de generacion de texto, tool calling ni razonamiento multi-paso, por lo que no debe emplearse como asistente conversacional.
+- El repositorio no incluye los logs del laboratorio, las ventanas de entrenamiento ni el texto renderizado de ninguna ventana, lo que limita la auditoria completa del dataset.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-4B debe obtenerse por separado y cumple su propia licencia.
+- El uso en produccion requiere fijar el stack (Wazuh 4.14.9, torch 2.13.0, transformers 5.18.0, peft 0.21.2) para reproducir el comportamiento descrito.
+- Riesgo de alucinacion no aplicable en el sentido generativo, pero las puntuaciones calibradas pueden desviarse si cambia la distribucion de alertas o el formato de renderizado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ragraph-ai/Qwen3.5-4B-Wazuh-Triage-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Paper: *Fine-Tuning a 4B Language Model for Site-Specific Wazuh Alert Triage* (v2, 26 de octubre de 2026); preprint de arXiv en preparacion, identificador no disponible todavia.
+- Demo en video: https://huggingface.co/ragraph-ai/Qwen3.5-4B-Wazuh-Triage-LoRA/blob/main/assets/slm-soc-demo.mp4
+- Script de ejemplo: https://huggingface.co/ragraph-ai/Qwen3.5-4B-Wazuh-Triage-LoRA/blob/main/example.py
+- Codigo de renderizado: https://huggingface.co/ragraph-ai/Qwen3.5-4B-Wazuh-Triage-LoRA/tree/main/render
+- Paper: *Fine-Tuning a 4B Language Model for Site-Specific Wazuh Alert Triage* (v2, 26 de octubre de 2026); el identificador de arXiv esta pendiente de publicacion segun el autor.

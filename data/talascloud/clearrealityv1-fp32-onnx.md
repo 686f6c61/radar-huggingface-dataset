@@ -2,53 +2,52 @@
 
 ## Resumen
 
-ClearRealityV1-FP32-ONNX es una reempaquetado del modelo de superresolución de imagen ClearRealityV1 de Kim2091, publicado por TalasCloud en formato ONNX con precisión FP32. No se trata de un modelo de lenguaje ni de un transformer generativo: es una red neuronal convolucional especializada en escalado de imágenes por un factor de 4× (upscaling), es decir, recibe una imagen de baja resolución y devuelve una versión de alta resolución con el cuádruple de resolución lineal por eje.
+ClearRealityV1 FP32 ONNX es una reempaquetado del upscaler de imágenes ClearRealityV1, desarrollado originalmente por Kim2091 y redistribuido por TalasCloud como un único fichero ONNX en precisión FP32. No es un modelo de lenguaje: se trata de una red neuronal de superresolución que multiplica por cuatro las dimensiones de una imagen (ancho y alto), es decir, un factor 16 en número de píxeles. El repositorio aporta el artefacto listo para ejecutar con ONNX Runtime, con opset 17, sin modificar los pesos originales byte a byte.
 
-El modelo resuelve el problema clásico de restauración y ampliación de imágenes (super-resolution), un campo donde los métodos de interpolación tradicionales producen resultados borrosos. ClearRealityV1 está orientado a la restauración de contenido visual realista, y este reempaquetado de TalasCloud conserva los pesos originales byte a byte con su precisión FP32 original, sin cuantización, para su uso con ONNX Runtime.
+El interés del paquete es práctico: permite desplegar el upscaler en entornos de bajas prestaciones y sobre Windows, con soporte de DirectML para GPUs modestas. El autor documenta como sistema objetivo una AMD Radeon RX 580 2048SP (Polaris, 8 GB) junto a un Intel Xeon E5-2696 v3 (Haswell, AVX2), lo que sitúa el caso de uso en postprocesado de imagen local, no en servidores de altas prestaciones.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de despliegue (un export ONNX) más que de un modelo nuevo, con 0 descargas y 0 likes en el momento de la consulta, un repositorio de 0.0 GB (lo que sugiere que los pesos no están efectivamente alojados o que el tamaño reportado es incorrecto) y una model card mínima que no aporta información sobre arquitectura, datos de entrenamiento ni benchmarks.
+El fichero pesa 1.718.947 bytes (aproximadamente 1,72 MB), lo que refleja un modelo muy compacto, coherente con un upscaler ligero de tipo ESRGAN o similar. La licencia es Apache 2.0 y el repositorio no incluye pipeline declarado ni idiomas, ya que no procesa texto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de superresolución de imagen; arquitectura interna no especificada en la información proporcionada) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | FP32 (única precisión incluida en este repositorio) |
-| Idiomas soportados | no disponible (no aplica; procesa imágenes, no texto) |
+| Arquitectura | Red neuronal de superresolución de imágenes (detalle interno no disponible) |
+| Parámetros totales | no disponible (fichero de 1.718.947 bytes en FP32) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Tipos de cuantización | FP32 (única precisión distribuida en este repo) |
+| Idiomas soportados | no aplica (procesa imágenes) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (FP32, opset 17 según el nombre del fichero de origen) |
-| Factor de escala | 4× |
-| Modelo base | Kim2091/ClearRealityV1 |
-| SHA-256 | bbce9d5a653281cfae07788d620bd4ec45712709bdf6349a06a893159efd97ce |
-| Tamano del repo | 0.0 GB (según Hugging Face) |
+| Formato de pesos | ONNX (opset 17), FP32 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna de ClearRealityV1 en la documentación proporcionada. Por la naturaleza de la tarea (superresolución de imagen 4×) y por el contexto de la model card, se trata de una red neuronal de imagen, presumiblemente una CNN o una arquitectura de restauración basada en bloques residuales, pero no se confirma en los datos disponibles. Tampoco se especifican el número de parámetros, la composición del dataset de entrenamiento, el número de imágenes utilizadas ni si se emplearon técnicas como perceptual loss, GAN loss o entrenamiento con pares sintéticos de degradación.
+No se dispone de información sobre la arquitectura interna, el número de capas, los bloques residuales ni la función de pérdida empleada en el entrenamiento original de ClearRealityV1. La model card del reempaquetado no describe el diseño de la red; únicamente confirma que los pesos se conservan sin alteración y que el factor de escala es 4× sobre las dimensiones de la imagen. El modelo base es Kim2091/ClearRealityV1, del que no se aportan detalles de dataset ni de proceso de entrenamiento en la información disponible.
 
-Lo único documentado es el proceso de empaquetado: TalasCloud conserva los pesos originales byte a byte en FP32 y los distribuye como un fichero ONNX (opset 17). El modelo base es Kim2091/ClearRealityV1, y la revisión concreta del ONNX original se enlaza en la model card. No hay información sobre decodificación especulativa, atención lineal ni otras innovaciones, ya que no aplican a este tipo de modelo.
+La innovación del repositorio es de empaquetado y despliegue, no algorítmica: se ofrece un ONNX con opset 17 compatible con ONNX Runtime y con la ruta DirectML en Windows, pensado para hardware de gama baja. El autor menciona un pipeline local de medios (koboldcpp-media-pipeline) como consumidor del artefacto, lo que sugiere integración en flujos de postprocesado por lotes.
 
 ## Capacidades
 
-- Superresolución de imagen con factor de escala 4×: amplía una imagen de entrada a cuatro veces su resolución lineal por eje.
-- Restauración de detalle en imágenes de baja resolución o comprimidas, orientada a contenido realista.
-- Inferencia en FP32 mediante ONNX Runtime, con soporte potencial de DirectML en Windows según la model card.
-- Ejecución en hardware modesto: la model card cita como sistema objetivo una AMD Radeon RX 580 2048SP (Polaris, 8 GB) y un Intel Xeon E5-2696 v3 (Haswell, AVX2).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
-- No se documentan capacidades de visión más allá del upscaling (no hay descripción de imágenes, OCR ni detección de objetos).
+- Superresolución de imágenes con factor de escala 4× en ancho y alto (16× en píxeles).
+- Postprocesado de imágenes para aumentar resolución y suavizar artefactos de compresión.
+- Ejecución con ONNX Runtime, incluida la ruta DirectML en Windows.
+- Funcionamiento en hardware de bajas prestaciones (GPU Polaris de 8 GB y CPU Haswell con AVX2 documentados).
+- No soporta generación de texto, razonamiento, código ni matemáticas.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües (no procesa lenguaje).
+- No dispone de modo thinking, visión semántica, audio ni otras capacidades multimodales más allá del upscaling.
 
 ## Casos de uso
 
-- Restauración de fotografías antiguas o de baja resolución: el modelo puede ampliar imágenes 4× preservando detalle, útil en flujos de digitalización y archivo.
-- Mejora de assets gráficos en pipelines de contenido: aplicar el upscaler a texturas o ilustraciones antes de publicarlas en resoluciones superiores, con ONNX Runtime como motor de inferencia.
-- Preprocesado para otros modelos de visión: ampliar imágenes pequeñas antes de pasarlas a detectores o clasificadores que rinden mejor con mayor resolución de entrada.
-- Despliegue en hardware de gama baja: la model card apunta a una RX 580 de 8 GB y una CPU Haswell con AVX2, lo que permite integrar el upscaler en equipos sin GPU de datacenter.
-- Integración en aplicaciones de escritorio Windows: el uso de ONNX Runtime con DirectML facilita empaquetar el modelo en apps nativas sin dependencias de CUDA.
-- Procesado por lotes de imágenes en servidor: al ser un ONNX FP32, puede servirse con ONNX Runtime en CPU o GPU para tareas de upscaling masivo en pipelines de medios.
-- Uso como componente en un pipeline de medios más amplio: la model card enlaza al proyecto koboldcpp-media-pipeline de TalasCloud, lo que sugiere su uso como etapa de escalado dentro de un flujo de generación o edición de imagen.
+- Restauración de capturas y material gráfico antiguo: aplicar el factor 4× a imágenes de baja resolución para obtener versiones ampliadas antes de imprimir o publicar, aprovechando que el modelo está pensado para postprocesado.
+- Postprocesado de fotogramas de vídeo: integrar el ONNX en un pipeline por lotes que escale cada frame de forma secuencial; el reducido tamaño del modelo (1,72 MB) permite cargarlo en memoria de forma permanente.
+- Mejora de imágenes comprimidas: usar el upscaler para reducir artefactos de compresión JPEG antes de reescalar, en flujos de archivo o digitalización doméstica.
+- Despliegue en equipos de sobremesa modestos: ejecutar el modelo con DirectML sobre una RX 580 o similar, sin necesidad de GPU de datacenter, para tareas de edición fotográfica local.
+- Preprocesado para otros modelos de visión: ampliar imágenes de entrada antes de pasarlas a detectores o clasificadores que rinden mejor con mayor resolución, encadenando el ONNX con ONNX Runtime.
+- Automatización de catálogos de producto: escalar de forma masiva miniaturas de e-commerce a resolución de ficha mediante un script que invoque ONNX Runtime en CPU (AVX2) o GPU.
+- Integración en herramientas de escritorio: embeber el fichero ONNX en una aplicación Windows que use DirectML para ofrecer upscaling en tiempo casi interactivo sin dependencias de Python.
 
 ## Benchmarks y rendimiento
 
@@ -56,30 +55,37 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; al ser FP32 y no especificarse el número de parámetros, no puede calcularse. La model card cita como objetivo una GPU de 8 GB (RX 580 2048SP), lo que sugiere que el modelo cabe holgadamente en 8 GB.
-- GPU recomendadas: la model card menciona explícitamente AMD Radeon RX 580 2048SP (Polaris, 8 GB). No se documentan otras GPU.
-- Cabe en GPU de consumo: sí, según el hardware objetivo declarado (RX 580 de 8 GB).
-- CPU: Intel Xeon E5-2696 v3 (Haswell, AVX2) como sistema objetivo, lo que indica que puede ejecutarse en CPU con ONNX Runtime.
-- Opciones de despliegue: ONNX Runtime (CPU y DirectML en Windows). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: muy baja; el fichero FP32 ocupa 1,72 MB, por lo que el modelo cabe holgadamente en cualquier GPU con más de 1 GB de VRAM, si bien el consumo real depende de la resolución de entrada y del tamaño de los tensores intermedios.
+- GPU recomendadas: AMD Radeon RX 580 2048SP (Polaris, 8 GB) es el sistema objetivo documentado por el autor; cualquier GPU con soporte DirectML o CUDA puede ejecutar el ONNX.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo moderna; también en CPU con AVX2 (Haswell documentado).
+- Opciones de despliegue: ONNX Runtime (CPU y DirectML), integración en pipelines propios; no se documentan vLLM, llama.cpp, Ollama ni TGI porque no aplican a un modelo de visión.
+- Latencia y throughput estimados: no disponibles; dependen de la resolución de entrada, del backend (CPU frente a DirectML) y del hardware.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de otros modelos de superresolución comparables (por ejemplo, Real-ESRGAN, SwinIR o similares) ni métricas que permitan una comparación rigurosa. El único punto de referencia documentado es el modelo base Kim2091/ClearRealityV1, del cual este repositorio es un reempaquetado ONNX FP32 con los pesos originales.
+| Modelo | Tipo | Escala | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ClearRealityV1 FP32 ONNX (este repo) | Upscaler de imagen | 4× | ONNX opset 17, FP32 | Apache 2.0 | Hugging Face |
+| Kim2091/ClearRealityV1 (original) | Upscaler de imagen | 4× | Pesos originales y ONNX FP32 | no disponible en la información | Hugging Face |
+| Otros upscalers ESRGAN/Real-ESRGAN | Upscaler de imagen | 2×/4× | PyTorch, ONNX | varía según proyecto | Hugging Face, GitHub |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada; la comparación se limita a formato, escala y licencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes; cualquier expectativa en ese sentido es incorrecta.
-- El repositorio reporta 0.0 GB de tamaño, lo que puede indicar que los pesos no están efectivamente subidos o que el tamaño se reporta de forma incorrecta; conviene verificar la integridad del fichero antes de usarlo en producción.
-- La model card es mínima: no documenta arquitectura, datos de entrenamiento, límites de la tarea ni comportamiento en dominios fuera de distribución.
-- Riesgo de artefactos propios de la superresolución: alucinación de detalle, halos, texturas sintéticas o distorsión en caras y texto, aunque no se documenta explícitamente en la información disponible.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; el modelo base es de Kim2091 y este reempaquetado es de TalasCloud, por lo que conviene conservar los avisos de licencia de ambos.
-- Sin benchmarks ni métricas de calidad (PSNR, SSIM, LPIPS) publicadas en la información disponible, por lo que no puede evaluarse su rendimiento frente a alternativas.
-- El hardware objetivo es antiguo (Polaris, Haswell); no hay datos de rendimiento en GPU modernas ni de optimizaciones específicas.
+- No es un modelo de lenguaje: no genera texto, código ni respuestas; cualquier expectativa en ese sentido es errónea.
+- El factor 4× se refiere a dimensiones de imagen, no a una métrica de calidad ni a un multiplicador de rendimiento.
+- No se documentan sesgos, pero al ser un upscaler puede introducir artefactos, halos o texturas inventadas en imágenes con ruido, texto pequeño o patrones finos.
+- Riesgo de alucinación visual: como toda red de superresolución, puede inventar detalle que no existe en la imagen original.
+- No hay información sobre el dataset de entrenamiento, por lo que no puede evaluarse su comportamiento en dominios concretos (médico, satelital, ilustración).
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base original antes de redistribuir derivados.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de validación por la comunidad.
+- El tamaño del repo figura como 0.0 GB, coherente con un único fichero de 1,72 MB; no se incluyen scripts de inferencia ni documentación de uso más allá de la model card.
+- El autor mezcla ruso e inglés en la documentación, lo que puede dificultar la integración a equipos no familiarizados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/TalasCloud/ClearRealityV1-FP32-ONNX
-- Modelo base: https://huggingface.co/Kim2091/ClearRealityV1
-- ONNX original (revisión enlazada en la model card): https://huggingface.co/Kim2091/ClearRealityV1/blob/6bfd32e08342ad5d8ae5ac2fd6629a72d525c76e/ONNX/fp32/4x-ClearRealityV1-fp32-opset17.onnx
-- Pipeline de medios de TalasCloud: https://github.com/aktalascloud/koboldcpp-media-pipeline/releases/tag/v2026.11.17-r5
+- Repositorio en Hugging Face: https://huggingface.co/TalasCloud/ClearRealityV1-FP32-ONNX
+- Modelo base original: https://huggingface.co/Kim2091/ClearRealityV1
+- Revisión original del ONNX FP32: https://huggingface.co/Kim2091/ClearRealityV1/blob/6bfd32e08342ad5d8ae5ac2fd6629a72d525c76e/ONNX/fp32/4x-ClearRealityV1-fp32-opset17.onnx
+- Pipeline de medios del autor: https://github.com/aktalascloud/koboldcpp-media-pipeline/releases/tag/v2026.11.17-r5

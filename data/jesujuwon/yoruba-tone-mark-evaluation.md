@@ -2,99 +2,97 @@
 
 ## Resumen
 
-`Jesujuwon/yoruba-tone-mark-evaluation` es un repositorio alojado en Hugging Face por el usuario Jesujuwon que, a tenor de su identificador, parece orientado a la evaluacion del marcado tonal (tone marks) en yoruba, una lengua tonal de la familia nigerocongolesa en la que la notacion de tonos (alto, medio, bajo) es critica para la fonologia y para la desambiguacion lexica. No obstante, la informacion publica disponible es minima: el repositorio unicamente declara la etiqueta `region:us`, no especifica pipeline, licencia ni idiomas soportados, y no cuenta con descargas registradas.
+Este repositorio no contiene un modelo de lenguaje, sino un conjunto de artefactos de evaluación lingüística publicado por Jesujuwon bajo el identificador `Jesujuwon/yoruba-tone-mark-evaluation`. Su propósito es medir la sensibilidad de Qwen3-4B a la presencia o ausencia de marcas tonales en yoruba, un aspecto ortográfico crítico en una lengua tonal donde la omisión de dichos diacríticos genera ambigüedad semántica. El trabajo se enmarca en la evaluación de lenguas africanas de bajos recursos, un área donde los benchmarks multilingües estándar no suelen aislar fenómenos fonológicos finos.
 
-Los metadatos consultados no incluyen ficha de modelo (model card), pesos, tokenizador, configuracion de arquitectura ni resultados de evaluacion. Por tanto, no es posible confirmar si se trata de un modelo entrenado, de un conjunto de datos de evaluacion, de un script de benchmark o de un contenedor auxiliar; el propio nombre sugiere mas un artefacto de evaluacion que un modelo generativo desplegable.
+El experimento piloto emplea 15 frases en yoruba con referencias en inglés verificadas por hablantes nativos, evaluadas en dos condiciones: texto original con marcas tonales y texto con las marcas eliminadas. La tarea es traducción yoruba-inglés con decodificación determinista (`do_sample=False`, máximo de 100 tokens nuevos). Los resultados preliminares muestran 2/15 traducciones correctas con marcas (13,3 %) y 0/15 sin marcas (0 %), con un valor p bilateral de 0,50 en la prueba pareada exacta.
 
-Su relevancia potencial reside en el nicho: los recursos de evaluacion especificos para lenguas de bajos recursos como el yoruba son escasos, y la correcta restauracion de diacriticos tonales es un problema abierto para los modelos multilingues actuales. Sin embargo, sin documentacion ni licencia publicadas, el repositorio no puede considerarse apto para produccion ni para uso comercial.
+Adicionalmente se incluye un experimento exploratorio sobre 200 pares de frases de un corpus paralelo externo, en el que el modelo produjo salidas distintas al eliminar las marcas tonales en 190 de los 200 casos. El repositorio es relevante ahora porque documenta metodológicamente un punto ciego en la evaluación de modelos multilingües y publica los datos crudos auditados, aunque el propio autor reconoce que el tamaño muestral es insuficiente para conclusiones firmes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (el repositorio contiene artefactos de evaluación, no pesos de modelo) |
+| Parametros totales | no disponible (el modelo evaluado es Qwen3-4B, con 4 000 millones de parámetros aproximados según su denominación) |
+| Parametros activos | no aplica |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el identificador sugiere yoruba, sin confirmacion oficial) |
+| Idiomas soportados | no disponible (la evaluación cubre yoruba como entrada e inglés como salida) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (no se listan ficheros de pesos ni GGUF/safetensors) |
-| Identificador del repositorio | Jesujuwon/yoruba-tone-mark-evaluation |
-| Autor | Jesujuwon |
-| Tarea declarada (pipeline) | no disponible |
-| Etiquetas declaradas | region:us |
-| Descargas | 0 |
-| Likes | 1 |
-| Fecha de creacion (metadatos) | 2026-10-20 |
-| Ultima actualizacion (metadatos) | 2026-10-20 |
+| Formato de pesos | no disponible (los archivos son CSV y JSON: `yoruba_verified_15.csv`, `yoruba_verified_15_evaluation.csv`, `yoruba_verified_15_audit.csv`, `yoruba_verified_15_scoring_final.csv`, `yoruba_pilot_results_summary_final.json`, `yoruba_200_paired_evaluation.csv`, `yoruba_sample_200_test_set_cleaned.csv`) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La informacion proporcionada no incluye tipo de arquitectura (transformer, MoE, SSM o hibrida), numero de parametros, volumen de tokens de entrenamiento, composicion del corpus, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. Tampoco se documentan innovaciones tecnicas como atencion lineal, decodificacion especulativa o modos de razonamiento extendido.
+No se describe arquitectura ni proceso de entrenamiento propio: el repositorio no entrena ni publica pesos. El objeto de estudio es Qwen3-4B, un modelo de la familia Qwen3 desarrollada por Alibaba, del que la model card solo indica su uso como sistema evaluado en una tarea de traducción yoruba-inglés. No se aportan datos sobre número de tokens de entrenamiento, composición del dataset, ni técnicas de alineación como RLHF o DPO.
 
-El patron de metadatos (ausencia de `pipeline_tag`, ausencia de `license`, etiqueta unica `region:us`, cero descargas y un unico like) es compatible con un repositorio auxiliar de evaluacion o con un experimento personal sin publicacion asociada, mas que con un modelo con pesos publicados. Esta lectura es una inferencia a partir del identificador y de los metadatos, no un dato confirmado por el autor.
+La innovación metodológica del trabajo reside en el diseño experimental: comparación pareada de la misma frase con y sin marcas tonales, instrucción idéntica en ambas condiciones, decodificación determinista para eliminar varianza estocástica y auditoría manual de las salidas contra referencias verificadas por hablantes. Se incluye además una prueba estadística pareada exacta y un experimento exploratorio de mayor escala sobre corpus externo para detectar cambios de salida inducidos por la eliminación de diacríticos.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad verificable del artefacto: no hay ficha de modelo, ejemplos de uso ni resultados de inferencia.
-- El identificador sugiere, sin confirmacion oficial, una funcion de evaluacion del marcado tonal del yoruba (asignacion de tonos alto, medio y bajo sobre silabas).
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta capacidad multilingue declarada; la etiqueta de idioma esta ausente en los metadatos.
-- No consta modo de razonamiento (thinking), vision, audio ni ninguna modalidad adicional.
-- No se puede confirmar que el repositorio contenga pesos ejecutables; podria tratarse exclusivamente de datos o scripts.
+- Evaluación de sensibilidad ortográfica: mide si el modelo evaluado cambia su interpretación al eliminar marcas tonales en yoruba.
+- Traducción yoruba-inglés como tarea de sondeo, con referencias verificadas por hablantes nativos.
+- Análisis pareado de salidas: comparación directa de las traducciones generadas en las dos condiciones para cada frase.
+- Auditoría manual de corrección: clasificación binaria correcto/incorrecto contra la referencia en inglés.
+- Estadística inferencial: prueba pareada exacta con valor p bilateral reportado.
+- Detección de divergencia de salidas a escala de corpus: comparación de 200 pares para identificar cuántas salidas cambian al eliminar diacríticos.
+- Publicación de artefactos reproducibles: entradas, salidas, auditoría, puntuaciones y resumen en formato CSV y JSON.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipoteticos y dependen de que el repositorio contenga efectivamente un conjunto de evaluacion de marcado tonal; no estan respaldados por documentacion publicada.
-
-- Evaluacion de restauracion de diacriticos en yoruba: si el repositorio incluye pares de texto con y sin marcas tonales, permitiria medir la precision (accuracy) y la tasa de error de un modelo de normalizacion o de un sistema G2P (grafema a fonema) sobre silabas tonales.
-- Validacion de pipelines de texto para TTS en yoruba: la notacion tonal determina la curva de tono en sintesis de voz, por lo que un conjunto de referencia permitiria auditar la calidad de la transcripcion antes de alimentar un motor TTS.
-- Control de calidad de corpus para traduccion automatica: permitiria cuantificar cuantos segmentos de un corpus yoruba han perdido los diacriticos, un defecto frecuente en datos raspados de la web.
-- Comparacion de modelos multilingues: serviria como banco de pruebas especifico para medir si modelos entrenados mayoritariamente en ingles y lenguas europeas degradan el marcado tonal en lenguas de bajos recursos.
-- Investigacion en linguistica computacional: permitiria analizar patrones de confusion entre tonos (por ejemplo, alto frente a medio) y su relacion con la estructura silabica.
-- Filtrado de datos de entrenamiento: si el conjunto define criterios de marcado correcto, podria usarse como referencia para descartar o corregir ejemplos mal diacritizados antes de un fine-tuning.
-- Docencia y anotacion asistida: como guia de referencia para anotadores humanos que trabajen en corpus de yoruba.
+- Evaluación de robustez ortográfica en pipelines de NLP para lenguas tonales: usar el conjunto de 15 frases verificadas como prueba de regresión para comprobar si un modelo o un preprocesador preserva la información tonal antes de desplegarlo en producción.
+- Auditoría de normalización de texto: el corpus de 200 pares permite detectar si una etapa de limpieza (eliminación de diacríticos, normalización Unicode) degrada la calidad de traducción de un sistema existente.
+- Diseño de benchmarks para lenguas africanas de bajos recursos: el diseño pareado con referencias verificadas por hablantes sirve como plantilla metodológica replicable para otras lenguas tonales (yoruba, igbo, hausa, ewé).
+- Investigación en equidad multilingüe: cuantificar la brecha de rendimiento entre texto diacritizado y no diacritizado aporta evidencia para informes de evaluación de modelos multilingües.
+- Formación de anotadores y revisores lingüísticos: los archivos de auditoría y puntuación final documentan el proceso de validación manual y pueden usarse como material de calibración.
+- Selección de modelos para despliegue en contextos yoruba: aunque el piloto es pequeño, la comparación con otros modelos sobre el mismo conjunto permite descartar candidatos con sensibilidad extrema a la pérdida de tonos.
+- Reproducibilidad y revisión por pares: los CSV y JSON publicados permiten recalcular métricas y verificar el valor p sin acceso al entorno original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No constan metricas de MMLU, HumanEval, GSM8K ni de tareas especificas de yoruba (por ejemplo, exactitud en restauracion de tonos o F1 en etiquetado tonal).
+Resultados del piloto sobre 15 frases con referencias verificadas por hablantes (modelo evaluado: Qwen3-4B, decodificación determinista):
+
+| Metrica | Con marcas tonales | Sin marcas tonales |
+|---|---|---|
+| Traducciones correctas | 2/15 | 0/15 |
+| Precision | 13,3 % | 0 % |
+| Valor p (prueba pareada exacta, bilateral) | 0,50 | 0,50 |
+
+Experimento exploratorio sobre corpus externo:
+
+| Metrica | Valor |
+|---|---|
+| Pares de frases evaluados | 200 |
+| Pares con salida distinta al eliminar marcas | 190 |
+| Proporcion con cambio de salida | 95 % |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; no se han publicado pesos ni tamano de parametros.
-- GPU recomendadas: no disponible por ausencia de especificaciones del modelo.
-- Viabilidad en GPU de consumo: no evaluable sin datos de tamano y cuantizacion.
-- Opciones de despliegue: no disponible; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
-- Si el repositorio resultara ser unicamente un conjunto de datos de evaluacion, el requisito de hardware seria marginal (procesamiento en CPU y almacenamiento en disco), pero esto no puede confirmarse con la informacion dada.
+- El repositorio no requiere GPU: contiene únicamente archivos CSV y JSON de pequeño tamaño que se procesan con herramientas de análisis de datos en CPU.
+- Para reproducir el experimento original es necesario ejecutar Qwen3-4B, lo que con 4 000 millones de parámetros requiere aproximadamente 8 GB de VRAM en FP16 y alrededor de 2,5-3 GB en cuantización de 4 bits.
+- GPU consumer viables para la reproducción: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090; en cuantización de 4 bits cabe en GPU con 6-8 GB de VRAM.
+- GPU de datacenter para evaluación a mayor escala: A100 40/80 GB, H100, L40S.
+- Opciones de despliegue para la reproducción: llama.cpp, Ollama, vLLM, TGI y transformers con bitsandbytes.
+- Latencia y throughput: no disponibles en la información proporcionada; el piloto usa decodificación determinista con un máximo de 100 tokens nuevos por salida.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible establecer una comparativa fiable porque se desconoce la categoria del artefacto (modelo, dataset o script), su tamano, su licencia y su rendimiento. Cualquier comparacion con modelos Yoruba-capaces o con otros conjuntos de evaluacion de lenguas africanas requeriria primero confirmar la naturaleza y el contenido del repositorio.
-
-| Criterio | Jesujuwon/yoruba-tone-mark-evaluation | Alternativa 1 | Alternativa 2 |
-|---|---|---|---|
-| Parametros | no disponible | no disponible | no disponible |
-| Contexto | no disponible | no disponible | no disponible |
-| Rendimiento | no disponible | no disponible | no disponible |
-| Licencia | no disponible | no disponible | no disponible |
-| Disponibilidad | repositorio publico en Hugging Face, sin descargas | no disponible | no disponible |
+No disponible. La información proporcionada no incluye comparaciones con otros modelos ni resultados de benchmarks estandar que permitan situar a Qwen3-4B frente a alternativas de tamaño similar. El repositorio es un artefacto de evaluación, no un modelo, por lo que la comparativa de parámetros, contexto y licencia no aplica directamente.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de ficha de modelo: no hay descripcion, instrucciones de uso ni limitaciones declaradas por el autor.
-- Licencia no especificada: en ausencia de licencia explicita, no se presume permiso de uso comercial, redistribucion ni modificacion; el regimen legal por defecto es restrictivo.
-- Idiomas no declarados: la vinculacion con el yoruba proviene solo del nombre del repositorio y no esta respaldada por metadatos.
-- Cero descargas y un unico like: no hay evidencia de uso, validacion por terceros ni mantenimiento.
-- Riesgo de que el contenido no sea un modelo ejecutable sino datos o scripts, lo que invalidaria cualquier plan de despliegue directo.
-- Riesgo de sesgo y de cobertura limitada si el corpus de evaluacion proviene de una unica variedad del yoruba; las convenciones de marcado tonal pueden variar entre fuentes y escuelas ortograficas.
-- Riesgo de alucinacion no evaluable: sin modelo desplegable no se puede medir la tasa de fabricacion de tonos incorrectos.
-- Fechas de metadatos (creacion y actualizacion en 2026-10-20) que conviene verificar antes de citar el recurso.
-- Para produccion: no recomendado sin antes obtener del autor la licencia, la naturaleza del contenido y una evaluacion propia de calidad.
+- Tamaño muestral insuficiente: 15 frases no permiten sostener conclusiones generales; el propio autor lo señala como limitación principal.
+- Confusión de variables: los ejemplos no aíslan el tono como única diferencia de significado, por lo que parte del efecto atribuido a la pérdida de diacríticos podría deberse a otros factores.
+- Suelo de rendimiento bajo en ambas condiciones (13,3 % y 0 %), lo que dificulta separar sensibilidad tonal de debilidad general en traducción yoruba-inglés.
+- El valor p de 0,50 no indica significación estadística; los resultados deben considerarse preliminares.
+- El experimento de 200 pares mide cambio de salida, no corrección: un cambio no implica necesariamente degradación, y el repositorio no reporta precisión sobre ese conjunto.
+- Licencia no disponible: no se puede confirmar si los artefactos permiten uso comercial o redistribución; conviene contactar con el autor antes de reutilizarlos en producción.
+- Idiomas y pipeline no declarados en los metadatos de Hugging Face, lo que limita la integración automática con herramientas del ecosistema.
+- El repositorio no contiene pesos ni código de inferencia; no es desplegable como modelo.
+- Sin datos de sesgos, alucinación o comportamiento en otros dominios para el modelo evaluado dentro de esta información.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Jesujuwon/yoruba-tone-mark-evaluation
-- No se han encontrado en la informacion proporcionada articulos, papers, blogs, repositorios de codigo ni demos adicionales.
+- Modelo evaluado (Qwen3-4B): https://huggingface.co/Qwen/Qwen3-4B

@@ -2,88 +2,91 @@
 
 ## Resumen
 
-VoxCPM2 Swedish LoRA (Sturmark) es un adaptador LoRA para el modelo base openbmb/VoxCPM2, un sistema de síntesis de voz (TTS) de 2B parámetros con arquitectura de difusión autorregresiva sin tokenizador. Lo desarrolla Berget AI y su propósito es dotar al modelo base de una pronunciación natural en sueco: erre alveolar correcta, prosodia sueca y acentuación de palabras compuestas que el modelo original, entrenado mayoritariamente en otros idiomas, no produce de forma satisfactoria.
+voxcpm2-sv-sturmark-lora es un adaptador LoRA para el modelo de síntesis de voz openbmb/VoxCPM2, desarrollado por Berget AI. Su objetivo es corregir la pronunciación y la prosodia del sueco en un modelo base entrenado mayoritariamente con otros idiomas. El adaptador se ha ajustado sobre un audiolibro narrado profesionalmente en sueco (unas 7,5 horas, 5.139 pares de audio y transcripción, un único hablante), de modo que reproduce la R alveolar, la prosodia sueca y el acento en palabras compuestas que el modelo base no genera de forma natural.
 
-El adaptador se ha entrenado sobre un audiolibro narrado profesionalmente en sueco, con aproximadamente 7,5 horas de audio y 5.139 pares (fragmento, transcripción) de un único hablante. El resultado es un modelo que reproduce el timbre y la prosodia de ese narrador concreto, no un TTS sueco genérico ni multilingüe.
+El modelo base VoxCPM2 es un sistema TTS de 2.000 millones de parámetros con una arquitectura de difusión autorregresiva sin tokenizador (tokenizer-free diffusion AR), que combina un modelo de lenguaje y un bloque DiT (diffusion transformer) sobre un codificador AudioVAE. Este adaptador activa LoRA tanto en el LM como en el DiT, con rango 16 y alpha 32, y se distribuye bajo licencia Apache 2.0.
 
-Es relevante porque, según la evaluación del autor, alternativas como Zonos 3 Mini, KugelAudio, Qwen3-TTS y Piper no generaban habla sueca natural, y este adaptador cubre ese hueco para una voz específica con licencia Apache 2.0 y pesos publicados en Hugging Face.
+Es relevante porque cubre un hueco concreto: según la evaluación del autor, alternativas como Zonos 3 Mini, KugelAudio, Qwen3-TTS y Piper no producían habla sueca natural. El adaptador está pensado para un único timbre (el del narrador del audiolibro) y no convierte el modelo base en multilingüe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre VoxCPM2 (difusión autorregresiva sin tokenizador, 2B) |
-| Parametros totales | No disponible (el adaptador LoRA tiene r=16, alpha=32; el base es de 2B) |
+| Arquitectura | LoRA sobre VoxCPM2 (difusión autorregresiva sin tokenizador; LM + DiT + AudioVAE) |
+| Parametros totales | No disponible para el adaptador; modelo base de 2B |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (max_len de generación por defecto: 4096) |
+| Longitud de contexto | No disponible (max_len por defecto de 4096 en generación) |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Sueco (sv) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (repo de 0.0 GB; incluye lora_config.json y pesos LoRA) |
+| Formato de pesos | No disponible (repositorio con lora_config.json y pesos del adaptador) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre openbmb/VoxCPM2, un modelo TTS de 2B parámetros descrito por el autor como «tokenizer-free diffusion AR», es decir, generación autorregresiva con difusión y sin tokenizador textual intermedio. El LoRA se configura con r=16 y alpha=32, activando tanto el módulo de lenguaje (enable_lm) como el módulo de difusión (enable_dit), lo que permite adaptar simultáneamente la modelización lingüística y el decodificador acústico.
+El adaptador se monta sobre openbmb/VoxCPM2, un TTS de 2B parámetros con arquitectura de difusión autorregresiva sin tokenizador. El ajuste LoRA usa rango 16 y alpha 32, con adaptadores habilitados en el modelo de lenguaje (enable_lm) y en el bloque DiT (enable_dit). El entrenamiento se hizo en fp32 con learning rate 1e-4, batch 1 con acumulación de gradiente 4, durante 4.000 pasos (aproximadamente 3,3 épocas), sobre una única GPU AMD MI300X con ROCm 7.2.
 
-El entrenamiento usó 5.139 segmentos de 2 a 15 segundos (4.883 de entrenamiento y 256 de validación) procedentes de un audiolibro sueco narrado profesionalmente. El audio original a 24 kHz se remuestreó a la tasa del codificador AudioVAE (16 kHz) y las transcripciones se obtuvieron por alineamiento forzado con KBLab/kb-whisper-large. Se entrenó con lr 1e-4, batch 1 con acumulación de gradiente 4, 4.000 pasos (unas 3,3 épocas) en fp32 sobre una AMD MI300X con ROCm 7.2. La model card documenta que en ROCm el entrenamiento en bf16/fp32 mixto falla en la pasada forward y hay que forzar fp32.
+Los datos proceden de un audiolibro en sueco narrado profesionalmente: 5.139 segmentos de 2 a 15 segundos (4.883 de entrenamiento y 256 de validación), con audio original a 24 kHz remuestreado a 16 kHz, la tasa del codificador AudioVAE. Las transcripciones se obtuvieron por alineamiento forzado con KBLab/kb-whisper-large. El narrador cedió su voz para entrenamiento sin compensación económica, con acuerdo firmado con Berget AI en noviembre de 2026.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en sueco con prosodia, erre alveolar y acentuación de compuestos naturales para la voz del narrador.
-- Clonación de voz implícita: el adaptador incorpora el timbre del narrador del audiolibro.
-- Generación controlable mediante parámetros de inferencia (cfg_value, inference_timesteps; el ejemplo usa cfg_value=2.0 e inference_timesteps=10).
-- Ejecución en CPU, CUDA y MPS (Apple Silicon) a través de la librería voxcpm.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es exclusivamente un modelo de voz.
-- No es multilingüe: el adaptador no amplía los idiomas del modelo base.
+- Síntesis de voz (text-to-speech) en sueco con prosodia natural y R alveolar correcta.
+- Clonación de voz implícita: el adaptador reproduce el timbre del narrador del audiolibro.
+- Pronunciación adecuada de palabras compuestas suecas y del acento léxico.
+- Generación controlable mediante cfg_value (por defecto 2.0) y inference_timesteps (por defecto 10).
+- Ejecución en CUDA, CPU y MPS (Apple Silicon) a través de la librería voxcpm.
+- No soporta tool calling, agentes, visión ni audio de entrada; es exclusivamente TTS.
+- No añade capacidades multilingües al modelo base.
 
 ## Casos de uso
 
-- Audiolibros y narración larga en sueco: el adaptador está entrenado sobre narración profesional, por lo que es adecuado para convertir texto extenso en audio con pausas naturales; conviene sintetizar por frases o elevar max_len para textos largos.
-- Locución para pódcasts y contenido editorial: permite generar cortinillas, introducciones y segmentos narrados con una voz consistente y prosodia sueca correcta.
-- Accesibilidad y lectura de documentos: lectura en voz alta de artículos, informes o documentación interna en sueco para usuarios con discapacidad visual, desplegable en CPU o MPS sin GPU dedicada.
-- Prototipado de asistentes de voz en sueco: integración en pipelines de TTS para probar la experiencia conversacional antes de contratar una voz comercial, gracias a la licencia Apache 2.0.
-- E-learning y formación interna: generación de material didáctico en audio con pronunciación correcta de términos compuestos suecos, un punto débil del modelo base.
-- Investigación en TTS y adaptación lingüística: sirve como referencia reproducible de fine-tuning LoRA sobre VoxCPM2 para otros idiomas o voces, con hiperparámetros y metodología documentados.
-- Doblaje y previsualización de vídeo: generación de pistas de voz temporales en sueco para maquetas antes de la locución definitiva.
+- Audiolibros en sueco: el adaptador se entrenó con narración profesional de audiolibros, por lo que es adecuado para convertir texto largo en narración con pausas naturales, sintetizando frase a frase o elevando max_len.
+- Accesibilidad y lectura de pantalla: integración en lectores de texto a voz para contenidos en sueco con una voz estable y consistente.
+- Locución para contenido editorial: generación de voces en off para vídeos, pódcast o material formativo en sueco con un timbre concreto y controlado.
+- Prototipado de asistentes de voz en sueco: uso del adaptador como motor TTS en pipelines de conversación, con la salvedad de que solo cubre la fase de síntesis.
+- Investigación en TTS de bajos recursos: base reproducible para estudiar el ajuste LoRA de modelos de difusión AR sobre un único hablante e idioma.
+- Evaluación comparativa de TTS sueco: referencia para comparar prosodia y naturalidad frente a Zonos 3 Mini, KugelAudio, Qwen3-TTS o Piper en el mismo conjunto de frases.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluación cualitativa frente a Zonos 3 Mini, KugelAudio, Qwen3-TTS y Piper en sueco, en la que ninguna de esas alternativas produjo habla sueca natural, pero no se aportan métricas numéricas (MOS, WER, similitud de hablante) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluación cualitativa frente a Zonos 3 Mini, KugelAudio, Qwen3-TTS y Piper, en la que ninguna de las alternativas produjo habla sueca natural, pero no se aportan métricas numéricas (MOS, WER, similitud de hablante).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el modelo base es de 2B parámetros y el ejemplo de uso emplea device="mps" con load_denoiser=False y optimize=False, lo que sugiere que cabe en hardware de consumo, pero no se confirma una cifra de VRAM.
-- GPU recomendadas: no disponible. El entrenamiento se realizó en 1× AMD MI300X (ROCm 7.2); la inferencia se documenta para CUDA, CPU y MPS.
-- GPU de consumo: no se especifica ningún modelo concreto (RTX 4090, etc.); el soporte de MPS y CPU indica que es viable sin GPU de datacenter.
-- Opciones de despliegue: librería voxcpm (pip install voxcpm soundfile, Python 3.12, torch ≥ 2.5) con VoxCPM.from_pretrained; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explícita; el modelo base es de 2B parámetros y el adaptador LoRA añade una sobrecarga mínima.
+- GPU recomendadas: el entrenamiento se realizó en 1× AMD MI300X con ROCm 7.2; para inferencia se documentan CUDA, CPU y MPS.
+- GPU de consumo: no se especifica compatibilidad concreta con RTX 4090 u otras; el tamaño del modelo base (2B) sugiere que puede caber en GPUs de consumo con memoria suficiente, pero no hay datos confirmados.
+- Despliegue: librería voxcpm (pip install voxcpm soundfile), Python 3.12 y torch ≥ 2.5. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Notas para AMD: instalar torch y torchaudio como pareja emparejada desde el índice ROCm 7.2; el mixed bf16/fp32 falla en el forward pass, por lo que hay que forzar fp32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en sueco | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VoxCPM2 + LoRA Sturmark (este) | 2B (base) + LoRA r=16 | No disponible | Natural según el autor (voz única) | Apache 2.0 | Hugging Face |
-| Zonos 3 Mini | No disponible | No disponible | No natural según la evaluación del autor | No disponible | No disponible |
-| Qwen3-TTS | No disponible | No disponible | No natural según la evaluación del autor | No disponible | No disponible |
-| Piper | No disponible | No disponible | No natural según la evaluación del autor | No disponible | No disponible |
+| voxcpm2-sv-sturmark-lora | Adaptador LoRA sobre base de 2B | No disponible | Sueco | Apache 2.0 | Hugging Face |
+| Zonos 3 Mini | No disponible | No disponible | No disponible | No disponible | No disponible |
+| KugelAudio | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen3-TTS | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Piper | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-Los datos de los modelos comparables no se detallan en la información proporcionada; la comparación se limita a la valoración cualitativa de la model card.
+La model card cita estas alternativas en su evaluación cualitativa en sueco, pero no aporta parámetros, contexto, licencia ni resultados numéricos que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Los números deben escribirse con letras en el texto de entrada («fyrtiotre» en lugar de «43») para una pronunciación correcta.
-- Los saltos de línea a nivel de frase en el texto fuente producen pausas naturales; ignorarlos puede degradar el ritmo.
+- Los números deben escribirse con letras en el texto de entrada ("fyrtiotre" en lugar de "43").
+- Los saltos de línea a nivel de frase en el texto producen pausas naturales; un formato distinto puede degradar la prosodia.
 - Para textos largos hay que elevar max_len (por defecto 4096) o sintetizar frase a frase.
-- El adaptador reproduce el timbre del narrador y no convierte el modelo base en multilingüe.
-- Riesgo de suplantación: el autor prohíbe explícitamente usar el adaptador para generar voz que suplante al narrador.
-- El narrador cedió su voz para entrenamiento sin compensación (acuerdo con Berget AI, 2026-11); conviene revisar las condiciones de uso comercial más allá de la licencia Apache 2.0 del artefacto.
-- No hay métricas objetivas publicadas de calidad (MOS, WER, similitud de hablante), por lo que la evaluación en producción debe hacerse por cuenta propia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria todavía.
-- En ROCm, el entrenamiento en precisión mixta bf16/fp32 falla en la pasada forward; hay que forzar fp32.
+- El adaptador reproduce el timbre del narrador y la prosodia sueca, pero no hace multilingüe al modelo base.
+- Riesgo de suplantación: no debe usarse para generar voz que se haga pasar por el narrador original.
+- Solo cubre un hablante y un idioma; no es adecuado para voces múltiples ni para otros idiomas.
+- No se han publicado métricas objetivas de calidad ni evaluaciones de sesgos; el riesgo de alucinación acústica o artefactos en textos fuera de dominio no está cuantificado.
+- En AMD, el entrenamiento y el servicio requieren fp32 forzado y versiones emparejadas de torch y torchaudio; el mixed precision falla.
+- La licencia Apache 2.0 permite uso comercial, pero las restricciones de uso de la voz del narrador deben respetarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bergetai/voxcpm2-sv-sturmark-lora
 - Modelo base: https://huggingface.co/openbmb/VoxCPM2
-- Blog de Berget AI con la evaluación completa: mencionado en la model card, URL no disponible en la información proporcionada
-- KBLab/kb-whisper-large (alineamiento forzado): https://huggingface.co/KBLab/kb-whisper-large
+- Blog de Berget AI con la evaluación completa: no disponible (la model card lo menciona sin enlace)
+- Repositorio de la librería voxcpm: no disponible
+- Modelo de transcripción KBLab/kb-whisper-large: https://huggingface.co/KBLab/kb-whisper-large

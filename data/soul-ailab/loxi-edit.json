@@ -5,15 +5,21 @@
   "author": "Soul-AILab",
   "url": "https://huggingface.co/Soul-AILab/Loxi-Edit",
   "created_at": "2026-12-07T12:54:25.000Z",
-  "updated_at": "2026-12-09T07:42:28.000Z",
+  "updated_at": "2026-12-13T04:32:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "image-to-video",
   "library": "diffusers",
   "languages": [],
   "tags": [
     "diffusers",
     "safetensors",
+    "video",
+    "video genration",
+    "image-to-video",
+    "arxiv:2612.12697",
+    "base_model:Wan-AI/Wan2.1-T2V-1.3B",
+    "base_model:finetune:Wan-AI/Wan2.1-T2V-1.3B",
     "license:apache-2.0",
     "region:us"
   ],
@@ -25,7 +31,7 @@
   "storage_bytes": 6183764536,
   "storage_human": "6.2 GB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "Wan-AI/Wan2.1-T2V-1.3B",
   "formats": [
     "diffusers",
     "safetensors"

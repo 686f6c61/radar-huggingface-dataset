@@ -2,63 +2,50 @@
 
 ## Resumen
 
-Saturn-Duplex-5B-DE es un modelo de voz a voz (audio-to-audio) en tiempo completo o full-duplex, desarrollado por keyvan-ai, especializado en diálogo hablado en alemán e inglés. Está construido sobre el modelo base higurashi-ai/Haru-4B y cuenta con 5.270 millones de parámetros, lo que lo sitúa en la gama media de modelos conversacionales de audio. Su propuesta principal es la conversación simultánea: el modelo puede escuchar y hablar al mismo tiempo, una capacidad poco habitual en modelos de voz convencionales que operan en modo por turnos estricto.
+Saturn-Duplex-5B-DE es un modelo de audio a audio (speech-to-speech) disenado para dialogo hablado en tiempo real y en modalidad full-duplex, es decir, capaz de escuchar y hablar de forma simultanea. Lo desarrolla el usuario keyvan-ai y se construye sobre el modelo base higurashi-ai/Haru-4B, del que hereda la arquitectura y al que anade la capa de procesamiento de audio bidireccional. Con 5.270.000.897 parametros, se posiciona en el rango de los 5B, un tamano que permite despliegue en infraestructura moderada frente a los grandes modelos de voz propietarios.
 
-El modelo está orientado a agentes de voz, NPC de videojuegos y asistentes conversacionales que requieren interacción natural con interrupciones, solapamiento de habla y baja latencia percibida. Los tags del repositorio incluyen referencias explícitas a "voice-agent", "npc" y "spoken-dialogue", lo que confirma este enfoque. Soporta alemán (de) e inglés (en) y se distribuye en formatos safetensors y GGUF.
+El modelo esta orientado a casos de agentes de voz conversacionales, NPC en videojuegos y asistentes telefonicos, con especial atencion al aleman (de) y al ingles (en). Su enfoque full-duplex lo diferencia de los pipelines clasicos de turnos (ASR -> LLM -> TTS), ya que integra la conversacion hablada en un unico modelo audio-a-audio, lo que reduce latencia acumulada y permite interrupciones naturales.
 
-La relevancia de este modelo radica en su enfoque full-duplex aplicado a un modelo de 5B parámetros, un tamaño manejable para despliegue en producción con recursos moderados. Sin embargo, su licencia CC-BY-NC-ND-4.0 restringe severamente el uso comercial y prohíbe obras derivadas, lo que limita su adopción en entornos productivos empresariales. El acceso es restringido (gated), requiriendo aceptar condiciones en Hugging Face.
+Es relevante ahora porque la demanda de agentes de voz con baja latencia crece en atencion al cliente y entornos interactivos, y porque los modelos open source de speech-to-speech siguen siendo escasos. No obstante, su licencia CC-BY-NC-ND-4.0 limita el uso comercial y prohibe obras derivadas, y el acceso esta restringido (gated) en Hugging Face, lo que condiciona su adopcion en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de audio-to-audio basado en higurashi-ai/Haru-4B) |
-| Parametros totales | 5.270.000.897 (5,27B) |
+| Arquitectura | no disponible (derivada de higurashi-ai/Haru-4B, orientada a audio-to-audio full-duplex) |
+| Parametros totales | 5.270.000.897 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (disponible en el repo); otras no disponibles |
+| Tipos de cuantizacion | safetensors y GGUF (formatos publicados en el repo) |
 | Idiomas soportados | aleman (de), ingles (en) |
-| Licencia | CC-BY-NC-ND-4.0 |
+| Licencia | cc-by-nc-nd-4.0 |
 | Formato de pesos | safetensors, GGUF |
-| Pipeline | audio-to-audio |
-| Modelo base | higurashi-ai/Haru-4B |
-| Tamano del repo | 22,4 GB |
-| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. El modelo se presenta como un sistema audio-to-audio full-duplex construido sobre higurashi-ai/Haru-4B, lo que sugiere que hereda la arquitectura del modelo base y anade capacidades de procesamiento de audio bidireccional. La naturaleza full-duplex implica que el modelo procesa flujos de audio de entrada y salida de forma simultanea, en lugar de alternar entre escucha y habla.
+La informacion disponible no detalla la arquitectura interna mas alla de que el modelo deriva de higurashi-ai/Haru-4B y que su pipeline es audio-to-audio. El tag "haru" y el modelo base sugieren una arquitectura de tipo transformer adaptada a modalidad de voz, con un diseno full-duplex que permite procesar entrada y salida de audio de forma concurrente. No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron etapas de RLHF o DPO.
 
-En cuanto a los datos de entrenamiento, los tags del repositorio referencian los siguientes datasets: deepset/germanquad, OpenAssistant/oasst2, wikimedia/wikipedia y BrunoHays/callhome-telephony. Esta combinacion sugiere un entrenamiento que combina comprension lectora en aleman (germanquad), dialogos instructivos multilingues (oasst2), conocimiento enciclopedico (wikipedia) y audio telefonico real (callhome-telephony), este ultimo especialmente relevante para un modelo de dialogo hablado. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
-
-La innovacion tecnica destacable es la operacion full-duplex, que permite al modelo gestionar solapamiento de habla e interrupciones, algo critico para conversaciones naturales. No se dispone de informacion sobre mecanismos especificos de atencion, decodificacion especulativa u otras optimizaciones.
+Los datasets referenciados en los tags incluyen deepset/germanquad, OpenAssistant/oasst2, wikimedia/wikipedia y BrunoHays/callhome-telephony. Esta combinacion apunta a un entrenamiento que mezcla datos de comprension lectora en aleman, dialogos instruidos, texto enciclopedico y audio telefonico real, lo que resulta coherente con un objetivo de dialogo hablado en aleman. No se han publicado detalles sobre innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de audio de voz a voz (speech-to-speech) en modo full-duplex, con capacidad de escuchar y hablar simultaneamente.
-- Dialogo hablado conversacional con gestion de interrupciones y solapamiento de habla.
-- Comprension y generacion en aleman e ingles.
-- Orientado a agentes de voz y NPC de videojuegos (segun tags del repositorio).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision, audio adicional o thinking mode: no disponibles en la informacion proporcionada.
-- Capacidades multilingues limitadas a aleman e ingles.
+- Dialogo hablado audio-a-audio en modalidad full-duplex, con capacidad de escuchar y responder de forma simultanea.
+- Conversacion multi-turno orientada a agentes de voz y NPC.
+- Soporte de aleman e ingles como idiomas principales.
+- Procesamiento de audio telefonico, segun el dataset callhome-telephony referenciado.
+- Compatibilidad con endpoints (tag endpoints_compatible) para despliegue como servicio.
+- Distribucion en safetensors y GGUF, lo que facilita inferencia en distintos entornos.
+- No se documenta soporte explicito de tool calling, function calling, vision, audio de entrada distinto de voz ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Agentes de voz para atencion al cliente: el modelo puede gestionar conversaciones telefonicas o por voz en tiempo real, permitiendo interrupciones naturales del usuario gracias a su operacion full-duplex. Adecuado para sectores como telecomunicaciones o banca en mercados germanoparlantes.
-
-- NPC de videojuegos con dialogo natural: los tags "npc" y "voice-agent" indican que el modelo esta pensado para personajes no jugables que mantienen conversaciones habladas con el jugador, con respuesta inmediata y capacidad de reaccionar a interrupciones.
-
-- Asistentes de voz embebidos en dispositivos: con 5,27B parametros y version GGUF disponible, puede desplegarse en hardware con recursos moderados para asistentes domesticos o interfaces de voz en automocion, siempre que el uso no sea comercial por la licencia.
-
-- Simulacion de entrevistas o formacion: el modo full-duplex permite practicar conversaciones donde el modelo responde de forma natural y simultanea, util para entrenamiento de habilidades comunicativas en aleman o ingles.
-
-- Prototipado de interfaces conversacionales: investigadores pueden usar el modelo para estudiar dinamicas de dialogo full-duplex, solapamiento de turnos y latencia percibida en conversaciones humano-maquina.
-
-- Transcripcion y respuesta en call centers: el dataset callhome-telephony sugiere entrenamiento con audio telefonico, lo que lo hace adecuado para entornos de telefonia donde se requiere respuesta hablada inmediata.
-
-- Educacion de idiomas: conversacion hablada en aleman e ingles con feedback en tiempo real, aprovechando la capacidad de mantener dialogo natural con interrupciones.
+- Agentes de voz para atencion al cliente: el modelo puede mantener conversaciones habladas multi-turno en aleman con interrupciones naturales gracias a su naturaleza full-duplex, adecuado para centralitas telefonicas automatizadas.
+- NPC en videojuegos: al ser audio-a-audio y ligero (5B), permite integrar personajes que responden por voz en tiempo real sin depender de servicios en la nube, siempre que se respete la licencia no comercial.
+- Asistentes telefonicos en entornos de habla alemana: el entrenamiento con audio telefonico (callhome-telephony) lo hace apropiado para dominios de baja calidad de senal.
+- Prototipos de investigacion en dialogo hablado: util para estudiar interacciones full-duplex y latencias en pipelines de voz open source.
+- Demos interactivas y experiencias conversacionales: su formato GGUF permite desplegarlo en entornos de demostracion con recursos moderados.
+- Evaluacion comparativa de modelos speech-to-speech: sirve como referencia de 5B para benchmarking academico frente a alternativas mayores.
+- Traduccion conversacional aleman-ingles en contextos hablados, aprovechando el soporte bilingue declarado.
 
 ## Benchmarks y rendimiento
 
@@ -66,39 +53,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 5,27B parametros, en precision completa (fp16) requeriria aproximadamente 10,5 GB de VRAM solo para pesos. En cuantizacion GGUF de 8 bits, alrededor de 5,5-6 GB; en 4 bits, aproximadamente 3-3,5 GB. Estas cifras son estimaciones basadas en el tamano del modelo, no datos oficiales.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, una RTX 4090 (24 GB) o A100 (40/80 GB) permitirian inferencia en fp16 con margen. Una RTX 3090 o 4080 (16 GB) tambien seria suficiente en fp16.
-- Cabe en GPU consumer: si, en tarjetas con al menos 12-16 GB de VRAM en fp16, o en tarjetas de 8 GB con cuantizacion GGUF de 4-8 bits.
-- Opciones de despliegue: llama.cpp y Ollama para GGUF; el tag "endpoints_compatible" sugiere compatibilidad con endpoints de Hugging Face. Otras opciones como vLLM o TGI no estan confirmadas en la informacion disponible.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada. La naturaleza full-duplex sugiere requisitos de baja latencia, pero no se aportan cifras.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 5.270 millones de parametros, en FP16 requeriria aproximadamente 10-11 GB solo para pesos, y en cuantizaciones GGUF de 4 bits en torno a 3-4 GB, aunque estas cifras son estimaciones y no datos publicados por el autor.
+- GPU recomendadas: no especificadas por el autor; por tamano, cabria esperar funcionamiento en GPUs de 16 GB o superiores (RTX 4080/4090, A10, L4) para FP16, y en GPUs consumer de 8 GB con cuantizacion.
+- Cabe en GPU consumer: probablemente si con cuantizacion GGUF, aunque no hay confirmacion oficial.
+- Opciones de despliegue: llama.cpp y Ollama por la presencia de GGUF; vLLM o TGI no estan confirmados para esta modalidad de audio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la informacion proporcionada. Se indica "no disponible" para benchmarks y alternativas directas. Como referencia estructural, el modelo se basa en higurashi-ai/Haru-4B (4B parametros), pero no se dispone de datos de rendimiento comparativo ni de otros modelos full-duplex de caracteristicas similares en la informacion facilitada.
-
-| Modelo | Parametros | Contexto | Full-duplex | Licencia | Idiomas |
-|---|---|---|---|---|---|
-| Saturn-Duplex-5B-DE | 5,27B | no disponible | Si | CC-BY-NC-ND-4.0 | de, en |
-| higurashi-ai/Haru-4B (base) | ~4B | no disponible | no disponible | no disponible | no disponible |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye modelos comparables de speech-to-speech con los que contrastar parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Licencia CC-BY-NC-ND-4.0: prohibe el uso comercial y la creacion de obras derivadas. Esto impide su uso en productos o servicios de pago, y restringe la modificacion y redistribucion. Es una limitacion critica para produccion empresarial.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar el modelo, lo que anade friccion al despliegue.
-- Idiomas limitados a aleman e ingles: no soporta castellano ni otros idiomas, lo que limita su aplicacion en mercados hispanohablantes.
-- Riesgo de alucinacion: no se dispone de informacion sobre tasas de alucinacion ni sobre mecanismos de mitigacion. Como modelo generativo de dialogo, es susceptible a respuestas inexactas o inventadas.
-- Sesgos conocidos: no se dispone de informacion sobre evaluaciones de sesgo. Los datasets de entrenamiento (wikipedia, oasst2, germanquad, callhome-telephony) pueden introducir sesgos propios de sus fuentes.
-- Limitaciones de contexto: no se ha especificado la longitud de contexto, lo que impide evaluar su idoneidad para conversaciones de larga duracion.
-- Documentacion tecnica escasa: no se detallan arquitectura interna, proceso de entrenamiento, numero de tokens ni tecnicas de alineacion, lo que dificulta la evaluacion rigurosa y la reproducibilidad.
-- Madurez: el modelo fue creado el 20 de noviembre de 2026 y cuenta con 286 descargas y 1 like, lo que sugiere una adopcion muy limitada y poca validacion por parte de la comunidad.
-- Uso en produccion: la combinacion de licencia no comercial, acceso restringido y documentacion limitada desaconseja su uso en entornos productivos sin una evaluacion exhaustiva previa.
+- Licencia CC-BY-NC-ND-4.0: prohibe el uso comercial y la creacion de obras derivadas, lo que limita seriamente su adopcion en produccion.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar el modelo.
+- Solo soporta aleman e ingles; no se documentan otros idiomas.
+- No se han publicado benchmarks, por lo que el rendimiento real es desconocido y debe validarse antes de cualquier uso.
+- Riesgo de alucinacion inherente a los modelos generativos, agravado en modalidad de voz por la dificultad de verificacion en tiempo real.
+- Sesgos potenciales derivados de los datasets de entrenamiento (Wikipedia, oasst2, germanquad, audio telefonico), no evaluados por el autor.
+- No se documentan limitaciones de contexto ni de idioma mas alla de los idiomas declarados.
+- Ausencia de informacion sobre tool calling, seguridad o moderacion de contenido en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/keyvan-ai/Saturn-Duplex-5B-DE
 - Modelo base: https://huggingface.co/higurashi-ai/Haru-4B
-- Dataset deepset/germanquad: https://huggingface.co/datasets/deepset/germanquad
-- Dataset OpenAssistant/oasst2: https://huggingface.co/datasets/OpenAssistant/oasst2
-- Dataset wikimedia/wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
-- Dataset BrunoHays/callhome-telephony: https://huggingface.co/datasets/BrunoHays/callhome-telephony
+- Dataset germanquad: https://huggingface.co/datasets/deepset/germanquad
+- Dataset oasst2: https://huggingface.co/datasets/OpenAssistant/oasst2
+- Dataset wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset callhome-telephony: https://huggingface.co/datasets/BrunoHays/callhome-telephony

@@ -2,89 +2,96 @@
 
 ## Resumen
 
-finance-r1 (nombre de visualización "Llamk'aq finance-r1") es un adaptador LoRA de tipo PEFT desarrollado por SZL Holdings dentro de su línea "a11oy estate", orientado a un uso vertical financiero. No es un modelo completo, sino un ajuste fino de bajo rango sobre la base unsloth/Qwen3.5-0.8B, un modelo de aproximadamente 0,8 mil millones de parámetros. El adaptador se entrenó con el patrón QLoRA de Unsloth durante 120 pasos sobre un conjunto de datos propio denominado SZLHOLDINGS/szl-1-doctrine-sft, con 51 filas y una pérdida de entrenamiento final de 0,6578.
+Llamk'aq finance-r1 (identificador de repositorio `SZLHOLDINGS/finance-r1`) es un adaptador LoRA publicado por SZL Holdings dentro de su línea "a11oy estate" y orientado al vertical financiero. No es un modelo completo, sino un adaptador PEFT que se monta sobre el modelo base `unsloth/Qwen3.5-0.8B`, un transformer denso de aproximadamente 0,8 mil millones de parámetros. El adaptador se entrenó con el patrón QLoRA de Unsloth (r=8, alpha=16) durante 120 pasos sobre un conjunto de datos propio de 51 filas (`SZLHOLDINGS/szl-1-doctrine-sft`), con una pérdida de entrenamiento final de 0,6578 según el recibo de entrenamiento incluido en el repositorio.
 
-La propuesta del autor gira en torno a una "doctrina fail-closed": las decisiones gobernadas deben llevar estados de verdad explícitos y los efectos quedan en espera (HOLD) hasta que se completa la vinculación humana. Es un enfoque poco habitual en adaptadores de dominio financiero, donde lo relevante no es tanto el rendimiento bruto como la trazabilidad de las respuestas y la abstención ante incertidumbre.
+El modelo se presenta como un vertical de finanzas con una "doctrina fail-closed": las decisiones gobernadas deben llevar estados de verdad explícitos y los efectos quedan en espera (HOLD) hasta que se completa la validación humana. Es relevante como ejemplo de adaptador de dominio muy pequeño sobre un modelo base diminuto, útil para experimentación y para evaluar patrones de gobernanza de salidas, pero no como modelo de producción financiera de propósito general. La model card incluye un sistema elaborado de recibos y auditoría (manifiestos firmados, `training_receipt.json`, `smoke_eval.json`) que documenta el entrenamiento, aunque no aporta métricas de calidad.
 
-La relevancia de esta ficha es limitada y conviene ser explícito: el repositorio tiene un tamaño de 0,0 GB, no se publican resultados de benchmarks, el conjunto de entrenamiento es minúsculo (51 filas) y la model card está dominada por artefactos de presentación (banners SVG, "holo-stats", recibos de auditoría) más que por documentación técnica sustantiva. Debe evaluarse como un experimento de dominio acotado, no como un modelo financiero listo para producción.
+El tamaño real del repositorio es de 0,0 GB, lo que confirma que solo contiene los pesos del adaptador y los artefactos de auditoría, no los pesos del modelo base. La licencia declarada es Apache 2.0 y el pipeline es text-generation con librería PEFT.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer denso Qwen3.5-0.8B; r=8, alpha=16 |
-| Parámetros totales | No disponible (adaptador LoRA; la base tiene ~0,8B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada de la base, no declarada en la card) |
-| Tipos de cuantización | No disponible (entrenado con QLoRA según el patrón de Unsloth; no se listan cuantizaciones publicadas) |
-| Idiomas soportados | No disponible |
+| Arquitectura | LoRA (PEFT) sobre transformer denso Qwen3.5-0.8B |
+| Parametros totales | no disponible (adaptador LoRA; base ~0,8B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (entrenado con QLoRA; cuantizaciones del adaptador no especificadas) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT) |
+| Rango LoRA / alpha | r=8 / alpha=16 |
+| Pasos de entrenamiento | 120 |
+| Filas del dataset | 51 |
+| Perdida de entrenamiento | 0,6578 |
+| Modelo base | unsloth/Qwen3.5-0.8B (revision 2fc06364715b967f1860aea9cf38778875588b17) |
+| Dataset | SZLHOLDINGS/szl-1-doctrine-sft (revision 091bf9a5df693649d129974e20af2014e78a4e1e) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 8 y alpha 16 aplicado sobre unsloth/Qwen3.5-0.8B, que a su vez deriva de Qwen/Qwen3.5-0.8B en la revisión 2fc06364715b967f1860aea9cf38778875588b17. El entrenamiento siguió el patrón QLoRA de Unsloth, con 120 pasos sobre el dataset SZLHOLDINGS/szl-1-doctrine-sft (revisión 091bf9a5df693649d129974e20af2014e78a4e1e), compuesto por 51 filas. La pérdida de entrenamiento registrada es 0,6578418458501498 en la ejecución finance-r1-20261125T033040Z. No se documenta composición del dataset, número de tokens, ni si hubo RLHF o DPO.
+El adaptador emplea LoRA de bajo rango (r=8, alpha=16) aplicado sobre el transformer denso Qwen3.5-0.8B, siguiendo el patrón QLoRA de Unsloth. El entrenamiento consistió en 120 pasos sobre un conjunto de 51 filas del dataset `SZLHOLDINGS/szl-1-doctrine-sft`, con una pérdida final registrada de 0,6578 en el recibo `training_receipt.json`. No se documenta el número total de tokens vistos, la composición del dataset ni si hubo fases de RLHF o DPO; tampoco se detallan innovaciones arquitectónicas propias, ya que el adaptador hereda la arquitectura del modelo base.
 
-La innovación declarada no es arquitectónica sino de gobernanza: la doctrina fail-closed exige que las decisiones vayan acompañadas de estados de verdad explícitos y que los efectos permanezcan en HOLD hasta la confirmación humana. El repositorio incluye recibos verificables (training_receipt.json, smoke_eval.json, holo-manifest-v1-1.json con firma .sig) que el propio autor usa para auditar sus afirmaciones TRAINED y MEASURED, ambas marcadas como VERIFIED. Es un ejercicio de trazabilidad interesante, pero no sustituye a una evaluación de calidad del modelo.
+La model card enfatiza la "doctrina fail-closed" y el uso de estados de verdad explícitos en las decisiones gobernadas, con efectos en HOLD hasta la validación humana. El repositorio incluye un manifiesto firmado (`holo-manifest-v1-1.json` y su `.sig`), una cadena de recibos y un `smoke_eval.json` que declara "MEASURED outputs, no scores claimed", es decir, salidas medidas pero sin puntuaciones de calidad. La auditoría interna verifica las afirmaciones TRAINED y MEASURED, pero no aporta evidencia de rendimiento en tareas financieras.
 
 ## Capacidades
 
-- Generación de texto conversacional en el pipeline text-generation, heredada de la base Qwen3.5-0.8B.
-- Ajuste orientado a dominio financiero según la declaración del autor (vertical de finanzas del estate SZL).
-- Aplicación de la doctrina fail-closed: respuestas con estados de verdad explícitos y bloqueo de efectos hasta confirmación humana, según la model card.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso más allá de la mencionada doctrina de gobernanza.
-- Capacidades multilingües: no disponibles.
-- No se declaran modos especiales (thinking, visión, audio).
+- Generación de texto conversacional sobre el modelo base Qwen3.5-0.8B.
+- Ajuste orientado al dominio financiero mediante el dataset de doctrina propio.
+- Aplicación de estados de verdad explícitos y comportamiento fail-closed en decisiones gobernadas (según la model card).
+- Soporte de tool calling / function calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Clasificación y etiquetado de documentos financieros internos: el adaptador puede usarse para asignar categorías o estados de verdad a extractos y registros contables, aprovechando la doctrina fail-closed para marcar explícitamente los casos ambiguos en lugar de forzar una respuesta.
-- Asistente de consulta sobre políticas financieras: dado su ajuste sobre un dataset de doctrina, encaja en escenarios de preguntas y respuestas acotadas donde la abstención es preferible a la invención.
-- Generación de borradores de informes con marcas de incertidumbre: útil en flujos donde cada cifra debe ir acompañada de su supuesto o quedar marcada como ausente, tal como declara el autor.
-- Prototipado rápido en local: al ser un adaptador sobre una base de 0,8B, permite experimentar en hardware de consumo antes de invertir en modelos mayores.
-- Filtro previo en pipelines de revisión humana: puede actuar como primera pasada que etiqueta casos y los deja en HOLD para validación por un analista.
-- Investigación sobre gobernanza de modelos: sirve como ejemplo reproducible de adaptador con recibos de entrenamiento y auditoría de afirmaciones, útil para estudiar prácticas de trazabilidad.
+- Experimentación con adaptadores de dominio: el adaptador permite probar cómo un LoRA de 51 filas y 120 pasos modifica el comportamiento de un modelo base de 0,8B en tareas financieras acotadas, sin necesidad de reentrenar el modelo completo.
+- Evaluación de patrones fail-closed: sirve para estudiar la implementación de estados de verdad explícitos y la pausa de efectos (HOLD) hasta validación humana en flujos de decisión financiera simulados.
+- Prototipado de asistentes financieros internos: con un modelo base pequeño, puede desplegarse en entornos de bajo recursos para generar borradores de respuestas sobre terminología y doctrina financiera del dataset de entrenamiento.
+- Docencia y demostración de gobernanza de modelos: el repositorio incluye manifiestos firmados y recibos de auditoría, útiles para ilustrar cadenas de custodia y verificación de afirmaciones en publicaciones de modelos.
+- Investigación sobre sobreajuste en adaptadores pequeños: con solo 51 filas y 120 pasos, es un caso práctico para medir memorización frente a generalización en dominios verticales.
+- Integración en pipelines de evaluación de PEFT: el adaptador puede cargarse con la librería PEFT junto al modelo base para comparar salidas antes y después del ajuste en pruebas controladas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye un smoke_eval.json cuyo estado declarado es "MEASURED outputs, no scores claimed", es decir, salidas medidas sin puntuaciones reclamadas. El único dato numérico de rendimiento es la pérdida de entrenamiento (0,6578), que no es una métrica de evaluación.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye un `smoke_eval.json` que declara salidas medidas sin puntuaciones ("MEASURED outputs, no scores claimed"), por lo que no hay métricas como MMLU, HumanEval o GSM8K que permitan comparar el adaptador con alternativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; al tratarse de un adaptador sobre una base de ~0,8B, la inferencia en fp16 requeriría del orden de 2 GB para los pesos de la base, más el adaptador (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: no declaradas; por tamaño, cualquier GPU consumer reciente sería suficiente en teoría.
-- Cabe en GPU consumer: probablemente sí, dado el tamaño de la base, aunque no hay confirmación en la model card.
-- Opciones de despliegue: la librería declarada es peft; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base Qwen3.5-0.8B requiere aproximadamente 1,6 GB en FP16 y alrededor de 0,5-0,8 GB en cuantización de 4 bits; el adaptador LoRA añade una sobrecarga mínima (decenas de MB).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM (RTX 3050, RTX 4060, RTX 4090) es suficiente para el modelo base; para entrenamiento o evaluación a mayor escala se recomienda A100 o H100.
+- Cabe en GPU consumer: sí, en la mayoría de tarjetas con 4 GB o más de VRAM.
+- Opciones de despliegue: PEFT + Transformers para cargar el adaptador; llama.cpp u Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF; vLLM y TGI para servir el modelo fusionado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| SZLHOLDINGS/finance-r1 | Adaptador LoRA sobre base ~0,8B | No disponible | Apache 2.0 | 51 filas de entrenamiento, sin benchmarks publicados |
-| unsloth/Qwen3.5-0.8B (base) | ~0,8B | No disponible | No disponible | Modelo base sin ajuste de dominio |
-| Alternativas de dominio financiero de tamaño similar | No disponible | No disponible | No disponible | No se dispone de datos verificables en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| SZLHOLDINGS/finance-r1 | Adaptador LoRA sobre base ~0,8B | no disponible | Apache 2.0 | safetensors (PEFT) | Vertical financiero, dataset de 51 filas, sin benchmarks |
+| unsloth/Qwen3.5-0.8B | ~0,8B | no disponible | no disponible | safetensors | Modelo base sin ajuste de dominio |
+| Adaptadores financieros de propósito general | variable | variable | variable | PEFT / GGUF | No disponible comparación directa con datos verificables |
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría.
+No se dispone de datos de rendimiento comparables para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Conjunto de entrenamiento de solo 51 filas y 120 pasos: riesgo alto de sobreajuste y de generalización muy limitada fuera del dominio exacto del dataset.
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de calidad, razonamiento ni precisión en tareas financieras.
-- Riesgo de alucinación inherente a la base de 0,8B, agravado por la falta de evaluación; la doctrina fail-closed es una declaración de diseño, no una garantía verificada de comportamiento.
-- Idiomas soportados no declarados: no puede asumirse un rendimiento multilingüe.
-- Longitud de contexto no documentada en la card; debe consultarse la de la base, que tampoco se especifica aquí.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; la responsabilidad de validación recae en el integrador.
-- La model card contiene principalmente artefactos de presentación (banners, recibos, estadísticas "holo") y escasa documentación técnica sustantiva; conviene tratar las afirmaciones de gobernanza con escepticismo hasta verificarlas de forma independiente.
-- No se documentan cuantizaciones publicadas, lo que complica el despliegue en entornos con restricciones de memoria.
+- Entrenamiento extremadamente pequeño: 51 filas y 120 pasos, lo que limita la generalización y aumenta el riesgo de sobreajuste al dataset de doctrina.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en tareas financieras ni en tareas generales.
+- Riesgo de alucinación: heredado del modelo base de 0,8B, agravado por la falta de evaluación específica del adaptador.
+- Idiomas soportados no documentados: no se puede garantizar un rendimiento multilingüe adecuado.
+- Longitud de contexto no documentada: se desconoce la ventana efectiva tras el ajuste.
+- La "doctrina fail-closed" se describe en la model card pero no se aportan pruebas de su funcionamiento en producción.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluación de sesgos y de calidad desaconseja su uso directo en decisiones financieras reales sin validación humana y auditoría adicional.
+- El repositorio no incluye los pesos del modelo base; es necesario descargarlos por separado desde `unsloth/Qwen3.5-0.8B`.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/finance-r1
+- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/finance-r1
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-0.8B
+- Dataset de entrenamiento: https://huggingface.co/datasets/SZLHOLDINGS/szl-1-doctrine-sft
 - Organización en Hugging Face: https://huggingface.co/SZLHOLDINGS
 - GitHub de la organización: https://github.com/szl-holdings
+- Manifiesto de auditoría: https://huggingface.co/SZLHOLDINGS/finance-r1/blob/9e54f8c4c92d45e532095715d599a597b4d72bca/holo/holo-manifest-v1-1.json
 - Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/finance-r1/blob/9e54f8c4c92d45e532095715d599a597b4d72bca/training_receipt.json
 - Evaluación smoke: https://huggingface.co/SZLHOLDINGS/finance-r1/blob/9e54f8c4c92d45e532095715d599a597b4d72bca/smoke_eval.json
-- Manifiesto holo: https://huggingface.co/SZLHOLDINGS/finance-r1/blob/9e54f8c4c92d45e532095715d599a597b4d72bca/holo/holo-manifest-v1-1.json

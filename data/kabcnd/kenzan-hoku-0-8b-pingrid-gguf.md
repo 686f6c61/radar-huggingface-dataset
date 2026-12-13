@@ -2,96 +2,95 @@
 
 ## Resumen
 
-Kenzan-Hoku-0.8B-PinGrid-GGUF es un ajuste fino especializado del modelo base Qwen/Qwen3.5-0.8B, publicado por el usuario kabcnd en Hugging Face. El modelo está orientado a una tarea muy concreta: convertir peticiones en lenguaje natural (en ruso o inglés) en comandos de Windows PowerShell estrictos, devolviendo un objeto JSON de una sola línea con los campos `type`, `command` y `explanation`. El nombre rinde homenaje a Katsushika Hokusai y el modelo se distribuye en formato GGUF con recetas de cuantización mixta denominadas PinGrid.
+Kenzan-Hoku-0.8B es un modelo de lenguaje compacto y bilingue (ruso e ingles) especializado en la generacion de comandos de Windows PowerShell, tanto en su version 5.1 como en la 7.4. Lo desarrolla el usuario independiente kabcnd a partir del modelo base Qwen/Qwen3.5-0.8B, sobre el que aplica un ajuste fino orientado a una tarea muy concreta: transformar peticiones en lenguaje natural en un unico comando PowerShell en formato JSON estricto. El modelo se distribuye exclusivamente como GGUF cuantizado con recetas de precision mixta propias del autor, denominadas PinGrid.
 
-La relevancia del modelo radica en su enfoque en restricciones del entorno Windows real: distingue sintaxis de PowerShell 5.1 frente a 7.4, tiene en cuenta el flag de administrador, la ExecutionPolicy, el LanguageMode, los endpoints JEA, la firma de código Authenticode, los repositorios PSRepository aprobados y la creación de interfaces con WinForms, WPF y diálogos del host. Con solo 752.393.024 parámetros reales (aproximadamente 0,8B), está pensado para ejecutarse en entornos con recursos limitados, incluidos CPU y equipos de borde.
+La relevancia del modelo reside en su enfoque de contrato de salida cerrado: en lugar de generar texto libre, produce un objeto JSON con los campos `type` (command, refuse o unsure), `command` y `explanation`, respetando restricciones del entorno Windows como la version de PowerShell, el flag de administrador, la politica de ejecucion, el modo de lenguaje, los endpoints JEA, la firma de codigo Authenticode, los repositorios PSRepository aprobados y la automatizacion de interfaces WinForms/WPF. Con 752 millones de parametros reales (0,8B nominales) y un peso de entre 428 MB y 496 MB segun cuantizacion, esta pensado para ejecutarse en equipos de consumo, incluidos Mac con Apple Silicon de 16 GB.
 
-El modelo se distribuye bajo licencia Apache 2.0, soporta ruso e inglés, y está etiquetado como compatible con endpoints y orientado a conversación. Su tamaño de repositorio es de 1,4 GB, lo que refleja la inclusión de varias cuantizaciones GGUF. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible; los únicos datos de evaluación proceden de un conjunto de pruebas propio del autor centrado en PowerShell.
+El modelo no publica informacion sobre longitud de contexto nativa, composicion del dataset de entrenamiento ni proceso de alineacion. Su interes practico esta en el nicho de automatizacion y administracion de sistemas Windows con asistencia local, donde el tamano reducido y la validacion sintactica del AST de PowerShell son los criterios determinantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen/Qwen3.5-0.8B); detalles internos no disponibles |
-| Parametros totales | 752.393.024 (aproximadamente 0,8B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-0.8B); detalles internos no disponibles |
+| Parametros totales | 752.393.024 |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con recetas PinGrid: Q4_K_M, Q3_K_M, Q3_K_S (variantes M6) |
-| Idiomas soportados | Ruso (ru), inglés (en) |
+| Tipos de cuantizacion | GGUF PinGrid: Q4_K_M, Q3_K_M, Q3_K_S (recetas de precision mixta del autor) |
+| Idiomas soportados | ruso (ru), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors solo como dato de parametros del modelo base) |
+| Formato de pesos | GGUF (solo cuantizado; no se distribuyen safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base Qwen/Qwen3.5-0.8B, un transformer decoder-only de aproximadamente 752 millones de parámetros. El autor no documenta en la model card cambios estructurales propios; el valor añadido del modelo reside en el ajuste fino sobre un contrato de prompt muy específico y en la cuantización mixta PinGrid aplicada posteriormente con la herramienta `llama-clover` de Prism ML (con agradecimiento explícito al equipo y a Misha).
+El modelo parte de Qwen/Qwen3.5-0.8B, un transformer de 752 millones de parametros, y se ajusta de forma especifica para la tarea de traduccion de lenguaje natural a comandos PowerShell. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; unicamente indica que el ajuste cubre restricciones de entorno Windows (sintaxis de PowerShell 5.1 frente a 7.4, estado de administrador, ExecutionPolicy, LanguageMode, JEA, Authenticode, PSRepository y scripting de UI WinForms/WPF). El prompt de sistema incluido en la model card define el contrato de salida y menciona etiquetas think en la respuesta del asistente.
 
-El entrenamiento se orienta a una única tarea de generación estructurada: producir JSON con `{"type":"command|refuse|unsure","command":"...","explanation":"..."}`, donde `command` queda vacío salvo cuando `type` es `command` y `explanation` es una frase corta en el idioma de la petición. El prompt de sistema exige obedecer la versión de PowerShell (5.1 carece de `&&`, `||`, `?:` y `??`), el flag de administrador, la política de ejecución, el modo de lenguaje y las restricciones del repositorio de scripts aprobado. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. La innovación destacable es la receta de cuantización PinGrid con variantes M6, que permite obtener artefactos de entre 428,2 MB y 496,5 MB manteniendo alta validez sintáctica de PowerShell.
+La innovacion tecnica destacable no esta en la arquitectura, sino en el pipeline de cuantizacion: el autor aplica recetas GGUF de precision mixta llamadas PinGrid, generadas con la herramienta `llama-clover` de Prism ML, que asignan precision de forma diferenciada por capas o tensores para preservar la validez sintactica de la salida JSON y del AST de PowerShell con tamanos muy reducidos. La evaluacion se realiza con el parser nativo `System.Management.Automation.Language.Parser::ParseInput`, lo que anade una capa de verificacion objetiva sobre la correccion sintactica de los comandos generados.
 
 ## Capacidades
 
-- Generación de comandos PowerShell 5.1 y 7.4 a partir de peticiones en ruso o inglés, respetando diferencias sintácticas entre versiones.
-- Salida estructurada en JSON de una sola línea con tipología `command`, `refuse` o `unsure`, lo que permite distinguir cuándo el modelo debe rechazar o marcar incertidumbre.
-- Razonamiento sobre restricciones de entorno Windows: admin, ExecutionPolicy, LanguageMode, endpoints JEA y repositorios PSRepository aprobados.
-- Conocimiento de firma de código Authenticode y de creación de interfaces mediante WinForms, WPF y diálogos del host.
-- Modo de pensamiento (`<think>`) presente en el contrato de prompt, con bloque de razonamiento antes de la respuesta.
-- Capacidades multilingües limitadas a ruso e inglés.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni otras modalidades en la información disponible.
+- Generacion de comandos PowerShell de una sola linea a partir de peticiones en ruso o ingles, con salida JSON estricta de tipo command, refuse o unsure.
+- Respeto de restricciones del entorno Windows: version de PowerShell (5.1 sin operadores `&&`, `||`, `?:` ni `??`), flag de administrador, ExecutionPolicy, LanguageMode y repositorios PSRepository aprobados.
+- Generacion de comandos relacionados con JEA (Just Enough Administration), firma de codigo Authenticode y automatizacion de dialogos de UI mediante WinForms y WPF.
+- Capacidad de rechazo controlado (refuse) o de declaracion de incertidumbre (unsure) cuando la peticion no es viable o excede las restricciones del entorno.
+- Soporte bilingue ruso-ingles, con la explicacion de salida en el idioma de la peticion.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido mas alla de las etiquetas think del contrato de prompt.
 
 ## Casos de uso
 
-- Automatización de tareas administrativas en Windows: el modelo traduce peticiones como "firmar un script con el primer certificado de firma de código disponible" en un comando PowerShell concreto, respetando la política AllSigned y el flag de administrador indicados en el contexto.
-- Asistentes de terminal para operadores: integrado en una CLI, convierte instrucciones en lenguaje natural en comandos de una sola línea, con salida JSON parseable que permite al frontend mostrar la explicación y decidir si ejecutar, rechazar o pedir aclaración.
-- Generación de scripts en pipelines de aprovisionamiento: dado un entorno descrito (`ps=5.1`, `admin=1`, `policy=AllSigned`, `repo=CorpScripts`), produce comandos compatibles con PowerShell 5.1 sin operadores no disponibles en esa versión.
-- Herramientas de seguridad y cumplimiento: el tipo `refuse` permite que el modelo decline peticiones peligrosas o no conformes con la política, lo que encaja en flujos que requieren una capa de rechazo explícita antes de la ejecución.
-- Soporte a administradores en entornos JEA: al tener en cuenta endpoints JEA y LanguageMode, puede generar comandos acotados a las capacidades permitidas en un endpoint restringido.
-- Scripting de interfaz de usuario en Windows: genera código para diálogos WinForms, WPF y del host, útil para automatizar tareas que requieren interacción gráfica.
-- Despliegue en equipos de borde o sin GPU: con cuantizaciones de 428,2 MB a 496,5 MB, puede ejecutarse en CPU (el autor reporta 143,36 t/s de generación y 696,72 t/s de evaluación de prompt en Apple M6 con 4 hilos para Q3_K_S).
+- Asistencia local de administracion de Windows: un operador describe en ruso o ingles la tarea que quiere ejecutar y el modelo devuelve un comando PowerShell validado sintacticamente, adecuado para entornos donde no se quiere enviar informacion a la nube.
+- Generacion de scripts en pipelines de aprovisionamiento: el modelo puede producir comandos compatibles con la version de PowerShell y la politica de ejecucion declaradas en el prompt, integrándose en flujos de configuracion de maquinas Windows.
+- Firma de codigo y gestion de certificados: genera comandos para firmar scripts con el primer certificado de firma disponible, un escenario cubierto explicitamente en el ejemplo de la model card.
+- Automatizacion de interfaces de escritorio: produce comandos que invocan dialogos WinForms o WPF, util para tareas de RPA ligera en Windows.
+- Entornos JEA y de minima privilegia: el modelo respeta endpoints JEA y restricciones de LanguageMode, lo que permite generar comandos dentro de superficies de administracion delegada.
+- Filtrado y rechazo de peticiones inseguras: la salida refuse permite integrar el modelo como capa de validacion previa a la ejecucion de comandos generados por otros sistemas.
+- Despliegue en equipos de consumo: con 428-496 MB, puede ejecutarse en portatiles y Mac de 16 GB para asistencia offline en tareas de soporte tecnico.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles proceden del conjunto propio `hoku_test_v1` (493 casos de retención limpios en ruso e inglés: 368 de comando, 85 de rechazo y 40 de incertidumbre), evaluados con `temperature=0` y verificación AST nativa mediante `System.Management.Automation.Language.Parser::ParseInput`.
+Resultados publicados en la model card sobre `hoku_test_v1` (493 casos de validacion no vistos, 368 de comando, 85 de refuse y 40 de unsure), evaluados con temperatura 0 y verificacion mediante el parser AST nativo de PowerShell:
 
-| Artefacto | Cuantización | Tamano | JSON valido | AST PowerShell nativa valida | Coincidencia `exact_ref` | Coincidencia `cmdlet` | Aprobado semantico |
+| Artefacto | Cuantizacion | Tamano | JSON valido | AST PowerShell valido | Coincidencia exact_ref | Coincidencia cmdlet | Pase semantico |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Kenzan-Hoku-0.8B-PinGrid-Q4_K_M-M6.gguf | PinGrid Q4_K_M | 496,5 MB | 490/493 (99,39%) | 409/421 (97,15%) | 216/368 (58,70%) | 297/368 (80,71%) | 294/493 (59,63%) |
-| Kenzan-Hoku-0.8B-PinGrid-Q3_K-M6.gguf | PinGrid Q3_K_M | 451,1 MB | 484/493 (98,17%) | 410/414 (99,03%) | 195/368 (52,99%) | 269/368 (73,10%) | 273/493 (55,38%) |
-| Kenzan-Hoku-0.8B-PinGrid-Q3_K_S-M6.gguf | PinGrid Q3_K_S | 428,2 MB | 488/493 (98,99%) | 415/421 (98,57%) | 190/368 (51,63%) | 269/368 (73,10%) | 265/493 (53,75%) |
+| Q4_K_M-M6.gguf | PinGrid Q4_K_M | 496,5 MB | 490/493 (99,39 %) | 409/421 (97,15 %) | 216/368 (58,70 %) | 297/368 (80,71 %) | 294/493 (59,63 %) |
+| Q3_K-M6.gguf | PinGrid Q3_K_M | 451,1 MB | 484/493 (98,17 %) | 410/414 (99,03 %) | 195/368 (52,99 %) | 269/368 (73,10 %) | 273/493 (55,38 %) |
+| Q3_K_S-M6.gguf | PinGrid Q3_K_S | 428,2 MB | 488/493 (98,99 %) | 415/421 (98,57 %) | 190/368 (51,63 %) | 269/368 (73,10 %) | 265/493 (53,75 %) |
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+La model card indica ademas una velocidad de generacion de 143,36 t/s en CPU (696,72 t/s de evaluacion de prompt) para el artefacto Q3_K_S en un Apple M6 con 4 hilos. No se ofrecen comparaciones con modelos de referencia externos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; por el tamaño de los artefactos (428,2 MB a 496,5 MB), la inferencia cabe holgadamente en GPUs de consumo con 4 GB o más de VRAM, y probablemente en menos.
-- GPU recomendadas: no se especifican en la información disponible. Dado el tamaño, cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4060, RTX 4090) puede alojar el modelo completo en VRAM.
-- Cabe en GPU de consumo: sí, con cualquiera de las cuantizaciones publicadas; también en CPU y en equipos de borde.
-- Opciones de despliegue: al distribuirse en GGUF, es compatible con llama.cpp y derivados como Ollama; la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints. No se confirma soporte de vLLM o TGI en la información disponible.
-- Latencia y throughput: el autor reporta para Q3_K_S-M6 143,36 t/s de generación y 696,72 t/s de evaluación de prompt en CPU Apple M6 con 4 hilos. No se proporcionan cifras para GPU.
+- VRAM estimada: inferior a 1 GB para los tres artefactos publicados (428-497 MB de pesos), mas el espacio de contexto y el overhead del runtime.
+- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM es suficiente; el modelo esta disenado para ejecucion en CPU y Apple Silicon.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (RTX 3050 en adelante, integradas con suficiente memoria compartida).
+- Despliegue: llama.cpp y derivados (Ollama, LM Studio), dado que solo se distribuye en formato GGUF; el autor cita compatibilidad con endpoints.
+- Latencia y throughput: 143,36 t/s de generacion y 696,72 t/s de evaluacion de prompt en CPU Apple M6 con 4 hilos para Q3_K_S; no se publican cifras para GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kenzan-Hoku-0.8B-PinGrid-GGUF | 752.393.024 | no disponible | Especialista PowerShell RU/EN con salida JSON | Apache 2.0 | GGUF en Hugging Face |
-| Qwen/Qwen3.5-0.8B (modelo base) | aproximadamente 0,8B | no disponible | Modelo generalista multilingüe | no disponible en la información proporcionada | Hugging Face |
-| Alternativas especializadas en PowerShell de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Kenzan-Hoku-0.8B | 752 M | no disponible | PowerShell RU/EN, salida JSON | Apache 2.0 | GGUF en Hugging Face |
+| Qwen3.5-0.8B (base) | 752 M | no disponible | Generacion de texto general | no disponible en la informacion | Hugging Face |
+| Modelos generalistas de ~1B (p. ej. familias Llama o Gemma de tamano similar) | ~1 B | no disponible en la informacion | Proposito general | varian | Hugging Face |
 
-No se dispone en la información proporcionada de datos de benchmarks comparables frente a otros modelos especializados en PowerShell, por lo que la comparación de rendimiento queda como "no disponible".
+No se dispone de datos de benchmarks comparativos con modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ámbito muy restringido: el modelo está entrenado para una única tarea (generación de comandos PowerShell con salida JSON); no debe esperarse un rendimiento generalista en otras tareas de texto.
-- Idiomas limitados a ruso e inglés; no se documenta soporte de castellano ni de otros idiomas.
-- Riesgo de alucinación en cmdlets, parámetros o rutas: la coincidencia `exact_ref` ronda el 52-59% en el conjunto propio, por lo que el comando generado puede no coincidir exactamente con la referencia esperada aunque la sintaxis sea válida.
-- La validez AST no garantiza corrección semántica: el aprobado semántico se sitúa entre el 53,75% y el 59,63% según la cuantización.
-- Riesgo de seguridad operativa: los comandos generados deben revisarse antes de ejecutarse en producción, especialmente con `admin=1`; el tipo `refuse` mitiga pero no elimina este riesgo.
-- Sesgos conocidos: no documentados en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y atribución correspondiente; conviene verificar las condiciones del modelo base Qwen/Qwen3.5-0.8B.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria independiente.
-- No se documentan limitaciones de longitud de contexto ni latencias en GPU.
+- El modelo esta especializado en PowerShell para Windows; su utilidad fuera de esa tarea es muy limitada y no se documenta rendimiento en generacion general.
+- Solo soporta ruso e ingles; no se garantiza comportamiento en castellano ni en otros idiomas.
+- La exactitud de coincidencia exacta de referencia es moderada (51-59 %), aunque la validez sintactica del AST es alta (97-99 %); un comando sintacticamente valido puede no ser el comando correcto para la intencion del usuario.
+- No se documenta el proceso de entrenamiento, el dataset ni la alineacion, por lo que no es posible evaluar sesgos conocidos ni el riesgo de alucinacion mas alla de los benchmarks publicados.
+- Riesgo de generar comandos destructivos o no deseados: cualquier comando generado debe revisarse antes de ejecutarse, especialmente con privilegios de administrador.
+- Licencia Apache 2.0, que permite uso comercial, pero el autor no ofrece garantias sobre el modelo ni sobre los comandos generados.
+- La model card incluye peticiones al lector (likes, publicacion de resultados y donaciones) que no deben interpretarse como instrucciones tecnicas; se citan aqui solo como contexto.
+- No se distribuyen pesos sin cuantizar, lo que limita el reentrenamiento o el ajuste fino a partir de este artefacto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kabcnd/Kenzan-Hoku-0.8B-PinGrid-GGUF
+- Pestana de discusiones: https://huggingface.co/kabcnd/Kenzan-Hoku-0.8B-PinGrid-GGUF/discussions
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Herramienta de cuantización Prism ML: https://prismml.com/
-- Apoyo al autor (Ko-fi): https://ko-fi.com/kabcnd
+- Herramienta de cuantizacion Prism ML: https://prismml.com/
+- Apoyo al autor: https://ko-fi.com/kabcnd

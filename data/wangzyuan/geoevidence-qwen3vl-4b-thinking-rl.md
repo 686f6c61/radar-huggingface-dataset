@@ -2,102 +2,92 @@
 
 ## Resumen
 
-GeoEvidence-Qwen3VL-4B-Thinking-RL es un ajuste fino mediante aprendizaje por refuerzo (RL) del modelo multimodal Qwen/Qwen3-VL-4B-Thinking, publicado por el usuario wangzyuan. No se trata de un modelo final empaquetado para distribución general, sino de un repositorio que almacena los checkpoints de los experimentos denominados GeoEvidence 4B answer-RL, orientados a respuesta de preguntas visuales sobre evidencia geográfica (visual-question-answering con señal de evidencia). El autor mantiene dos líneas de ejecución diferenciadas que parten del mismo modelo base: una de ajuste restringido a la torre de visión (vision-only) y otra de ajuste de todos los parámetros (full-parameter).
+GeoEvidence-Qwen3VL-4B-Thinking-RL es un conjunto de checkpoints experimentales derivados de Qwen/Qwen3-VL-4B-Thinking, el modelo vision-lenguaje de 4 mil millones de parametros desarrollado por Alibaba Qwen. El autor del repositorio, identificado como wangzyuan, lo publica como almacen de resultados de sus experimentos de aprendizaje por refuerzo orientados a respuestas (answer-RL) sobre la tarea de respuesta a preguntas visuales con evidencia geografica, bajo el nombre de proyecto GeoEvidence.
 
-El modelo hereda del base una arquitectura transformer multimodal densa de aproximadamente 4 000 millones de parámetros en su variante "Thinking", es decir, con modo de razonamiento explícito antes de emitir la respuesta. El repositorio ocupa 688 GB e incluye checkpoints intermedios organizados por ejecución y por paso de entrenamiento (`runs/<run_name>/global_step_<N>/`), lo que refleja un uso de almacenamiento propio de investigación más que de inferencia directa.
+El modelo no introduce una arquitectura nueva: hereda la de Qwen3-VL-4B-Thinking y se limita a un ajuste fino con RL. El repositorio distingue dos configuraciones de entrenamiento, una restringida a vision y otra de parametros completos, ambas partiendo del mismo modelo base y con nombres de ejecucion separados. Los checkpoints se organizan en rutas del tipo runs/<run_name>/global_step_<N>/, y el modelo cargable de cada checkpoint se encuentra en la subcarpeta actor/huggingface/.
 
-Su relevancia es acotada pero específica: sirve como artefacto reproducible para investigar RL post-entrenamiento sobre modelos de visión-lenguaje aplicados a dominios de evidencia visual y geográfica. La evaluación se realiza sobre el conjunto congelado Final483, cuyos detalles de prompt, protocolo de decodificación y resultados se encuentran en un registro de experimento del proyecto que no es público. El repositorio no incluye model card completa, licencia declarada ni resultados de benchmarks publicados.
+La relevancia es acotada y de caracter experimental: se trata de un repositorio privado hecho publico con fines de trazabilidad de experimentos, sin model card descriptiva de capacidades, sin licencia declarada y con un tamano de repositorio de 919,5 GB que refleja la acumulacion de multiples checkpoints intermedios. La evaluacion se realiza sobre un conjunto congelado denominado Final483.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal denso (vision-language) heredado de Qwen/Qwen3-VL-4B-Thinking, con modo de razonamiento ("thinking") |
-| Parametros totales | Aproximadamente 4B (denominacion del modelo base; el repositorio no publica el recuento exacto) |
-| Parametros activos | No aplica: el modelo base es denso, no MoE |
-| Longitud de contexto | No disponible en la informacion de este repositorio; segun la documentacion publica del modelo base Qwen3-VL, soporta contexto largo (256K tokens, ampliable) |
-| Tipos de cuantizacion | No disponibles; el repositorio solo publica pesos en precision de entrenamiento (safetensors). No se incluyen versiones GGUF, AWQ ni GPTQ |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible (el repositorio no declara licencia; la del modelo base debe verificarse en su propio repositorio) |
-| Formato de pesos | safetensors (libreria transformers); el modelo cargable de cada checkpoint esta en la subcarpeta `actor/huggingface/` |
-| Tamano del repositorio | 688 GB (incluye multiples checkpoints de entrenamiento, no solo un modelo final) |
-| Fecha de creacion / actualizacion | 18 de septiembre de 2026 / 23 de septiembre de 2026 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Transformer vision-lenguaje (heredada de Qwen3-VL-4B-Thinking) |
+| Parametros totales | 4B (aproximado, segun el modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizar en el repo) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 919,5 GB (multiples checkpoints) |
+| Modelo base | Qwen/Qwen3-VL-4B-Thinking |
+| Libreria | transformers |
+| Tarea declarada | reinforcement-learning / visual-question-answering |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-VL-4B-Thinking: un transformer multimodal denso que combina un codificador de visión con un decodificador de lenguaje autorregresivo y que, en la variante "Thinking", genera una traza de razonamiento antes de la respuesta final. Este repositorio no modifica esa arquitectura; lo que cambia es el proceso de post-entrenamiento aplicado sobre ella mediante aprendizaje por refuerzo, con el objetivo declarado de mejorar la respuesta basada en evidencia visual.
+La arquitectura subyacente es la de Qwen3-VL-4B-Thinking, un transformer multimodal que procesa imagenes y texto y que incorpora un modo de razonamiento explicito mediante etiquetas think. El repositorio no documenta cambios estructurales sobre esa base: el trabajo consiste en ajuste fino con aprendizaje por refuerzo sobre respuestas, con dos variantes, una que entrena solo componentes de vision y otra que actualiza todos los parametros.
 
-El entrenamiento se organiza en dos ejecuciones con nombres distintos que comparten el mismo punto de partida: una de ajuste vision-only, que actualiza únicamente componentes de la torre de visión, y otra full-parameter, que actualiza la totalidad del modelo. Los checkpoints se suben por paso global y quedan registrados en el fichero marcador `GR1_HF_SYNC.json` del output de entrenamiento, que anota el nombre de la ejecución, el paso y el ID de commit tras verificar la subida. No se especifican en la información disponible el volumen de tokens de entrenamiento, la composición del dataset, la receta de RL (algoritmo, recompensa, hiperparámetros) ni si hubo fases previas de SFT o DPO.
-
-La evaluación se realiza con el conjunto congelado Final483, y el protocolo exacto de prompt y decodificación se remite al registro de experimento del proyecto, que no es público. Como innovación destacable, cabe señalar el enfoque metodológico (RL sobre tarea de evidencia visual con evaluación congelada y versionado por commit) más que cualquier cambio arquitectónico, que no se documenta.
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset de RL, la funcion de recompensa, el algoritmo concreto (por ejemplo GRPO u otro) ni si hubo etapas adicionales de SFT o DPO. El marcador GR1_HF_SYNC.json sugiere un pipeline de sincronizacion de checkpoints hacia Hugging Face tras verificacion de la subida. La evaluacion se realiza sobre el conjunto congelado Final483, cuyo contenido, tamano real y protocolo de decodificacion no se detallan en la model card.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: al derivar de Qwen3-VL-4B-Thinking, conserva la capacidad de razonar sobre imagenes antes de responder (modo thinking), aunque el ajuste RL puede haber especializado su comportamiento hacia dominios de evidencia.
-- Respuesta a preguntas visuales (VQA): capacidad central del ajuste, orientada a responder preguntas sobre imagenes aportando evidencia visual.
-- Analisis de evidencia geografica y geoespacial: el nombre del proyecto y sus etiquetas (`geoevidence`) apuntan a tareas de verificacion de afirmaciones a partir de imagenes de tipo geografico o satelital.
-- Procesamiento de imagenes: entrada de vision con salida en lenguaje natural; el detalle de resolucion, numero de imagenes por prompt y soporte de video no esta disponible.
-- Tool calling / function calling: no confirmado en la informacion disponible para este ajuste (el modelo base podria soportarlo, pero no hay verificacion aqui).
-- Capacidades de agente y razonamiento multi-paso: no confirmadas ni evaluadas en la informacion disponible.
-- Capacidades multilingues: no disponibles; el repositorio no declara idiomas soportados.
-- Modo thinking: heredado del modelo base, con generacion de traza de razonamiento previa a la respuesta.
+- Respuesta a preguntas visuales (VQA) sobre imagenes, con enfasis en tareas que requieren localizar o justificar evidencia geografica.
+- Razonamiento multimodal con modo de pensamiento, heredado del modelo base Qwen3-VL-4B-Thinking (etiquetas think).
+- Procesamiento de imagenes junto con instrucciones textuales en una unica conversacion.
+- Generacion de texto descriptivo y explicativo a partir de contenido visual.
+- Las capacidades de tool calling, function calling, agentes multi-paso, codigo, matematicas y audio no estan documentadas para este ajuste y deben considerarse no disponibles.
+- Cobertura multilingue: no disponible.
 
 ## Casos de uso
 
-- Analisis de imagenes satelitales o aereas: el modelo se usaria para responder preguntas concretas sobre el contenido de la imagen (presencia de infraestructura, cambios en el terreno, tipos de cobertura) apoyandose en el modo thinking para justificar la respuesta con evidencia observable.
-- Verificacion de afirmaciones geograficas: dado un texto y una imagen de respaldo, comprobar si la evidencia visual sostiene la afirmacion, un caso de uso alineado con la etiqueta `geoevidence` del repositorio.
-- Investigacion en RL post-entrenamiento multimodal: servir como artefacto reproducible para comparar el efecto de ajustar solo la torre de vision frente a ajustar todos los parametros sobre la misma tarea y el mismo conjunto de evaluacion (Final483).
-- Anotacion asistida de datasets de vision-lenguaje: preetiquetar pares imagen-pregunta-respuesta en dominios geoespaciales para revision humana posterior, aprovechando el razonamiento explicito del modelo.
-- Asistencia documental en ciencias de la tierra: extraer y resumir observaciones a partir de figuras, mapas y capturas incluidas en informes tecnicos, con trazabilidad de la evidencia citada.
-- Evaluacion comparativa de checkpoints intermedios: al publicarse checkpoints por paso global, permite estudiar la evolucion del rendimiento durante el entrenamiento RL sin necesidad de reentrenar, util para equipos que investigan dinamicas de RL.
-- Control de calidad en pipelines de datos geograficos: filtrar automaticamente imagenes que no aportan evidencia suficiente o que contradicen la etiqueta asignada por un anotador.
-- Formacion y divulgacion tecnica: generar explicaciones paso a paso sobre interpretacion de imagenes geograficas, siempre que la salida se revise por un experto dado el riesgo de alucinacion.
+- Investigacion en aprendizaje por refuerzo multimodal: el repositorio permite reproducir y comparar las dos configuraciones de entrenamiento (solo vision frente a parametros completos) partiendo del mismo modelo base y con checkpoints intermedios identificados por paso global.
+- Analisis de evidencia visual en imagenes georreferenciadas: el modelo puede recibir una imagen y una pregunta y generar una respuesta con justificacion, util en tareas de verificacion de contenido geografico.
+- Evaluacion comparativa de checkpoints: al conservar multiples pasos de entrenamiento en runs/<run_name>/global_step_<N>/, permite trazar la evolucion del rendimiento sobre Final483 y detectar sobreajuste o degradacion.
+- Prototipado de asistentes de analisis de imagenes satelitales o mapas: el modelo puede describir elementos visibles y responder preguntas acotadas sobre ellos, siempre con validacion humana.
+- Generacion de datos sinteticos anotados: las respuestas con razonamiento pueden servir como material de partida para construir conjuntos de entrenamiento supervisado, sujeto a revision.
+- Docencia y divulgacion tecnica: sirve como ejemplo practico de ajuste con RL sobre un VLM pequeno (4B) y de organizacion de experimentos con checkpoints versionados.
+- Integracion en pipelines de transformers: al ser compatible con la libreria transformers y con endpoints, puede desplegarse mediante scripts estandar de inferencia para pruebas internas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona que la evaluacion se realiza sobre el conjunto congelado Final483 y que los resultados y el protocolo exacto residen en el registro de experimento del proyecto, sin que dichos datos sean accesibles publicamente. No se dispone de cifras de MMLU, HumanEval, GSM8K, MMMU, DocVQA ni de ninguna otra referencia comparable.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluacion sobre el conjunto congelado Final483, pero no incluye cifras, metricas ni comparaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo denso de ~4B parametros, mas torre de vision y cache KV): aproximadamente 9-11 GB en bf16, 5-7 GB en int8 y 3-5 GB en 4 bits. Son estimaciones basadas en el tamano del modelo base; el repositorio no publica mediciones.
-- GPU recomendadas: NVIDIA A100 40/80 GB, H100, L40S o A10G para despliegue en servidor; RTX 4090, RTX 4080, RTX 3090 o RTX 3060 de 12 GB para uso local.
-- Compatibilidad con GPU de consumo: si, previsiblemente cabe en tarjetas de 8-12 GB si se aplica cuantizacion, aunque el repositorio no publica pesos cuantizados y habria que generarlos.
-- Opciones de despliegue: transformers (libreria declarada en el repositorio, cargando la subcarpeta `actor/huggingface/` del checkpoint deseado), vLLM y TGI para servicio con throughput alto, y llama.cpp u Ollama solo si se convierte previamente a GGUF, conversion que no se distribuye aqui.
-- Almacenamiento: el repositorio completo ocupa 688 GB, por lo que conviene descargar unicamente el checkpoint y la subcarpeta del modelo cargable que se vayan a usar, no el conjunto.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 4B en precision bf16, se requiere aproximadamente 8-9 GB solo para pesos, mas memoria para el codificador visual, el KV cache y activaciones; en cuantizacion de 8 bits o 4 bits el requisito baja, pero el repositorio no publica versiones GGUF ni cuantizadas.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, una GPU con 16-24 GB (por ejemplo RTX 4090, L4, A10G) seria suficiente para inferencia en bf16 con contexto moderado; A100 o H100 para mayor throughput o contextos largos.
+- Cabe en GPU de consumo: previsiblemente si en tarjetas con 16 GB o mas en bf16, y en 8-12 GB con cuantizacion, aunque no hay confirmacion del autor.
+- Opciones de despliegue: transformers es la libreria declarada; vLLM, TGI, llama.cpp u Ollama no estan confirmados para este checkpoint concreto.
+- Latencia y throughput: no disponibles.
+- Nota de almacenamiento: el repositorio completo ocupa 919,5 GB por la acumulacion de checkpoints; conviene descargar unicamente la subcarpeta actor/huggingface/ del paso deseado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| GeoEvidence-Qwen3VL-4B-Thinking-RL | ~4B | No disponible en este repositorio | No disponible | Repositorio publico de checkpoints, 0 descargas, 0 likes |
-| Qwen/Qwen3-VL-4B-Thinking (modelo base) | ~4B | Contexto largo (256K tokens, ampliable, segun documentacion del modelo base) | Debe verificarse en el repositorio del modelo base | Modelo publico y estable, con model card |
-| Qwen/Qwen3-VL-8B-Thinking (hermano mayor de la misma familia) | ~8B | Contexto largo, segun documentacion del modelo base | Debe verificarse en el repositorio del modelo base | Modelo publico y estable, con model card |
-| Ajustes RL de VLM de ~4B publicados por terceros | Variable | Variable | Frecuentemente no declarada | Calidad y licencia muy heterogeneas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GeoEvidence-Qwen3VL-4B-Thinking-RL | 4B | no disponible | VQA con RL sobre Qwen3-VL-4B-Thinking | no disponible | Hugging Face, experimental |
+| Qwen/Qwen3-VL-4B-Thinking (base) | 4B | no disponible en esta ficha | VLM con modo de razonamiento | no disponible en esta ficha | Hugging Face, oficial |
+| Otros VLM de 4B de la familia Qwen3-VL | 4B | no disponible | VLM generalista | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparado entre estas opciones en la informacion proporcionada, por lo que la comparacion se limita a parametros, contexto declarado, licencia y disponibilidad. En la practica, la alternativa mas directa y mejor documentada es el propio modelo base sin ajustar.
+La comparacion con alternativas de otros fabricantes no puede completarse con datos verificados en la informacion disponible; se indica como no disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card completa: no hay descripcion de datos de entrenamiento, hiperparametros, funcion de recompensa ni criterios de seleccion de checkpoints, lo que dificulta reproducir o auditar el ajuste.
-- Licencia no declarada: el repositorio no especifica licencia. Antes de cualquier uso comercial es imprescindible verificar la licencia del modelo base Qwen/Qwen3-VL-4B-Thinking y aclarar la del ajuste, que puede estar sujeta a los terminos del proyecto original.
-- Riesgo de sobreajuste al dominio de evidencia geografica: el ajuste RL esta especializado en una tarea concreta y puede degradar capacidades generales del modelo base fuera de ese dominio.
-- Riesgo de alucinacion en la justificacion de evidencia: el modo thinking puede producir razonamientos plausibles pero no sustentados en la imagen, algo especialmente delicado en tareas de verificacion.
-- Idiomas no declarados: se desconoce el comportamiento multilingue tras el ajuste; conviene validar en el idioma de destino antes de desplegar.
-- Contexto no confirmado: no hay confirmacion de que el ajuste preserve la ventana de contexto larga del modelo base, ni de como se comporta con multiples imagenes o entradas largas.
-- Ausencia de benchmarks publicos: no hay evidencia cuantitativa de mejora frente al modelo base, mas alla de la mencion al conjunto Final483 cuyos resultados no se publican.
-- Estructura del repositorio poco convencional: los pesos cargables no estan en la raiz, sino en `runs/<run_name>/global_step_<N>/actor/huggingface/`, y el tamano total de 688 GB hace inviable una descarga ingenua.
-- Senal de adopcion nula: 0 descargas y 0 likes en la fecha de consulta, sin comunidad que haya validado el artefacto.
-- Sin garantias de mantenimiento: se trata de un repositorio de experimentos privados hechos publicos, no de un modelo con ciclo de versiones y soporte.
-- Fechas de creacion y actualizacion poco habituales (septiembre de 2026): conviene verificar la procedencia y el contenido real de los checkpoints antes de confiar en ellos.
+- Repositorio de caracter experimental: la model card lo describe como repositorio privado de checkpoints de experimentos, no como un modelo listo para produccion.
+- Ausencia de licencia declarada: no se especifican condiciones de uso comercial, por lo que no debe asumirse permiso de explotacion hasta consultar al autor y la licencia del modelo base.
+- Idiomas no documentados: se desconoce la cobertura linguistica real del ajuste.
+- Riesgo de alucinacion: como VLM generativo, puede producir descripciones o justificaciones plausibles pero incorrectas sobre la imagen, especialmente en tareas de localizacion o evidencia geografica.
+- Sesgos: no documentados; hereda los del modelo base y los del dataset de RL, que tampoco se describe.
+- Evaluacion limitada: solo se menciona el conjunto Final483, sin cifras publicadas ni comparacion con el modelo base, lo que impide cuantificar la mejora del ajuste.
+- Trazabilidad incompleta: no se detallan hiperparametros, funcion de recompensa ni protocolo de decodificacion en la model card, solo una referencia a un registro de experimento externo no enlazado.
+- Coste de almacenamiento: 919,5 GB de repositorio; descargar el conjunto completo es inviable en la mayoria de entornos, hay que seleccionar archivos concretos.
+- Compatibilidad: aunque se etiqueta como endpoints_compatible y transformers, no hay garantia de soporte en servidores de inferencia de alto rendimiento sin validacion previa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wangzyuan/GeoEvidence-Qwen3VL-4B-Thinking-RL
+- Repositorio Hugging Face: https://huggingface.co/wangzyuan/GeoEvidence-Qwen3VL-4B-Thinking-RL
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Thinking
-- Familia Qwen3-VL (modelos relacionados): https://huggingface.co/Qwen
-- Repositorio de codigo del modelo base: no disponible en la informacion proporcionada
-- Paper o informe tecnico del modelo base: no disponible en la informacion proporcionada
-- Registro de experimento con el protocolo y los resultados sobre Final483: no disponible publicamente
-- Demo o espacio de inferencia: no disponible
+- Perfil del autor: https://huggingface.co/wangzyuan
+- Paper, blog, repositorio de codigo o demo del proyecto GeoEvidence: no disponibles en la informacion proporcionada.

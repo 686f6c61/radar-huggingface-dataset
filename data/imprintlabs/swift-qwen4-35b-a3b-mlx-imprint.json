@@ -5,7 +5,7 @@
   "author": "imprintlabs",
   "url": "https://huggingface.co/imprintlabs/Swift-Qwen4-35B-A3B-MLX-Imprint",
   "created_at": "2026-12-13T02:15:24.000Z",
-  "updated_at": "2026-12-13T02:57:51.000Z",
+  "updated_at": "2026-12-13T05:10:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "3-bit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 3,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 55964573296,

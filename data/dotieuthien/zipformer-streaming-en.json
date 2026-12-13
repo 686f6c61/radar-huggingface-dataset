@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "dotieuthien/zipformer-streaming-en",
+  "slug": "dotieuthien-zipformer-streaming-en",
+  "author": "dotieuthien",
+  "url": "https://huggingface.co/dotieuthien/zipformer-streaming-en",
+  "created_at": "2026-12-13T06:29:53.000Z",
+  "updated_at": "2026-12-13T06:32:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "k2",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "k2",
+    "safetensors",
+    "zipformer",
+    "transducer",
+    "rnnt",
+    "streaming",
+    "icefall",
+    "automatic-speech-recognition",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 65597914,
+  "parameters_human": "65.6M",
+  "storage_bytes": 262748877,
+  "storage_human": "263 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

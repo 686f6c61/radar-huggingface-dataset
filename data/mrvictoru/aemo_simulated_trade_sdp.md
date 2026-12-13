@@ -2,92 +2,101 @@
 
 ## Resumen
 
-El dataset `mrvictoru/AEMO_simulated_trade_sdp` es un corpus de trayectorias offline diseñado para el entrenamiento de modelos de tipo Decision Transformer en el ámbito del trading de baterías de almacenamiento energético en el mercado eléctrico mayorista australiano (National Electricity Market, NEM). Ha sido desarrollado por mrvictoru como parte del proyecto de investigación `energydecision`, y constituye la etapa B (teacher) del pipeline: las trayectorias se generan reproduciendo un ejecutor SDP/MPC "honesto" (no clairvoyante) sobre datos históricos de AEMO, de modo que cada fila contiene una tripleta autoconsistente de observación normalizada, acción de 9 dimensiones y recompensa.
+AEMO SDP-Teacher Decision Transformer es un modelo de aprendizaje por refuerzo offline diseñado para la operación de una batería en el mercado eléctrico australiano (National Electricity Market, NEM). Lo desarrolla mrvictoru como parte del benchmark `energydecision` y se distribuye como un Decision Transformer de 8 bloques que aprende, a partir de trayectorias generadas por un planificador SDP (programación dinámica estocástica), una política de despacho de energía y de ofertas en los servicios auxiliares (FCAS). El modelo destila a un profesor que es honesto (no clarividente) y consciente de la degradación de la batería, de modo que la política final no necesita ejecutar ningún solver en el bucle de control: la señal de retorno objetivo `J_t(soc)` se calcula previamente.
 
-El dataset se compone de dos archivos Parquet que representan dos políticas docentes distintas: una conservadora (con coste de degradación alto, `deg_cost_per_mwh=50`) y otra agresiva (con coste de degradación bajo, `deg_cost_per_mwh=20`). Juntos abarcan el espectro de compromiso entre participación en el mercado de servicios auxiliares de control de frecuencia (FCAS) y arbitraje de energía. La relevancia actual radica en que proporciona datos de alta calidad, generados con un planificador óptimo estocástico, para entrenar agentes de RL offline en un dominio con aplicaciones industriales directas y con una estructura de recompensa realista (beneficio económico menos coste de degradación).
+La relevancia actual del modelo radica en que aborda dos problemas prácticos del arbitraje con almacenamiento: la dependencia de un optimizador en línea (costoso y frágil) y la modelización realista del desgaste. La versión physics-v2, publicada en septiembre de 2026, corrige errores de física de degradación y de eficiencia (rendimiento de ida y vuelta de 0,80, envejecimiento de calendario y unidades de rainflow corregidas) y recalibra el profesor con un factor `deg_calibration` de 0,12. El resultado se compara favorablemente con políticas PPO entrenadas durante 4 millones de pasos, aunque la ventaja depende de la semilla.
 
-## Especificaciones técnicas
+Se trata de un modelo pequeño en parámetros (8 bloques, dimensión oculta 768) pero con un repositorio de 5,1 GB, dominado por los pesos y los artefactos de entrenamiento. La longitud de contexto efectiva está acotada por `rope_max_position=630` y `max_timestep=2016`, adecuada para horizontes de planificación de episodios de mercado. La licencia MIT permite uso comercial sin restricciones significativas.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Formato de archivos | Parquet (2 archivos) |
-| Filas por archivo | 3.133.440 (≈3,13 M) |
-| Episodios por archivo | 320 |
-| Regiones cubiertas | NSW1, QLD1, SA1, TAS1, VIC1 |
-| Tamaños de batería | medium_1c (10 MWh), fast_375c (8 MWh), large_07c (50 MWh), small_05c (2 MWh) |
-| Horizontes temporales | corto (≈14 días) y medio (≈8 semanas) |
-| Rango temporal de los datos | 2021–2023 |
-| Columnas | step, norm_observation, raw_observation, action, reward, info, episode_id, source_policy, region, battery |
-| Dimensión de observación | 18 (tiempo, precio, demanda, 8 precios FCAS, fracción solar/eólica, SOC) |
-| Dimensión de acción | 9 (despacho de energía + 8 ofertas FCAS) |
+| Arquitectura | Decision Transformer (transformer decoder causal) con GQA y QK-Norm |
+| Parametros totales | no disponible (8 bloques, hidden dim 768; pesos con weight tying) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | `rope_max_position=630`, `max_timestep=2016` |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch `.pt`, no se documentan variantes GGUF/AWQ) |
+| Idiomas soportados | en (el modelo no procesa lenguaje natural; la etiqueta se refiere al idioma de la documentación) |
 | Licencia | MIT |
-| Idioma de los metadatos | en |
-| Tamaño total del dataset | no disponible |
-| Pipeline de Hugging Face | no disponible |
+| Formato de pesos | PyTorch `.pt` (checkpoint) con sidecar `.pt.meta.json` |
+| Dimension de estado / accion | 18 / 9 (`full_fcas`) |
+| Cabeza de accion | Mixta (Tanh para energia, Sigmoid para FCAS) |
+| `return_scale` | 23.284,83 (calibrado en entrenamiento, especifico del checkpoint) |
 
 ## Arquitectura y entrenamiento
 
-Este dataset no es un modelo, sino un corpus de entrenamiento. Su generación sigue un proceso en tres etapas documentado en el repositorio `energydecision`:
+El modelo es un Decision Transformer con 8 bloques y dimensión oculta 768, atención con grouped-query attention (12 cabezas de query y 6 de key/value) y QK-Norm. Usa RoPE con `rope_max_position` de 630 y `max_timestep` de 2016, FFN con SwiGLU y dropout de 0,15, y weight tying entre la embedding de entrada y la cabeza de salida. La cabeza de acción es mixta: la dimensión 0 representa el despacho de energía en [-1, 1] mediante Tanh y las dimensiones 1 a 8 son ofertas FCAS en [0, 1] mediante Sigmoid (RAISEREG, LOWERREG, RAISE6SEC, LOWER6SEC, RAISE60SEC, LOWER60SEC, RAISE5MIN, LOWER5MIN). El estado de entrada es un vector de 18 dimensiones normalizado con características temporales, precio RRP, demanda, ocho precios FCAS, mix de generación y estado de carga (SOC).
 
-1. **Construcción del pronóstico**: se genera un pronóstico estacional de precios por hora del día a partir exclusivamente de datos de entrenamiento (2021–2023), excluyendo deliberadamente los picos de precio para que el planificador no tenga ventaja informativa sobre eventos extremos.
-2. **Planificación energética con SDP**: un programa dinámico estocástico (`AEMOSDPSolver`) realiza inducción hacia atrás sobre el pronóstico para decidir el despacho de energía, incorporando un modelo de degradación rainflow y un coste lineal de throughput. El resultado es una política de despacho óptima bajo incertidumbre, pero sin acceso a precios futuros realizados (honesta).
-3. **Asignación de FCAS**: un post-procesador greedy asigna el headroom residual de la batería a los servicios de subida/bajada de frecuencia mejor pagados en cada intervalo de 5 minutos.
-
-La combinación de los dos archivos (conservador y agresivo) permite que un modelo entrenado con condicionamiento por *return-to-go* (RTG) seleccione el punto de operación deseado en inferencia, ya que las recompensas reflejan el beneficio real obtenido bajo cada política.
+El entrenamiento es offline RL por destilación de planificador: se generan trayectorias con un profesor SDP consciente del desgaste y se condiciona al transformer con el retorno objetivo `J_t(soc)` por episodio. El corpus publicado (`dt_trajectories_jtsoc_v2cal_conservative.parquet`) contiene 320 episodios y 3,13 millones de filas, generado con `--deg-calibration 0.12` y `--rtg-mode j_t_soc`. La innovación principal es que el solver no interviene en la inferencia: la señal `J_t(soc)` está precalculada, lo que reduce la latencia del bucle de control. La versión physics-v2 corrige cuatro errores: la inferencia de corriente por rainflow usaba %SoC/hora en lugar de C-rate (unas 100 veces mayor), el estimador de degradación del planificador devolvía siempre cero, el desgaste por paso sobrecontaba 8,4 veces el desgaste real por ciclo y había un bug de signo en el despacho `J_t(soc)` con impacto y otro en `return_scale` del runner de evaluación.
 
 ## Capacidades
 
-- **Entrenamiento de Decision Transformers**: el esquema de columnas coincide con el `TrajectoryDataset` usado en `scripts/pretrain_decision_transformer.py` del repositorio `energydecision`. Permite entrenar un DT de 9 dimensiones de acción con cabeza mixta Tanh/Sigmoid.
-- **Condicionamiento por return-to-go**: al concatenar ambos archivos, el modelo puede seleccionar entre un comportamiento conservador (más FCAS, menos ciclos de energía) y uno agresivo (más arbitraje de energía, +57% de despacho energético) según el RTG proporcionado en inferencia.
-- **Datos normalizados y crudos**: cada fila incluye tanto la observación normalizada (lista de 18 floats) como la versión sin normalizar, facilitando tanto el entrenamiento directo como el análisis posterior.
-- **Cobertura geográfica y de configuración**: 5 regiones del NEM, 4 tamaños de batería y 2 horizontes de episodio, con 8 episodios por combinación, lo que proporciona diversidad suficiente para estudiar generalización.
-- **Recompensa autoconsistente**: la recompensa de cada paso es el beneficio real obtenido por la acción ejecutada bajo el entorno, no un valor simulado independiente, lo que evita inconsistencias entre observación, acción y retorno.
+- Generación de políticas de despacho de energía para una batería en el NEM australiano, con acción continua acotada.
+- Ofertas simultáneas en ocho mercados FCAS (regulación y reserva en distintas escalas temporales).
+- Razonamiento secuencial sobre horizontes de mercado mediante condicionamiento en retorno objetivo `J_t(soc)`.
+- Planificación consciente de la degradación: incorpora envejecimiento de calendario y por ciclos, con eficiencia de ida y vuelta de 0,80.
+- Evaluación fuera de distribución: el modelo se ha probado en datos de 2025 no vistos durante el entrenamiento.
+- No soporta tool calling, function calling ni agentes multi-paso en el sentido de los LLM; es un modelo de control, no un asistente conversacional.
+- No tiene capacidades multilingües, de visión ni de audio.
+- No dispone de modo de razonamiento explícito (thinking mode) ni etiquetas think.
 
 ## Casos de uso
 
-- **Entrenamiento de agentes RL offline para arbitraje de energía**: el dataset permite entrenar políticas que maximizan el beneficio comprando energía a precios bajos y vendiendo a precios altos, con un modelo de degradación realista. Un Decision Transformer entrenado sobre estas trayectorias puede desplegarse en un entorno de simulación o en producción con un pipeline de inferencia en tiempo real.
-- **Optimización de participación en mercados FCAS**: los datos incluyen ofertas de 8 servicios de control de frecuencia, lo que permite entrenar agentes que deciden cuánta capacidad residual dedicar a cada servicio según los precios instantáneos. Es útil para operadores de baterías que buscan maximizar ingresos auxiliares sin descuidar el arbitraje energético.
-- **Investigación en RL offline aplicado a energía**: el dataset sirve como banco de pruebas para algoritmos de *offline RL*, *behaviour cloning* condicionado por retorno o *sequence modelling*. Su estructura limpia y autoconsistente facilita la reproducción de experimentos.
-- **Simulación de estrategias de trading para baterías**: combinado con el entorno AEMO del repositorio `energydecision`, permite evaluar el rendimiento de políticas entrenadas frente a diferentes condiciones de mercado (estacionales, con o sin picos).
-- **Estudio del compromiso degradación vs. beneficio**: los dos archivos del dataset permiten analizar cuantitativamente cómo varía el beneficio económico al cambiar el coste de degradación, y cómo un modelo puede aprender a navegar ese trade-off mediante RTG.
-- **Generación de datos sintéticos para planificación energética**: las trayectorias pueden usarse como datos de demostración para *imitation learning* o para inicializar políticas que luego se refinan con *online RL*.
+- Arbitraje de energía en el NEM: el modelo decide la carga y descarga horaria de una batería a partir de precios RRP y estado de carga, sustituyendo a un solver SDP en producción y reduciendo la latencia por decisión.
+- Participación en mercados FCAS: genera ofertas simultáneas en ocho productos de reserva, lo que permite capturar ingresos adicionales al arbitraje energético sin un optimizador en línea.
+- Gestión de flotas de baterías residenciales o comerciales: al ser un checkpoint pequeño (8 bloques, 768 de dimensión), puede desplegarse por unidad o en un servicio centralizado que sirva a muchos activos.
+- Backtesting de estrategias de trading: el modelo sirve como política de referencia frente a la que comparar heurísticas o agentes PPO en simulaciones históricas de 2024 y 2025.
+- Investigación en RL offline y destilación de planificadores: el par profesor SDP / estudiante DT es un caso reproducible de destilación de políticas con restricciones físicas.
+- Evaluación de impacto de mercado: la variante con impacto por tramos permite estudiar cómo cambia el despacho cuando la propia acción del agente mueve el precio, con 8 de 9 celdas ganadas frente a PPO.
+- Docencia y experimentación: la licencia MIT y el corpus público permiten reentrenar y modificar la física de degradación sin restricciones legales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El dataset no incluye métricas de rendimiento de modelos entrenados sobre él, ni comparaciones con otras políticas de referencia más allá de los dos profesores SDP descritos.
+| Superficie | Este modelo | PPO 4M, media de 3 semillas | Ratio | IC 95% emparejado sobre Δ | n |
+|---|---:|---:|---:|---:|---:|
+| Estándar 2024 (5 regiones × 6 periodos) | 16.501 $/ep | 9.708 $ | 1,70× | [4.996, 8.695] | 30 |
+| Despacho emparejado (SA1 año completo) | 33.791 $/ep | 28.070 $ | 1,20× | [−1.769, 10.999] | 12 |
+| 2024 ampliado | 29.124 $/ep | 17.214 $ | 1,69× | [6.787, 20.435] | 30 |
+| 2025 fuera de distribución | 30.791 $/ep | 19.212 $ | 1,60× | [3.776, 24.888] | 6 |
+| Impacto de mercado (por tramos) | 8/9 victorias por celda | 133.056 $ | 1,60× | Δ 79.736 $ [29.842, 132.933] | 9 |
+
+La ventaja es positiva en las cuatro medias de identidad, pero el intervalo de confianza del despacho incluye cero y una semilla de PPO supera al modelo en las superficies de despacho, ampliada y 2025 fuera de distribución. Los ratios específicos por semilla de impacto son 2,26×, 0,91× y 2,96×.
 
 ## Requisitos de hardware
 
-- **Procesamiento del dataset**: no requiere GPU. Para cargar un archivo Parquet de ~3,13 M de filas con columnas de listas (18 y 9 floats) se recomienda al menos 8 GB de RAM; con Polars o PyArrow la carga es eficiente en CPU.
-- **Entrenamiento de un Decision Transformer**: para un modelo de 8 capas y 768 unidades ocultas (como el sugerido en el README) sobre este dataset, se recomienda una GPU con al menos 12 GB de VRAM (p. ej., RTX 3060/4070 o superior). Con lotes pequeños y *gradient accumulation* podría caber en 8 GB.
-- **Opciones de despliegue**: al ser un dataset, no aplica despliegue de inferencia. Para entrenamiento se puede usar PyTorch + Hugging Face Transformers o el código del repositorio `energydecision`. Para lectura eficiente se recomienda Polars o PyArrow.
-- **Latencia y throughput**: no disponible, depende del hardware y del modelo entrenado.
+- VRAM estimada para inferencia: no disponible con precisión; con 8 bloques y dimensión 768, el checkpoint cabe holgadamente en cualquier GPU consumer con 8 GB o más, aunque el tamaño exacto de los pesos no se documenta.
+- GPU recomendadas: cualquier GPU con soporte PyTorch (RTX 3060 en adelante); para barridos de evaluación a gran escala, A100 o H100 reducen el tiempo de simulación.
+- Cabe en GPU consumer: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y equivalentes.
+- Opciones de despliegue: PyTorch nativo con el checkpoint `.pt` y su sidecar `.pt.meta.json`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. La ventaja de diseño es que no hay solver en el bucle de decisión, solo una pasada del transformer con el prompt `J_t(soc)` precalculado.
 
 ## Comparativa con modelos similares
 
-No se trata de un modelo, sino de un dataset. Como referencia, se puede comparar con otros datasets de RL offline para energía:
-
-| Dataset | Formato | Filas | Regiones | Política generadora | Licencia |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `AEMO_simulated_trade_sdp` (este) | Parquet | 3,13 M × 2 | 5 (NEM) | SDP honesto + FCAS greedy | MIT |
-| `AEMO_simulated_trade` (anterior) | Parquet | no disponible | no disponible | SDP + pronósticos TTM | MIT |
-| Otros datasets públicos de RL offline (p. ej., D4RL) | HDF5/NumPy | variable | n/a | Mixta | Apache/MIT |
-
-La diferencia clave frente a `AEMO_simulated_trade` es que este dataset incorpora explícitamente la dimensión FCAS (9 acciones) y dos variantes de política docente que permiten condicionamiento por retorno, mientras que el anterior se centraba en arbitraje energético con pronósticos de un modelo fundacional de series temporales.
+| AEMO SDP-Teacher DT (este) | 8 bloques / 768 dim | `rope_max_position=630`, `max_timestep=2016` | 16.501 $/ep en 2024 estándar | MIT | Hugging Face |
+| PPO 4M (3 semillas, mismo benchmark) | no disponible | no aplica | 9.708 $/ep en 2024 estándar | no disponible | Referencia interna del benchmark |
+| Planificador SDP profesor | no disponible | no aplica | no disponible por separado | no disponible | Dependencia de generación de corpus |
+| SOC-waypoint DT (`energydecision-waypoint-dt`) | no disponible | no disponible | no disponible | no disponible | Hugging Face; solo para generación de corpus |
 
 ## Limitaciones y advertencias
 
-- **Datos limitados a 2021–2023**: el rango temporal es fijo y no incluye eventos posteriores como cambios regulatorios o crisis energéticas recientes. Para aplicaciones en producción, se necesitaría reentrenar con datos actualizados.
-- **Solo 5 regiones del NEM**: no cubre otras regiones australianas (p. ej., WEM de Australia Occidental) ni otros mercados internacionales.
-- **Política docente no clairvoyante**: aunque es honesta (no usa precios futuros), el pronóstico estacional excluye picos, lo que puede subestimar el valor de estrategias que aprovechan eventos extremos.
-- **Riesgo de sesgo en la generación**: la política FCAS es greedy y no considera interacciones entre servicios a lo largo del tiempo; esto puede limitar la riqueza de comportamientos aprendibles.
-- **Licencia MIT para el dataset, pero los datos subyacentes de AEMO pueden tener restricciones adicionales**: el autor no especifica si los datos de mercado de AEMO requieren atribución o tienen términos de uso propios. Conviene verificar antes de un uso comercial.
-- **Sin benchmarks publicados**: no hay evidencia empírica de que un modelo entrenado sobre este dataset supere a otras políticas, por lo que su eficacia debe validarse en cada caso.
+- La ventaja frente a PPO depende de la semilla: el intervalo de confianza del despacho incluye cero y una semilla de PPO supera al modelo en tres superficies.
+- El valor `return_scale` de 23.284,83 es específico del checkpoint y debe aplicarse en inferencia; no se reproduce exactamente como `p90(|J_t|)/10` del corpus publicado (recalculado ≈21.067).
+- El modelo está entrenado para el mercado australiano (AEMO/NEM) y no se ha validado en otros mercados sin reentrenamiento.
+- La física de degradación se ha corregido en physics-v2; los números anteriores a las correcciones A3, A4, A5, A6, B1, B4 y B8 son históricos y no deben citarse como vigentes.
+- Riesgo de alucinación en el sentido de políticas no realistas: al ser un modelo de control, puede producir acciones que violen restricciones físicas si se usa fuera de la distribución de estados de entrenamiento.
+- Sesgos conocidos: no documentados explícitamente; la política hereda los sesgos del profesor SDP y del corpus de 320 episodios, que puede no cubrir condiciones extremas de mercado.
+- Restricciones de licencia: MIT permite uso comercial, modificación y redistribución con atribución; no se documentan cláusulas adicionales.
+- El modelo no procesa lenguaje natural ni soporta tool calling; no debe presentarse como un LLM.
+- El corpus de entrenamiento depende de un modelo auxiliar (SOC-waypoint DT) que no es necesario en inferencia, pero cuya disponibilidad condiciona la reproducibilidad del entrenamiento.
 
 ## Enlaces
 
-- Dataset en Hugging Face: [https://huggingface.co/datasets/mrvictoru/AEMO_simulated_trade_sdp](https://huggingface.co/datasets/mrvictoru/AEMO_simulated_trade_sdp)
-- Repositorio fuente: [https://github.com/mrvictoru/energydecision](https://github.com/mrvictoru/energydecision)
-- Modelos preentrenados asociados: [https://huggingface.co/mrvictoru/energydecision-dt-v2](https://huggingface.co/mrvictoru/energydecision-dt-v2)
-- Dataset anterior relacionado: [https://huggingface.co/datasets/mrvictoru/AEMO_simulated_trade](https://huggingface.co/datasets/mrvictoru/AEMO_simulated_trade)
-- Documentación del entorno AEMO en el repositorio: [https://github.com/mrvictoru/energydecision/blob/main/docs/aemo/README.md](https://github.com/mrvictoru/energydecision/blob/main/docs/aemo/README.md)
+- Hugging Face: https://huggingface.co/mrvictoru/AEMO_simulated_trade_sdp
+- Dataset: https://huggingface.co/datasets/mrvictoru/AEMO_simulated_trade_sdp
+- Repositorio del benchmark: https://github.com/mrvictoru/energydecision
+- Informe de reentrenamiento PPO: https://github.com/mrvictoru/energydecision/blob/main/paper/audit/ppo_retrain_20261125.md
+- Modelo SOC-waypoint DT: https://huggingface.co/mrvictoru/energydecision-waypoint-dt
+- Script de generación de objetivos SOC-waypoint: https://github.com/mrvictoru/energydecision/blob/main/scripts/generate_soc_waypoint_targets.py

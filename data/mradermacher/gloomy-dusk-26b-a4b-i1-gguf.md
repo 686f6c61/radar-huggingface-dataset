@@ -2,50 +2,48 @@
 
 ## Resumen
 
-Gloomy-Dusk-26B-A4B-i1-GGUF es una cuantización en formato GGUF del modelo Gloomy-Dusk-26B-A4B, publicada por mradermacher. El modelo original lo desarrolla Sorihon y, por las etiquetas del repositorio (`mergekit`, `merge`), se trata de una fusión de modelos (model merge) más que de un entrenamiento desde cero. El sufijo "A4B" sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 4.000 millones de parámetros activos, aunque este dato no está confirmado en la información disponible.
+Gloomy-Dusk-26B-A4B-i1-GGUF es una colección de cuantizaciones GGUF del modelo Gloomy-Dusk-26B-A4B, publicada por el usuario mradermacher. El modelo original, desarrollado por Sorihon, es un merge de modelos construido con mergekit, según se deduce del tag `mergekit` y del campo `base_model` de la model card. La nomenclatura "26B-A4B" sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 26.000 millones de parámetros totales y alrededor de 4.000 millones de parámetros activos, aunque este dato no se confirma explícitamente en la información disponible.
 
-El modelo cuenta con 25.971.339.550 parámetros totales (unos 26.000 millones) según los pesos en safetensors del modelo base. Esta versión concreta ofrece cuantizaciones con imatrix (i1) en una amplia gama de tipos, desde IQ1_S (8,6 GB) hasta Q6_K (23,3 GB), lo que permite desplegarlo en hardware muy diverso. La model card indica que se trata de un modelo de visión, con archivos mmproj disponibles en el repositorio estático del mismo autor.
+El repositorio proporciona cuantizaciones de tipo imatrix (etiquetadas como i1) generadas con el formato GGUF, lo que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles. El tamaño del repositorio es de 309 GB, e incluye un fichero imatrix para que otros usuarios puedan generar sus propias cuantizaciones. El modelo está etiquetado como conversacional y en inglés.
 
-La relevancia de esta ficha radica en que es una de las pocas vías prácticas para ejecutar un modelo de ~26.000 millones de parámetros con capacidades multimodales en hardware de consumo, gracias a la compresión GGUF y a la posible arquitectura MoE que reduce los parámetros activos durante la inferencia. No obstante, la información pública es muy escasa: no hay benchmarks, no se especifica la licencia ni la longitud de contexto.
+La relevancia de esta publicación radica en que facilita el despliegue local de un modelo de gran tamaño mediante cuantizaciones de 1 a 6 bits, con opciones que van desde los 8,6 GB (IQ1_S) hasta los 23,3 GB (Q6_K). No se dispone de información sobre la licencia, los idiomas exactos soportados ni el pipeline de la tarea.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) segun el sufijo "A4B"; detalles no disponibles |
-| Parametros totales | 25.971.339.550 (~26B) |
-| Parametros activos | ~4B (inferido del sufijo "A4B"; no confirmado) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
-| Idiomas soportados | ingles (`language: en`) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (con fichero imatrix incluido) |
+| Arquitectura | Mezcla de expertos (MoE), inferida de la nomenclatura A4B; no confirmada explícitamente |
+| Parametros totales | 25.971.339.550 (≈26B) |
+| Parametros activos | No disponible (la nomenclatura A4B sugiere ≈4B activos) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (todas imatrix, prefijo i1) |
+| Idiomas soportados | Inglés (según la model card) |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (cuantizaciones i1); el modelo base está en safetensors según el campo de parámetros |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Sorihon/Gloomy-Dusk-26B-A4B está etiquetado con `mergekit` y `merge`, lo que indica que se ha generado mediante fusión de pesos de otros modelos, probablemente con la herramienta mergekit. No se dispone de información sobre los modelos de origen, la estrategia de fusión (SLERP, TIES, DARE, etc.) ni los datos de entrenamiento o ajuste posteriores. El sufijo "A4B" es coherente con una arquitectura de mezcla de expertos con unos 4.000 millones de parámetros activos por token, pero no hay confirmación explícita en la documentación disponible.
+El modelo base Gloomy-Dusk-26B-A4B es un merge creado con mergekit, según los tags de la model card. La nomenclatura "A4B" es característica de los modelos de mezcla de expertos con aproximadamente 4.000 millones de parámetros activos, aunque no se detalla la configuración exacta de expertos, el número de capas ni el mecanismo de enrutamiento. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-La model card del repositorio de cuantización no aporta detalles arquitectónicos adicionales. Sí indica que el modelo es multimodal (visión), con archivos mmproj gestionados en el repositorio estático. Las cuantizaciones i1 utilizan una matriz de importancia (imatrix) generada por el propio autor para mejorar la calidad de los cuantizados de baja precisión. No se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido.
+La contribución de mradermacher consiste en la generación de cuantizaciones imatrix (i1), que utilizan una matriz de importancia para ponderar la cuantización y preservar mejor la calidad en bits bajos. El repositorio incluye el fichero imatrix original (0,2 GB) para que otros usuarios puedan generar sus propias cuantizaciones. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta `conversational` indica que está orientado a diálogo.
-- Capacidades de visión: la model card lo describe explícitamente como modelo de visión, con archivos mmproj para procesar imágenes.
-- Soporte multilingüe limitado: la única lengua declarada es el inglés.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere que puede servirse mediante la infraestructura de Inference Endpoints de Hugging Face.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo de razonamiento (thinking mode): no disponible en la información proporcionada.
+- Generación de texto conversacional, según el tag `conversational`.
+- Capacidades multilingües limitadas al inglés según la model card.
+- No se documentan capacidades de razonamiento, código, matemáticas, visión o audio.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo de pensamiento (etiquetas think) ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Asistente conversacional autoalojado: el modelo puede desplegarse con llama.cpp u Ollama en una estación de trabajo con GPU de consumo usando cuantizaciones Q4_K_M (17,3 GB), adecuado para prototipos de chat con datos sensibles que no deben salir de la infraestructura local.
-- Análisis de imágenes en local: al ser un modelo de visión, puede emplearse para descripción de imágenes, extracción de texto de capturas o clasificación visual en entornos sin acceso a APIs en la nube, usando el fichero mmproj correspondiente.
-- Procesamiento por lotes de documentos escaneados: con la cuantización Q5_K_M (19,7 GB) y una GPU de 24 GB, se puede ejecutar un pipeline de OCR asistido y resumen de documentos en inglés.
-- Experimentación con fusiones de modelos: investigadores interesados en el impacto de mergekit sobre capacidades conversacionales y multimodales pueden usar este GGUF como referencia reproducible frente al modelo base en safetensors.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece 23 variantes de cuantización, lo que permite medir la degradación de calidad (perplejidad, coherencia) entre IQ1_S y Q6_K en una misma tarea, útil para estudiar el compromiso tamaño/calidad.
-- Despliegue en endpoints compatibles: gracias a la etiqueta `endpoints_compatible`, puede servirse como API HTTP interna para aplicaciones de chat o visión en equipos pequeños, con la cuantización IQ4_XS (14,4 GB) como opción equilibrada.
-- Prototipado en portátiles con GPU de 12-16 GB: las variantes IQ3_M (12,8 GB) o IQ4_XS (14,4 GB) permiten probar el modelo en GPUs como la RTX 4080 o 4070 Ti, aunque con pérdida de calidad respecto a Q5/Q6.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M (17,3 GB) permiten ejecutar el modelo en GPUs de consumo con 24 GB de VRAM, como la RTX 4090, mediante llama.cpp u Ollama.
+- Prototipado de asistentes conversacionales en inglés: el modelo está etiquetado como conversacional y puede emplearse para generar respuestas multi-turno en entornos de desarrollo sin conexión a servicios en la nube.
+- Experimentación con modelos MoE en hardware limitado: la naturaleza MoE con pocos parámetros activos (según la nomenclatura A4B) permite obtener velocidades de inferencia superiores a las de un modelo denso de 26B, lo que resulta útil para pruebas de concepto.
+- Investigación sobre cuantización: el repositorio incluye el fichero imatrix y múltiples niveles de cuantización, lo que permite estudiar el impacto de la cuantización en la calidad del modelo comparando distintos bits.
+- Evaluación comparativa de merges: al ser un merge de mergekit, puede utilizarse como referencia en estudios sobre el rendimiento de modelos fusionados frente a modelos entrenados desde cero.
+- Generación de texto en pipelines offline: para tareas de generación de texto por lotes en inglés donde no se requiera conexión externa, usando la cuantización Q5_K_M (19,7 GB) para mayor fidelidad.
 
 ## Benchmarks y rendimiento
 
@@ -53,43 +51,33 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: desde ~8,6 GB (IQ1_S) hasta ~23,3 GB (Q6_K), más el espacio para el contexto KV y, en su caso, el proyector multimodal (mmproj).
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M, Q5_K_M o Q6_K; RTX 4080/4070 Ti (16 GB) para IQ3_M o IQ4_XS; A100/H100 para servir el modelo en precisión completa o con lotes grandes.
-- Cabe en GPU de consumo: sí, en la mayoría de cuantizaciones. Q4_K_M (17,3 GB) entra en una RTX 4090; IQ3_M (12,8 GB) entra en GPUs de 16 GB; las variantes IQ1/IQ2 (8,6-10,8 GB) caben en GPUs de 12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. Para servir como API, servidores basados en llama.cpp o endpoints compatibles.
-- Latencia y throughput: no disponibles. Al tratarse de un posible MoE con ~4B parámetros activos, la velocidad de generación debería ser notablemente superior a la de un modelo denso de 26B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia según cuantización: IQ1_S ≈8,6 GB; IQ2_M ≈10,8 GB; IQ3_M ≈12,8 GB; IQ4_XS ≈14,4 GB; Q4_K_M ≈17,3 GB; Q5_K_M ≈19,7 GB; Q6_K ≈23,3 GB.
+- GPU recomendadas: RTX 4090 (24 GB) para cuantizaciones hasta Q6_K; RTX 3090 (24 GB) para las mismas; GPUs con 16 GB (RTX 4080, RTX 4060 Ti 16 GB) para cuantizaciones hasta Q4_K_S (16,0 GB) con posible offload parcial.
+- Cabe en GPU de consumo: sí, desde IQ1_S (8,6 GB) en GPUs de 12 GB como la RTX 3060, hasta Q6_K (23,3 GB) en GPUs de 24 GB.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Gloomy-Dusk-26B-A4B-i1-GGUF | ~26B | ~4B (inferido) | no disponible | no disponible | GGUF |
-| Mistral Small 3.1 24B | 24B | 24B (denso) | 128K | Apache 2.0 | safetensors, GGUF |
-| Gemma 3 27B | 27B | 27B (denso) | 128K | Gemma license | safetensors, GGUF |
-| Qwen2.5-VL 32B | 32B | 32B (denso) | 128K | Apache 2.0 | safetensors, GGUF |
-
-La comparación con Mistral Small 3.1, Gemma 3 27B y Qwen2.5-VL 32B es orientativa por tamaño y capacidades multimodales; no hay datos de rendimiento del modelo Gloomy-Dusk para establecer una comparación cuantitativa. La ventaja principal de Gloomy-Dusk es la posible eficiencia de su arquitectura MoE, mientras que sus alternativas cuentan con licencias claras y documentación extensa.
+No disponible. No se dispone de información sobre modelos comparables de la misma categoría (MoE de ≈26B con ≈4B activos) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar si el uso comercial está permitido; es un riesgo legal importante para producción.
-- Modelo derivado de una fusión: las fusiones de modelos pueden heredar sesgos y comportamientos inconsistentes de los modelos de origen, y los detalles de la fusión no están documentados.
-- Idioma: solo se declara inglés; el rendimiento en castellano es incierto y probablemente degradado.
-- Contexto desconocido: sin longitud de contexto documentada, no se puede planificar su uso en tareas de contexto largo.
-- Riesgo de alucinación: inherente a los modelos generativos; no hay evaluaciones publicadas que lo cuantifiquen.
-- Cuantizaciones de muy baja precisión: IQ1_S, IQ1_M e IQ2_* degradan notablemente la calidad; la propia model card las etiqueta como "for the desperate" o "very low quality".
-- Visión parcialmente documentada: los archivos mmproj están en el repositorio estático, no en este; hay que descargarlos por separado y verificar compatibilidad con el runtime.
-- Sin benchmarks ni evaluación independiente: no hay evidencia pública de su rendimiento frente a alternativas consolidadas.
-- Repositorio de gran tamaño (309 GB): la descarga completa es costosa; conviene descargar solo la cuantización necesaria.
+- La licencia no está disponible, por lo que no se puede confirmar si se permite el uso comercial.
+- El modelo está etiquetado únicamente en inglés; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Al ser un merge de mergekit, la calidad y coherencia del modelo dependen de los modelos originales fusionados, que no se detallan.
+- Las cuantizaciones de bits muy bajos (IQ1_S, IQ1_M, IQ2_XXS) están marcadas por el autor como "for the desperate" o de baja calidad, con degradación significativa del rendimiento.
+- No se documentan sesgos conocidos ni tasas de alucinación; al no haber benchmarks, no es posible evaluar su fiabilidad en producción.
+- No se dispone de información sobre la longitud de contexto, lo que limita la planificación de aplicaciones que requieran ventanas largas.
+- El tamaño del repositorio (309 GB) implica que la descarga completa es costosa; se recomienda descargar solo la cuantización necesaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face de la cuantización: https://huggingface.co/mradermacher/Gloomy-Dusk-26B-A4B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Gloomy-Dusk-26B-A4B-i1-GGUF
 - Modelo base: https://huggingface.co/Sorihon/Gloomy-Dusk-26B-A4B
-- Cuantizaciones estáticas (incluye mmproj): https://huggingface.co/mradermacher/Gloomy-Dusk-26B-A4B-GGUF
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Gloomy-Dusk-26B-A4B-GGUF
 - Página de descargas del autor: https://hf.tst.eu/model#Gloomy-Dusk-26B-A4B-i1-GGUF
-- Preguntas frecuentes y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
-- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Gráfico comparativo de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Empresa del autor de la cuantización: https://www.nethype.de/
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantización: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests

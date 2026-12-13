@@ -2,84 +2,101 @@
 
 ## Resumen
 
-SonoIntent-Models es un repositorio publicado en Hugging Face por el usuario QingboKang bajo licencia Apache 2.0. El nombre sugiere un conjunto de modelos orientados a la deteccion de intenciones (intent detection), una tarea clasica de procesamiento del lenguaje natural consistente en asignar una etiqueta de intencion a una frase de entrada, habitualmente dentro de sistemas de dialogo y asistentes conversacionales. Sin embargo, la model card publicada no contiene ninguna descripcion del modelo, de sus datos de entrenamiento ni de su uso previsto: unicamente incluye la declaracion de licencia.
+SonoIntent-Models es un repositorio de checkpoints afinados y codigo de inferencia para dos modelos de segmentacion razonada aplicados a ecografia clinica. Lo publica QingboKang como artefacto asociado al benchmark SonoIntent, un conjunto de evaluacion que empareja cada imagen de ecografia con una pregunta clinica, una cadena de razonamiento de referencia que resuelve la pregunta hacia una estructura anatomica concreta y una mascara binaria objetivo. El problema que aborda es la segmentacion guiada por intencion clinica: en lugar de segmentar una clase fija, el modelo debe interpretar una pregunta en lenguaje natural y localizar la estructura correspondiente.
 
-El repositorio no presenta pipeline declarado, no especifica idiomas soportados y no registra descargas ni interacciones en el momento de la consulta. La fecha de creacion y de ultima actualizacion coincide (16 de noviembre de 2026), lo que indica que no ha habido revisiones posteriores desde su publicacion inicial. No se dispone de informacion sobre arquitectura, numero de parametros, longitud de contexto ni formato de pesos.
+El benchmark completo contiene 130.928 muestras imagen-pregunta procedentes de 83.324 imagenes y 30 fuentes publicas de ecografia, con un split de test congelado de 22.870 tareas. Los dos checkpoints publicados son exactamente los pesos empleados en la ejecucion completa de test del articulo, sin reentrenamiento ni recomputo de resultados. Se trata de derivados de VRS-HQ (14,58 GB en bf16) y Sa2VA-14B (30,74 GB en fp16), ambos con codigo remoto y pesos en safetensors.
 
-Por tanto, esta ficha se limita a documentar los metadatos verificables y a senalar de forma explicita todos aquellos aspectos tecnicos que no han sido publicados por el autor. Cualquier evaluacion de rendimiento o de idoneidad para produccion resulta imposible con la informacion disponible.
+La relevancia actual es doble: por un lado ofrece una referencia reproducible para investigacion en segmentacion medica razonada; por otro, expone las limitaciones reales de los modelos multimodales actuales en dominios especializados, con un Dice global en torno al 50 % que refleja la dificultad del benchmark. El repositorio incluye seis casos de ejemplo reales del split de test publico y scripts de evaluacion autonomos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Dos checkpoints independientes: VRS-HQ y Sa2VA-14B (modelos multimodales con modulo de segmentacion; detalles internos no disponibles) |
+| Parametros totales | No disponible (Sa2VA-14B sugiere 14B; VRS-HQ no especificado) |
+| Parametros activos | No aplica (no se indica que sean MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | bf16 (VRS-HQ), fp16 (Sa2VA-14B); no se documentan otras cuantizaciones |
+| Idiomas soportados | No disponible |
+| Licencia | Mixta de upstream: VRS-HQ Apache-2.0 con componentes Chat-UniVi/Llama-2; Sa2VA-14B Apache-2.0; ver NOTICE.md |
+| Formato de pesos | safetensors (3 shards en VRS-HQ, 7 shards en Sa2VA-14B) con codigo remoto |
+| Tamano del checkpoint | VRS-HQ 14,58 GB (bf16); Sa2VA-14B 30,74 GB (fp16) |
+| Tamano del repositorio | 45,3 GB |
+| Tarea (pipeline) | image-segmentation (segmentacion razonada) |
+| Dependencias | Python 3.10+, PyTorch 2.1+, requisitos por modelo |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer encoder, un modelo generativo, un clasificador basado en encoders preentrenados (tipo BERT o RoBERTa) o cualquier otra familia arquitectonica. El nombre "SonoIntent" apunta a una especializacion en clasificacion de intenciones, pero no hay documentacion que lo confirme.
+El repositorio no documenta la arquitectura interna de cada modelo mas alla de identificarlos como VRS-HQ y Sa2VA-14B. Ambos son modelos multimodales que combinan un codificador visual con un modelo de lenguaje y un modulo de segmentacion que produce mascaras binarias a partir de una pregunta clinica. VRS-HQ incorpora componentes de Chat-UniVi y Llama-2 segun la tabla de licencias; Sa2VA-14B se distribuye bajo Apache-2.0. El codigo necesario para cargar los checkpoints esta incluido (vendorizado) en cada directorio de modelo.
 
-Tampoco existen datos sobre el volumen de tokens de entrenamiento, la composicion del corpus, la posible aplicacion de tecnicas de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones tecnicas como atencion lineal o decodificacion especulativa. Toda esta seccion queda marcada como no disponible.
+No se proporcionan datos sobre el volumen de tokens de entrenamiento, la composicion del dataset de ajuste fino ni si se emplearon tecnicas de RLHF o DPO. Lo que si se especifica es que los pesos publicados son los utilizados en la ejecucion de test del articulo sobre las 22.870 tareas, sin modificacion posterior. El benchmark SonoIntent se construyo a partir de 30 fuentes publicas de ecografia; la release publica de pixeles contiene 16.869 tareas de siete fuentes con licencia CC BY (HC18, PSFHS, BrEaST, CCAUI, CUBS, FASS, Segthy). La innovacion metodologica destacable es el propio planteamiento de segmentacion razonada: el modelo debe generar razonamiento textual que resuelva la pregunta clinica hacia una estructura objetivo antes de producir la mascara.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- Por el nombre del repositorio, es plausible que el modelo este orientado a clasificacion de intenciones en texto, pero no existe confirmacion tecnica.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (el campo de idiomas aparece vacio).
-- Capacidades multimodales (vision, audio): no disponibles.
-- Modo de razonamiento explicito (thinking mode): no disponible.
+- Segmentacion de imagenes de ecografia guiada por una pregunta clinica en lenguaje natural.
+- Generacion de texto de razonamiento intermedio que explica como se resuelve la pregunta hacia la estructura objetivo.
+- Produccion de mascaras binarias a la resolucion original de la imagen.
+- Evaluacion integrada con metricas Dice, IoU, precision, recall, TargetAcc y TA-Dice.
+- Ejecucion en CPU y en GPU, con soporte de reparto entre dispositivos (`--vision-device`/`--llm-device`).
+- Procesamiento por lotes sobre directorios de casos con salida estructurada en JSON y PNG.
+- Verificacion de integridad mediante SHA-256 de las entradas.
+- No se documentan capacidades de tool calling, agentes, audio ni soporte multilingue explicito.
 
 ## Casos de uso
 
-Dado que no se ha publicado ninguna descripcion funcional, los siguientes casos son hipoteticos y se derivan unicamente de la interpretacion del nombre del repositorio. Deben validarse antes de cualquier uso real.
-
-- Clasificacion de intenciones en chatbots: si el modelo implementa un clasificador de intenciones, podria asignar etiquetas a las consultas de usuario en un sistema de atencion al cliente; requiere verificacion empirica previa.
-- Enrutamiento de consultas en sistemas de soporte: uso como primer paso de un pipeline que deriva la peticion al departamento o al agente adecuado.
-- Preprocesado en asistentes de voz: integracion en la capa de comprension del lenguaje natural para transformar transcripciones en intenciones estructuradas.
-- Analisis de tickets y correos: etiquetado automatico de solicitudes entrantes para su triaje.
-- Filtrado y moderacion de formularios: deteccion de la intencion declarada por el usuario en formularios web o aplicaciones moviles.
-- Investigacion en NLU: uso como punto de partida para experimentos de clasificacion de intenciones, siempre que se documenten y validen sus resultados.
+- Investigacion en segmentacion medica razonada: el modelo sirve como linea base reproducible sobre el benchmark SonoIntent, con pesos exactos y scripts de evaluacion que permiten comparar nuevos metodos contra las cifras publicadas (Dice 50,82 % en VRS-HQ y 48,40 % en Sa2VA-14B).
+- Evaluacion de modelos multimodales en dominio clinico: permite medir hasta que punto un modelo generalista interpreta preguntas clinicas y localiza estructuras en ecografia, aislando el fallo de razonamiento del fallo de segmentacion mediante TargetAcc.
+- Prototipado de asistentes de anotacion: el razonamiento textual generado puede revisarse por un especialista antes de aceptar la mascara, lo que encaja en flujos de anotacion asistida donde la trazabilidad importa.
+- Docencia y demostracion: los seis casos incluidos con paneles comparativos (imagen, ground truth, prediccion, superposicion) permiten ilustrar el comportamiento del modelo sin necesidad de descargar el dataset completo.
+- Analisis de robustez por subconjunto: al conservar metadatos de fuente y split en `result.json`, se pueden agrupar resultados por dataset de origen (HC18, PSFHS, etc.) para estudiar donde falla el modelo.
+- Reproduccion de resultados: los scripts aceptan `--limit`, seleccion de dispositivo y dtype, lo que facilita replicar la ejecucion del articulo en infraestructura propia y comparar con las cifras de referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card sobre el split de test completo de 22.870 tareas:
+
+| Modelo | Tamano del checkpoint | Overall Dice | TargetAcc | TA-Dice |
+|---|---:|---:|---:|---:|
+| VRS-HQ | 14,58 GB (bf16) | 50,82 % | 40,18 % | 33,50 % |
+| Sa2VA-14B | 30,74 GB (fp16) | 48,40 % | 98,59 % | 47,51 % |
+
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) ni comparaciones con otros modelos en la model card. Los seis ejemplos liberados son ilustrativos y sus valores de Dice no son comparables con la tabla anterior.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamano del modelo.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se especifica el formato de pesos, por lo que no puede confirmarse compatibilidad con ningun runtime.
-- Latencia y throughput estimados: no disponible.
+- Memoria en CPU: aproximadamente 15 GB para VRS-HQ y 31 GB para Sa2VA-14B.
+- GPU: 24 GB de VRAM suficientes para VRS-HQ; 40 GB para Sa2VA-14B, o bien dos GPU de 24 GB repartiendo vision y LLM con `--vision-device`/`--llm-device`.
+- La validacion oficial se realizo en CPU (2x Intel Xeon 6530, 64 nucleos / 128 hilos, 503 GB de RAM), con bf16 para VRS-HQ y fp16 para Sa2VA-14B. Las rutas GPU estan implementadas pero no formaron parte de esa validacion.
+- Cabe en GPU de consumo: una RTX 4090 (24 GB) es suficiente para VRS-HQ; Sa2VA-14B requiere dos GPU de 24 GB o una unidad de mayor capacidad.
+- Opciones de despliegue: los scripts `test.py` incluidos; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El parametro `--max-new-tokens` tiene valor por defecto 384, coincidiendo con el articulo.
+- VRS-HQ descarga `openai/clip-vit-large-patch14` del Hub en la primera ejecucion.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer la arquitectura, el tamano y la tarea exacta del modelo. A modo de referencia generica, los clasificadores de intenciones suelen apoyarse en encoders tipo BERT-base (110 M de parametros, contexto de 512 tokens) o en modelos generativos pequenos ajustados; sin embargo, no hay datos que permitan situar SonoIntent-Models en ninguna de estas categorias.
+| Modelo | Parametros | Contexto | Dice (SonoIntent) | TargetAcc | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| VRS-HQ (este repo) | No disponible | No disponible | 50,82 % | 40,18 % | Apache-2.0 con componentes Llama-2 | Pesos abiertos en HF |
+| Sa2VA-14B (este repo) | 14B (segun nombre) | No disponible | 48,40 % | 98,59 % | Apache-2.0 | Pesos abiertos en HF |
+| Otros modelos de segmentacion razonada | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Datos publicados |
-|---|---|---|---|---|
-| SonoIntent-Models | no disponible | no disponible | Apache 2.0 | Solo licencia |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La model card no incluye comparaciones con modelos de la misma categoria fuera de los dos checkpoints publicados. No se dispone de datos para ampliar la comparativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion de uso previsto, datos de entrenamiento ni evaluacion, lo que impide auditar sesgos o riesgos.
-- Riesgo de alucinacion y de comportamiento impredecible: sin documentacion no puede caracterizarse el comportamiento del modelo fuera de distribucion.
-- Idiomas soportados desconocidos: no puede asumirse cobertura multilingue ni siquiera monolingue.
-- Sin metricas de rendimiento: no existen evidencias de calidad en ninguna tarea.
-- Sin historial de mantenimiento: creado y actualizado en la misma fecha, con cero descargas y cero likes, lo que sugiere un repositorio sin validacion por parte de la comunidad.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero la licencia por si sola no garantiza la calidad ni la legalidad de los datos de entrenamiento subyacentes, que se desconocen.
-- No apto para produccion sin una evaluacion previa completa por parte del equipo adoptante.
+- Rendimiento moderado: el Dice global ronda el 50 %, lo que indica que la segmentacion razonada en ecografia sigue siendo un problema abierto; no es adecuado para uso clinico directo.
+- TargetAcc de VRS-HQ muy baja (40,18 %) frente a Sa2VA-14B (98,59 %): el primero identifica mal la estructura objetivo aunque su Dice global sea superior, lo que refleja un comportamiento asimetrico entre modelos.
+- Licencia mixta: los pesos heredan las licencias de sus upstream; VRS-HQ incluye componentes Llama 2 Community License, cuyas restricciones de uso comercial deben revisarse en NOTICE.md antes de cualquier despliegue productivo.
+- Riesgo de alucinacion en el razonamiento generado: el texto intermedio puede justificar una estructura incorrecta; debe validarse contra la mascara y, en su caso, contra revision experta.
+- Cobertura de idiomas no documentada; las preguntas clinicas del benchmark estan en el idioma de origen no especificado en la informacion disponible.
+- Los seis ejemplos liberados no constituyen un subconjunto representativo del benchmark y sus metricas no son comparables con las cifras del test completo.
+- La validacion oficial se hizo en CPU; el rendimiento en GPU no esta verificado por los autores.
+- El repositorio ocupa 45,3 GB, lo que exige planificar el almacenamiento antes de la descarga.
+- No se documentan sesgos demograficos ni de adquisicion de imagen mas alla de la composicion de las 30 fuentes de origen.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/QingboKang/SonoIntent-Models
-- Paper, blog, repositorio de codigo o demo: no disponible
+- Modelo en Hugging Face: https://huggingface.co/QingboKang/SonoIntent-Models
+- Dataset SonoIntent: https://huggingface.co/datasets/QingboKang/SonoIntent
+- Aviso de licencias: https://huggingface.co/QingboKang/SonoIntent-Models/blob/main/NOTICE.md
+- Codificador visual CLIP ViT-L/14: https://huggingface.co/openai/clip-vit-large-patch14

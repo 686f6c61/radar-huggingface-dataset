@@ -2,73 +2,83 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, `jburtoft/qwen35-deltanet-neuron-kernels`, no contiene un modelo de lenguaje, sino un conjunto de kernels NKI (Neuron Kernel Interface) diseñados para acelerar la implementación del módulo `Qwen3_5GatedDeltaNet` en hardware AWS Neuron (Trainium e Inferentia). El objetivo era sustituir la implementación de referencia de la capa de atención lineal Gated DeltaNet de Qwen3.5 por una versión optimizada que mantiene la matriz de estado recurrente (128×128 en float32) en la memoria on-chip SBUF, eliminando los accesos a HBM por token.
+`jburtoft/qwen35-deltanet-neuron-kernels` es un repositorio de kernels NKI (Neuron Kernel Interface) para AWS Trainium e Inferentia, orientado a implementar la capa Gated DeltaNet de la arquitectura Qwen3.5 sobre aceleradores Neuron. No se trata de un modelo de lenguaje con pesos publicados, sino de un paquete de codigo de bajo nivel que se carga mediante el mecanismo `get_kernel` de Hugging Face para sustituir modulos de PyTorch en un modelo Qwen3.5.
 
-El repositorio está marcado como **deprecated** y ha sido **vaciado deliberadamente** de todo código de kernels. El autor lo retiró porque la implementación tenía fallos críticos: la decodificación autoregresiva no funcionaba correctamente (ignoraba `cache_params`), el prefill usaba una recurrencia serial ineficiente, y existía una regresión con `torch.compile` para batch ≥ 2. Todo el código funcional se ha movido al repositorio `jburtoft/qwen35-deltanet-tkg-full`, que corrige estos problemas y añade prefill por chunks, fusión de operaciones elementwise y soporte correcto de decodificación.
+El repositorio esta marcado como **deprecado y vaciado**: todas sus ramas y etiquetas historicas (`v2.0-task007`, `v3.0-training`, `v3.1-batched`) han sido eliminadas deliberadamente del codigo de kernel. El autor redirige a `jburtoft/qwen35-deltanet-tkg-full`, que sustituye a este en todos los ejes funcionales. Por tanto, esta ficha documenta un artefacto retirado, no un modelo utilizable en produccion.
 
-En su estado actual, este repositorio no ofrece ningún recurso utilizable. Cualquier intento de cargar código desde aquí, incluso desde revisiones históricas, devolverá un repositorio vacío. La única utilidad práctica es como referencia de migración hacia el nuevo repositorio.
+La relevancia de este repositorio es historica y de trazabilidad: explica por que la version anterior fallaba en decodificacion autorregresiva (ignoraba `cache_params`), usaba una recurrencia serial por token con bucle Python sobre `(batch, head)` y presentaba una regresion de `torch.compile` con `B >= 2`. Cualquier evaluacion practica debe realizarse sobre el repositorio sucesor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Kernels NKI para la capa Gated DeltaNet de Qwen3.5 (no es un modelo completo) |
-| Parametros totales | no disponible (no aplica, es codigo de kernels) |
+| Arquitectura | Kernels NKI para la capa Gated DeltaNet de Qwen3.5 sobre Neuron (Trainium/Inferentia) |
+| Parametros totales | no disponible (no es un modelo con pesos) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio vacio; no contiene pesos ni safetensors) |
+| Formato de pesos | no aplica; paquete de kernels cargado via `get_kernel` / `KernelConfig` |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene un modelo entrenado, sino kernels de aceleración para la capa de atención lineal Gated DeltaNet que forma parte de la arquitectura híbrida de Qwen3.5. Según el análisis disponible en GitHub, Qwen3.5 intercala dos tipos de capas de mezcla de tokens: atención completa (softmax con GQA y RoPE) y capas lineales Gated DeltaNet, una variante de la regla delta con gating. La capa recurrente mantiene un estado de 128×128 en float32.
+El repositorio contiene kernels escritos en NKI para ejecutar la capa Gated DeltaNet de Qwen3.5 en hardware Neuron. La implementacion original de este repositorio usaba una recurrencia serial por token con un bucle en Python sobre las dimensiones `(batch, head)`, lo que limitaba el paralelismo y el rendimiento. Ademas, los kernels ignoraban `cache_params`, de modo que la decodificacion autorregresiva no funcionaba correctamente, y existia una regresion de `torch.compile` con lotes de tamano `B >= 2`.
 
-Los kernels NKI aquí alojados pretendían ejecutar esa capa en los aceleradores AWS Neuron, manteniendo el estado recurrente en la memoria local del núcleo (SBUF) para evitar transferencias a HBM por token. Sin embargo, la implementación era defectuosa: la decodificación autoregresiva no propagaba correctamente el estado recurrente, el prefill se hacía con un bucle Python serial sobre (batch, head), y había una regresión con `torch.compile` para batch ≥ 2. El autor decidió retirar el código y reescribirlo en el repositorio `tkg-full`, que resuelve estos problemas con un kernel por chunks y paralelizado sobre todos los slices.
+El repositorio sucesor `tkg-full` corrige estos problemas: propaga correctamente el estado recurrente durante la decodificacion, emplea un kernel de prefill paralelo por chunks lanzado en una sola invocacion sobre todos los slices, fusiona el trabajo elementwise (RMS norm con compuerta y cadenas de normalizacion) dentro de los propios kernels y elimina la regresion de `torch.compile`. No se dispone de informacion sobre datos de entrenamiento, numero de tokens ni tecnicas de alineacion, ya que no es un modelo entrenado.
 
 ## Capacidades
 
-- No es un modelo de IA; es un repositorio de kernels de aceleración para hardware AWS Neuron.
-- El repositorio está vacío y deprecado; no ofrece ninguna capacidad funcional.
-- El código funcional equivalente se encuentra en `jburtoft/qwen35-deltanet-tkg-full`, que sí implementa:
-  - Decodificación autoregresiva correcta con propagación del estado recurrente.
-  - Prefill por chunks con paralelización sobre batch y heads.
-  - Fusión de la normalización RMS con gating y normalización dentro del kernel.
-  - Corrección de la regresión de `torch.compile` para batch ≥ 2.
+- Implementacion de la capa Gated DeltaNet para Qwen3.5 sobre AWS Trainium e Inferentia mediante NKI.
+- Integracion con el ecosistema de kernels de Hugging Face a traves de `get_kernel` y `KernelConfig` para reemplazo de modulos.
+- Soporte de entrenamiento e inferencia en el repositorio sucesor (etiquetas `v3.0-training` y `v3.1-batched` en el historico).
+- Prefill paralelo por chunks en el sucesor, con batching sobre todos los slices en un unico lanzamiento.
+- Decodificacion autorregresiva funcional unicamente en el repositorio sucesor, no en este.
+- No incluye capacidades de generacion de texto, vision, audio, tool calling ni agentes por si mismo; depende del modelo Qwen3.5 anfitrion.
 
 ## Casos de uso
 
-- **Migración a la nueva ubicación**: el único caso de uso real de este repositorio es como punto de partida para actualizar cualquier código que referencie a `jburtoft/qwen35-deltanet-neuron-kernels` hacia `jburtoft/qwen35-deltanet-tkg-full`. El README proporciona ejemplos de migración tanto para la forma `get_kernel` como para la configuración `KernelConfig`.
-- **Referencia histórica**: puede servir para entender qué problemas se encontraron en una implementación temprana de kernels NKI para Gated DeltaNet, aunque el código ya no está disponible.
-- **No es adecuado para ningún despliegue en producción**: al estar vaciado, cualquier intento de usarlo directamente fallará.
+- Trazabilidad de migracion: consultar este repositorio para entender que cambios introduce `tkg-full` respecto a la version anterior y por que se retiro el codigo antiguo.
+- Auditoria de dependencias: detectar referencias obsoletas a este repositorio en pipelines internos y sustituirlas por `jburtoft/qwen35-deltanet-tkg-full` con `version=14`.
+- Documentacion de incidentes: registrar en runbooks que fijar revisiones como `v3.1-batched` en este repositorio ya no devuelve kernels funcionales.
+- Formacion interna: usar la comparativa de fallos (cache_params ignorado, recurrencia serial, regresion con `B >= 2`) como caso practico de deprecacion controlada de kernels.
+- Validacion de integraciones con `KernelConfig`: comprobar que el reemplazo de `Qwen3_5GatedDeltaNet` apunta al repositorio sucesor y no a este.
+- Planificacion de capacidad en Neuron: estudiar las limitaciones descritas (bucle Python sobre `(batch, head)`) para justificar la migracion a prefill por chunks en entornos de entrenamiento con Trainium.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene datos de rendimiento, y al estar vaciado no es posible evaluar nada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Destinado a hardware AWS Neuron: Trainium e Inferentia.
-- No se especifican requisitos de VRAM, GPU o latencia porque no es un modelo, sino kernels para un acelerador específico.
-- El repositorio actual no es desplegable; el nuevo repositorio `tkg-full` es el que contiene los kernels funcionales para esos aceleradores.
+- Hardware objetivo: AWS Trainium e Inferentia (kernels NKI); no aplica a GPU NVIDIA ni a CPU.
+- VRAM estimada: no disponible; el consumo depende del modelo Qwen3.5 anfitrion y de la instancia Neuron utilizada.
+- GPU recomendadas: no aplica; el repositorio esta disenado para aceleradores Neuron.
+- Compatibilidad con GPU de consumo: no; no hay soporte para RTX 4090 u otras GPU consumer.
+- Opciones de despliegue: carga mediante `kernels.get_kernel` o `KernelConfig` en el ecosistema de Hugging Face, sobre el runtime de Neuron.
+- Latencia y throughput: no disponibles; ademas, la decodificacion autorregresiva no funciona en este repositorio por ignorar `cache_params`.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo y no tiene comparables directos. La capa Gated DeltaNet de Qwen3.5 tiene implementaciones alternativas en Triton (por ejemplo, `RightNow-AI/qwen3.5-triton`), pero no son comparables con este repositorio deprecado.
+| Repositorio | Estado | Decodificacion | Prefill | Fusion elementwise | Licencia |
+|---|---|---|---|---|---|
+| `jburtoft/qwen35-deltanet-neuron-kernels` (este) | Deprecado y vaciado | Rota (ignora `cache_params`) | Serial por token con bucle Python | No | Apache 2.0 |
+| `jburtoft/qwen35-deltanet-tkg-full` | Activo | Funcional | Paralelo por chunks, batched | Si | Apache 2.0 |
+
+No se dispone de informacion sobre otras alternativas de kernels Gated DeltaNet para Neuron en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Repositorio deprecado y vaciado**: no contiene ningún archivo de kernel, ni siquiera en revisiones históricas. Cualquier intento de usarlo fallará.
-- **Decodificación rota en la versión original**: la implementación anterior ignoraba `cache_params`, lo que hacía imposible la generación autoregresiva.
-- **Prelleno ineficiente**: usaba una recurrencia serial con bucle Python sobre (batch, head), lo que limitaba el rendimiento.
-- **Regresión con `torch.compile`**: el batch ≥ 2 producía resultados incorrectos.
-- **Licencia Apache 2.0**: permite uso comercial, pero el código no está disponible en este repositorio.
-- **No usar en producción**: el autor recomienda explícitamente migrar a `jburtoft/qwen35-deltanet-tkg-full`.
+- Repositorio deprecado y vaciado: ninguna revision, rama o etiqueta contiene codigo de kernel funcional.
+- Fijar revisiones historicas como `v2.0-task007`, `v3.0-training` o `v3.1-batched` no restaura el codigo; el vaciado es deliberado.
+- La decodificacion autorregresiva estaba rota por no propagar `cache_params`.
+- Recurrencia serial por token con bucle Python sobre `(batch, head)`, con impacto negativo en rendimiento.
+- Regresion de `torch.compile` con `B >= 2` en la version `v3.1-batched`.
+- Sin datos de benchmarks, idiomas ni contexto; no debe evaluarse como modelo de lenguaje.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el contenido esta vaciado, por lo que no hay codigo que reutilizar.
+- Riesgo operativo: pipelines que aun referencien este repositorio fallaran al cargar kernels; es necesario migrar a `tkg-full` con `version=14` y `trust_remote_code=True`.
 
 ## Enlaces
 
-- Repositorio deprecado: https://huggingface.co/jburtoft/qwen35-deltanet-neuron-kernels
-- Nuevo repositorio con el código funcional: https://huggingface.co/jburtoft/qwen35-deltanet-tkg-full
-- Análisis de la arquitectura Qwen3.5 (Gated DeltaNet): https://gist.github.com/justinchuby/0213aa253664fb72e9adb0089816de15
-- Implementación alternativa en Triton: https://github.com/RightNow-AI/qwen3.5-triton
+- Repositorio en Hugging Face: https://huggingface.co/jburtoft/qwen35-deltanet-neuron-kernels
+- Repositorio sucesor: https://huggingface.co/kernels/jburtoft/qwen35-deltanet-tkg-full

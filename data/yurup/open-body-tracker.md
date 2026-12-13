@@ -2,94 +2,104 @@
 
 ## Resumen
 
-open-body-tracker (variante obt-h3c) es un modelo de estimación de pose humana tridimensional a partir de una única cámara RGB. Lo desarrolla Yurup (yuru-lab) y se publica en Hugging Face bajo el identificador Yurup/open-body-tracker. El modelo resuelve el problema de recuperar la posición de 23 keypoints corporales (los 17 del estándar COCO para el cuerpo más 6 puntos adicionales de los pies) tanto en 2D como en 3D métrico relativo a la raíz, partiendo de un recorte de persona de 256×192 píxeles.
+open-body-tracker es un conjunto de modelos de estimación de pose humana desarrollado por Yurup (yuru-lab) que detecta 23 puntos clave del cuerpo completo en 2D y en 3D métrico a partir de una única cámara RGB. Incluye además un modelo complementario de manos (en fase beta) que predice 21 puntos por mano. Los pesos se distribuyen en formato ONNX y PyTorch, con variantes en FP32, FP16 e INT8 para CPU, y están pensados para ejecutarse tanto en servidor como en navegador mediante WebGPU.
 
-La relevancia actual del modelo reside en su empaquetado orientado al navegador: se distribuye en formato ONNX (fp32 y fp16) y está pensado para ejecutarse con WebGPU, lo que permite inferencia de pose 3D en el cliente sin backend dedicado. El repositorio incluye además réplicas sin modificar de los detectores de personas YOLOX nano y tiny de Megvii, necesarias para el pipeline completo de detección y seguimiento.
+La familia se organiza en dos líneas: los modelos de cuerpo (obt-body) con variantes ViT-S/14 y ViT-B/14, y el modelo de manos (obt-hand) en versión small. La versión por defecto, obt-body-v0.5.0-small con obt-hand-v0.5.2-small, prioriza la latencia (52 ms + 17 ms en CPU INT8 para una persona) mientras que obt-body-v0.4.0 con backbone ViT-B/14 ofrece la mayor precisión publicada (45,2 mm de PA-MPJPE en Harmony4D y 72,8 AP en COCO val2017).
 
-El modelo se apoya parcialmente en salidas de SAM 3D Body (Meta) durante el entrenamiento, lo que condiciona su licencia (SAM License, con restricciones de uso). El repositorio ocupa 1,0 GB e incluye pesos PyTorch en safetensors y los artefactos ONNX. No se han publicado datos sobre idiomas porque la tarea no es lingüística.
+El modelo resulta relevante porque combina reconstrucción 3D métrica relativa a la cadera, salida de puntos clave 2D con puntuaciones por articulación y un pipeline de inferencia ligero que cabe en CPU y en navegador, todo bajo licencia Apache-2.0. Está orientado a aplicaciones de captura de movimiento, análisis deportivo, ergonomía y realidad aumentada donde no se dispone de hardware especializado ni de múltiples cámaras.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de estimación de keypoints (detalles internos no disponibles) |
+| Arquitectura | Vision Transformer (ViT-S/14 en v0.5.0-small y v0.4.0-small; ViT-B/14 en v0.4.0) con cabeza de regresión de puntos clave 2D y 3D |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada de imagen 256×192) |
-| Tipos de cuantizacion | fp32 y fp16 en ONNX; pesos PyTorch en safetensors |
-| Idiomas soportados | no disponible (tarea no lingüística) |
-| Licencia | SAM License (license_name: sam-license) |
-| Formato de pesos | safetensors (PyTorch), ONNX fp32 (382 MB), ONNX fp16 (191 MB) |
+| Longitud de contexto | no disponible (entrada de imagen fija: crop 256×192 para cuerpo, 140×140 para mano) |
+| Tipos de cuantizacion | FP32, FP16, INT8 (CPU) |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (.onnx, -fp16.onnx, -int8.onnx) y PyTorch (.safetensors; el fichero v0.5.0 incluye el pase de manos) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna de la red (tipo de backbone, número de capas o mecanismos de atención). Lo que sí se especifica es el contrato de entrada y salida del modelo ONNX: entrada `crop` de tipo float32 con forma (N, 3, 256, 192) en RGB con rango 0–255, y tres salidas: `xy` (N, 23, 2) en píxeles del recorte, `score` (N, 23) con la confianza por keypoint y `xyz` (N, 23, 3) en metros relativos a la raíz. El modelo produce por tanto 23 keypoints: los 17 del cuerpo COCO más 6 puntos de los pies.
+La familia se basa en un Vision Transformer con parche de 14×14 que procesa un recorte de persona de 256×192 píxeles en RGB con valores 0–255 en float32. La salida incluye coordenadas 2D en píxeles del recorte (`xy`), una puntuación por articulación (`score`) y coordenadas 3D en metros relativas al punto medio de la cadera (`xyz`). Desde la versión v0.4.0, las coordenadas 3D en bruto usan el marco de rayos del recorte; la clase `PosePipeline(..., focal=focal_px)` las convierte a ejes de cámara. La versión v0.5.0-small añade además las salidas `hand_xy` y `hand_score`, que sirven para colocar los recortes de mano que consume el modelo de manos.
 
-El entrenamiento empleó imágenes de COCO 2014 y Open Images V7 (solo las imágenes con licencia CC BY 2.0), y el modelo se entrenó en parte sobre salidas de SAM 3D Body de Meta, motivo por el que los pesos heredan la SAM License. Los pesos publicados corresponden a una media móvil exponencial (EMA). No se especifica en la información proporcionada el número de tokens ni el volumen exacto del dataset, ni si se aplicaron técnicas de RLHF o DPO (no procede en una tarea de regresión de keypoints). Como innovación destacable, el empaquetado incluye una variante fp16 de 191 MB pensada para el demo WebGPU, lo que facilita el despliegue en navegador.
+El modelo de manos (obt-hand-v0.5.2-small) toma un recorte de mano derecha de 140×140 píxeles (las manos izquierdas deben espejarse previamente) y devuelve `xy` en píxeles del recorte, `score` y `xyz` en metros relativos a la muñeca en el marco de rayos del recorte. La versión 0.5.2 tiene los mismos pesos que la 0.5.0 pero con el redimensionado de embeddings de posición precalculado, lo que permite ejecutarla en stacks WebGPU que no compilan el Resize bicúbico, con salidas idénticas. En cuanto a datos de entrenamiento, la model card indica que desde v0.5.0 las etiquetas de manos provienen de SAM 3D Body y se validaron con MediaPipe Hand Landmarker; no se especifica el número de tokens ni la composición completa del dataset, y no se documenta el uso de RLHF o DPO (no aplica a un modelo de regresión visual).
 
 ## Capacidades
 
-- Estimación de pose 2D de 23 keypoints (17 COCO + 6 de pies) a partir de un recorte de persona de 256×192.
-- Estimación de pose 3D métrica relativa a la raíz en metros (salida `xyz`).
-- Puntuación de confianza por keypoint (salida `score`).
-- Inferencia en navegador mediante ONNX Runtime y WebGPU con la variante fp16.
-- Integración con detección de personas mediante los detectores YOLOX nano y tiny incluidos en el repositorio.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es un modelo puramente perceptivo de regresión de keypoints.
-- No tiene capacidades multilingües ni de generación de texto.
+- Estimación de pose humana de cuerpo completo con 23 puntos clave en 2D y 3D métrico desde una sola cámara RGB.
+- Estimación de pose de manos con 21 puntos por mano (beta) mediante el modelo obt-hand, incluyendo posición 3D relativa a la muñeca.
+- Puntuación de confianza por articulación (`score`), útil para filtrar detecciones poco fiables.
+- Salida 3D en metros relativa al punto medio de la cadera, convertible a ejes de cámara mediante la focal conocida.
+- Ejecución en navegador con WebGPU y en CPU con ONNX Runtime (variantes INT8).
+- Integración con pipelines de vídeo multi-persona mediante recortes de persona (person boxes) y procesamiento por lotes (`N` en la dimensión de entrada).
+- No incluye tool calling, function calling, razonamiento multi-paso ni capacidades de lenguaje; es un modelo puramente visual.
 
 ## Casos de uso
 
-- Análisis deportivo en navegador: el modelo permite capturar vídeo con la webcam, recortar a la persona y estimar la pose 3D en tiempo real en el cliente, sin enviar imágenes a un servidor, lo que resulta adecuado para aplicaciones de feedback de forma física.
-- Rehabilitación y fisioterapia remota: la salida de 23 keypoints con coordenadas 3D métricas permite medir ángulos articulares y rangos de movimiento, y la confianza por keypoint ayuda a descartar detecciones poco fiables.
-- Animación y captura de movimiento de bajo coste: al producir `xyz` en metros relativos a la raíz, la salida puede retargetizarse a un esqueleto para animación de avatares sin necesidad de trajes de captura.
-- Control por gestos y postura en aplicaciones web: la variante fp16 de 191 MB y el demo WebGPU permiten integrar el modelo en páginas web para interacción sin instalación.
-- Análisis ergonómico en puestos de trabajo: con una única cámara RGB se pueden monitorizar posturas (por ejemplo, elevación de hombros o flexión de rodillas) y generar alertas, usando los 6 puntos de pies para estimar el apoyo.
-- Pipelines de vídeo offline: combinando YOLOX nano/tiny con obt-h3c en ONNX Runtime se puede procesar vídeo por lotes para extraer esqueletos y alimentar análisis posteriores (biomecánica, conteo de repeticiones, detección de caídas).
+- Captura de movimiento sin marcadores: el modelo reconstruye 23 puntos clave en 3D métrico desde una sola cámara, suficiente para animación de avatares o análisis biomecánico básico en estudios sin equipamiento de captura dedicado.
+- Análisis deportivo: con salidas 2D y 3D por fotograma y puntuaciones por articulación, se puede evaluar la postura de un atleta (por ejemplo, ángulos de rodilla o cadera) en secuencias de vídeo grabadas con un móvil.
+- Ergonomía y prevención de riesgos laborales: detectar posturas forzadas en puestos de trabajo mediante una cámara fija, aprovechando la latencia de 52 ms en CPU INT8 para procesamiento en tiempo real.
+- Realidad aumentada en navegador: la variante ONNX con WebGPU permite superponer un esqueleto 3D sobre el vídeo del usuario sin instalar software, útil para probadores virtuales o tutoriales interactivos.
+- Interacción persona-ordenador: el modelo de manos (beta) aporta 21 puntos por mano para gestos, control por señas o interfaces sin contacto en aplicaciones web.
+- Telemedicina y rehabilitación: seguimiento de rangos de movimiento articular en sesiones remotas, con la ventaja de que el modelo cabe en CPU y no requiere GPU en el equipo del paciente.
+- Robótica e industria: estimación de la pose de operarios para seguridad en zonas de maquinaria, integrada en pipelines de vídeo con ONNX Runtime.
+- Análisis de vídeo archivado: el pipeline acepta lotes de recortes y puede procesar secuencias largas en servidor con las variantes FP16 o INT8 según el compromiso latencia/precisión.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | obt-h3c |
-|---|---|---|
-| COCO val2017 (2D, cajas GT, imágenes con solapamiento de entrenamiento eliminadas) | keypoint AP | 71,7 |
-| ASPset-510, 3 sujetos retenidos | PA-MPJPE (cuerpo 12) | 67,9 mm |
-| ASPset-510, 3 sujetos retenidos | MPJPE | 92,7 mm |
+Datos publicados en la model card. La columna Harmony4D corresponde a la partición 06/16, reservada hasta fijar los modelos v0.4.0 y puntuada una sola vez por release. Los tiempos de CPU son para una persona en un Core i5-12600 con cuatro hilos de ONNX Runtime.
 
-No se han publicado en la información disponible resultados comparativos frente a otros modelos de la misma categoría ni métricas de latencia o throughput.
+| Modelo | Manos | Harmony4D 06/16 PA-MPJPE | COCO val2017 clean AP | CPU INT8 |
+|---|---|---:|---:|---:|
+| obt-body-v0.5.0-small (ViT-S/14) + obt-hand-v0.5.2-small | 21 puntos por mano (beta) | 48,8 mm | 69,1 | 52 ms + 17 ms (ambas manos) |
+| obt-body-v0.4.0 (ViT-B/14) | — | 45,2 mm | 72,8 | 120 ms |
+| obt-body-v0.4.0-small (ViT-S/14) | — | 49,4 mm | 69,9 | 48 ms |
+
+El modelo de manos no tiene cifras de precisión publicadas: el autor indica que no ha encontrado un benchmark público de manos cuya licencia permita publicar resultados. El ejemplo de la model card sobre un clip de ASPset-510 reporta 60 mm de PA-MPJPE con cajas de persona de ASPset y sin suavizado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la variante fp32 (382 MB) requiere aproximadamente 0,4–1 GB de memoria para pesos y activaciones de un lote pequeño; la variante fp16 (191 MB) reduce el requisito a la mitad.
-- GPU recomendadas: cualquier GPU con soporte de WebGPU para la variante de navegador; en servidor, GPU consumer como RTX 3060 o superiores son suficientes dado el reducido tamaño del modelo. No se dispone de datos específicos para A100 o H100.
-- Cabe en GPU consumer: sí, con amplio margen, incluso en GPUs de gama de entrada y en iGPU con WebGPU.
-- Opciones de despliegue: ONNX Runtime (CPU, CUDA, WebGPU), navegador mediante el demo oficial; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explícita; el tamaño del repositorio es de 4,9 GB e incluye todas las variantes (FP32, FP16, INT8, PyTorch), por lo que cada modelo individual es mucho menor.
+- Cabe en CPU: sí, con las variantes INT8 (52 ms para cuerpo y 17 ms para ambas manos en un Core i5-12600 con cuatro hilos).
+- GPU recomendadas: no especificadas; al ser un ViT-S/14 o ViT-B/14 con entrada de 256×192, cualquier GPU consumer moderna (RTX 3060 o superior) debería ejecutarlo con holgura, aunque no se publican cifras de VRAM ni de throughput en GPU.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con varios GB de VRAM; el dato concreto de VRAM no está disponible.
+- Opciones de despliegue: ONNX Runtime (CPU y GPU), WebGPU en navegador, PyTorch con los pesos .safetensors. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión).
+- Latencia: 52 ms (cuerpo, INT8 CPU) y 17 ms (ambas manos, INT8 CPU) para una persona; 120 ms para el ViT-B/14 en INT8 CPU. No se publican cifras de throughput por lotes ni latencias en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Keypoints | Salida 3D | Formato | Licencia |
+| Modelo | Parametros / backbone | Contexto / entrada | Precisión publicada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| open-body-tracker (obt-h3c) | Pose 2D/3D desde recorte | 23 (17 COCO + 6 pies) | Sí, métrica relativa a raíz | ONNX, safetensors | SAM License |
-| YOLOX nano / tiny (incluidos) | Detección de personas/objetos | no aplica | No | ONNX | Apache-2.0 |
-| SAM 3D Body (Meta) | Pose 3D | no disponible | Sí | no disponible | SAM License |
+| open-body-tracker (obt-body-v0.4.0) | ViT-B/14 | crop 256×192 | 45,2 mm PA-MPJPE (Harmony4D), 72,8 AP (COCO) | Apache-2.0 | Hugging Face + GitHub |
+| open-body-tracker (obt-body-v0.5.0-small) | ViT-S/14 | crop 256×192 | 48,8 mm PA-MPJPE (Harmony4D), 69,1 AP (COCO) | Apache-2.0 | Hugging Face + GitHub |
+| MediaPipe Pose / Hand Landmarker | no disponible | imagen | no disponible en la información proporcionada | Apache-2.0 (MediaPipe) | Google |
+| SAM 3D Body | no disponible | imagen | no disponible en la información proporcionada | no disponible | Meta |
 
-No se dispone en la información proporcionada de comparativas con otros estimadores de pose 3D de una sola cámara (por ejemplo, variantes de SMPL), por lo que la comparación cuantitativa de rendimiento queda como no disponible.
+No se dispone de datos comparativos directos con otros modelos de pose 3D en la información proporcionada; la comparación con MediaPipe y SAM 3D Body se limita a su mención como referencia en la model card (SAM 3D Body se usó para generar etiquetas de manos y MediaPipe Hand Landmarker para validarlas).
 
 ## Limitaciones y advertencias
 
-- La licencia SAM License impone restricciones de uso derivadas del entrenamiento parcial sobre salidas de SAM 3D Body; es necesario revisar el archivo LICENSE antes de cualquier uso comercial.
-- El modelo trabaja sobre recortes de persona de 256×192, por lo que la precisión depende de la calidad del detector previo (YOLOX nano/tiny incluidos); fallos de detección degradan directamente la pose.
-- La salida 3D es relativa a la raíz y en metros, pero no se detalla en la información disponible la incertidumbre ni el sesgo por tipo de cuerpo, ropa o condiciones de iluminación.
-- Riesgo de alucinación en el sentido de keypoints plausibles pero incorrectos en oclusiones; la salida `score` debe usarse para filtrar.
-- Los benchmarks 2D se han medido con cajas ground truth y eliminando imágenes con solapamiento de entrenamiento, lo que puede sobreestimar el rendimiento en condiciones reales.
-- No se especifican sesgos demográficos ni cobertura de distintos tonos de piel, complexiones o edades; la evaluación en ASPset-510 se limita a 3 sujetos retenidos.
-- El repositorio no incluye las imágenes de entrenamiento (COCO 2014 y Open Images V7, solo CC BY 2.0), lo que limita la reproducibilidad completa.
-- No apto para aplicaciones de texto, agentes o tool calling; su uso está acotado a percepción visual de pose.
+- El modelo de manos está en fase beta y no tiene métricas de precisión publicadas; no debe usarse en producción crítica sin validación propia.
+- La estimación 3D es relativa al punto medio de la cadera y al marco de rayos del recorte; requiere conocer la focal para convertirla a ejes de cámara, lo que introduce dependencia de la calibración.
+- El rendimiento cae con oclusiones, recortes de persona imprecisos o cámaras muy alejadas; el ejemplo de ASPset reporta 60 mm de PA-MPJPE sin suavizado, un error considerable para aplicaciones de precisión milimétrica.
+- No se documentan sesgos demográficos ni de condiciones de iluminación en la información disponible; conviene evaluar el modelo en la población y el entorno objetivo.
+- Es un modelo puramente visual: no procesa lenguaje, no soporta tool calling y no tiene capacidades de razonamiento simbólico.
+- La licencia Apache-2.0 permite uso comercial, pero la model card remite a las notas de licencia del repositorio para el historial y a NOTICE para créditos de terceros; conviene revisarlas antes de redistribuir.
+- Las coordenadas 3D en bruto de v0.4.0 y posteriores usan el marco de rayos del recorte; un uso incorrecto del pipeline puede producir resultados en un sistema de referencia distinto al esperado.
+- No se publican cifras de VRAM ni de throughput en GPU, lo que dificulta el dimensionado de despliegues en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Yurup/open-body-tracker
-- Repositorio GitHub (código, demos y documentación): https://github.com/yuru-lab/open-body-tracker
 - Demo en navegador: https://yuru-lab.github.io/open-body-tracker/
-- Model card detallada: https://github.com/yuru-lab/open-body-tracker/blob/main/MODEL_CARD.md
-- Licencia: https://huggingface.co/Yurup/open-body-tracker/blob/main/LICENSE
-- Licencia YOLOX: https://huggingface.co/Yurup/open-body-tracker/blob/main/YOLOX-LICENSE.txt
+- Código y quick start: https://github.com/yuru-lab/open-body-tracker
+- Benchmarks y modelos anteriores: https://github.com/yuru-lab/open-body-tracker/blob/main/docs/MODELS.md
+- Model card completa: https://github.com/yuru-lab/open-body-tracker/blob/main/MODEL_CARD.md
+- Notas de licencia: https://github.com/yuru-lab/open-body-tracker/blob/main/docs/LICENSING.md
+- Créditos de terceros: https://huggingface.co/Yurup/open-body-tracker/blob/main/NOTICE
+- Checksums: https://huggingface.co/Yurup/open-body-tracker/blob/main/SHA256SUMS
+- Código del pipeline de manos: https://github.com/yuru-lab/open-body-tracker/blob/main/src/open_body_tracker/hands.py
+- Dataset ASPset-510: https://github.com/anibali/aspset-510

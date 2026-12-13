@@ -2,86 +2,99 @@
 
 ## Resumen
 
-Haiku-Looped-1B es un modelo de lenguaje publicado en Hugging Face por el usuario mondk bajo licencia Apache 2.0. El identificador del repositorio y la etiqueta `lfm2` de Hugging Face sugieren que se trata de un modelo construido sobre la familia LFM2 (Liquid Foundation Models, de Liquid AI), aunque la model card publicada no contiene ninguna descripción, documentación técnica ni datos de entrenamiento. El nombre "Looped" apunta a una posible arquitectura con capas recurrentes o compartidas en bucle, pero no hay confirmación por parte del autor.
+Haiku-Looped-1B es un modelo de generacion de texto de 1.432.519.552 parametros publicado por el usuario mondk en Hugging Face. Se construye mediante una tecnica de "looping" aplicada sobre el modelo DavidAU/LFM2.5-1.2B-Instruct-Thinking-Claude-High-Reasoning, que a su vez deriva de LiquidAI/LFM2.5-1.2B-Instruct. El modelo esta afinado para la generacion de poemas, haikus e historias cortas, como indica el dataset de entrenamiento mondk/Good-Haiku.
 
-El modelo tiene 1.432.519.552 parámetros totales según los pesos en safetensors, lo que lo sitúa en la categoría de modelos de aproximadamente 1.400 millones de parámetros. El repositorio ocupa 2,9 GB y contiene únicamente pesos en formato safetensors. En el momento de la consulta no registra descargas ni "likes", y la model card se limita a la declaración de licencia, sin información sobre arquitectura, contexto, idiomas o proceso de entrenamiento.
+La innovacion principal consiste en duplicar un bloque de cuatro capas (6 a 9) del transformer original de 16 capas e insertarlas como capas 10 a 13, con un factor de amortiguacion de 0,5 en las proyecciones de salida de cada capa del bloque. Esto eleva el modelo a 20 capas y hace que cada pasada por el bloque repetido contribuya solo con medio paso residual, en lugar de duplicar la actualizacion de forma literal. Segun el autor, este diseno reduce el numero de tokens generados en aproximadamente un 48,82 % y el tiempo de finalizacion en un 32,37 % frente al modelo base.
 
-Su relevancia actual es limitada: se trata de una publicación sin documentación, sin benchmarks y sin pipeline declarado, por lo que su evaluación rigurosa no es posible con la información disponible. Resulta útil únicamente como objeto de inspección técnica de los pesos o como base para experimentación, no como componente listo para producción.
+El modelo es relevante porque demuestra una via de bajo coste para mejorar la eficiencia de decodificacion y el rendimiento en benchmarks de razonamiento sobre un modelo pequeno, sin reentrenar desde cero: solo se copian pesos y se reescalan proyecciones. La licencia declarada en el repositorio es apache-2.0, aunque el modelo original de LiquidAI emplea la licencia lfm1.0, lo que conviene verificar antes de un uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la etiqueta `lfm2` sugiere base LFM2; sin confirmar) |
+| Arquitectura | Transformer tipo LFM2 con bloque de capas repetido (looped), 20 capas efectivas |
 | Parametros totales | 1.432.519.552 |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos originales en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el modelo base admite cuantizacion GGUF, pero no se detalla en la ficha) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 (modelo base original bajo lfm1.0) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura interna. La etiqueta `lfm2` en Hugging Face asocia el modelo a la familia LFM2 de Liquid AI, cuyos miembros combinan capas convolucionales y de atención con un diseño orientado a eficiencia en dispositivos de borde, pero la model card de este repositorio no confirma ni detalla dicha arquitectura. El sufijo "Looped" del nombre podría indicar un esquema de capas compartidas o recurrentes, sin que exista documentación que lo respalde.
+El modelo parte de la arquitectura LFM2 de LiquidAI, un transformer con capas de atencion y convolucion (conv) y pre-normas. Sobre el checkpoint DavidAU/LFM2.5-1.2B-Instruct-Thinking-Claude-High-Reasoning (16 capas), el autor aplico un procedimiento de cuatro pasos: primero selecciono empiricamente la ventana contigua de 4 capas menos danina midiendo el delta de perdida en wikitext-2, el delta de perdida en texto de chat (Fable) y la divergencia KL entre las distribuciones del modelo base y el looped; la ventana [6, 9] gano en las tres metricas (wikitext +0,16, chat -0,06, KL 0,59). Despues copio los pesos de las capas 6 a 9 y los inserto como capas 10 a 13, pasando de 16 a 20 capas. A continuacion multiplico por 0,5 las proyecciones de salida de todas las capas de la ventana (o_proj de atencion, out_proj de convolucion y w2 del MLP), de modo que cada pasada aporta exactamente medio paso residual; se eligio escalar las salidas de rama en lugar de las pre-normas porque con SwiGLU el efecto se elevaria al cuadrado. Por ultimo renumero layer_types, num_hidden_layers y layer_idx para que las caches de KV y de convolucion apunten a las posiciones correctas.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento (número de tokens, composición, proporción de código o multilingüe), ni sobre si se aplicaron fases de ajuste supervisado, RLHF o DPO. No se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento. Toda la información técnica debe considerarse no disponible hasta que el autor publique una model card completa.
+El ajuste fino se realizo sobre el dataset mondk/Good-Haiku, orientado a la generacion de haikus e historias. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO adicionales sobre este checkpoint.
 
 ## Capacidades
 
-- Generación de texto: presumible por tratarse de un modelo de lenguaje, aunque no verificada ni documentada.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto conversacional en ingles.
+- Generacion creativa de haikus, poemas e historias cortas, gracias al ajuste sobre mondk/Good-Haiku.
+- Razonamiento de sentido comun y respuesta a preguntas, con mejoras medidas en ARC-Challenge, BoolQ, Hellaswag, PIQA y Winogrande frente al modelo base.
+- Modo "thinking" heredado del checkpoint DavidAU, que incorpora etiquetas think para razonamiento explicito.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Inspección de pesos y análisis de arquitectura: cargar el modelo con `transformers` o `safetensors` para examinar la estructura de capas y verificar la hipótesis de capas en bucle o de base LFM2, dado que el repositorio incluye únicamente pesos.
-- Experimentación académica con modelos de ~1.400 millones de parámetros: usar el modelo como punto de partida para fine-tuning supervisado en tareas acotadas, aprovechando que la licencia Apache 2.0 permite modificación y redistribución.
-- Pruebas de cuantización: convertir los pesos a GGUF o a formatos de 4 y 8 bits para medir la degradación de calidad en un modelo de este tamaño, útil en investigación sobre compresión.
-- Evaluación comparativa de modelos pequeños: incluirlo en un banco de pruebas junto a otros modelos de 1-2 mil millones de parámetros para medir perplejidad y capacidades básicas, siempre que se validen previamente sus capacidades reales.
-- Base para destilación: emplearlo como modelo alumno en experimentos de destilación de conocimiento desde modelos mayores, dado su tamaño manejable y su licencia permisiva.
-- Prototipado interno sin requisitos de producción: utilizar el modelo en entornos de desarrollo para probar pipelines de inferencia (vLLM, llama.cpp) antes de sustituirlo por un modelo documentado y validado.
+- Generacion de haikus y poesia breve: el modelo esta afinado especificamente sobre un dataset de haikus, por lo que es adecuado para producir composiciones poeticas cortas con estructura y tono consistentes.
+- Creacion de microrrelatos e historias cortas: el dataset Good-Haiku incluye material narrativo, lo que permite generar relatos breves en ingles con coherencia interna.
+- Prototipado rapido de chatbots creativos: al ser un modelo de 1,4B parametros con licencia permisiva, se puede desplegar en entornos de desarrollo para iterar sobre prompts conversacionales sin gran infraestructura.
+- Evaluacion de tecnicas de looping: sirve como caso de estudio reproducible para investigadores que quieran medir el impacto de duplicar bloques de capas con amortiguacion en modelos pequenos.
+- Generacion de contenido asistida en aplicaciones de escritura: puede integrarse como motor de sugerencias de texto creativo en ingles dentro de editores o herramientas de blogging.
+- Experimentacion educativa en ajuste fino: su tamano y su formato safetensors lo hacen util para practicas de fine-tuning y cuantizacion en laboratorios con recursos limitados.
+- Benchmarking de eficiencia de decodificacion: al reducir tokens generados y tiempo de finalizacion frente al modelo base, es un candidato para entornos donde la latencia importa, como asistentes interactivos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Haiku-Looped-1B | LFM2.5-1.2B-Instruct | Diferencia |
+|---|---|---|---|
+| ARC-Challenge | 0,397 | 0,365 | +0,032 |
+| BoolQ | 0,722 | 0,717 | +0,005 |
+| Hellaswag | 0,558 | 0,486 | +0,072 |
+| PIQA | 0,729 | 0,687 | +0,042 |
+| Winogrande | 0,571 | 0,538 | +0,033 |
+
+Ademas, el autor reporta una reduccion del 48,82 % en tokens generados y una mejora del 32,37 % en tiempo de finalizacion frente a LFM2.5-1.2B-Instruct. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en FP16/BF16: aproximadamente 2,9 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 4 y 6 GB según longitud de contexto.
-- VRAM estimada en cuantización de 8 bits: en torno a 1,5-2 GB de pesos.
-- VRAM estimada en cuantización de 4 bits: en torno a 0,8-1,2 GB de pesos.
-- GPU recomendadas: cualquier GPU consumer moderna con al menos 8 GB (RTX 3060, RTX 4060, RTX 4070) para FP16; RTX 4090, A100 o H100 sobran para este tamaño y permiten lotes grandes.
-- Cabe en GPU consumer: sí, previsiblemente en la mayoría de tarjetas con 6-8 GB o más, aunque no se ha verificado la compatibilidad real con los kernels de inferencia.
-- Opciones de despliegue: llama.cpp, Ollama y vLLM si la arquitectura es compatible con los kernels existentes; al no documentarse la arquitectura, la compatibilidad no está garantizada.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en precision completa (fp16): aproximadamente 2,9 GB de pesos, mas overhead de cache KV y activaciones; en la practica, unos 4-6 GB.
+- En cuantizacion de 8 bits: alrededor de 1,5-2 GB de VRAM.
+- En cuantizacion de 4 bits: alrededor de 1-1,5 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer moderna con 6 GB o mas (RTX 3060, RTX 4060, RTX 4070, RTX 4090) es suficiente; en entornos profesionales, A100 o H100 no son necesarias pero funcionan.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con 6 GB o mas.
+- Opciones de despliegue: transformers (formato safetensors nativo), llama.cpp y Ollama si se convierte a GGUF, vLLM y TGI si se adapta la arquitectura looped. No se detallan configuraciones oficiales en la informacion disponible.
+- Latencia y throughput: el autor reporta un 32,37 % menos de tiempo de finalizacion que el modelo base, pero no se ofrecen valores absolutos de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
-|---|---|---|---|---|---|
-| Haiku-Looped-1B | 1.432.519.552 | no disponible | Apache 2.0 | mínima (solo licencia) | Hugging Face, 0 descargas |
-| LFM2-1.2B (Liquid AI) | ~1.200 millones | 32.768 tokens (según model card pública de la familia) | licencia LFM Open License | completa | Hugging Face |
-| Llama 3.2 1B | ~1.240 millones | 131.072 tokens | Llama 3.2 Community License | completa | Hugging Face, amplia adopción |
-| Qwen2.5-1.5B | ~1.540 millones | 32.768 tokens | Apache 2.0 | completa | Hugging Face, amplia adopción |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Haiku-Looped-1B | 1,43B | no disponible | apache-2.0 | Loop de 4 capas con amortiguacion 0,5; afinado para haikus |
+| LFM2.5-1.2B-Instruct | ~1,2B | no disponible | lfm1.0 | Modelo base de LiquidAI, sin looping ni ajuste creativo |
+| DavidAU/LFM2.5-1.2B-Instruct-Thinking-Claude-High-Reasoning | ~1,2B | no disponible | no disponible | Checkpoint intermedio con modo thinking |
+| Modelos de ~1B para texto creativo (p. ej. TinyLlama, Qwen2.5-1.5B) | 1-1,5B | 2K-32K | Apache/MIT | Alternativas genericas sin ajuste especifico a haikus |
 
-La comparación es aproximada: los datos de los modelos alternativos provienen de sus model cards públicas y pueden variar según la versión. Haiku-Looped-1B destaca únicamente por su licencia permisiva y su tamaño reducido, pero carece de la documentación, benchmarks y comunidad de las alternativas.
+La comparativa directa con otros modelos de ~1B es limitada porque no se han publicado en la informacion disponible resultados de benchmarks comunes (MMLU, HumanEval) para Haiku-Looped-1B.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card técnica: no se documentan arquitectura, datos de entrenamiento, contexto ni idiomas, lo que impide evaluar su idoneidad para cualquier tarea.
-- Riesgo elevado de alucinación y comportamiento impredecible: sin información sobre ajuste (RLHF/DPO) ni evaluación, no hay garantías de calidad en generación.
-- Sesgos desconocidos: al no publicarse la composición del corpus, no es posible identificar sesgos de género, idioma, cultura o dominio.
-- Compatibilidad de inferencia no verificada: la etiqueta `lfm2` sugiere una arquitectura que puede requerir versiones específicas de `transformers` o kernels propios; la carga con herramientas estándar podría fallar.
-- Sin soporte comunitario: cero descargas y cero "likes" implican ausencia de issues, discusiones o correcciones por parte de terceros.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías ni asume responsabilidad sobre el comportamiento del modelo.
-- No apto para producción sin validación previa: cualquier despliegue exigiría una evaluación propia exhaustiva de capacidades, seguridad y sesgos.
+- El modelo solo declara soporte para ingles; el rendimiento en castellano no esta evaluado y probablemente sea deficiente.
+- Al estar afinado sobre un dataset muy especifico (haikus e historias), puede mostrar sesgo hacia ese tipo de contenido y degradar en tareas generales.
+- Riesgo de alucinacion inherente a los modelos de 1,4B parametros, especialmente en tareas de conocimiento factual.
+- La licencia del repositorio es apache-2.0, pero el modelo base original de LiquidAI usa lfm1.0; es necesario verificar la compatibilidad de licencias antes de un uso comercial.
+- La tecnica de looping es experimental y no hay garantias de estabilidad en contextos largos ni en despliegues con vLLM o TGI sin adaptaciones.
+- No se dispone de informacion sobre la longitud de contexto soportada, lo que limita la planificacion de casos de uso con entradas largas.
+- El numero de descargas (151) y la ausencia de likes sugieren poca validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mondk/Haiku-Looped-1B
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/mondk/Haiku-Looped-1B
+- Modelo base intermedio: https://huggingface.co/DavidAU/LFM2.5-1.2B-Instruct-Thinking-Claude-High-Reasoning
+- Modelo original de LiquidAI: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
+- Dataset de ajuste: https://huggingface.co/datasets/mondk/Good-Haiku
+- Licencia del modelo original: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct/blob/main/LICENSE

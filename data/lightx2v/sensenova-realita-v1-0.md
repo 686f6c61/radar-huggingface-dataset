@@ -2,81 +2,98 @@
 
 ## Resumen
 
-SenseNova-Realita-V1.0 es un modelo de generación de vídeo a partir de imagen y texto (image-text-to-video) publicado por el colectivo lightx2v en Hugging Face. Se trata de un ajuste fino (finetune) del modelo MiniMaxAI/MiniMax-H3, orientado a la generación de vídeo en tiempo real y a la creación de avatares con continuidad prolongada ("infinite"). El repositorio, de 144 GB, se distribuye en formato diffusers/safetensors bajo licencia Apache 2.0.
+SenseNova-Realita V1.0 es un modelo de generacion de video y audio en tiempo real desarrollado por SenseTime (OpenSenseNova) y publicado en Hugging Face bajo el espacio `lightx2v`. Se trata de un finetune de MiniMax-H3 orientado a la creacion de avatares parlantes: a partir de una unica imagen de referencia y una combinacion de prompt global y prompts de movimiento por segmentos, el modelo genera video y habla de forma sincronizada y en streaming. Su propuesta diferencial es la inferencia por chunks con solo cuatro pasos de denoising por fragmento, lo que permite cambiar instrucciones de movimiento cada 17 fotogramas a 24 fps (aproximadamente 0,71 s entre prompts).
 
-El modelo hereda la arquitectura y el pipeline de MiniMax-H3, del que no se detallan especificaciones técnicas en la información disponible. Su propuesta diferencial es el énfasis en inferencia en tiempo real y en la generación de secuencias de vídeo de duración extendida, capacidades relevantes para aplicaciones interactivas como avatares conversacionales o retransmisión sintética.
+El modelo aborda el problema de la generacion de avatares de larga duracion sin deriva visual ni perdida de identidad, con demos que muestran ejecuciones continuas de hasta 24 horas con un mismo personaje. Soporta tres modos de generacion: Ref2VA (texto a video y audio), RefA2V (audio de conduccion que fija palabras y timing) y RefA2VA (audio de referencia para clonar caracteristicas vocales mientras el texto define las nuevas lineas). Los pesos se distribuyen en safetensors (144 GB el repo completo), con variantes FP8 recomendada y GGUF para despliegues con menos recursos.
 
-La ficha se ha elaborado exclusivamente con los metadatos y la model card proporcionados; cualquier dato no presente en esa información se indica como "no disponible".
+La relevancia actual del modelo reside en su enfoque de streaming audiovisual interactivo: no genera un clip cerrado, sino un flujo continuo que responde a instrucciones cambiantes en tiempo casi real, lo que lo situa en la categoria de modelos de avatar conversacional para produccion de video en directo, asistentes virtuales y creacion de contenido long-form.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la de MiniMaxAI/MiniMax-H3; pipeline image-text-to-video basado en diffusers) |
+| Arquitectura | Transformer de difusion (finetune de MiniMax-H3) con generacion audiovisual por chunks y 4 pasos de denoising por chunk |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible (streaming por chunks; cambio de prompt cada 17 fotogramas a 24 fps) |
+| Tipos de cuantizacion | safetensors (original), FP8 (recomendada), GGUF |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería diffusers) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, FP8, GGUF |
+| Modelo base | MiniMaxAI/MiniMax-H3 |
+| Modalidad | image-text-to-video (con audio generado) |
+| Tamano del repo | 144,0 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna (tipo de backbone, mecanismo de atención, componentes de difusión o variantes híbridas) más allá de que se trata de un modelo de la familia MiniMax-H3 reutilizado mediante ajuste fino y empaquetado para la librería diffusers. El pipeline declarado es image-text-to-video, lo que implica condicionamiento conjunto por imagen y texto para producir secuencias de vídeo.
+SenseNova-Realita V1.0 se construye sobre MiniMax-H3, un modelo base de generacion de video, y anade un transformer especifico de Realita (incluido en el checkpoint bajo `transformer_realita/`) que se combina con los componentes compartidos de H3. La generacion es autorregresiva por chunks: cada fragmento de audio y video se construye sobre el flujo acumulado hasta ese momento y sigue el prompt de movimiento activo. El uso de solo cuatro pasos de denoising por chunk es la clave que habilita la inferencia en streaming y la baja latencia entre cambios de instruccion.
 
-Tampoco se detallan los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) ni innovaciones técnicas concretas más allá de las etiquetas "realtime" e "infinite" que el autor asocia al modelo. El tamaño del repositorio (144 GB) sugiere pesos de gran volumen, pero no permite inferir el número de parámetros con fiabilidad.
+El modelo acepta una imagen de referencia, un prompt global que describe personaje y escena, y una secuencia de prompts de movimiento por segmentos. En los modos con audio, una pista de conduccion fija las palabras y el timing (RefA2V) o una grabacion de referencia aporta las caracteristicas vocales mientras el texto define las nuevas lineas (RefA2VA). No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de vídeo condicionada por imagen y texto (image-text-to-video).
-- Orientación a generación en tiempo real ("realtime"), según las etiquetas del autor.
-- Generación de secuencias prolongadas o continuas ("infinite"), según las etiquetas del autor.
-- Creación de avatares ("avatar") a partir de imagen y texto.
-- Soporte de los idiomas inglés (en) y chino (zh).
-- No se documentan capacidades de tool calling, agentes, visión general, audio ni modo de razonamiento explícito.
+- Generacion conjunta de video y audio sincronizados a partir de una imagen de referencia.
+- Tres modos de generacion: Ref2VA (texto a video y voz), RefA2V (audio de conduccion) y RefA2VA (audio de referencia para clonacion de voz).
+- Streaming audiovisual por chunks con cambio de prompt de movimiento cada 17 fotogramas a 24 fps.
+- Ejecuciones de larga duracion: demos de hasta 24 horas con un mismo personaje sin perder identidad.
+- Seguimiento de instrucciones de movimiento secuenciales (demo de 31 instrucciones en 22,2 segundos).
+- Soporte de dos idiomas: ingles y chino.
+- Control de la voz mediante descripcion textual del timbre en modo Ref2VA.
+- Sincronizacion labial con audio de entrada en modo RefA2V.
 
 ## Casos de uso
 
-- Avatares digitales conversacionales: el modelo puede generar vídeo de un avatar a partir de una imagen de referencia y texto, lo que permite animar un rostro concreto en aplicaciones de asistencia o atención al cliente.
-- Retransmisión sintética continua: la orientación "infinite" lo hace adecuado para generar secuencias de vídeo de larga duración sin cortes, como fondos animados o presentadores virtuales en directo.
-- Prototipado rápido de vídeo en tiempo real: gracias a su enfoque "realtime", puede integrarse en demos interactivas donde la latencia de generación es crítica.
-- Localización de contenido audiovisual: al soportar inglés y chino, permite generar variantes de un mismo vídeo para audiencias de ambos idiomas partiendo de una imagen base.
-- Creación de contenido para redes y publicidad: generación de clips breves a partir de una imagen de producto y una descripción textual.
-- Investigación en generación de vídeo: sirve como base de experimentación sobre modelos MiniMax-H3 ajustados, al estar disponible en formato diffusers y con licencia Apache 2.0.
+- Presentadores virtuales de larga duracion: el modelo mantiene la identidad del personaje durante horas, lo que permite generar programas de estudio, canales de noticias sinteticos o retransmisiones continuas a partir de una sola imagen y un guion segmentado.
+- Asistentes conversacionales con cara: integrado en un pipeline de ASR y LLM, el modo RefA2V permite animar un avatar en tiempo real a partir del audio del asistente, con sincronizacion labial y cambios de expresion por prompt.
+- Creacion de contenido para redes sociales: el modo Ref2VA genera video y voz desde texto, util para producir clips de un personaje concreto de forma rapida y consistente sin grabar a un actor.
+- Clonacion de voz para doblaje: el modo RefA2VA permite reutilizar las caracteristicas vocales de una grabacion de referencia mientras el texto define nuevas lineas, util para localizacion de contenido en ingles y chino.
+- Prototipado de personajes para videojuegos y experiencias interactivas: la generacion por chunks con prompts de movimiento permite iterar sobre expresiones y acciones de un personaje sin regenerar el clip completo.
+- Demos de producto y marketing interactivo: el cambio de instrucciones cada 17 fotogramas permite adaptar el discurso y los gestos del avatar en funcion de eventos o entradas del usuario durante una presentacion en directo.
+- Investigacion en generacion audiovisual: al ser un finetune abierto de MiniMax-H3 con licencia Apache-2.0 y pesos en FP8 y GGUF, sirve como base para experimentar con streaming de difusion y control temporal de avatares.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (144 GB) implica que los pesos completos en precisión original requieren un volumen de memoria muy elevado, pero no se especifica la cuantización ni el consumo real.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el volumen de pesos sugiere que no cabe en GPU de consumo sin cuantización, aunque no se confirma.
-- Opciones de despliegue: la librería declarada es diffusers, por lo que el despliegue estándar sería mediante pipelines de diffusers; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no a vídeo).
-- Latencia y throughput: no disponible, pese a la etiqueta "realtime" del autor.
+- Configuracion por defecto del runtime nativo: cuatro GPU NVIDIA Hopper en un solo nodo.
+- Entorno de referencia: Linux, Python 3.11.13, CUDA 12.6, PyTorch 2.13.0 y FlashAttention-3.
+- VRAM estimada: no disponible de forma explicita; el repo completo ocupa 144,0 GB, por lo que la variante FP8 o GGUF es la recomendada para reducir requisitos.
+- GPU consumer: no confirmado; el despliegue por defecto exige GPUs Hopper (H100/H200), por lo que no se garantiza su funcionamiento en RTX 4090 u otras consumer.
+- Opciones de despliegue: runtime nativo `sensenova_realita.infer` con `torchrun`; existen pesos GGUF, lo que sugiere soporte de llama.cpp u otros runners compatibles, aunque no se detalla en la informacion disponible.
+- Latencia: aproximadamente 0,71 s entre cambios de prompt segun la demo del autor; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones de parámetros que permitan una comparación cuantitativa fiable con alternativas. Como referencia cualitativa:
+No se dispone de datos de benchmarks ni de especificaciones comparables de modelos alternativos en la informacion proporcionada. Como referencia estructural, el propio modelo base MiniMax-H3 es la alternativa mas directa, pero se desconoce si soporta streaming por chunks o generacion de audio sincronizado. Para modelos de avatar parlante de la competencia (por ejemplo, familias tipo EMO, Hallo o LivePortrait) no se dispone de datos verificables en esta ficha.
 
-| Modelo | Tipo | Licencia | Contexto/duración | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| SenseNova-Realita-V1.0 | image-text-to-video (finetune de MiniMax-H3) | apache-2.0 | no disponible | Hugging Face (diffusers) |
-| MiniMaxAI/MiniMax-H3 | modelo base de vídeo | no disponible en la información | no disponible | Hugging Face |
-| Alternativas de image-text-to-video | no disponible | no disponible | no disponible | no disponible |
+| SenseNova-Realita V1.0 | no disponible | streaming por chunks | Apache-2.0 | Hugging Face (safetensors, FP8, GGUF) |
+| MiniMax-H3 (base) | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas de avatar parlante | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos, pero al ser un modelo de generación visual pueden aparecer sesgos de representación propios de los datos de entrenamiento del modelo base.
-- Riesgo de alucinación visual y de artefactos en la generación de vídeo, especialmente en secuencias largas; no se cuantifica.
-- Idiomas limitados a inglés y chino; no se garantiza un comportamiento correcto en castellano.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia y las condiciones del modelo base MiniMax-H3, de la que este modelo es un finetune.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni validación comunitaria.
-- No hay información sobre requisitos de hardware, latencia real ni calidad de generación, lo que dificulta evaluar su idoneidad para producción.
+- Solo soporta ingles y chino; no hay evidencia de calidad en otros idiomas.
+- El checkpoint base de MiniMax-H3 por si solo no es suficiente para ejecutar Realita: es necesario el transformer especifico incluido en `transformer_realita/`.
+- El despliegue por defecto requiere cuatro GPUs Hopper, lo que limita su uso a infraestructura de datacenter; no se confirma viabilidad en GPU consumer.
+- Riesgo de alucinacion visual y de deriva de identidad en ejecuciones muy largas, aunque las demos de 24 horas sugieren mitigacion; no hay metricas publicadas.
+- No se han publicado detalles sobre sesgos del dataset de entrenamiento ni evaluaciones de robustez.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base MiniMax-H3 puede tener condiciones adicionales que conviene revisar antes de produccion.
+- La generacion de voz clonada (RefA2VA) plantea riesgos de suplantacion de identidad; es responsabilidad del usuario cumplir la normativa aplicable sobre sintesis de voz.
+- No se dispone de informacion sobre latencia y throughput fuera de la configuracion de referencia de cuatro GPUs Hopper.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lightx2v/SenseNova-Realita-V1.0
-- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Pesos FP8: https://huggingface.co/lightx2v/SenseNova-Realita-V1.0-FP8
+- Pesos GGUF: https://huggingface.co/lightx2v/SenseNova-Realita-V1.0-GGUF
+- Coleccion de modelos: https://huggingface.co/collections/sensenova/sensenova-realita
+- Pagina del producto: https://www.sensenova.ai/realita
+- Codigo de inferencia: https://github.com/OpenSenseNova/SenseNova-Realita
+- Documentacion de cambio de prompts: https://github.com/OpenSenseNova/SenseNova-Realita/blob/main/docs/prompt_switching.md
+- Repositorio LightX2V: https://github.com/ModelTC/LightX2V
+- Producto NIA: https://nia.sensetime.com/
+- Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3

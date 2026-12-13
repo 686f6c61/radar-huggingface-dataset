@@ -2,92 +2,95 @@
 
 ## Resumen
 
-SymTokinzer es un tokenizador rápido publicado por el usuario GRRNMAKE bajo el identificador `GRRNMAKE/SymTokinzer`. No se trata de un modelo de lenguaje, sino de un componente de tokenización asociado al runtime propietario SYNAXIM y al contenedor binario nativo `.symb`, empleado por los modelos de razonamiento agéntico Chíìkè y Dúdú. Su función es convertir texto en secuencias de identificadores para esos modelos y aplicar la plantilla de chat con los tokens especiales que el runtime espera.
+SymbTokenizer es el tokenizador oficial del runtime SYNAXIM, el entorno de ejecucion asociado a los modelos de razonamiento agentico Chíìkè y Dúdú y al formato de contenedor binario nativo `.symb`. Lo publica la organizacion GRRNMAKE bajo la licencia propietaria COGNITUS PUBLIC SYMBOLIC LICENSE (CPSL) Version 1.0, fechada en noviembre de 2026 y atribuida a Cognitus Lab. No se trata de un modelo de lenguaje, sino de un componente de preprocesado: un tokenizador BPE de 128.256 entradas de vocabulario con backend rapido en Rust y plantilla de chat integrada.
 
-Técnicamente es un tokenizador de tipo Byte-Pair Encoding (BPE) con un vocabulario de 128.256 entradas, lo que lo sitúa en el rango de los tokenizadores de modelos frontera actuales. Declara soporte de contexto de hasta 131.072 tokens o más, aunque esa cifra corresponde al límite del modelo que consume el tokenizador, no a una propiedad intrínseca del propio tokenizador. El repositorio tiene un tamaño de 0,0 GB y registra cero descargas y cero likes en el momento de la consulta.
+Su relevancia es operativa: cualquier modelo que se ejecute sobre el runtime SYNAXIM necesita este tokenizador para que la tokenizacion coincida exactamente con la empleada durante el entrenamiento. El repositorio declara soporte de contexto de hasta 131.072 tokens o mas y una convencion de tokens especiales con identificadores en el rango 128.000-128.009, compatible en nomenclatura con la familia Llama 3.
 
-La relevancia de esta ficha es limitada pero concreta: quien pretenda ejecutar los modelos Chíìkè o Dúdú sobre SYNAXIM necesita este tokenizador para que la tokenización coincida exactamente con la del entrenamiento. Para cualquier otro uso, no hay evidencia publicada de que el tokenizador sea compatible con modelos de terceros, y la información disponible sobre el runtime y los modelos asociados es muy escasa.
+El repositorio tiene un tamano de 0,0 GB y, en el momento de la consulta, cero descargas y cero likes, lo que sugiere una publicacion reciente o de circulacion muy limitada. No se dispone de informacion sobre los modelos que lo acompanan, su tamano, su arquitectura ni sus datos de entrenamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Byte-Pair Encoding (BPE), tokenizador rápido con backend Rust |
-| Parámetros totales | no disponible (no es un modelo de lenguaje) |
-| Parámetros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | hasta 131.072+ tokens (límite declarado del modelo consumidor) |
-| Tipos de cuantización | no disponible (no aplica a un tokenizador) |
-| Idiomas soportados | en, multilingual (según metadatos) |
-| Licencia | apache-2.0 |
-| Formato de pesos | tokenizer.json y ficheros auxiliares de tokenizador (no safetensors ni GGUF) |
-
-Datos adicionales declarados en la model card: tamaño de vocabulario de 128.256 entradas y tokens especiales con identificadores fijos, entre ellos `<|begin_of_text|>` (128000), `<|end_of_text|>` (128001), `<|start_header_id|>` (128006), `<|end_header_id|>` (128007), `<|eom_id|>` (128008) y `<|eot_id|>` (128009).
+| Arquitectura | Byte-Pair Encoding (BPE) con backend rapido (Rust, libreria `tokenizers`) |
+| Parametros totales | no disponible (es un tokenizador, no un modelo neuronal) |
+| Parametros activos | no aplica |
+| Longitud de contexto | hasta 131.072+ tokens (segun la model card) |
+| Tipos de cuantizacion | no aplica |
+| Idiomas soportados | en, multilingual |
+| Licencia | COGNITUS PUBLIC SYMBOLIC LICENSE (CPSL) Version 1.0, noviembre de 2026 |
+| Formato de pesos | `tokenizer.json` (formato de la libreria `tokenizers`); contenedor binario `.symb` en el runtime nativo |
+| Tamano de vocabulario | 128.256 entradas |
+| Tokens especiales | BOS `128000`, PAD/EOS de stream `128001`, inicio de cabecera `128006`, fin de cabecera `128007`, fin de mensaje `128008`, fin de turno `128009` |
+| Plantilla de chat | si, via `apply_chat_template` |
+| Tamano del repositorio | 0,0 GB |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El tokenizador emplea BPE, el algoritmo estándar en la mayoría de modelos transformer contemporáneos, con una implementación rápida compatible con la librería `tokenizers` de Hugging Face y con `transformers` mediante `AutoTokenizer`. La model card no documenta el corpus de entrenamiento, el número de tokens vistos, la composición del vocabulario por idioma ni el criterio de selección de los merges. Tampoco se especifica si el vocabulario reserva rangos para tokens de código, de herramientas o de relleno más allá de los seis tokens especiales listados.
+El componente es un tokenizador BPE, no un transformer ni un modelo MoE. La model card indica que se distribuye en dos modalidades: como artefacto `tokenizer.json` consumible por la libreria `tokenizers` de Hugging Face con backend Rust, y como modulo nativo dentro del paquete `chike_symb_inference` (clase `CozetTokenizer`) para el runtime SYNAXIM. La plantilla de chat genera cabeceras de rol delimitadas por los tokens `128006` y `128007`, cierra cada mensaje con `128008` y cada turno con `128009`, y usa `128000` como BOS y `128001` como PAD o fin de stream.
 
-La innovación declarada no está en el algoritmo de tokenización, sino en su integración con el runtime SYNAXIM y con el formato binario `.symb`. La model card menciona un paquete de inferencia nativo (`chike_symb_inference`) con una clase `CozetTokenizer` que encapsula la tokenización para los modelos Chíìkè y Dúdú. No hay información pública sobre si ese paquete está disponible, bajo qué licencia se distribuye ni qué dependencias requiere. Tampoco se documenta si el tokenizador incluye decodificación especulativa, atención lineal u otras optimizaciones, extremo que carece de sentido en un tokenizador.
+No se ha publicado informacion sobre el corpus de entrenamiento del tokenizador, el numero de tokens procesados, la composicion del dataset, el algoritmo exacto de fusion de pares ni los criterios de seleccion del vocabulario. Tampoco hay datos sobre si se aplicaron tecnicas de regularizacion del vocabulario, normalizacion Unicode especifica o pretokenizadores particulares. La model card no menciona innovaciones tecnicas mas alla del soporte nativo del contenedor `.symb` y la integracion con el runtime propietario.
 
 ## Capacidades
 
-- Conversión de texto a identificadores mediante BPE con vocabulario de 128.256 entradas.
-- Aplicación de plantilla de chat mediante `apply_chat_template`, con roles de sistema, usuario y asistente delimitados por `<|start_header_id|>`, `<|end_header_id|>`, `<|eom_id|>` y `<|eot_id|>`.
-- Gestión de tokens de control para inicio y fin de secuencia (`<|begin_of_text|>`, `<|end_of_text|>`).
-- Ejecución con backend Rust a través de la librería `tokenizers`, adecuada para pipelines de alta concurrencia.
-- Compatibilidad declarada con el runtime SYNAXIM y los modelos Chíìkè y Dúdú.
-- Soporte declarado de inglés y multilingüe, sin desglose de cobertura por idioma.
-- No realiza generación de texto, razonamiento, código, matemáticas, visión, tool calling ni funciones de agente: es exclusivamente un tokenizador.
+- Tokenizacion BPE de texto en ingles y otros idiomas, con vocabulario de 128.256 entradas.
+- Backend rapido en Rust mediante la libreria `tokenizers`, apto para procesado de alto volumen.
+- Plantilla de chat integrada para conversaciones con roles system, user y assistant, con delimitadores explicitos de cabecera, mensaje y turno.
+- Soporte de tokens especiales para control de flujo de streaming y fin de generacion.
+- Compatibilidad con el runtime SYNAXIM y con el formato de contenedor binario `.symb`.
+- Integracion con `transformers` mediante `AutoTokenizer` y con el paquete nativo `chike_symb_inference`.
+- No es un modelo generativo: no produce texto, no razona, no ejecuta codigo ni soporta tool calling por si mismo. Esas capacidades, si existen, corresponden a los modelos Chíìkè y Dúdú, de los que no se aporta informacion.
 
 ## Casos de uso
 
-- Despliegue de los modelos Chíìkè o Dúdú sobre SYNAXIM: el tokenizador garantiza que la segmentación del texto de entrada coincide con la usada en el entrenamiento, condición necesaria para que las predicciones sean coherentes. Se usaría cargando `AutoTokenizer.from_pretrained("GRRNMAKE/SymTokinzer")` o el paquete nativo `CozetTokenizer`.
-- Formateo de conversaciones multi-turno: `apply_chat_template` inserta los tokens de cabecera y de fin de turno que el runtime espera, lo que permite construir prompts de sistema, usuario y asistente de forma reproducible sin concatenar cadenas a mano.
-- Servicios de inferencia de alta concurrencia: al usar el backend Rust de `tokenizers`, el coste de tokenización por petición es bajo y estable, lo que resulta adecuado para servidores que atienden muchas peticiones cortas.
-- Preprocesado en pipelines de evaluación: para medir longitudes de secuencia, contar tokens o truncar entradas a 131.072 tokens antes de pasarlas a un modelo compatible con este vocabulario.
-- Integración en herramientas de análisis de prompts: contar tokens y estimar coste o ventana consumida en aplicaciones que usen los modelos del ecosistema SYNAXIM.
-- Verificación de compatibilidad en migraciones: comprobar que los identificadores de los tokens especiales (128000 a 128009) coinciden con los esperados por un checkpoint concreto antes de desplegarlo.
+- Preprocesado en pipelines de inferencia sobre SYNAXIM: cualquier despliegue de un modelo Chíìkè o Dúdú debe cargar este tokenizador para garantizar que los identificadores de token coinciden con los del entrenamiento y evitar degradacion silenciosa de la calidad.
+- Construccion de plantillas de chat en produccion: la funcion `apply_chat_template` genera las cabeceras de rol y los delimitadores de turno de forma determinista, lo que simplifica la integracion en servicios conversacionales multi-turno.
+- Procesado por lotes de alto rendimiento: el backend Rust permite tokenizar grandes volumenes de documentos en tareas de indexacion, filtrado o estadisticas de corpus sin cuello de botella en Python.
+- Investigacion sobre tokenizacion multilingue: el vocabulario de 128.256 entradas y la etiqueta multilingual permiten analizar la eficiencia de compresion por idioma y comparar la fragmentacion frente a otros tokenizadores de tamano similar.
+- Validacion de compatibilidad en migraciones: al auditar un cambio de runtime o de version del tokenizador, se puede comparar la salida de `Tokenizer.from_file` con la del modulo nativo `CozetTokenizer` para detectar divergencias en los identificadores.
+- Formateo de datos de entrenamiento y evaluacion: la plantilla de chat y los tokens de fin de mensaje y fin de turno permiten construir datasets supervisados con estructura de roles consistente.
+- Integracion en herramientas de analisis de contexto: con un limite declarado de 131.072+ tokens, el tokenizador sirve para medir con exactitud el consumo de ventana antes de enviar peticiones al modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Al tratarse de un tokenizador, las métricas habituales de modelos (MMLU, HumanEval, GSM8K) no aplican; la model card no incluye mediciones de fertilidad del vocabulario, cobertura multilingüe ni latencia de tokenización.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de compresion por idioma, velocidad de tokenizacion, comparaciones de fertilidad ni evaluaciones de calidad downstream.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; un tokenizador no requiere GPU y se ejecuta en CPU con un consumo de memoria del orden de decenas de megabytes, coherente con un repositorio de 0,0 GB.
-- GPU recomendadas: no aplica. La tokenización puede ejecutarse en cualquier CPU moderna.
-- GPU de consumo: no aplica.
-- Opciones de despliegue: `transformers` (`AutoTokenizer`), `tokenizers` con backend Rust y el paquete nativo `chike_symb_inference` (`CozetTokenizer`) para el runtime SYNAXIM.
-- Latencia y throughput: no disponibles. No se han publicado mediciones.
+- VRAM estimada para inferencia: no aplica al tokenizador; el consumo es de CPU y memoria RAM, no de GPU.
+- GPU recomendadas: ninguna. El componente no requiere aceleracion grafica.
+- Cabe en cualquier maquina: el repositorio ocupa 0,0 GB y el artefacto principal es un unico `tokenizer.json`.
+- Opciones de despliegue: `transformers` con `AutoTokenizer`, libreria `tokenizers` con `Tokenizer.from_file`, y el paquete nativo `chike_symb_inference` para el runtime SYNAXIM. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que son entornos de servido de modelos y no de tokenizadores.
+- Latencia y throughput: no disponibles. No se han publicado cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Tokenizador | Vocabulario | Algoritmo | Tokens especiales documentados | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SymTokinzer (GRRNMAKE) | 128.256 | BPE | 6 (BOS, EOS/PAD, cabeceras, fin de mensaje y de turno) | apache-2.0 | Hugging Face, 0 descargas |
-| Tokenizadores de Llama 3 | 128.256 | BPE | familia `<|...|>` con cabeceras de rol | licencia Llama 3 | ampliamente distribuido |
-| Tokenizadores de Mistral | 32.000 (v0.1) / 32.768 (v0.3) | BPE | BOS, EOS, `[INST]`, `[/INST]` | apache-2.0 | ampliamente distribuido |
-| Tokenizadores de Qwen2 | 151.646 | BPE | familia ChatML | apache-2.0 | ampliamente distribuido |
+La comparacion se establece con otros tokenizadores de vocabulario amplio, no con modelos generativos.
 
-La comparación se limita a características estructurales: la información disponible no permite comparar calidad de segmentación, fertilidad por idioma ni compatibilidad real con modelos de terceros. El solapamiento de tamaño de vocabulario y de esquema de tokens especiales con la familia Llama 3 es notable, pero no hay evidencia publicada de que los vocabularios sean idénticos ni intercambiables.
+| Tokenizador | Vocabulario | Contexto declarado | Licencia | Formato |
+|---|---|---|---|---|
+| SymbTokenizer (GRRNMAKE) | 128.256 | 131.072+ tokens | CPSL 1.0 (propietaria) | `tokenizer.json`, `.symb` |
+| Tokenizador de Llama 3 | 128.000 | 8.192 tokens (ampliable) | Licencia comunitaria Llama 3 | `tokenizer.json`, `tokenizer.model` |
+| Tokenizador de Qwen2 | 151.643 | 32.768 tokens (ampliable) | Apache 2.0 | `tokenizer.json` |
+| Tokenizador de Mistral v0.3 | 32.768 | 32.768 tokens | Apache 2.0 | `tokenizer.json`, `tokenizer.model` |
+
+La coincidencia de identificadores en el rango 128.000-128.009 con la convencion de Llama 3 es notable y sugiere una eleccion de diseno deliberada, aunque la model card no lo confirma. Frente a las alternativas, la diferencia principal es la licencia: CPSL 1.0 es propietaria y especifica del ecosistema Cognitus, mientras que Qwen2 y Mistral usan Apache 2.0 y Llama 3 una licencia comunitaria con restricciones de escala.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni razona. Cualquier expectativa de uso como modelo queda fuera de su función.
-- La información pública es mínima: no se documenta el corpus de entrenamiento, la composición lingüística del vocabulario ni el proceso de construcción de los merges.
-- Cero descargas y cero likes registrados, con creación y actualización en la misma fecha, lo que impide evaluar su adopción o validación por terceros.
-- El soporte multilingüe se declara en los metadatos sin desglose; no hay datos sobre fertilidad en idiomas distintos del inglés ni sobre cobertura del castellano.
-- La compatibilidad con el runtime SYNAXIM y los modelos Chíìkè y Dúdú se afirma en la model card, pero no se aportan checkpoints, papers ni repositorios verificables de esos modelos.
-- El paquete `chike_symb_inference` no figura documentado en canales públicos; su disponibilidad, licencia y seguridad no pueden verificarse.
-- La licencia apache-2.0 permite uso comercial del tokenizador, pero no concede derechos sobre los modelos o el runtime propietarios con los que se integra.
-- El límite de 131.072 tokens es una cifra declarada del modelo consumidor, no una garantía de que el tokenizador gestione secuencias de esa longitud sin degradación en el modelo.
-- Riesgo de alucinación y sesgos: no aplica directamente al tokenizador, pero cualquier sesgo del vocabulario (por ejemplo, mayor granularidad para el inglés) se propagará al modelo que lo use.
+- No es un modelo de lenguaje: no genera texto ni razona. Cualquier expectativa de capacidades generativas es un error de categoria.
+- No se ha publicado informacion sobre sesgos del vocabulario, cobertura real por idioma ni calidad de la tokenizacion multilingue. La etiqueta multilingual no viene acompanada de lista de idiomas ni de metricas de fertilidad.
+- La licencia CPSL 1.0 es propietaria y esta fechada en noviembre de 2026. No se detallan en la informacion proporcionada las condiciones de uso comercial, redistribucion ni modificacion; es imprescindible leer el fichero LICENSE antes de cualquier uso en produccion.
+- El repositorio registra cero descargas y cero likes, y un tamano de 0,0 GB. Conviene verificar que los artefactos (`tokenizer.json`, `LICENSE`) estan realmente presentes antes de integrarlo en un pipeline.
+- La documentacion es escasa: no hay informacion sobre el pretokenizador, la normalizacion Unicode, el comportamiento con emojis o caracteres de control, ni sobre el manejo de truncamiento en secuencias largas.
+- El soporte del formato `.symb` y del paquete `chike_symb_inference` es exclusivo del runtime SYNAXIM, lo que introduce dependencia de un ecosistema propietario y dificulta la portabilidad.
+- El limite de 131.072+ tokens es una declaracion del tokenizador, no una garantia de que los modelos asociados soporten esa ventana en inferencia.
+- Riesgo de alucinacion: no aplica directamente al tokenizador, pero si a los modelos que lo usan, sobre los que no se aporta ninguna evaluacion.
+- No se dispone de informacion sobre versionado, historial de cambios ni compatibilidad retrocompatible entre versiones del tokenizador.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/GRRNMAKE/SymTokinzer
-- Documentación de `tokenizers` (backend Rust): https://huggingface.co/docs/tokenizers
-- Documentación de `AutoTokenizer` en transformers: https://huggingface.co/docs/transformers/main_classes/tokenizer
-- Documentación de plantillas de chat: https://huggingface.co/docs/transformers/chat_templating
-- Paper de referencia sobre BPE (Sennrich et al., 2016): https://arxiv.org/abs/1508.07909
-- No se han encontrado papers, blogs, repositorios ni demos adicionales sobre SYNAXIM, Chíìkè o Dúdú en la información proporcionada.
+- Licencia CPSL 1.0: https://huggingface.co/GRRNMAKE/SymTokinzer/blob/main/LICENSE
+- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados al modelo.

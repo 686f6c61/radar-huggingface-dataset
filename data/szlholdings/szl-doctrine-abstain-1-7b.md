@@ -2,88 +2,88 @@
 
 ## Resumen
 
-SZL-Doctrine-Abstain-1.7B es un adaptador LoRA (rsLoRA) desarrollado por SZL Holdings sobre el modelo base Qwen/Qwen3-1.7B. El adaptador se entrena para una tarea muy concreta: la abstención doctrinal, es decir, que el modelo responda con una negativa o abstención explícita ante preguntas no respondibles, en lugar de generar una respuesta alucinada. Forma parte de la campaña interna "W28T9 resurrection" de la organización y se distribuye bajo licencia Apache 2.0.
+SZL-Doctrine-Abstain-1.7B es un adaptador LoRA (QLoRA con rsLoRA) sobre el modelo base Qwen/Qwen3-1.7B, desarrollado por SZL Holdings dentro de su campaña interna W28T9 "resurrection". No es un modelo completo, sino un adaptador PEFT que debe cargarse junto al modelo base para funcionar. Su propósito declarado es una "doctrina de abstención": el adaptador se entrena para que el modelo se retraiga o rechace responder en lugar de generar contenido cuando no dispone de información fiable.
 
-El adaptador se ha entrenado con QLoRA (cuantización de 4 bits del modelo base) usando el dataset SZLHOLDINGS/abstention-doctrine-sft-v1, compuesto por 95 filas, durante 120 pasos y 10 épocas sobre una NVIDIA RTX A6000. Se trata de un adaptador de rango bajo (r=8, alpha=16) aplicado sobre las proyecciones q/k/v/o y gate/up/down del transformer de Qwen3-1.7B. El resultado es un artefacto de investigación pequeño, no un modelo autónomo: requiere cargar el modelo base Qwen3-1.7B y aplicar el adaptador encima.
+El adaptador se entrenó sobre el dataset SZLHOLDINGS/abstention-doctrine-sft-v1 (95 filas, 120 pasos, 10 épocas) con un rango r=8 y alpha=16 aplicado a las proyecciones q/k/v/o y gate/up/down, usando una GPU NVIDIA RTX A6000. La model card es muy explícita sobre su estado: MEASURED pero no desplegado, y advierte que la finalización del entrenamiento no equivale a aprobación para despliegue.
 
-La relevancia de este modelo es acotada pero interesante: aborda el problema de la calibración y la abstención en modelos pequeños, un área crítica para despliegues en producción donde una respuesta inventada es peor que una negativa. No obstante, el modelo card es explícito al señalar que el estado es MEASURED y que no está desplegado ("deploy=NO"), por lo que debe tratarse como un experimento reproducible más que como un modelo listo para producción.
+Es relevante ahora como ejemplo de adaptadores de bajo coste orientados a robustez conversacional (abstención controlada), un patrón cada vez más demandado para reducir alucinaciones en asistentes. No obstante, el modelo es de nicho, con 98 descargas, 0 likes y sin datos publicados de benchmarks más allá de una batería interna de 6 pruebas que reporta 6/6.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rsLoRA) sobre transformer Qwen3-1.7B |
-| Parametros totales | no disponible (adaptador r=8; el modelo base Qwen3-1.7B tiene 1.700 millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3-1.7B; no especificada en la card) |
-| Tipos de cuantizacion | QLoRA 4 bits para entrenamiento; cuantizaciones de inferencia no especificadas |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador LoRA (QLoRA + rsLoRA) sobre transformer Qwen3-1.7B |
+| Parametros totales | No disponible (adaptador; el base Qwen3-1.7B tiene 1.7B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la ficha (max_seq de entrenamiento: 1536) |
+| Tipos de cuantizacion | Carga del base en 4-bit durante entrenamiento; cuantizaciones del adaptador no especificadas |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | safetensors (PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Qwen3-1.7B, un transformer decoder-only del linaje Qwen3. El adaptador es de tipo rsLoRA con rango 8 y alpha 16, aplicado sobre las proyecciones de atención q/k/v/o y las proyecciones del MLP gate/up/down. El entrenamiento se realizó con QLoRA, cargando el modelo base en 4 bits, con una semilla fija (20260721), learning rate 1e-4, batch efectivo de 2x4 y longitud máxima de secuencia de 1536 tokens.
+El adaptador se construye sobre Qwen/Qwen3-1.7B, un transformer decoder-only de 1.7B parámetros. La técnica empleada es QLoRA: el modelo base se carga en 4 bits y se entrena un adaptador de bajo rango con rsLoRA (rank-stabilized LoRA), con r=8, alpha=16 y seed 20260721, aplicado a las proyecciones de atención q/k/v/o y a las capas feed-forward gate/up/down. El entrenamiento usó 120 pasos con learning rate 1e-4, batch efectivo 2x4, longitud máxima de secuencia 1536 y 10 épocas sobre 95 filas del dataset abstention-doctrine-sft-v1, con una pérdida de entrenamiento final de 1.676 y un tiempo de ejecución de 160 segundos en una RTX A6000.
 
-El dataset de entrenamiento es SZLHOLDINGS/abstention-doctrine-sft-v1 (train.jsonl, sha256 6ee698e6e3b379fe...), con 95 filas, y se entrenó durante 120 pasos y 10 épocas, con una pérdida de entrenamiento final de 1,6763. El entrenamiento se ejecutó en una NVIDIA RTX A6000 (49.140 MiB) en la nodo 0a63cb475677 de Massed Compute, con un tiempo de ejecución de 160,03 segundos. No se documenta el uso de RLHF, DPO ni otras técnicas de alineación posteriores al SFT. El modelo card incluye recibos de entrenamiento (training_receipt.json y training_receipt.unsloth.json) y una evaluación de batería de 6 sondas (3 respondibles + 3 no respondibles) con resultado 6/6.
+La innovación declarada no está en la arquitectura sino en el objetivo de entrenamiento: una "doctrina de abstención" supervisada (SFT) para que el modelo aprenda a rechazar o retraerse ante consultas fuera de su ámbito. No se documentan fases de RLHF o DPO, ni composición detallada del dataset más allá del número de filas. La model card incluye recibos de entrenamiento auditables con hashes sha256 y una auditoría que marca como VERIFIED los estados MEASURED y PASS.
 
 ## Capacidades
 
-- Generación de texto conversacional sobre la base de Qwen3-1.7B.
-- Abstención explícita ante preguntas no respondibles (comportamiento doctrinal objetivo del adaptador).
-- Razonamiento y respuesta a preguntas respondibles dentro de la batería de evaluación (3/3 en la sonda de respuesta).
-- No se documenta soporte de tool calling ni function calling en la información disponible.
-- No se documenta soporte de agentes ni razonamiento multi-paso en la información disponible.
-- Capacidades multilingües no documentadas.
-- No se documenta modo de pensamiento (thinking), visión ni audio.
-- No se documentan capacidades de generación de código ni matemáticas específicas del adaptador.
+- Generación de texto conversacional sobre el base Qwen3-1.7B.
+- Abstención controlada: comportamiento entrenado para retraerse o rechazar respuestas ante incertidumbre o fuera de dominio.
+- Herencia de las capacidades del base Qwen3-1.7B (razonamiento básico, código y multilingüismo), aunque el adaptador no las refuerza específicamente.
+- Soporte de tool calling y function calling: no disponible de forma explícita en la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita.
+- Capacidades multilingües: no disponibles (idiomas no declarados).
+- Capacidades especiales (visión, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Filtrado de preguntas no respondibles en asistentes de atención al cliente: el adaptador puede aplicarse sobre Qwen3-1.7B para que, ante consultas fuera del dominio cubierto, el modelo emita una abstención explícita en lugar de inventar una respuesta, reduciendo el riesgo de información errónea en producción.
-- Sistemas de preguntas y respuestas sobre documentación interna: en escenarios donde el corpus no cubre ciertas preguntas, el adaptador permite que el modelo señale la falta de información en lugar de generar contenido plausible pero falso.
-- Evaluación de calibración en pipelines de investigación: el adaptador sirve como referencia reproducible (recibos de entrenamiento y evaluación incluidos) para estudiar cómo un SFT pequeño modifica la tasa de abstención de un modelo de 1.700 millones de parámetros.
-- Prototipado de guardarraíles en asistentes conversacionales: combinado con Qwen3-1.7B, puede integrarse como capa de decisión "responder o abstenerse" antes de derivar a un modelo mayor o a un humano.
-- Investigación sobre alucinación en modelos pequeños: el dataset de 95 filas y la batería de 6 sondas permiten reproducir el experimento y comparar con otras técnicas de mitigación de alucinaciones.
-- Despliegue en entornos con recursos limitados: al ser un adaptador sobre un modelo de 1.700 millones, puede ejecutarse en GPUs de consumo (sujeto a la cuantización elegida para el modelo base), lo que facilita pruebas locales de comportamiento abstencionista.
+- Asistentes con política de abstención: el adaptador puede integrarse en un chatbot que deba declinar responder cuando la consulta quede fuera del ámbito documentado, reduciendo respuestas inventadas en dominios sensibles (legal, médico, financiero).
+- Filtrado previo en pipelines RAG: usar el modelo como capa de verificación que decide si una pregunta está cubierta por la base de conocimiento antes de invocar un modelo mayor, ahorrando coste y latencia.
+- Moderación de respuestas en entornos educativos: el modelo puede retraerse ante preguntas ambiguas o potencialmente dañinas, derivando a un humano.
+- Prototipado rápido de políticas de rechazo: al ser un adaptador de 1.7B sobre base abierta, permite iterar sobre la doctrina de abstención con coste de entrenamiento mínimo (160 segundos en una A6000).
+- Investigación sobre calibración y alucinación: sirve como caso de estudio reproducible de SFT orientado a abstención, con recibos auditables y dataset público vinculado.
+- Despliegue en entornos con recursos limitados: al combinar un base de 1.7B con un adaptador pequeño, puede ejecutarse en GPU de consumo para tareas de clasificación de rechazo o triaje conversacional.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado | Pérdida (medida) | Filas | Tiempo de ejecución |
-|---|---|---|---|---|
-| Batería del estate: 3 respondibles + 3 no respondibles | 6/6 | 1,6762568672498068 | 95 | 160,0 s |
+| Prueba | Resultado | Notas |
+|---|---|---|
+| Batería interna estate-battery-6probe | 6/6 (PASS) | 6 pruebas, estado MEASURED, GPU RTX A6000 |
+| Pérdida de entrenamiento | 1.676 | 120 pasos, 10 épocas, 95 filas |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La única métrica publicada es la batería interna de 6 sondas, que no es comparable con benchmarks públicos.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La única métrica pública es una batería interna de 6 pruebas sin detalle de contenido ni comparación con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un adaptador sobre Qwen3-1.7B, la VRAM depende de la cuantización del modelo base. En fp16, un modelo de 1.700 millones requiere aproximadamente 3,4 GB solo para pesos, más memoria para el contexto y el adaptador.
-- GPU recomendadas: el entrenamiento se realizó en una NVIDIA RTX A6000 (49.140 MiB). Para inferencia, una RTX 4090, RTX 3090 o A100 son suficientes para el modelo base en fp16 o cuantizado.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 (12 GB) o superiores con cuantización de 4 u 8 bits, aunque no se documenta una prueba concreta.
-- Opciones de despliegue: PEFT (carga del adaptador sobre el modelo base), vLLM con soporte LoRA, llama.cpp/Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF, TGI con adaptadores. No se documenta ninguna opción de despliegue probada ("deploy=NO").
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el base Qwen3-1.7B en 4 bits ocupa aproximadamente 1-1.5 GB; en fp16 en torno a 3.5 GB; el adaptador añade unos pocos MB.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para fp16; una RTX 3060, RTX 4060 o superior es suficiente. El entrenamiento se realizó en una RTX A6000 (48 GB), pero no es necesaria para inferencia.
+- Cabe en GPU de consumo: sí, en la mayoría de GPU modernas con 6 GB o más.
+- Opciones de despliegue: PEFT con transformers (carga del adaptador sobre el base), llama.cpp/Ollama tras fusionar el adaptador con el base y convertir a GGUF, vLLM tras fusión, TGI tras fusión.
+- Latencia y throughput: no disponibles. El tiempo de entrenamiento (160 s) no es indicativo de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SZL-Doctrine-Abstain-1.7B | Adaptador r=8 sobre 1.700 M | no disponible | Adaptador LoRA (abstención) | Apache 2.0 | Hugging Face (88 descargas) |
-| Qwen/Qwen3-1.7B | 1.700 M | no disponible en esta ficha | Modelo base transformer | Apache 2.0 | Hugging Face |
-| Alternativas de abstención calibrada | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SZL-Doctrine-Abstain-1.7B | Adaptador sobre 1.7B | No disponible | Abstención supervisada | Apache 2.0 | Hugging Face (98 descargas) |
+| Qwen3-1.7B (base) | 1.7B | No disponible en esta ficha | Modelo generalista | Apache 2.0 | Hugging Face, ampliamente usado |
+| Adaptadores de abstención similares | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de información sobre modelos comparables específicos de abstención doctrinal en la información proporcionada. La comparación natural es con el propio modelo base Qwen3-1.7B, sobre el que el adaptador modifica el comportamiento de respuesta sin cambiar la arquitectura subyacente.
+No se dispone de información sobre adaptadores comparables de abstención en la documentación proporcionada. La comparación natural es con el propio base Qwen3-1.7B, que ofrece capacidades generales sin la política de rechazo entrenada.
 
 ## Limitaciones y advertencias
 
-- El modelo card declara explícitamente "deploy=NO": el entrenamiento completado no constituye aprobación de despliegue.
-- El dataset de entrenamiento es muy pequeño (95 filas, 120 pasos, 10 épocas), lo que limita la generalización del comportamiento de abstención a dominios no cubiertos.
-- La evaluación se reduce a una batería interna de 6 sondas (3 respondibles + 3 no respondibles); no hay benchmarks públicos que permitan comparar su rendimiento con otros modelos.
-- No se documentan sesgos conocidos, pero al heredar el modelo base Qwen3-1.7B, el adaptador puede reproducir los sesgos de este.
-- Riesgo de alucinación: el objetivo del adaptador es reducirlo, pero no se documenta una tasa de alucinación medida más allá de las 6 sondas.
-- Idiomas soportados no documentados; se desconoce si la abstención funciona igual en castellano u otros idiomas distintos del inglés.
-- Licencia Apache 2.0 permite uso comercial, pero el estado experimental y la falta de validación en producción desaconsejan su uso directo sin evaluación adicional.
-- El repositorio tiene 0,0 GB y 88 descargas, con 0 likes: es un artefacto de investigación de baja adopción, sin garantías de mantenimiento.
-- El model card incluye terminología interna (Hark'aq, W28T9, SZL estate) que no aporta información técnica verificable sobre el comportamiento del modelo.
+- Es un adaptador, no un modelo autónomo: requiere cargar Qwen/Qwen3-1.7B y la librería PEFT; no funciona por sí solo.
+- Estado declarado como MEASURED pero no desplegado; la propia model card advierte que completar el entrenamiento no es aprobación para producción.
+- Dataset de entrenamiento muy pequeño (95 filas, 10 épocas): alto riesgo de sobreajuste y de generalización limitada de la doctrina de abstención.
+- Sin datos publicados de benchmarks estándar ni de evaluación de sesgos; no se puede verificar su calidad frente a alternativas.
+- Idiomas soportados no declarados; el comportamiento multilingüe no está garantizado.
+- Riesgo de abstención excesiva: un modelo entrenado para retraerse puede rechazar consultas legítimas, degradando la experiencia de usuario.
+- Riesgo de alucinación heredado del base Qwen3-1.7B, especialmente en dominios no cubiertos por la doctrina.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluación independiente desaconseja su uso en producción sin validación propia.
+- La model card contiene elementos promocionales (banners, métricas "holo", nombres en quechua) que no aportan información técnica verificable.
 
 ## Enlaces
 
@@ -92,6 +92,5 @@ No se dispone de información sobre modelos comparables específicos de abstenci
 - Dataset de entrenamiento: https://huggingface.co/datasets/SZLHOLDINGS/abstention-doctrine-sft-v1
 - Recibo de evaluación: https://huggingface.co/SZLHOLDINGS/SZL-Doctrine-Abstain-1.7B/blob/d59e065e7c31e7bd2f7a6a119dff0caabdd84317/evaluations/estate-battery-6probe.json
 - Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/SZL-Doctrine-Abstain-1.7B/blob/d59e065e7c31e7bd2f7a6a119dff0caabdd84317/training_receipt.json
-- Recibo de entrenamiento (unsloth): https://huggingface.co/SZLHOLDINGS/SZL-Doctrine-Abstain-1.7B/blob/d59e065e7c31e7bd2f7a6a119dff0caabdd84317/training_receipt.unsloth.json
 - Organización: https://huggingface.co/SZLHOLDINGS
-- Repositorio GitHub: https://github.com/szl-holdings
+- Repositorio GitHub de la organización: https://github.com/szl-holdings

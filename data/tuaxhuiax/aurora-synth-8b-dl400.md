@@ -2,87 +2,86 @@
 
 ## Resumen
 
-Aurora-Synth-8B-dl400 es un ajuste fino (fine-tune) del modelo Qwen2.5-Coder-7B publicado por el usuario TUaxhuiax en Hugging Face. Segun la model card, se trata de un modelo de 8B parametros orientado a instrucciones, derivado del Coder-7B de Qwen y afinado adicionalmente sobre datos de "rationale synthesis" (sintesis de razonamientos). Su proposito declarado es generar trazas de razonamiento paso a paso para ejercicios de codigo dentro del pipeline de datos del proyecto Aurora.
+Aurora-Synth-8B es un modelo de lenguaje de tipo instructivo derivado de Qwen/Qwen2.5-Coder-7B mediante un ajuste fino adicional sobre datos de "síntesis de razonamiento" (rationale synthesis). Lo publica el usuario TUaxhuiax en Hugging Face bajo licencia Apache-2.0 y se presenta como la pieza usada por el pipeline de datos Aurora para generar trazas de razonamiento paso a paso en ejercicios de código. El modelo está pensado, por tanto, como generador de cadenas de razonamiento orientadas a programación más que como asistente generalista.
 
-El modelo se distribuye bajo licencia Apache-2.0 y es compatible con la libreria transformers, ademas de estar marcado como compatible con endpoints. La informacion publica es muy limitada: no hay datos sobre composicion del dataset de ajuste, numero de tokens de entrenamiento, benchmarks ni idiomas soportados. El nombre incluye el sufijo "dl400", que no se explica en la model card.
+El nombre comercial indica 8B, pero el modelo base declarado (Qwen2.5-Coder-7B) tiene 7 mil millones de parámetros; no se especifica en la model card si hubo ampliación de parámetros, vocabulario o embedding, por lo que la cifra de 8B no está confirmada técnicamente. La información disponible es muy escasa: no se detallan arquitectura interna, composición del dataset de ajuste, número de tokens de entrenamiento ni resultados de evaluación.
 
-Por su origen (Qwen2.5-Coder-7B), hereda la arquitectura transformer decoder-only de Qwen2.5 y una ventana de contexto de 32.768 tokens, aunque el autor no confirma explicitamente estas especificaciones en el texto disponible. Es relevante para quienes necesitan generar cadenas de razonamiento sobre codigo, pero debe tratarse con cautela al no haber validacion publica de calidad.
+La relevancia de esta ficha es limitada y debe leerse con cautela: el repositorio no tiene descargas ni likes, el tamaño del repo es de 0.0 GB (lo que sugiere que los pesos no están subidos o que el conteo no se ha actualizado) y la model card es mínima. Se trata, por tanto, de un artefacto experimental o interno más que de un modelo listo para producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-7B; no confirmada explicitamente por el autor) |
-| Parametros totales | 7,6B aproximadamente (denominado "8B" por el autor; base Qwen2.5-Coder-7B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (la base Qwen2.5-Coder-7B soporta 32.768 tokens) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-7B; no detallada en la model card) |
+| Parametros totales | 7B según modelo base; el nombre indica 8B pero no está confirmado |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible (el modelo base Qwen2.5-Coder-7B soporta hasta 128K tokens, pero no se confirma para este fine-tune) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | No disponible (libreria transformers; probablemente safetensors, no confirmado) |
+| Formato de pesos | no disponible (librería declarada: transformers; el repo figura con 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Coder-7B, un transformer decoder-only con atencion causal estandar, RoPE y normalizacion RMSNorm, segun la arquitectura publica de la familia Qwen2.5. El autor indica que ha realizado un ajuste fino adicional sobre "rationale synthesis data", es decir, datos orientados a producir explicaciones razonadas paso a paso. No se especifica el volumen de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o SFT supervisado.
+La model card no describe la arquitectura más allá de indicar que deriva de Qwen/Qwen2.5-Coder-7B, un transformer decoder-only con atención causal estándar. No se detalla si se modificó el tokenizador, la longitud de contexto, la cabeza de salida o la inicialización de capas, ni si se aplicaron técnicas como RoPE escalado o atención con ventana deslizante.
 
-No se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, modos de pensamiento explicitos, etc.). Tampoco se detalla si el ajuste conserva el tokenizer y la configuracion original de Qwen2.5-Coder-7B, aunque al declararse como fine-tune de ese modelo es lo esperable. La ausencia de informacion sobre el proceso de entrenamiento impide evaluar la calidad y estabilidad del ajuste.
+Respecto al entrenamiento, solo se indica que hubo un ajuste fino sobre "rationale synthesis data" para generar trazas de razonamiento paso a paso en ejercicios de código. No se especifica el volumen de tokens, la composición del dataset, si se usó SFT, RLHF, DPO o destilación, ni hiperparámetros. Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de pensamiento explícitos. Toda esta información debe considerarse no disponible.
 
 ## Capacidades
 
-- Generacion de texto y codigo, heredadas de la base Qwen2.5-Coder-7B.
-- Generacion de trazas de razonamiento paso a paso ("rationale synthesis") para ejercicios de codigo, que es el objetivo declarado del ajuste.
-- Razonamiento sobre problemas de programacion y explicacion de soluciones.
-- Soporte de instrucciones (instruction-tuned, segun la model card).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Tool calling / function calling: no confirmado en la informacion disponible (la base Qwen2.5-Coder lo soporta, pero el fine-tune no lo declara).
-- Capacidades de agente y razonamiento multi-paso: no confirmadas explicitamente.
-- Capacidades multilingues: no disponibles.
-- Vision, audio o modo thinking explicito: no disponibles.
+- Generación de trazas de razonamiento paso a paso orientadas a ejercicios de programación, según la finalidad declarada por el autor.
+- Generación de código y explicaciones de código, heredadas del modelo base Qwen2.5-Coder-7B.
+- Uso como componente de un pipeline de datos (Aurora) para sintetizar datos de entrenamiento.
+- Soporte de tool calling / function calling: no disponible (no documentado para este fine-tune).
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita; el razonamiento paso a paso es su propósito declarado, pero sin evaluación publicada.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Generacion de datasets de razonamiento para codigo: el modelo puede producir explicaciones paso a paso de ejercicios de programacion, que luego se filtran y se usan para entrenar otros modelos o para construir datasets de instrucciones. Es el uso para el que fue disenado segun la model card.
-- Explicacion automatica de soluciones en plataformas de aprendizaje: dado un problema de codigo y su solucion, el modelo genera una justificacion detallada que puede mostrarse al estudiante.
-- Creacion de pares pregunta-respuesta con cadena de pensamiento para fine-tuning: util para equipos que necesitan datos sinteticos de razonamiento sobre codigo antes de entrenar modelos mayores.
-- Asistente de revision de codigo en entornos internos: puede generar comentarios razonados sobre fragmentos de codigo, aunque requiere validacion humana por la falta de benchmarks.
-- Prototipado de pipelines de sintesis de datos: al ser un modelo de 7-8B y licencia Apache-2.0, puede desplegarse en infraestructura propia para generar datos a escala sin coste de API.
-- Investigacion sobre destilacion de razonamiento: sirve como modelo generador de trazas para experimentos de destilacion hacia modelos mas pequenos, siempre que se valide la calidad de las salidas.
+- Generación de datos de razonamiento para entrenamiento: usar el modelo para producir cadenas de razonamiento paso a paso sobre problemas de código y filtrarlas después para construir datasets de SFT o destilación.
+- Explicación de soluciones de código: dado un fragmento de código o un ejercicio, generar una justificación razonada línea a línea que sirva como material didáctico.
+- Aumento de datasets de programación: sintetizar pares (problema, razonamiento, solución) para ampliar corpus de entrenamiento de otros modelos.
+- Evaluación de pipelines de razonamiento: emplearlo como generador de referencia en pruebas internas de calidad de trazas, comparando su salida con la de otros modelos.
+- Prototipado de asistentes de código en investigación: integrarlo en entornos controlados para estudiar la calidad de razonamientos generados antes de pasar a modelos más grandes.
+- Análisis de errores en educación en programación: generar explicaciones candidatas y revisarlas manualmente para identificar patrones de error comunes en estudiantes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia para un modelo de ~7,6B parametros: aproximadamente 15-16 GB en FP16/BF16, 8-9 GB en cuantizacion de 8 bits y 4-5 GB en cuantizacion de 4 bits.
-- GPU recomendadas: A100 40GB, H100, L40S o RTX 4090 (24 GB) para FP16; GPUs con 8-12 GB para cuantizaciones de 4-8 bits.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090, RTX 4080 y tarjetas con al menos 8 GB si se cuantiza.
-- Opciones de despliegue: transformers (declarado), vLLM, TGI, llama.cpp u Ollama si se generan pesos GGUF (no confirmado que existan).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un transformer de ~7B en FP16 se requieren del orden de 14-16 GB; en cuantización de 8 bits, unos 8-10 GB; en 4 bits, unos 5-6 GB. Estas cifras son estimaciones generales, no datos del modelo.
+- GPU recomendadas: no disponible. Para el tamaño del modelo base serían razonables A100, H100, L40S o RTX 4090, pero no hay confirmación del autor.
+- Cabe en GPU de consumo: probablemente sí en RTX 3090/4090 o superiores con cuantización, pero no está verificado para este fine-tune.
+- Opciones de despliegue: no disponible. La librería declarada es transformers; no se documentan soportes para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Aurora-Synth-8B-dl400 | ~7,6B | No disponible (base: 32.768) | Apache-2.0 | Fine-tune de Qwen2.5-Coder-7B; sin benchmarks publicos |
-| Qwen2.5-Coder-7B | 7,6B | 32.768 | Apache-2.0 | Modelo base; benchmarks publicos de Qwen |
-| DeepSeek-Coder-V2-Lite | 16B (2,4B activos, MoE) | 128K | Licencia propia de DeepSeek | Mayor contexto y capacidad, pero mas pesado |
-| CodeLlama-7B-Instruct | 6,7B | 16K | Llama 2 Community License | Alternativa de Meta con restricciones de uso comercial |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Aurora-Synth-8B-dl400 | 7B (según base) / 8B (nombre) | no disponible | Apache-2.0 | Hugging Face, 0 descargas | Fine-tune de Qwen2.5-Coder-7B para razonamiento |
+| Qwen2.5-Coder-7B | 7B | hasta 128K tokens (según documentación del modelo base) | Apache-2.0 | Hugging Face, ampliamente usado | Modelo base; benchmarks públicos disponibles |
+| Qwen2.5-Coder-1.5B | 1.5B | hasta 128K tokens (según documentación del modelo base) | Apache-2.0 | Hugging Face | Alternativa ligera del mismo linaje |
+| Modelos de razonamiento de código de ~7B (por ejemplo, variantes de DeepSeek-Coder o CodeLlama) | 6-7B | variable | variable (algunas con restricciones) | Hugging Face | Comparación genérica; no se dispone de datos específicos de este fine-tune |
 
-La comparacion con benchmarks no es posible porque el autor no publica resultados. Frente a su base Qwen2.5-Coder-7B, el fine-tune anade un sesgo hacia la generacion de razonamientos, pero no hay evidencia publica de que mejore en tareas estandar de codigo.
+No se dispone de datos de rendimiento del modelo para una comparación cuantitativa; la tabla se limita a parámetros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks publicos ni evaluacion independiente: la calidad del ajuste es desconocida.
-- Riesgo de alucinacion en las trazas de razonamiento: al ser datos sinteticos generados por el propio modelo, pueden contener errores logicos o de codigo.
-- Sesgos: no documentados; al heredar de Qwen2.5-Coder-7B, puede arrastrar los sesgos de su dataset original.
-- Idiomas: no se especifican; se desconoce si el ajuste ha degradado el multilingueismo de la base.
-- Contexto: no confirmado por el autor; conviene verificar la configuracion antes de usarlo con secuencias largas.
-- Licencia Apache-2.0: permite uso comercial, pero se debe conservar el aviso de licencia y el NOTICE; el modelo base Qwen2.5-Coder-7B tambien es Apache-2.0, lo que facilita la redistribucion.
-- Modelo practicamente sin traccion (0 descargas, 0 likes): no hay evidencia de uso en produccion ni comunidad que lo valide.
-- El sufijo "dl400" no esta explicado; podria indicar un dataset o checkpoint concreto sin documentar.
+- Información muy escasa: la model card no documenta arquitectura, datos de entrenamiento, evaluación ni formato de pesos; no es apta para decisiones de producción sin validación propia.
+- Repositorio con 0 descargas, 0 likes y 0.0 GB de tamaño: es posible que los pesos no estén realmente disponibles o que el conteo no refleje el contenido; conviene verificar los archivos antes de usarlo.
+- Riesgo de alucinación: como todo modelo generativo de este tamaño, puede producir razonamientos plausibles pero incorrectos, especialmente en problemas de código complejos.
+- Sesgos conocidos: no documentados; al derivar de Qwen2.5-Coder-7B hereda los sesgos de su modelo base y de sus datos de ajuste, que no se detallan.
+- Limitaciones de contexto e idioma: no disponibles; no se confirma la ventana de contexto efectiva ni los idiomas soportados tras el fine-tune.
+- Licencia Apache-2.0: permite uso comercial y redistribución siempre que se respeten las condiciones de la licencia y los avisos NOTICE; no obstante, al ser un derivado de Qwen2.5-Coder-7B conviene revisar también las condiciones del modelo base.
+- Falta de benchmarks: no hay evidencia pública de calidad; cualquier uso en producción requiere evaluación propia.
+- Nombre potencialmente engañoso: la etiqueta "8B" no coincide con los 7B del modelo base declarado, lo que puede inducir a error sobre el tamaño real.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TUaxhuiax/Aurora-Synth-8B-dl400
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

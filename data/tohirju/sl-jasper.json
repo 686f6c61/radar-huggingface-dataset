@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Tohirju (Tohir Saidzoda) - Hugging Face",
-      "url": "https://huggingface.co/Tohirju",
-      "snippet": "AI & ML interests ... Recent Activity published a dataset 3 days ago ... updated a model 13 days ago ... published a model 13 days ago"
-    },
-    {
-      "title": "Tohirju (Tohir Saidzoda) - Hugging Face",
-      "url": "https://huggingface.co/Tohirju/models",
-      "snippet": "Recent Activity updated a model 20 days ago Tohirju/Asad_Gemma3_27B_e0.3 published a model 20 days ago Tohirju/Asad_Gemma3_27B_e0.3 updated a model 27 days ago Tohirju/Ameena_e1 View all activity"
-    },
-    {
-      "title": "Kimi K3 Benchmarks, Pricing & Speed (August 2026) - benchlm.ai",
-      "url": "https://benchlm.ai/models/kimi-3",
-      "snippet": "Kimi K3 by Moonshot AI ranks #5 of 218 with a public score of 80.5/100. Evidence: Supported; this profile shows 44 source-displayable benchmark rows."
-    },
-    {
-      "title": "CivArchive (CivitAI Archive) - AI Model Archive",
-      "url": "https://civarchive.com/",
-      "snippet": "Browse and discover AI models from CivitAI, TensorArt, and SeaArt. Community-driven archive preserving access to AI resources."
-    },
-    {
-      "title": "moonshotai/kimi-k3-free | ZenMux AI Model Routing",
-      "url": "https://zenmux.ai/moonshotai/kimi-k3-free",
-      "snippet": "This model is free for a limited time on PAYG! Kimi K3 is Kimi&#x27;s most capable model to date, with 2.8 trillion parameters. Built on Kimi Delta Attention, a hybrid linear attention mechanism, and Attention Residuals, it offers native visual understanding and a 1M-token context window for frontier intelligence scenarios such as software engineering, knowledge work, and deep reasoning."
-    }
-  ]
+  "sources": []
 }

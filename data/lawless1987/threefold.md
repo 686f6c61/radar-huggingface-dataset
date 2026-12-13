@@ -2,90 +2,86 @@
 
 ## Resumen
 
-Threefold (también referido como L-lens) es un aparato experimental de observabilidad y procedencia para IA publicado por el desarrollador independiente Lawless1987 bajo licencia Apache-2.0. No es un modelo de lenguaje entrenado, sino una infraestructura de tres patas (Tombstone, Covenant y L-lens) que se ejecuta alrededor del *Jacobian Lens* (JLens) de Anthropic, una técnica de interpretabilidad mecanicista que transporta linealmente el vector del flujo residual de una capa concreta hasta la base de la capa final mediante el jacobiano medio entrada-salida.
+Threefold (también referido como L-lens) es un aparato experimental de observabilidad y procedencia para sistemas de IA, publicado por el usuario Lawless1987 en Hugging Face bajo licencia Apache-2.0. No es un modelo de lenguaje entrenado, sino un conjunto de herramientas, scripts y convenciones que orquestan mediciones de interpretabilidad mecanicista sobre un modelo sujeto, en este caso GPT-2 small de OpenAI. El paquete integra el Jacobian Lens de Anthropic (`anthropics/jacobian-lens`) sin modificarlo y añade una capa propia de empaquetado, hashing y vinculación de artefactos.
 
-El problema que aborda es la trazabilidad verificable de mediciones de interpretabilidad: cada tarea completada dispara las tres patas bajo un mismo `task_id` y, si alguna falla o no concuerdan, la tríada falla sin ruta de degradación. La pata Tombstone es un registro de ejecución append-only; Covenant es memoria estructurada escrita por el sistema `ai_memory_system`; y L-lens envuelve las mediciones de JLens, hashea las capturas y deriva resúmenes de los arrays crudos.
+El problema que aborda es la trazabilidad de las mediciones de interpretabilidad: cada tarea completada genera tres patas bajo un mismo `task_id` (Tombstone, Covenant y Lens) y, si alguna falla o no concuerdan, la tríada se considera fallida. Esto convierte a Threefold en un mecanismo de procedencia reproducible más que en un modelo generativo.
 
-Por defecto el modelo sujeto observado es GPT-2 small (`openai-community/gpt2`), y la documentación insiste explícitamente en que el sujeto no es el agente: la lente observa el flujo residual de GPT-2 mientras lee un texto, no al agente que lo escribió. Es relevante ahora como propuesta de infraestructura reproducible para auditar mediciones mecanicistas, aunque su madurez y adopción son todavía nulas (0 descargas, 0 likes en el momento de la consulta).
+Es relevante para investigadores de interpretabilidad mecanicista que necesiten registrar, hashear y verificar capturas del flujo residual de un transformer, con garantías de integridad criptográfica sobre los arrays crudos y sobre los artefactos derivados.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | No es un modelo neuronal; es un aparato de observabilidad sobre el Jacobian Lens de Anthropic (modelo sujeto por defecto: GPT-2 small) |
-| Parámetros totales | No disponible (depende del modelo sujeto; GPT-2 small tiene 124 M) |
+| Arquitectura | No es un modelo neuronal; es un aparato de observabilidad sobre el Jacobian Lens de Anthropic aplicado a GPT-2 small |
+| Parámetros totales | No disponible (depende del modelo sujeto; por defecto GPT-2 small) |
 | Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del modelo sujeto; GPT-2 small: 1024 tokens) |
+| Longitud de contexto | No disponible (limitada por el modelo sujeto GPT-2 small, 1024 tokens) |
 | Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponibles |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | No aplica; artefactos en JSON y NPZ (`jlens_snapshot.json`, `jlens_raw.npz`, `jlens_vocab.json`, `llens.json`) |
 
 ## Arquitectura y entrenamiento
 
-Threefold no entrena ningún modelo. Su núcleo técnico es el *Jacobian Lens* de Anthropic, que ajusta el jacobiano medio entrada-salida `J_l = E[∂h_final/∂h_l]` sobre un corpus de texto y lo usa para transportar el vector del flujo residual de la capa `l` y una posición de token hasta la base de la capa final. El resultado se decodifica con el propio *unembedding* del modelo sujeto para obtener logits sobre el vocabulario, lo que indica qué tokens es propenso a predecir ese residual.
+Threefold no entrena ningún modelo. Su arquitectura es un pipeline de tres patas: Tombstone (registro de ejecución append-only en `tombstone/tombstone.md`), Covenant (memorias estructuradas escritas por `ai_memory_system` del proyecto covenant, con entradas `task-<id>`, `jlens-<id>` y `llens-<id>`) y Lens (mediciones JLens y capa L-lens). Cada pata comparte un `task_id` y la tríada se valida con `triad/verify_triad.py`; no existe ruta de degradación.
 
-La captura (`jlens_snapshot.py`) sigue los valores por defecto de la API upstream: lee todas las capas ajustadas cuando `layers=None` y todas las posiciones cuando `positions=None`. Para la lente empaquetada de GPT-2 eso son 11 capas (0–10; la capa 11 es la salida del modelo) en cada posición. Registra tres lecturas por celda: los logits del Jacobian Lens (`use_jacobian` activado), la línea base del *logit-lens* vainilla (`use_jacobian` desactivado) y los logits finales del propio modelo. La capa L-lens hashea cada array crudo, cada tensor completo `[positions, vocab]` y el vocabulario, y deriva resúmenes; los hashes que deben tomarse en tiempo de captura viven en una sección separada `llens_capture_time`, nunca bajo los datos crudos.
+La capa L-lens envuelve el Jacobian Lens: `jlens_snapshot.py` ejecuta `jlens.JacobianLens.apply` con los valores por defecto del upstream (todas las capas ajustadas y todas las posiciones de token), guardando logits del Jacobian lens, del baseline logit-lens vanilla (`use_jacobian` desactivado) y los logits finales del modelo en las mismas celdas. Para GPT-2 small son 11 capas ajustadas (0–10) en cada posición, con top-10 tokens por celda. `llens.py` consume la captura, calcula hashes canónicos (sha256 de cada array crudo, de cada tensor completo `[positions, vocab]` y del vocabulario) y emite `llens.json`. La única operación aplicada sobre los tensores es `torch.topk`; los hashes de tensores completos se guardan en la sección separada `llens_capture_time` por su tamaño (unos 24 MB por capa a 120 tokens).
 
 ## Capacidades
 
-- Registro de ejecución append-only (Tombstone) con `task_id`, `jlens_capture_sha256` y `llens_sha256` por tarea.
-- Memoria estructurada persistente (Covenant) con entradas `task-<id>`, `jlens-<id>` y `llens-<id>` bajo `AI_MEMORY_ROOT`.
-- Medición mecanicista por capas y posiciones de token mediante el Jacobian Lens de Anthropic, ejecutado sin modificar.
-- Comparación entre la lente jacobiana, la línea base del logit-lens y los logits finales del modelo en las mismas celdas.
-- Verificación de integridad mediante hashes SHA-256 de arrays crudos, tensores completos y vocabulario.
-- Verificación de concordancia entre las tres patas mediante `triad/verify_triad.py`; sin ruta de degradación.
-- Captura de metadatos completos de entorno: versión de Python, torch, transformers, numpy, plataforma, número de hilos y semilla.
-- No incluye observación del propio agente como pata de la tríada.
+- Medición mecanicista del flujo residual de GPT-2 small mediante el Jacobian Lens de Anthropic, sin modificar la librería upstream.
+- Comparación del efecto del transporte jacobiano frente al baseline logit-lens vanilla en las mismas celdas (capa, posición).
+- Registro de logits finales del modelo sujeto en las posiciones medidas.
+- Empaquetado con hashes sha256 de arrays crudos, tensores completos y vocabulario para verificación de integridad.
+- Registro append-only de ejecuciones (Tombstone) con digests `jlens_capture_sha256` y `llens_sha256`.
+- Memorias estructuradas persistentes (Covenant) asociadas a cada `task_id`.
+- Verificación de tríada mediante `triad/verify_triad.py`, sin ruta de degradación.
+- Metadatos completos de entorno: versión de Python, torch, transformers, numpy, plataforma, hilos y semilla.
 
 ## Casos de uso
 
-- Auditoría reproducible de mediciones de interpretabilidad: L-lens hashea cada array y tensor de la captura, de modo que un tercero puede verificar que un resultado publicado corresponde exactamente a los tensores que produjo JLens en una ejecución concreta.
-- Registro de procedencia en pipelines de investigación mecanicista: cada experimento queda con `task_id` único y digests cruzados entre Tombstone y Covenant, lo que permite reconstruir qué captura originó qué conclusión.
-- Comparación controlada de técnicas de lectura del flujo residual: al capturar simultáneamente la lente jacobiana, la línea base vainilla y los logits finales en las mismas celdas, se puede aislar el efecto del transporte jacobiano frente al *unembedding* directo.
-- Detección de deriva o manipulación de artefactos: la verificación de la tríada falla si las patas no concuerdan, lo que sirve como control de integridad en entornos donde varias personas o procesos escriben memorias y registros.
-- Docencia y divulgación de interpretabilidad: con GPT-2 small como sujeto por defecto, el coste de ejecución es bajo y permite ilustrar cómo se lee el flujo residual capa a capa en hardware de consumo.
-- Base para sistemas de observabilidad de agentes: la estructura de tres patas con `task_id` compartido puede adaptarse a pipelines que necesiten trazar decisiones de agentes junto a mediciones internas, aunque el autor advierte que el sujeto observado no es el agente.
-- Reproducibilidad de experimentos en revisiones concretas: la captura registra `subject_model.revision` (commit del Hub) y `upstream.vcs_commit`, lo que permite repetir una medición contra exactamente las mismas versiones de modelo y librería.
+- Auditoría de interpretabilidad reproducible: un equipo de investigación captura mediciones JLens sobre GPT-2 small y conserva hashes de arrays crudos y tensores completos para que terceros verifiquen que los resultados no han sido alterados.
+- Trazabilidad de experimentos en laboratorios de mecanicismo: cada ejecución queda vinculada a un `task_id` con tres artefactos concordantes, lo que permite reconstruir qué se midió, con qué versión de la librería y en qué entorno.
+- Comparación de métodos de lectura: al guardar simultáneamente logits del Jacobian lens, del baseline logit-lens y del modelo final, se puede cuantificar cuánto aporta el transporte jacobiano frente al unembedding directo en cada capa y posición.
+- Docencia y formación: el paquete permite mostrar a estudiantes cómo se estructura una captura de interpretabilidad con integridad criptográfica, usando GPT-2 small por su bajo coste computacional.
+- Verificación de cadena de custodia en publicaciones: los digests `jlens_capture_sha256` y `llens_sha256` permiten adjuntar a un paper la prueba de que las figuras derivan de las capturas declaradas.
+- Integración en pipelines de observabilidad: el registro Tombstone y las memorias Covenant pueden consultarse programáticamente para monitorizar la consistencia de experimentos repetidos sobre el mismo modelo sujeto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de calidad, latencia ni throughput; solo registra tiempos de ejecución por captura (`model_load_s`, `apply_jacobian_s`, `apply_baseline_s`, `total_s`) que dependen del hardware y no se reportan con valores concretos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con GPT-2 small como sujeto por defecto, la huella es reducida y cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: no disponible. El sujeto por defecto (GPT-2 small, 124 M de parámetros) no requiere GPU de datacenter.
-- Cabe en GPU de consumo: sí, con el sujeto por defecto; para sujetos mayores dependerá del modelo elegido.
-- Opciones de despliegue: ejecución directa de los scripts del repositorio (`jlens_snapshot.py`, `llens.py`, `triad/verify_triad.py`) sobre PyTorch y Transformers; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. La captura guarda tiempos por ejecución, pero la model card no publica cifras de referencia.
-- Almacenamiento: los tensores completos ocupan aproximadamente 24 MB por capa a 120 tokens, según la propia documentación, motivo por el que solo se conservan sus hashes.
+- VRAM estimada: no disponible de forma explícita; el modelo sujeto por defecto es GPT-2 small, que cabe holgadamente en cualquier GPU consumer (por debajo de 1 GB en fp32).
+- GPU recomendadas: no se especifican; cualquier GPU con soporte CUDA para PyTorch es suficiente para GPT-2 small.
+- Cabe en GPU consumer: sí, con GPT-2 small como sujeto. Con modelos sujeto mayores, el coste crece con el tamaño del modelo y con el número de capas y posiciones medidas.
+- Opciones de despliegue: ejecución directa con Python, PyTorch y Transformers; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: los campos `timing.model_load_s`, `apply_jacobian_s`, `apply_baseline_s` y `total_s` se registran por ejecución, pero no se publican valores concretos.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Tipo | Modelo sujeto | Capas leídas | Verificación de integridad | Licencia |
-|---|---|---|---|---|---|
-| Threefold (L-lens) | Aparato de observabilidad y procedencia sobre JLens | GPT-2 small por defecto | Todas las ajustadas (11 en GPT-2) | Tríada con hashes SHA-256 y verificación obligatoria | Apache-2.0 |
-| Anthropic Jacobian Lens (JLens) | Técnica y librería de interpretabilidad mecanicista | Configurable | Configurable vía API | No documentada en la información disponible | Apache-2.0 |
-| Logit-lens vainilla | Técnica de lectura por *unembedding* directo | Configurable | Configurable | No aplica | No disponible |
-
-No se dispone de información sobre otras alternativas comparables en la documentación proporcionada.
+| Herramienta | Tipo | Modelo sujeto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Threefold (L-lens) | Aparato de observabilidad y procedencia | GPT-2 small por defecto | Apache-2.0 | JLens + hashing + tríada |
+| Anthropic Jacobian Lens (`anthropics/jacobian-lens`) | Librería de interpretabilidad | Configurable | Apache-2.0 | Transporte jacobiano del flujo residual |
+| Logit-lens clásico | Técnica de lectura | Configurable | No aplica | Unembedding directo sin transporte |
+| TransformerLens | Librería de interpretabilidad | Múltiples | MIT | Herramientas de activaciones y hooks |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no responde a prompts y no debe evaluarse con benchmarks de LLM.
-- La lente no lee pensamientos, creencias ni intenciones, no detecta consciencia y no establece verdad semántica alguna; la model card lo declara explícitamente.
-- El sujeto no es el agente: por defecto se observa GPT-2 small leyendo el texto de una tarea, no al agente que escribió ese texto. Cada captura lo indica en `subject_model.note`.
-- La tríada no tiene ruta de degradación: si una pata falla o las patas no concuerdan, la tarea falla por completo, lo que puede ser frágil en producción.
-- Los tokens decodificados en `jlens_vocab.json` son una vista del tokenizador, no una medición; confundirlos con datos medidos sería un error metodológico.
-- Adopción nula en el momento de la consulta (0 descargas, 0 likes) y autor independiente, sin revisión por pares documentada.
-- Idiomas soportados no disponibles; el comportamiento lingüístico depende enteramente del modelo sujeto.
-- Licencia Apache-2.0 permite uso comercial, pero el software depende de JLens de Anthropic y de GPT-2 small, cuyos términos deben respetarse por separado.
-- Fecha de creación registrada en 2026, posterior a la mayoría de referencias del ecosistema; conviene verificar la vigencia de los enlaces upstream antes de integrarlo.
+- No es un modelo de lenguaje: no genera texto ni responde a prompts; es un aparato de medición y registro.
+- El sujeto no es el agente: por defecto el sujeto es GPT-2 small leyendo el texto de la tarea; el lens no observa al agente que escribió ese texto, y cada captura lo indica en `subject_model.note`.
+- No lee pensamientos, creencias ni intenciones, no detecta consciencia y no establece verdad semántica; el propio autor lo explicita.
+- La tríada no tiene ruta de degradación: si una pata falla o no concuerda, la tarea se considera fallida, lo que puede dificultar su uso en entornos con tolerancia a fallos.
+- El almacenamiento de tensores completos es costoso (unos 24 MB por capa a 120 tokens), por lo que los hashes se calculan en tiempo de captura y se guardan aparte.
+- La licencia Apache-2.0 permite uso comercial, pero el proyecto depende de la librería upstream de Anthropic y del modelo sujeto GPT-2 small, cuyas condiciones deben respetarse por separado.
+- No se documentan idiomas soportados ni sesgos, al no tratarse de un modelo generativo.
+- Información muy limitada sobre rendimiento, latencia y escalado a modelos sujeto distintos de GPT-2 small.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Lawless1987/threefold
-- Repositorio Covenant: https://github.com/LAWLESS1987/covenant
-- Jacobian Lens de Anthropic: https://github.com/anthropics/jacobian-lens
+- Hugging Face: https://huggingface.co/Lawless1987/threefold
+- Jacobian Lens de Anthropic (upstream): https://github.com/anthropics/jacobian-lens
+- Proyecto covenant: https://github.com/LAWLESS1987/covenant
 - Modelo sujeto por defecto (GPT-2 small): https://huggingface.co/openai-community/gpt2

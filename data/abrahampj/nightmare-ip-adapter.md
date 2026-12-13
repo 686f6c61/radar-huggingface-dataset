@@ -2,112 +2,96 @@
 
 ## Resumen
 
-`AbrahamPJ/nightmare-ip-adapter` no es un modelo de lenguaje ni un modelo de difusión completo: es la conversión a ONNX de IP-Adapter Plus para Stable Diffusion 1.5, empaquetada para ejecutarse en la CPU de un teléfono Android. Forma parte del proyecto Nightmare Mobile, una aplicación de generación de imágenes en el dispositivo con interfaz tipo ComfyUI. La conversión está pensada para el formato SD 1.5 Swap v2, un UNet que se ejecuta en la NPU de Snapdragon y que recibe como entradas las K y V de cada capa de cross-attention en lugar de calcularlas internamente.
+Nightmare IP-Adapter es un conjunto de artefactos ONNX que implementan la mitad "CPU" de un pipeline IP-Adapter para modelos Stable Diffusion 1.5 y SDXL, pensados para ejecutarse en telefonos moviles dentro de la aplicacion Nightmare Mobile. El repositorio no contiene un modelo generativo completo, sino los componentes que convierten una imagen de referencia en las matrices K y V que un UNet modificado (plantilla "Swap v2") consume en cada capa de cross-attention. Lo desarrolla AbrahamPJ y se publica bajo licencia Apache-2.0.
 
-El repositorio contiene tres ficheros ONNX: un codificador de imagen CLIP ViT-H/14 (OpenCLIP, laion2B) truncado a 31 de sus 32 capas, y dos cabezas IP-Adapter (Plus y Plus Face) que incluyen el Resampler de 16 tokens y las proyecciones `to_k_ip` / `to_v_ip` de cada capa. El flujo es: imagen de referencia, codificador CLIP, cabeza IP-Adapter y salida de 16 pares de tensores K/V (`ipk_0..15`, `ipv_0..15`) listos para inyectar en el UNet. Los pesos se cuantizan a int16 por canal de salida en el codificador y a int8 por canal en las cabezas, con cómputo en fp32 mediante `DequantizeLinear`.
+Tecnicamente se compone de tres piezas: un codificador de imagen CLIP ViT-H/14 truncado a 31 de 32 capas (estado oculto penultimo, que es el que lee IP-Adapter Plus), una cabeza IP-Adapter Plus con Resampler de 16 tokens y las proyecciones `to_k_ip`/`to_v_ip` por capa, y una variante Face de la misma cabeza. Ademas incluye cabezas equivalentes para SDXL con 70 capas de cross-attention.
 
-Su relevancia es de nicho pero concreta: permite usar prompts de imagen (image prompting) en generación de difusión completamente offline y sin GPU, delegando la parte pesada al acelerador neuronal del móvil y dejando en CPU solo la codificación de la imagen de referencia, que se ejecuta una vez por imagen. El repositorio es de septiembre de 2026, tiene 0 descargas y 0 likes, y está publicado bajo licencia Apache-2.0 sin reentrenamiento alguno: son pesos convertidos y cuantizados a partir de `h94/IP-Adapter`.
+Su relevancia es de nicho pero concreta: demuestra una ruta de cuantizacion (int16 por canal para el encoder, int8 por canal para las cabezas) que mantiene una similitud coseno practicamente identica a fp32 en las salidas K/V, con un pico de RSS de unos 1,4 GB, viable en un telefono con Snapdragon. No es un modelo de lenguaje ni un generador de texto: es infraestructura de inferencia para generacion de imagen condicionada por referencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo generativo completo: codificador de imagen CLIP ViT-H/14 (OpenCLIP, truncado a 31 de 32 capas, se usa el penúltimo estado oculto) más cabeza IP-Adapter Plus (Resampler de 16 tokens y proyecciones `to_k_ip` / `to_v_ip` por capa). Todo exportado a ONNX |
-| Parametros totales | no disponible (el repositorio ocupa 1,3 GB) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica; el adaptador produce 16 tokens de imagen por capa de cross-attention en 16 capas (`i = 0..15`) |
-| Tipos de cuantizacion | int16 por canal de salida en el codificador (`clip_vit_h_w16qdq.onnx`, variante publicada); int8 por canal de salida en las cabezas (`ip_plus_head_w8qdq.onnx`, `ip_face_head_w8qdq.onnx`). Variantes medidas pero no publicadas: int8 por bloque de 64 (0,63 GB), int8 por canal (0,59 GB) e int8 dinámico con activaciones (0,59 GB). Cómputo en fp32 tras `DequantizeLinear` (opset 21) |
-| Idiomas soportados | no disponible / no aplica: este repositorio no incluye codificador de texto (el prompt de texto lo gestiona el pipeline de difusión) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (opset 21), pensado para ONNX Runtime |
-| Entradas / salidas | Encoder: `pixels` [1,3,224,224] normalizado según CLIP y recortado al centro, salida `hidden` [1,257,1280]. Cabeza: `hidden` como entrada, salidas `ipk_i` [1,inner,16] e `ipv_i` [1,16,inner] para `i = 0..15`, en el orden de entrada del UNet Swap v2 (down_blocks, up_blocks, mid_block). La V sale a escala 1 y la aplicación la multiplica por la fuerza del IP-Adapter |
-| Tamaño de los ficheros | `clip_vit_h_w16qdq.onnx`: 1,17 GB; cabezas int8: incluidas en el total del repo (1,3 GB) |
-| Descargas / likes | 0 / 0 |
-| Fecha de publicacion | 2026-09-29 (actualizado el mismo día) |
+| Arquitectura | CLIP ViT-H/14 (encoder truncado a 31 capas) + IP-Adapter Plus (Resampler de 16 tokens y proyecciones to_k_ip/to_v_ip por capa); exportado a ONNX |
+| Parametros totales | no disponible (el repo ocupa 2,2 GB; el encoder int16 pesa 1,17 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada de imagen 224x224; salida de 257 tokens de hidden state) |
+| Tipos de cuantizacion | Encoder: int16 por canal (w16qdq), variantes int8 por bloque de 64, int8 por canal e int8 dinamico; cabezas: int8 por canal (w8qdq) con computo fp32 |
+| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Licencia | Apache-2.0 (pesos IP-Adapter de Tencent AI Lab); encoder OpenCLIP ViT-H-14 laion2B bajo MIT |
+| Formato de pesos | ONNX (opset 21 para el encoder) con `DequantizeLinear`; pesos fuente en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento. El repositorio es una conversión y cuantización de pesos preexistentes: el codificador de imagen proviene del subdirectorio `models/image_encoder` de `h94/IP-Adapter` (OpenCLIP ViT-H-14 entrenado con laion2B, licencia MIT) y las cabezas provienen de `models/ip-adapter-plus_sd15.safetensors` y `models/ip-adapter-plus-face_sd15.safetensors` (Tencent AI Lab, Apache-2.0). La model card indica explícitamente "Converted to ONNX and quantized; no retraining".
+El repositorio no entrena ningun modelo: convierte y cuantiza pesos existentes. El encoder es OpenCLIP ViT-H-14 (laion2B), recortado a 31 capas para exponer el estado oculto penultimo que IP-Adapter Plus espera; la entrada es un tensor `pixels` de forma [1,3,224,224] normalizado segun CLIP y recortado al centro, y la salida es `hidden` de forma [1,257,1280]. La cabeza IP-Adapter Plus contiene el Resampler que produce 16 tokens y, por cada una de las 16 capas de cross-attention del UNet SD 1.5, las proyecciones `to_k_ip` y `to_v_ip`; las salidas son `ipk_i` [1, inner, 16] e `ipv_i` [1, 16, inner] en el orden de entrada del UNet Swap v2 (down_blocks, up_blocks, mid_block). La V sale a escala 1 y la aplicacion multiplica por la fuerza del IP-Adapter; el lado incondicional se obtiene pasando el mismo cabezal sobre un tensor de pixeles todo ceros.
 
-La innovación técnica no está en el modelo sino en el reparto de trabajo entre NPU y CPU. El UNet en formato Swap v2 se ejecuta en la NPU del Snapdragon y espera recibir las K y V de atención cruzada ya calculadas; este paquete produce esos tensores en CPU una sola vez por imagen, mediante la cadena `imagen → clip_vit_h (penúltimo estado oculto) → ip_<adapter>_head → ipk_0..15, ipv_0..15`. El codificador CLIP se trunca a 31 de 32 capas porque IP-Adapter Plus solo consume el penúltimo estado oculto, lo que ahorra cómputo. En cuanto a la cuantización, el autor documenta que los valores atípicos de activación de ViT-H rompen la cuantización int8 en la variante Plus, cuyo Resampler amplifica errores pequeños; por eso el codificador se publica en int16 por canal, y también se descartó la variante fp16 con `Cast` porque ONNX Runtime expandía todos los pesos por adelantado y elevaba el pico de memoria de 1,4 GB a 3,3 GB. El lado incondicional (unconditional) se obtiene ejecutando la misma cabeza sobre un tensor de píxeles todo ceros.
+La innovacion tecnica esta en el esquema de cuantizacion. El encoder usa int16 por canal con `DequantizeLinear` y computo fp32, porque los valores atipicos de activacion de ViT-H rompen int8 en la variante Plus (el Resampler amplifica el error). Las cabezas usan int8 por canal con computo fp32. Para SDXL se publican cabezas equivalentes para 70 capas, con el mismo encoder compartido y salidas `ipk_0..69` e `ipv_0..69`. No hay datos de dataset de entrenamiento, tokens ni RLHF/DPO porque no se reentrena.
 
 ## Capacidades
 
-- Conversión de una imagen de referencia en las K/V de atención cruzada que necesita un UNet SD 1.5 Swap v2, en el orden exacto de sus 16 capas.
-- Soporte de dos variantes de adaptador: IP-Adapter Plus (`ip_plus_head_w8qdq.onnx`) e IP-Adapter Plus Face (`ip_face_head_w8qdq.onnx`), la segunda orientada a preservar identidad facial en retratos.
-- Codificación de imágenes con CLIP ViT-H/14 (OpenCLIP laion2B) a 224x224 píxeles, normalización CLIP y recorte central, con salida de 257 tokens de 1280 dimensiones.
-- Ejecución íntegra en CPU mediante ONNX Runtime (opset 21), sin necesidad de GPU ni de runtime de PyTorch.
-- Flujo incondicional soportado mediante la misma cabeza aplicada a un tensor de ceros.
-- Ajuste de la influencia del prompt de imagen en tiempo de inferencia: la V se entrega a escala 1 y la aplicación la multiplica por la fuerza configurada.
-- Generación de texto, razonamiento, código, matemáticas, tool calling, function calling, uso de agentes, modo de pensamiento, visión descriptiva y audio: no disponibles, no aplica (no es un modelo de lenguaje ni un modelo multimodal de propósito general).
-- Capacidades multilingües: no aplica; el componente de texto no está incluido en este repositorio.
+- Extraccion de embeddings de imagen con CLIP ViT-H/14 (estado oculto penultimo, 257 tokens de 1280 dimensiones).
+- Conversion de una imagen de referencia en matrices K/V para cross-attention de UNet SD 1.5 (16 capas) y SDXL (70 capas).
+- Soporte de dos variantes de adaptador: Plus (estilo/contenido general) y Plus Face (enfocado a rostros).
+- Inferencia en CPU de telefonos mediante ONNX Runtime, con pesos cuantizados para reducir huella de memoria.
+- Compatibilidad con el flujo "Swap v2" de Nightmare Mobile, donde el UNet corre en la NPU del Snapdragon y estas piezas en la CPU.
+- No incluye generacion de texto, razonamiento, codigo, matematicas, vision descriptiva, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Generación de imágenes con prompt de imagen en el propio teléfono: la app toma una foto de la galería, la pasa por el codificador CLIP y la cabeza IP-Adapter, y condiciona el UNet que corre en la NPU. Es el escenario para el que se diseñó el paquete y no requiere conexión a red.
-- Retratos y avatares con preservación de identidad: usando `ip_face_head_w8qdq.onnx` se puede condicionar la generación con una o varias fotos de una persona para mantener rasgos faciales reconocibles, sin subir las imágenes a un servidor.
-- Aplicaciones de privacidad estricta: al ejecutarse todo en el dispositivo, la imagen de referencia nunca sale del terminal, lo que encaja en contextos sanitarios, legales o de menores donde enviar fotos a una API externa es inviable.
-- Transferencia de estilo y variaciones de producto: una única imagen de referencia (una prenda, un objeto, una paleta) condiciona la generación de variaciones controladas por prompt de texto, útil en catálogos o prototipado de diseño.
-- Integración en pipelines tipo ComfyUI en el dispositivo: Nightmare Mobile expone nodos, y este adaptador se puede encadenar detrás de un nodo de carga de imagen y delante del nodo del UNet Swap v2.
-- Inferencia en servidores sin GPU: al ser ONNX con cómputo fp32, el paquete puede ejecutarse en cualquier máquina con ONNX Runtime, lo que sirve para validar el pipeline de difusión en CI antes de desplegarlo en el móvil.
-- Análisis del impacto de la cuantización en adaptadores de difusión: la tabla de precisión incluida en el repositorio permite comparar int16 por canal, int8 por bloque de 64, int8 por canal e int8 dinámico sobre la misma salida, lo que resulta útil como caso de estudio reproducible.
-- Portado a otros aceleradores: el proyecto `npuforge` convierte checkpoints al formato SD1.5 Swap, de modo que este adaptador sirve de referencia para reproducir el esquema NPU (UNet) más CPU (encoder y adaptador) en otros SoC.
+- Generacion de imagen por referencia en movil: la app toma una foto del usuario, ejecuta el encoder y las cabezas en CPU y alimenta las K/V al UNet en NPU para producir imagenes con el estilo o la identidad de la referencia.
+- Transferencia de estilo fotografico en el dispositivo: usar la variante Plus para inyectar paleta, iluminacion y composicion de una imagen de referencia sin subir datos a la nube.
+- Retrato personalizado: la cabeza Plus Face permite conservar rasgos faciales de una foto en las generaciones, util en apps de avatares o pruebas de vestuario.
+- Edicion creativa offline: al ejecutarse integramente en el telefono, funciona sin conexion, lo que encaja en escenarios de privacidad estricta o conectividad limitada.
+- Prototipado de pipelines IP-Adapter en entornos sin GPU: los ONNX pueden ejecutarse con ONNX Runtime en portatiles o servidores CPU para validar la logica de K/V antes de portar a movil.
+- Investigacion de cuantizacion: los datos de similitud coseno por esquema (int16, int8 por bloque, int8 por canal, int8 dinamico) sirven como referencia para estudiar el impacto de la cuantizacion en adaptadores de atencion.
+- Integracion en apps Android con Snapdragon: el reparto CPU/NPU reduce la presion sobre la GPU y permite mantener la generacion dentro de presupuestos de memoria de 1,4 GB de pico.
 
 ## Benchmarks y rendimiento
 
-El autor publica una única métrica de fidelidad: el peor coseno de cualquier tensor K/V de salida frente a la ruta fp32, medido sobre 12 imágenes de referencia más la imagen de ceros (`check.json`). No hay datos de FID, CLIP-score, MMLU ni ningún benchmark de calidad de imagen.
+No se han publicado resultados de benchmarks de generacion de imagen (FID, CLIP score, etc.) en la informacion disponible. El autor si publica una tabla de fidelidad numerica de las salidas K/V frente a la ruta fp32, medida como peor similitud coseno sobre 12 imagenes de referencia mas la imagen de ceros:
 
-| Pesos del encoder | Plus (peor coseno) | Face (peor coseno) | Tamaño del fichero |
+| Pesos del encoder | Plus | Face | Tamano |
 |---|---|---|---|
 | int16 por canal (publicado) | 0,99999995 | 0,99999991 | 1,17 GB |
 | int8 por bloque de 64 | 0,9925 | 0,9999 | 0,63 GB |
 | int8 por canal | 0,991 | 0,9987 | 0,59 GB |
-| int8 dinámico (también activaciones) | 0,838 | 0,976 | 0,59 GB |
+| int8 dinamico (tambien activaciones) | 0,838 | 0,976 | 0,59 GB |
 
-Las cabezas, cuantizadas a int8, alcanzan un peor coseno de 0,99964 (Plus) y 0,99991 (Face). El pico de RSS ejecutando el encoder int16 es de aproximadamente 1,4 GB; la variante fp16 con `Cast` resultó igual de exacta pero ONNX Runtime expandía todos los pesos por adelantado y elevaba el pico a 3,3 GB. No se han publicado resultados de benchmarks de calidad de imagen (FID, CLIP-score) en la información disponible.
+Las cabezas en int8 alcanzan una peor similitud coseno de 0,99964 (Plus) y 0,99991 (Face). Para SDXL, con el encoder int16, las cabezas logran 0,99978 (Plus) y 0,99995 (Face). El pico de RSS ejecutando el encoder int16 es de aproximadamente 1,4 GB; la variante fp16 con `Cast` era igual de exacta pero ONNX Runtime expandia cada peso por adelantado, elevando el consumo a 3,3 GB.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el diseño es de inferencia en CPU. El consumo relevante es memoria RAM del proceso: pico de RSS de ~1,4 GB con el encoder int16 publicado.
-- Alternativas de menor huella: las variantes int8 del encoder bajan a 0,63 GB (por bloque de 64) o 0,59 GB (por canal o dinámico), a costa de perder fidelidad, especialmente en la variante Plus.
-- GPU recomendadas: no aplica para el caso de uso previsto. Para pruebas en escritorio basta cualquier CPU x86-64 o ARM64 con ONNX Runtime; el cómputo se declara en fp32.
-- ¿Cabe en GPU de consumo? Irrelevante, pero por tamaño cualquier GPU con 2 GB libres podría alojarlo si se ejecuta con un proveedor CUDA o DirectML de ONNX Runtime; no hay datos publicados de ese escenario.
-- Despliegue: ONNX Runtime (opset 21) y onnxruntime para Android, dentro de la aplicación Nightmare Mobile. vLLM, llama.cpp, Ollama y TGI no aplican porque no es un modelo de lenguaje.
-- Encaje en móvil: requiere un terminal Android con al menos ~1,5 GB libres para el proceso si se usa el encoder int16, además de la memoria que consuma el UNet en la NPU.
-- Latencia y throughput: no disponibles. La model card solo indica que el adaptador se ejecuta una vez por imagen, frente a las múltiples pasos del bucle de difusión que corren en la NPU.
+- VRAM/RAM estimada: unos 1,4 GB de pico de RSS con el encoder int16 y las cabezas int8; las variantes int8 del encoder bajan a ficheros de 0,59-0,63 GB.
+- Entorno objetivo: CPU de telefonos con Snapdragon, con el UNet corriendo en paralelo en la NPU.
+- GPU de escritorio: no se especifican; al ser ONNX con computo fp32, puede ejecutarse en CPU o en GPU via ONNX Runtime sin requisitos de VRAM dedicada reseñables.
+- Cabe en GPU de consumo: si, el conjunto completo es de 2,2 GB en disco, por lo que cualquier GPU con 4 GB o mas puede alojarlo.
+- Opciones de despliegue: ONNX Runtime (objetivo principal), con posibilidad de usar los proveedores de ejecucion disponibles; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles; el autor solo indica que la conversion de imagen a K/V se hace una vez por imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Qué es | Formato | Cuantización | Licencia | Disponibilidad |
+| Modelo | Tipo | Capas de atencion | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `AbrahamPJ/nightmare-ip-adapter` | IP-Adapter Plus y Plus Face para SD 1.5 + encoder CLIP ViT-H/14, optimizado para CPU de móvil | ONNX (opset 21) | int16 por canal (encoder) e int8 por canal (cabezas) | Apache-2.0 | Hugging Face, 0 descargas |
-| `h94/IP-Adapter` (`ip-adapter-plus_sd15`, `ip-adapter-plus-face_sd15`) | Pesos originales de IP-Adapter Plus y Plus Face para SD 1.5, en PyTorch | safetensors / bin | fp32 (sin cuantizar) | Apache-2.0 | Hugging Face, ampliamente utilizado |
-| `h94/IP-Adapter` (`models/image_encoder`) | Codificador OpenCLIP ViT-H-14 laion2B completo (32 capas) | PyTorch | fp32 | MIT | Hugging Face |
-| IP-Adapter para SDXL / SD3 | Variantes oficiales para modelos base más grandes | safetensors | fp32 | Apache-2.0 | Hugging Face |
+| Nightmare IP-Adapter (este repo) | IP-Adapter Plus y Face para SD 1.5 y SDXL, ONNX cuantizado | 16 (SD 1.5) y 70 (SDXL) | ONNX int16/int8 | Apache-2.0 (+ MIT encoder) | Hugging Face, 0 descargas |
+| h94/IP-Adapter (Tencent AI Lab) | Pesos originales IP-Adapter, incluido Plus y Face | 16 (SD 1.5) y 70 (SDXL) | safetensors fp32/fp16 | Apache-2.0 | Hugging Face, ampliamente usado |
+| IP-Adapter estandar (no Plus) | Variante sin Resampler, solo proyecciones lineales | 16 | safetensors | Apache-2.0 | Hugging Face |
 
-Número de parámetros y cifras de rendimiento de las alternativas: no disponibles en la información proporcionada. La diferencia funcional clave frente a los pesos originales es el empaquetado para ONNX Runtime, la cuantización con pérdida medida y el truncado del encoder a 31 capas; a cambio, este repositorio queda atado al esquema Swap v2 y no se puede usar directamente con el pipeline estándar de Diffusers sin volver a convertir.
+La diferencia principal frente a los pesos originales de h94 es el formato: este repositorio ofrece versiones ONNX cuantizadas y troceadas por cabezal, optimizadas para CPU movil, mientras que los originales requieren PyTorch y mayor memoria. No se dispone de comparativas de calidad de imagen generada entre ambos.
 
 ## Limitaciones y advertencias
 
-- Solo es compatible con Stable Diffusion 1.5 en el formato SD 1.5 Swap v2 generado por `npuforge`. No sirve para SDXL, SD3 ni para UNets SD 1.5 convencionales sin reconversión.
-- El orden de las 16 capas de salida está fijado al orden de entrada del UNet Swap v2 (down_blocks, up_blocks, mid_block); un UNet con otra topología producirá resultados incorrectos sin reasignar las salidas.
-- La variante publicada del encoder pesa 1,17 GB y exige ~1,4 GB de pico de RSS. En móviles con poca memoria libre el proceso puede ser terminado por el sistema; las alternativas int8 reducen el tamaño pero degradan la fidelidad, y en Plus la variante int8 dinámica cae hasta un coseno de 0,838.
-- La cuantización es agresiva y no hay evaluación de calidad perceptual (FID, CLIP-score) que cuantifique el impacto real en la imagen generada; solo se mide similitud de tensores frente a fp32.
-- No incluye el codificador de texto, el UNet ni el VAE: es una pieza de un pipeline y no funciona de forma autónoma.
-- Herencia de sesgos: la cadena de imagen procede de OpenCLIP ViT-H-14 entrenado con laion2B, un dataset web a gran escala conocido por contener sesgos demográficos y estereotipos; esos sesgos pueden reflejarse en el condicionamiento resultante.
-- En modelos de difusión el fallo típico no es la alucinación textual sino la deriva semántica: el prompt de imagen puede imponer contenido no deseado sobre el prompt de texto, y la fuerza del adaptador (factor que aplica la app sobre la V) es el principal parámetro de compromiso.
-- Licencia: Apache-2.0 para los pesos de IP-Adapter (Tencent AI Lab) y MIT para el encoder OpenCLIP. La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de difusión que se use junto al adaptador, ya que este repositorio no las cubre.
-- Repositorio con 0 descargas y 0 likes, mantenido por un único autor: no hay validación independiente ni garantía de mantenimiento, y la fecha de publicación es muy reciente.
-- No se proporcionan datos de latencia, consumo energético ni rendimiento en dispositivos concretos, lo que dificulta estimar el comportamiento en producción.
+- No es un modelo generativo autonomo: sin un UNet compatible (plantilla Swap v2 o SDXL Swap de npuforge) no produce imagenes.
+- Dependencia fuerte de la app Nightmare Mobile y de su formato de orden de capas; usar las salidas con otro UNet requiere reordenar las K/V.
+- La variante int8 dinamica del encoder degrada notablemente la cabeza Plus (coseno 0,838), por lo que no es recomendable para ese adaptador.
+- No hay datos de sesgos, alucinacion ni evaluacion cualitativa de las imagenes resultantes; el unico aval es la fidelidad numerica frente a fp32.
+- El encoder CLIP ViT-H-14 laion2B hereda los sesgos del dataset laion2B, no evaluados en este repositorio.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del checkpoint SD 1.5 o SDXL con el que se combine, que tienen licencias propias (CreativeML OpenRAIL-M y similares).
+- Repositorio con 0 descargas y 0 likes: sin validacion por parte de la comunidad, por lo que la robustez en produccion no esta contrastada.
+- La fecha de creacion indicada (2026-09-29) es posterior a la actual; conviene tratar los metadatos con cautela.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AbrahamPJ/nightmare-ip-adapter
-- Perfil del autor: https://huggingface.co/AbrahamPJ
-- Aplicación Nightmare Mobile: https://github.com/AbrahamPaulJ/nightmare-mobile
-- Herramienta de conversión npuforge: https://github.com/AbrahamPaulJ/npuforge
-- Pesos originales de IP-Adapter: https://huggingface.co/h94/IP-Adapter
-- Documentación de IP-Adapter en Diffusers: https://huggingface.co/docs/diffusers/using-diffusers/ip_adapter
-- Repositorio de referencia AI-IP-Adapter: https://github.com/absalan/AI-IP-Adapter
-- Paper de IP-Adapter (Tencent AI Lab): https://arxiv.org/abs/2308.06721
-- OpenCLIP: https://github.com/mlfoundations/open_clip
+- Repositorio Hugging Face: https://huggingface.co/AbrahamPJ/nightmare-ip-adapter
+- Proyecto Nightmare Mobile: https://github.com/AbrahamPaulJ/nightmare-mobile
+- Herramienta npuforge: https://github.com/AbrahamPaulJ/npuforge
+- Pesos originales IP-Adapter: https://huggingface.co/h94/IP-Adapter

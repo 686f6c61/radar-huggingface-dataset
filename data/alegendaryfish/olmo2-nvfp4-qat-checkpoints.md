@@ -2,86 +2,86 @@
 
 ## Resumen
 
-`olmo2-nvfp4-qat-checkpoints` es un repositorio de checkpoints de investigación publicados por el usuario `alegendaryfish`. No contiene un modelo listo para inferencia, sino los estados de entrenamiento (pesos maestros en FP32, estado de AdamW y estado del entrenador) de una familia de modelos de lenguaje de estilo OLMo 2 entrenados con cuantización consciente del entrenamiento (QAT) en formato NVFP4. El objetivo es estudiar cómo distintas técnicas de cuantización a 4 bits afectan al entrenamiento y al rendimiento de modelos pequeños.
+`alegendaryfish/olmo2-nvfp4-qat-checkpoints` es un repositorio de checkpoints de investigación que recoge varias ejecuciones de entrenamiento de modelos de lenguaje estilo OLMo 2 sometidos a entrenamiento consciente de cuantización (QAT, quantization-aware training) en formato NVFP4. Lo publica el usuario alegendaryfish y no es un modelo listo para inferencia, sino un conjunto de estados de entrenamiento (pesos maestros en FP32, estado de AdamW, estado del trainer y configuraciones YAML) organizados en carpetas por ejecución. El objetivo es permitir la reproducción y el análisis comparativo de distintos métodos de cuantización durante el entrenamiento.
 
-El repositorio agrupa varias ejecuciones de entrenamiento organizadas por tamaño de modelo, número de tokens por parámetro y método de cuantización. Los tamaños cubiertos son 70M (8 capas, anchura 512), 190M (12 capas, anchura 768) y 370M (16 capas, anchura 1024), entrenados sobre un subconjunto de la mezcla stage-1 de OLMo 2 con 25, 100 o 500 tokens por parámetro y lotes de 64 × 4096 tokens.
+El repositorio cubre tres tamaños de modelo (70M, 190M y 370M parámetros), entrenados sobre un subconjunto de la mezcla stage-1 de OLMo 2 con presupuestos de 25, 100 o 500 tokens por parámetro y lotes de 64 secuencias de 4096 tokens. Se comparan varios métodos: bf16 sin cuantización, Quartet II (q2), TetraJet-v2 (tj), TetraJet-v2 con OsciReset (tj_osci) y dos variantes propias del autor (`ours` y `ours_s6`). Los productos NVFP4 de estas ejecuciones son emulados: los operandos se codifican con los kernels reales, se decodifican y se multiplican en BF16.
 
-Es relevante ahora porque NVFP4 es un formato de cuantización a 4 bits promovido por NVIDIA para acelerar la inferencia en GPUs Blackwell, y este repositorio ofrece material reproducible para investigar QAT en ese formato. Sin embargo, se trata de un trabajo en curso, sin model card de uso, sin licencia declarada y sin resultados de benchmarks publicados en la información disponible.
+Es relevante ahora porque la cuantización FP4 en hardware Blackwell (NVFP4) está emergiendo como formato de despliegue, y este repositorio aporta checkpoints intermedios para estudiar cómo afecta el QAT a modelos pequeños de la familia OLMo 2. El tamaño del repositorio es de 412,1 GB, coherente con almacenar pesos maestros FP32, estados del optimizador y estados del trainer de múltiples ejecuciones.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only de estilo OLMo 2 (no se detalla la variante exacta) |
-| Parámetros totales | 70M (8 capas, anchura 512); 190M (12 capas, anchura 768); 370M (16 capas, anchura 1024) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (los lotes de entrenamiento son de 4096 tokens) |
-| Tipos de cuantización | NVFP4 (emulado en los productos), además de bf16 sin cuantización como referencia |
+| Arquitectura | Transformer decoder-only estilo OLMo 2 (no se detalla en la model card) |
+| Parametros totales | 70M (8 capas, ancho 512); 190M (12 capas, ancho 768); 370M (16 capas, ancho 1024) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrenamiento con secuencias de 4096 tokens) |
+| Tipos de cuantizacion | NVFP4 (emulada), bf16 (referencia sin cuantizacion) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | `model.pt` (state dict con pesos maestros en FP32), `optim.pt`, `train.pt`, `config.yaml`; no hay safetensors ni GGUF |
+| Formato de pesos | model.pt (state dict FP32), optim.pt (AdamW), train.pt (trainer state), config.yaml; no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-Los modelos siguen la arquitectura de los OLMo 2 de Allen AI en su configuración pequeña: transformers decoder-only con 8, 12 o 16 capas y anchuras de 512, 768 y 1024 respectivamente. El entrenamiento se realizó con el entrenador de OLMo sobre un subconjunto de la mezcla stage-1 de OLMo 2, con presupuestos de 25, 100 o 500 tokens por parámetro y lotes de 64 secuencias de 4096 tokens.
+La model card describe modelos de lenguaje estilo OLMo 2 en tres escalas: 70M (8 capas, ancho 512), 190M (12 capas, ancho 768) y 370M (16 capas, ancho 1024). No se especifican detalles adicionales de la arquitectura (tipo de atención, normalización, activaciones) más allá de la referencia a OLMo 2. El entrenamiento se realizó con el trainer de OLMo sobre un subconjunto de la mezcla stage-1 de OLMo 2, con lotes de 64 secuencias de 4096 tokens y presupuestos de 25, 100 o 500 tokens por parámetro.
 
-La innovación principal es el uso de QAT con NVFP4. El repositorio incluye ejecuciones con distintos métodos: `bf16` (sin cuantización), `q2` (Quartet II), `tj` (TetraJet-v2), `tj_osci` (TetraJet-v2 con OsciReset), `ours` y `ours_s6`. Los productos NVFP4 de estas ejecuciones son emulados: los operandos se codifican con los kernels reales, se decodifican y se multiplican en BF16. Cada carpeta de ejecución contiene el estado del modelo, el estado de AdamW, el estado del entrenador, la configuración de entrenamiento (con rutas de la máquina de entrenamiento reemplazadas por marcadores) y, cuando el método lo requiere, el estado externo al modelo (`ours_state.pt`, `osci_state.pt`).
+Se comparan varios métodos de cuantización: bf16 sin cuantización, Quartet II (q2), TetraJet-v2 (tj), TetraJet-v2 con OsciReset (tj_osci), y dos variantes propias etiquetadas como `ours` y `ours_s6`. La tasa de aprendizaje pico es de 2e-3 en 70M; en 190M y 370M las carpetas con sufijo `_v2` usan 1,2e-3 y 9e-4 (los valores de los scripts de Quartet II para esos anchos), mientras que las carpetas sin ese sufijo usan 1,33e-3 y 1e-3. Los productos NVFP4 son emulados: los operandos se codifican con los kernels reales, se decodifican y se multiplican en BF16, por lo que no reflejan el comportamiento de kernels FP4 nativos en hardware.
 
 ## Capacidades
 
-- Generación de texto autoregresiva propia de un modelo de lenguaje decoder-only.
-- Razonamiento y código: no hay evidencia publicada en la información disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Valor principal: servir como material de investigación para estudiar QAT en NVFP4 y comparar métodos de cuantización (`q2`, `tj`, `tj_osci`, `ours`, `ours_s6`) frente a bf16.
+- Generación de texto: son modelos de lenguaje causales entrenados sobre la mezcla stage-1 de OLMo 2.
+- No se documentan capacidades de razonamiento, código, matemáticas, visión ni audio en la model card.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no disponibles (no se especifican idiomas).
+- Capacidad especial: checkpoints de investigación para estudiar QAT en NVFP4, no modelos para uso directo en inferencia.
 
 ## Casos de uso
 
-- Investigación en cuantización a 4 bits: reproducir o extender los experimentos de QAT en NVFP4 comparando los métodos incluidos frente a la referencia bf16, usando los checkpoints y `config.yaml` de cada ejecución.
-- Estudio de la degradación por tamaño: analizar cómo afecta la cuantización NVFP4 a modelos de 70M, 190M y 370M con distintos presupuestos de tokens por parámetro (25, 100 y 500).
-- Desarrollo de kernels y emulación NVFP4: los checkpoints permiten validar implementaciones de codificación/decodificación NVFP4, ya que los productos se emulan con kernels reales y multiplicación en BF16.
-- Comparación de métodos de cuantización: evaluar Quartet II, TetraJet-v2, TetraJet-v2 con OsciReset y los métodos propios (`ours`, `ours_s6`) sobre la misma mezcla de datos y configuración de entrenamiento.
-- Fine-tuning posterior: partir de los pesos maestros en FP32 (`model.pt`) para experimentos de ajuste o destilación en modelos pequeños.
-- Docencia y prototipado: usar modelos de 70M–370M para experimentos de bajo coste en una sola GPU, dado el reducido tamaño de los checkpoints individuales (el repositorio completo ocupa 54,9 GB).
+- Reproducción de experimentos de QAT: cargar `model.pt`, `optim.pt` y `train.pt` junto con `config.yaml` para reanudar o reproducir una ejecución concreta con el trainer de OLMo.
+- Estudio comparativo de métodos de cuantización: comparar bf16, Quartet II, TetraJet-v2, TetraJet-v2 con OsciReset y las variantes `ours`/`ours_s6` a igualdad de tamaño y presupuesto de tokens.
+- Análisis de escalado de tokens por parámetro: evaluar el efecto de 25, 100 y 500 tokens por parámetro en modelos de 70M, 190M y 370M.
+- Investigación sobre emulación de NVFP4: usar los checkpoints para validar la emulación (codificación con kernels reales, decodificación y multiplicación en BF16) frente a kernels FP4 nativos.
+- Punto de partida para fine-tuning: los pesos maestros en FP32 permiten inicializar experimentos posteriores en modelos pequeños de la familia OLMo 2.
+- Docencia y experimentación académica: el rango de tamaños (70M–370M) y el formato abierto de los estados permiten estudiar el pipeline completo de entrenamiento con recursos modestos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al tratarse de pesos maestros en FP32, un modelo de 370M requiere aproximadamente 1,5 GB solo para los pesos, más overhead de activaciones y KV cache.
-- GPU recomendadas: no disponible. NVFP4 está orientado a GPUs NVIDIA Blackwell, pero los productos de estas ejecuciones son emulados, por lo que no se garantiza aceleración real.
-- ¿Cabe en GPU de consumo? Los tamaños de 70M–370M caben con holgura en cualquier GPU de consumo moderna en FP32 o BF16; no hay datos de despliegue en NVFP4 nativo.
-- Opciones de despliegue: no disponible; el repositorio contiene checkpoints de entrenamiento (`model.pt`, `optim.pt`, `train.pt`), no pesos en safetensors ni GGUF listos para vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la model card; orientativamente, un modelo de 370M en FP32 ocupa unos 1,5 GB de pesos, y en bf16 unos 0,75 GB, pero son estimaciones no confirmadas por el autor.
+- GPU recomendadas: no disponible. Para el entrenamiento con NVFP4 emulado no se requiere hardware FP4 nativo, ya que la multiplicación se hace en BF16.
+- Cabe en GPU consumer: sí, previsiblemente, dado el rango de 70M–370M parámetros, aunque no se confirma en la model card.
+- Opciones de despliegue: no se documentan (vLLM, llama.cpp, Ollama, TGI). Los pesos están en `model.pt` (FP32) y no en safetensors ni GGUF.
+- Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio completo ocupa 412,1 GB, por lo que conviene descargar solo las carpetas de las ejecuciones de interés.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| olmo2-nvfp4-qat-checkpoints | 70M / 190M / 370M | no disponible | NVFP4 (QAT, emulado) | no disponible | Checkpoints de investigación en HF |
-| OLMo 2 (Allen AI) | 7B / 13B / 32B | 4096 tokens | BF16, cuantizaciones de la comunidad | Apache 2.0 (según versión) | Pesos y código públicos |
-| Modelos pequeños tipo GPT-2 / Pythia | 70M–410M | 1024–2048 tokens | BF16/FP16, GGUF de la comunidad | Varía (MIT, Apache 2.0) | Pesos públicos |
+| olmo2-nvfp4-qat-checkpoints (este repo) | 70M / 190M / 370M | no disponible | NVFP4 emulada, bf16 | no disponible | Hugging Face, 0 descargas |
+| OLMo 2 (AllenAI) | 7B / 13B (versiones publicadas) | no disponible en esta ficha | bf16 y otras | licencia OLMo (no confirmada aquí) | Hugging Face |
+| Quartet II (referencia citada en la model card) | no disponible | no disponible | cuantizacion de entrenamiento | no disponible | no disponible |
+| TetraJet-v2 (referencia citada en la model card) | no disponible | no disponible | cuantizacion de entrenamiento | no disponible | no disponible |
 
-La comparación directa con OLMo 2 no es equivalente en escala: este repositorio usa la receta de OLMo 2 pero con modelos de 70M–370M, por lo que su interés es metodológico (QAT en NVFP4) más que de rendimiento absoluto. No se dispone de datos de benchmarks para comparar numéricamente con las alternativas.
+La comparación con OLMo 2 de AllenAI es solo orientativa por compartir familia y mezcla de datos; los tamaños de este repositorio (70M–370M) son mucho menores que los modelos OLMo 2 publicados. Quartet II y TetraJet-v2 se citan en la model card como métodos de referencia, no como modelos comparables directamente.
 
 ## Limitaciones y advertencias
 
-- Trabajo en curso: el autor lo describe explícitamente como "research checkpoints, work in progress"; no hay garantía de estabilidad ni de calidad final.
-- No es un modelo listo para producción: los archivos son estados de entrenamiento (`model.pt`, `optim.pt`, `train.pt`), no pesos empaquetados para inferencia.
-- Productos NVFP4 emulados: la codificación y decodificación usan kernels reales, pero la multiplicación se hace en BF16, por lo que el rendimiento medido no refleja la aceleración de hardware NVFP4 nativo.
-- Licencia no declarada: no se especifican condiciones de uso comercial; debe contactarse con el autor antes de cualquier uso en producción.
-- Idiomas y sesgos: no hay información sobre composición lingüística del dataset ni evaluación de sesgos; al entrenarse sobre un subconjunto de OLMo 2 stage-1, hereda los sesgos de esa mezcla.
-- Riesgo de alucinación: no evaluado en la información disponible.
-- Sin benchmarks: no hay métricas publicadas (MMLU, HumanEval, GSM8K u otras) que permitan valorar la calidad de los checkpoints.
-- Contexto: la longitud de contexto no está documentada; los lotes de entrenamiento son de 4096 tokens, pero no se confirma la ventana efectiva del modelo.
+- Son checkpoints de investigación en progreso ("work in progress"), no modelos finales ni listos para producción.
+- Los productos NVFP4 son emulados (codificación con kernels reales, decodificación y multiplicación en BF16); el rendimiento real con kernels FP4 nativos puede diferir.
+- No se especifican sesgos conocidos, pero al entrenar sobre la mezcla stage-1 de OLMo 2 heredan los sesgos de esos datos.
+- Riesgo de alucinación: no evaluado en la model card.
+- Idiomas soportados: no disponibles; no se garantiza cobertura multilingüe.
+- Licencia: no disponible; no se puede confirmar el uso comercial.
+- El repositorio ocupa 412,1 GB; descargar todo el conjunto puede ser inviable en muchos entornos.
+- Las rutas de la máquina de entrenamiento en `config.yaml` se sustituyen por marcadores de posición, lo que puede requerir ajustes para reproducir.
+- No hay información sobre pipeline, descargas (0) ni validación externa; el modelo tiene 1 like en Hugging Face.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/alegendaryfish/olmo2-nvfp4-qat-checkpoints
-- OLMo 2 (Allen AI): no disponible en la información proporcionada
-- Paper de NVFP4: no disponible en la información proporcionada
-- Repositorio del entrenador OLMo: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/alegendaryfish/olmo2-nvfp4-qat-checkpoints
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "thrilokkotapati/house-price-predictor",
+  "slug": "thrilokkotapati-house-price-predictor",
+  "author": "thrilokkotapati",
+  "url": "https://huggingface.co/thrilokkotapati/house-price-predictor",
+  "created_at": "2026-12-13T08:29:55.000Z",
+  "updated_at": "2026-12-13T08:30:21.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-regression",
+  "library": "scikit-learn",
+  "languages": [],
+  "tags": [
+    "scikit-learn",
+    "tabular-regression",
+    "house-prices",
+    "streamlit",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Food, Non-food, Wine and Recipes | Lidl GB",
+      "url": "https://www.lidl.co.uk/",
+      "snippet": "Explore our range of high quality fresh food & product offers. Enjoy great prices & latest deals in store. Shop today & use your Lidl …Read more"
+    }
+  ]
+}

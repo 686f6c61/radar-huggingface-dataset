@@ -2,99 +2,98 @@
 
 ## Resumen
 
-Qwen3.5-9B-DFlash-N16-LLiMa-3.0.0 es un paquete de ejecución compilado para el acelerador SiMa Modalix, publicado por el usuario florianvoss. No se trata de un checkpoint entrenable al uso, sino de un artefacto de despliegue que empaqueta dos componentes: el modelo objetivo Qwen3.5-9B (prequantizado en INT4 simétrico G256) y un borrador DFlash (INT8 RTN simétrico por canal) que habilita decodificación especulativa. Todo ello se ejecuta sobre el runtime LLiMa 3.0.0.
+Qwen3.5-9B-DFlash-N16-LLiMa-3.0.0 (publicado por el autor florianvoss bajo el identificador interno Qwen3.5-9B-Autoround-DFlash-a16w4) es un paquete compilado del modelo multimodal Qwen3.5-9B, optimizado y empaquetado para ejecutarse en el hardware de borde SiMa.ai Modalix mediante el runtime LLiMa. No es un modelo entrenado desde cero, sino un artefacto de despliegue que combina el modelo objetivo (target) cuantizado a INT4 con un modelo borrador (draft) cuantizado a INT8 para decodificacion especulativa DFlash.
 
-El modelo subyacente, Qwen3.5-9B, es el mayor de los cuatro modelos densos pequeños de la familia Qwen3.5 de Alibaba. Se trata de un modelo visión-lenguaje nativamente multimodal de 9.000 millones de parámetros, con modo de razonamiento activado por defecto, ventana de contexto de 262.144 tokens extensible a 1 millón mediante YaRN y cobertura de 201 idiomas. La licencia del modelo base es Apache 2.0.
+El paquete resuelve un problema muy concreto: llevar un modelo de lenguaje y vision de 9.000 millones de parametros a un acelerador de inferencia de bajo consumo, con un contexto utilizable de 4.096 tokens y una resolucion de imagen fija de 448 x 448. La decodificacion especulativa DFlash permite, segun el autor, multiplicar por 2 a 4 el throughput de generacion respecto al modelo de decodificacion estandar, a costa de depender de la aceptacion del borrador.
 
-La relevancia de este artefacto es concreta y de nicho: permite desplegar un VLM de 9B con decodificación especulativa (ancho de bloque DFlash de 16, con un ancla y 15 posiciones de propuesta) sobre hardware de borde Modalix, reduciendo el coste por token generado. Conviene subir la advertencia de que el propio autor indica que el rendimiento, la tasa de aceptación del borrador y el throughput no han sido probados para estos artefactos.
+Es relevante para desarrolladores que trabajen con el stack de SiMa.ai y necesiten desplegar un asistente multimodal en el dispositivo, no en la nube. La licencia Apache 2.0 facilita el uso comercial, pero el artefacto solo es utilizable con el runtime propietario Neat 0.6.0 o superior y no puede cargarse con transformers.AutoModel.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal denso (Qwen3.5) con decodificacion especulativa DFlash en el runtime compilado |
-| Parametros totales | 9.000 millones (modelo objetivo Qwen3.5-9B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 4.096 tokens en el runtime compilado; 262.144 tokens en el modelo base, extensible a 1.000.000 con YaRN |
-| Tipos de cuantizacion | INT4 simetrico G256 (pesos del objetivo), INT8 RTN simetrico por canal de salida (lineales del borrador), INT8 (embeddings y KV cache del objetivo), BF16 (activaciones) |
-| Idiomas soportados | no disponible en la model card; el modelo base Qwen3.5 declara 201 idiomas |
+| Arquitectura | Transformer multimodal (image-text-to-text) con decodificacion especulativa DFlash; pesos compilados para SiMa.ai Modalix |
+| Parametros totales | 9.000 millones (aproximado, segun el nombre del modelo base Qwen3.5-9B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4.096 tokens (entrada y salida combinadas); recompilable a 8.192 |
+| Tipos de cuantizacion | Activaciones BF16, pesos del target INT4, pesos del draft/assistant INT8 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Paquete de runtime Modalix desempaquetado (187 ejecutables ELF en total); no cargable con Transformers |
+| Formato de pesos | Artefactos compilados para LLiMa/Modalix (no safetensors, no GGUF); tamano del repo 17,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El artefacto sigue una arquitectura de decodificación especulativa con dos redes: un objetivo (target) y un borrador (draft). El objetivo son los pesos de Qwen3.5-9B prequantizados por el proveedor en INT4 simétrico con granularidad de grupo G256; el borrador usa pesos lineales en INT8 RTN simétrico por canal de salida y reutiliza la cabeza de salida del objetivo (pesos INT4 empaquetados y sus escalas). La anchura de bloque DFlash es de 16, compuesta por una posición ancla y 15 posiciones de propuesta. Las activaciones se mantienen en BF16, mientras que los embeddings del objetivo y la caché KV se almacenan en INT8. El artefacto habilita compartición de filtros donde el hardware lo permite.
+El modelo subyacente es Qwen3.5-9B en su variante Autoround, un transformer multimodal que procesa imagenes y texto. Sobre el se aplica DFlash, una tecnica de decodificacion especulativa en la que un modelo borrador ligero propone varios tokens que el modelo objetivo verifica en paralelo; el paquete incluye tanto el target como su draft correspondiente, y ambos deben mantenerse juntos en el mismo directorio padre para que llima los localice.
 
-Este repositorio no documenta ningún proceso de entrenamiento: es el resultado de compilar los dos checkpoints de origen (simaai/Qwen3.5-9B-Autoround-Safetensors y simaai/Qwen3.5-9B-DFlash-RTN-INT8-Safetensors) para el SDK Modalix 3.0.0. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. La resolución de imagen configurada es 448 × 448 y el tamaño de grupo de prefill es 128.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO, ya que la model card solo describe el proceso de compilacion y despliegue, no el entrenamiento del modelo base. La innovacion tecnica destacable es la propia cadena de compilacion (compile.sh y recompile.json), que permite regenerar los artefactos con soporte de DFlash y ajustar la ventana de contexto mediante la variable MAX_NUM_TOKENS.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo thinking activado por defecto (característica del modelo base Qwen3.5-9B).
-- Procesamiento de imagen y texto de forma conjunta (pipeline `image-text-to-text`), con entrada visual a 448 × 448 píxeles.
-- Comprensión y generación multilingüe: el modelo base declara cobertura de 201 idiomas; la model card de este artefacto no detalla la lista.
-- Decodificación especulativa con borrador DFlash, orientada a reducir la latencia de generación en hardware Modalix.
-- Ejecución en el borde sobre acelerador SiMa Modalix, sin necesidad de GPU dedicada.
-- Soporte de tool calling / function calling: no documentado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la información disponible.
-- Capacidades de audio: no documentadas.
+- Generacion de texto y razonamiento conversacional multi-turno dentro de la ventana de 4.096 tokens.
+- Comprension de imagenes (image-text-to-text) con resolucion fija de 448 x 448.
+- Decodificacion especulativa DFlash para acelerar la generacion tras el primer token.
+- Ejecucion local en dispositivo SiMa.ai Modalix mediante el runtime LLiMa.
+- APIs compatibles con OpenAI y Ollama a traves de la guia "Serve GenAI Models".
+- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inspección visual automatizada en planta industrial: el modelo puede clasificar y describir imágenes de producto a 448 × 448 directamente en el borde, sin enviar datos a la nube, lo que encaja con líneas de producción con requisitos de baja latencia y soberanía de datos.
-- Asistente documental en entornos aislados (air-gapped): con 4.096 tokens de contexto en el runtime compilado, permite responder preguntas sobre documentos escaneados y texto asociado en instalaciones sin conectividad externa.
-- Robótica móvil y AGV: la combinación de visión y lenguaje sobre hardware Modalix permite interpretar escenas y generar instrucciones en lenguaje natural para planificación de trayectorias a bordo.
-- Triaje de imágenes médicas en el punto de atención: despliegue en equipos de diagnóstico con acelerador Modalix para generar descripciones preliminares de estudios, manteniendo los datos del paciente en local.
-- Analítica de lineal en comercio minorista: descripción automática del estado de estanterías y detección de incidencias a partir de imágenes capturadas por cámaras del propio establecimiento.
-- Asistente de cabina en automoción: generación de respuestas multimodales en lenguaje natural dentro del vehículo, apoyándose en la ejecución local para evitar dependencia de red.
-- Traducción y resumen multilingüe en dispositivo: aprovechando la cobertura de 201 idiomas del modelo base, útil en dispositivos de atención al cliente o señalética dinámica desplegados en varios países.
+- Asistente multimodal en el borde: describir imagenes capturadas por una camara conectada al dispositivo Modalix, usando la entrada fija de 448 x 448 y la ventana de 4.096 tokens para dialogos cortos.
+- Clasificacion y etiquetado visual en planta: procesar imagenes de inspeccion y generar descripciones o etiquetas textuales sin enviar datos a la nube, lo que reduce latencia y cumple requisitos de privacidad.
+- Chat de atencion al cliente embebido: desplegar un endpoint compatible con OpenAI en el propio dispositivo para conversaciones multi-turno de longitud moderada.
+- Prototipado de aplicaciones GenAI: usar la demo GenAI Multimodal Assistant para validar flujos de vision-lenguaje antes de invertir en infraestructura mayor.
+- Inferencia de bajo consumo en entornos sin conectividad: el paquete compilado permite ejecutar un modelo de 9B en hardware de borde con cuantizacion INT4/INT8.
+- Evaluacion de decodificacion especulativa: comparar el throughput del paquete DFlash frente al modelo de decodificacion estandar del mismo autor para medir la tasa de aceptacion del borrador en cargas reales.
+- Recompilacion a contexto extendido: generar una variante de 8.192 tokens con MAX_NUM_TOKENS=8192 para tareas que requieran documentos o dialogos mas largos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card indica una mejora de throughput de generacion de aproximadamente 2 a 4 veces frente al modelo de decodificacion estandar, dependiendo de la aplicacion, la entrada y la aceptacion del borrador. No se publican cifras absolutas de MMLU, HumanEval, GSM8K ni latencias concretas en la informacion disponible; el autor remite a benchmarks.md para mediciones detalladas, que no se incluyen en el material proporcionado.
 
-La model card del autor indica explícitamente que la generación en Modalix, la tasa de aceptación del borrador y el throughput no han sido probados para estos artefactos. La validación realizada se limita a confirmar que la compilación de objetivo y borrador finalizó correctamente y que el despliegue verificó los 187 archivos ELF y los recursos de runtime.
+| Metrica | Resultado |
+|---|---|
+| Aceleracion de generacion (DFlash vs. estandar) | 2-4x indicativo |
+| MMLU / HumanEval / GSM8K | no disponible |
+| Latencia y throughput absolutos | no disponible |
 
 ## Requisitos de hardware
 
-- Acelerador SiMa Modalix como plataforma de destino; este artefacto no está pensado para GPU convencionales.
-- Runtime LLiMa 3.0.0 con soporte de DFlash, requisito imprescindible para la ejecución.
-- SDK Modalix 3.0.0 como versión de compilación del paquete.
-- Tamaño del repositorio: 14,0 GB, que incluye los recursos de runtime y los 187 ejecutables (143 del objetivo, 44 del borrador).
-- VRAM estimada para el modelo base sin compilar, solo como referencia aritmética a partir de los 9.000 millones de parámetros: en torno a 18 GB en BF16, unos 9 GB en INT8 y unos 4,5 GB en INT4. Son estimaciones de orden de magnitud, no mediciones del artefacto.
-- Encaje en GPU de consumo: no aplica directamente a este paquete; el modelo base Qwen3.5-9B, cuantizado a 4 bits, cabría en GPU de consumo con 8 GB o más de memoria, pero requeriría un runtime distinto.
-- Opciones de despliegue: descarga con `hf download florianvoss/Qwen3.5-9B-DFlash-N16-LLiMa-3.0.0 --local-dir Qwen3.5-9B-DFlash` y ejecución con `llima run ./Qwen3.5-9B-DFlash`. No es compatible con vLLM, llama.cpp, Ollama ni TGI en su forma actual, ya que no es un checkpoint cargable por Transformers.
-- Latencia y throughput estimados: no disponibles; el autor no ha publicado mediciones.
+- Hardware obligatorio: dispositivo SiMa.ai Modalix; el paquete no esta pensado para GPU convencional.
+- Runtime: SiMa.ai Neat Runtime 0.6.0 o superior, con soporte de LLiMa y DFlash.
+- Almacenamiento: aproximadamente 17,0 GB para el repositorio completo (target y draft).
+- VRAM en GPU: no aplica; no es cargable con transformers.AutoModel ni con llama.cpp, vLLM u Ollama estandar.
+- Despliegue: CLI llima run, API compatible con OpenAI/Ollama segun la guia de SiMa.ai, y demo GenAI Multimodal Assistant.
+- Latencia y throughput estimados: solo se conoce el rango relativo de 2-4x; no hay cifras absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo de artefacto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| florianvoss/Qwen3.5-9B-DFlash-N16-LLiMa-3.0.0 | 9B | 4.096 tokens (runtime) | Paquete compilado Modalix con decodificacion especulativa | Apache 2.0 | Hugging Face, 0 descargas |
-| simaai/Qwen3.5-9B-Autoround-Safetensors | 9B | 262.144 tokens (modelo base) | Checkpoint de pesos (objetivo) | no disponible en la informacion | Hugging Face |
-| simaai/Qwen3.5-9B-DFlash-RTN-INT8-Safetensors | no disponible | no disponible | Checkpoint de borrador INT8 | no disponible en la informacion | Hugging Face |
-| z-lab/Qwen3.5-9B-DFlash | no disponible | no disponible | Borrador DFlash | no disponible en la informacion | Hugging Face |
-| florianvoss/Qwen3.5-4B-DFlash-N16-LLiMa | 4B | no disponible | Paquete compilado Modalix, variante menor | no disponible en la informacion | Hugging Face |
-| qwen3.5:9b (Ollama) | 9B | 262.144 tokens (modelo base) | Distribucion para inferencia en GPU/CPU | Apache 2.0 | Ollama Library |
+| Qwen3.5-9B-DFlash-N16-LLiMa-3.0.0 | 9B | 4.096 (8.192 recompilando) | BF16 activaciones, INT4 target, INT8 draft | Apache 2.0 | Solo SiMa.ai Modalix |
+| Qwen3.5-9B-Autoround-a16w4 | 9B | no disponible | a16w4 | Apache 2.0 | SiMa.ai Modalix, decodificacion estandar |
+| Qwen3.5-9B-Autoround-Safetensors | 9B | no disponible | checkpoint original | Apache 2.0 | Pesos safetensors, cargables con transformers |
+
+La comparativa se limita a las variantes del mismo modelo base, ya que no se dispone de datos de rendimiento de alternativas de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte de que el rendimiento en generación, la tasa de aceptación del borrador y el throughput no han sido probados para estos artefactos; la validación se limita a la compilación y al despliegue.
-- El contexto efectivo del runtime es de 4.096 tokens, muy inferior a los 262.144 tokens del modelo base, lo que limita tareas que requieran contexto largo.
-- La resolución de imagen está fijada en 448 × 448, por debajo de lo que pueden manejar otras configuraciones del modelo base.
-- No es un checkpoint cargable con Transformers, vLLM, llama.cpp, Ollama ni TGI; requiere el runtime LLiMa 3.0.0 y hardware SiMa Modalix.
-- Riesgo de alucinación: inherente a los modelos generativos de esta familia; no se han publicado evaluaciones específicas de fidelidad para este artefacto.
-- Sesgos conocidos: la información disponible no documenta una evaluación de sesgos; se heredan los del modelo base Qwen3.5-9B.
-- Restricciones de licencia: el artefacto declara Apache 2.0, lo que permite uso comercial. La model card remite a los repositorios de origen para los términos de licencia, por lo que conviene verificar las condiciones de los checkpoints base antes de un despliegue en producción.
-- Cero descargas y cero valoraciones en el momento de redactar esta ficha: no hay evidencia de uso en producción por terceros.
-- Los idiomas soportados no están declarados en la model card de este artefacto; solo se conoce la cifra de 201 idiomas del modelo base.
+- El repositorio contiene artefactos compilados para Modalix y no puede cargarse con transformers.AutoModel.
+- La ventana de contexto del paquete descargable es de 4.096 tokens; ampliarla exige recompilar ambos componentes.
+- La entrada de imagen esta fija a 448 x 448 en esta compilacion.
+- Dependencia total del runtime propietario Neat 0.6.0 o superior; no hay soporte para vLLM, llama.cpp, Ollama estandar ni TGI.
+- La aceleracion de 2-4x es indicativa y puede ser menor si el borrador tiene baja aceptacion; no se aplica necesariamente al prefill ni a la latencia total.
+- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible; conviene verificar el comportamiento multilingue del modelo base antes de usarlo en produccion.
+- La licencia Apache 2.0 del paquete no exime de revisar los terminos de los checkpoints de origen y del runtime de SiMa.ai.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/florianvoss/Qwen3.5-9B-DFlash-N16-LLiMa-3.0.0
-- Checkpoint objetivo: https://huggingface.co/simaai/Qwen3.5-9B-Autoround-Safetensors
-- Checkpoint borrador: https://huggingface.co/simaai/Qwen3.5-9B-DFlash-RTN-INT8-Safetensors
-- Borrador DFlash de referencia: https://huggingface.co/z-lab/Qwen3.5-9B-DFlash
-- Variante de 4B del mismo autor: https://huggingface.co/florianvoss/Qwen3.5-4B-DFlash-N16-LLiMa
-- Ficha del modelo base en Modal: https://modal.com/library/qwen/qwen3-5-9b
-- Especificaciones y requisitos de VRAM de Qwen3.5-9B: https://apxml.com/models/qwen35-9b
-- Distribución en Ollama: https://ollama.com/library/qwen3.5:9b
+- Hugging Face: https://huggingface.co/florianvoss/Qwen3.5-9B-DFlash-N16-LLiMa-3.0.0
+- Modelo de decodificacion estandar: https://huggingface.co/simaai/Qwen3.5-9B-Autoround-a16w4
+- Checkpoint target: https://huggingface.co/simaai/Qwen3.5-9B-Autoround-Safetensors
+- Checkpoint draft: https://huggingface.co/simaai/Qwen3.5-9B-DFlash-RTN-INT8-Safetensors
+- Guia de inicio de Neat: https://developer.sima.ai/software/getting-started/
+- GenAI con LLiMa: https://developer.sima.ai/software/genai-llima/
+- Servir modelos GenAI: https://developer.sima.ai/software/tutorials/serve-genai-models
+- Demo GenAI Multimodal Assistant: https://developer.sima.ai/examples/app/genai%2Fmultimodal-assistant
+- Mediciones detalladas: benchmarks.md (referenciado en la model card, no incluido en la informacion proporcionada)

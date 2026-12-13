@@ -2,93 +2,87 @@
 
 ## Resumen
 
-Llama-Unsealed-8B es un adaptador LoRA publicado por el usuario Shan072 sobre el modelo base `unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit`, es decir, una versión cuantizada a 4 bits del Meta Llama 3.1 8B Instruct afinada con Unsloth. El adaptador está orientado a tareas de escritura asistida y generación aumentada por recuperación (RAG) en el dominio del «adoptee rights», la adopción forzada y la separación familiar, según indican sus etiquetas y el dataset asociado `Shan072/Llama-Unsealed-library`.
+Llama-Unsealed-8B es un adaptador LoRA publicado por el usuario Shan072 sobre el modelo base unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit, es decir, una versión cuantizada a 4 bits de Meta-Llama-3.1-8B-Instruct. El adaptador está entrenado con la librería Unsloth y se distribuye como pesos PEFT en formato safetensors, con un tamaño de repositorio de 0,4 GB, lo que confirma que no se trata de un modelo completo sino de un ajuste fino aditivo sobre el modelo base.
 
-El modelo no introduce una arquitectura nueva: hereda el transformer decoder-only de Llama 3.1 8B con 8.000 millones de parámetros y una ventana de contexto de 128.000 tokens. Lo relevante del artefacto es su carácter de ajuste fino ligero (PEFT/LoRA) sobre un modelo Instruct ya cuantizado, lo que lo hace desplegable en hardware modesto y útil para prototipos de asistentes conversacionales especializados en un nicho documental concreto.
+El modelo está especializado en un dominio muy concreto: la temática de la adopción forzada, los registros sellados, la separación familiar y los derechos de las personas adoptadas. Los tags del repositorio (adoption, adoptee-rights, forced-adoption, sealed-records, family-separation, identity, human-rights) y el dataset de entrenamiento asociado, Shan072/Llama-Unsealed-library, apuntan a un asistente de escritura y de recuperación aumentada (RAG) orientado a documentación, testimonios y material de apoyo para personas adoptadas e investigadores del tema.
 
-Se trata de un modelo con escasa tracción pública (0 descargas, 0 likes en el momento de la consulta), acceso restringido mediante gating en Hugging Face y licencia Llama 3.1, lo que condiciona su uso comercial. Su interés es fundamentalmente experimental y de nicho, no como alternativa generalista a los modelos Instruct de referencia.
+Es relevante ahora porque ejemplifica una tendencia creciente: adaptadores LoRA de bajo coste y nicho que reutilizan modelos abiertos de 8B para verticales muy específicos sin necesidad de reentrenar el modelo completo. El acceso está restringido (gated) y la licencia es la Llama 3.1, por lo que su uso comercial queda sujeto a las condiciones de Meta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1), ajuste LoRA sobre base cuantizada a 4 bits |
-| Parametros totales | 8.030 millones (modelo base Llama 3.1 8B); el adaptador LoRA añade un conjunto reducido de pesos entrenables (tamaño exacto no disponible) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128.000 tokens (heredada de Llama 3.1 8B) |
-| Tipos de cuantizacion | Modelo base en 4 bits (bnb-4bit, bitsandbytes); el adaptador se distribuye en safetensors; cuantizaciones adicionales del conjunto fusionado: no disponibles |
-| Idiomas soportados | Inglés (según ficha del modelo); el modelo base Llama 3.1 soporta oficialmente inglés, alemán, francés, italiano, portugués, hindi, español y tailandés |
-| Licencia | Llama 3.1 Community License |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el modelo base referenciado está en formato cuantizado bnb-4bit |
+| Arquitectura | Transformer decoder-only (Llama 3.1) con adaptador LoRA (PEFT) |
+| Parametros totales | 8B en el modelo base; el adaptador LoRA ocupa 0,4 GB en el repositorio |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.1 admite 128k tokens) |
+| Tipos de cuantizacion | el adaptador se distribuye en safetensors; el modelo base referenciado esta cuantizado a 4 bits (bnb-4bit) |
+| Idiomas soportados | en (ingles) |
+| Licencia | llama3.1 |
+| Formato de pesos | safetensors (PEFT/LoRA); requiere cargar el modelo base por separado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Meta Llama 3.1 8B Instruct, un transformer decoder-only con atención por grupos (GQA), RoPE y normalización RMSNorm, preentrenado por Meta con aproximadamente 15 billones de tokens según la documentación oficial de la familia Llama 3.1. El modelo base Instruct incorpora un pipeline de post-entrenamiento con SFT, rechazo de muestras y DPO, además de soporte nativo de tool calling y un modo de razonamiento ligero mediante etiquetas especiales.
+El modelo es un adaptador LoRA entrenado con Unsloth sobre Meta-Llama-3.1-8B-Instruct en su variante cuantizada a 4 bits (unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit). La arquitectura subyacente es la de Llama 3.1: un transformer decoder-only con atención por grupos (GQA), RoPE y normalización RMSNorm, del que no se detallan aquí los hiperparámetros porque la información proporcionada no los incluye. El adaptador modifica únicamente un subconjunto de matrices de pesos, lo que explica su reducido tamaño de 0,4 GB.
 
-El ajuste específico de este repositorio se realizó con Unsloth sobre la variante `bnb-4bit` del modelo Instruct, es decir, QLoRA sobre pesos cuantizados a 4 bits. No se especifican en la información disponible el número de pasos de entrenamiento, la composición exacta del dataset `Shan072/Llama-Unsealed-library`, la configuración de hiperparámetros (rank, alpha, dropout) ni si hubo fases adicionales de alineación. El tamaño del repositorio (0,4 GB) es coherente con un adaptador LoRA de rango moderado más los ficheros de configuración, no con un modelo completo fusionado.
-
-No se documentan innovaciones técnicas propias más allá del uso de Unsloth para acelerar el entrenamiento y reducir el consumo de memoria del ajuste sobre pesos cuantizados. No hay información sobre decodificación especulativa, atención lineal ni modificaciones arquitectónicas.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO posteriores al ajuste supervisado. El dataset asociado, Shan072/Llama-Unsealed-library, sugiere un corpus temático sobre adopción, registros sellados y derechos de las personas adoptadas, probablemente combinando material documental con ejemplos conversacionales y de escritura asistida. El uso de Unsloth implica entrenamiento eficiente en memoria, pero no hay detalles publicados sobre la configuración de LoRA (rango, alpha, módulos objetivo).
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo Instruct de Llama 3.1 8B.
-- Escritura asistida y redacción de documentos orientados a narrativas personales, testimonios y material de apoyo en el ámbito de la adopción y los derechos del adoptado.
-- Generación aumentada por recuperación (RAG): el modelo está etiquetado explícitamente para este uso, lo que sugiere un ajuste orientado a responder sobre un corpus documental propio.
-- Soporte de tool calling y function calling heredado del modelo base Llama 3.1 Instruct (no verificado tras el ajuste LoRA).
-- Razonamiento multi-paso y uso como agente: capacidad heredada del base, sin garantías específicas tras el ajuste.
-- Capacidades multilingües limitadas: la ficha declara únicamente inglés, aunque el base soporta ocho idiomas.
-- No se declaran capacidades de visión, audio ni modo «thinking» explícito.
+- Generación de texto conversacional en inglés, heredada del modelo base Llama 3.1 8B Instruct.
+- Asistencia de escritura especializada en temas de adopción: redacción de testimonios, cartas, documentación de casos y material divulgativo.
+- Soporte para flujos de recuperación aumentada (RAG), según indican los tags del repositorio y el dataset de librería asociado.
+- Razonamiento multi-turno y mantenimiento de contexto conversacional, limitado por la ventana del modelo base.
+- Capacidad multilingüe muy limitada: el adaptador está etiquetado solo para inglés, aunque el modelo base soporta más idiomas.
+- No se documenta soporte explícito de tool calling, function calling ni modo thinking en la información disponible.
+- No se documentan capacidades de visión, audio ni multimodalidad.
 
 ## Casos de uso
 
-- Asistente de escritura para personas adoptadas: el modelo puede ayudar a redactar testimonios, cartas de búsqueda de orígenes o narrativas personales, aprovechando el ajuste sobre el dominio de adopción y registros sellados.
-- Sistema RAG sobre documentación legal y testimonial: integrado con una base vectorial de documentos sobre derechos del adoptado, el modelo puede responder preguntas citando el contexto recuperado, gracias a la ventana de 128.000 tokens que permite inyectar muchos fragmentos.
-- Prototipado rápido de chatbots de nicho: al ser un adaptador LoRA sobre una base 4-bit, se puede cargar en una GPU de consumo para validar flujos conversacionales antes de invertir en modelos mayores.
-- Apoyo a investigadores y activistas: generación de resúmenes y borradores de material divulgativo sobre separación familiar y adopción forzada, con la cautela de revisión humana por el riesgo de alucinación en temas sensibles.
-- Fine-tuning incremental: el adaptador sirve como punto de partida para nuevos ajustes LoRA con Unsloth sobre el mismo dominio, al mantener la base cuantizada y un adaptador separable.
-- Experimentación académica en PEFT: útil como caso de estudio de QLoRA sobre Llama 3.1 8B Instruct con un dataset temático pequeño y un pipeline Unsloth reproducible.
-- Asistente conversacional de acompañamiento (con supervisión): conversaciones multi-turno con contexto largo para usuarios que reconstruyen su historia familiar, siempre con derivación a profesionales.
+- Asistente de escritura para personas adoptadas: el modelo puede ayudar a redactar testimonios, solicitudes de acceso a registros y comunicaciones formales, gracias al ajuste temático sobre lenguaje jurídico y emocional del ámbito de la adopción.
+- Base de conocimiento con RAG: combinado con una base documental sobre legislación de registros sellados y derechos de adopción, el adaptador responde consultas citando el material recuperado, aprovechando su entrenamiento orientado a librería.
+- Apoyo a investigadores y periodistas: generación de resúmenes y borradores sobre casos de separación familiar y adopción forzada, con un tono adaptado al dominio.
+- Atención a comunidades y asociaciones: chatbot de primera acogida para organizaciones de personas adoptadas, que orienta sobre recursos y trámites en inglés.
+- Documentación de casos y archivo: estructuración de notas y expedientes en formatos narrativos coherentes para ONG y defensores de derechos humanos.
+- Prototipado rápido de asistentes verticales: al ser un LoRA de 0,4 GB sobre un 8B, permite desplegar un asistente especializado con requisitos de hardware moderados para pruebas y demos internas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en sí ocupa aproximadamente 0,4 GB; el consumo real viene determinado por el modelo base.
-- Para cargar la base en 4 bits (bnb-4bit) se estiman en torno a 5-6 GB de VRAM, más overhead de activaciones y del adaptador.
-- GPU recomendadas: RTX 3090, RTX 4090, A10G, L4, A100 40 GB o H100 para mayor throughput y contextos largos.
-- Cabe en GPUs de consumo con al menos 8 GB de VRAM si se usa la base cuantizada a 4 bits y contextos moderados; con contexto completo de 128.000 tokens los requisitos de memoria crecen notablemente.
-- Opciones de despliegue: transformers + PEFT, vLLM (con soporte LoRA), TGI, llama.cpp/Ollama si se fusiona y convierte el modelo a GGUF (no se distribuye en ese formato).
-- Latencia y throughput estimados: no disponibles.
+- El adaptador LoRA en sí ocupa 0,4 GB, pero la inferencia requiere cargar el modelo base Llama 3.1 8B, por lo que la VRAM necesaria viene determinada por este último.
+- En cuantización de 4 bits (como la variante bnb-4bit referenciada), el modelo base requiere aproximadamente 5-6 GB de VRAM, lo que permite ejecución en GPUs de consumo como RTX 3060 de 12 GB, RTX 4060 Ti 16 GB o RTX 4090.
+- En FP16, el modelo base necesita alrededor de 16 GB de VRAM, apto para RTX 4090, A100 40 GB o H100.
+- Opciones de despliegue: PEFT con Transformers, vLLM (con soporte de adaptadores LoRA), TGI y llama.cpp/Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF.
+- No se dispone de datos de latencia ni throughput específicos para este adaptador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
-|---|---|---|---|---|---|
-| Shan072/Llama-Unsealed-8B | 8B (LoRA sobre 4-bit) | 128.000 | Llama 3.1 | Gated en HF | Ajuste de nicho, sin benchmarks publicados |
-| meta-llama/Llama-3.1-8B-Instruct | 8B | 128.000 | Llama 3.1 | Gated en HF | Modelo base de referencia, con benchmarks oficiales |
-| Mistral-7B-Instruct-v0.3 | 7,2B | 32.000 | Apache 2.0 | Abierto | Alternativa generalista con licencia permisiva |
-| Qwen2.5-7B-Instruct | 7,6B | 128.000 | Apache 2.0 | Abierto | Multilingüe, con tool calling y benchmarks publicados |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Llama-Unsealed-8B (este) | 8B + LoRA | no disponible (base 128k) | llama3.1 | gated en Hugging Face |
+| Meta-Llama-3.1-8B-Instruct | 8B | 128k | llama3.1 | abierto en Hugging Face |
+| Mistral-7B-Instruct | 7B | 32k | Apache 2.0 | abierto en Hugging Face |
+| Qwen2.5-7B-Instruct | 7B | 128k | Apache 2.0 (mayoría de variantes) | abierto en Hugging Face |
+
+Frente al modelo base, Llama-Unsealed-8B añade especialización temática a costa de perder generalidad y de heredar la licencia Llama 3.1. Frente a Mistral-7B-Instruct y Qwen2.5-7B-Instruct, ofrece un nicho muy concreto pero con licencia más restrictiva y sin benchmarks publicados que permitan comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones cuantitativas; el rendimiento real del ajuste frente al base es desconocido.
-- Riesgo elevado de alucinación en un dominio sensible (adopción, derechos legales, historiales familiares); requiere revisión humana y fuentes verificables.
-- El ajuste puede degradar capacidades generales del base (olvido catastrófico) al haberse entrenado sobre un dataset temático pequeño.
-- Idiomas: la ficha declara solo inglés; el uso en castellano no está garantizado aunque el base lo soporte.
-- Licencia Llama 3.1 Community License: impone restricciones (cláusula de 700 millones de usuarios mensuales, obligaciones de atribución y políticas de uso aceptable); no es una licencia de código abierto permisiva.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la integración automatizada.
-- Tracción nula (0 descargas, 0 likes) y autor sin historial verificado: no hay evidencia comunitaria de calidad ni mantenimiento.
-- El adaptador depende de una base concreta cuantizada a 4 bits (`unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit`); mezclarlo con otras variantes puede requerir conversión o fusión previa.
-- No apto para producción sin una evaluación propia sobre el dominio objetivo y sin filtros de seguridad adicionales.
+- Sesgos conocidos: al estar ajustado sobre un corpus temático muy específico, puede sobrerrepresentar perspectivas concretas sobre adopción y derechos, y arrastra los sesgos del modelo base Llama 3.1.
+- Riesgo de alucinación: elevado en un dominio sensible con implicaciones legales y personales; no debe usarse como fuente de asesoramiento jurídico sin verificación humana.
+- Limitación de idioma: el adaptador está etiquetado solo para inglés, por lo que el rendimiento en castellano no está garantizado.
+- Restricciones de licencia: la licencia llama3.1 impone condiciones de uso comercial y obligaciones de atribución; además, el acceso al repositorio está restringido y requiere aceptar condiciones en Hugging Face.
+- Dependencia del modelo base: requiere descargar y cargar unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit, lo que añade complejidad de despliegue y dependencia de un tercero.
+- Sin benchmarks ni documentación de evaluación: no hay evidencia publicada de calidad, robustez ni seguridad del ajuste.
+- Uso en producción: no recomendado para decisiones automatizadas sobre casos reales sin supervisión humana y auditoría de sesgos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Shan072/Llama-Unsealed-8B
 - Dataset asociado: https://huggingface.co/datasets/Shan072/Llama-Unsealed-library
-- Modelo base (Unsloth, 4-bit): https://huggingface.co/unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit
-- Modelo original Meta Llama 3.1 8B Instruct: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- PEFT (repositorio): https://github.com/huggingface/peft
-- Licencia Llama 3.1: https://llama.meta.com/llama3_1/license/
+- Modelo base: https://huggingface.co/unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit
+- Modelo original de Meta: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Unsloth (librería de entrenamiento): https://github.com/unslothai/unsloth

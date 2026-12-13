@@ -40,31 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Max Amiri | Principal Engineer & PhD Candidate",
-      "url": "https://maxamiri.github.io/",
-      "snippet": "Principal Engineer and PhD Candidate focused on leading the transition from traditional software delivery to AI-native engineering. Experienced in rewiring enterprise architectures, backends, and developer workflows to deploy high-impact, production-ready agentic AI and LLM solutions."
-    },
-    {
-      "title": "Max Amiri maxamiri - GitHub",
-      "url": "https://github.com/maxamiri/",
-      "snippet": "Also, Mahdi Amiri-Kordestani. Electronic and Computer Engineer - maxamiri"
-    },
-    {
-      "title": "‪Max Amiri‬ - ‪Google Scholar‬",
-      "url": "https://scholar.google.com/citations?user=P6j9I1IAAAAJ&hl=en",
-      "snippet": "‪University of Otago‬ - ‪‪Cited by 32‬‬ - ‪LLM‬ - ‪Agentic AI‬ - ‪Mobile‬ - ‪Security‬ - ‪Communication‬"
-    },
-    {
-      "title": "SEC.gov",
-      "url": "https://www.sec.gov/Archives/edgar/data/1682472/000191870426024800/0001918704-26-024800.txt",
-      "snippet": "Hypothetical back-tested performance is determined by means of a retroactive application of a back-tested model designed with the benefit of hindsight. Past performance, and especially hypothetical back-tested performance, is not indicative of future results."
-    },
-    {
-      "title": "MAX AMINI - OFFICIAL TICKETS and TOUR INFORMATION",
-      "url": "https://www.maxamini.com/",
-      "snippet": "Official website of the world renowned Iranian-American standup comedian, Max Amini."
-    }
-  ]
+  "sources": []
 }

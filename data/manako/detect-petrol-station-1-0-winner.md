@@ -2,96 +2,94 @@
 
 ## Resumen
 
-Detect-petrol-station-1-0-winner es un modelo de deteccion de objetos en formato ONNX publicado por el usuario manako en Hugging Face. No se trata de un modelo de lenguaje ni de un modelo fundacional, sino de un detector especializado en cuatro clases de objetos vinculadas a estaciones de servicio: surtidores de combustible (petrol pump), mangueras (petrol hose), marquesinas (roof canopy) y paneles de precios (price board). El repositorio ocupa aproximadamente 0,2 GB y el artefacto de inferencia declarado en la model card pesa unos 9,88 MB.
+Detect-petrol-station-1-0-winner es un modelo de detección de objetos en formato ONNX publicado por el usuario manako en Hugging Face. No se trata de un modelo de lenguaje, sino de un detector visual especializado en cuatro clases concretas del dominio de las estaciones de servicio: surtidor de gasolina (petrol pump), manguera de combustible (petrol hose), marquesina (roof canopy) y panel de precios (price board). El repositorio ocupa 0,3 GB y el artefacto principal pesa aproximadamente 9,89 MB, lo que sugiere una red de detección compacta optimizada para inferencia en tiempo real.
 
-El modelo se presenta como la conversion de un "miner ganador" a un elemento de libreria. Segun los metadatos de la model card, proviene del repositorio `Fernandes08/ScoreVision_yuto231` en la revision `2a25031d31778bf19d79fa2c723d4b98d4e62d0a`, y se corresponde con el elemento de manifiesto `manak0/Detect-petrol-station-1-0`. La nomenclatura (subnet winner, miner, manifest) sugiere que el modelo se genero en el contexto de una subred de mineria de modelos tipo Bittensor, aunque esta informacion no se confirma de forma explicita en la documentacion disponible.
+El modelo se presenta como "winning miner converted into a library element", es decir, un artefacto ganador de un proceso competitivo (miner) dentro de una subred, convertido posteriormente en un elemento de biblioteca reutilizable mediante un puente (bridge) identificado por un SHA concreto. La model card referencia un repositorio de origen (`Sasori-Sama/stop`) y una revisión concreta, lo que indica que el modelo se publica como instantánea reproducible de ese origen. La puntuación declarada en el manifiesto es un mAP50 de 0,9324 sobre un benchmark sintético fijo ejecutado el 12 de diciembre de 2026.
 
-Su relevancia es acotada y muy vertical: sirve como componente de vision por computador para tareas de inventario, inspeccion o monitorizacion de estaciones de servicio. No hay informacion publica sobre arquitectura interna, datos de entrenamiento ni licencia, lo que limita seriamente su evaluacion para uso en produccion.
+Su relevancia es acotada pero clara: cubre una tarea de visión por computador muy específica (inventario y localización de elementos de una gasolinera) con un formato de despliegue ligero (ONNX Runtime) y un tamaño que permite ejecución en CPU o GPU de gama baja. No hay información sobre arquitectura interna, datos de entrenamiento ni licencia, por lo que su adopción en producción exige verificación adicional por parte del integrador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (detector de objetos; estructura interna no documentada) |
+| Arquitectura | no disponible (detector de objetos; runtime ONNX) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (se distribuye como artefacto ONNX de ~9,89 MB) |
+| Idiomas soportados | no disponible (no procesa texto; las etiquetas de clase estan en ingles) |
 | Licencia | no disponible |
 | Formato de pesos | ONNX (runtime: onnxruntime) |
 
-Datos adicionales declarados en la model card: metrica E = 0,06074218, mAP50 = 0,600000 y tamano del artefacto = 9,877814 MB.
-
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del detector. La model card unicamente indica que el tipo de elemento es `Detect` y que el tipo de modelo en tiempo de ejecucion es `onnxruntime`, lo que implica que el grafo se ejecuta mediante ONNX Runtime. No se especifica si la red base es una familia YOLO, Faster R-CNN, RetinaNet, DETR o cualquier otra, ni el numero de parametros, la resolucion de entrada o el esquema de anclas.
+No se dispone de información sobre la arquitectura interna del detector. Los metadatos indican únicamente el tipo de elemento (`element_type:detect`), el runtime (`model:onnxruntime`) y el rol dentro del proceso de selección (`subnet:winner`). El tamaño del artefacto (9,89 MB) es compatible con detectores ligeros de una etapa, pero no se confirma la familia concreta (YOLO, SSD, RT-DETR u otra), ni el backbone, ni la resolución de entrada.
 
-Tampoco hay datos sobre el conjunto de entrenamiento: numero de imagenes, procedencia, composicion por clase, tecnicas de aumento de datos, funcion de perdida ni proceso de validacion. El unico dato de rendimiento declarado es mAP50 = 0,600000, que corresponde a la metrica reportada en el manifiesto de origen, sin desglose por clase ni informacion sobre mAP50-95, precision, recall o curvas PR. No se documenta ningun proceso de RLHF, DPO ni ajuste por preferencias, algo por otra parte esperable en un detector de objetos.
+Tampoco se documentan los datos de entrenamiento: no consta el número de imágenes, la composición del dataset, el origen de las anotaciones ni si hubo aumento de datos o ajuste fino posterior. La única métrica declarada es el resultado de un benchmark sintético fijo (`synthetic_fixed`) con mAP50 de 0,9324 y un valor E de 0,0943, ejecutado el 12 de diciembre de 2026. No se describe el procedimiento de evaluación ni el conjunto de validación, por lo que la cifra debe interpretarse como referencia interna del proceso de selección y no como validación independiente.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes para cuatro clases: surtidor de combustible, manguera de combustible, marquesina y panel de precios.
-- Inferencia mediante ONNX Runtime, lo que permite despliegue portable en CPU y GPU sin dependencia de frameworks de entrenamiento.
-- Artefacto de pequeno tamano (aproximadamente 9,88 MB), adecuado para entornos con recursos limitados o despliegue en el borde.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No tiene capacidades multilingues (no procesa texto).
-- No dispone de modo thinking, vision generativa, audio ni ninguna capacidad multimodal mas alla de la deteccion visual.
-- No se documentan capacidades de segmentacion, clasificacion o estimacion de pose.
+- Detección de objetos en imágenes con cuatro clases: surtidor de gasolina, manguera de combustible, marquesina y panel de precios.
+- Salida de cajas delimitadoras con puntuación de confianza por clase (formato estándar de detección, inferido del tipo de elemento).
+- Ejecución mediante ONNX Runtime, lo que permite despliegue en entornos con Python, C++, C# o JavaScript sin dependencias de frameworks de entrenamiento.
+- Inferencia ligera apta para CPU y GPU de gama baja gracias al tamaño reducido del artefacto.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
+- No dispone de modo de razonamiento (thinking) ni de etiquetas think; no procesa texto.
 
 ## Casos de uso
 
-- Inventario automatizado de estaciones de servicio: el detector puede localizar surtidores y mangueras en imagenes de camaras fijas para contar elementos y detectar faltantes o danos, aprovechando que el modelo esta entrenado especificamente para esas clases.
-- Monitorizacion de marquesinas: integrado en un pipeline de vision con camaras en altura, permite verificar la presencia y el estado de la cubierta mediante detecciones de la clase roof canopy.
-- Auditoria de paneles de precios: el modelo localiza los paneles (price board) en la imagen, lo que sirve como paso previo a un OCR que extraiga los precios y los compare con los valores oficiales.
-- Inspeccion de mantenimiento: al detectar mangueras y surtidores, se puede alimentar un sistema de alertas cuando una manguera aparece desconectada o fuera de su posicion esperada.
-- Analitica de ocupacion y flujo: combinado con un rastreador multi-objeto, las detecciones de surtidores permiten estimar que posiciones estan en uso en cada momento.
-- Preprocesado para modelos mayores: como etapa de region proposal barata (9,88 MB, ONNX), recorta las areas de interes antes de pasarlas a un modelo de vision-lenguaje o a un OCR, reduciendo coste computacional.
-- Despliegue en el borde: por su tamano reducido y su formato ONNX, puede ejecutarse en dispositivos con poca memoria dentro de la propia estacion, sin enviar imagenes a la nube.
+- Inventario automatizado de estaciones de servicio: procesar imágenes de satélite o street view para contar surtidores, mangueras, marquesinas y paneles de precios, y construir un censo geoespacial de instalaciones.
+- Verificación de cumplimiento de imagen de marca: comprobar en fotografías de campo que la marquesina y el panel de precios están presentes y correctamente instalados tras una reforma.
+- Mantenimiento predictivo visual: detectar mangueras y surtidores en imágenes tomadas por operarios para señalizar elementos que requieren inspección, integrando el detector en una app móvil con ONNX Runtime.
+- Automatización de auditorías de seguros: localizar y recortar los elementos relevantes de una gasolinera en siniestros para facilitar la revisión documental por parte de un ajustador.
+- Análisis de competencia y expansión: procesar lotes de imágenes de ubicaciones candidatas y extraer la presencia de marquesinas y paneles de precios como señal de actividad comercial.
+- Preprocesado para pipelines de visión mayores: usar el detector como etapa de recorte (ROI) antes de un OCR que lea los precios del panel o de un clasificador de estado de la instalación.
+- Monitorización de obra y reforma: comparar detecciones entre imágenes fechadas para verificar la instalación progresiva de marquesina y surtidores.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Notas |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| mAP50 | 0,600000 | Declarado en la model card |
-| E (metrica compuesta) | 0,06074218 | Declarado en la model card |
-| Tamano del artefacto | 9,877814 MB | Declarado en la model card |
+| mAP50 | 0,9324 | Benchmark sintético fijo (`synthetic_fixed`), 2026-12-12 |
+| E | 0,0943 | Métrica declarada en el manifiesto, sin definición disponible |
+| Tamano del artefacto | 9,89 MB | Peso del modelo publicado |
 
-No se han publicado resultados desglosados por clase, mAP50-95, precision, recall ni comparaciones con otros detectores en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible más allá de la métrica interna del manifiesto. No hay comparación con otros detectores ni evaluación sobre conjuntos públicos (COCO, Open Images u otros).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamano del artefacto (9,88 MB) es previsible que quepa en cualquier GPU consumer con varios GB de VRAM, pero no se confirma.
-- GPU recomendadas: no disponibles. Un detector de este tamano suele ejecutarse sin problema en GTX 1650, RTX 3060, RTX 4090, A100 o H100, pero no hay datos oficiales.
-- Compatibilidad con GPU consumer: probable por el tamano, aunque no verificado.
-- Opciones de despliegue: ONNX Runtime (declarado). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en la mayoría de configuraciones, dado el tamaño del artefacto (9,89 MB) y la ausencia de pesos en precisión completa documentados.
+- GPU recomendadas: cualquier GPU con soporte CUDA para ONNX Runtime (T4, L4, A10, RTX 3060 en adelante); el modelo también funciona en CPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en iGPU y dispositivos embebidos.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, JavaScript), integración en servidores de inferencia compatibles con ONNX, o exportación a TensorRT para aceleración en NVIDIA.
+- Latencia y throughput: no disponibles. El tamaño reducido sugiere latencias de milisegundos por imagen en GPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Clases | Formato | Licencia | mAP50 |
-|---|---|---|---|---|---|
-| Detect-petrol-station-1-0-winner | Detector de objetos | 4 (surtidor, manguera, marquesina, panel) | ONNX | no disponible | 0,600 |
-| YOLOv8n (referencia generica) | Detector de objetos | 80 (COCO) | PyTorch/ONNX | AGPL-3.0 | no comparable directamente |
-| YOLOv5n (referencia generica) | Detector de objetos | 80 (COCO) | PyTorch/ONNX | GPL-3.0 | no comparable directamente |
+| Modelo | Tipo | Parametros | Contexto | mAP50 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Detect-petrol-station-1-0-winner | Detector ONNX (4 clases) | no disponible | no aplica | 0,9324 (sintetico) | no disponible | Hugging Face |
+| YOLOv8n | Detector ONNX/PyTorch (80 clases COCO) | ~3,2 M | no aplica | ~37,3 mAP50-95 (COCO) | AGPL-3.0 | Ultralytics |
+| YOLOv5n | Detector PyTorch/ONNX (80 clases COCO) | ~1,9 M | no aplica | ~28,0 mAP50-95 (COCO) | GPL-3.0 | Ultralytics |
+| RT-DETR-l | Detector transformer (80 clases COCO) | ~32 M | no aplica | ~53,0 mAP50-95 (COCO) | Apache-2.0 | PaddleDetection |
 
-No se dispone de informacion sobre otros detectores especializados en estaciones de servicio con los que comparar de forma directa. Las alternativas genericas citadas no estan entrenadas para estas cuatro clases, por lo que la comparacion de mAP no es equivalente.
+La comparación es aproximada: los detectores genéricos cubren 80 clases de COCO y no incluyen las cuatro clases específicas de gasolinera, por lo que no son intercambiables sin reentrenamiento. La ventaja del modelo de manako es la especialización y el tamaño mínimo; su desventaja es la ausencia de licencia declarada y de documentación sobre el entrenamiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion sobre arquitectura, datos de entrenamiento y proceso de validacion, lo que impide auditar el modelo.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. Es un riesgo critico para produccion.
-- El mAP50 de 0,600 es moderado y no se desglosa por clase; alguna de las cuatro clases podria tener un rendimiento muy inferior.
-- No hay informacion sobre sesgos, condiciones de iluminacion, climatologia, angulos de camara o dominios de imagen cubiertos, lo que aumenta el riesgo de fallos fuera de la distribucion de entrenamiento.
-- Riesgo de falsos positivos y negativos no cuantificado (sin curvas PR ni umbrales recomendados).
-- Origen en un "miner ganador" de una subred: la procedencia y la cadena de custodia del modelo no estan verificadas de forma independiente.
-- El repositorio registra 0 descargas y 0 likes, sin evidencia de uso o validacion por parte de la comunidad.
-- No se especifica la resolucion de entrada ni el preprocesado requerido, lo que puede provocar resultados inconsistentes si se usa sin la configuracion original.
+- No se declara licencia: no hay autorización explícita para uso comercial, redistribución ni modificación. Es imprescindible contactar con el autor antes de integrarlo en producción.
+- El benchmark es sintético y fijo, generado por el propio pipeline de publicación; no equivale a una validación sobre datos reales.
+- No se documentan sesgos, dominio de entrenamiento, condiciones de iluminación, ángulos de cámara ni diversidad geográfica; el rendimiento fuera del dominio de entrenamiento es desconocido.
+- Riesgo de falsos positivos y negativos en escenas con oclusiones, marquesinas parciales o paneles de precios de otros comercios.
+- Solo cubre cuatro clases; cualquier otro elemento de la gasolinera requiere un detector adicional.
+- No procesa texto ni lenguaje: no puede leer los precios del panel, solo localizarlo.
+- El origen es un proceso de minería en subred, con posible sobreajuste a las condiciones del benchmark de selección.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en producción por terceros.
+- La fecha de creación (2026-04-27) y la de actualización (2026-12-12) son posteriores a la fecha habitual de referencia; verificar la integridad del artefacto antes de desplegarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/manako/Detect-petrol-station-1-0-winner
-- Repositorio ganador de origen: https://huggingface.co/Fernandes08/ScoreVision_yuto231
-- Revision de origen: 2a25031d31778bf19d79fa2c723d4b98d4e62d0a
-- Elemento de manifiesto: manak0/Detect-petrol-station-1-0
+- Modelo en Hugging Face: https://huggingface.co/manako/Detect-petrol-station-1-0-winner
+- Repositorio de origen del ganador: https://huggingface.co/Sasori-Sama/stop (referenciado en la model card, revisión 111ddaa2c729273a45b6acfc3ce454e6e8326358)
+- Manifiesto del elemento: manak0/Detect-petrol-station-1-0 (referenciado en la model card)
+- Puente de publicación: SHA 5cad999e904319e33944e83e7bc28ea6c1e7b14d (referenciado en la model card)

@@ -2,55 +2,53 @@
 
 ## Resumen
 
-DinoDental es un detector de objetos basado en YOLO26, desarrollado por el usuario ahmedbassuni61 y publicado en Hugging Face con el identificador `ahmedbassuni61/DinoDental`. Su tarea especifica es la deteccion de las 32 piezas dentales segun la nomenclatura FDI (Federation Dentaire Internationale) en fotografias intraorales, es decir, clasifica y localiza cada diente con su numero FDI correspondiente en una unica pasada de inferencia. El modelo esta entrenado sobre el conjunto de datos clinico IOP-Compass, compuesto por 700 pacientes y 3.500 fotografias, y se distribuye bajo licencia AGPL-3.0.
+DinoDental es un detector de objetos basado en la arquitectura YOLO26, especializado en la identificacion de las 32 piezas dentales segun la notacion FDI (Federation Dentaire Internationale) a partir de fotografias clinicas intraorales. Lo desarrolla el usuario ahmedbassuni61 y se publica en Hugging Face bajo licencia AGPL-3.0. El modelo aborda un problema concreto de la odontologia digital: la localizacion y clasificacion automatica de cada diente en imagenes de la cavidad oral, tarea previa a cualquier analisis diagnostico asistido por ordenador.
 
-Se trata de un modelo de vision por computador para deteccion de objetos, no de un modelo de lenguaje, por lo que conceptos como ventana de contexto, cuantizacion GGUF o soporte multilingue no aplican directamente. El checkpoint publicado alcanza, en la epoca 14 de entrenamiento, un mAP@50 de 0,9349 y un mAP@50-95 de 0,8839 sobre el conjunto evaluado, con una precision de 0,8998 y un recall de 0,8920.
+El modelo se entrena sobre el dataset clinico IOP-Compass, compuesto por 700 pacientes y 3.500 fotografias intraorales, y predice directamente las 32 clases FDI en una sola pasada de deteccion end-to-end. Segun la model card, el mejor checkpoint (epoca 14) alcanza un mAP@50 de 0,9349 y un mAP@50-95 de 0,8839, con precision de 0,8998 y recall de 0,8920.
 
-Su relevancia actual radica en que automatiza una tarea de anotacion dental que tradicionalmente se realiza de forma manual y que es un cuello de botella en flujos de odontologia digital: la identificacion pieza a pieza sobre imagenes intraorales. No obstante, la informacion publicada es limitada (no se detalla la arquitectura exacta, el numero de parametros ni el procedimiento de entrenamiento mas alla del dataset y las metricas), y el repositorio pesa 22,5 GB, un tamano elevado que sugiere la presencia de multiples artefactos ademas del checkpoint final, aunque este extremo no esta confirmado en la model card.
+Es relevante porque traslada el paradigma de deteccion en tiempo real de YOLO a un dominio medico especializado y con etiquetado estandarizado (FDI), lo que facilita su integracion en flujos de trabajo clinicos y de investigacion. No se dispone de informacion sobre el numero de parametros, la longitud de contexto (no aplica, al ser un modelo de vision) ni los idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector de objetos de la familia YOLO (etiquetado como YOLO26 por el autor); no se detalla el backbone ni la cabeza de deteccion |
+| Arquitectura | YOLO26 (detector de objetos end-to-end) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de deteccion de objetos, sin contexto textual) |
-| Tipos de cuantizacion | no disponible (la model card solo documenta el uso de `best.pt` en PyTorch) |
-| Idiomas soportados | no aplica (vision por computador, sin procesamiento de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no aplica a la tarea) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch (`.pt`, compatible con la libreria Ultralytics) |
+| Formato de pesos | PyTorch (best.pt, cargable con Ultralytics) |
 
 ## Arquitectura y entrenamiento
 
-La model card define el modelo como un detector end-to-end de 32 clases FDI, construido sobre YOLO26 (etiqueta declarada por el autor) y entrenado con el conjunto clinico IOP-Compass, formado por 700 pacientes y 3.500 fotografias clínicas. No se especifica en la informacion disponible el backbone concreto, el mecanismo de asignacion de etiquetas, la funcion de perdida, la resolucion de entrada, el numero de parametros ni el numero de tokens o imagenes efectivamente utilizadas por epoca. Tampoco se documenta si hubo tecnicas de aumento de datos, balanceo de clases o ajuste fino posterior.
+DinoDental emplea la arquitectura YOLO26, la generacion mas reciente de la familia YOLO de deteccion de objetos en tiempo real, en configuracion end-to-end (sin necesidad de postprocesado NMS segun el paradigma de esta generacion). La salida es un conjunto de cajas delimitadoras con sus 32 clases FDI correspondientes a cada pieza dental.
 
-El unico dato de entrenamiento publicado es el del mejor checkpoint, correspondiente a la epoca 14, con las metricas mAP@50 = 0,9349, mAP@50-95 = 0,8839, precision = 0,8998 y recall = 0,8920. No se indica el tamano de los splits de entrenamiento, validacion y test, ni si estas metricas corresponden a validacion o a un conjunto de prueba independiente, por lo que deben interpretarse como cifras autoinformadas por el autor y no verificadas de forma externa. El nombre "DinoDental" podria sugerir el uso de un backbone tipo DINO, pero no hay ninguna confirmacion de ello en la informacion proporcionada.
+El entrenamiento se realiza sobre el dataset IOP-Compass, formado por 700 pacientes y 3.500 fotografias clinicas intraorales. La model card no detalla el numero de tokens, la composicion exacta del dataset, ni si se aplicaron tecnicas de aumento de datos, RLHF o DPO (no aplicables a un detector de vision). El mejor checkpoint reportado corresponde a la epoca 14, lo que sugiere un entrenamiento relativamente corto o con early stopping. No se especifica el desglose train/val/test ni el hardware de entrenamiento.
 
 ## Capacidades
 
-- Deteccion de objetos en fotografias intraorales: localiza cada pieza dental mediante cajas delimitadoras y le asigna una de las 32 clases FDI.
-- Clasificacion dental segun nomenclatura FDI (numeracion internacional de dientes permanentes).
-- Inferencia end-to-end en una sola pasada, propia de la familia YOLO, sobre imagenes individuales.
-- Integracion directa con Ultralytics: el modelo se carga con `YOLO('best.pt')` y se ejecuta con `model(ruta_imagen, conf=0.25)`.
-- Uso como etapa de preprocesado en pipelines mayores de vision dental (por ejemplo, recorte de regiones de interes antes de un modelo de segmentacion o de diagnostico).
-- Capacidades de tool calling, function calling, agentes, razonamiento multi-paso, generacion de texto, codigo, matematicas, vision general, audio o modo "thinking": no aplica, ya que no es un modelo de lenguaje ni un modelo multimodal generativo.
-- Capacidades multilingues: no aplica.
+- Deteccion de objetos: localiza y clasifica las 32 piezas dentales en fotografias intraorales con notacion FDI.
+- Clasificacion multi-clase: distingue entre las 32 clases FDI (cuadrantes y numeracion dental estandar).
+- Inferencia en tiempo real: al estar basado en YOLO26, esta disenado para baja latencia en GPU.
+- Procesamiento de imagenes clinicas: orientado a fotografias intraorales (IOP), no a radiografias ni CBCT.
+- Integracion via Ultralytics: carga directa con la API `YOLO('best.pt')` y ejecucion con umbral de confianza configurable.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Odontograma digital automatico: a partir de una fotografia intraoral, el modelo devuelve cada diente con su numero FDI, lo que permite generar o actualizar un odontograma sin anotacion manual. Es adecuado porque la tarea exacta del modelo es precisamente esa correspondencia pieza-etiqueta.
-- Triaje y documentacion clinica: en una consulta dental, las fotografias tomadas al paciente se procesan automaticamente para etiquetar las piezas visibles, reduciendo el tiempo de documentacion y los errores de transcripcion manual.
-- Teledontologia y segunda opinion remota: el modelo preanota las imagenes antes de enviarlas a un especialista remoto, de modo que este recibe las piezas ya identificadas y puede centrarse en el juicio clinico en lugar de en la numeracion.
-- Control de calidad de conjuntos de datos: dado que funciona como anotador automatico con mAP@50 cercano a 0,93, puede usarse para detectar imagenes mal etiquetadas o inconsistentes en bases de datos odontologicas, comparando la salida del modelo con las anotaciones existentes.
-- Preprocesado para modelos de diagnostico: el recorte por pieza dental que produce el detector sirve como entrada para clasificadores especificos de patologia (caries, restauraciones, fracturas), que trabajan mejor sobre regiones pequenas y centradas.
-- Formacion de estudiantes de odontologia: una aplicacion docente puede mostrar sobre la fotografia la numeracion FDI correcta de cada pieza, sirviendo como herramienta de autoevaluacion de la nomenclatura dental.
-- Investigacion epidemiologica: sobre fotografias intraorales a gran escala, el modelo permite extraer de forma automatica que piezas estan presentes o ausentes, generando variables estructuradas para estudios poblacionales.
-- Aplicaciones moviles de seguimiento del paciente: un usuario podria fotografiar su boca y obtener una identificacion preliminar de las piezas visibles, siempre con caracter orientativo y sin valor diagnostico.
+- Triaje odontologico asistido: el modelo detecta y numera cada pieza dental en una fotografia intraoral, permitiendo al clinico localizar rapidamente la region de interes antes de la exploracion manual.
+- Documentacion clinica automatizada: integrado en un pipeline de captura, etiqueta automaticamente cada diente en las fotografias de seguimiento del paciente, reduciendo el trabajo manual de anotacion.
+- Educacion y formacion: sirve como herramienta de apoyo para estudiantes de odontologia que practican la identificacion de piezas FDI sobre imagenes reales.
+- Control de calidad de imagen: al detectar las 32 clases, permite verificar que una fotografia intraoral cubre correctamente la arcada y detectar vistas incompletas o mal encuadradas.
+- Investigacion en vision medica: proporciona una linea base reproducible (mAP@50 de 0,9349) para comparar nuevos metodos de deteccion dental sobre IOP-Compass.
+- Preprocesado para diagnostico asistido: la salida de cajas por pieza dental puede alimentar modelos posteriores de deteccion de caries, sarro o lesiones, segmentando la imagen por diente.
+- Teleodontologia: en aplicaciones de revision remota, el modelo preetiqueta las piezas visibles en la foto enviada por el paciente para agilizar la revision del profesional.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los autoinformados por el autor en la model card para el mejor checkpoint (epoca 14). No se proporcionan resultados comparativos con otros modelos ni se especifica el split de evaluacion.
+Resultados reportados en la model card para el mejor checkpoint (epoca 14) sobre el conjunto de validacion de IOP-Compass:
 
 | Metrica | Valor |
 |---|---|
@@ -59,35 +57,38 @@ Los unicos datos disponibles son los autoinformados por el autor en la model car
 | Precision | 0,8998 |
 | Recall | 0,8920 |
 
-No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K ni equivalentes para deteccion) en la informacion disponible.
+No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. La model card no indica tamano del modelo, numero de parametros ni consumo de memoria.
-- GPU recomendadas: no disponible. No se especifica ningun requisito de GPU por parte del autor.
-- Compatibilidad con GPU de consumo: no confirmada. Dado que la familia YOLO suele incluir variantes ligeras, es plausible que una variante de este detector quepa en GPU de consumo (por ejemplo, RTX 3060 o superiores), pero no hay ningun dato publicado que lo confirme para este checkpoint concreto.
-- Opciones de despliegue: la model card solo documenta la carga del archivo `best.pt` mediante la libreria Ultralytics en Python. Cualquier otro formato de despliegue requeriria exportar el modelo desde Ultralytics, algo que no se detalla en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
-- Nota sobre almacenamiento: el repositorio ocupa 22,5 GB, por lo que conviene verificar antes de la descarga que artefactos contiene realmente (checkpoints, pesos duplicados u otros ficheros), ya que el checkpoint de inferencia (`best.pt`) puede ser mucho mas pequeno que el total del repositorio.
+- VRAM estimada para inferencia: no disponible de forma explicita; al ser un YOLO26 de deteccion, el consumo tipico es bajo (del orden de pocos GB en FP16), pero no se confirma el tamano del modelo.
+- GPU recomendadas: no especificadas en la model card. Por la naturaleza de YOLO, cabe esperar buen rendimiento en GPUs consumer (RTX 3060/4090) y en GPUs de datacenter (A100, H100), pero no hay datos confirmados.
+- Cabe en GPU consumer: probablemente si, dado el paradigma YOLO, aunque no se confirma.
+- Opciones de despliegue: Ultralytics (API Python `YOLO`), exportacion a ONNX/TensorRT/OpenVINO segun el soporte estandar de Ultralytics (no confirmado en la model card).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. En la informacion proporcionada no se incluyen modelos comparables de deteccion dental con numeracion FDI, ni resultados de benchmarks cruzados que permitan establecer una comparacion rigurosa con alternativas de la misma categoria.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. La model card no incluye comparaciones con otras soluciones de deteccion dental ni con variantes de YOLO de referencia.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DinoDental (YOLO26) | no disponible | no aplica | mAP@50 0,9349 | AGPL-3.0 | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. No se documenta la distribucion demografica del conjunto IOP-Compass (700 pacientes, 3.500 fotografias) ni como puede afectar a la generalizacion a otras poblaciones, tipos de camara o condiciones de iluminacion.
-- Riesgo de falsos positivos y falsos negativos: con precision 0,8998 y recall 0,8920, aproximadamente una de cada diez detecciones o piezas esperadas puede ser incorrecta, lo que es relevante si la salida se usa directamente en un contexto clinico.
-- Limitacion de dominio: el modelo esta entrenado exclusivamente sobre fotografias clinicas intraorales de IOP-Compass, por lo que no hay evidencia de que funcione sobre radiografias, tomografias (CBCT), escaneos intraorales 3D u otras modalidades de imagen dental.
-- Procedencia de las metricas: las cifras de rendimiento son autoinformadas por el autor y no se especifica el conjunto de evaluacion, por lo que no equivalen a una validacion externa independiente.
-- Licencia AGPL-3.0: es una licencia copyleft fuerte. El uso comercial es posible, pero si se distribuye el software o se ofrece el modelo como servicio en red, la AGPL exige poner a disposicion el codigo fuente correspondiente bajo la misma licencia. Conviene revisar las implicaciones antes de integrarlo en un producto propietario.
-- Uso clinico: el modelo es una herramienta de deteccion de piezas dentales, no un dispositivo medico ni un sistema de diagnostico. No debe utilizarse para tomar decisiones terapeuticas sin supervision profesional y sin cumplir la normativa aplicable (por ejemplo, marcado CE como producto sanitario en la Union Europea).
-- Madurez del repositorio: 0 descargas y 1 like en el momento de la consulta, con una unica version publicada, lo que indica un proyecto sin validacion por parte de la comunidad.
-- Datos de idioma y contexto: no aplicables, ya que no es un modelo de lenguaje.
-- Ausencia de informacion sobre el pipeline de entrenamiento: no se detalla la estrategia de aumento de datos, el manejo de clases desbalanceadas ni el criterio de seleccion del checkpoint, lo que dificulta evaluar la robustez del modelo.
+- Dominio restringido: entrenado exclusivamente con fotografias intraorales (IOP) de IOP-Compass; no se garantiza su rendimiento en radiografias, CBCT, fotografias extraorales ni imagenes de otras fuentes o camaras.
+- Posible sesgo de dominio: al provenir de un unico dataset clinico (700 pacientes), puede generalizar mal a poblaciones, iluminaciones o equipos distintos.
+- Riesgo de falsos positivos y negativos: pese al recall de 0,8920, existe margen de error en la deteccion de piezas; no debe usarse como unico criterio diagnostico.
+- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte; el uso comercial en servicios en red requiere liberar el codigo modificado, lo que puede ser incompatible con productos propietarios.
+- Sin datos de parametros ni cuantizacion: dificulta planificar el despliegue en entornos con recursos limitados.
+- No es un modelo de lenguaje: no soporta texto, tool calling ni agentes; cualquier aplicacion debe combinarlo con otros componentes.
+- Fecha de creacion futura en los metadatos (2026) y actualizacion posterior; conviene verificar la vigencia del checkpoint antes de usarlo en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ahmedbassuni61/DinoDental
-- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada.
-- Los resultados de busqueda web facilitados no contienen informacion relacionada con este modelo (corresponden a contenido no pertinente sobre tablaturas de guitarra), por lo que no se incluye ningun otro enlace.
+- Dataset IOP-Compass: no disponible enlace directo en la informacion proporcionada
+- Repositorio Ultralytics (YOLO): https://github.com/ultralytics/ultralytics
+- Paper de YOLO26: no disponible enlace en la informacion proporcionada

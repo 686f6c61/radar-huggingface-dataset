@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Qwen3-VL-2B-Ties-Mix-i1-GGUF",
+  "slug": "mradermacher-qwen3-vl-2b-ties-mix-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Qwen3-VL-2B-Ties-Mix-i1-GGUF",
+  "created_at": "2025-12-24T12:58:58.000Z",
+  "updated_at": "2026-12-13T05:00:09.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "merge",
+    "mergekit",
+    "lazymergekit",
+    "remyxai/SpaceQwen3-VL-2B-Thinking",
+    "huihui-ai/Huihui-Qwen3-VL-2B-Thinking-abliterated",
+    "en",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix"
+  ],
+  "likes": 0,
+  "downloads_30d": 85,
+  "trending_score": 0,
+  "parameters": 1720574976,
+  "parameters_human": "1.72B",
+  "storage_bytes": 21647064288,
+  "storage_human": "21.6 GB",
+  "context_length": 262144,
+  "base_model": "bunnycore/Qwen3-VL-2B-Ties-Mix",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

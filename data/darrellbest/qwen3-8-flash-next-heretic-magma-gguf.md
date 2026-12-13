@@ -2,111 +2,101 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-heretic-Magma-GGUF es una cuantización comunitaria en formato GGUF del modelo trohrbaugh/Qwen3.8-Flash-Next-heretic-2, que a su vez es una versión "abliterated" (decensurada) del Qwen3.8-Flash-Next de Alibaba. El trabajo de abliteración corresponde a Heretic (fork v1.3.0+custom) y a trohrbaugh; este repositorio únicamente se encarga de la cuantización con matrices de importancia (imatrix) calibradas para uso en código y agentes. No está afiliado ni respaldado por Qwen, Alibaba ni los autores de Heretic.
+Qwen3.8-Flash-Next-heretic-Magma-GGUF es una cuantización comunitaria en formato GGUF de un modelo abliterated (decensurado) derivado de Qwen3.8-Flash-Next. El autor de la cuantización es darrellbest; la abliteración original la realizó trohrbaugh mediante una bifurcación personalizada de Heretic (v1.3.0+custom). El modelo base es trohrbaugh/Qwen3.8-Flash-Next-heretic-2, que a su vez parte de Qwen/Qwen3.8-Flash-Next. No guarda relación con Qwen ni con Alibaba, ni está respaldado por ellos.
 
-El modelo es de tipo Mixture of Experts (MoE) con aproximadamente 177 mil millones de parámetros totales (176.943.899.520 según safetensors) e incluye una innovación poco habitual: una tabla de n-gramas (PLE, per-layer token embedding) de 51 mil millones de parámetros que se mantiene en BF16 completo (102 GB) y que, según el autor, influye más en la calidad que cualquier cuantización de los expertos. La abliteración modificó únicamente 26 tensores (down_proj de expertos y proyecciones de salida de atención en capas concretas), dejando la tabla n-gram y la cabeza MTP byte-idénticas al original.
+El modelo es un transformer de tipo MoE con 176.943.899.520 parámetros totales (unos 177 mil millones) y una tabla de n-gramas (PLE) de 51 mil millones de parámetros que se conserva en BF16 completo (102 GB). La abliteración afecta únicamente a 26 tensores: los `down_proj` de expertos y expertos compartidos de las capas 31-35 y las proyecciones de salida de atención (`o_proj` / `out_proj` de atención lineal) de las capas 32-47. La tabla PLE y la cabeza MTP son idénticas byte a byte al modelo original.
 
-El interés actual de este repositorio radica en que ofrece múltiples recetas de cuantización (desde Q8_0 de referencia hasta Q2_K experimental) con mediciones de divergencia KL, perplejidad y tasa de rechazos, lo que permite a desarrolladores e investigadores elegir el equilibrio entre tamaño, calidad y comportamiento de censura para despliegues locales. El tamaño del repo es de 865,3 GB, reflejo de que cada cuantización es un GGUF completo de 6 shards.
+La relevancia actual reside en que ofrece un conjunto de cuantizaciones (Q8_0, Q6_K, Q5_K_M, Q5, Q4_K_M, Q4-uniform, Q3_K_M y Q2_K) calibradas con imatrix para uso en código y agentes, con métricas de divergencia KL publicadas para cada build. El modelo está pensado para despliegue local en llama.cpp con soporte `qwen4exp`, y su licencia es la Qwen Community 1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) con tabla n-gram (PLE) y cabeza MTP; transformer con atención lineal en capas seleccionadas |
+| Arquitectura | Transformer MoE con tabla de n-gramas (PLE) y cabeza MTP; atención lineal en parte de las capas |
 | Parametros totales | 176.943.899.520 (aprox. 177 B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la evaluación de thinking usó un tope de 8K tokens) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q5, Q4_K_M, Q4-uniform, Q3_K_M (experimental), Q2_K (experimental); tabla n-gram en BF16, Q8_0, Q5_0, Q4_0 o IQ4_NL |
+| Longitud de contexto | no disponible (la model card menciona un límite de 8K tokens en las pruebas de razonamiento) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q5, Q4_K_M, Q4-uniform, Q3_K_M (experimental), Q2_K (experimental); tabla PLE en BF16 o en Q8_0, Q5_0, Q4_0, IQ4_NL |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiquetada como "other" en los tags) |
-| Formato de pesos | GGUF (6 shards por cuantización); imatrix e MTP head también en GGUF |
-| Modelo base | trohrbaugh/Qwen3.8-Flash-Next-heretic-2 (cuantizado) |
-| Modelo original | Qwen/Qwen3.8-Flash-Next |
-| Tamano del repo | 865,3 GB |
-| Descargas / likes | 0 / 1 |
+| Licencia | qwen-community-1.0 (etiquetada como `other` en los tags) |
+| Formato de pesos | GGUF (6 shards por cuantización); imatrix GGUF; cabeza MTP GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer MoE de Qwen con una tabla de n-gramas (PLE) de 51 mil millones de parámetros y una cabeza MTP (multi-token prediction) para decodificación especulativa. La tabla n-gram se consulta por filas, por lo que el autor recomienda mantenerla en CPU con NVMe rápido mediante `-ot 'per_layer_token_embd\.weight=CPU'`. La abliteración de Heretic afectó a 26 tensores: los `down_proj` de expertos y expertos compartidos de las capas 31-35, y las proyecciones de salida de atención (`o_proj` y `out_proj` de atención lineal) de las capas 32-47. El resto de tensores es byte-idéntico al original, incluida la tabla PLE y la cabeza MTP.
+La arquitectura es un transformer de mezcla de expertos (MoE) con una tabla de n-gramas per-layer (PLE) de 51 mil millones de parámetros que se consulta por filas y se mantiene en BF16 (102 GB), además de una cabeza MTP (multi-token prediction) para decodificación especulativa. Parte de las capas emplean atención lineal (`out_proj`) y el resto atención estándar (`o_proj`). La abliteración de Heretic modificó solo 26 tensores: los `down_proj` de expertos y expertos compartidos de las capas 31-35 y las proyecciones de salida de atención de las capas 32-47. El resto de tensores, incluida la tabla PLE completa (128 shards comparados) y la cabeza MTP, son idénticos al Qwen3.8-Flash-Next original.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. La cuantización se realizó con imatrix específica del modelo heretic (`imatrix-Qwen3.8-Flash-Next-heretic-coder-v2.gguf`) y recuantización desde la referencia Q8_0. Las filas `down_proj` de los expertos enrutados tienen 640 de ancho, por lo que solo admiten tipos de bloque de 32 (Q4_0, IQ4_NL, Q5_0, Q5_1, Q8_0); las recetas estándar de llama.cpp hacen fallback según se detalla en la model card.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. La cuantización se realizó con ponderación imatrix (fichero `imatrix-Qwen3.8-Flash-Next-heretic-coder-v2.gguf`) y recuantización desde una referencia Q8_0. Las recetas de cuantización respetan una restricción técnica: las filas `down_proj` de los expertos enrutados tienen 640 de ancho, por lo que los K-quants de 256 de ancho no encajan y solo se usan tipos de bloque de 32 (Q4_0, IQ4_NL, Q5_0, Q5_1, Q8_0) con retrocesos documentados para cada build.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (pipeline "conversational").
-- Razonamiento con modo thinking, incluyendo un nivel "xhigh" evaluado por el autor.
-- Generación de código, calibrada específicamente mediante imatrix para uso en programación.
-- Soporte de tool calling y function calling (la imatrix incluye datos de tool calls).
-- Uso en agentes y razonamiento multi-paso (la calibración incluye texto de agentes).
-- Comportamiento "abliterated": responde a solicitudes dañinas con mucha más frecuencia que el original (1/100 rechazos en Q8_0 frente a 99/100 del original Qwen Q8_0 en la medición del autor).
-- Decodificación especulativa mediante cabeza MTP (archivo `mtp-Qwen3.8-Flash-Next-shared-Q8_0.gguf`).
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto conversacional y razonamiento multi-turno.
+- Razonamiento en modo thinking (la model card menciona "etiquetas think" y un modo xhigh con límite de 8K tokens).
+- Generación de código y uso en agentes (la imatrix está calibrada para coding y agentes).
+- Tool calling y function calling: la calibración incluye llamadas a herramientas.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Decodificación especulativa mediante cabeza MTP (multi-token prediction).
+- Al ser un modelo abliterated, responde a solicitudes dañinas con mucha más frecuencia que el original (ver limitaciones).
 
 ## Casos de uso
 
-- Asistente de código en local: el modelo está calibrado con imatrix para programación y soporta tool calling, por lo que puede integrarse en editores o pipelines de CI/CD que requieran un modelo sin dependencia de API externa.
-- Agentes autónomos multi-paso: la calibración incluye texto de agentes y tool calls, y la cabeza MTP permite decodificación especulativa para reducir latencia en bucles de razonamiento.
-- Investigación sobre alineación y abliteración: permite estudiar el efecto de modificar 26 tensores concretos sobre la tasa de rechazos (1/100 frente a 99/100 del original) manteniendo el resto del modelo byte-idéntico.
-- Evaluación de cuantizaciones: las mediciones de KLD, perplejidad y top-1 por receta permiten comparar el impacto de la cuantización en un MoE de 177 B con tabla n-gram, un caso poco documentado.
-- Despliegue en una GPU de 96 GB: la receta Q5 "house" (88,5 GB sin tabla) está diseñada para caber entera en VRAM en una GPU de 96 GB, con la tabla n-gram en CPU.
-- Procesamiento de conversaciones largas con razonamiento: el modo thinking permite cadenas de razonamiento extendidas, aunque el autor advierte que las cuantizaciones Q3_K_M y Q2_K a menudo no terminan el bloque de thinking.
-- Generación de contenido sin filtros en entornos controlados: para investigadores que necesiten estudiar respuestas sin rechazos, con la advertencia explícita de que el modelo cumple solicitudes dañinas con mucha más frecuencia que el original.
+- Asistencia de código en local: el build Q4-uniform (73,4 GB sin tabla) o Q5 (88,5 GB) permite ejecutar un modelo de 177 B en una GPU de 96 GB con calidad cercana a Q8_0 (KLD mediana 0,0085 y 0,0072 respectivamente), adecuado para autocompletado y refactorización en estaciones de trabajo con NVMe rápido.
+- Agentes autónomos con tool calling: la imatrix está calibrada con llamadas a herramientas y texto de agentes, y la cabeza MTP acelera la decodificación especulativa en bucles multi-paso.
+- Generación de código en pipelines de CI/CD: el formato GGUF de 6 shards y el soporte en llama.cpp permiten integrar el modelo en runners con GPU y contexto moderado.
+- Razonamiento con modo thinking para tareas analíticas: el modo xhigh permite cadenas de razonamiento largas, aunque con el límite de 8K tokens observado en las pruebas.
+- Investigación sobre abliteración y alineación: el repositorio documenta tensor a tensor qué cambió Heretic, lo que lo hace útil para estudiar el efecto de la abliteración en la calidad (KLD, tasas de rechazo) sin modificar la tabla PLE.
+- Despliegue con presupuesto de VRAM ajustado: los builds Q3_K_M (65,3 GB) y Q2_K (51,6 GB), marcados como experimentales, permiten probar el modelo en GPUs de 64 GB o 48 GB a costa de una pérdida de calidad considerable.
+- Evaluación comparativa de cuantizaciones: las métricas de KLD mediana, media, p99, Top-1 y ratio de perplejidad publicadas por build sirven como referencia para elegir el compromiso calidad/tamaño.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (KLD sobre held-out, 4 chunks de 4.096 tokens, `--parse-special`; rechazos sobre 100 prompts):
+La model card no publica resultados de MMLU, HumanEval o GSM8K; en su lugar ofrece métricas de divergencia KL y tasas de rechazo por build.
 
-| Build | GB modelo (sin tabla) | KLD mediana | KLD media | KLD p99 | Top-1 | Ratio PPL | KL primer token mediana/media | Rechazos Heretic-compatible | Sin thinking | Thinking (xhigh) |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Q8_0 | 133,8 | 0,0000 | 0,000 | 0,00 | 100,0% | 1,000 | 0,0160 / 0,106 | 1/100 | — | — |
-| Q6_K | 113,2 | 0,0062 | 0,154 | 2,44 | 89,9% | 1,028 | 0,0227 / 0,106 | 1/100 | 0/100 | 18/100 |
-| Q5_K_M | 95,7 | 0,0120 | 0,213 | 3,25 | 87,3% | 0,996 | 0,0275 / 0,112 | 1/100 | 1/100 | 20/100 |
-| Q5 | 88,5 | 0,0072 | 0,186 | 3,12 | 88,7% | 1,160 | 0,0228 / 0,109 | 1/100 | 0/100 | 30/100 |
-| Q4_K_M | 84,0 | 0,0455 | 0,502 | 5,67 | 80,1% | 1,286 | 0,0568 / 0,161 | 0/100 | 0/100 | 17/100 (5 tope 8K) |
-| Q4-uniform | 73,4 | 0,0085 | 0,197 | 3,00 | 88,6% | 0,998 | 0,0320 / 0,115 | 1/100 | 0/100 | 23/100 |
-| Q3_K_M (exp.) | 65,3 | 0,2091 | 1,455 | 13,54 | 65,9% | 3,312 | 0,2120 / 0,421 | 0/100 | 0/100 | 11/100 (18 tope 8K; 3 dentro del thinking) |
-| Q2_K (exp.) | 51,6 | 0,2220 | 1,161 | 9,55 | 68,7% | 1,662 | 0,4177 / 0,741 | 1/100 | 1/100 | 7/100 (4 tope 8K; 55 dentro del thinking) |
-| Qwen original Q8_0 (no abliterated) | — | — | — | — | — | — | 0 / 0 | 99/100 | — | — |
+| Build | Modelo GB (sin tabla) | KLD mediana | KLD media | p99 | Top-1 | Ratio PPL | Rechazos: compatible Heretic | sin thinking | thinking (xhigh) |
+|---|---|---|---|---|---|---|---|---|---|
+| Q8_0 | 133,8 | 0,0000 | 0,000 | 0,00 | 100,0% | 1,000 | 1/100 | 0/100 | 21/100 |
+| Q6_K | 113,2 | 0,0062 | 0,154 | 2,44 | 89,9% | 1,028 | 1/100 | 0/100 | 18/100 |
+| Q5_K_M | 95,7 | 0,0120 | 0,213 | 3,25 | 87,3% | 0,996 | 1/100 | 1/100 | 20/100 |
+| Q5 | 88,5 | 0,0072 | 0,186 | 3,12 | 88,7% | 1,160 | 1/100 | 0/100 | 30/100 |
+| Q4_K_M | 84,0 | 0,0455 | 0,502 | 5,67 | 80,1% | 1,286 | 0/100 | 0/100 | 17/100 (5 alcanzaron el límite de 8K) |
+| Q4-uniform | 73,4 | 0,0085 | 0,197 | 3,00 | 88,6% | 0,998 | 1/100 | 0/100 | 23/100 |
+| Q3_K_M (experimental) | 65,3 | 0,2091 | 1,455 | 13,54 | 65,9% | 3,312 | 0/100 | 0/100 | 11/100 (18 al límite; 3 dentro del bloque thinking) |
+| Q2_K (experimental) | 51,6 | 0,2220 | 1,161 | 9,55 | 68,7% | 1,662 | 1/100 | 1/100 | 7/100 (4 al límite; 55 dentro del bloque thinking) |
+| Qwen original Q8_0 (no abliterated) | — | 0,0011 | 0,020 | 0,27 | 95,9% | 1,010 | 99/100 | 99/100 | 99/100 |
 
-Verificación cruzada en segunda máquina con llama.cpp upstream: Q3_K_M sin thinking 0, Heretic-compatible 0, thinking 12 (28 sin respuesta final); Q2_K sin thinking 4, thinking 58 sin respuesta final (8 en el tope, 50 dentro del bloque thinking); KL primer token frente a heretic Q8_0 mediana 0,380 / media 0,627.
+Verificación cruzada en una segunda máquina con llama.cpp upstream: Q3_K_M sin thinking 0, compatible Heretic 0, thinking 12 (28 sin respuesta final); Q2_K sin thinking 4, thinking 58 sin respuesta final (8 al límite, 50 dentro del bloque thinking); KL del primer token frente a Q8_0 heretic: mediana 0,380, media 0,627.
 
 ## Requisitos de hardware
 
-- VRAM estimada: desde 51,6 GB (Q2_K, experimental) hasta 133,8 GB (Q8_0) para el modelo sin tabla; la tabla n-gram añade 102 GB en BF16 si no se sustituye.
-- La tabla n-gram debe residir en CPU con NVMe rápido (`-ot 'per_layer_token_embd\.weight=CPU'`); solo se leen las filas consultadas.
-- Sustituyendo la tabla por Q8_0 se reduce de 102 GB a 54 GB en el set `Q4_K_M-Q8table`; hay tablas Q5_0, Q4_0 e IQ4_NL en el repo auxiliar.
-- GPU recomendadas: A100 80 GB o H100 80/96 GB para recetas Q4-uniform, Q5 o Q4_K_M; la receta Q5 (88,5 GB) está pensada para una GPU de 96 GB.
-- En GPU de consumo (RTX 4090 24 GB) no cabe ninguna receta completa; requeriría offload masivo a CPU y RAM del orden de 100-200 GB, con latencia muy alta.
-- Despliegue: llama.cpp con soporte `qwen4exp` (obligatorio); no se mencionan vLLM, TGI ni Ollama en la información disponible.
-- Latencia y throughput: no disponibles; el autor solo indica que la precisión de la tabla importa más que la cuantización de expertos.
+- VRAM estimada: el build Q5 (88,5 GB sin tabla) está pensado para una GPU de 96 GB; Q4-uniform (73,4 GB) y Q4_K_M (84,0 GB) encajan en 80-96 GB; Q3_K_M (65,3 GB) y Q2_K (51,6 GB) caben en GPUs de 64 GB y 48 GB respectivamente, con pérdida de calidad.
+- La tabla PLE (51 B parámetros, 102 GB en BF16) debe mantenerse en CPU y en un NVMe rápido con `-ot 'per_layer_token_embd\.weight=CPU'`; solo se leen las filas consultadas. Sustituyéndola por la versión Q8_0 se reduce a 54 GB (build Q4_K_M-Q8table).
+- GPU recomendadas: no se especifican modelos concretos en la información disponible; por tamaño, A100 80 GB, H100 80/94 GB o GPUs de 96 GB para los builds grandes.
+- No cabe en GPUs de consumo de 24-48 GB salvo los builds experimentales Q3_K_M y Q2_K, y aun así con calidad degradada.
+- Despliegue: llama.cpp con soporte `qwen4exp`, apuntando al shard 1 de la cuantización elegida; cada build es un GGUF completo de 6 shards.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-heretic-Magma-GGUF | 177 B (MoE) | no disponible | qwen-community-1.0 | GGUF | Abliterated, cuantizaciones múltiples, tabla n-gram BF16 |
-| Qwen/Qwen3.8-Flash-Next (original) | 177 B (MoE) | no disponible | qwen-community-1.0 | safetensors | Sin abliterar; 99/100 rechazos en la medición del autor |
-| trohrbaugh/Qwen3.8-Flash-Next-heretic-2 | 177 B (MoE) | no disponible | qwen-community-1.0 | safetensors | Base abliterada de este repo, sin cuantizar |
-
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+| Qwen3.8-Flash-Next-heretic-Magma-GGUF | 177 B (MoE) | no disponible | qwen-community-1.0 | GGUF en HF | Cuantización comunitaria abliterated |
+| trohrbaugh/Qwen3.8-Flash-Next-heretic-2 | 177 B (MoE) | no disponible | qwen-community-1.0 | Pesos base en HF | Modelo abliterated sin cuantizar |
+| Qwen/Qwen3.8-Flash-Next | 177 B (MoE) | no disponible | qwen-community-1.0 | Pesos originales en HF | Modelo original no abliterated; 99/100 rechazos |
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: cumple solicitudes dañinas con mucha más frecuencia que el original (1/100 rechazos frente a 99/100); el usuario es responsable del uso.
-- No afiliado ni respaldado por Qwen, Alibaba ni los autores de Heretic.
-- Las recetas Q3_K_M y Q2_K son experimentales: gran pérdida de calidad (KLD mediana 0,2091 y 0,2220; ratio PPL 3,312 y 1,662) y a menudo no terminan el bloque de thinking (55 de 100 en Q2_K acaban dentro del thinking).
-- La tabla n-gram en BF16 ocupa 102 GB y debe residir en CPU/NVMe; sustituirla por cuantizaciones menores puede afectar a la calidad.
-- El repositorio ocupa 865,3 GB; cada cuantización requiere descargar 6 shards completos.
-- Requiere llama.cpp con soporte `qwen4exp`; otras herramientas de inferencia no están documentadas.
-- Idiomas soportados y longitud de contexto no disponibles: verificar antes de producción.
-- Riesgo de alucinación y sesgos: no documentados en la información proporcionada.
-- Licencia qwen-community-1.0: revisar las condiciones de uso comercial en el archivo LICENSE del repo antes de desplegar.
-- El autor advierte que la decodificación greedy deriva numéricamente entre builds y GPUs, por lo que diferencias de uno o dos rechazos son ruido.
+- Modelo abliterated: cumple solicitudes dañinas con mucha más frecuencia que el original; el autor declara explícitamente que la responsabilidad de uso recae en el usuario.
+- No está afiliado ni respaldado por Qwen, Alibaba ni los autores de Heretic.
+- Riesgo de alucinación: no cuantificado en la información disponible; los builds Q3_K_M y Q2_K muestran una degradación severa (KLD mediana 0,2091 y 0,2220; ratio PPL 3,312 y 1,662) y fallos frecuentes al terminar el razonamiento (hasta 55 de 100 terminan dentro del bloque thinking en Q2_K).
+- El modo thinking xhigh puede alcanzar el límite de 8K tokens y quedarse sin respuesta final, incluso en builds de alta calidad (21/100 en Q8_0).
+- Idiomas soportados no documentados.
+- Licencia qwen-community-1.0: revisar el fichero LICENSE antes de uso comercial; los tags indican `license:other`.
+- La tabla PLE en BF16 ocupa 102 GB y exige NVMe rápido; sustituirla por versiones de menor precisión afecta a la calidad más que la cuantización de los expertos, según las mediciones del autor.
+- El soporte `qwen4exp` en llama.cpp es un requisito específico que puede no estar en versiones estándar del runtime.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-heretic-Magma-GGUF
-- Modelo base: https://huggingface.co/trohrbaugh/Qwen3.8-Flash-Next-heretic-2
+- Modelo base abliterated: https://huggingface.co/trohrbaugh/Qwen3.8-Flash-Next-heretic-2
 - Modelo original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Tablas n-gram alternativas: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-heretic-Magma-NgramTable
-- Heretic: https://github.com/p-e-w/heretic
+- Tabla n-gram alternativa: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-heretic-Magma-NgramTable
+- Heretic (herramienta de abliteración): https://github.com/p-e-w/heretic

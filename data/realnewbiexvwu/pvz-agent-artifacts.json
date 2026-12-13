@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "How to Manage AI Agent Artifacts - Complete Guide 2026 | Fastio",
-      "url": "https://fast.io/resources/ai-agent-artifacts/",
-      "snippet": "Most discussions about AI agents focus on the generation phase: how to prompt effectively, which models to use, or how to chain tools together. But the output phase receives surprisingly little attention, even though it determines whether an agent's work creates lasting value or becomes digital debris. ... Chat-based artifacts work well for individual exploration."
-    },
-    {
-      "title": "PZ AI agent - PZwiki",
-      "url": "https://pzwiki.net/wiki/PZ_AI_agent",
-      "snippet": "This project introduces an AI agent that operates entirely locally within Project Zomboid, without requiring external servers, APIs, or cloud processing. The AI autonomously perceives, decides, and acts in real-time, with the first demo featuring ..."
-    },
-    {
-      "title": "GitHub - mindorigin150/PvZ-Portable-agent: A cross-platform ...",
-      "url": "https://github.com/mindorigin150/PvZ-Portable-agent",
-      "snippet": "A cross-platform reimplementation of Plants vs. Zombies: GOTY Edition, adapted for AI agents with batched environments, controllable simulation steps, and Gymnasium integration. - mindorigin150/PvZ-Portable-agent"
-    },
-    {
-      "title": "Skills and Artifacts: The New Building Blocks for Agents - AI ...",
-      "url": "https://thefocus.ai/reports/aiecode-2025-11/article/agents-building-artifacts.md/",
-      "snippet": "“A representation for you and your use case. It can be used for self-reflection or to communicate to the user—and can be shared across accounts.” · The model makes autonomous decisions about artifacts:"
-    },
-    {
-      "title": "Generative-AI in pvz: replanted | Fandom",
-      "url": "https://plantsvszombies.fandom.com/f/p/4400000000000165221",
-      "snippet": "Popcap lies about not using ai, even though they…"
-    }
-  ]
+  "sources": []
 }

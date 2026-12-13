@@ -2,73 +2,84 @@
 
 ## Resumen
 
-Este repositorio contiene los pesos preentrenados necesarios para reproducir los experimentos comparativos del sistema TSHRSeg-Cane, un proyecto de segmentación de imágenes de alta resolución de tallos de caña de azúcar. El autor, Arvin8888888, libera únicamente los checkpoints de los métodos de referencia y comparación externa: varias variantes de YOLOv8n-Seg, ISDNet y CascadePSP. El modelo propuesto principal (TSHRSeg-Cane) y sus variantes con estrategia ROI se retienen deliberadamente durante la revisión por pares, por lo que esta entrega es parcial.
+TSHRSeg-Cane-baseline-weights es un repositorio de checkpoints publicado por el usuario Arvin8888888 en Hugging Face, orientado a la segmentacion fina de imagenes de tallo de cana de azucar en alta resolucion (hasta 4K). No se trata de un modelo de lenguaje ni de un modelo fundacional generativo, sino de una coleccion de pesos de segmentacion de imagenes que incluye lineas base comparativas (YOLOv8n-Seg y YOLOv8n-P6-Seg en configuraciones de 1024 y 3840 pixeles, ISDNet y CascadePSP) junto con una configuracion de dos etapas denominada TSHRSeg-Cane-IDR.
 
-La relevancia de este repositorio radica en que permite a investigadores y desarrolladores reproducir los resultados comparativos publicados en el manuscrito asociado, evaluar la segmentación fina de estructuras de caña (yema, yema alada e entrenudo) y verificar la metodología. Al tratarse de pesos de modelos conocidos (YOLOv8, ISDNet, CascadePSP), su integración en pipelines de segmentación es directa, aunque el uso previsto es exclusivamente académico y de investigación.
+El repositorio acompana a un manuscrito en revision por pares y esta pensado para reproducir experimentos y evaluar comparativamente la segmentacion de tres clases agronomicas: `bud_wing`, `bud` e `internode`. La relevancia actual es acotada: sirve como material de revision para revisores y para investigadores que trabajen en segmentacion de imagenes de alta resolucion en el dominio agricola, no como un modelo de proposito general.
+
+Los pesos completos de TSHRSeg-Cane y TSHRSeg-Cane-IDS se han retenido deliberadamente hasta que finalice la revision por pares. Los pesos de TSHRSeg-Cane-IDR liberados son exclusivamente para probar el marco de trabajo y no constituyen la version final del modelo. El repositorio ocupa 1,6 GB y se distribuye bajo licencia "other" no especificada en detalle.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv8n-Seg (variantes), ISDNet, CascadePSP (checkpoints individuales) |
+| Arquitectura | Multiples: YOLOv8n-Seg y YOLOv8n-P6-Seg (segmentacion instancia), ISDNet, CascadePSP, y pipeline de dos etapas TSHRSeg-Cane-IDR (etapa OBB + etapa ROI reorganizada) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (modelos de vision, sin contexto textual) |
-| Tipos de cuantizacion | no disponible (pesos en formato PyTorch .pt/.pth) |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
-| Licencia | other (academica para revision por pares; se deben cumplir las licencias de Ultralytics YOLO, ISDNet y CascadePSP) |
-| Formato de pesos | PyTorch (ficheros .pt y .pth) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen de 640, 1024 o 3840 pixeles) |
+| Tipos de cuantizacion | no disponible (pesos PyTorch `.pt` y `.pth` en precision original) |
+| Idiomas soportados | no aplica (modelo de segmentacion de imagenes) |
+| Licencia | other (terminos no detallados en la model card) |
+| Formato de pesos | PyTorch (`.pt`, `.pth`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no incluye informacion sobre la arquitectura del modelo propuesto TSHRSeg-Cane, ya que sus pesos estan retenidos. Los checkpoints liberados corresponden a metodos de referencia bien conocidos: YOLOv8n-Seg (variantes con y sin P6, a resoluciones de entrada de 1024, 1280 y 3840 pixeles), ISDNet (tres modelos binarios especificos por clase a resolucion 3840x2160) y CascadePSP (un checkpoint de refinamiento que se combina con la prediccion gruesa de YOLOv8n-Seg). No se proporcionan detalles sobre el dataset de entrenamiento, el numero de tokens (irrelevante en vision) ni el proceso de optimizacion (RLHF, DPO, etc.). La unica informacion disponible es que los modelos se entrenaron para segmentacion de imagenes de alta resolucion de tallos de caña de azucar, con tres clases: `bud_wing`, `bud` e `internode`.
+El repositorio agrupa varias arquitecturas de segmentacion. Por un lado, variantes de YOLOv8n-Seg, incluida una version P6 con mayor capacidad de resolucion, evaluadas a 1024 y 3840 pixeles de entrada. Por otro, ISDNet con tres checkpoints especificos por clase para imagenes de 3840 × 2160, y CascadePSP con un checkpoint (`model_45000.pth`) usado para refinamiento por clases a 4K combinado con el checkpoint YOLO de 1024 pixeles.
+
+La propuesta principal, TSHRSeg-Cane-IDR, es un pipeline de dos etapas: una primera etapa de deteccion con cajas orientadas (OBB) a 640 pixeles y una segunda etapa de segmentacion sobre regiones de interes reorganizadas de 1024 × 1024 sin correccion de angulo. Las predicciones se remapean al sistema de coordenadas de la imagen original antes de la visualizacion o el calculo de metricas. No se detallan en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de ajuste fino supervisado mas alla del entrenamiento estandar de cada arquitectura.
 
 ## Capacidades
 
-- Segmentacion semantica de imagenes de alta resolucion (hasta 3840x2160) de tallos de caña de azucar.
-- Deteccion y segmentacion de tres clases especificas: yema alada (`bud_wing`), yema (`bud`) e entrenudo (`internode`).
-- Los checkpoints de YOLOv8n-Seg permiten segmentacion de instancias en tiempo real (modelo nano) con diferentes resoluciones de entrada.
-- ISDNet ofrece modelos binarios especificos por clase, lo que permite segmentacion fina de cada estructura por separado.
-- CascadePSP actua como modulo de refinamiento de bordes, mejorando la calidad de las mascaras generadas por YOLOv8n.
-- No se reportan capacidades de tool calling, agentes, razonamiento multimodal ni procesamiento de lenguaje.
+- Segmentacion de imagenes de alta resolucion (hasta 3840 × 2160) en tres clases: `bud_wing`, `bud` e `internode`.
+- Deteccion con cajas orientadas (OBB) en la etapa inicial del pipeline TSHRSeg-Cane-IDR.
+- Segmentacion por clases con refinamiento a 4K mediante CascadePSP.
+- Reorganizacion de regiones de interes y mapeo inverso al sistema de coordenadas de la imagen original.
+- Evaluacion comparativa entre lineas base (YOLOv8n-Seg, YOLOv8n-P6-Seg, ISDNet, CascadePSP) bajo una evaluacion unificada.
+- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Reproduccion de experimentos academicos: los checkpoints permiten replicar los resultados comparativos del manuscrito TSHRSeg-Cane, verificando la metodologia y las metricas reportadas.
-- Evaluacion comparativa de metodos de segmentacion: se pueden comparar YOLOv8n-Seg, ISDNet y CascadePSP en el mismo dataset de caña de azucar para estudiar su rendimiento relativo.
-- Desarrollo de pipelines de fenotipado agricola: la segmentacion de yemas e entrenudos en imagenes de alta resolucion puede integrarse en sistemas de analisis de cultivos para estimar caracteristicas morfologicas.
-- Investigacion en segmentacion de alta resolucion: los pesos de ISDNet y CascadePSP sirven como referencia para estudiar tecnicas de refinamiento de bordes y manejo de imagenes de gran tamano.
-- Validacion de modelos de segmentacion en condiciones controladas: dado que el rendimiento fuera de las condiciones de adquisicion no esta establecido, el uso se limita a entornos de investigacion con imagenes similares a las del manuscrito.
-- Formacion y ensenanza: los checkpoints pueden utilizarse en cursos de vision por computador para ilustrar la segmentacion de instancias y el refinamiento de mascaras.
+- Reproduccion de experimentos de investigacion: el repositorio incluye comandos ejecutables de inferencia, evaluacion y benchmark, ademas de un manifiesto de integridad (`weights_manifest.json`, `SHA256SUMS.txt`), lo que permite replicar los resultados del manuscrito de forma verificable.
+- Revision por pares de articulos cientificos: los revisores pueden ejecutar el flujo completo de dos etapas (localizacion, reorganizacion de ROI, segmentacion y mapeo inverso) con los pesos TSHRSeg-Cane-IDR liberados especificamente para este fin.
+- Comparacion de arquitecturas de segmentacion en alta resolucion: util para investigadores que necesiten contrastar YOLOv8n-Seg, YOLOv8n-P6-Seg, ISDNet y CascadePSP sobre el mismo conjunto de imagenes 4K con anotaciones de referencia.
+- Fenotipado vegetal asistido: la segmentacion de yemas (`bud`) y entrenudos (`internode`) en imagenes de tallo puede alimentar pipelines de analisis morfologico, aunque los autores advierten que no debe ser la unica base para decisiones agronomicas.
+- Desarrollo de sistemas de vision para agricultura de precision: los checkpoints sirven como punto de partida para experimentar con deteccion orientada y segmentacion fina en imagenes de campo de muy alta resolucion.
+- Docencia y formacion en vision por computador: el paquete incluye tres imagenes 4K representativas, anotaciones ground-truth y un entorno bloqueado, lo que facilita su uso en practicas de segmentacion de alta resolucion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de metricas (mIoU, Dice, etc.) ni comparaciones cuantitativas con otros modelos. Se espera que estos datos aparezcan en el manuscrito asociado tras la publicacion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que, bajo la evaluacion unificada del manuscrito, la configuracion TSHRSeg-Cane-IDR supera a la linea base de una sola etapa correspondiente, pero no se proporcionan cifras concretas.
 
 ## Requisitos de hardware
 
-No se proporcionan requisitos especificos de hardware en la informacion disponible. Sin embargo, al tratarse de modelos de segmentacion de imagenes de alta resolucion (hasta 3840x2160), se puede inferir que:
-
-- Se requiere una GPU con suficiente VRAM para procesar imagenes de 3840x2160; una GPU de gama alta (p. ej., RTX 3090, RTX 4090, A100) seria adecuada para las variantes de resolucion completa.
-- Las variantes de 1024 o 1280 pixeles podrian ejecutarse en GPUs de gama media (p. ej., RTX 3060, RTX 2080) con 8-12 GB de VRAM.
-- No se indican opciones de despliegue especificas (vLLM, llama.cpp, etc.), ya que son modelos de vision y no de lenguaje. Para inferencia se usaria PyTorch directamente o frameworks como Ultralytics YOLO.
-- No se reportan latencias ni throughput.
+- VRAM estimada para inferencia: no disponible. Depende de la arquitectura concreta y de la resolucion de entrada; las entradas de 3840 pixeles y los modelos ISDNet a 3840 × 2160 son los escenarios mas exigentes en memoria.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano de las imagenes de entrada (hasta 4K) y el uso de CascadePSP para refinamiento, se requiere una GPU con memoria suficiente para procesar resoluciones completas.
+- Cabe en GPU de consumo: no confirmado. Las variantes YOLOv8n-Seg son ligeras, pero la resolucion de 3840 pixeles eleva considerablemente los requisitos de memoria.
+- Opciones de despliegue: inferencia mediante PyTorch con los scripts del paquete fuente; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de vision de este tipo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en el repositorio. Dado que los checkpoints son de metodos conocidos (YOLOv8n, ISDNet, CascadePSP), se podrian comparar con otras arquitecturas de segmentacion como Mask R-CNN, DeepLabV3+ o SegFormer, pero no se proporcionan datos de rendimiento en este contexto. Por tanto, la comparativa no esta disponible.
+| Modelo | Tipo | Resolucion de entrada | Clases | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TSHRSeg-Cane-IDR (este repo) | Pipeline dos etapas (OBB + ROI) | 640 (etapa 1) y 1024 × 1024 (etapa 2) | 3 | other | Pesos de prueba liberados; version final retenida |
+| YOLOv8n-Seg (este repo) | Segmentacion instancia | 1024 o 3840 | 3 | other | Disponible |
+| YOLOv8n-P6-Seg (este repo) | Segmentacion instancia | 1024 o 3840 | 3 | other | Disponible |
+| ISDNet (este repo) | Segmentacion semantica | 3840 × 2160 | 3 (un modelo por clase) | other | Disponible |
+| CascadePSP (este repo) | Refinamiento de segmentacion | 4K con base de 1024 | 3 | other | Disponible |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio es una liberacion parcial: los pesos del modelo propuesto TSHRSeg-Cane y sus variantes ROI no estan incluidos, por lo que no se puede evaluar el sistema completo.
-- El rendimiento fuera de las condiciones de adquisicion y definiciones de clase descritas en el manuscrito no ha sido establecido; los modelos pueden fallar en imagenes con diferente iluminacion, resolucion o variedad de caña.
-- Los checkpoints se liberan exclusivamente para revision academica y reproduccion de investigacion; no deben usarse como base unica para decisiones de mejora genetica, agronomia o comerciales.
-- La licencia es "other" y se deben cumplir los terminos de las implementaciones de terceros (Ultralytics YOLO, ISDNet, CascadePSP), que pueden tener restricciones adicionales.
-- No se proporcionan datos sobre sesgos, alucinaciones (irrelevante en vision) ni limitaciones de idioma.
-- No se incluyen instrucciones de uso completas en el repositorio; se remite al codigo fuente distribuido para la revision por pares.
+- Los pesos de TSHRSeg-Cane y TSHRSeg-Cane-IDS estan retenidos hasta que finalice la revision por pares; los pesos TSHRSeg-Cane-IDR liberados son solo para pruebas del marco y no son la version final.
+- El rendimiento fuera de las condiciones de adquisicion y las definiciones de clase descritas en el manuscrito asociado no ha sido establecido.
+- No deben usarse como unica base para decisiones de mejora genetica, agronomicas o comerciales.
+- La licencia es "other" y no se detallan sus terminos, por lo que el uso comercial no esta claramente autorizado.
+- El modelo esta especializado en un dominio muy concreto (tallo de cana de azucar) y en tres clases; no generaliza a otras especies o tareas sin reentrenamiento.
+- No se documentan sesgos, tasas de alucinacion ni limitaciones de idioma por tratarse de un modelo de vision; no aplica el concepto de alucinacion en el sentido de los modelos de lenguaje.
+- El repositorio no incluye informacion sobre el dataset de entrenamiento, lo que dificulta evaluar su representatividad y posibles sesgos de dominio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Arvin8888888/TSHRSeg-Cane-baseline-weights
-- Perfil del autor en Hugging Face: https://huggingface.co/Arvin8888888
-- No se proporcionan enlaces a papers, blogs o demos en la informacion disponible.
+- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios de codigo o demos.

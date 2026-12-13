@@ -2,95 +2,96 @@
 
 ## Resumen
 
-Kernel-RSI-35B-A3B-Alpha es un checkpoint de tipo alpha publicado por el colectivo Multilingual-Multimodal-NLP, obtenido mediante fine-tuning supervisado (SFT) del modelo base Qwen/Qwen3.6-35B-A3B. Su proposito declarado es el desarrollo de kernels para GPU asistido por herramientas, es decir, la generacion y optimizacion de codigo de bajo nivel (CUDA y similares) dentro de un bucle de agente con acceso a un entorno de evaluacion en GPU.
+Kernel-RSI-35B-A3B-Alpha es un checkpoint alfa de ajuste fino (SFT) desarrollado por el grupo Multilingual-Multimodal-NLP a partir del modelo base Qwen3.6-35B-A3B. Su proposito concreto es la generacion y optimizacion de kernels de GPU mediante el uso de herramientas (tool calling), un dominio donde los modelos generalistas rinden de forma insuficiente sin entrenamiento especifico. La arquitectura declarada es `qwen3_5_moe`, un transformer de mezcla de expertos con 35.107 millones de parametros totales y un pipeline multimodal de imagen-texto a texto.
 
-El modelo emplea la arquitectura qwen3_5_moe del checkpoint original, con 35.107.181.936 parametros totales en formato BF16 (16 shards de safetensors y 1.026 tensores) y un pipeline declarado de image-text-to-text, lo que indica que conserva capacidad multimodal de entrada. El entrenamiento se realizo a partir de 6.548 sesiones de profesor sobre tareas del conjunto de test oficial de KernelGenBench, convertidas en 8.120 filas de SFT, con un batch global de 16 y checkpoint en el paso 500, sobre 128 GPUs H20.
+La relevancia de este checkpoint es doble. Por un lado, demuestra un flujo de entrenamiento con datos generados por un modelo profesor (trazas de sesiones con herramientas) sobre tareas de un benchmark de kernels. Por otro, el autor declara explicitamente una limitacion critica: el modelo fue entrenado con trayectorias del conjunto de test oficial de KernelGenBench, por lo que su puntuacion en ese test no constituye una medida de generalizacion independiente. Esta transparencia en la procedencia es el aspecto mas destacable de la publicacion.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un experimento de "reinforcement/synthetic instruction" aplicado a kernel engineering. Por otro, y de forma critica, el propio autor advierte que el modelo fue entrenado con trayectorias del test set oficial, por lo que su puntuacion en ese conjunto no constituye una medida de generalizacion independiente. Cualquier evaluacion debe tratar sus resultados como contaminados por construccion.
+El checkpoint corresponde al paso 500 de entrenamiento, se distribuye en BF16 (16 shards safetensors, 1.026 tensores, 70,2 GB de repositorio) y se publica bajo licencia Apache 2.0, heredada del modelo base. No se proporcionan datos sobre composicion del dataset de preentrenamiento del modelo base, idiomas soportados ni resultados de benchmarks estandar como MMLU o HumanEval.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5_moe (MoE, segun tag y configuracion exportada; detalles de capas no disponibles) |
+| Arquitectura | `qwen3_5_moe` (transformer de mezcla de expertos, derivado de Qwen3.6-35B-A3B) |
 | Parametros totales | 35.107.181.936 |
-| Parametros activos | no disponible (el sufijo A3B sugiere ~3B activos, dato no confirmado en la informacion) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoint publicado en BF16; no se documentan GGUF ni otras variantes) |
+| Tipos de cuantizacion | no disponible (publicado en BF16; no se documentan variantes GGUF, AWQ ni GPTQ) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (heredada del modelo base) |
-| Formato de pesos | safetensors (16 shards, BF16) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16, 16 shards, 1.026 tensores) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint parte del modelo base Qwen3.6-35B-A3B y conserva su arquitectura qwen3_5_moe, un transformer con mezcla de expertos segun la nomenclatura del tag y de la configuracion exportada (que registra Transformers 5.16.0). El fine-tuning es de tipo SFT: se recopilaron 6.548 sesiones de profesor correspondientes a tareas del conjunto de test oficial de KernelGenBench y se transformaron en 8.120 filas de entrenamiento supervisado. El entrenamiento se detuvo en el paso 500 con batch global de 16, empleando 128 GPUs H20.
+El modelo parte del checkpoint base Qwen3.6-35B-A3B, cuya arquitectura se registra como `qwen3_5_moe`, es decir, un transformer con capas de mezcla de expertos. El ajuste fino se realizo por supervisión (SFT) sobre 8.120 filas construidas a partir de 6.548 sesiones de un modelo profesor resueltas sobre tareas del conjunto de test oficial de KernelGenBench. El entrenamiento se ejecuto con un tamano de batch global de 16 sobre 128 GPU H20, y el checkpoint publicado corresponde al paso 500. La configuracion exportada registra compatibilidad con Transformers 5.16.0.
 
-El autor especifica que este checkpoint no es el modelo entrenado con trayectorias semilla: el dataset publico Kernel-RSI es un corpus separado. El pipeline declarado es image-text-to-text, de modo que el modelo mantiene la interfaz de procesador multimodal del base, aunque las capacidades de vision no se documentan en detalle. No se mencionan fases de RLHF o DPO, ni innovaciones de decodificacion (decodificacion especulativa, atencion lineal) en la informacion disponible.
+La innovacion metodologica del trabajo es el uso de trayectorias de profesor con herramientas para tareas de optimizacion de kernels, un enfoque de destilacion de comportamiento agentico en un dominio tecnico estrecho. El autor advierte que este checkpoint no es el modelo entrenado con trayectorias semilla: el corpus publico Kernel-RSI es un conjunto de datos separado. No se documentan tecnicas adicionales como RLHF, DPO, decodificacion especulativa ni atencion lineal.
 
 ## Capacidades
 
-- Generacion de codigo orientado a kernels de GPU: el entrenamiento se centra en tareas de KernelGenBench, con generacion de implementaciones y optimizacion de bajo nivel.
-- Uso de herramientas (tool calling) dentro de un bucle de agente: la model card indica explicitamente "GPU kernel development with tools" y que la recoleccion de tareas requiere el entorno de herramientas y un evaluador GPU compatible.
-- Razonamiento multi-paso orientado a agentes: las sesiones de profesor y la evaluacion por tareas implican iteracion sobre el codigo generado.
-- Entrada multimodal image-text-to-text segun el pipeline declarado (sin detalle de tareas concretas de vision).
-- Plantilla de chat y procesador incluidos en el checkpoint, compatibles con el flujo de Transformers.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion y optimizacion de kernels de GPU, con enfasis en tareas de KernelGenBench.
+- Uso de herramientas (tool calling) integrado en el flujo de trabajo de desarrollo de kernels.
+- Razonamiento agentico multi-paso orientado a la resolucion de tareas de codigo.
+- Procesamiento multimodal de imagen-texto a texto, heredado del pipeline del modelo base.
+- Generacion de codigo en general, como capacidad derivada del modelo base Qwen3.6.
+- Modo conversacional con plantilla de chat incluida en el checkpoint.
+- Capacidades multilingues: no documentadas en la informacion disponible.
 
 ## Casos de uso
 
-- Generacion asistida de kernels CUDA en investigación: el modelo propone implementaciones para tareas de KernelGenBench dentro de un entorno con evaluador GPU, lo que permite iterar sobre correccion y rendimiento.
-- Reproduccion de experimentos de RSI sobre codigo de bajo nivel: al estar publicado el checkpoint y el dataset semilla por separado, sirve para replicar el pipeline de SFT con trayectorias de profesor.
-- Estudio de contaminacion de benchmarks: es un caso de analisis util para medir como el entrenamiento sobre el test set infla las puntuaciones, dado que el autor documenta explicitamente la procedencia.
-- Prototipado de agentes de optimizacion de codigo: integrado en un bucle con herramientas de compilacion y profiling, puede generar variantes de un kernel y seleccionar la mejor segun metricas del evaluador.
-- Base para ablaciones de fine-tuning: al partir de Qwen3.6-35B-A3B, permite comparar el efecto del SFT especializado frente al modelo base en tareas de codigo de sistemas.
-- Investigacion en modelos multimodales aplicados a codigo: el pipeline image-text-to-text permite explorar si diagramas o capturas de rendimiento mejoran la generacion de kernels (sin evidencia publicada al respecto).
+- Optimizacion de kernels CUDA en investigacion: el modelo puede proponer variantes de kernels y evaluarlas mediante el entorno de herramientas, adecuado por su entrenamiento especifico en tareas de KernelGenBench.
+- Reproduccion de experimentos de destilacion agentica: sirve como referencia para estudiar como se comporta un SFT sobre trazas de profesor en dominios tecnicos estrechos.
+- Generacion de codigo asistida en pipelines de desarrollo: puede integrarse en flujos con tool calling para proponer y validar parches de codigo de bajo nivel.
+- Estudio de contaminacion de benchmarks: su procedencia documentada lo convierte en un caso util para analizar el impacto de entrenar sobre el conjunto de test en las metricas reportadas.
+- Prototipado de agentes de codigo: la plantilla de chat y el soporte de herramientas permiten construir agentes de un solo dominio con validacion externa.
+- Analisis multimodal de documentacion tecnica: al heredar el pipeline image-text-to-text, puede procesar capturas de perfiles de rendimiento o diagramas junto con texto.
+- Evaluacion comparativa de estrategias de SFT: util para investigadores que comparan ajuste fino con trayectorias de profesor frente a otros regimenes de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Resultado | Nota |
+| Benchmark | Resultado | Notas |
 |---|---|---|
-| KernelGenBench (test oficial, 207 tareas) | 147/207 (71,01 %) | Combinacion de la ejecucion original (111 correctas) y un retest dirigido que recupero 36 tareas; 59 incorrectas y 1 sin puntuar al detenerse la evaluacion |
-| Evaluacion completa fresca de 207 tareas | no disponible | El autor indica que el numero no proviene de una evaluacion completa nueva |
-| Rendimiento held-out | no disponible | El entrenamiento uso trayectorias del test set oficial; el resultado no es generalizacion independiente |
+| KernelGenBench (test oficial, 207 tareas) | 147/207 (71,01 %) | Combina la ejecucion original (111 correctas) y un re-test dirigido de reparacion (36 correctas adicionales); 59 incorrectas y 1 sin puntuar. No es una evaluacion completa y fresca de las 207 tareas. |
+| Generalizacion independiente | no disponible | El modelo fue entrenado con trayectorias del test oficial, por lo que la cifra anterior no mide generalizacion. |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El suplemento publico de evaluacion del corpus semilla no reproduce el resultado de 147/207.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 70,2 GB solo para los pesos BF16, mas asignaciones de runtime; se recomienda provisionar memoria de acelerador holgada por encima de esa cifra.
-- GPUs recomendadas: el entrenamiento se realizo en 128 H20; para inferencia BF16 se necesitan aceleradores con al menos 80 GB por dispositivo (A100 80 GB, H100) o reparto multi-GPU con device_map="auto".
-- GPU de consumo: no cabe en tarjetas consumer de 24 GB en BF16; no se documentan versiones cuantizadas (GGUF, AWQ, GPTQ) que permitan reducir requisitos.
-- Opciones de despliegue: Transformers con AutoModelForImageTextToText, PyTorch y Accelerate; requiere una version de Transformers compatible con qwen3_5_moe (la configuracion registra 5.16.0). No se documentan vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
-- Latencia y throughput: no disponibles. El autor senala que la inferencia en GPU no se volvio a ejecutar como parte de la publicacion.
-- Dependencia adicional: la recoleccion de tareas de kernel requiere el entorno de herramientas y un evaluador GPU compatible; los pesos por si solos no proporcionan esos servicios.
+- VRAM estimada para inferencia en BF16: aproximadamente 70,2 GB de pesos mas asignaciones de runtime; se recomienda un minimo de 80 GB por GPU o reparto multi-GPU con `device_map="auto"`.
+- GPU recomendadas: H100 de 80 GB, A100 de 80 GB; el entrenamiento se realizo con 128 GPU H20.
+- GPU de consumo: no cabe en tarjetas consumer de 24 GB en BF16; no se documentan cuantizaciones que lo permitan.
+- Opciones de despliegue: `transformers` (version que soporte `qwen3_5_moe`, la configuracion exportada registra 5.16.0) con PyTorch y Accelerate. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La inferencia en GPU no se volvio a ejecutar como parte de esta publicacion.
+- Requisito adicional: la recoleccion de tareas de kernels exige el entorno de herramientas y un evaluador de GPU compatible; los pesos por si solos no proporcionan estos servicios.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kernel-RSI-35B-A3B-Alpha | 35,1 B (MoE) | no disponible | SFT para kernels GPU con herramientas, entrenado sobre test set oficial | Apache 2.0 | Hugging Face, checkpoint alpha |
-| Qwen/Qwen3.6-35B-A3B (base) | 35,1 B (MoE) | no disponible | Modelo generalista multimodal del que deriva | Apache 2.0 (segun herencia declarada) | Hugging Face |
-| Alternativas especializadas en generacion de kernels | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Kernel-RSI-35B-A3B-Alpha | 35,1 B (MoE) | no disponible | SFT para kernels de GPU con herramientas | Apache 2.0 | Hugging Face, 34 descargas |
+| Qwen3.6-35B-A3B (base) | 35,1 B (MoE) | no disponible | Modelo generalista multimodal | Apache 2.0 (segun modelo base) | Hugging Face |
+| Alternativas especializadas en kernels | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos de rendimiento frente a otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada; la comparativa se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Contaminacion de benchmark: el modelo fue entrenado con trayectorias de profesor del test set oficial de KernelGenBench; su puntuacion de 71,01 % no debe presentarse como rendimiento held-out.
-- Resultado compuesto: el 147/207 combina una ejecucion original afectada por fallos de API/servicio y un retest dirigido, no una evaluacion completa nueva.
-- Estado alpha: checkpoint en el paso 500, sin validacion exhaustiva publicada; el autor no volvio a ejecutar inferencia en GPU para esta publicacion.
-- Dependencia de infraestructura: sin el entorno de herramientas y el evaluador GPU, el modelo no puede completar tareas de kernel de extremo a extremo.
-- Idiomas y sesgos: no se documentan idiomas soportados ni analisis de sesgos; se desconoce el comportamiento fuera del dominio de kernels.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; en codigo de bajo nivel, una salida incorrecta puede compilar pero producir resultados erroneos.
-- Licencia: Apache 2.0 heredada del base, lo que permite uso comercial, pero las limitaciones de calidad y contaminacion desaconsejan su uso en produccion sin evaluacion propia.
-- Contexto: la longitud de ventana no esta documentada, lo que impide planificar tareas que requieran contextos largos.
+- Contaminacion del benchmark: el modelo se entreno con trayectorias del conjunto de test oficial de KernelGenBench; la puntuacion de 147/207 no debe presentarse como rendimiento en datos no vistos.
+- Resultado no reproducido de forma integral: la cifra combina una ejecucion original con fallos de API y un re-test dirigido; no existe una evaluacion completa y fresca de las 207 tareas.
+- El suplemento de evaluacion publico corresponde a otro corpus y no reproduce el resultado reportado.
+- Estado alfa: es un checkpoint intermedio (paso 500), no una version final ni el modelo entrenado con trayectorias semilla.
+- Dependencia del entorno: las tareas de kernels requieren herramientas externas y un evaluador de GPU compatible que no se distribuyen con los pesos.
+- Riesgo de alucinacion en codigo de bajo nivel: no se documentan tasas de error fuera del benchmark citado.
+- Idiomas y sesgos: no se documentan idiomas soportados ni evaluaciones de sesgo.
+- Licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion ni sobre la independencia de los resultados reportados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Multilingual-Multimodal-NLP/Kernel-RSI-35B-A3B-Alpha
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Dataset semilla Kernel-RSI: https://huggingface.co/datasets/Multilingual-Multimodal-NLP/Kernel-RSI
 - Codigo: https://github.com/CSJianYang/Industrial-Coder/tree/main/Kernel/Kernel-RSI
 - Coleccion: https://huggingface.co/collections/Multilingual-Multimodal-NLP/kernel-rsi-6b18ed1b329e0d1964614547
-- Procedencia de entrenamiento y evaluacion: TRAINING_PROVENANCE.json (en el repositorio del modelo)
-- Licencia: LICENSE (en el repositorio del modelo)
+- Dataset Kernel-RSI: https://huggingface.co/datasets/Multilingual-Multimodal-NLP/Kernel-RSI
+- Suplemento de evaluacion: https://huggingface.co/datasets/Multilingual-Multimodal-NLP/Kernel-RSI/tree/main/evaluation
+- Procedencia del entrenamiento: TRAINING_PROVENANCE.json (en el repositorio del modelo)

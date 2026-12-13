@@ -2,101 +2,88 @@
 
 ## Resumen
 
-ATH H2 policies es un repositorio de politicas de control (policies) exportadas a ONNX para un robot humanoide Unitree H2 que aprende a jugar al tenis en el simulador MuJoCo. Lo publica el usuario danielharkin21 y no es un modelo de lenguaje ni un modelo generativo multimodal: es un conjunto de pesos de una politica de aprendizaje por refuerzo (reinforcement learning) destinada a control continuo de un cuerpo humanoide. El entrenamiento se hizo en Kaggle con MJX en float32 y el algoritmo PPO de la libreria brax, y la validacion se realizo con un oraculo MuJoCo en CPU a float64.
+ATH H2 policies es una coleccion de politicas de control entrenadas mediante aprendizaje por refuerzo para un robot humanoide Unitree H2 que aprende a jugar al tenis en el simulador MuJoCo. El autor, danielharkin21, publica los pesos en formato ONNX junto con ficheros de especificacion (`spec.json`) y metadatos de validacion (`metadata.json`), de modo que las politicas pueden desplegarse directamente en entornos de simulacion sin necesidad de reconstruir el codigo de entrenamiento.
 
-El interes practico esta en que expone artefactos listos para evaluar en simulacion con una separacion explicita entre politicas "validadas" y politicas solo "de exhibicion". Segun la propia model card, una politica solo se marca como validada si supera el oraculo float64; el resto, como `stand/v3`, se ofrece unicamente para visualizacion porque falla ese oraculo (cae en menos de 3 segundos ante empujes). Esa honestidad metodologica es relevante para quien investiga transferencia sim-a-real en humanoides.
+El repositorio no contiene un modelo de lenguaje ni una red neuronal generativa, sino artefactos de control motor: el entrenamiento se realizo en Kaggle usando MJX en precision float32 con el algoritmo PPO de la libreria brax, y cada politica se verifica despues en un "oraculo" MuJoCo en CPU con precision float64. Esta separacion entre entrenamiento rapido en GPU y validacion estricta en doble precision es la aportacion metodologica mas interesante del proyecto.
 
-No se publican datos sobre la arquitectura de red concreta, el numero de parametros, el contexto (concepto no aplicable a una politica de control) ni el idioma. El repositorio ocupa 0,0 GB, tiene 0 descargas y 0 likes en el momento de redactar esta ficha, y esta bajo licencia MIT.
+La relevancia actual radica en que el control de humanoides con RL esta pasando de demos academicas a pipelines reproducibles con artefactos exportables. El repo ocupa 57,3 GB, lo que sugiere que incluye checkpoints intermedios, trayectorias o datos de evaluacion ademas de las politicas finales. La licencia MIT facilita su reutilizacion, aunque el alcance practico es acotado: es material de investigacion en robotica, no un modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (politica de aprendizaje por refuerzo exportada a ONNX; el autor no detalla capas ni tamano de red) |
+| Arquitectura | Politica de RL (red neuronal para control motor) exportada a ONNX; no se detalla la topologia interna |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (politica de control continuo, no procesa secuencias de texto) |
-| Tipos de cuantizacion | no disponible (artefactos distribuidos como ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no aplica / no disponible (no procesa lenguaje natural) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (politica de control, no modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (los artefactos publicados son ONNX en float32) |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`policy.onnx`), acompanado de `spec.json` y `metadata.json` |
-| Tarea | reinforcement-learning (control de humanoide, tenis) |
-| Entorno de entrenamiento | MJX (float32) sobre Kaggle, con brax PPO |
-| Validacion | oraculo MuJoCo en CPU a float64 |
-| Tamano del repositorio | 0,0 GB |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | ONNX (`policy.onnx`), con `spec.json` y `metadata.json` |
 
 ## Arquitectura y entrenamiento
 
-El autor describe un flujo de trabajo de aprendizaje por refuerzo sobre un humanoide Unitree H2 en MuJoCo. El entrenamiento se ejecuto en Kaggle usando MJX (la implementacion acelerada de MuJoCo en JAX) en precision float32 junto con el algoritmo PPO de brax. El resultado se exporta a ONNX, un formato de grafo portable que permite ejecutar la politica fuera del entorno de entrenamiento, por ejemplo con ONNX Runtime en CPU o integrada en un simulador de control.
+El entrenamiento se realizo con MJX (la implementacion en JAX de MuJoCo) en precision float32 sobre Kaggle, empleando PPO de brax como algoritmo de optimizacion. El entorno simula a un humanoide Unitree H2 ejecutando una tarea de tenis. No se especifica en la informacion disponible el numero de parametros de la red, el tamano del dataset de entrenamiento (en RL no aplica el concepto de tokens) ni el numero de pasos de simulacion consumidos.
 
-La innovacion metodologica destacable no esta en la topologia de red (no documentada), sino en el protocolo de validacion: ademas del entorno de entrenamiento en float32, el autor evalua las politicas en un oraculo MuJoCo independiente ejecutado en CPU con precision float64. Esto sirve para detectar politicas que funcionan por artefactos numericos del entrenador acelerado pero que no son robustas. La model card es explicita al respecto: `stand/v3`, la primera politica de mantenerse de pie, se incluye solo a efectos de visualizacion porque no supera ese oraculo y cae en menos de 3 segundos bajo empujes. No se especifican el numero de tokens ni pasos de entrenamiento, la composicion del dataset de experiencias, ni si hubo etapas de RLHF o DPO (conceptos, por otra parte, propios de modelos de lenguaje y no de control).
+La innovacion metodologica declarada es el doble canal de validacion: las politicas se entrenan en float32 acelerado por GPU, pero solo se consideran validadas si superan un "oraculo" MuJoCo en CPU con precision float64. El autor es explicito al respecto en los metadatos: la politica `stand/v3/` se publica solo a efectos de visualizacion porque falla el oraculo float64 (cae en menos de 3 segundos bajo empujes). Esta distincion entre politicas visualmente plausibles y politicas robustas numericamente es un caveat importante para cualquiera que quiera reutilizar los artefactos.
+
+El repositorio se organiza en `index.json` (indice con la politica recomendada), `best/` (la politica que muestra el sitio ATH, con `policy.onnx`, `spec.json` y `metadata.json`), y directorios `ball-contact/latest/` y `ball-contact/best/` que el kernel de entrenamiento escribe tras cada evaluacion.
 
 ## Capacidades
 
-- Control locomotor de un humanoide Unitree H2 en el simulador MuJoCo.
-- Ejecucion de una tarea de tenis: la model card menciona politicas de "ball-contact" (contacto con la pelota), escritas en vivo por el kernel de entrenamiento tras cada evaluacion.
-- Mantenerse de pie (tarea `stand`), aunque la version `v3` no supera el oraculo float64.
-- Inferencia portable mediante ONNX, con un `spec.json` que define el layout exacto de observaciones y acciones.
-- Trazabilidad de validacion: `metadata.json` reporta los resultados de validacion de forma explicita.
-- No dispone de generacion de texto, razonamiento simbolico, codigo, matematicas, vision, tool calling, capacidades de agente ni soporte multilingue: no es un modelo de lenguaje.
+- Control motor de un humanoide Unitree H2 en simulacion MuJoCo para una tarea de tenis.
+- Ejecucion de politicas exportadas en ONNX, lo que permite inferencia fuera del stack de entrenamiento (por ejemplo, con ONNX Runtime).
+- Layout de observaciones y acciones documentado en `spec.json`, lo que facilita la integracion con otros simuladores o pipelines.
+- Validacion reproducible mediante oraculo float64 en CPU.
+- Tarea de "ball contact" con artefactos actualizados tras cada evaluacion.
+- Politica de mantenerse de pie (`stand/v3/`) disponible, aunque marcada como no validada.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Validacion sim-a-sim de politicas de refuerzo: cargar `best/policy.onnx` y `spec.json` en MuJoCo y comprobar que la politica reproduce el comportamiento esperado en float64, replicando el oraculo del autor antes de dar por buena cualquier politica.
-- Investigacion en transferencia sim-a-real para humanoides: usar estas politicas como punto de partida o referencia para estudiar que rasgos de una politica entrenada en MJX sobreviven al cambio de precision y de motor de simulacion, un paso previo habitual antes de desplegar en hardware Unitree H2.
-- Reproduccion de experimentos de RL con brax PPO: el repositorio documenta la cadena Kaggle + MJX float32 + oraculo float64, lo que permite reconstruir el pipeline y comparar variantes de hiperparametros.
-- Desarrollo de tareas de contacto dinamico (tenis, raqueta, golpeo de objetos): las politicas `ball-contact` sirven como base para estudiar control fino en el instante de impacto, donde el margen de error es minimo.
-- Integracion en herramientas de visualizacion y demos web: al estar en ONNX, la politica puede ejecutarse con ONNX Runtime en un navegador o en un backend ligero para reproducir la demo que muestra el sitio ATH, sin necesidad de GPU.
-- Benchmark interno de robustez: someter las politicas a empujes externos y perturbaciones en simulacion para caracterizar su margen de estabilidad, dado que el propio autor usa ese criterio (caida en menos de 3 segundos) para descartar `stand/v3`.
-- Docencia y formacion en robotica: el repositorio separa claramente politica validada, politica en entrenamiento y politica de exhibicion, lo que lo convierte en un ejemplo didactico de gestion de artefactos y criterios de aceptacion en RL.
+- Investigacion en control de humanoides: usar `best/policy.onnx` como linea base para comparar nuevos algoritmos de RL en tareas de tenis o contacto con objetos, aprovechando que el layout de observaciones esta documentado en `spec.json`.
+- Reproduccion de experimentos: el pipeline MJX float32 mas oraculo float64 sirve como plantilla metodologica para validar politicas de robotica antes de publicarlas.
+- Simulacion de contacto con pelota: los directorios `ball-contact/` permiten estudiar el comportamiento de la politica en el instante de impacto, un caso habitualmente problematico en control de humanoides.
+- Evaluacion de robustez: el fallo documentado de `stand/v3/` bajo empujes en float64 ofrece un caso de estudio concreto sobre la brecha entre precision de entrenamiento y de despliegue.
+- Integracion en entornos ONNX: al estar en formato ONNX, la politica puede cargarse en ONNX Runtime y ejecutarse en un bucle de simulacion propio sin depender de JAX ni brax.
+- Docencia en robotica: el repositorio, con licencia MIT y artefactos separados por estado de validacion, es material util para explicar el ciclo entrenamiento-validacion en RL aplicado a robots.
+- Benchmarking de simuladores: comparar el comportamiento de la misma politica en MJX float32 y en MuJoCo CPU float64 permite cuantificar el impacto de la precision numerica en el control.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye metricas comparables tipo MMLU, HumanEval o GSM8K (no aplicables a este tipo de modelo) ni cifras de recompensa, tasa de exito o tiempo de supervivencia mas alla de la afirmacion cualitativa sobre `stand/v3`.
-
-Lo unico documentado es el estado de validacion de cada artefacto, que se resume a continuacion a partir de la model card:
-
-| Artefacto | Descripcion | Estado de validacion |
-|---|---|---|
-| `best/` | Politica que muestra el sitio ATH (`policy.onnx`, `spec.json`, `metadata.json`) | Validada (supera el oraculo float64, segun la model card) |
-| `ball-contact/latest/` | Escrita en vivo por el kernel tras cada evaluacion | No especificado |
-| `ball-contact/best/` | Mejor version de contacto con la pelota | No especificado |
-| `stand/v3/` | Primera politica de mantenerse de pie | No validada: falla el oraculo float64 y cae en menos de 3 s bajo empujes; solo para visualizacion |
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento presentes son cualitativos: la politica `stand/v3/` cae en menos de 3 segundos bajo empujes en el oraculo float64, y el autor indica que las politicas de `best/` y `ball-contact/` son las que superan dicha validacion, sin cifras de recompensa, tasa de exito ni latencia.
 
 ## Requisitos de hardware
 
-- Al ser un artefacto ONNX de una politica de control, la inferencia no requiere GPU: puede ejecutarse en CPU con ONNX Runtime o con el simulador MuJoCo.
-- VRAM estimada para inferencia: no disponible. No se publica el tamano del grafo ni el numero de parametros, por lo que no puede calcularse una cifra fiable.
-- GPU recomendadas: no disponibles. El entrenamiento se realizo en Kaggle con MJX (JAX), pero el autor no detalla la GPU empleada.
-- Compatibilidad con GPU de consumo: no disponible; al tratarse de inferencia de una politica de control, es previsible que quepa en cualquier GPU, pero no hay datos publicados que lo confirmen.
-- Opciones de despliegue: ONNX Runtime para la politica exportada; MuJoCo (incluido MuJoCo en CPU a float64) para el entorno de simulacion; MJX sobre JAX y brax para reentrenamiento o evaluacion masiva.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; al ser una politica de control en ONNX, la huella de inferencia es previsiblemente pequena, pero el tamano del modelo no se documenta.
+- GPU recomendadas: no disponible. El entrenamiento se realizo en Kaggle (GPU no especificada) con MJX; la validacion se ejecuta en CPU con MuJoCo float64.
+- Cabe en GPU de consumo: probablemente si, dado que se trata de una politica de control y no de un modelo de lenguaje, pero no hay datos que lo confirmen.
+- Opciones de despliegue: ONNX Runtime para la politica exportada; MuJoCo (CPU, float64) para el oraculo de validacion; MJX/brax para reproducir el entrenamiento.
+- Latencia y throughput: no disponible.
+- Espacio en disco: el repositorio ocupa 57,3 GB, por lo que conviene descargar solo los subdirectorios necesarios (`best/`, `ball-contact/`) en lugar del repo completo.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no referencia otros repositorios de politicas para humanoides ni modelos comparables en la misma categoria (control de tenis sobre Unitree H2). No se dispone de datos de parametros, contexto ni rendimiento de alternativas que permitan una comparacion rigurosa.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ATH H2 policies (danielharkin21) | Politica RL para humanoide en MuJoCo | no disponible | no aplica | MIT | Hugging Face, ONNX |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion sobre modelos directamente comparables en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona en lenguaje natural y no procesa idiomas. Cualquier expectativa de ese tipo es inaplicable.
-- Las politicas solo han sido evaluadas en simulacion (MuJoCo, y MJX para el entrenamiento). No hay evidencia publicada de transferencia a hardware real.
-- La precision importa: parte del valor del repositorio es precisamente que algunas politicas no sobreviven al cambio de float32 a float64. `stand/v3` esta marcada como no validada y cae en menos de 3 segundos bajo empujes.
-- Robustez limitada ante perturbaciones: el unico criterio de robustez documentado son los empujes, y al menos una politica no los supera.
-- Riesgo de sobreajuste al entrenador: no se documentan dominios de aleatorizacion, rango de condiciones iniciales ni diversidad de escenarios, por lo que se desconoce la generalizacion fuera del entorno de entrenamiento.
-- Sesgos: no aplica en el sentido habitual de sesgos de datos textuales; en cambio, puede haber sesgos de dinamica (comportamientos que dependen de la fisica concreta de MuJoCo).
-- Restricciones de licencia: MIT, lo que permite uso comercial y modificacion con atribucion; conviene verificar igualmente las licencias de las dependencias (MuJoCo, MJX, brax) y del propio robot Unitree H2, ajenas a este repositorio.
-- Madurez: 0 descargas y 0 likes, repositorio creado y actualizado el mismo dia (23 de septiembre de 2026) y sin publicaciones asociadas. No debe tratarse como un artefacto estable de produccion.
-- Documentacion incompleta: no se publican detalles de arquitectura, numero de parametros, curvas de entrenamiento ni metricas cuantitativas.
+- No es un modelo de lenguaje: no genera texto, no razona, no responde a prompts y no admite tool calling. Cualquier uso en ese sentido es un error de categoria.
+- La politica `stand/v3/` no supera el oraculo float64 y cae en menos de 3 segundos bajo empujes; solo debe usarse para visualizacion.
+- La validacion se limita a la simulacion: no hay evidencia de transferencia a un robot Unitree H2 fisico.
+- El rendimiento depende de la precision numerica; el propio autor distingue entre resultados en float32 (entrenamiento) y float64 (validacion), lo que implica riesgo de degradacion al cambiar de entorno.
+- El repositorio de 57,3 GB incluye artefactos de entrenamiento que pueden no ser necesarios; descargarlo completo consume recursos considerables.
+- No se documentan sesgos (no aplica en el sentido habitual), pero si existe el riesgo de sobreajuste al simulador concreto y a la tarea de tenis.
+- La licencia MIT permite uso comercial, pero la ausencia de garantias y de validacion en hardware real desaconseja cualquier despliegue en produccion sin evaluacion adicional.
+- No hay informacion sobre los parametros de la red ni sobre el numero de pasos de entrenamiento, lo que dificulta la reproducibilidad completa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/danielharkin21/ath-h2-policies
-- Perfil del autor: https://huggingface.co/danielharkin21
-- Listado de modelos del autor: https://huggingface.co/danielharkin21/models
-- MuJoCo (entorno de simulacion): https://mujoco.org/
-- brax (PPO y entrenamiento en JAX): https://github.com/google/brax
-- MJX (MuJoCo en JAX): https://github.com/google-deepmind/mujoco/tree/main/mjx
-- ONNX Runtime: https://onnxruntime.ai/
-
-No se han encontrado papers, blogs tecnicos ni demos adicionales especificos de este modelo en la busqueda web realizada.
+- No se han encontrado en la busqueda web otros enlaces (papers, blogs, repositorios o demos) asociados a este modelo.

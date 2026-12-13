@@ -34,16 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "HentaiMike/Concept · Hugging Face",
-      "url": "https://huggingface.co/HentaiMike/Concept",
-      "snippet": "HentaiMike / Concept Like 0 Model card FilesFiles and versions xet Community Copy to bucket No model card Downloads last month -"
-    },
-    {
-      "title": "HentaiMike/Bronya_Illust_Lora · Hugging Face",
-      "url": "https://huggingface.co/HentaiMike/Bronya_Illust_Lora",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

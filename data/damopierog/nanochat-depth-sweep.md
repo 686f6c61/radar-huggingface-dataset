@@ -2,112 +2,139 @@
 
 ## Resumen
 
-nanochat-depth-sweep es una familia de modelos GPT pequenos entrenados con nanochat (el framework de Andrej Karpathy) por damopierog como parte de un Major Qualifying Project de la WPI centrado en deep learning y sistemas dinamicos. El proyecto trata el residual stream (el estado oculto que se transmite de bloque a bloque) como una trayectoria y estudia como evoluciona con la profundidad; por eso todos los modelos se entrenan de forma identica y la profundidad (numero de bloques transformer) es la unica variable que cambia. La familia cubre 19 configuraciones, desde d1 (12,8 M de parametros) hasta d24 (1.384,1 M de parametros totales), pasando por profundidades intermedias de 19 a 23 que estan en progreso.
+nanochat-depth-sweep es una familia de 24 modelos GPT pequeños desarrollados por damopierog en el marco de un Major Qualifying Project de la Universidad WPI (Worcester Polytechnic Institute), centrado en aprendizaje profundo y sistemas dinámicos. El objetivo no es competir con modelos de producción, sino servir de banco de pruebas controlado para estudiar cómo evoluciona el flujo residual (el estado oculto que pasa de bloque en bloque) a medida que aumenta la profundidad de la red. Todos los modelos se entrenan con el mismo pipeline (nanochat, de Andrej Karpathy) y la profundidad es la única variable que cambia entre ellos.
 
-Cada profundidad existe en dos variantes: base, preentrenada sobre texto web para predecir el siguiente token (continua texto, no sigue instrucciones), y chat, que parte de la base y aplica un SFT corto sobre conversaciones de ejemplo para responder como asistente. Esta estructura convierte el repositorio en un banco de pruebas controlado para estudiar escalado por profundidad, dinamica de estados ocultos e interpretabilidad, mas que en un modelo de produccion.
+La familia cubre un rango de 12,8 millones a 1.384 millones de parámetros totales, con anchuras de 128 a 1.536 y entre 1 y 12 bloques transformer. Cada profundidad existe en dos variantes: base (preentrenada para predecir el siguiente token) y chat (ajustada con SFT sobre conversaciones). La relevancia actual es doble: por un lado, ofrece un conjunto de checkpoints alineados para investigación en interpretabilidad mecanicista y dinámica de representaciones; por otro, documenta de forma transparente la relación entre profundidad, anchura, tokens de entrenamiento y bits por byte en la validación.
 
-Todos los modelos usan el mismo GPT de nanochat sin cambios, con contexto de 2.048 tokens, tokenizer BPE de 32.768 tokens y licencia MIT. El modelo mas grande publicado (d24) alcanza un CORE de 0,267 y un ChatCORE de 0,204, con un val bpb de 0,718. El repositorio no registra descargas ni likes, lo que refleja su caracter de proyecto academico y experimental reciente.
+La arquitectura es el GPT de nanochat sin modificaciones, con attention de ventana deslizante, value embeddings, reinyección de x0, smear, backout y soft-cap de logits. El contexto es de 2.048 tokens, el tokenizador es un BPE de 32.768 tokens y el entrenamiento se hizo en GPUs NVIDIA L40S del clúster Turing de WPI. La licencia es MIT y el repositorio ocupa 39,5 GB.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT de nanochat) |
-| Parametros totales | De 12,8 M (d1) a 1.384,1 M (d24) segun profundidad |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (GPT de nanochat) con RoPE, QK norm, ReLU² MLP, sliding-window attention, value embeddings, x0 re-injection, smear y backout |
+| Parámetros totales | De 12,8M (d1) a 1.384,1M (d24); ver tabla de modelos |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantización | No disponible (el repo distribuye pesos en el formato de nanochat; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | No disponible (repositorio con checkpoints de nanochat en base_checkpoints) |
+| Formato de pesos | Checkpoints de nanochat (compatibles con `nanochat.checkpoint_manager.load_model`); no disponible como safetensors o GGUF en la información proporcionada |
 
-Nota: el campo "params (total)" incluye las tablas de embeddings (una fila por token del vocabulario), que son operaciones de busqueda y no de computo. La columna "matrices + head" del autor cuenta solo los pesos que multiplican matrices y es la que nanochat usa para dimensionar el entrenamiento. Para d24, los parametros de matrices mas la cabeza son 729,8 M.
+Tabla de modelos (extracto representativo; la familia completa va de d1 a d24):
+
+| Modelo | Profundidad | Anchura | Cabezas | Params totales | Params matrices + head | Tokens preentrenamiento | Val bpb ↓ |
+|---|---|---|---|---|---|---|---|
+| d1 | 1 | 128 | 1 | 12,8M | 4,4M | 0,04B | 1,496 |
+| d4 | 4 | 256 | 2 | 36,7M | 11,5M | 0,09B | 1,192 |
+| d8 | 8 | 512 | 4 | 125,8M | 41,9M | 0,34B | 0,968 |
+| d12 | 12 | 768 | 6 | 286,3M | 110,1M | 0,88B | 0,868 |
+| d16 | 16 | 1.024 | 8 | 536,9M | 234,9M | 1,88B | 0,799 |
+| d20 | 20 | 1.280 | 10 | 896,5M | 435,2M | 3,48B | 0,753 |
+| d24 | 24 | 1.536 | 12 | 1.384,1M | 729,8M | 5,84B | 0,718 |
+
+Las variantes chat solo están entrenadas para d1–d9 y d24; las versiones chat de d10–d23 no se han entrenado todavía.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es el GPT de nanochat sin modificaciones: un transformer decoder-only estandar al que se anaden varias innovaciones tecnicas. Usa rotary position embeddings y QK norm (normalizacion de queries y keys antes de la atencion); MLPs ReLU al cuadrado (ReLU y luego elevado al cuadrado) de 4x de ancho; atencion de ventana deslizante en un patron repetido short-short-short-long, donde el ultimo bloque siempre ve el contexto completo de 2.048 tokens; y value embeddings, que en bloques alternos mezclan un embedding por token en los values de la atencion para dar acceso directo a la identidad del token. Ademas incorpora x0 re-injection (antes de cada bloque el estado se reescala y se le vuelve a sumar el embedding inicial mediante `x ← λ_l·x + μ_l·x0`, con λ y μ aprendidos), smear (una pequena compuerta aprendida que mezcla el embedding de cada token con el del token anterior), backout (antes de la cabeza de salida se resta un multiplo aprendido de la salida del bloque central) y logits con soft-cap en ±15. La reinyeccion x0 es especialmente relevante para quien estudia la dinamica del estado oculto, porque la entrada de un bloque no es simplemente la salida del bloque anterior. El ancho es profundidad × 64 redondeado hacia arriba a multiplos de 128, de modo que los modelos mas profundos tambien son mas anchos.
+El modelo es un transformer decoder-only estándar con varias modificaciones propias de nanochat: rotary position embeddings, normalización de queries y keys antes de la attention (QK norm), MLPs con activación ReLU al cuadrado y anchura 4×, y attention de ventana deslizante en un patrón repetido corto-corto-corto-largo, donde el último bloque siempre ve el contexto completo de 2.048 tokens. Además incorpora value embeddings en bloques alternos (una embedding por token mezclada en los values de la attention), reinyección de la embedding inicial x0 antes de cada bloque con escalas aprendidas (`x ← λ_l·x + μ_l·x0`), una compuerta "smear" que mezcla la embedding de cada token con la del anterior, una resta aprendida de la salida del bloque central antes de la cabeza de salida (backout) y soft-cap de logits a ±15. La reinyección de x0 es especialmente relevante para el estudio de dinámicas: la entrada de un bloque no es simplemente la salida del anterior.
 
-El preentrenamiento usa ClimbMix (texto web), secuencias de 2.048 tokens y un tokenizer BPE de 32.768 tokens entrenado sobre los mismos datos. Cada modelo ve 8 tokens por parametro de matriz, ligeramente por debajo del optimo de computo; el tamano de batch y los learning rates se fijan automaticamente a partir del tamano del modelo. Se emplea el optimizador Muon para las matrices y AdamW para los embeddings, computo en bf16 y sin FP8. El entrenamiento se hizo en GPUs NVIDIA L40S del cluster Turing de WPI: una GPU para d1-d12, dos para d13-d14 y cuatro para d15-d18 y d24 (d24 tardo 19 horas); el numero de GPUs no altera las matematicas del entrenamiento. El SFT consiste en una pasada sobre una mezcla de SmolTalk (conversaciones generales), MMLU (opcion multiple, 3 copias) y GSM8K (matematicas con una herramienta de calculadora, 4 copias), partiendo de los pesos y el estado del optimizador del modelo base. Reentrenar con la misma configuracion produce modelos igual de buenos pero no identicos, ya que la aritmetica en GPU no es determinista.
+El preentrenamiento usa ClimbMix (texto web) con secuencias de 2.048 tokens y un tokenizador BPE de 32.768 tokens entrenado sobre los mismos datos. Cada modelo ve aproximadamente 8 tokens por parámetro de matriz, ligeramente por debajo de lo óptimo en cómputo. El optimizador es Muon para matrices y AdamW para embeddings, con cómputo en bf16 y sin FP8. El batch size y los learning rates se ajustan automáticamente según el tamaño del modelo. El entrenamiento se ejecutó en GPUs NVIDIA L40S del clúster Turing de WPI: una GPU para d1–d12, dos para d13–d14 y cuatro para d15–d24 (d23 tardó 13 horas y d24, 19 horas). El SFT consiste en una pasada sobre una mezcla de SmolTalk (conversaciones generales), MMLU (opción múltiple, 3 copias) y GSM8K (matemáticas con herramienta de calculadora, 4 copias), partiendo de los pesos y el estado del optimizador del modelo base. El autor advierte que reentrenar con los mismos ajustes produce modelos igual de buenos pero no idénticos, por no determinismo de la aritmética en GPU.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (modelos base): continuacion de texto prediciendo el siguiente token.
-- Dialogo tipo asistente (modelos chat): tras el SFT responden como asistente en conversaciones de ejemplo.
-- Razonamiento en tareas de opcion multiple: evaluado mediante CORE sobre 22 tareas (HellaSwag, ARC y otras).
-- Matematicas basicas con herramienta: los modelos chat se entrenaron con GSM8K usando una calculadora como herramienta.
-- Generacion de codigo a nivel introductorio: incluido en la evaluacion ChatCORE via HumanEval.
-- Uso de tool calling / function calling: parcial, limitado al formato de herramienta de calculadora visto en el SFT (GSM8K).
-- Capacidades multilingues: no disponibles; solo ingles.
-- Capacidad especial de "thinking mode", vision o audio: no disponible.
+- Generación de texto autoregresiva y continuación de texto en inglés (variantes base).
+- Conversación tipo asistente en las variantes chat entrenadas (d1–d9 y d24), gracias al SFT sobre SmolTalk.
+- Respuesta a preguntas de opción múltiple estilo MMLU, por exposición durante el SFT.
+- Resolución de problemas matemáticos elementales con uso de calculadora, por el entrenamiento con GSM8K.
+- Razonamiento multi-paso limitado, condicionado por el tamaño reducido de los modelos.
+- No se documenta soporte de tool calling ni function calling generalizado más allá de la herramienta de calculadora vista en SFT.
+- No se documenta soporte de agentes, visión, audio ni modo thinking.
+- Capacidad multilingüe muy limitada: solo inglés declarado.
+- Contexto útil de 2.048 tokens, adecuado para tareas cortas.
 
 ## Casos de uso
 
-- Investigacion sobre escalado por profundidad: comparar el residual stream como trayectoria entre d1 y d24, entrenando todos los modelos de forma identica para aislar el efecto de la profundidad.
-- Interpretabilidad de redes transformer: analizar como la reinyeccion x0, el smear, el backout y las value embeddings alteran la dinamica de los estados ocultos bloque a bloque.
-- Ensenanza de LLMs desde cero: usar el repositorio como material didactico para reproducir las distintas etapas (tokenizer, pretraining, SFT) sobre modelos de 12 M a 1.400 M de parametros.
-- Experimentos de ablacion controlada: dado que solo cambia la profundidad, sirve para estudiar la relacion entre profundidad, val bpb y CORE sin confundir variables.
-- Generacion de texto en ingles a pequena escala (variantes base): continuacion de texto donde no se requiere seguir instrucciones.
-- Asistentes conversacionales ligeros en ingles (variantes chat): prototipos de dialogo con contexto de 2.048 tokens para estudiar el comportamiento del SFT sobre modelos pequenos.
-- Pruebas de investigacion reproducibles en hardware modesto: los modelos pequenos caben en una sola GPU y permiten iterar rapido sobre hipotesis.
+- Investigación en interpretabilidad mecanicista: la familia permite comparar el mismo pipeline de entrenamiento variando solo la profundidad, lo que facilita estudiar cómo se forman circuitos y representaciones a distintas escalas. Es el caso de uso principal del proyecto.
+- Estudio de dinámicas del flujo residual: con 24 checkpoints alineados se puede analizar la trayectoria del estado oculto bloque a bloque, medir normas, ángulos y estabilidad, y validar hipótesis de sistemas dinámicos sobre redes reales.
+- Ablaciones controladas de profundidad y anchura: como la anchura se deriva de la profundidad (depth × 64 redondeado a múltiplo de 128), sirve para estudiar el compromiso entre ambas variables con un único eje de variación.
+- Prototipado docente: modelos de 12,8M a 1.384M parámetros que caben en hardware modesto y permiten enseñar entrenamiento, SFT y evaluación de LLMs de extremo a extremo.
+- Generación de texto corta en inglés en entornos con recursos mínimos: las variantes base pequeñas (d1–d8) pueden ejecutarse en CPU para demos de continuación de texto.
+- Evaluación de técnicas de SFT: la mezcla SmolTalk + MMLU + GSM8K con calculadora permite reproducir experimentos de ajuste supervisado y medir su efecto en tareas de opción múltiple y matemáticas.
+- Benchmark de infraestructura: el repo documenta tiempos y número de GPUs por modelo, útil para calibrar costes de entrenamiento en clústeres pequeños.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas propias (val bpb, CORE y ChatCORE) para cada profundidad. CORE es la media sobre 22 tareas de benchmark centrada de modo que 0 es acierto aleatorio y 1 es perfecto. ChatCORE aplica la misma idea a modelos chat sobre ARC-Easy, ARC-Challenge, MMLU, GSM8K y HumanEval.
+La información proporcionada solo incluye la métrica de validación bits per byte (bpb) del modelo base. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otras tareas estándar en la información disponible.
 
-| Profundidad | Ancho | Cabezas | Params totales | Params (matrices + head) | Tokens pretrain | Val bpb (menor mejor) | CORE | ChatCORE |
-|---|---|---|---|---|---|---|---|---|
-| d1 | 128 | 1 | 12,8 M | 4,4 M | 0,04 B | 1,496 | −0,016 | 0,006 |
-| d3 | 256 | 2 | 35,9 M | 10,7 M | 0,09 B | 1,214 | 0,033 | 0,002 |
-| d5 | 384 | 3 | 71,8 M | 21,4 M | 0,17 B | 1,075 | 0,063 | 0,029 |
-| d7 | 512 | 4 | 122,7 M | 38,8 M | 0,31 B | 0,982 | 0,087 | 0,056 |
-| d9 | 640 | 5 | 191,0 M | 65,2 M | 0,52 B | 0,928 | 0,108 | 0,069 |
-| d12 | 768 | 6 | 286,3 M | 110,1 M | 0,88 B | 0,868 | 0,147 | no disponible |
-| d15 | 1024 | 8 | 524,3 M | 222,3 M | 1,78 B | 0,805 | 0,189 | no disponible |
-| d18 | 1152 | 9 | 701,9 M | 324,4 M | 2,60 B | 0,777 | 0,207 | no disponible |
-| d24 | 1536 | 12 | 1.384,1 M | 729,8 M | 5,84 B | 0,718 | 0,267 | 0,204 |
-
-Advertencias del autor: CORE varia entre ejecuciones (d14, entrenado dos veces con ajustes identicos, obtuvo 0,161 y 0,167). Las profundidades 19-23 estan en progreso y las versiones chat de d10-d18 aun no estan entrenadas. No se han publicado resultados de benchmarks comparativos externos (MMLU, HumanEval o GSM8K desglosados) mas alla de estas metricas agregadas.
+| Modelo | Val bpb ↓ |
+|---|---|
+| d1 | 1,496 |
+| d2 | 1,416 |
+| d3 | 1,214 |
+| d4 | 1,192 |
+| d5 | 1,075 |
+| d6 | 1,053 |
+| d7 | 0,982 |
+| d8 | 0,968 |
+| d9 | 0,928 |
+| d10 | 0,918 |
+| d11 | 0,877 |
+| d12 | 0,868 |
+| d13 | 0,837 |
+| d14 | 0,830 |
+| d15 | 0,805 |
+| d16 | 0,799 |
+| d17 | 0,781 |
+| d18 | 0,777 |
+| d19 | 0,758 |
+| d20 | 0,753 |
+| d21 | 0,738 |
+| d22 | 0,734 |
+| d23 | 0,721 |
+| d24 | 0,718 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los modelos van de 12,8 M a 1.384,1 M de parametros totales. En bf16, el modelo mayor (d24) ocupa aproximadamente 2,8 GB solo en pesos; en fp32, unos 5,5 GB. Los modelos pequenos (d1-d12) requieren menos de 1 GB.
-- GPU recomendadas: el entrenamiento se hizo con NVIDIA L40S. Para inferencia, cualquier GPU con suficiente VRAM sirve; d1-d12 entrenaron en una sola GPU en el cluster Turing de WPI.
-- GPU de consumo: si, la familia completa cabe en GPU de consumo. Los modelos de menor tamano (hasta d12, 286 M) son triviales; incluso d24 (1,4 B en bf16) cabe en GPUs con 8-12 GB o mas (RTX 3060/4070/4090).
-- Opciones de despliegue: el repositorio replica el directorio de datos de nanochat (`base_checkpoints`) y esta pensado para usarse con el framework nanochat. El soporte de vLLM, llama.cpp, Ollama o TGI no esta confirmado en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, los modelos pequeños (d1–d8, hasta ~126M de parámetros totales) caben en CPU y en GPUs consumer con pocos GB; los modelos grandes (d21–d24, ~1,1–1,4B de parámetros totales) requieren del orden de varios GB en bf16 y bastante menos si se cuantizan, aunque el repo no distribuye versiones cuantizadas.
+- GPU recomendadas: el entrenamiento se hizo en NVIDIA L40S; para inferencia, cualquier GPU con suficiente memoria sirve. No hay datos publicados de latencia ni throughput.
+- Cabe en GPU consumer: sí para los modelos pequeños; los grandes dependen de la cuantización, no documentada.
+- Opciones de despliegue: el flujo documentado es descargar el repo con `hf download` y cargar los checkpoints mediante `nanochat.checkpoint_manager.load_model` desde un checkout de nanochat. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de resultados de benchmarks comparativos publicados por el autor frente a modelos de referencia. A continuacion se compara estructuralmente con la familia GPT-2, que es el objetivo de referencia que nanochat usa habitualmente para medir progreso.
+No se dispone de datos de benchmarks comparables en la información proporcionada. Como referencia cualitativa, la familia se sitúa en la categoría de modelos GPT pequeños de investigación (del orden de decenas a pocos miles de millones de parámetros) entrenados desde cero con nanochat, y su interés es metodológico más que de rendimiento absoluto.
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Params totales | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| nanochat-depth-sweep d24 | 1.384,1 M | 2.048 tokens | MIT | Objetivo de investigacion academica; CORE 0,267 |
-| nanochat-depth-sweep d16 | 536,9 M | 2.048 tokens | MIT | Tamaño entre GPT-2 medium y large |
-| GPT-2 large | 774 M | 1.024 tokens | MIT | Referencia de la comunidad, sin variantes chat |
-| GPT-2 XL | 1.548 M | 1.024 tokens | MIT | Similar en tamano a d24 |
+| nanochat-depth-sweep | 12,8M–1.384,1M | 2.048 | MIT | Barrido controlado de profundidad para interpretabilidad |
+| nanochat (Karpathy) | Variable según configuración | 2.048 | MIT | Framework de entrenamiento base |
+| GPT-2 small/medium | 124M / 355M | 1.024 | MIT | Modelo de referencia histórico |
+| SmolLM2 (familia) | 135M–1,7B | 8.192 | Apache 2.0 | Modelos pequeños de propósito general |
 
-Los datos de rendimiento de GPT-2 frente a CORE (metrica interna de nanochat) no estan disponibles en la informacion proporcionada, por lo que no se ofrece una comparacion numerica directa.
+Los datos de SmolLM2 y GPT-2 se incluyen solo como orientación de categoría; no se han comparado rendimientos porque no hay benchmarks publicados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo ingles; no hay soporte multilingue.
-- Modelos base: continuan texto, no siguen instrucciones. Para uso conversacional hay que emplear las variantes chat.
-- Cobertura incompleta: las versiones chat de d10-d18 no estan entrenadas y las profundidades 19-23 estan en progreso.
-- Razonamiento limitado: incluso el modelo mayor (d24) obtiene un CORE de 0,267 y un ChatCORE de 0,204 sobre una escala centrada donde 1 es perfecto, lo que indica capacidad muy por debajo de modelos grandes.
+- Modelos de investigación: no están pensados para producción ni para uso comercial crítico, pese a la licencia MIT.
+- Tamaño reducido: los modelos pequeños (d1–d8) tienen capacidad muy limitada de razonamiento y conocimiento factual.
+- Solo inglés: no hay soporte multilingüe declarado.
 - Contexto corto: 2.048 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Reproducibilidad: reentrenar con la misma configuracion no genera pesos identicos (aritmetica de GPU no determinista) y CORE varia entre ejecuciones.
-- Riesgo de alucinacion: no se documenta mitigacion especifica; al ser modelos pequenos y entrenados con poco SFT, la propension a inventar es alta.
-- Sesgos: no se documenta analisis de sesgos en la model card.
-- Licencia: MIT, permisiva para uso comercial, pero no se ofrecen garantias ni se documentan evaluaciones de seguridad.
-- Produccion: no hay datos publicados de latencia, throughput ni soporte confirmado en servidores de inferencia (vLLM, TGI, llama.cpp), por lo que no se recomienda para despliegue en produccion sin validacion previa.
+- Riesgo alto de alucinación, especialmente en los modelos de menor tamaño y en las variantes base, que no siguen instrucciones.
+- Variantes chat incompletas: d10–d23 no tienen versión chat entrenada.
+- No determinismo: reentrenar produce pesos distintos, lo que complica la reproducibilidad exacta.
+- Sin cuantizaciones documentadas: el despliegue eficiente en hardware consumer no está soportado de forma oficial.
+- Formato de pesos específico de nanochat: requiere el código del proyecto para cargar los checkpoints.
+- Sesgos: al entrenarse sobre texto web (ClimbMix) y conversaciones de SmolTalk, hereda los sesgos de esas fuentes; no se documentan evaluaciones de sesgo.
+- Fecha de creación del repositorio (2026) y estado con 0 descargas y 0 likes: ecosistema mínimo, sin validación externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/damopierog/nanochat-depth-sweep
-- Archivos del repositorio: https://huggingface.co/damopierog/nanochat-depth-sweep/tree/main
-- Codigo de entrenamiento y scripts: https://github.com/djadczak956/nanochat (runs/turing_base.sh, runs/turing_sft.sh)
-- Framework nanochat (Andrej Karpathy): https://github.com/karpathy/nanochat
-- Ficha en free2aitools: https://free2aitools.com/model/damopierog/nanochat-depth-sweep
-- Reproduccion independiente de nanochat: https://github.com/marcinbogdanski/nanochat-repro
-- Articulo divulgativo sobre nanochat: https://www.scriptbyai.com/nanochat-open-chatgpt-alternative/
+- Repositorio de entrenamiento: https://github.com/djadczak956/nanochat
+- nanochat original (Karpathy): https://github.com/karpathy/nanochat
+- Dataset ClimbMix: https://huggingface.co/datasets/karpathy/climbmix-400b-shuffle
+- Dataset SmolTalk: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
+- Dataset MMLU: https://huggingface.co/datasets/cais/mmlu
+- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k

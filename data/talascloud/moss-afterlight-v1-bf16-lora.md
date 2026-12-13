@@ -2,85 +2,84 @@
 
 ## Resumen
 
-MOSS-Afterlight-v1-BF16-LoRA es un adaptador LoRA de precisión BF16 para el modelo base OpenMOSS-Team/MOSS-Image-SFT, un checkpoint de imagen del ecosistema MOSS. Lo publica el usuario TalasCloud y deriva del adaptador original "Afterlight" creado por alcaitiff, distribuido a través de Civitai. El repositorio contiene únicamente los pesos del adaptador (0,1 GB), no el modelo base completo, por lo que su uso requiere cargar MOSS-Image-SFT en un backend compatible con LoRA.
+MOSS-Afterlight-v1-BF16-LoRA es un adaptador LoRA para generación de imágenes, publicado por el usuario TalasCloud, que reempaqueta en precisión BF16 el adaptador original Afterlight v1 creado por alcaitiff para los checkpoints de la familia MOSS-Image. No se trata de un modelo completo, sino de un adaptador de bajo rango que debe cargarse sobre un checkpoint base compatible con LoRA, concretamente OpenMOSS-Team/MOSS-Image-SFT. El repositorio pesa 0,1 GB y el único fichero de pesos declarado ocupa 72.608.488 bytes.
 
-La relevancia de esta ficha es limitada: se trata de una publicación con cero descargas y cero interacciones, sin model card técnica detallada, sin pipeline declarado y sin información sobre idiomas o benchmarks. El autor documenta el hardware objetivo (una GPU AMD Radeon RX 580 de 8 GB y un Intel Xeon E5-2696 v3) y preserva los pesos originales byte a byte en BF16, lo que sugiere un trabajo de reempaquetado y verificación más que un entrenamiento nuevo.
+El interés del artefacto es acotado pero concreto: ofrece los pesos originales sin modificar, byte a byte, manteniendo la precisión BF16 de origen, y documenta el hash SHA-256 para verificación de integridad. Está pensado para ejecutarse en un backend de MOSS con soporte de LoRA, y el autor cita como sistema objetivo una configuración de gama media-baja (Windows, AMD Radeon RX 580 2048SP de 8 GB e Intel Xeon E5-2696 v3), lo que sugiere que el adaptador está calibrado para entornos de consumo más que para servidores de inferencia a gran escala.
 
-La licencia es "civitai-creator-permissions", una licencia personalizada vinculada a la ficha de Civitai del adaptador original; no es una licencia open source estándar y debe revisarse antes de cualquier uso comercial.
+La relevancia actual es limitada por su naturaleza de derivado: no aporta arquitectura propia ni entrenamiento nuevo, sino una redistribución verificable de un adaptador de terceros. Su utilidad depende enteramente de la disponibilidad y del rendimiento del modelo base MOSS-Image-SFT, sobre el que no se proporcionan especificaciones en la información disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base MOSS-Image-SFT; arquitectura del base no disponible |
-| Parámetros totales | no disponible (tamaño del repo: 0,1 GB, solo adaptador) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | pesos del adaptador en BF16; cuantizaciones del base no disponibles |
-| Idiomas soportados | no disponible |
-| Licencia | civitai-creator-permissions (licencia personalizada, no OSI) |
-| Formato de pesos | safetensors (LoRA en BF16) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base OpenMOSS-Team/MOSS-Image-SFT; arquitectura del base no disponible |
+| Parametros totales | No disponible (el fichero de pesos ocupa 72.608.488 bytes en BF16) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (único formato publicado); no se documentan otras cuantizaciones |
+| Idiomas soportados | No disponibles (modelo de generación de imágenes; la model card está en inglés y ruso) |
+| Licencia | civitai-creator-permissions (etiquetada como "other" en los metadatos) |
+| Formato de pesos | safetensors (Moss-Afterlight-V1.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, es decir, un conjunto de matrices de bajo rango que se suman a las proyecciones del modelo base MOSS-Image-SFT durante la inferencia. No se dispone de información sobre el rango del adaptador, las capas objetivo ni la configuración de entrenamiento (learning rate, pasos, dataset). El autor indica explícitamente que los pesos originales se conservan byte a byte con su precisión original, lo que apunta a una conversión o reempaquetado del adaptador de alcaitiff sin reentrenamiento adicional.
+El artefacto es un adaptador LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base para modificar su comportamiento sin reentrenar los pesos completos. El autor declara explícitamente que los pesos originales se conservan byte a byte con su precisión original, de modo que este repositorio no introduce ningún entrenamiento adicional, destilación ni ajuste propio: es una conversión de contenedor y una redistribución del adaptador Afterlight v1 de alcaitiff.
 
-No hay datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas asociadas al adaptador. El SHA-256 publicado (`57d2a400...b057d13`) permite verificar la integridad de la descarga, un detalle útil para reproducibilidad.
+No se dispone de información sobre el dataset de entrenamiento del adaptador original, el número de pasos, el rango de las matrices LoRA, las capas objetivo ni si se emplearon técnicas como RLHF o DPO (poco habituales en adaptadores de imagen). Tampoco se detalla la arquitectura interna del modelo base MOSS-Image-SFT ni su esquema de difusión o de transformer multimodal, por lo que cualquier afirmación al respecto sería especulativa.
 
 ## Capacidades
 
-- Adaptación del modelo base MOSS-Image-SFT mediante LoRA; las capacidades concretas dependen del base, cuyas especificaciones no están disponibles en la información proporcionada.
-- El nombre y el contexto (Civitai, adaptador "Afterlight") sugieren un uso orientado a generación de imágenes, pero no se confirma en la documentación.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Generación y modificación de imágenes mediante la carga del adaptador sobre un checkpoint MOSS-Image compatible con LoRA.
+- Aplicación de un estilo o estética concreta ("Afterlight") definida por el adaptador original de alcaitiff.
+- Verificación de integridad de los pesos mediante SHA-256 documentado.
+- Compatibilidad declarada con backends de MOSS que soporten LoRA.
+- No se documentan capacidades de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo, al tratarse de un adaptador de imagen.
+- No se documentan modos especiales como thinking mode, visión general o audio.
 
 ## Casos de uso
 
-- Experimentación con LoRA sobre MOSS-Image-SFT: cargar el adaptador en un backend MOSS con soporte LoRA para evaluar el efecto estilístico del adaptador "Afterlight" sobre el modelo base, comparando salidas con y sin adaptador.
-- Reproducción en hardware modesto: el autor valida el adaptador en una Radeon RX 580 de 8 GB con un Xeon E5-2696 v3, por lo que sirve como caso de referencia para despliegues en equipos de gama baja con backend compatible.
-- Verificación de integridad de pesos: el SHA-256 publicado permite comprobar que la descarga coincide con el artefacto original, útil en pipelines de distribución de adaptadores.
-- Archivado y preservación: al conservar los pesos byte a byte en BF16, el repositorio puede emplearse como copia de referencia del adaptador original de Civitai.
-- Integración en flujos de generación de imagen locales: mediante el runtime de medios del autor (koboldcpp-media-pipeline), si el usuario ya utiliza ese stack.
-- Evaluación comparativa de adaptadores: como punto de partida para medir diferencias cualitativas frente a otros LoRA del mismo modelo base.
+- Exploración de estilos en pipelines de generación de imágenes: cargar el adaptador sobre MOSS-Image-SFT para reproducir la estética Afterlight en lotes de prueba, aprovechando que los pesos son idénticos a los originales y el resultado es reproducible.
+- Reproducción de resultados de terceros: el hash SHA-256 y la conservación byte a byte permiten verificar que las imágenes generadas coinciden con las del adaptador original publicado en Civitai, útil para auditorías o comparativas.
+- Despliegue en hardware de consumo: el tamaño reducido del adaptador (72,6 MB) y la configuración objetivo citada (RX 580 de 8 GB) permiten incorporarlo a entornos domésticos sin necesidad de GPUs de datacenter.
+- Integración en flujos de trabajo con backend MOSS: usar el adaptador como capa de personalización en herramientas que ya cargan el modelo base, evitando descargar un checkpoint completo adicional.
+- Archivado y preservación: al ser una redistribución verificable con licencia y fuente enlazadas, sirve como copia de referencia del adaptador original ante posibles cambios o retiradas en la plataforma de origen.
+- Pruebas de compatibilidad de LoRA: validar que un backend concreto (por ejemplo, el runtime multimedia del autor) carga correctamente adaptadores BF16 sobre MOSS-Image antes de invertir en adaptadores mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el adaptador: inferior a 1 GB en BF16 (repo de 0,1 GB); la VRAM total depende del modelo base MOSS-Image-SFT, cuyo tamaño no está disponible.
-- GPU validadas por el autor: AMD Radeon RX 580 2048SP (Polaris, 8 GB).
-- CPU validada por el autor: Intel Xeon E5-2696 v3 (Haswell, AVX2).
-- Compatibilidad con GPU consumer: sí, según el autor, en una GPU de 8 GB; no se especifican otras.
-- Opciones de despliegue: backend MOSS con soporte LoRA; el autor referencia su runtime koboldcpp-media-pipeline (release v2026.11.17-r5). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible para el modelo base; el adaptador en sí ocupa 72,6 MB y su carga añade un consumo marginal.
+- GPU recomendadas: no disponibles para el modelo base. El autor cita como sistema objetivo una AMD Radeon RX 580 2048SP (Polaris, 8 GB) junto a un Intel Xeon E5-2696 v3 (Haswell, AVX2) sobre Windows.
+- Cabe en GPU de consumo: sí, según la configuración objetivo declarada por el autor (8 GB de VRAM), aunque el rendimiento real depende del checkpoint base.
+- Opciones de despliegue: backend de MOSS con soporte de LoRA; el autor enlaza su runtime multimedia (koboldcpp-media-pipeline, release v2026.11.17-r5). No se documentan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MOSS-Afterlight-v1-BF16-LoRA | LoRA sobre MOSS-Image-SFT | no disponible (0,1 GB el adaptador) | no disponible | civitai-creator-permissions | Hugging Face, 0 descargas |
-| Adaptador original Afterlight v1.0 (alcaitiff) | LoRA sobre MOSS image checkpoints | no disponible | no disponible | según ficha de Civitai | Civitai (modelo 3016917, versión 3424873) |
-| OpenMOSS-Team/MOSS-Image-SFT | Modelo base de imagen | no disponible | no disponible | no disponible | Hugging Face |
+| TalasCloud/MOSS-Afterlight-v1-BF16-LoRA | LoRA BF16 sobre MOSS-Image-SFT | No disponible (72,6 MB) | No disponible | civitai-creator-permissions | Hugging Face |
+| alcaitiff Afterlight v1 (original) | Adaptador LoRA original | No disponible | No disponible | Según Civitai (no verificada) | Civitai |
+| OpenMOSS-Team/MOSS-Image-SFT | Modelo base completo | No disponible | No disponible | No disponible | Hugging Face |
 
-No se dispone de información suficiente para comparar rendimiento con alternativas de la misma categoría.
+No se dispone de datos de rendimiento ni de especificaciones del modelo base que permitan una comparación cuantitativa con otras familias de generación de imágenes.
 
 ## Limitaciones y advertencias
 
-- Licencia no estándar: "civitai-creator-permissions" remite a la ficha de Civitai del adaptador original; es imprescindible revisar sus términos antes de cualquier uso comercial o redistribución.
-- Dependencia del modelo base: el adaptador no funciona de forma autónoma; requiere MOSS-Image-SFT y un backend con soporte LoRA.
-- Documentación mínima: sin pipeline declarado, sin idiomas, sin benchmarks y sin detalles de entrenamiento; la evaluación técnica independiente es prácticamente imposible con los datos publicados.
-- Trazabilidad limitada: el autor describe el artefacto como reempaquetado byte a byte del original de alcaitiff, pero no se aportan métricas que permitan verificar equivalencia funcional más allá del hash.
-- Riesgo de alucinación y sesgos: no evaluables sin información sobre el modelo base ni sobre el dataset del adaptador.
-- Adopción nula: cero descargas y cero likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
-- Fecha de creación futura (2026-11-17) en los metadatos del repositorio, lo que conviene tener en cuenta al citar el artefacto.
+- No es un modelo autónomo: requiere un checkpoint base compatible con LoRA (OpenMOSS-Team/MOSS-Image-SFT) y un backend con soporte de adaptadores; sin ellos no produce resultados.
+- La licencia civitai-creator-permissions es restrictiva y remite a los términos de la plataforma Civitai; conviene revisar las condiciones de uso comercial antes de integrarlo en productos.
+- La autoría del adaptador corresponde a alcaitiff; TalasCloud solo redistribuye los pesos, por lo que la atribución y el cumplimiento de la licencia original son responsabilidad del usuario.
+- No se documentan sesgos, tasas de alucinación visual ni limitaciones idiomáticas del modelo base.
+- El repositorio tiene cero descargas y cero likes en el momento de la consulta, sin validación comunitaria independiente.
+- El rendimiento en la configuración objetivo (RX 580, 8 GB) no está cuantificado; puede ser notablemente lento en generación de imágenes de alta resolución.
+- No se ofrecen garantías de compatibilidad con backends distintos del citado por el autor.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/TalasCloud/MOSS-Afterlight-v1-BF16-LoRA
+- Hugging Face: https://huggingface.co/TalasCloud/MOSS-Afterlight-v1-BF16-LoRA
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
-- Adaptador original en Civitai: https://civitai.red/models/3016917?modelVersionId=3424873
-- Runtime de medios del autor: https://github.com/aktalascloud/koboldcpp-media-pipeline/releases/tag/v2026.11.17-r5
+- Adaptador original (Civitai): https://civitai.red/models/3016917?modelVersionId=3424873
+- Runtime multimedia del autor: https://github.com/aktalascloud/koboldcpp-media-pipeline/releases/tag/v2026.11.17-r5

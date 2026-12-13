@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SZL-Nemo — Sovereign Governed Agent Model · SZL Holdings",
-      "url": "https://a-11-oy.com/nemo",
-      "snippet": "SZL-Nemo: an identity-bound local inference recipe built on NVIDIA Nemotron 3 Nano 4B, with governed routing and signed receipts. The recipe is not an SZL fine-tune; readiness and quality are reported separately."
-    },
-    {
-      "title": "SZLHOLDINGS/szl-nemo · fix: classify szl-nemo as an Ollama recipe, not ...",
-      "url": "https://huggingface.co/SZLHOLDINGS/szl-nemo/discussions/1",
-      "snippet": "Renames the standard Ollama Modelfile to stop false NeMo library inference, adds a registry/layer digest manifest, and clarifies the recipe/upstream-license boundary. No weights or measured benchma..."
-    },
-    {
-      "title": "a11oy/model_release/szl-nemo at main · szl-holdings/a11oy",
-      "url": "https://github.com/szl-holdings/a11oy/tree/main/model_release/szl-nemo",
-      "snippet": "a11oy — full orchestrator application (Command Center, Five Superpowers, Warhacker, Observability, Wires, Mesh, Formulas, Evidence, LLM Router). Signed-receipt ..."
-    },
-    {
-      "title": "SZL Holdings · GitHub",
-      "url": "https://github.com/szl-holdings",
-      "snippet": "Governed AI infrastructure for inspectable decisions: source, runtime state, receipts, and proof boundaries. - SZL Holdings"
-    },
-    {
-      "title": "Developer Hub · SZL Holdings",
-      "url": "https://holdings.a-11-oy.com/docs-site/developers/",
-      "snippet": "SZL Holdings builds a formally-verified governance gate for agentic AI. This section is the developer-facing entry point: quickstart, full API reference, MCP integration, and runnable examples. Build your own \"organ\" on the same substrate the shipping flagships use."
-    }
-  ]
+  "sources": []
 }

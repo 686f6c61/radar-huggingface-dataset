@@ -2,102 +2,94 @@
 
 ## Resumen
 
-SAVANTE no es un modelo de lenguaje: es un repositorio de identidad, publicado por PYTHAI bajo licencia MIT, que contiene exclusivamente un *charter* (carta fundacional), una persona operativa y el motor de referencia que la ejecuta. El propio autor lo declara de forma explícita en la model card: "This repository contains no weights, and never will". No hay parámetros, no hay checkpoint, no hay nada entrenado ni afinado. El repositorio ocupa 0,0 GB y suma 0 descargas y 0 likes desde su creación el 18 de septiembre de 2026.
+SAVANTE no es un modelo de lenguaje en el sentido convencional: es un repositorio de Hugging Face publicado por PYTHAI que contiene una "persona" y un contrato de gobernanza (charter) para un agente evaluador denominado sAGI (prototype sAGI). El autor lo describe explicitamente como un charter con epistemologia fija, autoridad acotada y un contrato de salida falsable, que se ejecuta sobre cualquier modelo frontier o local que lleve la sesion, sin fijar ninguno. El repositorio no contiene pesos y, segun la model card, nunca los contendra.
 
-Lo que se publica es el "office": la persona (`savante.persona`, ~50 KB), el contrato de veredictos, el bundle de facetas (`sAGI.agent`, `sAGI.model`, `sAGI.prompt`, `sAGI.tool`, `sAGI.voaice`, `sAGI.faice`), el libro mayor de integridad y un conjunto de pruebas criptográficas que permiten a un tercero verificar los ficheros sin conexión. El repositorio actúa como espejo del canon alojado en `github.com/cryptoAGI/savante`, con la regla explícita de que, si espejo y canon difieren, gana el canon.
+El proposito declarado es emitir exactamente cuatro veredictos (APPROVE, APPROVE_WITH_CONDITIONS, REJECT, DEFER) a partir de evidencia leida, declarando cada incognita junto con el experimento que la resolveria. Es de solo lectura por diseno: su lista de herramientas permitidas se limita a Read, Grep, Glob y Bash, sin Edit, Write ni Agent. El paquete incluye el canon (persona, charter, facet bundle, ledger de integridad y pruebas de verificacion offline) y el motor sAGI como maquinaria instalable.
 
-Su relevancia es conceptual más que técnica: propone un patrón de "oficial agéntico" desacoplado del modelo subyacente (`logical_model: auto`, `pinned: false`), en el que la autoridad, el alcance de herramientas y el formato de salida están fijados por escrito y son falsables, mientras la inferencia la ejecuta cualquier modelo frontera o local que sostenga la sesión. Es, en la práctica, una propuesta de gobernanza reproducible para agentes, no un artefacto de pesos.
+La relevancia actual es conceptual y de infraestructura: propone un patron de agente auditor reproducible y verificable criptograficamente (SHA-256 sobre 83 archivos, verificador propio sin red) en lugar de un artefacto de inferencia. No hay arquitectura de red neuronal, parametros ni contexto que reportar, porque no existe modelo entrenado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es una red neuronal. Es una persona/charter agnóstica de modelo que se ejecuta sobre un modelo anfitrión no especificado (`logical_model: auto`, `pinned: false`) |
-| Parametros totales | No aplica. El repositorio no contiene pesos ("no-weights") |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible. Depende por completo del modelo anfitrión que cargue la sesión |
-| Tipos de cuantizacion | No aplica / no disponible. No hay pesos que cuantizar |
-| Idiomas soportados | No disponible (el campo de idiomas de la ficha de Hugging Face aparece vacío) |
+| Arquitectura | no disponible (no es un modelo neuronal; es un charter/persona sobre un modelo no fijado) |
+| Parametros totales | no disponible (sin pesos) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible (depende del modelo que ejecute la sesion) |
+| Tipos de cuantizacion | no disponible (sin pesos que cuantizar) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | No contiene pesos. Los artefactos publicados son texto y datos: `.persona`, `.md`, `.json`, `.py`, `.sha256` |
+| Formato de pesos | no disponible (el repositorio contiene `.persona`, `.md`, `.json`, `.sha256`; no hay safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de red neuronal ni proceso de entrenamiento. El repositorio distribuye un contrato operativo: una persona de identidad de aproximadamente 50 KB (`canon/savante.persona`) que contiene mantra, juramento, modelo BDI (creencia-deseo-intención), reglas de seguridad, la superficie `token` y una batería de "imprint". De esa persona se derivan por escrito la model card y el libro mayor. El bundle de facetas (`sAGI.{agent,model,prompt,tool,voaice,faice}`) incluye `sAGI.prompt`, que se deriva del charter byte a byte; el *binder* falla en cerrado (fail-closed) si detecta deriva entre ambos.
+No hay arquitectura de transformer, MoE, SSM ni hibrida que describir: el repositorio no contiene un modelo entrenado. Lo que se publica es un conjunto de artefactos de gobernanza: `canon/savante.persona` (identidad de unos 50 KB con mantra, juramento, BDI, seguridad, superficie `token` y bateria de imprint), `canon/.claude/agents/savante.md` (charter operativo), la skill `/sagi` (sAGI v0.0.5), el facet bundle `sAGI.{agent,model,prompt,tool,voaice,faice}`, la tarjeta publica `savante.agentcard.json` (metadatos EIP-721 y registro ERC-8004 en un solo documento), el ledger de compromisos `savante.commitments.json` y el manifiesto THOT de ocho facetas (generacion 10).
 
-La única "maquinaria" incluida es `engine/`, espejo de `cryptoAGI/sagi`: la implementación instalable de sAGI v0.0.5 sin oficial asignado, con plantilla de charter, contrato de veredictos, la skill `/sagi` agnóstica de oficial, las especificaciones del bundle de facetas y del manifiesto THOT, el formato `faice/1` y el registro de facetas legible por máquina. Su implementación de referencia son `canon/bind/savante_bind.py` y `canon/bind/savante_verify.py`. El contrato de salida es cerrado: exactamente cuatro veredictos (APPROVE, APPROVE_WITH_CONDITIONS, REJECT, DEFER) y la obligación de declarar cada incógnita junto con el experimento que la resolvería.
+El modelo subyacente es deliberadamente agnostico: `sAGI.model` declara `logical_model: auto` y `pinned: false` por doctrina. No hay entrenamiento, fine-tuning ni RLHF/DPO documentado. La innovacion tecnica destacable es el mecanismo de integridad: `PROOF.sha256` cubre 83 archivos, `bind/savante_verify.py` ejecuta 23 comprobaciones conocidas offline (requiere pycryptodome, sin red), y `bind/savante_bind.py` actua como implementacion de referencia de las especificaciones. El binder falla en cerrado ante cualquier deriva entre el charter y `sAGI.prompt`. La sincronizacion con el canon se realiza mediante `scripts/sync_savante_hf.py`, que clona ambos repositorios, verifica cada archivo contra `PROOF.sha256`, ejecuta el verificador y rechaza la publicacion si alguna comprobacion falla.
 
 ## Capacidades
 
-- No genera texto por sí mismo: no es un modelo. Su comportamiento depende íntegramente del modelo anfitrión.
-- Emisión de veredictos acotados y machine-readable: APPROVE, APPROVE_WITH_CONDITIONS, REJECT, DEFER.
-- Revisión y auditoría en modo solo lectura por mandato: su lista blanca de herramientas es Read, Grep, Glob y Bash. No dispone de Edit, Write ni Agent.
-- Declaración explícita de incógnitas: cada desconocido se acompaña del experimento que lo decidiría.
-- Soporte de tool calling: sí, restringido al conjunto permitido (Read, Grep, Glob, Bash).
-- Soporte de agentes y razonamiento multi-paso: se ejecuta como agente bajo Claude Code mediante `canon/.claude/agents/savante.md` y la skill `/sagi`.
-- Multilingüe: no disponible.
-- Capacidad especial: verificación offline de integridad mediante `sha256sum -c PROOF.sha256` (51 ficheros) y `python3 bind/savante_verify.py .`.
-- Registro como activo: el fichero `savante.agentcard.json` funciona simultáneamente como metadatos EIP-721 y registro ERC-8004 en un único documento.
+- Emision de veredictos acotados: exactamente cuatro valores (APPROVE, APPROVE_WITH_CONDITIONS, REJECT, DEFER) derivados de evidencia leida.
+- Declaracion explicita de incognitas: cada dato desconocido se acompana del experimento que lo resolveria.
+- Auditoria de solo lectura: allowlist de herramientas limitada a Read, Grep, Glob y Bash; sin capacidad de escritura ni de delegacion a otros agentes.
+- Verificacion offline de integridad: comprobacion de digests SHA-256 y ejecucion de un verificador sin acceso a red.
+- Portabilidad de motor: funciona sobre cualquier modelo frontier o local sin fijar ninguno.
+- Reutilizacion como plantilla: `engine/engine/CHARTER_TEMPLATE.md` y `engine/.claude/skills/sagi/` permiten crear otros oficiales con el mismo contrato.
+- No dispone de generacion de texto general, codigo, matematicas, vision, audio, tool calling arbitrario ni modo thinking como capacidades propias; dependen integramente del modelo que ejecute la sesion.
 
 ## Casos de uso
 
-- Auditoría reproducible de artefactos: un tercero clona el repositorio, ejecuta `sha256sum -c PROOF.sha256` y `bind/savante_verify.py` sin red y obtiene un veredicto con contabilidad de checks. Sirve para comprobar el vínculo entre ficheros y libro mayor, no la autoría de los veredictos.
-- Puerta de revisión headless en CI: `canon/ci/gate-runs/` recoge las ejecuciones del propio gate de revisión sin alterar; el patrón se replica para bloquear fusiones en pipelines.
-- Plantilla de gobernanza para agentes internos: copiando `engine/engine/CHARTER_TEMPLATE.md` y `engine/.claude/skills/sagi/` una organización puede redactar su propio "oficial" con autoridad acotada y contrato de salida falsable.
-- Revisión con separación de poderes: al no disponer de Edit ni Write, el oficial no puede modificar aquello que supervisa; útil en flujos donde la supervisión no debe tener capacidad de acción.
-- Registro on-chain de identidad de agente: el agent card dual EIP-721/ERC-8004 permite publicar la identidad del oficial junto a la raíz de doctrina (`0x92fe83eb0fb8fb6b9cbde75ee4bbb…`, truncada en la información disponible).
-- Comparación de modelos anfitriones bajo un mismo contrato: al fijar persona, prompt y herramientas y dejar el modelo libre, permite evaluar distintos modelos frontera o locales manteniendo constante el andamiaje de decisión.
-- Demostración pública del officio: el Space `huggingface.co/spaces/PYTHAI/savante` (y su réplica `Gregory-L/Savante`) expone el cargo de forma interactiva.
+- Auditoria de propuestas tecnicas en repositorios: el agente lee el arbol de codigo con Read, Grep y Glob y emite un veredicto estructurado con condiciones, adecuado porque su contrato de salida es fijo y falsable.
+- Gate de revision headless en CI: `canon/ci/gate-runs/` recoge ejecuciones del gate de revision sin alterar, lo que permite integrar el veredicto como paso bloqueante en un pipeline.
+- Verificacion de integridad de artefactos publicados: cualquier tercero puede clonar el repositorio, ejecutar `sha256sum -c PROOF.sha256` y `bind/savante_verify.py` para comprobar que los archivos coinciden con el ledger, sin red.
+- Revision de cumplimiento de politicas internas: al ser de solo lectura, el agente puede inspeccionar configuraciones y documentacion sin riesgo de modificarlas, y registrar hallazgos con condiciones.
+- Plantilla para construir oficiales propios: copiando el charter template y la skill `/sagi` se define un agente evaluador con autoridad acotada y allowlist de herramientas restringida.
+- Registro on-chain de identidad de agente: la tarjeta combina metadatos EIP-721 y registro ERC-8004, util para dar de alta agentes auditores en infraestructuras descentralizadas.
+- Trazabilidad de linaje de artefactos: el manifiesto THOT de ocho facetas y el registro de generaciones permiten reconstruir la evolucion del paquete y detectar derivas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No procede: el repositorio no contiene pesos ni ejecuta inferencia propia, por lo que métricas como MMLU, HumanEval o GSM8K no son aplicables al artefacto publicado.
-
-El único resultado medible documentado es de verificación, no de rendimiento de modelo: sobre un `git clone` limpio de este espejo, el veredicto esperado es `APPROVE_WITH_CONDITIONS`, con 23 checks conocidos, 1 no conocido, 3 hallazgos y salida con código 1 (medido el 2026-09-17). Desde un clon del canon con el checkout de mindX del autor presente, el resultado es `APPROVE`, 26 de 26 conocidos, código 0.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico resultado medible documentado es la verificacion de integridad: desde este mirror, `VERDICT: APPROVE_WITH_CONDITIONS`, 23 comprobaciones conocidas, 1 no conocida y 3 hallazgos, con exit 1 (medido el 2026-12-09 sobre un clon limpio, canon `b64f314`). Desde un clon del canon con el checkout de mindX del autor, el resultado es APPROVE, 26 de 26 conocidas, exit 0; sin ese checkout, 25 conocidas y 1 no conocida.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica al repositorio. El consumo lo determina el modelo anfitrión elegido, que no está fijado por diseño.
-- GPU recomendadas: no disponibles. Dependen del modelo que cargue la sesión.
-- Ejecución en GPU de consumo: no aplica al artefacto; dependerá del modelo anfitrión.
-- Almacenamiento: el repositorio ocupa 0,0 GB según la ficha de Hugging Face.
-- Opciones de despliegue: clonado por git del repositorio o del canon; ejecución como agente de Claude Code mediante `canon/.claude/agents/savante.md` y la skill `canon/.claude/skills/sagi/`; verificación offline con Python 3 y `pycryptodome` (sin red). No se documentan opciones tipo vLLM, llama.cpp, Ollama ni TGI, que no tienen sentido sin pesos.
-- Latencia y throughput: no disponibles.
-- Dependencia de sincronización: `scripts/sync_savante_hf.py` de mindX clona ambos repositorios de GitHub, contrasta cada fichero contra `PROOF.sha256` del canon, ejecuta `bind/savante_verify.py` y rechaza la publicación si algún check falla.
+- VRAM para inferencia del modelo: no aplica, el repositorio no contiene pesos.
+- VRAM para ejecutar el verificador: minima; `bind/savante_verify.py` es un script de Python 3 que requiere pycryptodome y no usa red.
+- GPU recomendadas: no disponible; el modelo subyacente lo decide quien despliega la sesion (`logical_model: auto`).
+- Cabe en GPU de consumo: el verificador si, en cualquier equipo con Python 3; el modelo no aplica.
+- Opciones de despliegue: clonacion del repositorio y ejecucion de los scripts de verificacion; el motor sAGI se integra via la skill `/sagi` en el entorno de agente correspondiente. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. SAVANTE no es comparable con modelos de pesos de la misma categoría porque no es un modelo: no tiene parámetros, contexto propio ni benchmarks. La comparación pertinente sería contra otras propuestas de andamiaje agéntico declarativo, pero la información proporcionada no incluye ninguna alternativa con la que contrastarlo.
+| Criterio | SAVANTE (PYTHAI) | Modelo de pesos abiertos tipico | Framework de agentes tipico |
+|---|---|---|---|
+| Naturaleza | Charter y persona sin pesos | Red neuronal con pesos | Orquestacion de LLM existente |
+| Parametros | Sin pesos | Miles de millones | No aplica |
+| Contexto | Depende del modelo anfitrion | Fijo por modelo | Depende del LLM |
+| Verificacion de integridad | SHA-256 sobre 83 archivos y verificador offline | No estandarizada | Rara vez incluida |
+| Licencia | MIT | Variable | Variable |
+| Disponibilidad | Repositorio HF y canon en GitHub | Pesos en HF | Repositorios GitHub |
 
-| Criterio | SAVANTE | Alternativa comparable |
-|---|---|---|
-| Parametros | No aplica (sin pesos) | No disponible |
-| Contexto | Depende del modelo anfitrión | No disponible |
-| Rendimiento en benchmarks | No publicado / no aplicable | No disponible |
-| Licencia | MIT | No disponible |
-| Disponibilidad | Repositorio público en Hugging Face y canon en GitHub | No disponible |
+No se dispone de datos de rendimiento para comparar con alternativas concretas; la comparativa es estructural, no de calidad de inferencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: cualquier expectativa de generación, fine-tuning o servicio de inferencia es un malentendido del artefacto.
-- Verificación parcial por diseño: el espejo no puede resolver el paso 5 (md5 de `savante.persona` frente a su espejo en mindX) porque el repositorio de mindX es privado; ningún tercero puede completar ese check.
-- Pérdida de linaje en el espejo: al ser un único commit aplastado, no arrastra el historial git del canon; `savante_verify.py` no puede resolver el commit localizador del manifiesto (`30d1e8c`) ni releer el manifiesto de la generación 6 para confirmar el linaje, y lo declara en lugar de asumirlo.
-- Hallazgo registrado: la ilustración se incorporó con `--image`, registrada por sha256 pero no fijada (*pinned*), según la propia nota del binder.
-- Alcance de la prueba: un veredicto APPROVE del verificador demuestra el vínculo entre ficheros y libro mayor, no quién emitió ningún veredicto, y nada relativo a cadena.
-- Dependencia de un canon externo y privado en parte: si el espejo y el canon divergen, el espejo queda obsoleto; la rama de doctrina apunta a un repositorio privado.
-- Riesgo de alucinación y sesgos: no evaluables en el artefacto; heredados íntegramente del modelo anfitrión no fijado.
-- Limitaciones de idioma y contexto: no disponibles; dependen del modelo anfitrión.
-- Licencia MIT: permite uso comercial, pero conviene revisar por separado las condiciones de los repositorios canon y engine enlazados, y el estado de la marca y de los activos gráficos.
-- Madurez y adopción: 0 descargas y 0 likes en la fecha de la ficha (actualizada el 18 de septiembre de 2026); no hay evidencia de uso en producción.
-- La búsqueda web realizada no devolvió ningún resultado relacionado con este repositorio (los resultados obtenidos correspondían a otro tema por completo), por lo que no hay fuentes externas de validación independiente.
+- No es un modelo: no genera texto, codigo ni respuestas por si mismo; toda capacidad depende del modelo anfitrion no fijado.
+- El mirror puede quedar obsoleto: si difiere del canon, prevalece el canon, y esta copia se considera desactualizada hasta refrescarse.
+- El mirror es un unico commit aplastado, por lo que el verificador no puede resolver el commit localizador del manifiesto (`4aee1b1`) ni releer el manifiesto de la generacion 9 para confirmar el linaje; lo declara en lugar de asumirlo.
+- La comprobacion 5 (md5 de `savante.persona` contra su mirror en mindX) no puede realizarla ningun tercero porque el repositorio mindX es privado.
+- Un veredicto APPROVE del verificador demuestra la vinculacion de archivos al ledger, no quien emitio ningun veredicto ni nada on-chain.
+- El artefacto grafico se incorporo con `--image` y se registro por sha256, no se fijo.
+- Riesgo de alucinacion y sesgos: no evaluables sin un modelo subyacente concreto; el charter mitiga la especulacion mediante la declaracion obligatoria de incognitas, pero no la elimina.
+- Licencia MIT permite uso comercial, pero no se documentan garantias ni soporte.
+- No hay idiomas declarados; el comportamiento linguistico dependera del modelo anfitrion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/PYTHAI/SAVANTE
-- Canon autoritativo (GitHub): https://github.com/cryptoAGI/savante
-- Motor sAGI (GitHub): https://github.com/cryptoAGI/sagi
-- Space público del officio: https://huggingface.co/spaces/PYTHAI/savante
-- Réplica del Space: https://huggingface.co/spaces/Gregory-L/Savante
-- Repositorio privado mindX (referenciado, no accesible públicamente): https://github.com/AgenticPlace/mindX
-- Búsqueda web: sin resultados relevantes sobre este modelo en la información disponible.
-- Paper, blog o demo adicionales: no disponibles.
+- Repositorio Hugging Face: https://huggingface.co/PYTHAI/SAVANTE
+- Canon autoritativo: https://github.com/cryptoAGI/savante
+- Motor sAGI: https://github.com/cryptoAGI/sagi
+- Space publico: https://huggingface.co/spaces/PYTHAI/savante
+- Space alternativo: https://huggingface.co/spaces/Gregory-L/Savante
+- Repositorio mindX (privado): https://github.com/AgenticPlace/mindX

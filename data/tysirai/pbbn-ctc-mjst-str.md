@@ -2,90 +2,103 @@
 
 ## Resumen
 
-PBBN-CTC-MJST-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) publicado por TysirAI bajo el identificador `tysirai/PBBN-CTC-MJST-STR`. Se trata de un modelo de vision por computador que recibe una imagen y devuelve la cadena de texto que contiene, mediante una arquitectura basada en una red convolucional espacio-temporal (CNN) con bloques Pyramid Bottleneck (PBBN) y una cabeza CTC para la decodificacion de secuencias. El modelo es extremadamente compacto: 2.140.773 parametros en total, lo que lo situa en la categoria de modelos ligeros desplegables en hardware modesto.
+PBBN-CTC-MJST-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) desarrollado por el usuario tysirai y publicado en Hugging Face bajo licencia Apache-2.0. Se trata de un modelo de vision-lenguaje especializado y de reducido tamano (2.140.773 parametros segun los pesos en safetensors) que resuelve la tarea de image-to-text: dada una imagen recortada que contiene una palabra o linea de texto, devuelve la cadena de caracteres correspondiente. Su nombre sugiere una arquitectura basada en CTC (Connectionist Temporal Classification) entrenada sobre los datasets sinteticos MJSynth y SynthText.
 
-El modelo se entrena desde cero sobre dos conjuntos de datos sinteticos de texto en escena: MJSynth-STR y SynthText-STR, ambos versionados por el propio autor. La relevancia actual del modelo es acotada: se trata de una publicacion de investigacion con cero descargas y cero likes en el momento de la consulta, orientada a validar una receta de entrenamiento concreta (300.000 pasos, batch 192, una unica NVIDIA L4) y a servir como referencia de fidelidad para futuras versiones de TysirAI.
+El modelo es relevante por su caracter especializado y ligero: frente a los grandes modelos multimodales, aqui se opta por una red compacta orientada exclusivamente al reconocimiento de texto, lo que facilita su despliegue en entornos con recursos limitados. El autor mantiene ademas un leaderboard propio (TysirAI str board) con evaluaciones sobre los benchmarks clasicos de STR (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, entre otros), lo que permite situar el modelo en el contexto de la investigacion en reconocimiento de texto.
 
-La innovacion principal es el uso de la arquitectura PBBN, originalmente disenada para deteccion de parpadeo ocular (Bekhouche et al., 2022), aplicada por primera vez a reconocimiento de texto. El modelo se distribuye como un "hosted model" del ecosistema TysirAI, con pesos en formato safetensors y licencia Apache-2.0 para codigo y pesos, aunque los datos de entrenamiento incluyen SynthText, cuyos terminos restringen el uso comercial.
+La informacion publica disponible es escasa: no se detallan la arquitectura exacta, el numero de tokens de entrenamiento ni los idiomas soportados. La model card se limita a declarar la tarea, los datasets de entrenamiento y los resultados de benchmarks, por lo que varias especificaciones tecnicas deben marcarse como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN espacio-temporal con Pyramid Bottleneck Blocks (PBBN) + cabeza CTC |
+| Arquitectura | No disponible (el nombre indica CTC; detalles no publicados) |
 | Parametros totales | 2.140.773 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (reconocimiento de texto, sin idioma declarado) |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento con restricciones (SynthText: solo investigacion) |
-| Formato de pesos | safetensors |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de reconocimiento, no generativo de contexto libre) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (pesos y codigo); datos de entrenamiento con restricciones (ver limitaciones) |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una red neuronal convolucional espacio-temporal (spatiotemporal CNN) con bloques Pyramid Bottleneck (PBBN), una arquitectura propuesta originalmente por Bekhouche et al. en 2022 para deteccion de parpadeo ocular. En esta publicacion, TysirAI reutiliza ese backbone para reconocimiento de texto en escena, un uso que el autor declara como nuevo. La salida de la CNN se decodifica mediante Connectionist Temporal Classification (CTC), lo que permite alinear secuencias de caracteres sin necesidad de segmentacion explicita por caracter.
+La model card no describe en detalle la arquitectura interna. El identificador del modelo (PBBN-CTC-MJST-STR) apunta a un reconocedor basado en CTC, un esquema habitual en STR que evita la necesidad de alineamiento caracter a caracter y permite decodificar secuencias de longitud variable directamente desde las caracteristicas visuales. El prefijo "PBBN" no se explica en la informacion disponible. Con 2,14 millones de parametros, se trata de una red muy compacta, coherente con un diseno orientado a inferencia rapida y bajo coste computacional.
 
-El entrenamiento se realizo desde cero con la receta `src/tysirai/packs/str/recipes/pbbn-ctc-mjst-v1.yaml`, durante 300.000 pasos con batch de 192 sobre una unica GPU NVIDIA L4. Los datos de entrenamiento son MJSynth-STR (train) y SynthText-STR (train), ambos conjuntos sinteticos versionados por el autor. No se documenta en la informacion disponible el numero total de tokens ni la composicion exacta del dataset, ni si hubo fases de RLHF o DPO (no aplicables en un modelo de reconocimiento de texto).
+El entrenamiento se realizo sobre dos datasets sinteticos declarados en la model card: MJSynth (MJST) y SynthText (STR). No se especifican el numero de tokens, la composicion exacta del dataset, ni si hubo etapas de ajuste fino supervisado, RLHF o DPO (estos ultimos no tendrian sentido en una tarea de reconocimiento). Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Reconocimiento de texto en escena (STR): recibe una imagen y devuelve la cadena de texto contenida en ella, mediante decodificacion CTC.
-- Entrada de tipo imagen, salida de tipo texto (`text:labels`), segun la interfaz declarada en la model card.
-- Integracion con el ecosistema TysirAI mediante `tysirai.load("hf://tysirai/PBBN-CTC-MJST-STR@v1")`.
+- Reconocimiento de texto en imagen (image-to-text): dada una imagen recortada con texto, devuelve la transcripcion.
+- Reconocimiento de palabras y lineas cortas de texto en escena, segun los benchmarks evaluados.
+- Especializacion en texto de escena (scene text), no en documentos estructurados ni OCR de pagina completa.
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingues explicitas; el modelo no declara idiomas soportados.
-- No se documentan capacidades especiales como vision general, audio o modo de razonamiento extendido.
+- Capacidades multilingues: no disponibles (no se declaran idiomas).
+- No se documentan modos especiales (thinking mode, vision adicional, audio).
 
 ## Casos de uso
 
-- Digitalizacion de documentos escaneados: el modelo puede extraer texto de imagenes de documentos con texto impreso, aprovechando su cabeza CTC para producir cadenas de caracteres directamente desde la imagen. Adecuado por su bajo coste computacional (2,1 M de parametros).
-- Reconocimiento de matriculas o rotulos en imagenes: util para tareas de STR acotado donde el texto aparece en escena controlada, aunque la precision reportada en benchmarks dificiles (17,3 de media en Union14M-Benchmark) limita su uso en produccion critica.
-- Preprocesado en pipelines de OCR: puede actuar como primer paso de reconocimiento sobre recortes de texto, integrado en un pipeline mayor que combine deteccion y reconocimiento.
-- Prototipado e investigacion en STR: sirve como baseline ligero para comparar recetas de entrenamiento o arquitecturas en experimentos academicos, dado su tamano reducido y su receta reproducible.
-- Validacion de fidelidad en el ecosistema TysirAI: el conjunto de fidelidad incluido (16 palabras renderizadas, 8 limpias y 8 endurecidas) permite verificar que futuras versiones de TysirAI cargan y ejecutan estos pesos sin cambios.
-- Despliegue en dispositivos con recursos limitados: con 2,1 M de parametros, es candidato a inferencia en CPU o GPUs de gama baja para tareas de reconocimiento de texto acotadas.
-- Extraccion de texto en imagenes sinteticas de investigacion: adecuado para experimentos sobre MJSynth o SynthText, los mismos dominios de entrenamiento.
+- Digitalizacion de carteles y rotulos: el modelo puede transcribir recortes de texto en fotografias de calle o carteleria, aprovechando su entrenamiento sobre SynthText y su evaluacion en benchmarks como SVT e IC03.
+- Lectura de matriculas y senalizacion en imagenes controladas: adecuado para recortes de texto relativamente limpios, donde el modelo alcanza precisiones de palabra en torno al 55-70 % en los benchmarks clasicos.
+- Preprocesado en pipelines de OCR: puede actuar como etapa de reconocimiento de palabras aisladas tras un detector de texto, integrándose en un sistema mayor de extraccion de informacion.
+- Indexacion de imagenes con texto: para etiquetar automaticamente imagenes que contienen palabras (productos, letreros) y hacerlas buscables.
+- Prototipado e investigacion en STR: su tamano reducido (2,14 M de parametros) y su licencia Apache-2.0 lo hacen util como linea base reproducible en experimentos academicos.
+- Aplicaciones embebidas o de bajo consumo: al ser un modelo muy pequeno, puede desplegarse en dispositivos con recursos limitados para tareas de lectura de texto puntual.
+- Verificacion de calidad en datasets sinteticos: util para comprobar la legibilidad de texto renderizado en pipelines de generacion de datos.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en `str/benchmark@v1` (2,1 M de parametros):
+Resultados declarados por el autor (no verificados) en el TysirAI str board 2026.6:
 
-| Benchmark | Resultado |
-|---|---|
-| Classic average | 51,6 |
-| Harder average | 37,5 |
-| Union14M-Benchmark average | 17,3 |
+| Dataset | Word accuracy (%) | 1 - NED (%) |
+|---|---|---|
+| IIIT5K | 63,87 | 84,80 |
+| SVT | 55,64 | 82,37 |
+| IC03 | 70,90 | 84,77 |
+| IC13 | 68,86 | 85,05 |
+| IC15 | 34,04 | 66,52 |
+| SVTP | 34,26 | 69,25 |
+| CUTE80 | 33,68 | 64,33 |
+| SVHN | 26,65 | 27,77 |
+| COCO-Text-V2 (valid) | 26,21 | 50,99 |
+| TextZoom | 59,51 | 77,95 |
+| Union14M-L curve | 0,74 | 18,10 |
+| Union14M-L multi-oriented | 0,37 | 4,16 |
 
-No se han publicado en la informacion disponible resultados desglosados por dataset ni comparaciones directas con otros modelos. Los valores corresponden a exactitud de palabra (word accuracy) segun la model card.
+Los resultados muestran un rendimiento aceptable en datasets de texto relativamente limpio y horizontal (IC03, IC13, IIIT5K) y un deterioro notable en escenarios dificiles: texto curvo, multi-orientado, artistico o de escenas complejas (Union14M-L, IC15, SVTP, CUTE80). No se han publicado comparaciones directas con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja, inferior a 1 GB dada la carga de 2,1 M de parametros (los pesos en safetensors ocupan del orden de decenas de MB en fp32, menos en fp16).
-- GPU recomendadas: cualquier GPU moderna; el autor entreno con una unica NVIDIA L4, lo que sugiere que GPUs de gama media como T4, L4 o RTX 3060 son suficientes.
-- Cabe en GPU de consumo: si, practicamente cualquier GPU de consumo actual e incluso en CPU.
-- Opciones de despliegue: el modelo se carga mediante la libreria `tysirai` (`tysirai.load(...)`); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB, dado el tamano del modelo (2,14 M de parametros, unos pocos MB en safetensors).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es mas que suficiente; tambien puede ejecutarse en CPU.
+- Cabe en cualquier GPU consumer e incluso en dispositivos de bajos recursos.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un modelo de vision especializado con libreria propia (`tysirai`), requeriria el codigo del autor o un wrapper personalizado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de reconocimiento de texto en escena, y no se dispone de datos verificables de alternativas comparables en el mismo rango de parametros y misma tarea dentro de la informacion consultada.
+No se dispone de datos de comparacion con otros modelos de STR en la informacion proporcionada. Como referencia cualitativa, los reconocedores de texto en escena de la literatura (por ejemplo, basados en CRNN+CTC o en arquitecturas con atencion) suelen manejar ordenes de magnitud mas de parametros, pero no se han publicado en esta ficha cifras comparables verificables.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| PBBN-CTC-MJST-STR | 2,14 M | No disponible | Apache-2.0 | Hugging Face |
+| Alternativas STR | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Precision limitada en escenarios dificiles: la exactitud media en Union14M-Benchmark es de 17,3, lo que indica un rendimiento bajo en texto en escena complejo; no es adecuado para produccion critica sin validacion adicional.
-- Restricciones de licencia en datos de entrenamiento: SynthText se distribuye bajo VGG Terms of Access, dataset group 2, que restringe el uso a investigacion y prohibe el uso comercial. Aunque los pesos se publican como Apache-2.0, el autor advierte de que se deben comprobar los terminos de los datos de entrenamiento antes de cualquier uso comercial.
-- MJSynth tiene licencia desconocida ("unknown"), lo que anade incertidumbre juridica al uso comercial.
-- Riesgo de alucinacion: no aplica en el sentido de modelos generativos de lenguaje, pero si existe riesgo de errores de reconocimiento (caracteres mal transcritos) en imagenes con ruido, baja resolucion o tipografias no vistas.
-- Idiomas soportados no declarados: no se especifica que alfabetos o idiomas cubre el modelo, lo que limita su uso multilingue sin evaluacion previa.
-- Modelo practicamente sin adopcion: cero descargas y cero likes en el momento de la consulta, sin validacion externa conocida.
-- Sin datos de cuantizacion ni de despliegue en frameworks estandar de inferencia, lo que puede complicar su integracion en produccion.
-- Sesgos conocidos: no documentados en la informacion disponible.
+- Rendimiento muy bajo en texto curvo, multi-orientado y artistico (word accuracy inferior al 1 % en los benchmarks curve y multi-oriented de Union14M-L).
+- Deterioro acusado en escenas complejas (IC15, SVTP, CUTE80 con precisiones de palabra del 33-34 %).
+- No se declaran idiomas soportados; probablemente entrenado con texto latino sintetico, pero no esta confirmado.
+- Riesgo de errores en palabras con caracteres similares o en imagenes con ruido, desenfoque o baja resolucion.
+- Restriccion de licencia de datos: aunque los pesos son Apache-2.0, SynthText se distribuye bajo VGG Terms of Access (grupo 2, solo investigacion, sin uso comercial); MJSynth tiene licencia desconocida. Esto puede limitar el uso comercial derivado del entrenamiento.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados.
+- Modelo muy pequeno: no debe esperarse robustez propia de sistemas OCR de produccion.
+- No se documenta el preprocesado de imagen requerido, lo que puede afectar a la reproducibilidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tysirai/PBBN-CTC-MJST-STR
-- Paper del backbone (Bekhouche et al., 2022): doi:10.1016/j.neunet.2022.04.010
-- Codigo original: https://github.com/tysirai/tysirai
-- Dataset MJSynth-STR: https://huggingbase.co/tysirai/MJSynth-STR (referencia en model card como `tysirai/MJSynth-STR@v1`)
-- Dataset SynthText-STR: referencia en model card como `tysirai/SynthText-STR@v1`
+- Modelo en Hugging Face: https://huggingface.co/tysirai/PBBN-CTC-MJST-STR
+- Resultados del leaderboard: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6
+- Dataset MJSynth-STR: https://huggingface.co/datasets/tysirai/MJSynth-STR
+- Dataset SynthText-STR: https://huggingface.co/datasets/tysirai/SynthText-STR

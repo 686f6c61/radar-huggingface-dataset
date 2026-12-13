@@ -5,7 +5,7 @@
   "author": "algorithm-intelligence-llc",
   "url": "https://huggingface.co/algorithm-intelligence-llc/BOGO-Nemotron-3-Ultra-550B-A55B-FinQA",
   "created_at": "2026-12-11T16:32:56.000Z",
-  "updated_at": "2026-12-11T18:39:09.000Z",
+  "updated_at": "2026-12-13T03:45:02.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

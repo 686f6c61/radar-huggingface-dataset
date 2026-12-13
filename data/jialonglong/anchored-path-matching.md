@@ -2,52 +2,64 @@
 
 ## Resumen
 
-Anchored-Path-Matching es un repositorio de pesos publicado por JIAlonglong que acompaña el trabajo *Distilling World Action Models for Efficient Bimanual Manipulation via Anchored Path Matching* (APM), un método de destilación de modelos world-action aplicados a manipulación bimanual (dos brazos) en robótica. El repositorio no contiene un modelo de lenguaje ni un generador de texto: contiene pesos de inferencia (target/EMA) de un estudiante destilado a partir de un profesor congelado, junto con artefactos de auditoría que verifican que cada variante publicada coincide byte a byte con el checkpoint EMA de origen.
+Anchored Path Matching (APM) es un conjunto de pesos para un modelo de mundo-acción (world-action model) orientado a manipulacion bimanual robotica, desarrollado por JIAlonglong. El repositorio no contiene un modelo de lenguaje ni un modelo generativo de texto, sino los pesos de inferencia del estudiante destilado descritos en el articulo *Distilling World Action Models for Efficient Bimanual Manipulation via Anchored Path Matching*. El objetivo tecnico es destilar un profesor congelado (LingBot-VA, no redistribuido) en un estudiante capaz de operar en tan solo 1, 2 o 4 pasos de integracion, reduciendo el coste computacional de la generacion de trayectorias de accion.
 
-El método APM ajusta los campos de dirección instantáneos del profesor y del estudiante en el mismo estado (alcanzado por el estudiante) y en el mismo instante temporal, e incorpora un anclaje de punto final de reinicio (*restart endpoint anchor*) y una proyección de gradiente con prioridad de anclaje (*anchor-priority gradient projection*). El objetivo es reducir el coste de inferencia de un world-action model manteniendo la calidad de la política, permitiendo presupuestos de 1, 2 y 4 pasos de destilación.
+La innovacion central es el emparejamiento de los campos de direccion instantanea entre profesor y estudiante en el mismo estado alcanzado por el estudiante y en el mismo instante temporal, combinado con un ancla de punto final reiniciado y una proyeccion de gradiente con prioridad de ancla. El repositorio se publica bajo licencia Apache 2.0, con pesos en formato safetensors y un tamano total de 27,1 GB.
 
-El repositorio está marcado por el propio autor como **en fase de subida / incompleto**. Tiene 0 descargas y 0 likes, un tamaño de 27,1 GB, licencia Apache-2.0 y está etiquetado con `pipeline: robotics`. La relevancia actual es limitada por su estado inmaduro y la ausencia de código de materialización público, pero es un ejemplo de cómo se están publicando artefactos de destilación auditables para robótica con modelos de acción.
+El estado de publicacion es explicitamente incompleto: el autor marca el repositorio como "uploading / incomplete" y deja fuera de la distribucion los pesos online, estados de optimizador y scheduler, datasets, assets de simulador y el profesor LingBot-VA. Esto condiciona su uso: es material de investigacion reproducible, no un artefacto listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (world-action model; pesos de inferencia target/EMA de un estudiante destilado) |
+| Arquitectura | no disponible (modelo de mundo-accion para manipulacion bimanual; detalles del backbone no publicados en la informacion disponible) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Idiomas soportados | no disponible (condicionado por texto; idiomas no declarados) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (PyTorch) |
+
+Otros datos tecnicos relevantes:
+
+| Parametro | Valor |
+|---|---|
+| Pipeline declarado | robotics |
+| Etiquetas | robotics, world-action-model, model-distillation, anchored-path-matching |
+| Tamano del repositorio | 27,1 GB |
+| Presupuestos de pasos soportados (estudiante) | 1, 2 y 4 |
+| Dropout de condicion de texto | 0,1 |
+| CFG profesor (video / accion) | 5 / 1 |
+| CFG despliegue (video / accion) | 5 / 1 |
+| Modo de guiado | compuesto en inferencia |
+| Profesor | LingBot-VA (no redistribuido) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe el esquema de destilación, no la arquitectura interna del modelo base. APM parte de un profesor congelado (denominado LingBot-VA en la model card, que no se redistribuye) y entrena un estudiante ajustando los campos de dirección instantáneos de ambos en el mismo estado y tiempo, con el estado alcanzado por el estudiante desacoplado (*detached*). Además del ajuste de campo, se emplea un anclaje de punto final de reinicio y una proyección de gradiente con prioridad de anclaje.
+La informacion disponible no detalla la arquitectura interna del backbone (tipo de transformer, atencion, resolucion de video o dimensionalidad de las acciones). Lo que si se describe es el procedimiento de destilacion: un profesor congelado y un estudiante se comparan mediante el emparejamiento de sus campos de direccion instantanea en el mismo estado alcanzado por el estudiante (estado detach) y en el mismo tiempo. A esto se anaden un ancla de punto final con reinicio y una proyeccion de gradiente con prioridad de ancla, que en conjunto definen el metodo APM.
 
-El repositorio organiza los artefactos en varias variantes auditadas: `shared` (base de etapa I), `continued` (base de etapa I más la variante continued), `original-no-field` (base de etapa II), `original-field-projected`, `restart-no-field`, `restart-field-projected` y `apm` (base de etapa II más adaptador de matching). La variante `restart-field-no-projection` no se publica porque, según el autor, ningún checkpoint EMA inmutable del árbol del proyecto cumplía el predicado formal de campo instantáneo, solo Clean, topología enrutada. Cada variante subida se materializó con su base declarada y se verificó contra el EMA de origen mediante un digest lógico sobre nombres de tensores, dtypes, formas y bytes en bruto (`manifest.json`, `audit.json`, `checksums.sha256`, `verification/`).
+El repositorio organiza los artefactos en una jerarquia de etapas y variantes auditadas: `shared` (Stage I compartido), `continued` (base Stage I mas variante), `original-no-field` (base Stage II sin campo), `original-field-projected` (base Stage II mas adaptador de matching), `restart-no-field` (base Stage II mas adaptador) y `apm` (base Stage II mas adaptador). Una septima variante, `restart-field-no-projection`, no se publica por no existir un checkpoint EMA inmutable que satisfaga el predicado formal de campo instantaneo, solo Clean y topologia enrutada; el autor la clasifica como auxiliar y no la reetiqueta como checkpoint del articulo.
 
-El contrato de guiado indicado es: probabilidad de dropout de condición de texto 0,1; CFG de vídeo/acción del profesor 5/1; CFG de despliegue 5/1; guiado compuesto en inferencia; presupuestos de pasos del estudiante de 1, 2 y 4. El autor aclara explícitamente que el dropout de condición de texto no es una escala de guiado. No se redistribuyen pesos online, estados de optimizador o scheduler, estado de recuperación del entrenador, datasets, assets de simulador ni el profesor LingBot-VA.
+Cada variante publicada se materializo con su base declarada y se verifico contra el EMA fuente inmutable mediante un digest logico sobre nombres de tensor, dtypes, formas y bytes crudos. El repositorio incluye `manifest.json`, `audit.json`, `checksums.sha256` y el directorio `verification/` para reproducir esa auditoria. La materializacion se realiza con `tools/materialize.py`, que combina una base y un artefacto de variante.
 
 ## Capacidades
 
-- Generación de acciones para manipulación bimanual robótica (world-action model), no generación de texto.
-- Destilación con presupuestos de inferencia de 1, 2 y 4 pasos, orientada a reducir el coste de sampling.
-- Guiado compuesto en inferencia con CFG de vídeo/acción 5/1.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales: anclaje de punto final de reinicio y proyección de gradiente con prioridad de anclaje como parte del método de entrenamiento; artefactos de auditoría y verificación de integridad de los pesos.
+- Generacion de trayectorias de accion para manipulacion bimanual robotica, condicionada por texto.
+- Destilacion de un profesor de mundo-accion en un estudiante con presupuestos reducidos de pasos (1, 2 y 4).
+- Guiado compuesto en inferencia con escalas CFG fijas de 5 para video y 1 para accion.
+- Soporte de dropout de condicion de texto (0,1) para entrenamiento e inferencia condicional.
+- Verificacion criptografica de pesos mediante checksums y digest logico por tensor.
+- No se declaran capacidades de tool calling, agentes, vision general, audio ni razonamiento multi-paso en lenguaje natural.
 
 ## Casos de uso
 
-- Investigación en destilación de world-action models: usar las variantes `apm`, `original-field-projected` y `restart-no-field` para comparar el efecto del ajuste de campo instantáneo frente a variantes sin campo, con presupuestos de 1, 2 y 4 pasos.
-- Reproducción de resultados de manipulación bimanual: materializar una variante con `tools/materialize.py` usando la base declarada y el adaptador de matching, y evaluarla en el entorno de simulación original (assets no incluidos en el repo).
-- Despliegue con presupuesto de pasos reducido: emplear el estudiante destilado a 1 paso para reducir latencia de inferencia en políticas de control, comparándolo con el profesor de referencia.
-- Auditoría de integridad de pesos: verificar `manifest.json`, `audit.json`, `checksums.sha256` y `verification/` para confirmar que los tensores publicados coinciden con el EMA inmutable de origen.
-- Estudio de guiado compuesto: analizar el efecto de CFG de vídeo/acción 5/1 y del dropout de condición de texto 0,1 en la calidad de las trayectorias generadas.
-- Base para nuevas variantes de destilación: partir de `bases/stage2-original-no-field` y aplicar adaptadores de matching para experimentar con proyección de gradiente con prioridad de anclaje.
-- Docencia e investigación sobre eficiencia en robótica: usar el repositorio como ejemplo de publicación de artefactos auditables de destilación, con trazabilidad byte a byte.
+- Investigacion en destilacion de modelos de mundo-accion: el repositorio permite reproducir las variantes auditadas del articulo y comparar el efecto del ancla de punto final y la proyeccion de gradiente con prioridad de ancla.
+- Manipulacion bimanual en simulacion: los pesos del estudiante con 1, 2 o 4 pasos permiten evaluar el compromiso entre fidelidad de trayectoria y coste de inferencia en entornos simulados, siempre que se aporten los assets del simulador, que no se redistribuyen.
+- Despliegue de bajo presupuesto computacional: al reducir la integracion a 1-4 pasos, el estudiante es adecuado para escenarios con latencia estricta donde el profesor completo no cabe en el presupuesto de control.
+- Estudio de metodos de matching de campos de direccion: la variante `apm` frente a `original-no-field` y `restart-no-field` sirve como ablacion controlada para medir la contribucion de cada componente.
+- Auditoria de artefactos de investigacion: el uso de `manifest.json`, `audit.json` y `checksums.sha256` permite validar la integridad de los pesos antes de integrarlos en un pipeline experimental.
+- Base para fine-tuning posterior: al estar bajo Apache 2.0 y en safetensors, los pesos pueden adaptarse a nuevas tareas de manipulacion, aunque el autor no distribuye el estado de entrenamiento necesario para reanudar el proceso original.
 
 ## Benchmarks y rendimiento
 
@@ -55,31 +67,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repo es de 27,1 GB, lo que da una cota inferior orientativa del espacio de almacenamiento necesario para los pesos en safetensors, pero no se especifica el reparto por variante ni el consumo en memoria durante la inferencia.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no disponible.
-- Opciones de despliegue: no disponible. El flujo documentado es la materialización con `tools/materialize.py` a partir de una base y un artefacto de variante, no un servidor de inferencia estándar (vLLM, llama.cpp, Ollama, TGI).
-- Latencia y throughput estimados: no disponible. El método declara presupuestos de 1, 2 y 4 pasos, pero no se publican cifras de latencia.
+- VRAM estimada para inferencia: no disponible. El repositorio pesa 27,1 GB en safetensors, lo que da una cota inferior aproximada de memoria para cargar los pesos en precision nativa; el pico real depende del backbone y de la resolucion de video, no documentados.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU de consumo: no disponible; con 27,1 GB de pesos, la carga completa no cabe en GPUs de 24 GB sin cuantizacion o sharding, pero no se documentan opciones de cuantizacion.
+- Opciones de despliegue: el autor indica materializacion con `tools/materialize.py` y el codigo del proyecto; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput: no disponibles; el unico dato de coste es el numero de pasos de integracion del estudiante (1, 2 o 4).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (world-action models destilados para manipulación bimanual), ni datos de parámetros, contexto o rendimiento de alternativas.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria con parametros, contexto o resultados de benchmarks verificables.
 
 ## Limitaciones y advertencias
 
-- Estado del repositorio: el propio autor lo marca como "uploading / incomplete"; el código de matching aún no es público, por lo que la materialización de variantes no es reproducible todavía.
-- Variante ausente: `restart-field-no-projection` no se publica porque no se encontró un checkpoint EMA inmutable que cumpliera el predicado formal; no debe interpretarse como equivalente a las variantes auditadas.
-- Pesos incompletos: solo se incluyen tensores de inferencia target/EMA; no hay pesos online, estados de optimizador o scheduler, estado de recuperación, datasets, assets de simulador ni el profesor LingBot-VA, lo que impide entrenamiento o evaluación completa solo con este repo.
-- Idiomas: no disponibles; no es un modelo de lenguaje, por lo que no aplica soporte multilingüe.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinación: no disponible en el sentido de generación de texto; en robótica el riesgo equivalente sería la generación de acciones inválidas, sobre lo que no se aporta información.
-- Licencia: Apache-2.0 permite uso comercial, pero la ausencia de código de materialización y de datasets/assets de simulación limita la explotación práctica.
-- Producción: sin benchmarks, sin cifras de latencia y con estado incompleto, no es recomendable para despliegue en producción sin validación adicional.
+- El repositorio esta marcado como "uploading / incomplete"; no debe tratarse como un artefacto estable ni listo para produccion.
+- La variante `restart-field-no-projection` no se publica por no existir un checkpoint EMA que cumpla el predicado formal; no debe sustituirse por el checkpoint auxiliar Clean/Random.
+- No se redistribuyen los pesos online, estados de optimizador y scheduler, estado de recuperacion del entrenador, datasets, assets de simulador ni el profesor LingBot-VA, lo que impide reproducir el entrenamiento completo solo con este repositorio.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma; al ser un modelo de accion robotica, el riesgo relevante es de seguridad fisica en el entorno de despliegue, no de generacion de texto.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion sobre el backbone y los datos de entrenamiento limita la evaluacion de riesgos para produccion.
+- El dropout de condicion de texto (0,1) no es una escala de guiado; confundirlos altera el comportamiento de inferencia.
+- No hay informacion sobre cuantizacion, por lo que el despliegue en hardware limitado requiere validacion propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/JIAlonglong/Anchored-Path-Matching
-- Paper: no disponible
-- Blog: no disponible
-- Repositorio de código: no disponible (el autor indica que el código de matching aún no es público)
-- Demos: no disponible
+- Modelo en Hugging Face: https://huggingface.co/JIAlonglong/Anchored-Path-Matching
+- Articulo: https://huggingface.co/papers/2611.22592
+- Pagina del proyecto: https://jialonglong.github.io/Anchored-Path-Matching/
+- Codigo: https://github.com/JIAlonglong/Anchored-Path-Matching

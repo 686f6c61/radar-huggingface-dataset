@@ -2,80 +2,89 @@
 
 ## Resumen
 
-MiniVLA-clawgrab-ppo-60it-detachcriticfalse es un checkpoint de un modelo de visión-lenguaje-acción (VLA) de escala muy reducida, publicado por el usuario aegean-ai en Hugging Face. Según los datos reales de los pesos en safetensors, el modelo contiene 915.853 parámetros, lo que lo sitúa en el rango de los modelos de política ligeros pensados para control robótico en entornos con recursos limitados, no en el de los grandes modelos de lenguaje.
+MiniVLA es un modelo de visión-lenguaje-acción (VLA) desarrollado por aegean-ai, orientado al control de agentes robóticos o entornos simulados mediante políticas de acción. Esta variante concreta, `minivla-clawgrab-ppo-60it-detachcriticfalse`, es el resultado de un ajuste fino con PPO (Proximal Policy Optimization) sobre una política previa entrenada por clonación de comportamiento (behavioral cloning), partiendo del checkpoint `aegean-ai/minivla-clawgrab-bc@v1`. El objetivo declarado es optimizar la recompensa de entrega (*sparse delivery reward*) en la tarea "clawgrab".
 
-La model card indica que se trata de un ajuste fino mediante PPO (optimización de política proximal) sobre una recompensa de entrega dispersa, partiendo de una política entrenada previamente por imitación (behavioral cloning). La variante concreta, identificada en el nombre como "detachcriticfalse", corresponde a una configuración en la que el gradiente del crítico no se separa del tronco de la red, un detalle de implementación relevante para quienes reproduzcan el entrenamiento.
+El modelo es relevante como ejemplo de aplicación de aprendizaje por refuerzo sobre políticas VLA pequeñas: con solo 915.853 parámetros totales según los pesos en safetensors, se posiciona como un modelo experimental de bajo coste computacional, adecuado para iterar rápidamente en entornos de investigación. La variante concreta se distingue por no desacoplar el gradiente del crítico (`detach_critic: False`), es decir, que el gradiente del crítico fluye hacia el tronco de la red, lo que afecta a cómo se actualiza la representación compartida durante el entrenamiento.
 
-El interés del checkpoint es fundamentalmente de investigación: documenta una iteración concreta (60 iteraciones de PPO) dentro de una campaña de ajuste por refuerzo sobre una tarea de manipulación denominada "clawgrab". No hay información publicada sobre benchmarks, idiomas ni pipeline de uso, y el repositorio no registra descargas ni interacciones, por lo que debe tratarse como material experimental más que como un modelo listo para producción.
+La información pública disponible es escasa: no se especifican arquitectura detallada, idiomas, pipeline ni benchmarks formales más allá del historial de entrenamiento. La licencia es Apache 2.0 y los pesos están en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de visión-lenguaje-acción, VLA, según el nombre; detalles internos no publicados) |
+| Arquitectura | no disponible (modelo VLA; detalles de red no publicados) |
 | Parametros totales | 915.853 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (horizonte de entrenamiento: 64 pasos) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo. Por el nombre (MiniVLA) y por el pipeline de entrenamiento, se trata de una política de visión-lenguaje-acción de tamaño muy reducido (menos de un millón de parámetros) que procesa observaciones visuales y produce acciones, presumiblemente en un entorno de simulación de manipulación robótica. No se detalla el tipo de tronco (transformer, CNN o híbrido), ni la resolución de entrada, ni la dimensionalidad del espacio de acciones.
+El modelo parte de una política de clonación de comportamiento (`minivla-clawgrab-bc@v1`) y se ajusta con PPO durante 60 iteraciones. La configuración de entrenamiento incluye: clip 0.2, gamma 0.99, lambda (GAE) 0.95, learning rate 3e-05, minibatch de 1024, 128 entornos paralelos, 4 épocas por iteración, horizonte de 64 pasos, temperatura 0.5, `max_kl` 0.01 y `critic_warmup` de 5 iteraciones. La variante se distingue por `detach_critic: False`, lo que permite que el gradiente del crítico se propague al tronco compartido de la red, en lugar de quedar aislado.
 
-El entrenamiento consta de dos fases según la model card: primero una política de behavioral cloning y después un ajuste con PPO contra una recompensa de entrega dispersa ("sparse delivery reward"), ejecutado durante 60 iteraciones. La variante "detachcriticfalse" indica que el gradiente del crítico fluye hacia el tronco compartido en lugar de detenerse. La model card solo aporta una tabla con una métrica denominada "history" descrita como "list of 7 values", sin valores numéricos ni curvas de aprendizaje, de modo que no es posible evaluar la evolución del entrenamiento.
+No se detalla la arquitectura interna (componentes de visión, codificador de lenguaje, cabeza de acción), el volumen de datos de entrenamiento ni la composición del dataset. La innovación técnica destacable es el propio procedimiento de ajuste RL sobre una política VLA de tamaño muy reducido, con métricas de entrega registradas por iteración (rollout y greedy) y divergencia KL aproximada controlada.
 
 ## Capacidades
 
-- Control de política para una tarea de manipulación concreta ("clawgrab") en un entorno de simulación, a partir de observaciones visuales.
-- Ajuste por refuerzo con PPO sobre recompensa dispersa, lo que sugiere capacidad de aprendizaje de secuencias de acciones con señal de recompensa escasa.
-- Punto de partida desde behavioral cloning: puede emplearse como referencia para comparar políticas inicializadas por imitación frente a políticas refinadas por RL.
-- No hay evidencia de soporte de tool calling, function calling, razonamiento multi-paso, capacidades multilingües ni modo de pensamiento.
-- No se documentan capacidades de generación de texto, código, matemáticas, visión general, audio ni agentes conversacionales.
+- Control de política de acción en un entorno de tarea específica ("clawgrab") con recompensa de entrega.
+- Toma de decisiones secuenciales a lo largo de un horizonte de 64 pasos.
+- Aprendizaje por refuerzo con PPO sobre una política preentrenada por imitación.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes multi-paso ni multilingüismo.
+- No se documenta modo de razonamiento (thinking) ni capacidades de audio.
 
 ## Casos de uso
 
-- Reproducción de experimentos de RL para robótica: el checkpoint permite comparar la variante con gradiente del crítico acoplado al tronco frente a variantes con crítico separado, dentro de la misma campaña de 60 iteraciones.
-- Investigación en aprendizaje por imitación seguido de refinamiento: sirve como ejemplo de pipeline behavioral cloning + PPO en una tarea de entrega con recompensa dispersa.
-- Docencia y divulgación: con menos de un millón de parámetros, es un caso manejable para explicar el flujo completo de un VLA y el efecto de decisiones de diseño como el detach del crítico.
-- Evaluación de estabilidad de PPO: al ser una iteración intermedia de una campaña, permite analizar la varianza del entrenamiento y la sensibilidad a hiperparámetros.
-- Integración en simuladores de manipulación: puede cargarse como política de referencia en un entorno tipo clawgrab para generar trayectorias base.
-- Estudio de recompensas dispersas: útil para analizar técnicas de shaping o de crédito de recompensa en tareas donde la señal llega solo al final del episodio.
+- Investigación en aprendizaje por refuerzo para robótica: servir como punto de partida reproducible para estudiar el efecto de `detach_critic` en la estabilidad del entrenamiento PPO sobre políticas VLA pequeñas.
+- Experimentos de comparación de variantes: al existir un checkpoint base de clonación de comportamiento, permite medir la mejora (o degradación) atribuible al ajuste RL en la tarea de entrega.
+- Prototipado rápido en simulación: con menos de un millón de parámetros, se puede entrenar y evaluar en bucles cortos con recursos limitados.
+- Docencia y divulgación: el historial de métricas por iteración (rollout_delivery, greedy_delivery, approx_kl) facilita explicar la dinámica de PPO en un caso real.
+- Evaluación de recompensas dispersas: útil para estudiar cómo evoluciona la señal de entrega cuando la recompensa es escasa, como muestra la curva de 0.633 a 0.397 en rollout_delivery.
+- Reproducción de experimentos: la configuración completa (semilla 0, hiperparámetros) permite replicar el entrenamiento y verificar resultados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente incluye una tabla con la métrica "history" descrita como "list of 7 values", sin cifras ni comparaciones.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor proporciona únicamente el historial de entrenamiento con métricas de la tarea:
+
+| Iteracion | rollout_delivery | greedy_delivery | approx_kl |
+|---|---|---|---|
+| 1 | 0.633 | 0.506 | 0.0417 |
+| 10 | 0.147 | 0.164 | 0.0183 |
+| 20 | 0.155 | 0.178 | 0.0152 |
+| 30 | 0.234 | 0.214 | 0.00741 |
+| 40 | 0.241 | 0.244 | 0.0066 |
+| 50 | 0.335 | 0.332 | 0.0073 |
+| 60 | 0.397 | 0.438 | 0.00678 |
+
+Se observa una caída inicial de la métrica de entrega entre las iteraciones 1 y 10, seguida de una recuperación progresiva hasta 0.397 (rollout) y 0.438 (greedy) en la iteración 60, con una KL aproximada decreciente y estabilizada en torno a 0.0068.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 dado el tamaño de 915.853 parámetros (unos 3,7 MB en fp32, 1,8 MB en fp16), más el coste del codificador visual y del entorno de simulación, que no se detalla.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente para los pesos; el cuello de botella real será el simulador de robótica asociado.
-- Cabe en GPU de consumo: sí, en cualquier tarjeta moderna (RTX 3060, RTX 4090, etc.), e incluso en CPU para la inferencia de la política.
-- Opciones de despliegue: carga directa con la librería de transformers o con el framework de entrenamiento original (no especificado); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para este tipo de política.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 dado el tamaño de 915.853 parámetros (aproximadamente 3,7 MB solo en pesos); el consumo real dependerá del codificador visual y del entorno, no documentados.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere A100 ni H100.
+- Cabe en GPU consumer: sí, con amplio margen (por ejemplo, RTX 3060 o superior).
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un modelo VLA de política, el despliegue habitual sería mediante el código de entrenamiento/evaluación del autor.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MiniVLA-clawgrab-ppo-60it-detachcriticfalse | 915.853 | no disponible | VLA para clawgrab | apache-2.0 | Hugging Face |
-| Modelos VLA de gran escala (p. ej. familias OpenVLA o RT-2) | miles de millones | no disponible | control robótico general | variable | pública en algunos casos |
-| Políticas ligeras de RL para manipulación | miles a millones | no disponible | tareas específicas | variable | variable |
-
-No se dispone de datos de rendimiento del modelo ni de alternativas directamente comparables dentro de la misma campaña, por lo que la comparación cuantitativa no está disponible.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (VLA de política para tarea "clawgrab") con parámetros, contexto y licencia verificables.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental de muy baja difusión (0 descargas, 0 likes) y sin documentación técnica detallada; no debe usarse en producción sin validación propia.
-- La model card no describe la arquitectura, los datos de entrenamiento, el entorno de simulación ni el espacio de acciones, lo que impide evaluar su generalización.
-- Específico de una única tarea ("clawgrab") y de un único pipeline de recompensa; no se espera transferencia a otras tareas sin reentrenamiento.
-- No hay información sobre sesgos, alucinación ni comportamiento fuera de distribución; en un VLA, el riesgo principal es la ejecución de acciones inseguras en entornos físicos.
-- La licencia apache-2.0 permite uso comercial, pero la ausencia de garantías y de documentación hace recomendable tratar el checkpoint como material de investigación.
-- No se especifican idiomas ni capacidades lingüísticas; no debe evaluarse como modelo de lenguaje.
+- Especialización extrema: el modelo está ajustado para una única tarea ("clawgrab") y no es un modelo de propósito general.
+- Métricas de entrega moderadas: el mejor valor registrado es 0.438 (greedy) en la iteración 60, lejos de una política resuelta.
+- Caída inicial de rendimiento: entre las iteraciones 1 y 10 la métrica de entrega baja de 0.633 a 0.147, lo que sugiere inestabilidad durante el ajuste RL.
+- Sin información sobre sesgos, alucinación o comportamiento fuera de distribución; al ser un modelo de acción, el riesgo principal es la ejecución de políticas subóptimas en el entorno.
+- Idiomas y contexto no documentados; no debe asumirse soporte multilingüe ni ventanas de contexto largas.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- Repositorio de 0.0 GB y solo 26 descargas: ecosistema mínimo, sin validación externa conocida.
+- Fecha de creación registrada en 2026-12-10: conviene verificar la vigencia y procedencia del checkpoint antes de usarlo en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aegean-ai/minivla-clawgrab-ppo-60it-detachcriticfalse
-- No se han encontrado en la búsqueda web papers, blogs, repositorios ni demos adicionales asociados a este checkpoint.
+- Checkpoint base (clonación de comportamiento): https://huggingface.co/aegean-ai/minivla-clawgrab-bc
+- Página del autor sobre PPO para VLA: https://aegean.ai/aiml-common/lectures/vla/ppo-vla

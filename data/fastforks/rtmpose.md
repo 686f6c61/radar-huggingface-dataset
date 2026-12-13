@@ -2,90 +2,101 @@
 
 ## Resumen
 
-RTMPose es un modelo de estimación de pose humana 2D en tiempo real desarrollado originalmente por Jiang et al. (2023) en el ecosistema OpenMMLab. El repositorio `fastforks/rtmpose` es una tarjeta de modelo (model card) que no aloja pesos: actúa como envoltorio de los checkpoints oficiales de los autores, descargándolos desde los enlaces de OpenMMLab y verificándolos mediante SHA-256. La librería `fastforks` proporciona una implementación portada desde mmpose sin dependencia de mmpose ni mmcv, con backends `portable` y `kernels`.
+RTMPose es un modelo de estimación de pose humana 2D en tiempo real desarrollado originalmente por Jiang et al. (2023) en el marco de OpenMMLab. El repositorio `fastforks/rtmpose` no aloja pesos propios, sino que actúa como model card y punto de distribución: descarga los pesos de los autores originales desde OpenMMLab y los verifica contra hashes SHA-256. La arquitectura combina un backbone CNN CSPNeXt con una cabeza SimCC que clasifica las coordenadas x e y como bins unidimensionales a resolución de medio píxel, evitando el uso de mapas de calor (heatmaps).
 
-La arquitectura combina un backbone CNN CSPNeXt con una cabeza SimCC, que clasifica las coordenadas x e y como bins 1D a resolución de medio píxel en lugar de usar mapas de calor. El modelo opera en modo top-down: recibe una imagen RGB y una caja delimitadora por persona, recorta cada región a 256x192 (o 384x288) y devuelve los keypoints con sus puntuaciones de confianza. Existen variantes para cuerpo (17 keypoints COCO), COCO-WholeBody (133 keypoints, incluyendo pies, cara y manos), Halpe26, mano (21 keypoints), cara (106 landmarks) y animales (17 keypoints AP-10K).
+El modelo sigue un paradigma top-down: recibe una imagen RGB y una caja delimitadora por persona, recorta cada instancia a 256×192 (o 384×288) y devuelve los keypoints con sus puntuaciones de confianza. Existen variantes para 17 keypoints COCO (body7), 133 keypoints COCO-WholeBody (DWPose y RTMW), 26 keypoints Halpe (cuerpo y pies), 21 keypoints de mano, 106 landmarks faciales y 17 keypoints de animales (AP-10K).
 
-Su relevancia radica en que ofrece estimación de pose de alta precisión con latencia propia de tiempo real, licencia Apache-2.0 para todos los checkpoints y uso comercial permitido. Es la base de los preprocesadores openpose de ControlNet (variantes DWPose) y una opción consolidada para pipelines de visión por computador en producción.
+Su relevancia actual radica en que ofrece estimación de pose de alta precisión con latencia muy baja, licencia Apache-2.0 y sin dependencia de mmpose ni mmcv, lo que facilita su integración en pipelines de producción. La familia DWPose es además la base de los preprocesadores openpose de ControlNet, lo que la vincula directamente a flujos de generación de imagen condicionada por pose.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN CSPNeXt (backbone) + cabeza SimCC con gated attention unit |
-| Parametros totales | no disponible (variantes t/s/m/l; cifras exactas no publicadas en la informacion) |
+| Arquitectura | CNN CSPNeXt (backbone) + cabeza SimCC (clasificación 1D por keypoint); RTMW añade cuello PAFPN y cabeza a dos escalas |
+| Parametros totales | no disponible (variantes t, s, m, l; cifras exactas no publicadas en la información) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada 256x192 o 384x288 por recorte) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de vision, independiente del idioma) |
+| Idiomas soportados | no aplica (modelo de visión) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.pth` (PyTorch, checkpoints de los autores, no alojados en el repo) |
+| Formato de pesos | `.pth` (PyTorch); el repo no aloja pesos, solo referencias y hashes SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-RTMPose emplea un backbone CNN CSPNeXt seguido de una cabeza SimCC. En lugar de predecir mapas de calor, la cabeza aplica una gated attention unit sobre un token por keypoint y clasifica las coordenadas x e y como bins 1D a resolución de medio píxel. El pipeline es top-down: un detector de personas (por ejemplo, `fastforks.detection`) proporciona las cajas, y el modelo procesa cada recorte de forma independiente.
+El backbone es una CSPNeXt CNN que extrae características del recorte de persona. La cabeza SimCC proyecta esas características mediante una unidad de atención con compuerta sobre un token por keypoint y, a continuación, clasifica las coordenadas x e y como bins 1D a resolución de medio píxel, en lugar de regresar mapas de calor. Las variantes RTMW incorporan un cuello PAFPN y una cabeza a dos escalas sobre el mismo backbone para mejorar la precisión en los 133 keypoints de COCO-WholeBody.
 
-Las variantes `body7` se entrenaron sobre siete conjuntos de datos públicos de pose y devuelven los 17 keypoints COCO. Las variantes `dwpose` (Yang et al., 2023) se destilaron sobre COCO-WholeBody y UBody y devuelven 133 keypoints (cuerpo, pies, cara y ambas manos); son el modelo de pose de los preprocesadores openpose de ControlNet. Las variantes `rtmw` (Jiang et al., 2024) añaden un cuello PAFPN y una cabeza a dos escalas sobre el mismo backbone, entrenadas sobre 14 conjuntos de datos, y devuelven los mismos 133 keypoints con mayor precisión. El repositorio portado expone `module()` para mapear recortes a logits SimCC.
+Los checkpoints body7 se entrenan sobre siete datasets públicos de pose y devuelven los 17 keypoints COCO. Los DWPose (Yang et al. 2023) se destilan sobre COCO-WholeBody y UBody y devuelven los 133 keypoints (cuerpo, pies, cara y ambas manos). Los RTMW (Jiang et al. 2024) se entrenan sobre 14 datasets. Los checkpoints `-halpe26`, `-hand5`, `-face6` y `-ap10k` cubren dominios específicos (cuerpo y pies, mano, cara y animales). El código está vendorizado desde mmpose en el commit `5408bc76f5b8`, sin dependencia de mmpose ni mmcv, y la función portable `module()` mapea recortes a logits SimCC.
 
 ## Capacidades
 
-- Estimación de pose humana 2D top-down en tiempo real a partir de una imagen RGB y una caja por persona.
-- Detección de 17 keypoints COCO (variantes `body7` y `dwpose`).
-- Detección de 133 keypoints COCO-WholeBody: cuerpo, pies, cara y ambas manos (variantes `dwpose` y `rtmw`).
-- Variantes especializadas: Halpe26 (cuerpo + pies, 26 keypoints), mano (21 keypoints sobre caja de mano), cara (106 landmarks sobre caja de cara) y animales (17 keypoints sobre caja de animal, AP-10K).
-- Salidas con puntuación de confianza por keypoint (`keypoints`, `keypoint_scores`, `boxes`, `scores`).
-- Backends `portable` y `kernels` (este último con kernels propios en `fastforks/kernels`).
-- No soporta tool calling, agentes, generación de texto ni capacidades multilingües: es un modelo puramente de visión.
+- Estimación de pose humana 2D top-down en tiempo real a partir de una imagen y una caja por persona.
+- Detección de 17 keypoints COCO (variantes body7) y 133 keypoints COCO-WholeBody (DWPose y RTMW: cuerpo, pies, cara y manos).
+- Variantes especializadas: 26 keypoints Halpe (cuerpo y pies), 21 keypoints de mano, 106 landmarks faciales y 17 keypoints de animal (AP-10K).
+- Salida de keypoints con puntuaciones de confianza por persona, además de cajas y scores.
+- Dos backends de ejecución: `portable` y `kernels` (kernels CUDA publicados en `fastforks/kernels`).
+- Verificación de integridad de pesos mediante SHA-256.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión.
 
 ## Casos de uso
 
-- Análisis deportivo automatizado: extracción de la pose de atletas fotograma a fotograma para calcular ángulos articulares y detectar errores de técnica, aprovechando la latencia de tiempo real de las variantes `t`/`s`.
-- Control de calidad en ergonomía industrial: monitorización de posturas de operarios en cámara fija para detectar posturas de riesgo, usando la variante `body7` con 17 keypoints.
-- Generación de mapas openpose para ControlNet: las variantes `dwpose` producen los 133 keypoints COCO-WholeBody que alimentan los preprocesadores openpose de ControlNet para generación de imágenes condicionada por pose.
-- Animación y captura de movimiento: las variantes `dwpose` y `rtmw` con keypoints de manos y cara permiten reconstruir gestos completos para rigging o avatares.
-- Análisis de lenguaje de signos y gestos: la variante `rtmpose-m-hand5` (21 keypoints por mano) combinada con la de cara (106 landmarks) permite estudiar gestos manuales y expresiones faciales.
-- Seguridad y vigilancia: detección de caídas o posturas anómalas en tiempo real mediante las variantes ligeras (`t`, `s`) desplegadas en GPU de consumo.
-- Análisis de comportamiento animal: la variante `rtmpose-m-ap10k` estima la pose de animales sobre cajas delimitadoras para estudios de etología o monitorización de ganado.
+- Análisis deportivo: estimar la posición de articulaciones en vídeo de entrenamiento para calcular ángulos y detectar errores de técnica, usando las variantes body7 o halpe26 con recortes a 256×192 para mantener latencia baja.
+- Motion capture y animación: extraer esqueletos de 133 keypoints (incluidas manos y cara) con DWPose o RTMW para retargeting en motores de animación o avatares.
+- Generación de imagen condicionada por pose: usar DWPose como extractor de pose para los preprocesadores openpose de ControlNet, ya que es la familia empleada por esos flujos.
+- Vigilancia y seguridad: detección de caídas o posturas anómalas en streams de cámara, combinando el detector de personas (`fastforks.detection`) con el modelo de pose por recortes.
+- Ergonomía y análisis postural en entornos industriales: medir ángulos de tronco y extremidades sobre imágenes de cámara fija para evaluar riesgos posturales.
+- Rehabilitación y fisioterapia: seguimiento de ejercicios con landmarks de mano y cuerpo para verificar la ejecución correcta de movimientos.
+- Análisis de gestos e interacción: usar la variante `-hand5` (21 keypoints) para reconocimiento de gestos en interfaces hombre-máquina.
+- Bienestar animal: estimar pose de animales con la variante `-ap10k` (17 keypoints) en estudios de comportamiento o monitorización de ganado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion. Al ser un modelo CNN de tamaño pequeño a medio con entradas de 256x192 o 384x288, la huella de memoria es reducida, pero no se aportan cifras concretas.
-- GPU recomendadas: no disponible. El tag `cuda` indica soporte de aceleración por GPU.
-- Cabe en GPU de consumo: previsiblemente sí para las variantes `t`/`s`/`m`, aunque no se confirma con cifras en la informacion.
-- Opciones de despliegue: librería `fastforks` (backends `portable` y `kernels`), con pesos PyTorch `.pth` de OpenMMLab. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; por el tamaño de los recortes (256×192 o 384×288) y la naturaleza CNN del modelo, la huella de memoria es reducida, pero no se aportan cifras concretas.
+- GPU recomendadas: no disponible. El modelo declara backend CUDA, por lo que requiere GPU NVIDIA para ejecución acelerada; el backend `portable` permite ejecución alternativa.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
+- Opciones de despliegue: librería `fastforks` (backends `portable` y `kernels`); el código original es mmpose en el commit `5408bc76f5b8`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión).
+- Latencia y throughput: no disponibles; la model card describe el modelo como "real-time", pero no se aportan medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Keypoints | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Keypoints | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RTMPose (este repo) | variantes t/s/m/l | 17, 26, 21, 106 o 133 segun variante | 256x192 o 384x288 | Apache-2.0 | checkpoints en OpenMMLab, tarjeta en HF |
-| RTMW (Jiang et al., 2024) | no disponible | 133 | no disponible | Apache-2.0 (segun variantes del repo) | incluido como variantes en este repo |
-| DWPose (Yang et al., 2023) | variantes t/s/m/l | 133 | 256x192 o 384x288 | Apache-2.0 | incluido como variantes en este repo |
+| RTMPose (este repo) | variantes t/s/m/l, cifras no disponibles | 17 (body7), 133 (DWPose/RTMW), 26, 21, 106, 17 | Top-down, CSPNeXt + SimCC | Apache-2.0 | Pesos en OpenMMLab, card en Hugging Face |
+| DWPose | variantes t/s/m/l | 133 COCO-WholeBody | Destilación sobre RTMPose | Apache-2.0 | Incluido como variante en este repo |
+| RTMW | variantes, cifras no disponibles | 133 COCO-WholeBody | PAFPN + cabeza a dos escalas sobre CSPNeXt | Apache-2.0 | Incluido como variante en este repo |
 
-No se dispone de datos de benchmarks para comparar el rendimiento numérico con alternativas externas.
+No se dispone de datos de benchmarks para comparar el rendimiento numérico frente a alternativas como ViTPose, HRNet o MediaPipe Pose en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no aloja pesos: solo contiene la tarjeta de modelo. La descarga de checkpoints depende de los enlaces de OpenMMLab y de la verificación SHA-256.
-- Es un modelo top-down: requiere cajas de persona previas de un detector; errores en la detección se propagan a la estimación de pose.
-- No es un modelo generativo ni de lenguaje: no soporta texto, tool calling ni razonamiento.
-- Riesgo de fallo en poses muy ocluidas, recortes parciales o personas de muy pequeño tamaño en la imagen.
-- No se han publicado datos de sesgo en la informacion disponible; cabe esperar sesgos heredados de los conjuntos de datos de entrenamiento (COCO, COCO-WholeBody, UBody, Halpe, AP-10K, etc.).
-- La licencia Apache-2.0 permite uso comercial en todas las variantes listadas, pero conviene verificar la licencia de los datasets de entrenamiento subyacentes si se redistribuyen pesos.
-- No se documentan límites de idioma porque no aplica; el rendimiento puede variar según la distribución demográfica de las imágenes de entrada.
+- El repositorio no contiene pesos: solo la model card y las referencias de descarga; la disponibilidad depende de los servidores de OpenMMLab.
+- Es un modelo top-down: requiere cajas de persona como entrada, por lo que la calidad depende del detector previo y no detecta personas por sí mismo.
+- No es un modelo de lenguaje: no soporta texto, tool calling ni razonamiento; las filas de contexto e idiomas no aplican.
+- Riesgo de fallo en poses muy ocluidas, recortes parciales o personas de muy pequeño tamaño en la imagen, inherente al enfoque top-down.
+- Los keypoints faciales (106) y de mano (21) solo están disponibles en las variantes específicas; las variantes body7 no los cubren.
+- No se han publicado métricas de sesgo ni evaluaciones de robustez demográfica en la información disponible.
+- Licencia Apache-2.0 permite uso comercial según la tabla de variantes de la model card, pero conviene verificar la licencia de cada peso original en OpenMMLab antes de desplegar.
+- No se documentan requisitos de hardware ni latencias, lo que dificulta dimensionar infraestructura sin pruebas propias.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fastforks/rtmpose
+- Model card en Hugging Face: https://huggingface.co/fastforks/rtmpose
 - Repositorio de código fastforks: https://github.com/kleinicke/fastforks
 - Kernels del backend `kernels`: https://huggingface.co/fastforks/kernels
 - Código original mmpose (commit `5408bc76f5b8`): https://github.com/open-mmlab/mmpose
-- Pesos DWPose-L 256x192: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-l_simcc-ucoco_dw-ucoco_270e-256x192-4d6dfc62_20230728.pth
-- Pesos RTMPose-L body7 256x192: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-l_simcc-body7_pt-body7_420e-256x192-4dba18fc_20230504.pth
-- Pesos RTMPose-M hand5 256x256: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-hand5_pt-aic-coco_210e-256x256-74fb594_20230320.pth
-- Pesos RTMPose-M AP-10K 256x256: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-ap10k_pt-aic-coco_210e-256x256-7a041aa1_20230206.pth
+- Pesos DWPose-L 256×192: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-l_simcc-ucoco_dw-ucoco_270e-256x192-4d6dfc62_20230728.pth
+- Pesos DWPose-L 384×288: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-l_simcc-ucoco_dw-ucoco_270e-384x288-2438fd99_20230728.pth
+- Pesos DWPose-M 256×192: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-ucoco_dw-ucoco_270e-256x192-c8b76419_20230728.pth
+- Pesos DWPose-S 256×192: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-s_simcc-ucoco_dw-ucoco_270e-256x192-3fd922c8_20230728.pth
+- Pesos DWPose-T 256×192: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-t_simcc-ucoco_dw-ucoco_270e-256x192-dcf277bf_20230728.pth
+- Pesos RTMPose-L body7 256×192: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-l_simcc-body7_pt-body7_420e-256x192-4dba18fc_20230504.pth
+- Pesos RTMPose-L body7 384×288: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-l_simcc-body7_pt-body7_420e-384x288-3f5a1437_20230504.pth
+- Pesos RTMPose-M body7 256×192: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-body7_pt-body7_420e-256x192-e48f03d0_20230504.pth
+- Pesos RTMPose-M body7 384×288: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-body7_pt-body7_420e-384x288-65e718c4_20230504.pth
+- Pesos RTMPose-M AP-10K 256×256: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-ap10k_pt-aic-coco_210e-256x256-7a041aa1_20230206.pth
+- Pesos RTMPose-M face6 256×256: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-face6_pt-in1k_120e-256x256-72a37400_20230529.pth
+- Pesos RTMPose-M hand5 256×256: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-hand5_pt-aic-coco_210e-256x256-74fb594_20230320.pth
+- Hashes completos (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/pose/models/rtmpose/card.toml

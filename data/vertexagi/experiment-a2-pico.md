@@ -2,131 +2,110 @@
 
 ## Resumen
 
-Experiment A2 Pico es un transformer decoder-only de 1.009.920 parametros entrenado desde cero por VertexAGI sobre el corpus tinyshakespeare (aproximadamente 1 millon de caracteres). Se trata de la continuacion del experimento A1 Pico del mismo autor: la arquitectura es identica, pero el entrenamiento se alargo de 3.000 a 12.000 iteraciones (4 veces mas) para medir hasta donde llegaba la misma combinacion de modelo diminuto y dataset diminuto. El modelo tiene 160 dimensiones de hidden, 3 capas, 4 cabezas de atencion, contexto de 128 tokens y un vocabulario de 65 simbolos a nivel de caracter.
+Experiment A2 Pico es un transformer decoder-only de 1.009.920 parámetros entrenado desde cero por VertexAGI sobre el dataset tinyshakespeare. Se trata de un experimento de investigación sin ánimo de producción, cuyo único propósito declarado es replicar la arquitectura de Experiment A1 Pico pero entrenando cuatro veces más pasos (12.000 iteraciones frente a 3.000) para observar el efecto del entrenamiento prolongado en un modelo y dataset diminutos.
 
-No es un modelo de produccion ni forma parte de ninguna linea comercial del autor: la propia model card lo describe como "for-fun". Su interes es metodologico, no funcional. La contribucion principal del experimento es un resultado negativo bien documentado: a partir de la iteracion ~6.500 la perdida de validacion se estanca y oscila en la banda 1,60-1,63 mientras la perdida de entrenamiento sigue bajando hasta 1,2538, la firma clasica de sobreajuste. Con ~98 millones de tokens de actualizaciones de gradiente sobre un corpus de ~1 millon de caracteres, el modelo vio el mismo texto mas de 90 veces.
+El modelo emplea una tokenización a nivel de carácter con un vocabulario de 65 símbolos y una ventana de contexto de 128 tokens. La arquitectura es un transformer clásico estilo nanoGPT con 3 capas, dimensión oculta de 160, 4 cabezas de atención y una capa intermedia SwiGLU de 480. Los pesos se distribuyen en fp32 dentro de un único fichero `pico.safetensors` de 4 MB, empaquetado para el runtime MLX de Apple Silicon.
 
-Es relevante ahora porque sirve como caso de estudio reproducible y de coste minimo (727 segundos de entrenamiento) sobre un problema que afecta a equipos con presupuestos grandes: entrenar mas tiempo no equivale a generalizar mejor. La licencia MIT y el formato MLX lo hacen ademas util como banco de pruebas para pipelines de inference en Apple Silicon.
+Su relevancia es puramente didáctica: la model card documenta con detalle el fenómeno de sobreajuste que aparece al entrenar un modelo de ~1M de parámetros durante más de 6.500 iteraciones sobre un corpus de ~1M de caracteres. El resultado es una val loss de 1,63 en el checkpoint final, pero con una brecha train/val de 0,37 que delata memorización en lugar de generalización. No forma parte de la línea de modelos de producción de VertexAGI.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (estilo nanoGPT), con SwiGLU en la capa intermedia |
-| Parametros totales | 1.009.920 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (estilo nanoGPT) |
+| Parámetros totales | 1.009.920 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 128 tokens |
-| Tipos de cuantizacion | no disponible (no se publican variantes cuantizadas) |
-| Idiomas soportados | no disponible (no declarados; el corpus es ingles y el vocabulario es a nivel de caracter, por lo que no hay soporte multilingue real) |
+| Tipos de cuantización | no disponible (solo se publica fp32) |
+| Idiomas soportados | no disponible (entrenado solo con texto en inglés de tinyshakespeare) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repositorio etiquetado con la libreria mlx; la model card no detalla el formato de los pesos) |
-| Tamano del repo | 0,0 GB (redondeado por Hugging Face) |
-| Hidden size | 160 |
+| Formato de pesos | safetensors (MLX, fp32, 4 MB); no se proporciona GGUF |
+| Dimensión oculta | 160 |
 | Capas | 3 |
-| Cabezas de atencion | 4 |
-| Intermediate size (SwiGLU) | 480 |
-| Vocabulario | 65 (nivel de caracter) |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-17 |
+| Cabezas de atención | 4 |
+| Tamaño intermedio (SwiGLU) | 480 |
+| Vocabulario | 65 (nivel de carácter) |
+| Librería | MLX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es identica a la de Experiment A1 Pico: un transformer decoder-only de 3 capas, 160 de hidden size, 4 cabezas de atencion, capa intermedia SwiGLU de 480 y contexto de 128 tokens. El vocabulario es a nivel de caracter (65 simbolos), lo que evita cualquier tokenizador BPE y reduce el modelo a algo mas de un millon de parametros. No hay innovaciones tecnicas destacables: es una implementacion didactica de un transformer autoregresivo.
+El modelo es un transformer decoder-only de 3 capas con atención multi-cabeza de 4 cabezas y una capa feed-forward SwiGLU de tamaño intermedio 480. La dimensión oculta es 160 y el vocabulario es de 65 caracteres, lo que implica una tokenización puramente a nivel de carácter. La ventana de contexto es de 128 tokens. No se documentan innovaciones técnicas adicionales (ni decodificación especulativa, ni atención lineal, ni mezcla de expertos); se trata de una implementación canónica de nanoGPT adaptada a MLX.
 
-El entrenamiento consistio en 12.000 iteraciones con batch size 64, longitud de secuencia 128 y optimizador AdamW con learning rate 3e-3, completadas en 727 segundos. No se aplico RLHF, DPO ni ajuste por instrucciones de ningun tipo: es preentrenamiento puro de modelado de lenguaje. No se guardaron checkpoints intermedios, por lo que solo se publican los pesos finales de la iteracion 12.000, que ya esta mas alla del plateau de perdida de validacion. Segun la propia model card, el mejor checkpoint en terminos de generalizacion estaba en algun punto entre las iteraciones 6.500 y 11.500 y no se conservo. No se menciona el hardware exacto de entrenamiento, aunque la libreria MLX sugiere Apple Silicon.
+El entrenamiento consistió en 12.000 iteraciones con batch size 64 y longitud de secuencia 128, usando AdamW con learning rate 3e-3. El tiempo total de entrenamiento fue de 727 segundos. El dataset es tinyshakespeare, un corpus de dominio público de aproximadamente 1 millón de caracteres. Con 12.000 × 64 × 128 ≈ 98 millones de tokens procesados, el modelo vio el corpus completo unas 90 veces, lo que provocó un sobreajuste documentado: la val loss mejoró hasta la iteración ~6.500 (1,68 → 1,62) y después se estancó y osciló en la banda 1,60-1,63 durante las 5.500 iteraciones restantes, mientras la train loss seguía bajando de 1,37 a 1,25. No se guardaron checkpoints intermedios, por lo que solo se publican los pesos finales (iteración 12.000), ya superado el punto de mejor generalización. No se documenta RLHF, DPO ni ningún tipo de ajuste fino posterior al preentrenamiento.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva a nivel de caracter, en estilo isabelino, como continuacion de un prompt corto.
-- Reproduccion de nombres de personajes reales de Shakespeare (Henry Bolingbroke, York, Friar Laurence, Duke Vincentio, Lord Ross, Menenius) de forma no forzada, efecto atribuido al sobreajuste sobre el corpus.
-- Modelado de lenguaje puro: no hay ajuste por instrucciones, por lo que no responde a ordenes ni preguntas.
-- Sin soporte de tool calling ni function calling.
-- Sin capacidades de agente ni razonamiento multi-paso.
-- Sin capacidades multilingues: el vocabulario de 65 caracteres cubre el texto ingles del corpus.
-- Sin vision, audio ni modo de razonamiento explicito (thinking mode).
-- Sin capacidades de generacion de codigo ni de matematicas mas alla de lo que aparezca incidentalmente en el corpus.
-
-En la practica, el modelo solo sabe una cosa: continuar texto con la estadistica de tinyshakespeare. Cualquier capacidad fuera de eso debe considerarse ausente, no debil.
+- Generación de texto a nivel de carácter en el estilo del teatro isabelino (Shakespeare), con coherencia local limitada a pocas palabras.
+- Continuación de diálogos con formato de personaje (`ROMEO:`, `JULIET:`, `KING RICHARD:`), imitando la estructura de obra teatral del corpus.
+- Generación de texto con temperatura ajustable (la model card muestra ejemplos entre 0,6 y 0,9).
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agéntico.
+- No tiene capacidades multilingües: el vocabulario de 65 caracteres cubre únicamente el subconjunto de caracteres presente en tinyshakespeare.
+- No dispone de modo de razonamiento (thinking), visión, audio ni ninguna modalidad adicional.
+- No dispone de etiquetas think ni de ningún mecanismo de cadena de pensamiento.
 
 ## Casos de uso
 
-- Material docente sobre preentrenamiento desde cero: el modelo completo cabe en un fichero de pocos megabytes y se entrena en 727 segundos, lo que permite reproducir el ciclo completo (datos, tokenizacion a nivel de caracter, bucle de entrenamiento, evaluacion de perdida) en una sola sesion de clase o taller.
-- Estudio empirico del sobreajuste: comparar las curvas de perdida de A1 Pico (3.000 iteraciones) y A2 Pico (12.000 iteraciones) ofrece un ejemplo cuantificado de como la brecha train/val se abre de 0,21 a 0,37 cuando se entrena mas alla del punto util.
-- Prueba de humo de pipelines MLX: al ser un checkpoint diminuto, sirve para verificar que un entorno MLX/MLX-LM carga pesos, ejecuta generacion y no rompe la cadena de tooling antes de desplegar modelos grandes en el mismo stack.
-- Baseline de experimentos de cuantizacion: con 1.009.920 parametros se puede medir con precision la degradacion de la perplejidad al pasar de FP32 a FP16, INT8 o 4 bits sin el ruido estadistico de modelos grandes.
-- Generacion de texto estilizado para prototipos: en demos de videojuegos, ficcion interactiva o prototipos de interfaz se puede usar para producir parrafos con sabor shakespeariano a partir de un prompt como "ROMEO:", siempre con revision humana y asumiendo que el texto no tendra coherencia sostenida mas alla de unas lineas.
-- Benchmark de latencia en edge y dispositivos sin GPU: por su tamano, es un candidato para medir tiempos de generacion en Raspberry Pi, moviles o navegador y comparar frameworks (MLX, PyTorch, ONNX Runtime).
-- Pruebas de robustez de tokenizadores a nivel de caracter: permite estudiar el comportamiento de un modelo cuando la unidad de entrada es el caracter, con prompts con ruido, mayusculas mezcladas o puntuacion atipica.
-- Test de integracion continua con requisitos minimos: al ocupar unos pocos megabytes, se puede incluir como caso de regresion en CI para verificar que una nueva version del runtime de inference produce exactamente la misma salida con la misma semilla y temperatura.
+- Docencia sobre sobreajuste en modelos de lenguaje: el modelo y su model card constituyen un caso de estudio reproducible de la brecha train/val y del estancamiento de la val loss al repetir un corpus pequeño durante decenas de épocas. Adecuado porque los datos de entrenamiento completos están documentados iteración a iteración.
+- Experimentación con el runtime MLX en Apple Silicon: sirve para validar pipelines de carga, inferencia y muestreo con `mlx-lm` en un fichero de solo 4 MB, sin necesidad de GPU dedicada ni de descargas grandes.
+- Pruebas de integración de extremo a extremo en CI: al ser un modelo de 4 MB con licencia MIT, se puede incluir en tests automatizados que verifiquen que un pipeline de inferencia arranca, genera tokens y devuelve resultados deterministas con una semilla fija.
+- Reproducción de experimentos de preentrenamiento desde cero: el modelo sirve como línea base para comparar variantes de arquitectura, learning rate o número de iteraciones manteniendo constante el resto de hiperparámetros, tal como hace la comparación A1 vs A2.
+- Generación de texto creativo de juguete en demos: puede producir continuaciones con sabor shakespeariano para prototipos de interfaz o demostraciones educativas, siempre que no se espere coherencia semántica más allá de una frase.
+- Estudio de tokenización a nivel de carácter: permite analizar cómo un vocabulario de 65 símbolos afecta a la longitud efectiva de secuencia y a la calidad de la generación en comparación con tokenizadores BPE, en un entorno de cómputo mínimo.
+- Benchmark de latencia en hardware modesto: con 1M de parámetros y contexto de 128, se puede medir el throughput de MLX en distintos chips Apple como referencia de coste base antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card unicamente reporta la evolucion de la perdida de entrenamiento y de validacion:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card únicamente reporta curvas de pérdida de entrenamiento y validación:
 
-| Iteracion | Perdida de entrenamiento | Perdida de validacion |
+| Iteración | Train loss | Val loss |
 |---|---|---|
 | 1 | 4,9641 | 4,0178 |
 | 1.000 | 2,0818 | 2,1416 |
-| 2.000 | 1,7449 | 1,9314 |
 | 3.000 | 1,6464 | 1,8299 |
-| 4.000 | 1,5383 | 1,7229 |
-| 5.000 | 1,4342 | 1,6962 |
-| 6.000 | 1,4066 | 1,6411 |
 | 6.500 | 1,3710 | 1,6245 |
-| 7.000 | 1,3410 | 1,6246 |
-| 8.000 | 1,3400 | 1,6237 |
-| 9.000 | 1,3443 | 1,6104 |
-| 10.000 | 1,3057 | 1,6201 |
 | 11.500 | 1,2842 | 1,5994 |
 | 12.000 (final) | 1,2538 | 1,6284 |
 
-La mejor perdida de validacion registrada fue 1,5994 en la iteracion 11.500, pero el checkpoint publicado corresponde a la iteracion 12.000 con 1,6284. No hay evaluacion cualitativa mas alla de las siete generaciones de ejemplo incluidas en la model card (prompts "ROMEO:", "JULIET:", "To be, or not to be", "KING RICHARD:\nNow is the winter", "First Citizen:", "O, what a", "MENENIUS:", con temperaturas entre 0,6 y 0,9 y 280 caracteres de salida).
+Comparación con el experimento previo A1 Pico (3.000 iteraciones): train 1,4751 / val 1,6818, con una brecha train/val de 0,21 frente a la de 0,37 del checkpoint final de A2.
 
 ## Requisitos de hardware
 
-No se publican requisitos de hardware en la model card. Las cifras siguientes son estimaciones derivadas del recuento de parametros (1.009.920) y deben tomarse como orientativas:
-
-- VRAM en FP32: aproximadamente 4 MB para los pesos, mas el cache KV (contexto de solo 128 tokens, 3 capas y 160 de hidden) y las activaciones, en el orden de unos pocos megabytes adicionales.
-- VRAM en FP16/BF16: aproximadamente 2 MB de pesos.
-- VRAM en INT8: aproximadamente 1 MB.
-- VRAM en 4 bits: aproximadamente 0,5 MB.
-- GPU recomendadas: ninguna en particular; el modelo cabe en cualquier GPU, incluidos iGPU y aceleradores integrados. No se justifica usar A100 o H100 para inferencia.
-- Compatibilidad con GPU de consumo: si, en cualquier RTX, GTX o GPU integrada; tambien funciona en CPU pura.
-- Apple Silicon: es el entorno natural, dado que el modelo se publica con la libreria MLX.
-- Opciones de despliegue: MLX / MLX-LM de forma nativa. vLLM, TGI, llama.cpp u Ollama requeririan una conversion de formato previa que no esta documentada en la model card, por lo que no se pueden dar por soportadas.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de inferencia; el dato de 727 segundos corresponde al entrenamiento completo, no a la generacion.
+- VRAM estimada para inferencia: menos de 10 MB en fp32 (pesos de 4 MB más activaciones y buffers de contexto de 128 tokens).
+- GPU recomendadas: no requiere GPU dedicada; está diseñado para ejecutarse en Apple Silicon mediante MLX. Cualquier chip de la serie M de Apple es más que suficiente.
+- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, etc.) e incluso en CPU, aunque el formato publicado es específico de MLX.
+- Opciones de despliegue: `mlx-lm` sobre Apple Silicon. No hay build GGUF, por lo que no es directamente compatible con llama.cpp u Ollama sin conversión previa. Tampoco se documenta soporte para vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada, aunque por el tamaño del modelo se espera generación prácticamente instantánea en hardware Apple Silicon.
 
 ## Comparativa con modelos similares
 
-El unico comparable con datos verificables es el propio Experiment A1 Pico del mismo autor, del que A2 es una extension directa. Ambos comparten arquitectura y recuento de parametros.
+| Modelo | Parámetros | Contexto | Vocabulario | Licencia | Formato | Estado |
+|---|---|---|---|---|---|---|
+| Experiment A2 Pico | 1.009.920 | 128 | 65 (carácter) | MIT | safetensors (MLX) | Experimental, no producción |
+| Experiment A1 Pico | 1.009.920 (misma arquitectura) | 128 | 65 (carácter) | MIT | safetensors (MLX) | Experimental, no producción |
+| nanoGPT (referencia de Karpathy) | ~10M-124M según configuración | variable | BPE (GPT-2) | MIT | PyTorch | Referencia educativa |
+| Modelos de producción de VertexAGI | no disponible | no disponible | no disponible | no disponible | no disponible | Producción |
 
-| Modelo | Parametros | Contexto | Iteraciones | Perdida train (final) | Perdida val (final) | Brecha train/val | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|---|
-| experiment-a2-pico | 1.009.920 | 128 | 12.000 | 1,2538 | 1,6284 | 0,37 | MIT | Hugging Face, 0 descargas |
-| experiment-a1-pico | 1.009.920 (identica) | 128 (identica) | 3.000 | 1,4751 | 1,6818 | 0,21 | MIT | Hugging Face |
-
-A2 obtiene una perdida de validacion absoluta ligeramente mejor (1,63 frente a 1,68), pero la brecha entre entrenamiento y validacion se amplia de 0,21 a 0,37, lo que indica que la mejora procede en buena parte de memorizacion y no de mejor generalizacion.
-
-No se dispone de datos verificables de otros modelos comparables de tamano similar (por ejemplo, variantes de nanoGPT o de char-RNN entrenadas sobre tinyshakespeare) dentro de la informacion proporcionada, por lo que no se incluyen cifras de terceros. Los resultados de la busqueda web no contenian ninguna referencia tecnica utilizable: todos los enlaces devueltos correspondian a recetas de patatas fritas y no guardan relacion con el modelo.
+La comparación más directa es con Experiment A1 Pico, del mismo autor y con arquitectura idéntica; la única diferencia es la duración del entrenamiento (3.000 vs 12.000 iteraciones). A2 obtiene una val loss absoluta ligeramente mejor (1,63 vs 1,68) pero con mayor sobreajuste. Frente a nanoGPT, A2 Pico es un orden de magnitud menor y usa tokenización por carácter en lugar de BPE, lo que limita severamente su calidad de generación. No se dispone de información sobre los modelos de producción de VertexAGI para una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sobreajuste confirmado: a partir de la iteracion ~6.500 la perdida de validacion se estanca en la banda 1,60-1,63 mientras la de entrenamiento sigue bajando. El checkpoint publicado (iteracion 12.000) no es el de mejor generalizacion; el optimo estaba entre las iteraciones 6.500 y 11.500 y no se guardo.
-- No hubo early stopping ni guardado de checkpoints intermedios, por lo que no es posible recuperar el mejor estado del modelo a partir de este repositorio.
-- Riesgo alto de reproduccion literal de fragmentos del corpus de entrenamiento, especialmente de nombres de personajes y giros de frase de Shakespeare.
-- Coherencia muy limitada: con 128 tokens de contexto y 3 capas, las generaciones se degradan rapidamente y no mantienen hilo argumental ni consistencia de personajes.
-- Alucinacion estructural: el modelo inventa palabras inexistentes ("aquaidy", "prely", "nure", "pusinest") porque opera a nivel de caracter y no dispone de un vocabulario linguistico.
-- Idiomas: no hay soporte multilingue declarado; el vocabulario de 65 caracteres esta adaptado al texto en ingles y fallaria en la mayoria de caracteres acentuados y alfabetos no latinos.
-- Contexto de 128 tokens: insuficiente para cualquier tarea que requiera memoria conversacional o documentos largos.
-- Sesgos: no se documenta ningun analisis de sesgos. El corpus (dramas de Shakespeare) contiene estereotipos de genero, clase y epoca que el modelo puede reproducir sin filtro.
-- Uso comercial: la licencia MIT lo permite explicitamente, pero carece de sentido practico por la calidad de la salida. Si se reutiliza, se debe verificar el cumplimiento de la licencia del corpus tinyshakespeare, que la model card no detalla.
-- Modelo no apto para produccion: no sigue instrucciones, no soporta tool calling y no tiene ninguna evaluacion de seguridad. Cualquier despliegue orientado a usuarios finales exigiria filtros y supervision adicionales.
-- La model card esta truncada en la seccion de comparacion cualitativa con A1 Pico, por lo que parte del analisis del autor no es legible en la version indexada.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin senales de mantenimiento posterior.
+- Sobreajuste documentado: el checkpoint publicado corresponde a la iteración 12.000, ya superado el plateau de val loss (~6.500), por lo que los pesos disponibles no son los de mejor generalización. No se guardaron checkpoints intermedios.
+- Corpus extremadamente limitado: entrenado solo con tinyshakespeare (~1M de caracteres), lo que restringe el dominio a texto teatral isabelino y produce vocabulario y sintaxis incoherentes fuera de ese registro.
+- Contexto de 128 tokens: insuficiente para cualquier tarea que requiera mantener estado conversacional o documental más allá de una frase.
+- Tokenización por carácter con vocabulario de 65 símbolos: no cubre caracteres acentuados, signos no presentes en el corpus ni texto en otros idiomas; cualquier entrada fuera del conjunto de 65 caracteres queda fuera del vocabulario.
+- Riesgo de alucinación total: el modelo genera texto plausible a nivel ortográfico pero sin coherencia semántica; no debe usarse para responder preguntas ni para tareas factuales.
+- Sin ajuste de instrucciones: no ha pasado por RLHF, DPO ni SFT, por lo que no sigue instrucciones ni responde a preguntas de forma fiable.
+- No es un modelo de producción: el propio autor lo declara fuera de la línea de modelos de producción y con fines recreativos.
+- Licencia MIT: permite uso comercial y modificación, pero dada la calidad del modelo no tiene aplicación comercial realista.
+- Sin build GGUF ni soporte documentado para llama.cpp, Ollama, vLLM o TGI; el uso queda prácticamente restringido a MLX en Apple Silicon.
+- Sesgos: no documentados explícitamente, pero el corpus de Shakespeare contiene representaciones de género, clase y etnia propias de la época isabelina que el modelo puede reproducir.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/VertexAGI/experiment-a2-pico
-- Experiment A1 Pico (comparativa directa): https://huggingface.co/VertexAGI/experiment-a1-pico
-- Corpus de entrenamiento tinyshakespeare: https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt
-- Resultados de la busqueda web: no se encontro ningun enlace relevante; los resultados devueltos correspondian a recetas de cocina y no guardan relacion con el modelo.
+- Modelo predecesor (Experiment A1 Pico): https://huggingface.co/VertexAGI/experiment-a1-pico
+- Dataset tinyshakespeare (Karpathy, char-rnn): https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt
+- Repositorio de referencia nanoGPT: https://github.com/karpathy/nanoGPT
+- Runtime MLX: https://github.com/ml-explore/mlx
+- Librería mlx-lm: https://github.com/ml-explore/mlx-examples/tree/main/llms

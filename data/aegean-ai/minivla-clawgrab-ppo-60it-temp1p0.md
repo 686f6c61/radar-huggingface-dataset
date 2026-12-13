@@ -2,77 +2,101 @@
 
 ## Resumen
 
-MiniVLA-clawgrab-ppo-60it-temp1p0 es un checkpoint de un modelo de visión-lenguaje-acción (VLA) de escala muy reducida, publicado por el usuario aegean-ai en Hugging Face bajo licencia Apache 2.0. Se trata de un ajuste fino mediante PPO (Proximal Policy Optimization) sobre una política previamente entrenada por imitación (behavioral cloning) para una tarea concreta de manipulación denominada "clawgrab", con una recompensa de tipo sparse delivery. La variante corresponde a un muestreo con temperatura 1.0 y 60 iteraciones de entrenamiento por refuerzo.
+MiniVLA `minivla-clawgrab-ppo-60it-temp1p0` es un modelo de vision-lenguaje-accion (VLA) de muy pequeno tamano (915.853 parametros segun los pesos safetensors) publicado por aegean-ai. Se trata de un ajuste fino mediante PPO (Proximal Policy Optimization) de una politica previa entrenada por clonacion de comportamiento (`aegean-ai/minivla-clawgrab-bc@v1`), orientada a una tarea de entrega dispersa ("sparse delivery reward") en un entorno de manipulacion denominado clawgrab.
 
-El dato más llamativo es su tamaño: 915.853 parámetros totales según los pesos en safetensors, lo que lo sitúa tres órdenes de magnitud por debajo de los VLM convencionales. No es, por tanto, un modelo de propósito general sino un artefacto de investigación orientado a demostrar que es posible aplicar RL sobre políticas VLA minúsculas en entornos simulados. El repositorio ocupa 0.0 GB y no registra descargas ni interacciones en el momento de redactar esta ficha.
+El modelo no es un LLM generativo de proposito general, sino una politica de control para un agente embebido: recibe observaciones (presumiblemente visuales y de estado) y produce acciones. Su relevancia es principalmente didactica y de investigacion: forma parte de una leccion sobre VLA y RL publicada en el sitio del autor, y ejemplifica el ciclo completo clonacion de comportamiento seguido de refinamiento con PPO usando senales de recompensa dispersas.
 
-La relevancia de este checkpoint es acotada y experimental: sirve como referencia reproducible de un pipeline BC + PPO para robótica de bajo coste computacional, no como base para aplicaciones en producción. La model card es extremadamente escueta y no documenta arquitectura, datos de entrenamiento ni resultados numéricos más allá de una tabla con una entrada "history" que contiene una lista de 7 valores sin contexto.
+Por su escala (menos de un millon de parametros) y su naturaleza especifica de tarea, no compite con modelos VLA de gran tamano como OpenVLA o pi0; su interes radica en ser reproducible, ligero y adecuado para experimentacion en entornos simulados. La licencia Apache 2.0 facilita su reutilizacion y estudio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente VLA basada en transformer, sin confirmar) |
+| Arquitectura | VLA (vision-lenguaje-accion); detalles internos no disponibles |
 | Parametros totales | 915.853 |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna. Por el nombre ("MiniVLA") y por el tamaño de 915.853 parámetros, se deduce una red neuronal de muy pocos millones de operaciones, probablemente un encoder visual ligero acoplado a una cabeza de política que emite acciones continuas o discretas para un efector tipo pinza ("clawgrab"). No hay confirmación de si emplea un transformer, una CNN o una MLP, ni de la resolución de entrada visual.
+El modelo parte de una politica de clonacion de comportamiento (`minivla-clawgrab-bc@v1`) y se refina con PPO durante 60 iteraciones. La configuracion de entrenamiento documentada incluye: `clip` 0.2, `gamma` 0.99, `lam` 0.95, `lr` 3e-05, `epochs` 4, `minibatch` 1024, `horizon` 64, `n_envs` 128, `critic_warmup` 5, `detach_critic` true, `max_kl` 0.01 y semilla 0. Se emplea un critico separado con calentamiento previo y se desacopla del actor durante la actualizacion.
 
-El proceso de entrenamiento sí está parcialmente descrito: se parte de una política entrenada por behavioral cloning y se aplica un ajuste fino con PPO contra una recompensa sparse de entrega ("sparse delivery reward"), durante 60 iteraciones y con temperatura de muestreo 1.0. No se especifican el número de pasos de entorno, el simulador utilizado, la composición del dataset de imitación ni si hubo fases adicionales de RLHF o DPO. La model card incluye una tabla con una única fila "history" cuyo valor es una lista de 7 elementos, presumiblemente la curva de recompensa a lo largo del entrenamiento, pero sin ejes ni unidades que permitan interpretarla.
+La recompensa es dispersa ("sparse delivery reward") y la variante corresponde a temperatura 1.0 en el muestreo de acciones. La historia de entrenamiento registra `rollout_delivery`, `greedy_delivery` y `approx_kl` cada 10 iteraciones, lo que permite monitorizar la mejora de la politica y la magnitud del cambio respecto a la politica anterior. No se especifican en la informacion disponible la arquitectura interna (tipo de encoder visual, backbone, cabeza de accion), el volumen de datos de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
 
-- Control de política visomotora para una tarea concreta de agarre y entrega ("clawgrab") en un entorno de simulación no especificado.
-- Aprendizaje por refuerzo sobre una política de imitación: el checkpoint refleja el resultado de PPO, no un modelo generativo de texto.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta capacidad de agentes multi-paso fuera del bucle de control robótico.
-- Capacidades multilingües: no disponibles; el modelo no procesa lenguaje natural de forma documentada.
-- No se documenta modo de razonamiento extendido, visión general, audio ni otras capacidades especiales.
+- Control de agente en una tarea especifica de manipulacion ("clawgrab") con recompensa de entrega.
+- Politica de accion condicionada por observaciones del entorno (vision y estado, segun la definicion de VLA).
+- Aprendizaje por refuerzo con PPO sobre una politica inicial de clonacion de comportamiento.
+- No se documentan capacidades de generacion de texto, codigo, matematicas ni vision general.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes multi-paso fuera del bucle de control del entorno.
+- Capacidades multilingues: no disponibles.
+- No se documentan modos especiales (thinking, audio, etc.).
 
 ## Casos de uso
 
-- Reproducción de experimentos de RL sobre políticas VLA minúsculas: el checkpoint permite partir de un estado PPO concreto (temperatura 1.0, 60 iteraciones) para comparar curvas de recompensa frente a otras variantes del mismo autor.
-- Docencia en aprendizaje por refuerzo aplicado a robótica: al tener menos de un millón de parámetros, puede ejecutarse en cualquier portátil y sirve para ilustrar el paso de behavioral cloning a PPO sin infraestructura pesada.
-- Investigación en recompensas sparse: útil como caso base para estudiar estabilidad y varianza del entrenamiento con señales de recompensa escasas en tareas de manipulación.
-- Pruebas de pipelines de evaluación en simulación: integrable en harnesses que midan tasa de éxito de agarre y entrega con políticas de bajo coste.
-- Referencia para destilación o inicialización: puede servir como punto de partida para políticas mayores o para comparar contra variantes con temperatura distinta.
-- Análisis de sensibilidad a la temperatura de muestreo: al existir una variante etiquetada temp1p0, permite contrastar el efecto de este hiperparámetro en el rendimiento final.
+- Investigacion en aprendizaje por refuerzo: sirve como caso de estudio reproducible de PPO aplicado a una politica VLA, con hiperparametros y curvas de entrenamiento publicadas.
+- Docencia y tutoriales: la pagina del autor sobre PPO para VLA lo usa como ejemplo practico para explicar recompensas dispersas y estabilidad de entrenamiento (control de KL).
+- Experimentacion en simulacion: permite probar variantes de recompensa, temperatura o numero de iteraciones partiendo de una politica ya entrenada.
+- Benchmark de infraestructura de RL: con 128 entornos en paralelo y minibatch de 1024, es util para validar pipelines de entrenamiento distribuido a pequena escala.
+- Estudio de clonacion de comportamiento frente a RL: al existir la version BC previa, permite comparar directamente ambas politicas en la misma tarea.
+- Prototipado de agentes embebidos: su tamano inferior a 1M de parametros facilita el despliegue en hardware limitado para pruebas de concepto en entornos controlados.
+- Reproducibilidad: semilla fija (0) y configuracion completa permiten replicar el entrenamiento y verificar resultados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye una tabla con una fila "history" y una lista de 7 valores sin unidades, ejes ni métricas asociadas, por lo que no es posible presentar cifras verificables de tasa de éxito, recompensa media ni comparaciones.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card unicamente aporta metricas internas de entrenamiento:
+
+| Iteracion | rollout_delivery | greedy_delivery | approx_kl |
+|---|---|---|---|
+| 1 | 0.0156 | 0.66 | 8.62e-08 |
+| 10 | 0.0217 | 0.622 | 0.00657 |
+| 20 | 0.037 | 0.604 | 0.00775 |
+| 30 | 0.11 | 0.574 | 0.00805 |
+| 40 | 0.163 | 0.674 | 0.00759 |
+| 50 | 0.438 | 0.71 | 0.00577 |
+| 60 | 0.497 | 0.718 | 0.00548 |
+
+Se observa un aumento sostenido de `rollout_delivery` (de 0.0156 a 0.497) y una mejora de `greedy_delivery` hasta 0.718 en la iteracion 60, con un KL aproximado contenido por debajo de 0.0081 durante todo el entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (915.853 parámetros equivalen a unos 3,7 MB de pesos); en la práctica el cuello de botella será el encoder visual y el simulador, no el modelo.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobradamente suficiente; también es viable en CPU para inferencia.
-- Cabe en cualquier GPU consumer e incluso en dispositivos embebidos tipo Jetson o Raspberry Pi con acelerador, siempre que el entorno de simulación lo permita.
-- Opciones de despliegue: al no publicarse variantes GGUF ni integraciones con vLLM, llama.cpp, Ollama o TGI, el despliegue requeriría cargar los safetensors con PyTorch y el código de la política original, que no está incluido en el repositorio.
-- Latencia y throughput: no disponibles; dependerán casi por completo del encoder visual y del bucle de simulación.
+- VRAM estimada para inferencia: inferior a 1 GB; con 915.853 parametros, en fp32 ocupa aproximadamente 3,7 MB de pesos, por lo que el cuello de botella sera el entorno de simulacion, no el modelo.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere A100 ni H100.
+- Cabe en cualquier GPU consumer (GTX 1060 en adelante) e incluso en CPU para inferencia.
+- Opciones de despliegue: no se documentan frameworks especificos (vLLM, llama.cpp, Ollama, TGI) para este modelo; al ser una politica VLA y no un LLM, su despliegue habitual seria mediante el codigo de entrenamiento/evaluacion del autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma familia ni checkpoints alternativos del mismo autor con especificaciones publicadas que permitan una comparación rigurosa de parámetros, contexto, rendimiento y licencia.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| minivla-clawgrab-ppo-60it-temp1p0 | 915.853 | no disponible | Control VLA en tarea clawgrab | Apache 2.0 | Hugging Face |
+| minivla-clawgrab-bc@v1 | no disponible | no disponible | Politica BC base para la misma tarea | no disponible | Hugging Face (aegean-ai) |
+| OpenVLA | ~7B | no disponible | VLA generalista de manipulacion | no disponible en la informacion | Publico |
+| pi0 | no disponible | no disponible | VLA generalista | no disponible en la informacion | Publico |
+
+La comparacion con OpenVLA o pi0 es meramente categorica: este modelo es tres ordenes de magnitud menor y esta especializado en una unica tarea, por lo que no son alternativas intercambiables sino referencias de la misma familia de modelos.
 
 ## Limitaciones y advertencias
 
-- Model card prácticamente vacía: sin arquitectura, sin datos de entrenamiento, sin métricas y sin instrucciones de uso, lo que impide una evaluación seria.
-- Sesgos conocidos: no documentados; al entrenarse en un simulador concreto, la política heredará los sesgos de ese entorno y probablemente no generalizará a robots reales.
-- Riesgo de sobreajuste a la tarea "clawgrab": el modelo está especializado en una única habilidad y no se comportará como un VLA de propósito general.
-- Sin información sobre el idioma ni sobre procesamiento de lenguaje natural; no debe asumirse ninguna capacidad textual.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de código, configuración y datos de entrenamiento limita la reproducibilidad y traslada al usuario toda la responsabilidad sobre el uso.
-- Cero descargas y cero likes en el momento de la ficha: no hay evidencia de validación por parte de la comunidad.
-- El campo "pipeline" no está definido, por lo que las herramientas automáticas de Hugging Face no podrán inferir la tarea del modelo.
+- Especializacion extrema: solo apto para la tarea "clawgrab" y el entorno para el que fue entrenado; no generaliza a otras tareas.
+- Escala minima: con menos de un millon de parametros, su capacidad de representacion es muy limitada.
+- Rendimiento absoluto moderado: `greedy_delivery` de 0.718 implica que aproximadamente el 28% de los episodios greedy no completan la entrega.
+- Recompensa dispersa: el entrenamiento con senales escasas puede ser inestable; el `max_kl` de 0.01 actua como salvaguarda, pero no se documentan curvas de evaluacion fuera de entrenamiento.
+- Sesgos: no documentados; al ser un modelo de control en simulacion, los sesgos relevantes serian los del entorno y los datos de clonacion de comportamiento.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de acciones erroneas o no robustas fuera de la distribucion de entrenamiento.
+- Limitaciones de idioma: no disponibles; el modelo no procesa lenguaje natural de forma documentada.
+- Licencia Apache 2.0: permite uso comercial, pero no se ofrecen garantias ni soporte.
+- Uso en produccion: no recomendado sin evaluacion exhaustiva en el entorno objetivo; la model card no documenta pruebas de robustez, seguridad ni generalizacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aegean-ai/minivla-clawgrab-ppo-60it-temp1p0
-- Perfil del autor: https://huggingface.co/aegean-ai
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Politica base (BC): https://huggingface.co/aegean-ai/minivla-clawgrab-bc
+- Pagina del autor sobre PPO para VLA: https://aegean.ai/aiml-common/lectures/vla/ppo-vla

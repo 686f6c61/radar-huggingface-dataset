@@ -2,111 +2,88 @@
 
 ## Resumen
 
-`superretrosfx/RVC-MODEL` es un repositorio publicado en Hugging Face por el usuario `superretrosfx`, etiquetado con las categorias `RVC` (Retrieval-based Voice Conversion) y `Voice Cloning`, y declarado dentro de la pipeline `audio-to-audio`. Por tanto, la intencion declarada es la conversion de voz: transformar una locucion de entrada en la timbrica de un hablante objetivo manteniendo el contenido linguistico y la prosodia. El repositorio ocupa 1,6 GB y se distribuye bajo licencia MIT, con soporte declarado de ingles y espanol.
+RVC-MODEL es un modelo de conversion de voz (voice-to-voice) publicado por el usuario superretrosfx en Hugging Face bajo licencia MIT. Se presenta como un modelo de clonacion de voz basado en RVC (Retrieval-based Voice Conversion), una tecnica que transforma una senal de audio de entrada en la voz de un hablante objetivo preservando el contenido linguistico y la prosodia original. El pipeline declarado es audio-to-audio y los idiomas soportados son ingles y espanol.
 
-La informacion publicada es escasa y presenta inconsistencias notables que conviene senalar desde el principio. El campo `base_model` apunta a `nex-agi/Nex-N2.5-mini`, un modelo que el propio autor marca como punto de partida de un `finetune`, mientras que el dataset declarado (`openbmb/UltraData-SFT-Agent-2609`) y la metrica declarada (`bertscore-with-torch_dtype`) corresponden a texto, no a audio. Ademas, la libreria indicada es `keras-hub`, lo que situa el artefacto en el ecosistema Keras/TensorFlow y no en el ecosistema PyTorch que domina las implementaciones habituales de RVC.
+La informacion disponible sobre este modelo es muy limitada. La model card no incluye descripcion tecnica, detalles de arquitectura, datos de entrenamiento ni resultados de evaluacion. El repositorio ocupa 6,4 GB y declara la libreria keras-hub, lo que resulta atipico para un modelo RVC, ya que la mayoria de implementaciones de RVC se distribuyen en formato PyTorch (.pth) o ONNX. Los metadatos incluyen referencias a datasets de SFT y RL de openbmb y a un modelo base de texto (nex-agi/Nex-N2.5-mini) que no guardan relacion aparente con una tarea de conversion de voz, lo que sugiere metadatos inconsistentes o copiados de otra ficha.
 
-No se han publicado especificaciones tecnicas: no hay numero de parametros, longitud de contexto, tipos de cuantizacion, formato de pesos ni resultados de evaluacion. El repositorio acumula 0 descargas y 0 likes en el momento de la consulta, y la busqueda web realizada no devolvio ningun enlace relacionado con el modelo. En consecuencia, esta ficha recoge unicamente los metadatos verificables y marca explicitamente como "no disponible" todo aquello que no puede confirmarse.
+Por su naturaleza, el modelo es relevante para desarrolladores interesados en clonacion de voz y conversion de timbre, pero la ausencia de documentacion, la falta de benchmarks y el hecho de que no tenga descargas ni likes en el momento de la consulta lo convierten en un artefacto de riesgo para uso en produccion. Se recomienda tratarlo como un experimento y validar su comportamiento antes de cualquier integracion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como RVC, Retrieval-based Voice Conversion; sin detalle de la red en la informacion publicada) |
+| Arquitectura | RVC (Retrieval-based Voice Conversion); no se detalla la variante concreta (V1/V2, HuBERT/ContentVec) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica / no disponible (no se declara arquitectura MoE) |
-| Longitud de contexto | no aplica (modelo de audio-to-audio; no se declara ventana) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de audio); no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, es |
+| Idiomas soportados | ingles (en), espanol (es) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio declara la libreria `keras-hub`) |
-| Tarea declarada | audio-to-audio (conversion de voz / voice cloning) |
-| Tamano del repositorio | 1,6 GB |
-| Modelo base declarado | nex-agi/Nex-N2.5-mini (relacion: finetune) |
-| Dataset declarado | openbmb/UltraData-SFT-Agent-2609 |
-| Metrica declarada | FanaticPythoner/bertscore-with-torch_dtype |
-| Nueva version indicada | HauhauCS/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-MTP-GGUF |
-| Fecha de creacion | 11 de diciembre de 2025 |
-| Ultima actualizacion | 26 de septiembre de 2026 |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | no disponible (repositorio de 6,4 GB; libreria declarada keras-hub) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura interna. La etiqueta `RVC` remite a la familia de sistemas de conversion de voz basados en retrieval, que combinan un codificador de contenido, un modelo generativo tipo VITS y un indice de caracteristicas recuperadas del hablante objetivo. Sin embargo, el repositorio no incluye configuracion de red, numero de capas, dimensiones de los embeddings ni funcion de perdida, por lo que no es posible confirmar que siga esa topologia ni en que variante.
+No se dispone de informacion sobre la arquitectura interna del modelo. Por la etiqueta RVC se infiere que se trata de un sistema de conversion de voz basado en recuperacion de caracteristicas (retrieval-based voice conversion), que tipicamente combina un extractor de contenido (como HuBERT o ContentVec) con un decoder generativo y un indice de caracteristicas para preservar el timbre objetivo. Sin embargo, la model card no confirma esta composicion ni especifica la version de RVC empleada.
 
-Tampoco hay datos sobre el entrenamiento: se desconoce el numero de horas de audio, el numero de tokens o frames procesados, la composicion del corpus, el hablante o hablantes objetivo, y si hubo etapas de ajuste fino supervisado o preferencia. Los tres campos que el autor si declara resultan contradictorios con la tarea de audio: el `base_model` es un modelo de lenguaje, el dataset `UltraData-SFT-Agent-2609` es un corpus de ajuste supervisado para agentes de texto y la metrica `bertscore` mide similitud semantica entre cadenas de texto. Es plausible que se trate de metadatos copiados de una plantilla, pero no puede afirmarse sin documentacion adicional. La unica innovacion tecnica reseñable, y de caracter negativo, es la eleccion de `keras-hub` como libreria, lo que aleja el artefacto del ecosistema PyTorch habitual en RVC y complica su reutilizacion directa con las herramientas mas extendidas.
+Tampoco hay datos sobre el corpus de entrenamiento: numero de horas de audio, hablantes, calidad de las grabaciones, ni si se aplicaron tecnicas de aumentacion o fine-tuning especifico. Los datasets listados en los metadatos (openbmb/UltraData-SFT-Agent-2609 y openbmb/UltraData-RL-2609) son corpus de texto orientados a agentes y no guardan relacion con audio, por lo que probablemente sean un error de etiquetado. El modelo base declarado (nex-agi/Nex-N2.5-mini) es un modelo de lenguaje, no un modelo de voz, lo que refuerza la inconsistencia de los metadatos.
 
 ## Capacidades
 
-- Conversion de voz (audio-to-audio): la capacidad declarada es transformar una locucion de entrada en la voz de un hablante objetivo. No hay demostraciones ni muestras publicadas que lo verifiquen.
-- Clonacion de voz: el tag `Voice Cloning` sugiere adaptacion a una timbrica concreta, presumiblemente a partir de un hablante de referencia. No se documenta el procedimiento de enrollamiento ni el numero de muestras necesarias.
-- Idiomas declarados: ingles y espanol. No se especifica si el modelo conserva el acento del hablante de origen, si transfiere el del objetivo ni como se comporta con code-switching.
-- Soporte de tool calling / function calling: no disponible y no aplicable a un modelo de audio.
-- Soporte de agentes y razonamiento multi-paso: no disponible y no aplicable.
-- Modo thinking, vision o audio de entrada adicional: no disponible.
-- Control de emocion, tono o estilo: no disponible.
-- Ajuste de prosodia, pitch o formantes: no disponible, aunque son parametros habituales en las interfaces RVC. No se confirma que este repositorio los exponga.
+- Conversion de voz audio-to-audio: transforma una grabacion de entrada en la voz de un hablante objetivo.
+- Clonacion de voz: la etiqueta "Voice Cloning" indica que el modelo puede replicar el timbre de una voz de referencia.
+- Soporte de dos idiomas declarados: ingles y espanol.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso, ya que no es un modelo de lenguaje.
+- No se documenta capacidad de vision, audio de entrada adicional ni modo thinking.
+- No se dispone de informacion sobre control de emocion, prosodia o estilo.
 
 ## Casos de uso
 
-Los siguientes escenarios son aplicaciones tipicas de la categoria RVC, pero no estan respaldados por documentacion, ejemplos ni evaluaciones de este repositorio concreto. Deben considerarse hipotesis de trabajo sujetas a validacion.
-
-- Doblaje y localizacion de contenido: el modelo podria emplearse para convertir la locucion de un actor de doblaje a la timbrica del actor original, con ingles y espanol como idiomas declarados. Requiere verificar previamente la calidad de conversion en ambos idiomas.
-- Produccion de audiolibros y narracion: conversion de una lectura neutra a la voz de un narrador concreto para mantener coherencia timbrica a lo largo de cientos de horas de audio. La ventana de contexto no aplica, pero si la consistencia entre fragmentos, no documentada.
-- Voces de personajes en videojuegos: generacion de variaciones de una misma voz para distintos estados o personajes a partir de un unico interprete, reduciendo coste de grabacion. Exige control de estilo que no se declara.
-- Prototipado rapido de productos de voz en Keras/TensorFlow: al distribuirse via `keras-hub`, podria integrarse en pipelines ya escritos en Keras sin introducir PyTorch. Es el unico caso en el que la libreria declarada supone una ventaja clara.
-- Anonimizacion de voz para privacidad: convertir la voz de un hablante a una identidad sintetica antes de publicar entrevistas, testimonios o grabaciones clinicas, reduciendo la identificabilidad biometrica del sujeto.
-- Accesibilidad y preservacion de voz: reconstruccion de la voz de una persona con perdida de habla por enfermedad neurodegenerativa, a partir de grabaciones previas. Requiere consentimiento explicito y validacion clinica que exceden el alcance de este repositorio.
-- Post-produccion de podcast y contenido divulgativo: correccion de tomas con timbrica irregular unificando todas las intervenciones a una voz consistente, sin regrabar.
-- Investigacion en conversion de voz: uso como punto de partida para experimentos comparativos frente a otras implementaciones RVC, siempre que se documente la configuracion, hoy inexistente.
+- Doblaje y localizacion de contenido audiovisual: el modelo podria transformar la voz de un actor en la de un hablante objetivo para versiones en ingles o espanol, manteniendo la sincronizacion labial y la prosodia original.
+- Produccion de audiolibros: conversion de una locucion neutra grabada por un narrador en una voz consistente de personaje, reduciendo el coste de regrabacion.
+- Prototipado de asistentes de voz: generacion de voces personalizadas para demos de asistentes conversacionales en ingles y espanol antes de invertir en un modelo TTS comercial.
+- Anonimizacion de voz en investigacion: sustitucion del timbre de hablantes reales por una voz sintetica para proteger la identidad en datasets de audio compartidos, siempre con consentimiento.
+- Contenido para creadores: transformacion de la propia voz en una voz de personaje para podcasts, videos o videojuegos, con la ventaja de la licencia MIT para uso comercial.
+- Restauracion o adaptacion de locuciones: conversion de grabaciones antiguas o de baja calidad a una voz objetivo mas clara, util en archivos historicos o material educativo.
+- Pruebas de accesibilidad: generacion de voces alternativas para usuarios que necesitan una voz sintetica personalizada en su idioma.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card declara la metrica `FanaticPythoner/bertscore-with-torch_dtype`, pero no aporta ningun valor numerico, ninguna tabla comparativa ni el conjunto de evaluacion empleado. Ademas, BERTScore es una metrica de similitud semantica entre textos y no mide calidad de conversion de voz, por lo que incluso si se hubiese reportado su valor, no seria informativa para esta tarea. Las metricas habituales en conversion de voz (similitud con el hablante objetivo, error de pitch, MOS naturalidad, Word Error Rate sobre transcripcion automatica) no aparecen en el repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye referencias a metricas (bert-score y google_bleu) pero no aporta valores numericos ni comparaciones con otros sistemas de conversion de voz.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible. Al desconocerse el numero de parametros, no es posible calcular una cifra fiable. El unico dato dimensional es el tamano total del repositorio, 1,6 GB, que incluye pesos y cualquier otro artefacto versionado, pero no permite derivar la huella en memoria.
-- GPU recomendadas: no disponible por la misma razon. En la categoria RVC, los modelos suelen ejecutarse en GPUs de gama media, pero esto es una extrapolacion de la familia, no un dato de este repositorio.
-- Compatibilidad con GPU de consumo: no confirmable. Si el modelo sigue el patron tipico de RVC, seria ejecutable en GPUs de consumo con 8-12 GB de VRAM; sin especificaciones publicadas, es una suposicion.
-- Opciones de despliegue: la libreria declarada es `keras-hub`, lo que implica carga mediante Keras/TensorFlow. No se documenta soporte para vLLM, llama.cpp, Ollama, TGI, ONNX Runtime ni TorchScript. Tampoco se declara integracion con las interfaces habituales de RVC (WebUI, Applio), que operan sobre PyTorch.
-- Latencia y throughput: no disponible.
-- CPU: no disponible. La inferencia en CPU de modelos generativos de audio suele resultar impractical, pero no hay datos para este caso.
+- VRAM estimada para inferencia: no disponible con precision. El repositorio ocupa 6,4 GB, por lo que se puede estimar un consumo en torno a 6-8 GB en funcion del backend y del indice de caracteristicas cargado.
+- GPU recomendadas: no disponibles. Para modelos RVC tipicos se suele emplear una GPU consumer con al menos 8 GB (RTX 3060, RTX 4060) o superior (RTX 4090) para reducir latencia.
+- Cabe en GPU consumer: probablemente si, en tarjetas con 8 GB o mas, aunque no esta confirmado por el autor.
+- Opciones de despliegue: la libreria declarada es keras-hub, pero no se documenta un pipeline de inferencia concreto. No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no estan orientados a conversion de voz.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparacion no puede completarse con rigor porque las especificaciones de este repositorio son desconocidas. Se listan alternativas de la misma categoria funcional, indicando unicamente lo verificable y marcando el resto como no disponible.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| superretrosfx/RVC-MODEL | RVC (voice conversion) | no disponible | no aplica | MIT | Hugging Face, 0 descargas |
+| RVC oficial (RVC-Project) | RVC | no disponible | no aplica | MIT | GitHub, ampliamente usado |
+| so-vits-svc | SVC | no disponible | no aplica | AGPL-3.0 | GitHub |
+| OpenVoice (MyShell) | Clonacion de voz | no disponible | no aplica | MIT (con restricciones) | GitHub y Hugging Face |
 
-| Modelo | Categoria | Parametros | Contexto/ventana | Licencia | Disponibilidad | Rendimiento |
-|---|---|---|---|---|---|---|
-| superretrosfx/RVC-MODEL | Conversion de voz (RVC) | no disponible | no aplica | MIT | Hugging Face, libreria keras-hub | sin benchmarks publicados |
-| Proyecto RVC (Retrieval-based Voice Conversion) | Conversion de voz | no disponible en esta consulta | no aplica | no disponible en esta consulta | Repositorio publico, ampliamente utilizado | no disponible en esta consulta |
-| Applio (fork de RVC) | Conversion de voz | no disponible en esta consulta | no aplica | no disponible en esta consulta | Repositorio publico | no disponible en esta consulta |
-| so-vits-svc | Conversion de canto y voz | no disponible en esta consulta | no aplica | no disponible en esta consulta | Repositorio publico | no disponible en esta consulta |
-
-La busqueda web realizada no devolvio informacion sobre ninguno de estos proyectos ni sobre el modelo analizado; los resultados obtenidos correspondian a documentos de compras del grupo Volkswagen y no guardan relacion con la consulta. Por tanto, cualquier dato adicional de la comparativa queda pendiente de verificacion manual en las fuentes primarias.
+La comparacion se limita a la categoria y la licencia, ya que no hay datos publicos de rendimiento de RVC-MODEL. Frente a RVC oficial y so-vits-svc, este modelo no aporta documentacion ni comunidad, por lo que su ventaja practica es incierta.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay ficha detallada, configuracion de arquitectura, procedimiento de entrenamiento ni instrucciones de uso.
-- Metadatos contradictorios: `base_model` apunta a un modelo de lenguaje, el dataset a un corpus de texto para agentes y la metrica a BERTScore. Esto sugiere que los metadatos pueden ser incorrectos o generados automaticamente, lo que impide confiar en ellos sin verificacion.
-- Riesgo de artefacto vacio o no funcional: 0 descargas, 0 likes y ausencia de ejemplos. No hay evidencia de que el modelo se haya ejecutado correctamente.
-- Incompatibilidad de ecosistema: declarar `keras-hub` implica que las herramientas estandar de RVC, basadas en PyTorch, no cargaran los pesos directamente. La conversion de formato no esta documentada.
-- Riesgo de alucinacion: en el contexto de conversion de voz, el equivalente es la generacion de artefactos acusticos, ruido, inestabilidad de pitch o perdida de inteligibilidad, especialmente en audio de entrada con ruido o fuera de dominio. No hay evaluaciones que acoten este riesgo.
-- Limitacion de idioma: solo se declaran ingles y espanol. El comportamiento con otros idiomas, con acentos regionales o con habla code-switching es desconocido.
-- Sesgo de hablante: al no documentarse los datos de entrenamiento, se desconoce la distribucion de voces, edades, generos y acentos cubierta, lo que puede producir degradacion sistematica en hablantes subrepresentados.
-- Licencia: MIT permite uso comercial, modificacion y redistribucion con atribucion y sin garantia. No obstante, la licencia del modelo no cubre los derechos sobre las voces clonadas; clonar la voz de una persona sin consentimiento explicito puede vulnerar derechos de imagen, proteccion de datos (RGPD) y normativa sobre deepfakes en la Union Europea.
-- Uso malicioso: la clonacion de voz es una tecnologia con riesgo alto de suplantacion de identidad, fraude y desinformacion. Se recomienda marcar las salidas como sinteticas y limitar el acceso en produccion.
-- Advertencia sobre la "nueva version": el campo `new_version` apunta a un modelo de lenguaje cuantizado en GGUF, de categoria completamente distinta. No debe interpretarse como una actualizacion funcional de este modelo de voz.
-- Para produccion: no apto sin una validacion previa completa de pesos, licencia de las voces, calidad subjetiva y coste de inferencia.
+- Ausencia total de documentacion tecnica: no hay arquitectura, datos de entrenamiento ni instrucciones de uso.
+- Metadatos inconsistentes: los datasets y el modelo base declarados corresponden a texto, no a audio, lo que sugiere un etiquetado erroneo y reduce la fiabilidad de la ficha.
+- Riesgo de alucinacion acustica: como todo sistema generativo de voz, puede producir artefactos, ruidos o distorsiones en la salida.
+- Sesgos potenciales: al no conocerse el corpus de entrenamiento, no se puede evaluar el sesgo de genero, acento o idioma.
+- Limitaciones de idioma: solo se declaran ingles y espanol; el rendimiento en otros idiomas es desconocido.
+- Restricciones de licencia: la licencia MIT permite uso comercial, pero la clonacion de voz sin consentimiento puede vulnerar derechos de imagen y voz en la UE (RGPD y AI Act).
+- Sin comunidad ni soporte: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion externa.
+- No apto para produccion sin validacion previa: se recomienda auditar la calidad, la latencia y el comportamiento etico antes de integrarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/superretrosfx/RVC-MODEL
+- Modelo en Hugging Face: https://huggingface.co/superretrosfx/RVC-MODEL
+- Repositorio oficial de RVC: https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI
+- Repositorio de so-vits-svc: https://github.com/svc-develop-team/so-vits-svc
+- OpenVoice (MyShell): https://github.com/myshell-ai/OpenVoice
 - Modelo base declarado: https://huggingface.co/nex-agi/Nex-N2.5-mini
-- Dataset declarado: https://huggingface.co/datasets/openbmb/UltraData-SFT-Agent-2609
-- Metrica declarada: https://huggingface.co/FanaticPythoner/bertscore-with-torch_dtype
-- Nueva version indicada por el autor: https://huggingface.co/HauhauCS/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-MTP-GGUF
-- Paper, blog, repositorio o demo del modelo: no disponible. La busqueda web realizada no devolvio ningun enlace relacionado con el modelo; los resultados obtenidos trataban sobre procesos de compras del grupo Volkswagen y no son pertinentes.

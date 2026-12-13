@@ -2,97 +2,117 @@
 
 ## Resumen
 
-`inspectorsolaris/gpt2_french` es una adaptación al francés de GPT-2 small, publicada por el usuario inspectorsolaris en marzo de 2022 y entrenada sobre un corpus de subtítulos en francés. Se trata de un checkpoint de la primera etapa de un proyecto de adaptación lingüística, cuyo objetivo era dotar a GPT-2 de capacidad de generación de texto en francés mediante un ajuste sobre datos conversacionales y de subtítulos. El modelo emplea la arquitectura transformer causal estándar de GPT-2 small, con 137.022.720 parámetros totales (124M nominales), 12 capas y 12 cabezas de atención.
+`inspectorsolaris/gpt2_french` es un checkpoint de GPT-2 small (137.022.720 parametros reales en safetensors) afinado a partir de `microsoft/DialoGPT-small` sobre un corpus de subtitulos en frances. Lo publica el desarrollador Alexandr Olechnowicz (usuario `inspectorsolaris`) como primera etapa de un proyecto de adaptacion de GPT-2 al frances, con una segunda etapa documentada en el repositorio `inspectorsolaris/gpt2_french_pre_trained` (checkpoint Reddit). El modelo resuelve la tarea de completado de texto causal en frances, pero su relevancia actual es fundamentalmente historica y de estudio: es un artefacto de 2021 con documentacion incompleta y rendimiento inferior al GPT-2 original en la evaluacion retrospectiva publicada.
 
-El modelo es relevante únicamente como objeto de estudio histórico y como ejemplo de adaptación temprana de GPT-2 a una lengua distinta del inglés, no como herramienta de producción. La propia model card documenta que el checkpoint de subtítulos obtuvo un rendimiento inferior al GPT-2 original de OpenAI en la métrica de bits por byte sobre FLORES-200 francés (2.562 frente a 2.123), y que una etapa posterior entrenada sobre datos de Reddit alcanzó 1.387. La ventana de contexto es de 1.024 tokens y el vocabulario es el estándar de GPT-2.
+Tecnicamente es un transformer decoder-only con la configuracion estandar de GPT-2 small: 12 capas, 12 cabezas de atencion, ventana de contexto de 1.024 tokens y vocabulario token-a-ID estandar de GPT-2. El autor indica que los pesos muestreados difieren del checkpoint publico de OpenAI, pero no documenta la revision de partida exacta, la version del dataset de subtitulos, el preprocesado, los splits ni la receta completa de entrenamiento.
 
-La información pública sobre el proceso de entrenamiento es muy limitada: no se documentan la revisión de partida, el dataset exacto, el preprocesado, las particiones ni la receta completa. El repositorio incluye pesos en safetensors y el modelo es compatible con la librería transformers y con text-generation-inference.
+La ficha resulta relevante ahora como caso de estudio de reproducibilidad y evaluacion honesta: el propio autor publica una comparacion en FLORES-200 donde este checkpoint queda por detras de GPT-2 stock (2,562 frente a 2,123 bits por byte), y advierte de que no existe evaluacion de seguridad ni validacion en produccion. No es un modelo recomendable para despliegues reales, sino para investigacion historica y experimentos exploratorios de completado en frances.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (decoder-only), GPT-2 small |
+| Arquitectura | Transformer decoder-only (GPT-2 small), 12 capas, 12 cabezas de atencion |
 | Parametros totales | 137.022.720 |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; compatible con cuantizacion estandar de transformers/llama.cpp no documentada por el autor) |
-| Idiomas soportados | francés (fr) |
+| Tipos de cuantizacion | no disponible en la model card; al ser GPT-2 small es compatible con cuantizacion de 8 y 4 bits en herramientas estandar (no documentado por el autor) |
+| Idiomas soportados | frances (fr) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors, PyTorch |
+| Formato de pesos | safetensors (repo de 1,5 GB; tambien disponible en formato PyTorch) |
+| Modelo base | microsoft/DialoGPT-small (finetune) |
+| Tokenizer | vocabulario GPT-2 estandar (token-to-ID), fast tokenizer |
+| Fecha de creacion | 2 de marzo de 2022 (primera subida de pesos: 22 de mayo de 2021) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura GPT-2 small: 12 capas de transformer con 12 cabezas de atención, embeddings de tokens y posiciones de tamaño estándar, y un vocabulario token-a-ID idéntico al de GPT-2. La model card indica que los valores muestreados de los pesos difieren del checkpoint público de OpenAI, lo que confirma que hubo un ajuste sobre los pesos originales, aunque no se especifica si el entrenamiento partió de GPT-2 preentrenado o de una inicialización distinta.
+La arquitectura es la de GPT-2 small: un transformer decoder-only con atencion causal multi-cabeza, 12 capas, 12 cabezas, dimension de embedding de 768 y ventana de contexto de 1.024 tokens. El tokenizer es el vocabulario estandar de GPT-2 (token-to-ID), cargado como fast tokenizer. El punto de partida declarado en los argumentos de entrenamiento archivados es `microsoft/DialoGPT-small`, usado como modelo, configuracion y tokenizer fuente.
 
-El entrenamiento se realizó sobre un corpus de subtítulos en francés, presumiblemente en mayo de 2021 según la cronología de commits. No se documentan el número de tokens, la composición del dataset, las particiones ni si hubo fases de RLHF o DPO (poco probable dado el tamaño y la época). La model card reconoce explícitamente que la receta de entrenamiento completa no está documentada en el repositorio público. No se describen innovaciones técnicas como decodificación especulativa o atención lineal.
+El entrenamiento consistio en un finetune sobre un corpus de subtitulos en frances, pero la documentacion publica no especifica el numero de tokens, la composicion del dataset, los splits ni la receta completa (learning rate, batch size, epocas). Tampoco se documenta si hubo RLHF, DPO u otra fase de alineamiento; por el contexto temporal (2021) y el tamano, es improbable. El historial de commits es confuso: la primera subida de pesos data del 22 de mayo de 2021, un commit posterior de ese mismo dia contiene un checkpoint distinto y el commit etiquetado como la ejecucion de subtitulos restauro el primer archivo de pesos (verificado por SHA-256). No hay innovaciones tecnicas destacables: no usa decodificacion especulativa, atencion lineal ni arquitecturas hibridas.
 
 ## Capacidades
 
-- Generación de texto en francés mediante completado autoregresivo.
-- Continuación de prompts cortos, con resultados breves y en ocasiones repetitivos según la propia model card.
-- Generación de diálogo y texto conversacional derivado del corpus de subtítulos.
-- No dispone de soporte documentado de tool calling ni function calling.
-- No dispone de capacidades de agente ni de razonamiento multi-paso.
-- Capacidad multilingüe limitada al francés; no se documenta soporte de otras lenguas.
-- No dispone de modo thinking, visión ni audio.
+- Generacion de texto causal en frances: completado de frases y continuaciones breves.
+- Completado de prompts cortos: el ejemplo de la model card produce continuaciones de pocas palabras ("Ce matin, je suis allé à la gare pour" → "l' éternité.").
+- Generacion con decodificacion greedy y por muestreo (temperatura 0,8 y top-p 0,92 en las pruebas del autor).
+- Manejo de entradas de hasta 1.023 tokens para generar un token adicional (comprobado por el autor).
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene modo thinking, vision ni audio.
+- Capacidad multilingue limitada al frances; el vocabulario subyacente es el de GPT-2 (mayoritariamente ingles), lo que penaliza la tokenizacion del frances.
+- No hay evaluacion de seguridad ni de sesgos publicada.
 
 ## Casos de uso
 
-- Estudio histórico de adaptaciones tempranas de GPT-2 a lenguas no inglesas: el checkpoint permite analizar cómo se comportaba el ajuste sobre subtítulos frente al GPT-2 original en métricas como bits por byte.
-- Investigación sobre degradación de modelos pequeños en lenguas distintas del inglés: útil para comparar curvas de perplejidad y calidad de generación en FLORES-200 francés.
-- Generación de texto exploratoria en francés con fines educativos: sirve para demostrar el funcionamiento de un modelo causal pequeño en un entorno controlado con `transformers`.
-- Reproducción de experimentos de evaluación: la model card incluye la receta de evaluación (continuación tras las dos primeras palabras de 256 frases de FLORES-200) y permite replicar el cálculo de bits por byte.
-- Pruebas de integración de pipelines de `text-generation-inference` con modelos pequeños y ligeros.
-- Docencia sobre limitaciones de los modelos de lenguaje: el checkpoint ilustra de forma concreta problemas de repetición, continuaciones truncadas y falta de validación de seguridad.
+- Estudio historico de adaptaciones de GPT-2 a lenguas distintas del ingles: sirve para analizar como se comportaba el finetune de un modelo pequeno sobre un corpus de subtitulos en 2021 y comparar con el checkpoint Reddit del mismo proyecto.
+- Experimentos academicos de completado de texto en frances con modelos pequenos: util como linea base de 137M parametros en trabajos que comparen tecnicas de adaptacion linguistica.
+- Reproduccion de evaluaciones de bits por byte en FLORES-200: el autor publica el procedimiento (256 frases, semilla `2021`, primeros dos tokens como prompt) y permite replicar la metrica de 2,562 bpB.
+- Pruebas de tokenizacion del frances con vocabulario GPT-2: permite medir como afecta un vocabulario anglocentrico al rendimiento en esta lengua.
+- Docencia sobre limitaciones de modelos de lenguaje: el checkpoint ilustra de forma tangible el problema de modelos que sobreajustan a un dominio estrecho (subtitulos) y generan salidas cortas y repetitivas.
+- Generacion de continuaciones creativas muy breves en entornos de prototipado sin requisitos de calidad: con 137M parametros corre en CPU y permite iterar rapidamente en demos.
+- No es adecuado para atencion al cliente, generacion de codigo en produccion, agentes ni pipelines automatizados, dado que no soporta tool calling y su calidad esta por debajo de GPT-2 stock.
 
 ## Benchmarks y rendimiento
 
-| Checkpoint | FLORES-200 francés, bits por byte (menor es mejor) |
+| Checkpoint | FLORES-200 frances, bits por byte (menor es mejor) |
 |---|---:|
 | OpenAI GPT-2 | 2,123 |
 | **Subtitles checkpoint (este modelo)** | **2,562** |
 | Reddit checkpoint (`gpt2_french_pre_trained`) | 1,387 |
 
-La model card reporta además una perplejidad archivada de 3,4037 obtenida sobre una partición y procedimiento no documentados, por lo que no es comparable de forma fiable. En la evaluación retrospectiva sobre FLORES-200, este checkpoint quedó por debajo del GPT-2 original de OpenAI.
+El autor documenta ademas una perplexity archivada de 3,4037 obtenida sobre un split y procedimiento no documentados. En la prueba local en CPU con el checkpoint fijado se obtuvo 2,562138 bits por byte sobre el devtest de FLORES-200 en frances, con 256 frases muestreadas con semilla `2021`, los dos primeros tokens como prompt y 38.874 bytes UTF-8 de texto de continuacion puntuados.
+
+Prueba de generacion separada: 12 prompts en frances por modo de decodificacion, limite de 32 tokens, temperatura 0,8 y top-p 0,92.
+
+| Decodificacion | Tokens nuevos (mediana) | Ejecuciones que alcanzaron el limite antes de EOS | Ejecuciones con trigrama de palabra repetido |
+|---|---:|---:|---:|
+| Greedy | 5,5 | 0/12 | 0/12 |
+| Muestreo | 4,5 | 0/12 | 0/12 |
+
+El checkpoint queda por detras del GPT-2 original en FLORES-200 frances (2,562 frente a 2,123 bpB), lo que el propio autor reconoce como un resultado de underperformance en ese split.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 550 MB para los pesos, más overhead de activaciones y KV cache; en la práctica cabe en cualquier GPU con 2 GB o más.
+- VRAM estimada para inferencia en fp32: aproximadamente 550 MB para los pesos (137M parametros × 4 bytes), mas overhead de activaciones y KV cache.
 - VRAM estimada en fp16: aproximadamente 275 MB para los pesos.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso CPU es suficiente; no requiere A100 ni H100.
-- Cabe holgadamente en GPU consumer y en sistemas embebidos con suficiente memoria.
-- Opciones de despliegue: `transformers` (con `AutoModelForCausalLM`), `text-generation-inference` (el modelo está etiquetado como `endpoints_compatible`), y potencialmente llama.cpp u Ollama si se convierte a GGUF, aunque el autor no documenta esta conversión.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera baja latencia en GPU consumer, pero no hay cifras publicadas.
+- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4090, GTX 1650, e incluso en CPU.
+- GPU recomendadas para mayor throughput: A100, H100 o RTX 4090, aunque el modelo esta muy sobredimensionado para esta escala; una GPU consumer es suficiente.
+- Opciones de despliegue: `transformers` (documentado por el autor con revision fijada y `trust_remote_code=False`), llama.cpp, Ollama y TGI (el repo incluye la etiqueta `text-generation-inference`). vLLM es compatible por ser GPT-2, aunque no esta documentado por el autor.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el autor solo reporta pruebas en CPU local en macOS sin cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento FLORES-200 fr (bits/byte) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `inspectorsolaris/gpt2_french` (este) | 137M | 1.024 | 2,562 | no disponible | Hugging Face |
-| OpenAI GPT-2 | 124M | 1.024 | 2,123 | MIT (según el repositorio original) | Hugging Face |
-| `inspectorsolaris/gpt2_french_pre_trained` | 137M (estimado, misma arquitectura) | 1.024 | 1,387 | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | FLORES-200 fr (bpB) | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| **gpt2_french (este)** | 137M | 1.024 | 2,562 | no disponible | Hugging Face |
+| OpenAI GPT-2 | 124M | 1.024 | 2,123 | MIT (segun OpenAI) | Hugging Face |
+| microsoft/DialoGPT-small | 117M | 1.024 | no disponible | MIT | Hugging Face |
+| gpt2_french_pre_trained (Reddit) | ~137M | 1.024 | 1,387 | no disponible | Hugging Face |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (adaptaciones de GPT-2 a francés) en la documentación proporcionada.
+El checkpoint Reddit del mismo autor supera claramente a este en FLORES-200 frances (1,387 frente a 2,562 bpB) y tambien a GPT-2 stock, por lo que dentro del propio proyecto es la opcion preferible para completado en frances. GPT-2 stock, pese a no estar afinado en frances, obtiene mejor bpB que este checkpoint de subtitulos.
 
 ## Limitaciones y advertencias
 
-- Rendimiento inferior al GPT-2 original en la evaluación de FLORES-200 francés (2,562 frente a 2,123 bits por byte).
-- La model card advierte de que las salidas pueden ser cortas, repetitivas, inexactas o inapropiadas.
-- No se ha realizado ninguna evaluación de seguridad ni validación para producción.
-- El corpus de subtítulos puede introducir sesgos de registro coloquial, diálogo y contenido potencialmente inapropiado.
-- La receta de entrenamiento, el dataset y las particiones no están documentados, lo que impide reproducir el entrenamiento.
-- La licencia no está disponible, lo que impide confirmar si se permite el uso comercial.
-- La ventana de contexto es de solo 1.024 tokens, insuficiente para tareas de contexto largo.
-- El modelo está limitado al francés y no se documenta soporte de otras lenguas.
-- Riesgo elevado de alucinación y de continuaciones sin sentido, especialmente en prompts fuera del dominio de subtítulos.
+- Rendimiento inferior a GPT-2 stock en FLORES-200 frances (2,562 frente a 2,123 bpB): el finetune sobre subtitulos no mejora la modelizacion del frances en ese split.
+- Salidas cortas y potencialmente repetitivas: la mediana de tokens generados es de 4,5 a 5,5, y el autor advierte de que las salidas pueden ser inexactas o inapropiadas.
+- Riesgo alto de alucinacion: es un modelo de 137M parametros sin alineamiento ni evaluacion de fidelidad.
+- Documentacion incompleta: no se especifican dataset, preprocesado, splits ni receta de entrenamiento; la perplexity archivada de 3,4037 procede de un split no documentado.
+- Historial de commits confuso: hubo subidas y restauraciones de pesos distintos, por lo que es imprescindible fijar la revision (`9156a9e0c68a58c54159946d50d9370de11ebcc5` en el ejemplo del autor) para reproducibilidad.
+- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
+- Sin evaluacion de seguridad ni validacion en produccion; el autor lo declara explicitamente.
+- Vocabulario GPT-2 anglocentrico: tokeniza el frances de forma ineficiente y limita la calidad frente a modelos con vocabulario adaptado.
+- Capacidad multilingue practicamente nula fuera del frances.
+- No soporta tool calling, agentes ni razonamiento multi-paso.
+- Uso previsto declarado por el autor: estudio historico y completado exploratorio de texto en frances, no produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/inspectorsolaris/gpt2_french
-- Configuración del modelo: https://huggingface.co/inspectorsolaris/gpt2_french/blob/main/config.json
+- Checkpoint Reddit del mismo proyecto: https://huggingface.co/inspectorsolaris/gpt2_french_pre_trained
+- Modelo base: https://huggingface.co/microsoft/DialoGPT-small
+- Configuracion: https://huggingface.co/inspectorsolaris/gpt2_french/blob/main/config.json
 - Historial de commits: https://huggingface.co/inspectorsolaris/gpt2_french/commits/main
-- Resultados de evaluación archivados: https://huggingface.co/inspectorsolaris/gpt2_french/blob/main/eval_results.txt
-- Checkpoint de la etapa Reddit: https://huggingface.co/inspectorsolaris/gpt2_french_pre_trained
-- GPT-2 original de OpenAI: https://huggingface.co/openai-community/gpt2
-- Dataset FLORES-200 (texto de test francés): https://huggingface.co/datasets/DGME/FLORES-200/blob/8a8758a392e429432f6e95fcac1445550a4d3ccd/devtest/fra_Latn.devtest
+- Resultados de evaluacion archivados: https://huggingface.co/inspectorsolaris/gpt2_french/blob/main/eval_results.txt
+- Argumentos de entrenamiento archivados: https://huggingface.co/inspectorsolaris/gpt2_french/blob/c45583a06dc4816c377f5836498e652e5ddf09e0/training_args.bin
+- GPT-2 de OpenAI (referencia): https://huggingface.co/openai-community/gpt2/tree/607a30d783dfa663caf39e06633721c8d4cfcd7e
+- Dataset FLORES-200 (devtest frances): https://huggingface.co/datasets/DGME/FLORES-200/blob/8a8758a392e429432f6e95fcac1445550a4d3ccd/devtest/fra_Latn.devtest

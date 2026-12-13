@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-Abliterated-GGUF es una cuantizacion estatica en formato GGUF del modelo Nanbeige4.3-3B-Abliterated, publicado por el usuario mradermacher en Hugging Face. Se trata de un derivado de la familia Nanbeige 4.3 de 3.000 millones de parametros, sobre el que se ha aplicado una intervencion de tipo "abliteration", una tecnica de modificacion de pesos orientada a eliminar o atenuar los mecanismos de rechazo aprendidos durante el alineamiento. El resultado es un modelo que responde con menos restricciones conductuales que el original.
+Nanbeige4.3-3B-Abliterated-GGUF es la distribucion en formato GGUF del modelo Nanbeige4.3-3B-Abliterated, una variante "abliterated" (sin las capas de rechazo alineadas) del modelo base Nanbeige 4.3 de 3B parametros, publicado por el usuario alfiwillianz y cuantizado por mradermacher. El modelo esta disenado para generacion de texto conversacional, tareas de agente y razonamiento multi-paso, con soporte para ingles y chino.
 
-El repositorio unicamente contiene los pesos cuantizados en GGUF generados con llama.cpp, sin model card descriptiva, sin documentacion de la arquitectura subyacente y sin datos de evaluacion. La informacion disponible se limita a la lista de cuantizaciones incluidas y a la referencia al modelo base del que derivan.
+La arquitectura subyacente es un transformer con atencion "looped" (looped-transformer), una variante que reutiliza bloques de atencion en bucle para aumentar la profundidad efectiva sin incrementar proporcionalmente el numero de parametros. Con 4.169.800.704 parametros reales en safetensors, el modelo se posiciona en la gama de 3-4B, lo que lo hace viable en GPUs de consumo.
 
-Por su tamano (3B) y su empaquetado en GGUF, el interes practico esta en la ejecucion local en hardware de consumo mediante llama.cpp u Ollama. No obstante, al carecer de licencia declarada, de idiomas documentados y de benchmarks, su evaluacion rigurosa para produccion exige consultar directamente el modelo base original.
+La relevancia de esta ficha radica en que combina tres caracteristicas poco frecuentes en modelos de su tamano: arquitectura looped, eliminacion de mecanismos de rechazo (abliteration) y cuantizaciones GGUF listas para usar con llama.cpp y Ollama. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de Nanbeige 4.3, transformer; sin confirmar en la informacion proporcionada) |
-| Parametros totales | 3B (segun el nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer con atencion looped (looped-transformer) |
+| Parametros totales | 4.169.800.704 (4,17B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors no incluidos en este repositorio) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna, el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de alineamiento (RLHF, DPO u otras) del modelo base Nanbeige4.3-3B. El nombre indica una variante de 3.000 millones de parametros de la familia Nanbeige 4.3, presumiblemente un transformer decoder-only, pero este dato no aparece confirmado en la informacion proporcionada.
+El modelo emplea una arquitectura de transformer con atencion looped, segun la etiqueta "looped-transformer" de la model card. Este diseno reutiliza bloques de atencion en multiples iteraciones, lo que incrementa la profundidad efectiva de la red sin multiplicar el numero de parametros. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada.
 
-La unica transformacion documentada es la "abliteration" aplicada por el autor del modelo base (alfiwillianz), seguida de la conversion a GGUF y la cuantizacion estatica realizada por mradermacher. Las etiquetas de metadatos del repositorio indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que sugiere una conversion desde pesos en formato Hugging Face seguida de cuantizacion con la herramienta de llama.cpp. No se detalla la metodologia exacta de la abliteration (direccion de rechazo eliminada, capas afectadas, etc.).
+La variante "abliterated" implica que se han eliminado o neutralizado las capas o direcciones de activacion asociadas al rechazo de contenido, un proceso conocido como abliteration que modifica los pesos para reducir la tendencia del modelo a declinar peticiones. No se detalla la metodologia exacta de abliteration aplicada ni el impacto en el rendimiento general del modelo.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en el idioma o idiomas que soporte el modelo base (no documentados).
-- Razonamiento y respuesta conversacional multi-turno, sujeto a la ventana de contexto del modelo original (no disponible).
-- Presunta atenuacion de rechazos por la abliteration, lo que amplia el rango de respuestas pero no garantiza correccion ni seguridad.
-- Soporte de tool calling, function calling o modo thinking: no disponible.
-- Capacidades multimodales (vision, audio): no disponible.
-- Capacidades multilingues: no disponible.
+- Generacion de texto conversacional multi-turno en ingles y chino.
+- Razonamiento multi-paso y tareas de agente (etiqueta "agent" en la model card).
+- Soporte de tool calling / function calling: no confirmado explicitamente en la informacion disponible.
+- Capacidades multilingues limitadas a en y zh.
+- Modo "thinking" o razonamiento extendido: no disponible en la informacion.
+- Vision, audio u otras modalidades: no disponible.
+- Generacion de codigo y matematicas: no confirmado en la informacion disponible.
 
 ## Casos de uso
 
-- Experimentacion local en hardware de consumo: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar un modelo de 3B en GPUs con 4-6 GB de VRAM o incluso en CPU, util para prototipado rapido con llama.cpp u Ollama.
-- Investigacion sobre alineamiento y abliteration: el modelo sirve como objeto de estudio para comparar el comportamiento del original frente a la variante modificada en tareas de rechazo y sesgo.
-- Generacion de texto creativo sin filtros estrictos: escritura de ficcion o guiones donde los rechazos del modelo base resultan un obstaculo, asumiendo la responsabilidad de revision humana.
-- Pruebas de pipelines de cuantizacion: util para validar la calidad de distintos niveles de cuantizacion (Q2_K frente a Q8_0) sobre un mismo modelo base.
-- Despliegue en entornos sin conectividad: al ser GGUF, puede ejecutarse en dispositivos aislados o de bajos recursos donde no es viable un modelo mayor.
-- Evaluacion comparativa de derivados comunitarios: sirve para medir la deriva de comportamiento entre un modelo original y sus variantes no oficiales antes de adoptar uno en un proyecto.
+- Agentes conversacionales autonomos: el modelo esta etiquetado como "agent" y puede emplearse en bucles de razonamiento multi-paso para tareas de planificacion y ejecucion de acciones, aunque se recomienda validar el soporte real de tool calling antes de integrarlo en produccion.
+- Atencion al cliente automatizada en ingles y chino: su naturaleza conversacional y su tamano compacto permiten desplegarlo en entornos con recursos limitados para gestionar dialogos multi-turno.
+- Generacion de texto creativo sin restricciones de contenido: la variante abliterated reduce los rechazos, lo que la hace adecuada para escritura creativa, roleplay y generacion de contenido ficticio donde el modelo base podria declinar peticiones.
+- Prototipado rapido en local: gracias a las cuantizaciones Q4_K_M (2,7 GB) y Q5_K_M (3,1 GB), puede ejecutarse en portatiles con GPU de 6-8 GB de VRAM para pruebas de concepto.
+- Investigacion sobre alineacion y seguridad: util como caso de estudio para analizar el efecto de la abliteration en el comportamiento del modelo y en sus sesgos residuales.
+- Fine-tuning sobre el modelo base: al estar disponible el safetensors original y la licencia Apache 2.0, puede servir como punto de partida para ajuste fino en tareas especificas en ingles o chino.
+- Despliegue en entornos con restricciones de privacidad: al poder ejecutarse localmente con llama.cpp u Ollama, los datos no salen del dispositivo, lo que encaja en escenarios con requisitos de confidencialidad.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5-2 GB en Q2_K, 2-2,5 GB en Q4_K_M, 3-3,5 GB en Q8_0 y en torno a 6 GB en F16 (estimaciones orientativas para 3B de parametros; no confirmadas por el autor).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060, RTX 4090 o superiores para cuantizaciones altas; cualquier GPU con 4 GB o mas para Q4_K_M.
-- Cabe en GPU de consumo: si, practicamente en toda la gama actual, e incluso en CPU mediante llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa sin conversion previa.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~1,9 GB; Q4_K_M ~2,7 GB; Q5_K_M ~3,1 GB; Q6_K ~3,5 GB; Q8_0 ~4,5 GB; f16 ~8,4 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4/Q5; RTX 3060, RTX 4060, RTX 4090 para cuantizaciones altas; A100/H100 no necesarias por el tamano del modelo.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas con 6 GB o mas de VRAM usando Q4_K_M o Q5_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, transformers con aceleracion CUDA.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Nanbeige4.3-3B-Abliterated-GGUF | 3B | no disponible | no disponible | GGUF | Derivado abliterado, sin benchmarks |
-| Nanbeige4.3-3B (original) | 3B | no disponible | no disponible | safetensors (presumible) | Modelo base con alineamiento intacto |
-| Qwen2.5-3B-Instruct | 3B | 32K (tipico) | Apache 2.0 (segun version) | safetensors, GGUF | Referencia consolidada de la categoria 3B |
-| Llama-3.2-3B-Instruct | 3B | 128K | Llama 3.2 Community License | safetensors, GGUF | Alternativa con licencia restrictiva para grandes volumenes |
+| Nanbeige4.3-3B-Abliterated-GGUF | 4,17B | no disponible | Apache 2.0 | GGUF | Arquitectura looped, abliterated |
+| Qwen2.5-3B-Instruct | 3,09B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Modelo denso estandar, ampliamente soportado |
+| Llama-3.2-3B-Instruct | 3,21B | 131.072 tokens | Llama 3.2 Community | safetensors, GGUF | Contexto largo, licencia con restricciones |
+| Phi-3.5-mini-instruct | 3,82B | 131.072 tokens | MIT | safetensors, GGUF | Fuerte en razonamiento y codigo |
 
-La comparativa con Qwen2.5-3B y Llama-3.2-3B se ofrece como referencia de categoria; los datos de contexto y licencia de esos modelos deben verificarse en sus repositorios oficiales, ya que no forman parte de la informacion proporcionada sobre este modelo.
+Los datos de contexto y rendimiento de los modelos comparables provienen de sus fichas publicas; los del modelo Nanbeige no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de licencia declarada: no se puede asumir permiso para uso comercial ni para redistribucion; es imprescindible contactar con el autor o consultar el modelo base.
-- La abliteration elimina o atenua los mecanismos de rechazo, lo que incrementa el riesgo de generar contenido danino, sesgado o inapropiado sin advertencia.
-- Sin benchmarks ni evaluaciones publicadas: no hay evidencia de la calidad del modelo tras la cuantizacion ni tras la modificacion de pesos.
-- La cuantizacion a niveles bajos (Q2_K, Q3_K_S) degrada la coherencia y la fidelidad de las respuestas; para uso serio conviene Q4_K_M o superior.
-- Riesgo de alucinacion inherente a los modelos de 3B, agravado por la falta de documentacion sobre el entrenamiento.
-- Idiomas y contexto no documentados: no se puede garantizar un comportamiento correcto en castellano ni en conversaciones largas.
-- Modelo de fecha futura en los metadatos (creado en 2026): conviene verificar la integridad del repositorio y la procedencia de los pesos antes de usarlo.
-- No hay garantia de que el proceso de abliteration no haya degradado otras capacidades (razonamiento, codigo, matematicas).
+- La abliteration elimina los mecanismos de rechazo, lo que implica que el modelo puede generar contenido danino, ofensivo o inapropiado sin filtros. No es apto para aplicaciones orientadas al publico sin una capa de moderacion externa.
+- Riesgo de alucinacion elevado en un modelo de 3-4B parametros; no se recomienda su uso en tareas que requieran alta precision factual sin verificacion.
+- Idiomas soportados limitados a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
+- Longitud de contexto no documentada; no se debe asumir una ventana larga sin verificacion empirica.
+- La model card no detalla el dataset de entrenamiento ni los sesgos conocidos; se desconoce la composicion de los datos y los sesgos potenciales en temas de genero, raza o religion.
+- Aunque la licencia es Apache 2.0, la ausencia de garantias y la naturaleza abliterated del modelo trasladan al desplegador toda la responsabilidad sobre el contenido generado.
+- El modelo base tiene solo 1 like y 1549 descargas, lo que indica una validacion comunitaria muy limitada; no hay evidencia de calidad en produccion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Nanbeige4.3-3B-Abliterated-GGUF
-- Modelo base referenciado: https://huggingface.co/alfiwillianz/Nanbeige4.3-3B-Abliterated
+- Modelo base (abliterated): https://huggingface.co/alfiwillianz/Nanbeige4.3-3B-Abliterated
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Nanbeige4.3-3B-Abliterated-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Nanbeige4.3-3B-Abliterated-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

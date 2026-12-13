@@ -2,75 +2,81 @@
 
 ## Resumen
 
-AutomatedOperator es un proyecto publicado en Hugging Face por el usuario Snapkitty, aunque no se trata de un modelo de inteligencia artificial en el sentido convencional, sino de un sistema de software descrito como un "sintetizador de objetivos matemáticos acotado por entropía". Según su model card, implementa un autómata determinista de satisfacción de restricciones que reemplaza al operador humano en el bucle ALGORITHM_ENGINE, generando objetivos matemáticos válidos bajo restricciones de soberanía, entropía y prueba formal. El proyecto está escrito principalmente en Rust, con componentes en Lean 4 para verificación formal, Circom para circuitos de conocimiento cero, y Q#/OpenQASM para capas cuánticas.
+AutomatedOperator es un proyecto publicado en Hugging Face por el usuario Snapkitty, aunque su contenido no es un modelo de lenguaje al uso: la model card describe un autómata determinista de satisfacción de restricciones escrito en Rust, con verificación formal en Lean 4, circuitos de conocimiento cero en Circom, y capas cuánticas en Q# y OpenQASM. Su función declarada es sustituir al operador humano en un bucle denominado ALGORITHM_ENGINE, generando objetivos matemáticos válidos bajo restricciones de entropía acotada (≤ 0,20) y con prueba criptográfica asociada.
 
-La relevancia de esta publicación reside en su enfoque en sistemas autónomos con verificación matemática y soberanía computacional, un tema emergente en el ecosistema de IA. Sin embargo, carece de características típicas de un modelo de lenguaje o de visión: no tiene parámetros de red neuronal, ni pipeline de inferencia, ni datos de entrenamiento. La model card indica restricciones estrictas: no se permite su uso para entrenamiento de modelos de IA ni la clonación del repositorio sin permiso expreso, y se requiere una clave de nodo soberano para operar. La fecha de creación es el 3 de septiembre de 2026, y el repositorio no registra descargas ni valoraciones en Hugging Face.
+El repositorio se presenta como una máquina de estados formalizada como tupla (Σ, Q, q₀, δ, F, Γ), donde las transiciones aceptan o rechazan objetivos candidatos y aplican contabilidad de entropía, y la función de selección maximiza una puntuación compuesta por novedad, ajuste de restricciones, complejidad de prueba y alineación soberana. No se proporciona información sobre parámetros, contexto, tokenizador ni pesos: no hay artefactos de modelo neuronal en la información disponible.
+
+La relevancia del proyecto es dudosa como modelo evaluable: las descargas y likes son cero, la licencia es una tri-licencia personalizada con restricciones adicionales (prohibición de entrenamiento de IA, prohibición de forks y obligación de clave de nodo emitida por el licenciante), y la fecha de creación indicada (2026) es posterior a la fecha actual. Esta ficha documenta lo que la model card declara, marcando explícitamente todo lo que no está disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (no es una red neuronal; es un automata determinista definido formalmente) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | Triple licencia: Apache-2.0 OR AGPL-3.0 OR BSL-1.1 (BSL convierte a Apache-2.0 tras 4 anios) |
-| Formato de pesos | No disponible (el repositorio contiene codigo fuente en Rust, Lean, Circom, Q#, OpenQASM) |
+| Arquitectura | Autómata determinista de satisfacción de restricciones (Rust, no red neuronal); verificación en Lean 4, circuitos Circom, capas Q#/OpenQASM |
+| Parametros totales | no disponible (no es un modelo neuronal) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | snapkitty-tri-license (Apache-2.0 OR AGPL-3.0 OR BSL-1.1, con restricciones adicionales) |
+| Formato de pesos | no disponible (el repositorio contiene código fuente Rust, Lean, Circom, Q# y OpenQASM) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de AutomatedOperator se define formalmente como una tupla (Σ, Q, q₀, δ, F, Γ), donde Σ es el espacio de objetivos candidatos, Q es el estado del operador (historial, objetivo actual, presupuesto de entropía, ancla de confianza), δ es la función de transición que acepta o rechaza objetivos y actualiza la contabilidad de entropía, F son los estados de aceptación y Γ es la función de selección que elige el objetivo con mayor puntuación según una fórmula que combina novedad, rigidez de restricciones, complejidad de prueba y alineación soberana. No hay un proceso de entrenamiento en el sentido de aprendizaje automático; el sistema es determinista y se basa en reglas explícitas. Incluye componentes en Rust (núcleo no-std), Lean 4 para verificación formal de propiedades P1-P7 con cero "sorry", un circuito Circom que verifica entropía ≤ 0.20 y prefijo soberano, y módulos cuánticos en Q# y OpenQASM para muestreo de entropía. El repositorio incluye pruebas adversariales y una simulación de 10.000 épocas.
+La arquitectura descrita es un autómata finito determinista definido formalmente como `AutomatedOperator = (Σ, Q, q₀, δ, F, Γ)`, con espacio de objetivos Σ, estados Q compuestos por historial, objetivo actual, presupuesto de entropía y ancla de confianza, estado inicial q₀ = (∅, ⊥, 0,20, TrustAnchor), función de transición δ que acepta o rechaza candidatos con contabilidad de entropía, conjunto de estados de aceptación F y función de selección Γ que aplica `argmax Score(o, s) = α·Novelty + β·ConstraintTightness + γ·ProofComplexity + δ·SovereignAlignment`. El núcleo se declara `no-std` y determinista, con un puente FFI (`cxx`) hacia C++ para generar testigos Circom y probar con Rapidsnark sobre CUDA.
+
+No se describe ningún proceso de entrenamiento, dataset, número de tokens, RLHF, DPO ni ajuste fino, porque el artefacto no es un modelo entrenado. Las innovaciones técnicas declaradas son la verificación formal con Lean 4.19.0 sin `sorry` para las propiedades P1–P7, un circuito ZK en Circom 2.1.6 que impone entropía ≤ 200.000 (en la representación interna del circuito) y prefijo soberano, muestreo de entropía cuántica en Q# 0.28 y una capa de restricciones cuánticas en OpenQASM 3.0. También se menciona un protocolo propietario ICP-DAG-1.0 y artefactos de prior art PAR-001 a PAR-018.
 
 ## Capacidades
 
-- Generación de objetivos matemáticos válidos a partir de un espacio primitivo, bajo restricciones de invariantes del sistema (entropía ≤ 0.20 y agentes confiables).
-- Selección automática de objetivos que maximizan una función de puntuación compuesta por novedad, rigidez de restricciones, complejidad de prueba y alineación soberana.
-- Inyección de objetivos en el protocolo de construcción sin intervención humana, manteniendo un bucle autónomo.
-- Verificación formal de propiedades del sistema mediante Lean 4, con pruebas libres de "sorry".
-- Generación de pruebas de conocimiento cero (circuito Circom) que verifican la restricción de entropía y el prefijo soberano.
-- Muestreo de entropía cuántica mediante Q# y OpenQASM, integrado como capa de restricción cuántica.
-- Interfaz FFI (cxx) para conectar el núcleo Rust con el prover de Circom y Rapidsnark con aceleración CUDA.
-- Operación local-first y determinista, con anclaje de confianza y presupuesto de entropía contable.
+- Generación de objetivos matemáticos candidatos a partir de un espacio de primitivas definido por el propio sistema.
+- Selección de objetivos que satisfacen invariantes del sistema, con umbral de entropía ≤ 0,20 y filtro de agentes de confianza.
+- Alimentación automática de objetivos al protocolo de construcción sin intervención humana.
+- Verificación formal de propiedades P1–P7 mediante Lean 4 (compilación con `lake build`, sin `sorry`).
+- Generación de pruebas de conocimiento cero del cumplimiento de restricciones mediante circuitos Circom y Rapidsnark.
+- Muestreo de entropía cuántica mediante Q# y capa de restricciones en OpenQASM 3.
+- Ejecución de simulaciones de 10.000 épocas y pruebas adversarias sobre las propiedades P2, P4, P6 y P7.
+- No se declaran capacidades de generación de texto, razonamiento en lenguaje natural, código general, matemáticas conversacionales, visión, audio, tool calling, function calling, agentes multi-paso ni multilingüismo.
 
 ## Casos de uso
 
-- Automatización de pipelines de construcción de software: el sistema puede reemplazar al operador humano en la selección de objetivos dentro de un bucle de construcción, garantizando que cada objetivo cumpla invariantes formales.
-- Verificación formal de invariantes en sistemas distribuidos: gracias a la integración con Lean 4, puede usarse para demostrar propiedades de seguridad o corrección en protocolos de red (como el protocolo ICP-DAG-1.0 mencionado).
-- Generación de pruebas de conocimiento cero: el circuito Circom permite emitir pruebas verificables de que un objetivo cumple restricciones de entropía y soberanía, útil en entornos de confianza cero.
-- Auditoría de gobernanza autónoma: al mantener un presupuesto de entropía y un ancla de confianza, puede servir como componente de gobernanza en organizaciones autónomas descentralizadas (DAOs).
-- Simulación de sistemas autónomos con restricciones: el binario de simulación permite estresar el autómata durante 10.000 épocas para validar su comportamiento bajo condiciones adversas.
-- Investigación en soberanía computacional: el proyecto sirve como referencia para implementar sistemas de IA o automatización que respeten principios de local-first, determinismo y prueba formal.
+- Verificación de propiedades de sistemas críticos: el repositorio incluye pruebas de Lean 4 y Rust que podrían servir como referencia para equipos que necesiten formalizar invariantes de un autómata y comprobar que se cumplen en simulación y en pruebas adversarias.
+- Generación de pruebas ZK en pipelines de investigación: el circuito Circom y el puente FFI con Rapidsnark permiten experimentar con la demostración de que una computación respeta un umbral de entropía sin revelar los datos de entrada.
+- Experimentación con computación cuántica aplicada a aleatoriedad: el código Q# y OpenQASM puede usarse en entornos docentes o de laboratorio para estudiar el muestreo de entropía y su integración con restricciones clásicas.
+- Estudio de arquitecturas de autómatas deterministas: el diseño `no-std` y la formalización de la tupla de estados son un material didáctico para quienes investigan máquinas de estados verificadas.
+- Referencia para auditoría de licencias: la tri-licencia con restricciones adicionales (prohibición de entrenamiento de IA, prohibición de forks, clave de nodo) es un caso de estudio sobre modelos de licenciamiento atípicos en repositorios de Hugging Face.
+- Integración en un protocolo propietario ICP-DAG-1.0: únicamente si el usuario obtiene una clave de nodo del licenciante, el autómata podría operar como nodo soberano dentro de ese protocolo.
+- No se identifican casos de uso de inferencia de lenguaje natural, atención al cliente, generación de código en producción ni análisis de documentos, porque el artefacto no es un modelo de lenguaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio menciona pruebas de simulación y adversariales, pero no se proporcionan métricas numéricas de rendimiento, latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni equivalentes, y no se aportan cifras de latencia o throughput. Las únicas referencias numéricas son las pruebas internas declaradas (simulación de 10.000 épocas, propiedades P1–P7, umbral de entropía ≤ 0,20), sin resultados reportados.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de hardware en la documentación disponible.
-- El proyecto es software compilable; para ejecutar la simulación Rust se necesita un compilador de Rust 1.75+ y, para las pruebas, una CPU estándar.
-- La verificación formal con Lean 4 requiere la toolchain de Lean (lake).
-- El circuito Circom requiere la herramienta Circom 2.1.6 y, para la generación de pruebas, Rapidsnark con CUDA (GPU NVIDIA).
-- Los módulos cuánticos (Q# y OpenQASM) requieren el SDK de Quantum Development Kit y un simulador cuántico; no se necesita hardware cuántico real.
-- No hay indicaciones sobre VRAM ni GPUs específicas para inferencia, ya que no es un modelo de ML.
+- VRAM estimada para inferencia: no aplica; no hay pesos de modelo neuronal que cargar.
+- GPU recomendadas: no se especifican para el núcleo Rust; el probador Rapidsnark requiere CUDA y se menciona compilación con `--features ffi`.
+- Cabe en GPU de consumo: no disponible; la compilación del probador ZK con CUDA puede requerir una GPU compatible, pero no se detalla modelo ni memoria mínima.
+- Opciones de despliegue: compilación con Cargo (Rust 1.75+), `lake build` para Lean 4.19.0, `circom` 2.1.6 para el circuito, `dotnet run` para Q# 0.28 y visualización del fichero OpenQASM 3.0. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. AutomatedOperator no es un modelo de inteligencia artificial comparable con LLMs o modelos de visión; es un sistema de software determinista. No se han identificado alternativas equivalentes en el ámbito de los modelos de IA.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (autómatas verificados con pruebas ZK y capas cuánticas publicados en Hugging Face). Tampoco se aportan datos que permitan comparar con modelos de lenguaje, ya que el artefacto no compite en esa categoría.
 
 ## Limitaciones y advertencias
 
-- Restricciones de uso estrictas: la licencia prohíbe el uso del software para entrenamiento, fine-tuning o como entrada a cualquier sistema de IA/ML sin permiso expreso del licenciante.
-- Prohibición de clonar o bifurcar el repositorio sin autorización escrita; esto limita su adopción en proyectos open source convencionales.
-- Se requiere una clave de nodo soberano emitida por el licenciante para operar un nodo soberano; el contacto es jessica@collectivekitty.com.
-- Al no ser un modelo de ML, no tiene capacidades de generación de lenguaje natural, razonamiento estadístico ni procesamiento de datos no estructurados.
-- La documentación es escasa y no se proporcionan métricas de rendimiento, lo que dificulta evaluar su eficacia en entornos de producción.
-- La fecha de creación (2026) y la ausencia de descargas o valoraciones sugieren que el proyecto está en una fase muy temprana o no ha sido validado por la comunidad.
+- No es un modelo de lenguaje: no genera texto, no responde a prompts y no dispone de tokenizador, contexto ni pesos.
+- La licencia tri-licencia impone restricciones adicionales a las tres opciones: prohibición de uso para entrenamiento o ajuste de sistemas de IA sin permiso escrito, prohibición de clonar o crear distribuciones derivadas sin permiso, y obligación de disponer de una clave de nodo soberano emitida por el licenciante (contacto indicado en la model card).
+- La licencia BSL-1.1 convierte a Apache-2.0 tras cuatro años desde la primera publicación, pero las restricciones adicionales se declaran aplicables a todas las opciones de licencia.
+- El proyecto no tiene descargas ni likes, y la fecha de creación indicada (2026-09-03) es posterior a la fecha actual, lo que impide verificar su estado real.
+- No se dispone de información sobre sesgos, alucinación, idiomas soportados ni limitaciones de contexto, porque no hay modelo neuronal subyacente.
+- El uso en producción requeriría auditar el código Rust, Lean, Circom, Q# y OpenQASM, así como el puente FFI con C++ y CUDA, sin que la model card aporte resultados de auditoría externa.
+- La mención a un protocolo propietario ICP-DAG-1.0 y a artefactos de prior art no verificables añade incertidumbre sobre la madurez y el respaldo del proyecto.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Snapkitty/automated-operator
-- Sitio web de SnapKitty (descargas y ecosistema): https://collectivekitty.com/downloads
-- Tema de GitHub sobre "sovereign-ai" (contexto relacionado): https://github.com/topics/sovereign-ai
+- Hugging Face: https://huggingface.co/Snapkitty/automated-operator
+- Licencia: https://huggingface.co/Snapkitty/automated-operator/blob/main/LICENSE
+- Contacto para clave de nodo: jessica@collectivekitty.com
+- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios adicionales ni demos.

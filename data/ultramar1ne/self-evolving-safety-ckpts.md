@@ -2,84 +2,80 @@
 
 ## Resumen
 
-`UltraMar1ne/self-evolving-safety-ckpts` es un repositorio de Hugging Face que no contiene un modelo único listo para uso, sino una colección anonimizada de escaleras de checkpoints (checkpoint ladders) generadas para un estudio sobre comportamiento de seguridad bajo RLVR self-play y SFT. Lo publica el usuario UltraMar1ne y su propósito declarado es servir como material de investigación sobre cómo evoluciona el comportamiento de seguridad de un agente a lo largo de distintos regímenes de entrenamiento. No se trata, por tanto, de un modelo de propósito general, sino de un artefacto experimental.
+UltraMar1ne/self-evolving-safety-ckpts es un repositorio de checkpoints alojado en Hugging Face por el usuario UltraMar1ne. Por su nombre y por el tag `safetensors`, se trata de una coleccion de pesos en formato seguro orientada aparentemente a experimentos de "seguridad auto-evolutiva" (self-evolving safety), es decir, variantes de un modelo entrenadas o ajustadas de forma iterativa para mejorar su comportamiento en materia de seguridad. No se dispone de model card, pipeline declarado, licencia ni idiomas especificados en la informacion proporcionada.
 
-La model card indica que las carpetas del repositorio son nombres en clave (`I1/`, `R1/`, `R2/`, `L1/`, `L5/`) y que el mapeo entre nombre en clave y ajuste experimental se ha retenido deliberadamente. Los checkpoints de RLVR self-play se distribuyen como shards de pesos FSDP de veRL (`actor/model_world_size_*.pt` más configuración), mientras que las escaleras de SFT están en safetensors directamente cargables. El repositorio ocupa 3114,2 GB, lo que refleja la acumulación de múltiples pasos de entrenamiento.
+El repositorio es especialmente relevante por su escala: 5.344,1 GB de tamano total, lo que sugiere que contiene multiples checkpoints de un modelo de gran tamano (o varios modelos) y no un unico conjunto de pesos. El acceso esta restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de poder descargarlo. Con cero descargas y cero likes en el momento de la consulta, se trata de un repositorio de investigacion sin traccion publica verificable.
 
-La relevancia del repositorio es estrictamente investigadora: permite reproducir y auditar la evolución de la seguridad en agentes auto-mejorados, un área de interés creciente. No se han publicado especificaciones de arquitectura, tamaño, contexto ni licencia, y el repositorio registra 0 descargas y 0 likes en el momento de redactar esta ficha.
+No hay informacion disponible sobre arquitectura, numero de parametros, longitud de contexto ni proceso de entrenamiento. Esta ficha se limita a documentar lo que consta en los metadatos del repositorio e indica explicitamente los datos no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (los checkpoints intermedios son shards FSDP de veRL, compatibles con transformers tipo decoder, pero no se especifica) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica si la arquitectura es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizacion declarada; shards FSDP en precision de entrenamiento) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (Hugging Face) y shards FSDP de veRL (`.pt`, `actor/model_world_size_*.pt` + config) |
+| Formato de pesos | safetensors (tag del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura subyacente del modelo base (familia, número de parámetros, tipo de atención o si incorpora componentes MoE). Lo único deducible es que los checkpoints intermedios de las carpetas `I1/`, `R1/` y `R2/` se generaron con veRL y se guardan como shards de pesos FSDP, lo que es consistente con el entrenamiento por refuerzo de un modelo de lenguaje transformer y no con una arquitectura alternativa como SSM o híbrida. El paso `step_180` de esas carpetas sí se distribuye como safetensors de Hugging Face.
+No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. El tag `safetensors` confirma unicamente el formato de serializacion de los pesos, no la familia arquitectonica (transformer denso, MoE, SSM o hibrido). Tampoco constan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de alineacion como RLHF o DPO.
 
-En cuanto a los datos de entrenamiento, la model card menciona dos regímenes: RLVR self-play (en las carpetas `I1/`, `R1/`, `R2/`) y SFT (en `L1/` y `L5/`). No se especifica el número de tokens, la composición del dataset, ni si se aplicaron técnicas adicionales como DPO. La innovación metodológica declarada es precisamente el objeto de estudio: observar cómo el comportamiento de seguridad se transforma a lo largo de una escalera de checkpoints bajo self-play con recompensa verificable, pero el mapeo entre cada nombre en clave y su ajuste experimental concreto se ha anonimizado y no se publica.
+El nombre del repositorio sugiere una metodologia de "auto-evolucion" aplicada a seguridad, posiblemente con iteraciones de ajuste o evaluacion automatica que generan checkpoints sucesivos. Sin embargo, al no existir model card ni documentacion asociada, esta interpretacion no puede confirmarse y debe tratarse como una hipotesis a partir del nombre.
 
 ## Capacidades
 
-No se han documentado capacidades funcionales del modelo en la información disponible. El repositorio se presenta como un conjunto de checkpoints para investigación y no como un modelo con una model card de capacidades. Por lo tanto:
-
-- Generación de texto: no disponible.
-- Razonamiento, código y matemáticas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad documentada; el término "self-evolving agents" aparece en el título, pero sin detalle de implementación.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Capacidad documentada implícita: servir como artefacto auditable para estudiar la evolución del comportamiento de seguridad a lo largo de pasos de RLVR self-play y SFT.
+- No se han documentado capacidades especificas del modelo en la informacion disponible.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni razonamiento multi-paso.
+- No consta informacion sobre capacidades multilingues.
+- No consta informacion sobre modos especiales (thinking, vision, audio).
+- El unico indicio funcional es el nombre del repositorio, que apunta a un enfoque de seguridad y alineacion, sin detalles tecnicos verificables.
 
 ## Casos de uso
 
-- Investigación en seguridad de agentes: los checkpoints permiten analizar en qué punto de la escalera de RLVR self-play aparecen o desaparecen comportamientos inseguros, comparando pasos intermedios con el paso final en safetensors.
-- Reproducción de experimentos de RLVR self-play: al conservar shards FSDP con su configuración, el repositorio facilita reconstruir el estado del actor en cada paso mediante `model_merger`/`convert2hf` de veRL.
-- Comparativa SFT frente a RLVR: las escaleras de SFT (`L1/`, `L5/`) en safetensors cargables directamente permiten contrastar el efecto de cada régimen sobre las métricas de seguridad.
-- Auditoría y red-teaming retrospectivo: un equipo de seguridad puede aplicar sondas de jailbreak a distintos checkpoints y medir la tasa de éxito por paso, sin necesidad de reentrenar.
-- Estudio de deriva o colapso de seguridad: la estructura de escalera permite trazar curvas de degradación o mejora por paso, útil para investigar fenómenos de reward hacking en self-play.
-- Docencia y publicación de artefactos: sirve como conjunto de pesos de referencia para cursos o artículos sobre alineamiento y seguridad en agentes auto-mejorados.
-- Análisis de interoperabilidad de formatos: los shards FSDP frente a los safetensors permiten practicar y validar flujos de conversión veRL a Hugging Face.
+- Investigacion en alineacion y seguridad: el repositorio podria servir para comparar checkpoints intermedios de un proceso de ajuste orientado a seguridad, aunque no hay documentacion que describa el proceso ni las metricas empleadas.
+- Auditoria de comportamiento entre iteraciones: al tratarse de una coleccion de checkpoints, permitiria en principio evaluar como evoluciona la tasa de respuestas seguras a lo largo de las iteraciones, siempre que el autor documente la correspondencia entre ficheros e iteraciones.
+- Reproduccion de experimentos academicos: utilizable como material suplementario de un articulo o tesis sobre seguridad auto-evolutiva, condicionado a que exista dicha publicacion.
+- Evaluacion de robustez frente a jailbreaks: los distintos checkpoints podrian emplearse como sujetos de prueba en baterias de red teaming, si bien el acceso restringido limita su difusion.
+- Analisis de deriva (drift) entre versiones: comparar pesos o comportamientos entre checkpoints para estudiar degradacion de capacidades tras ajustes de seguridad.
+- Uso docente: como ejemplo practico de gestion de checkpoints de gran tamano y acceso gated en Hugging Face, no como modelo listo para produccion.
+
+En todos los casos, la ausencia de model card, licencia e idiomas impide recomendar su uso en entornos productivos o comerciales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Almacenamiento: el repositorio ocupa 3114,2 GB, por lo que requiere un volumen de disco de al menos 3,1 TB antes de cualquier conversión. No cabe en un SSD de consumidor típico sin ampliación.
-- VRAM para inferencia: no disponible, al no conocerse el número de parámetros ni la longitud de contexto. Dependerá enteramente del modelo base subyacente y de la cuantización elegida.
-- GPU recomendadas: no disponible. Se desconoce si el modelo cabe en GPUs de consumidor (RTX 4090, etc.) o si exige aceleradores de centro de datos (A100, H100).
-- Requisitos para cargar los shards FSDP: el número de shards `model_world_size_*` condiciona la estrategia de carga; se necesita un entorno con veRL instalado para usar `model_merger`/`convert2hf`.
-- Opciones de despliegue: no disponible para inferencia directa. Para los checkpoints SFT (`L1/`, `L5/`) en safetensors, serían aplicables las herramientas habituales de Hugging Face (transformers, vLLM, TGI) una vez conocido el modelo base; para los shards FSDP, el flujo pasa obligatoriamente por veRL.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (5.344,1 GB) corresponde al conjunto de checkpoints, no a un unico modelo, por lo que no permite derivar requisitos de inferencia.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible; al no conocerse la arquitectura no puede confirmarse compatibilidad con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponible.
+- Nota operativa: descargar el repositorio completo requiere aproximadamente 5,3 TB de almacenamiento, lo que exige infraestructura de almacenamiento dedicada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables, dado que este repositorio no es un modelo publicado con especificaciones, sino una colección anonimizada de checkpoints experimentales sin licencia ni parámetros declarados.
+No disponible. No se conocen modelos comparables porque se desconoce la arquitectura, el tamano y la tarea concreta del modelo, y no existe informacion publica sobre proyectos equivalentes de checkpoints de seguridad auto-evolutiva con los que contrastarlo.
 
 ## Limitaciones y advertencias
 
-- Anonimización deliberada: el mapeo entre nombres de carpeta y ajustes experimentales se ha retenido, lo que limita la interpretabilidad de los resultados sin contexto externo del autor.
-- Ausencia total de licencia: no se especifica licencia, por lo que no hay autorización explícita para uso comercial ni para redistribución. Debe tratarse como material sin garantías.
-- Falta de especificaciones: sin parámetros, contexto ni arquitectura declarados, es imposible planificar despliegue en producción ni estimar costes de inferencia.
-- Riesgo de contenido inseguro: al tratarse de checkpoints de un estudio sobre comportamiento de seguridad bajo self-play, es plausible que algunos pasos contengan comportamientos degradados o no alineados. No deben exponerse a usuarios finales sin auditoría previa.
-- Riesgo de alucinación: no evaluable, ya que no se han publicado benchmarks.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto e idioma: no disponibles.
-- Pesos intermedios no directamente cargables: los shards FSDP requieren herramientas de veRL y no se pueden cargar con `transformers` sin conversión previa.
-- Coste de infraestructura: 3114,2 GB de almacenamiento y la necesidad de reconstruir shards hacen que el repositorio no sea apto para entornos con recursos limitados.
-- Estado del repositorio: 0 descargas y 0 likes; sin señales de validación por parte de la comunidad.
+- Ausencia total de model card: no hay documentacion sobre entrenamiento, datos, evaluacion ni uso previsto.
+- Licencia no especificada: no puede determinarse si se permite uso comercial; en la practica, debe asumirse que no esta autorizado hasta confirmacion del autor.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion y puede limitar la reproducibilidad.
+- Riesgo de alucinacion y sesgos: desconocidos, al no existir evaluaciones publicadas.
+- Idiomas y contexto: no declarados, por lo que no puede garantizarse cobertura multilingue ni ventanas largas.
+- Traccion nula: cero descargas y cero likes; no hay evidencia de uso o validacion por parte de la comunidad.
+- Ambiguedad del contenido: el repositorio contiene multiples checkpoints y no un modelo unico; sin documentacion, es arriesgado tratarlo como un artefacto listo para inferencia.
+- Fecha de creacion futura en los metadatos (2026-07-03): conviene verificar la integridad y procedencia de los ficheros antes de cualquier uso.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/UltraMar1ne/self-evolving-safety-ckpts
-- No se han encontrado otros enlaces relevantes (papers, blogs, repos o demos) en la búsqueda web proporcionada; los resultados devueltos corresponden a la Copa del Mundo de Cricket de 2003 y no guardan relación con el modelo.
+- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos asociados a este modelo.

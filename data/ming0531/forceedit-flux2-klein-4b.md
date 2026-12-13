@@ -2,55 +2,55 @@
 
 ## Resumen
 
-ForceEdit-FLUX2-klein-4B es un adaptador LoRA de rango 16 (46 MB) publicado por ming0531 para el modelo base black-forest-labs/FLUX.2-klein-4B, un modelo de difusion de tipo rectified flow orientado a edicion de imagenes. El adaptador implementa la tecnica Debiased Self-Forcing (DSF) del proyecto ForceEdit, cuyo objetivo es resolver la degradacion acumulativa que sufre la edicion de imagenes multi-turno cuando cada turno re-codifica la imagen en pixeles: la deriva de color, el ruido y la perdida de fidelidad respecto a la imagen original.
+ForceEdit-FLUX2-klein-4B es un adaptador LoRA de rango 16 (46 MB, licencia Apache-2.0) desarrollado por ming0531 para el modelo base de edicion de imagen black-forest-labs/FLUX.2-klein-4B, que opera con 4 pasos de inferencia. Implementa la tecnica Debiased Self-Forcing (DSF) descrita en el paper ForceEdit: Scaling Multi-Turn Image Editing to 1,000 Turns (arXiv 2612.16323), cuyo objetivo es eliminar la deriva de color acumulativa (color drift) que aparece cuando se encadenan decenas o cientos de ediciones sucesivas sobre una misma imagen.
 
-El problema que aborda es concreto: en cadenas de 15 a 200 o mas turnos de edicion secuencial, los metodos convencionales acumulan errores de reconstruccion VAE que degradan progresivamente la imagen. ForceEdit introduce un anclaje latente (lambda_anchor=0.90) con deteccion de cambios en espacio Lab y un mecanismo de reinicio global automatico que mantiene la coherencia. Segun los datos de la model card, el adaptador opera con memoria O(1) respecto al numero de turnos, a 15,8 GiB de VRAM y 529 ms por turno sobre el modelo base de 4 pasos.
+El problema que resuelve es concreto: en cadenas de edicion multi-turno con re-codificacion a pixeles entre turnos, los modelos de difusion acumulan errores de reconstruccion VAE que degradan progresivamente el color y la fidelidad de la imagen. ForceEdit mantiene la coherencia visual a lo largo de 15-200+ turnos con memoria O(1), reduciendo el coste a 15,8 GiB de VRAM y 529 ms por turno, por debajo de los 689 ms y 16,0 GiB del modelo base sin adaptador.
 
-El modelo es relevante para desarrolladores que necesitan pipelines de edicion iterativa de imagenes en produccion, ya que el LoRA se fusiona directamente en los pesos base (sin sobrecoste en tiempo de ejecucion) y se distribuye con licencia Apache-2.0. Forma parte de un zoo de 11 backbones bajo el paraguas ForceEdit.
+El adaptador se integra en el pipeline Flux2KleinPipeline de diffusers mediante la libreria forceedit, fusionandose directamente en los pesos base (fuse=True) sin sobrecoste en tiempo de ejecucion. Forma parte del ForceEdit Model Zoo, que cubre 11 backbones distintos. Es relevante para desarrolladores que construyen herramientas de edicion iterativa de imagenes donde la consistencia a largo plazo es critica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA de rango 16 sobre modelo de difusion rectified flow (FLUX.2-klein-4B) |
-| Parametros totales | No disponible (adaptador de 46 MB; el modelo base tiene 4B) |
+| Arquitectura | LoRA de rango 16 sobre FLUX.2-klein-4B (rectified flow, difusion latente) |
+| Parametros totales | No disponible (adaptador de 46 MB; modelo base de 4B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen); cadenas de 15-200+ turnos segun la model card |
-| Tipos de cuantizacion | No disponible; el ejemplo usa bfloat16 |
-| Idiomas soportados | No disponible (modelo de imagen; los prompts del ejemplo estan en ingles) |
+| Longitud de contexto | No aplica (modelo de imagen); soporta cadenas de 15-200+ turnos |
+| Tipos de cuantizacion | No disponible; el ejemplo de uso emplea bfloat16 |
+| Idiomas soportados | No disponible (las instrucciones de edicion son texto; el modelo base no declara idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | No especificado en la informacion disponible (compatible con diffusers) |
+| Formato de pesos | LoRA compatible con diffusers (fusión en pesos base) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 que se aplica sobre FLUX.2-klein-4B, un modelo de difusion basado en rectified flow con 4 pasos de inferencia. La innovacion principal es Debiased Self-Forcing (DSF), una tecnica de entrenamiento que corrige el sesgo acumulativo de las cadenas de edicion auto-regresivas: en lugar de entrenar cada turno de forma aislada, el modelo se entrena sobre las distribuciones de imagenes que el propio modelo genera en turnos previos, incluyendo el ruido de re-codificacion VAE. El LoRA se fusiona en los pesos base con `fuse=True` y una escala de 0,75, de modo que no anade latencia en inferencia.
+El adaptador es un LoRA de rango 16 entrenado con la tecnica Debiased Self-Forcing (DSF) sobre el modelo base FLUX.2-klein-4B, que emplea una arquitectura de rectified flow en espacio latente con 4 pasos de inferencia. La innovacion central es el modulo PAB (configurable mediante PABConfig con parametros como lambda_anchor=0.90 y detector="lab"), que ancla la generacion para corregir la deriva de color acumulativa entre turnos. El sistema permite dos modos de paso de informacion entre turnos: "pixel" (re-codificacion a pixeles, con perdida VAE) y "latent" (sin perdida VAE, para cadenas automatizadas cerradas).
 
-El sistema ForceEdit anade dos componentes en tiempo de inferencia: un anclaje latente con `lambda_anchor=0.90` que penaliza la desviacion respecto a la imagen fuente, y un detector de cambios en espacio de color Lab que decide cuando aplicar un reinicio global (por ejemplo, ante cambios de iluminacion que afectan a toda la imagen). El modo `passing="pixel"` re-codifica en pixeles entre turnos, mientras que `passing="latent"` mantiene la cadena en espacio latente para eliminar la perdida VAE. No se dispone de datos sobre el numero de tokens o la composicion del dataset de entrenamiento.
+El mecanismo incluye un reinicio global automatico cuando el detector identifica cambios globales en la instruccion (por ejemplo, cambiar la iluminacion a atardecer), evitando que la correccion de deriva interfiera con ediciones que afectan a toda la imagen. El adaptador se fusiona en los pesos base con un factor de escala configurable (scale=0.75 en el ejemplo), de modo que no anade latencia en inferencia. No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Edicion de imagenes multi-turno con cadenas de 15 a 200+ turnos sin deriva de color acumulativa.
-- Edicion localizada de objetos (anadir, eliminar o modificar elementos concretos de la escena).
-- Cambios globales de iluminacion y atmosfera con reinicio automatico del anclaje.
-- Turnos de no-operacion ("Keep the image as is") que preservan la imagen sin degradacion.
-- Memoria O(1) respecto al numero de turnos de la cadena.
-- Fusion del LoRA en los pesos base para inferencia sin sobrecoste.
-- Compatibilidad con el ecosistema diffusers mediante la clase Flux2KleinPipeline.
-- No se documentan capacidades de tool calling, agentes ni vision adicionales mas alla de la edicion de imagen.
+- Edicion de imagen multi-turno: aplica cadenas de instrucciones de edicion sucesivas sobre una imagen de origen manteniendo la coherencia visual.
+- Eliminacion de deriva de color acumulativa en cadenas largas (15-200+ turnos con re-codificacion a pixeles).
+- Memoria O(1): el coste de memoria no crece con la longitud de la cadena de edicion.
+- Edicion local (anadir, quitar o modificar objetos) y edicion global (cambio de iluminacion, reinicio automatico).
+- Deteccion automatica de ediciones globales mediante detector en espacio Lab.
+- Modo de paso latente sin perdida VAE para cadenas automatizadas cerradas.
+- Instrucciones de no-operacion ("Keep the image as is") que preservan la imagen sin degradacion.
+- Integracion con diffusers mediante Flux2KleinPipeline y la libreria forceedit.
 
 ## Casos de uso
 
-- Edicion iterativa de producto en e-commerce: un operador refina la foto de un articulo en decenas de pasos (fondo, iluminacion, accesorios) manteniendo la fidelidad al original gracias al anclaje latente y a la memoria O(1).
-- Postproduccion fotografica por lotes: cadenas automatizadas de ajustes sucesivos sobre un mismo original, usando `passing="latent"` para eliminar la perdida VAE en flujos cerrados sin supervision humana.
-- Prototipado de conceptos de diseno: iteracion rapida sobre variaciones de una escena con 4 pasos de inferencia y 529 ms por turno, adecuado para sesiones interactivas.
-- Generacion de variaciones consistentes de un mismo personaje o escena: el reinicio global automatico permite introducir cambios de iluminacion o ambiente sin perder la identidad visual del sujeto.
-- Herramientas de edicion asistida en aplicaciones web: el adaptador de 46 MB y los 15,8 GiB de VRAM permiten desplegarlo en una GPU unica con latencia subsegundo por turno.
-- Investigacion en edicion multi-turno: el zoo ForceEdit con 11 backbones permite comparar el mismo metodo DSF sobre distintas arquitecturas base con una API comun (ForceEditSession).
-- Automatizacion de flujos de retoque en medios: cadenas de 200+ turnos para ajustes progresivos de color y composicion sin acumulacion de artefactos.
+- Herramientas de edicion iterativa de imagen para diseno grafico: el usuario aplica decenas de retoques sucesivos sobre una misma imagen y ForceEdit evita que el color se degrade turno a turno, algo critico cuando el resultado final debe coincidir con la paleta original.
+- Automatizacion de pipelines de retoque por lotes: cadenas de 200+ ediciones programaticas con memoria O(1) y 529 ms por turno permiten procesar grandes volumenes sin que la calidad caiga en los ultimos pasos.
+- Prototipado de productos de e-commerce: modificar fondos, anadir o quitar elementos y ajustar iluminacion de forma secuencial sobre fotos de producto manteniendo la fidelidad cromatica del articulo.
+- Investigacion en edicion de imagen multi-turno: el adaptador sirve como referencia reproducible para estudiar la deriva de color y las tecnicas de self-forcing, con demo publica y codigo en GitHub.
+- Edicion asistida por agentes: el modo de paso latente sin perdida VAE permite encadenar ediciones automaticas dentro de un flujo cerrado donde un agente decide la siguiente instruccion sin intervencion humana.
+- Generacion de variaciones consistentes de una escena: aplicar cambios de vestuario, objetos o ambiente sobre un mismo encuadre preservando la identidad visual a lo largo de toda la secuencia.
+- Herramientas creativas interactivas: integracion en interfaces donde el usuario edita en tiempo real y necesita respuesta subsegundo (529 ms por turno) con consumo de VRAM contenido (15,8 GiB).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para FLUX.2-klein-4B con 4 pasos y re-codificacion en pixeles:
+Resultados publicados en la model card para FLUX.2-klein-4B con 4 pasos y re-codificacion a pixeles:
 
 | Metodo | LME-15 PSNR ↑ | LME-15 LPIPS ↓ | LME-15 ΔE ↓ | T200 LPIPS ↓ | T200 CLIP-I ↑ | VLM Qual / Pres ↑ | Latencia / VRAM |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -59,42 +59,46 @@ Resultados publicados en la model card para FLUX.2-klein-4B con 4 pasos y re-cod
 | PAB only (training-free) | 32,53 | 0,0143 | 3,42 | — | — | — | 701 ms · 16,0 GiB |
 | ForceEdit (Ours) | 41,31 | 0,0038 | 1,23 | 0,0008 | 0,9958 | 5,00 / 5,00 | 529 ms · 15,8 GiB |
 
-ForceEdit mejora el PSNR de 28,01 a 41,31 y reduce el ΔE de 5,45 a 1,23 frente al modelo base, ademas de bajar la latencia de 689 a 529 ms por turno. En la prueba de estres de 200 turnos (T200), el LPIPS cae a 0,0008 y el CLIP-I sube a 0,9958, lo que indica una preservacion practicamente total de la imagen original.
+ForceEdit mejora el PSNR de 28,01 (Vanilla) a 41,31 y reduce el ΔE de 5,45 a 1,23 en cadenas de 15 turnos, ademas de bajar el LPIPS a 0,0008 en el test de 200 turnos (T200) frente a 0,5124 del modelo base. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a un modelo de edicion de imagen.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 15,8 GiB con el LoRA fusionado en bfloat16 (frente a 16,0 GiB del modelo base sin adaptador).
-- GPU recomendadas: una GPU con al menos 16 GiB de VRAM; el ejemplo de la model card usa `cuda` con bfloat16.
-- Cabe en GPU de consumo de gama alta con 16 GiB o mas (por ejemplo, RTX 4080/4090 o equivalentes); no se especifican modelos concretos en la informacion disponible.
-- Opciones de despliegue: diffusers con Flux2KleinPipeline y la libreria forceedit (ForceEditSession, PABConfig, load_forceedit_lora). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al tratarse de un modelo de imagen.
-- Latencia y throughput: 529 ms por turno segun la model card, con memoria O(1) respecto al numero de turnos.
+- VRAM estimada: 15,8 GiB en bfloat16 con el adaptador fusionado (frente a 16,0 GiB del modelo base).
+- GPU recomendadas: tarjetas con al menos 16 GiB de VRAM, como A100, H100 o RTX 4090 (24 GiB). El modelo base es de 4B parametros.
+- Cabe en GPU de consumo: si, en RTX 4090 y modelos con 16 GiB o mas (por ejemplo, RTX 4080 Super de 16 GiB, al limite).
+- Opciones de despliegue: diffusers con Flux2KleinPipeline y la libreria forceedit; demo publica en Hugging Face Spaces.
+- Latencia y throughput: 529 ms por turno segun la model card, con memoria O(1) independiente de la longitud de la cadena.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / turnos | Rendimiento (LME-15 PSNR) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ForceEdit-FLUX2-klein-4B | LoRA rango 16 sobre FLUX.2-klein-4B | 46 MB (base 4B) | 15-200+ turnos | 41,31 | Apache-2.0 | Hugging Face |
-| Emu Edit | Metodo de edicion (baseline) | No disponible | No disponible | 31,02 | No disponible | No disponible |
-| PAB only | Metodo training-free (baseline) | No disponible | No disponible | 32,53 | No disponible | No disponible |
-| FLUX.2-klein-4B vanilla | Modelo base de difusion | 4B | No disponible | 28,01 | No disponible | Hugging Face (gated segun la card) |
+| Modelo | Tipo | Parametros | Contexto / cadena | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ForceEdit-FLUX2-klein-4B | LoRA sobre FLUX.2-klein-4B | 46 MB (base 4B) | 15-200+ turnos | Apache-2.0 | Hugging Face, GitHub, demo |
+| FLUX.2-klein-4B (Vanilla) | Modelo base de edicion | 4B | No optimizado para cadenas largas | No disponible en la informacion | Hugging Face |
+| Emu Edit | Modelo de edicion | No disponible | No disponible | No disponible | No disponible |
+| PAB only | Metodo training-free | No aplica | No disponible | No disponible | No disponible |
 
-Los tres comparadores son los baselines reportados en la propia model card; no se dispone de datos independientes sobre otras alternativas de edicion multi-turno.
+ForceEdit se distingue de las alternativas por su enfoque especifico en cadenas largas (hasta 1.000 turnos segun el titulo del paper), su licencia Apache-2.0 y su adaptador ligero de 46 MB que no anade latencia al fusionarse. No se dispone de datos suficientes para comparar con otros adaptadores de edicion multi-turno de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks proceden de la model card del autor; no se han verificado de forma independiente.
-- El adaptador esta disenado especificamente para FLUX.2-klein-4B con 4 pasos; no es portable a otros backbones sin el LoRA correspondiente del zoo ForceEdit.
-- El modelo base FLUX.2-klein-4B aparece como gated en la model card, lo que puede condicionar el acceso y el despliegue.
-- No se documentan sesgos conocidos, riesgos de alucinacion visual ni limitaciones de idioma; los prompts del ejemplo estan en ingles y no se confirma soporte multilingue.
-- La licencia Apache-2.0 del adaptador no exime de cumplir las condiciones del modelo base sobre el que se aplica.
-- El rendimiento en cadenas muy largas depende de la configuracion del anclaje (`lambda_anchor`) y del detector de cambios; no se documentan valores optimos mas alla del 0,90 del ejemplo.
-- No se especifican formatos de pesos alternativos (GGUF, safetensors) ni opciones de cuantizacion para reducir los 15,8 GiB de VRAM.
+- El adaptador depende del modelo base FLUX.2-klein-4B; no funciona de forma autonoma y hereda las limitaciones de este.
+- Los benchmarks publicados son del propio autor; no se dispone de validacion independiente en la informacion proporcionada.
+- El modo "pixel" introduce perdida VAE; para cadenas cerradas automatizadas se recomienda el modo "latent", que puede comportarse de forma distinta.
+- El detector de ediciones globales (espacio Lab) puede clasificar incorrectamente instrucciones ambiguas y disparar un reinicio no deseado.
+- No se declaran idiomas soportados para las instrucciones de edicion; el rendimiento multilingue es desconocido.
+- Riesgo de alucinacion visual: el modelo puede introducir o eliminar elementos no solicitados en ediciones complejas, como cualquier modelo de difusion.
+- Sesgos conocidos: no documentados en la informacion disponible; el modelo base puede reflejar sesgos de sus datos de entrenamiento.
+- Licencia Apache-2.0 permite uso comercial, pero debe verificarse la licencia del modelo base FLUX.2-klein-4B antes de desplegar en produccion.
+- El repositorio muestra 87 descargas y 0 likes, lo que indica adopcion temprana y poca validacion por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ming0531/ForceEdit-FLUX2-klein-4B
+- Hugging Face: https://huggingface.co/ming0531/ForceEdit-FLUX2-klein-4B
 - Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- ForceEdit Model Zoo: https://huggingface.co/ming0531/ForceEdit
-- Demo en vivo: https://huggingface.co/spaces/ming0531/ForceEdit
+- Paper (arXiv 2612.16323): https://arxiv.org/abs/2612.16323
 - Pagina del proyecto: https://ming053l.github.io/ForceEdit/
+- Demo en vivo (Space): https://huggingface.co/spaces/ming0531/ForceEdit
+- Coleccion ForceEdit: https://huggingface.co/collections/ming0531/forceedit-6b1a75d1be8386b11617dc6f
+- Model Zoo ForceEdit: https://huggingface.co/ming0531/ForceEdit
 - Codigo en GitHub: https://github.com/ming053l/ForceEdit

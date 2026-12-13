@@ -2,50 +2,52 @@
 
 ## Resumen
 
-auditguard-adapt-4b-GGUF es una cuantizacion estatica del modelo auditguard-adapt-4b, publicada por el usuario mradermacher en Hugging Face. El repositorio contiene unicamente pesos en formato GGUF generados con llama.cpp, no el modelo original ni su model card completa. El modelo base procede del usuario boinisaitej/auditguard-adapt-4b, del que no se dispone de documentacion en la informacion proporcionada.
+AuditGuard-Adapt-4B es un modelo de lenguaje de 4.205.751.296 parametros (aproximadamente 4,2 mil millones), especializado en tareas de cumplimiento normativo, redaccion de datos personales (PII) y generacion de salida estructurada en JSON. El modelo original fue desarrollado por el usuario boinisaitej bajo el identificador `boinisaitej/auditguard-adapt-4b`, y la version aqui descrita es la cuantizacion GGUF realizada por mradermacher, un conocido publicador de cuantizaciones para el ecosistema llama.cpp.
 
-A pesar de la denominacion "4b" en el nombre, los pesos en safetensors del modelo original suman 333.514.240 parametros (aproximadamente 0,33 mil millones), lo que sugiere un modelo de menor tamano o un adaptador fusionado con una base pequena. Esta discrepancia entre el nombre y el recuento real de parametros es un dato relevante para cualquier evaluacion.
+La relevancia de este modelo radica en su enfoque vertical: no es un modelo generalista, sino una adaptacion afinada para el cumplimiento del DPDP Act (Digital Personal Data Protection Act, la ley india de proteccion de datos) y para la deteccion y redaccion de informacion personal identificable. Incorpora la etiqueta `adaption` y `autoscientist`, lo que sugiere un proceso de adaptacion automatica orientado a tareas de auditoria y compliance.
 
-El interes de este repositorio es practico: ofrece el modelo en 12 variantes de cuantizacion GGUF (desde Q2_K hasta F16, incluyendo IQ4_XS), lo que permite ejecutarlo en CPU o en GPU de gama baja mediante llama.cpp u Ollama. No hay informacion publicada sobre arquitectura, entrenamiento, licencia ni benchmarks.
+La ficha se centra en la version GGUF publicada por mradermacher, que ofrece un abanico de cuantizaciones estaticas (desde Q2_K hasta f16) pensadas para despliegue en entornos con recursos limitados. La licencia Apache 2.0 facilita su uso comercial, aunque la informacion publica sobre arquitectura, datos de entrenamiento y benchmarks es muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformers, inferido por el formato GGUF) |
-| Parametros totales | 333.514.240 (segun safetensors del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo transformer de 4,2 B de parametros, inferido del recuento de safetensors) |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q4_K_S, Q2_K, Q8_0, Q6_K, Q3_K_M, Q3_K_S, Q3_K_L, Q4_K_M, Q5_K_S, Q5_K_M, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (repo de cuantizaciones); safetensors en el modelo base |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en (segun la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base usa safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base auditguard-adapt-4b en la documentacion disponible. Por el formato de salida (GGUF generado con llama.cpp, con metadatos de quantize_version 2 y convert_type hf) se trata de un transformer convertido desde pesos Hugging Face. No hay datos sobre el numero de tokens de entrenamiento, composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o fine-tuning supervisado.
+No se dispone de informacion detallada sobre la arquitectura interna en la documentacion proporcionada. El recuento de parametros (4.205.751.296) y la presencia de un fichero `mmproj` en las cuantizaciones indican que el modelo incorpora un proyector multimodal, lo que sugiere capacidades de vision ademas de texto. El modelo base es `boinisaitej/auditguard-adapt-4b`, y la version aqui descrita es una conversion a GGUF realizada por mradermacher mediante su pipeline de cuantizacion estatica (quantize_version 2, convert_type hf).
 
-La unica informacion tecnica concreta es el proceso de cuantizacion: el autor ha generado 12 variantes estaticas mediante llama.cpp, incluyendo cuantizaciones K-quant e i-quant (IQ4_XS). No se indica si se preservo el tensor de proyeccion multimodal (mmproj), por lo que no se puede confirmar si el modelo base tiene capacidades de vision.
+Las etiquetas de la model card (`compliance`, `dpdp-act`, `pii-redaction`, `structured-output`, `json`, `adaption`, `autoscientist`) apuntan a un proceso de adaptacion especifico para tareas de cumplimiento normativo y generacion de JSON estructurado. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de lenguaje, aunque no verificada en la documentacion disponible.
-- Razonamiento y codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-
-No se puede confirmar ninguna capacidad especifica mas alla de la generacion de texto generica, dado que la model card del modelo base no esta incluida en la informacion proporcionada.
+- Generacion de texto en ingles orientada a tareas de cumplimiento normativo y auditoria.
+- Redaccion de informacion personal identificable (PII), segun la etiqueta `pii-redaction`.
+- Generacion de salida estructurada en JSON, adecuada para integracion en pipelines automatizados.
+- Capacidades multimodales: la presencia de ficheros `mmproj` indica soporte de entrada de imagenes ademas de texto.
+- Alineacion con el DPDP Act (ley india de proteccion de datos), segun la etiqueta `dpdp-act`.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en CPU o hardware sin GPU: las variantes Q4_K_M y Q5_K_M permiten ejecutar el modelo con llama.cpp en equipos de escritorio sin acelerador dedicado, dado su reducido numero de parametros.
-- Prototipado rapido de pipelines de generacion de texto: al ocupar menos de 1 GB en cuantizaciones bajas, es adecuado para pruebas de integracion en entornos de desarrollo con recursos limitados.
-- Experimentacion con cuantizaciones: el repositorio ofrece 12 variantes, lo que permite comparar perdida de calidad frente a F16 en tareas concretas.
-- Educacion y aprendizaje: util para estudiar el flujo de conversion a GGUF y el efecto de las distintas cuantizaciones en un modelo pequeno.
-- Filtrado o clasificacion de texto a pequena escala: si el modelo base fue ajustado para auditoria o moderacion (sugerido por el nombre "auditguard"), podria emplearse en tareas de cribado, aunque esto no esta verificado.
-- Inferencia en dispositivos edge: con Q2_K o IQ4_XS el modelo cabe en menos de 500 MB, lo que permite ejecucion en dispositivos con memoria muy limitada.
+- Redaccion automatica de PII en documentos: el modelo puede procesar textos y sustituir o eliminar nombres, direcciones, numeros de identificacion y otros datos personales antes de almacenarlos o compartirlos, gracias a su especializacion en `pii-redaction`.
+- Auditoria de cumplimiento del DPDP Act: puede revisar flujos de datos y documentacion para detectar posibles incumplimientos de la ley india de proteccion de datos, generando informes estructurados en JSON.
+- Generacion de informes de compliance en JSON: su capacidad de salida estructurada permite integrar el modelo en sistemas que consumen respuestas JSON para alimentar dashboards o bases de datos de auditoria.
+- Preprocesamiento de datos para entrenamiento: puede actuar como filtro para detectar y redactar PII en corpus antes de usarlos en el entrenamiento de otros modelos, reduciendo riesgos legales.
+- Clasificacion y etiquetado de documentos sensibles: el modelo puede asignar categorias de sensibilidad a documentos segun su contenido, facilitando la gestion de accesos y retencion.
+- Extraccion de entidades en imagenes: gracias al proyector multimodal (`mmproj`), puede procesar documentos escaneados o capturas para extraer y redactar datos personales visibles.
+- Asistencia en revision de contratos y politicas de privacidad: puede senalar clausulas que requieran revision desde la perspectiva del DPDP Act, generando listas de comprobacion estructuradas.
 
 ## Benchmarks y rendimiento
 
@@ -53,28 +55,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,7 GB en F16, 0,25-0,3 GB en Q4_K_M y alrededor de 0,2 GB en Q2_K (estimacion a partir de 333 M de parametros; no confirmada por el autor).
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM (GTX 1050 Ti, RTX 3050, RTX 4060) es suficiente; tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en iGPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa generalizada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2,1 GB con Q2_K, 2,7-2,8 GB con Q4_K_S/IQ4_XS/Q4_K_M, 3,6 GB con Q6_K, 4,6 GB con Q8_0 y 8,5 GB con f16. Los ficheros `mmproj` anaden 0,5-0,8 GB adicionales si se usa la entrada multimodal.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM puede ejecutar las cuantizaciones Q4; para Q8_0 o f16 se recomienda 6-10 GB de VRAM (RTX 3060, RTX 4060 Ti, RTX 4070 o superiores). Para despliegue en servidor, A100 o H100 no son necesarias dado el tamano del modelo.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna con 4 GB o mas de VRAM usando cuantizaciones Q4.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, vLLM o TGI serian opciones, aunque no se documentan.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables de la misma categoria a partir de la informacion proporcionada, y el modelo base carece de documentacion publica que permita establecer comparaciones rigurosas.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| AuditGuard-Adapt-4B (este) | 4,2 B | no disponible | Apache 2.0 | GGUF, safetensors | Especializado en compliance y PII, multimodal |
+| Qwen2.5-3B | 3,1 B | 32 K | Apache 2.0 | GGUF, safetensors | Generalista, multilingue, ampliamente desplegado |
+| Llama-3.2-3B | 3,2 B | 128 K | Llama 3.2 Community | GGUF, safetensors | Generalista, multilingue, con vision en variante 11B |
+| Phi-3.5-mini | 3,8 B | 128 K | MIT | GGUF, safetensors | Generalista, buen rendimiento en razonamiento y codigo |
+
+La comparativa es orientativa: no se dispone de datos de benchmarks del modelo AuditGuard que permitan una comparacion cuantitativa con estas alternativas. La principal diferencia es su especializacion vertical en compliance y PII, frente al caracter generalista de los modelos citados.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card del modelo base, ni licencia, ni idiomas declarados, lo que impide evaluar su idoneidad para produccion.
-- Discrepancia de nombre y tamano: el nombre indica "4b" pero los pesos suman 333 M de parametros; conviene verificar el modelo base antes de usarlo.
-- Licencia desconocida: no se puede asumir uso comercial permitido.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin benchmarks ni evaluaciones publicadas no se puede acotar su fiabilidad.
-- Sesgos: desconocidos, al no haber informacion sobre datos de entrenamiento.
-- Contexto e idiomas: no declarados; el rendimiento fuera del idioma de entrenamiento (si se conoce) es incierto.
-- Cuantizaciones agresivas (Q2_K, IQ4_XS): pueden degradar notablemente la calidad en un modelo de este tamano.
-- Repositorio sin descargas ni likes: no hay evidencia de uso ni validacion por parte de la comunidad.
+- Sesgos conocidos: no documentados en la informacion proporcionada; al estar afinado sobre datos de compliance indio, puede presentar sesgos hacia ese marco normativo.
+- Riesgo de alucinacion: inherente a los modelos de 4 B de parametros; en tareas de compliance, una alucinacion puede tener consecuencias legales, por lo que se recomienda validacion humana.
+- Limitaciones de contexto o idioma: el modelo esta declarado solo en ingles; no se especifica la longitud de contexto, lo que impide planificar su uso en documentos largos sin pruebas previas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base podria tener condiciones adicionales no reflejadas en la model card de la cuantizacion; conviene revisar la ficha de `boinisaitej/auditguard-adapt-4b`.
+- Caveat para produccion: la informacion publica es escasa (sin benchmarks, sin detalles de entrenamiento, sin contexto documentado); se recomienda evaluacion exhaustiva en el dominio objetivo antes de desplegarlo en produccion.
+- La cuantizacion Q2_K y Q3_K_M pueden degradar la calidad de forma notable; para tareas de compliance se recomienda Q5_K_M o superior.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/auditguard-adapt-4b-GGUF
+- Repositorio Hugging Face de la cuantizacion: https://huggingface.co/mradermacher/auditguard-adapt-4b-GGUF
 - Modelo base: https://huggingface.co/boinisaitej/auditguard-adapt-4b
+- Pagina de overview de mradermacher para este modelo: https://hf.tst.eu/model#auditguard-adapt-4b-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests

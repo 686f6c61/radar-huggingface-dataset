@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "k1000dai/humanego-pick-pringles-openarm",
+  "slug": "k1000dai-humanego-pick-pringles-openarm",
+  "author": "k1000dai",
+  "url": "https://huggingface.co/k1000dai/humanego-pick-pringles-openarm",
+  "created_at": "2026-12-13T08:06:23.000Z",
+  "updated_at": "2026-12-13T08:06:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "robotics",
+    "flow-matching",
+    "humanego",
+    "zero-shot-transfer",
+    "openarm",
+    "egocentric",
+    "dataset:k1000dai/xreal-aura-pick-pringles",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 211811428,
+  "storage_human": "212 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "True story: My Torture session - XNXX Adult Forum",
+      "url": "https://forum.xnxx.com/threads/true-story-my-torture-session.158845/",
+      "snippet": "Nov 18, 2010 · Title: My Torture session with my Master oct 31 2010. Introduction:My Master picked me up for a torture session …"
+    }
+  ]
+}

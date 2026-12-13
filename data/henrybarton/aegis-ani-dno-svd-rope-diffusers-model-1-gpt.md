@@ -2,79 +2,85 @@
 
 ## Resumen
 
-Aegis-ANI-DNO-SVD-RoPE-Diffusers-MODEL-1-gpt es un modelo publicado en Hugging Face por el usuario Henrybarton bajo licencia MIT. La denominacion del repositorio aglutina varios terminos tecnicos (ANI, DNO, SVD, RoPE, Diffusers, GPT) que sugieren un experimento de investigacion que combina componentes de transformers tipo GPT con tecnicas de descomposicion de pesos y utilidades del ecosistema Diffusers, aunque la model card no aporta ninguna descripcion funcional que lo confirme.
+Aegis GPT (identificador `Henrybarton/aegis-ANI-DNO-SVD-RoPE-Diffusers-MODEL-1-gpt`) es un modelo de lenguaje desarrollado por el usuario Henrybarton dentro del proyecto AEGIS, una iniciativa de caracter experimental y educativo que combina tecnicas de arquitectura GPT con componentes propios del ecosistema Diffusers. El repositorio contiene un cuerpo completo de 536.862.144 parametros distribuidos en 317 tensores, con un peso original de 2.147.478.392 bytes en safetensors (aproximadamente 2 GiB). El modelo se construye de forma independiente sobre una rama fuente denominada "GPT" dentro del repositorio del proyecto.
 
-La informacion publica disponible es minima: no hay pipeline declarado, no se especifican idiomas, no se documenta el tamano del modelo ni la longitud de contexto, y no se han publicado resultados de benchmarks. El repositorio registra cero descargas y un unico "like" en el momento de la consulta, lo que indica que se trata de una publicacion reciente y sin validacion por parte de la comunidad.
+La relevancia de este modelo no reside en su rendimiento, sino en su caracter de banco de pruebas de ingenieria: el autor documenta de forma exhaustiva shards, comprobaciones de paridad, pasos de entrenamiento y limites de memoria. Segun la model card, el cuerpo completo ha completado unicamente una actualizacion de entrenamiento enmascarada (SGD nativo sobre 37 tensores, incluyendo el experto 2 y la cabeza de lenguaje) y no ha demostrado generalizacion independiente en lenguaje, codigo, razonamiento ni memoria. Se trata, por tanto, de un artefacto en fase muy temprana de entrenamiento.
 
-Por tanto, esta ficha se limita a recoger los metadatos verificables y a marcar explicitamente como "no disponible" todo aquello que el autor no ha documentado. Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion requeriria inspeccionar los pesos y el codigo del repositorio, algo que no puede deducirse de la informacion proporcionada.
+El modelo se publica bajo licencia MIT, con pesos en formato safetensors y un tamano de repositorio de 5,8 GB. No se declaran idiomas soportados ni pipeline de inferencia en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere transformer tipo GPT con RoPE, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | GPT (transformer decoder-only) con componentes del ecosistema Diffusers; detalles completos no disponibles |
+| Parametros totales | 536.862.144 |
+| Parametros activos | no disponible (no se declara como MoE; la card menciona "expert-2" sin especificar si es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (317 tensores, 2.147.478.392 bytes originales) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna, el numero de parametros, la composicion del dataset de entrenamiento ni el proceso de alineacion (RLHF, DPO u otros). El nombre del repositorio incluye referencias a RoPE (Rotary Position Embeddings), a SVD (descomposicion en valores singulares, posiblemente aplicada a compresion o factorizacion de pesos) y a Diffusers (libreria de Hugging Face orientada a modelos de difusion), pero la model card no desarrolla ninguno de estos elementos ni aclara como se combinan en el modelo final.
+La arquitectura se describe como una "GPT lane" construida de forma independiente sobre una rama fuente GPT del proyecto AEGIS, con integracion de componentes Diffusers y de tecnicas SVD/RoPE segun el nombre del repositorio. El cuerpo completo consta de 536.862.144 parametros en 317 tensores. La model card menciona un "expert-2" entre los tensores actualizados, lo que sugiere algun tipo de estructura con expertos, aunque no se especifica si se trata de un MoE completo ni el numero de parametros activos.
 
-Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Toda la seccion de arquitectura y entrenamiento queda, por tanto, sin datos verificables.
+En cuanto al entrenamiento, el autor documenta un unico paso SGD nativo que actualiza 37 tensores enmascarados (expert-2 y la cabeza de lenguaje), generando un delta de 450.112.272 bytes con SHA-256 `4dd8df60a8df4a0cb7d11e8da8c81558f6e4fc9b31707a4828eeb312329a2ebc`. Bajo un limite de 10 GiB de memoria virtual, el paso enmascarado alcanzo un pico de RSS de 5.748.400.128 bytes, mientras que el control con gradiente completo sin enmascarar fallo con `std::bad_alloc` a 10.402.983.936 bytes. Se verifico la paridad entre inferencia monolitica y sharded en 10 de 10 casos, y pasaron 28 de 28 CTests de regresion nativa. No se documentan datos sobre numero de tokens de entrenamiento, composicion del dataset, RLHF ni DPO.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- No hay confirmacion de generacion de texto, razonamiento, codigo o matematicas.
-- No se indica soporte de tool calling ni function calling.
-- No se indica soporte de agentes ni razonamiento multi-paso.
-- No se especifican capacidades multilingues.
-- No se mencionan modos especiales (thinking mode, vision, audio).
+- Generacion de texto: capacidad teorica por arquitectura GPT, pero no demostrada segun la propia model card.
+- Razonamiento: no demostrado; el autor indica explicitamente que no hay generalizacion en razonamiento.
+- Codigo: no demostrado.
+- Matematicas: no demostrado.
+- Memoria: no demostrada.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (thinking mode, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Evaluacion experimental de tecnicas de compresion: dado el sufijo SVD en el nombre, el modelo podria emplearse como banco de pruebas para estudiar el impacto de la descomposicion en valores singulares sobre los pesos de un transformer, siempre que se inspeccione previamente el repositorio para confirmar que los pesos son funcionales.
-- Investigacion sobre embeddings posicionales: la referencia a RoPE permite plantear experimentos comparativos de comportamiento posicional frente a otros esquemas, aunque sin documentacion oficial el punto de partida seria la ingenieria inversa del checkpoint.
-- Prototipado interno sin requisitos de soporte: al estar bajo licencia MIT, un equipo podria clonar el repositorio y adaptarlo libremente en un entorno controlado, asumiendo que no existe garantia de calidad ni mantenimiento por parte del autor.
-- Docencia y formacion: el repositorio puede servir como ejemplo practico de publicacion de modelos en Hugging Face y de estructura minima de model card, mas que como modelo listo para tareas reales.
-- Pruebas de pipelines de integracion continua: si los pesos resultan cargables, podria usarse como caso de prueba de herramientas de empaquetado, conversion de formatos o despliegue, sin expectativas de rendimiento.
-- Analisis de seguridad de la cadena de suministro de modelos: util como muestra para estudiar riesgos de checkpoints sin documentacion (pesos no verificados, posible codigo embebido) dentro de un programa de gobernanza de IA.
-
-En ningun caso se recomienda su uso en produccion ni en aplicaciones orientadas a usuarios finales sin una auditoria completa previa del contenido del repositorio.
+- Investigacion sobre tecnicas de entrenamiento con enmascaramiento de tensores: el modelo sirve como banco de pruebas reproducible para estudiar actualizaciones SGD parciales y su impacto en la memoria, con logs de RSS y deltas verificables por SHA-256.
+- Validacion de pipelines de sharding e inferencia: los 22 shards "organ-pure" y la comprobacion de paridad 10/10 permiten usar el modelo para verificar herramientas de carga sharded frente a inferencia monolitica.
+- Reproducibilidad de ingenieria: los recibos publicos de entrenamiento (checkpoints, hashes, CTests) lo convierten en un caso de estudio para practicas de trazabilidad en modelos open source.
+- Docencia sobre ciclo de vida de un modelo: util para ilustrar las fases iniciales de entrenamiento, desde la inicializacion hasta el primer paso real, con evidencia documentada.
+- Pruebas de tolerancia a fallos de memoria: el fallo controlado con `std::bad_alloc` a ~10,4 GB sirve para validar gestores de memoria y limites de contenedores en entornos de entrenamiento.
+- Benchmarking de herramientas de inferencia nativa en C++: la comparacion monolitico versus sharded es un escenario concreto para evaluar motores de inferencia propios.
+- No se recomienda su uso en produccion para tareas de lenguaje, codigo o atencion al cliente, dado que no ha demostrado generalizacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el modelo no ha demostrado generalizacion independiente en lenguaje, codigo, razonamiento ni memoria, y que el EVAL sellado de EF22 aun no se ha puntuado contra los brazos correcto y aleatorizado. Los datos de "28/28 CTests" y "10/10 casos de paridad" son comprobaciones de ingenieria, no puntuaciones de habilidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se confirma que los pesos esten en un formato compatible con estas herramientas.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: con pesos originales de ~2 GiB (2.147.478.392 bytes) en safetensors, la inferencia en precision original requiere al menos ~2,2 GB solo para pesos, mas memoria para activaciones y overhead del runtime; el total exacto no esta disponible.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, cabria en GPUs consumer con 8 GB o mas (RTX 3060 Ti, RTX 4060, RTX 3070, RTX 4070), aunque no se confirma compatibilidad.
+- Cabe en consumer GPU: probablemente si, dado el tamano de pesos (~2 GiB), pero no confirmado por el autor.
+- Opciones de despliegue: el autor documenta inferencia nativa en C++ (monolitica y sharded); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Memoria de entrenamiento: el paso enmascarado requirio un pico de RSS de 5.748.400.128 bytes bajo un limite de 10 GiB; el gradiente completo sin enmascarar excedio 10,4 GB.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de datos sobre parametros, contexto, arquitectura y rendimiento impide establecer una comparacion fundamentada con alternativas de la misma categoria.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria, dado el caracter experimental y el estado temprano de entrenamiento del modelo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay model card descriptiva, pipeline declarado ni especificaciones de contexto o parametros.
-- Riesgo de alucinacion y de comportamiento impredecible: sin informacion sobre entrenamiento ni alineacion, no puede evaluarse la fiabilidad de las salidas.
-- Idiomas no declarados: no puede asumirse un soporte multilingue ni siquiera un buen rendimiento en ingles.
-- Sesgos desconocidos: al no documentarse la composicion del dataset, no es posible identificar sesgos conocidos.
-- Licencia MIT: permite uso comercial y modificacion, pero se ofrece sin garantias; la responsabilidad legal y tecnica recae integramente en quien la utilice.
-- Riesgo de cadena de suministro: los checkpoints sin documentacion pueden contener codigo ejecutable o pesos corruptos; se recomienda auditar antes de cargarlos.
-- Sin validacion comunitaria: cero descargas y un unico "like" implican ausencia de pruebas independientes.
-- Nombre potencialmente enganoso: terminos como "Diffusers" o "GPT" en el identificador no garantizan que el modelo implemente esas arquitecturas.
+- Modelo en fase experimental: solo ha completado una actualizacion de entrenamiento enmascarada; no ha demostrado generalizacion en ninguna tarea.
+- Riesgo elevado de salidas sin sentido o alucinaciones: al no estar entrenado de forma sustantiva, no puede considerarse fiable para generacion de texto.
+- Sesgos conocidos: no documentados, pero al no haber entrenamiento significativo no es posible evaluarlos.
+- Idiomas soportados: no declarados; no se garantiza ningun idioma.
+- Contexto: longitud no disponible; no apto para tareas que requieran ventanas largas.
+- Licencia MIT: permite uso comercial, pero el estado del modelo hace inviable su uso en produccion.
+- El autor excluye explicitamente reclamaciones de readiness o rankings globales y mantiene excluido el "Model #29".
+- La model card menciona "expert-2" sin aclarar si la arquitectura es MoE; no debe asumirse.
+- Los artefactos de ingenieria (shards, deltas, CTests) son comprobaciones internas, no evaluaciones de calidad del modelo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Henrybarton/aegis-ANI-DNO-SVD-RoPE-Diffusers-MODEL-1-gpt
-- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados a este modelo.
+- Repositorio Hugging Face: https://huggingface.co/Henrybarton/aegis-ANI-DNO-SVD-RoPE-Diffusers-MODEL-1-gpt
+- Dataset de campana publica: https://huggingface.co/datasets/Henrybarton/aegis-ANI-DNO-SVD-RoPE-Diffusers-source
+- Recibos de ingenieria publicos: https://huggingface.co/datasets/Henrybarton/aegis-ANI-DNO-SVD-RoPE-Diffusers-source/tree/main/aegis-gpt/engineering/ef28/20261119
+- Rama fuente GPT: https://github.com/tooljhlb/aegis-ANI-DNO-SVD-RoPE-Diffusers-source/tree/diploma-gpt-20261113

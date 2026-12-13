@@ -2,91 +2,91 @@
 
 ## Resumen
 
-Sulphur3-hybrid-vbvr-dmd-turbo-fl2va es un modelo de generación de vídeo (texto-a-vídeo, imagen-a-vídeo y audio-vídeo) publicado en Hugging Face por el usuario ibyteohdear. Se trata de un ajuste fino (finetune) del modelo multimodalart/MiniMax-H3-Pruned, que a su vez deriva de la familia MiniMax-H3. El modelo se distribuye en formato diffusers y emplea una arquitectura de difusión modular con autoencoders de vídeo y audio separados (AutoencoderKLMiniMaxH3 y AutoencoderKLMiniMaxH3Audio), lo que le permite generar pistas audiovisuales conjuntas.
+Sulphur3-hybrid-vbvr-dmd-turbo-fl2va es un modelo de difusion para generacion de video desarrollado por el usuario ibyteohdear, publicado en Hugging Face bajo la libreria diffusers. Se trata de un fine-tune del modelo multimodalart/MiniMax-H3-Pruned, orientado a tareas de text-to-video, image-to-video y audio-video. El nombre del repositorio sugiere la incorporacion de tecnicas de destilacion (DMD, "Distribution Matching Distillation") y un modo "turbo" que apunta a reducir el numero de pasos de inferencia necesarios para generar video.
 
-El modelo cuenta con aproximadamente 20.111 millones de parámetros (20,1 B) según los pesos en safetensors, y el repositorio ocupa 120,7 GB. Incorpora componentes propios de los pipelines de difusión modernos: un encoder de texto basado en Qwen3-VL (en varias variantes de tamaño), pasos modulares de preparación de latentes, layout y timesteps, y etapas de denoising y decodificación. La model card incluye código de inferencia que hace referencia a cuantización Int8 y Float8 (torchao), así como a proyecciones ClipProj específicas para MiniMax-H3.
+El modelo cuenta con aproximadamente 20.100 millones de parametros (20.111.462.920 segun los pesos reales en safetensors) y un repositorio de 120,7 GB, lo que refleja la presencia de multiples componentes: un VAE de video, un VAE de audio, codificadores de texto y los pesos del transformer de difusion. La model card incluye codigo de ejemplo basado en la API modular de diffusers especifica para MiniMax-H3, con soporte para cuantizacion Int8 y Float8 mediante torchao, y con la posibilidad de usar un modelo Qwen3-VL como codificador de texto alternativo.
 
-Es relevante ahora porque combina generación de vídeo con audio en un único pipeline y porque su naturaleza de finetune "turbo" sugiere pasos de difusión reducidos. No obstante, la información pública disponible es muy limitada: no hay benchmarks, no se especifica licencia ni idiomas, y la model card está dominada por código de implementación más que por documentación técnica.
+La relevancia de este modelo radica en su enfoque hibrido audio-video con destilacion para inferencia rapida, aunque su licencia no esta declarada explicitamente y el repositorio esta etiquetado como "not-for-all-audiences", lo que limita su evaluacion para uso comercial o produccion sin revisar los terminos del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión modular (MiniMax-H3) con autoencoders de vídeo y audio; encoder de texto Qwen3-VL |
-| Parámetros totales | 20.111.462.920 (~20,1 B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Difusion (pipeline modular MiniMax-H3) con VAE de video y VAE de audio; probablemente transformer de difusion con destilacion DMD |
+| Parametros totales | 20.111.462.920 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Int8 weight-only y Float8 weight-only (torchao); bfloat16 en proyecciones ClipProj |
+| Tipos de cuantizacion | Int8 weight-only y Float8 weight-only (via torchao); bnb NF4 en el codificador de texto Qwen3-VL |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (formato diffusers) |
+| Formato de pesos | safetensors (libreria diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura MiniMax-H3, un pipeline de difusión modular implementado en la librería diffusers. La estructura incluye un encoder de texto (Qwen3-VL, en variantes de 4B, 8B o 32B cuantizado a NF4 según la configuración del código), un autoencoder de vídeo (AutoencoderKLMiniMaxH3), un autoencoder de audio (AutoencoderKLMiniMaxH3Audio) y bloques secuenciales de preparación de latentes, layout, timesteps, denoising y decodificación. El sufijo "hybrid" del nombre sugiere una combinación de modalidades (vídeo y audio), y "turbo" apunta a un régimen de pocos pasos de inferencia, aunque no se documenta el número exacto.
+El modelo se construye sobre el pipeline MiniMax-H3 en su variante modular de diffusers, que integra pasos separados de preparacion de latentes, codificacion de texto, denoising y decodificacion, ademas de un VAE especifico para audio (AutoencoderKLMiniMaxH3Audio) y otro para video (AutoencoderKLMiniMaxH3). La nomenclatura "hybrid" y la presencia de un VAE de audio apuntan a una arquitectura capaz de generar video y audio de forma conjunta, mientras que "dmd-turbo" sugiere un proceso de destilacion por coincidencia de distribuciones (Distribution Matching Distillation) orientado a reducir los pasos de muestreo y acelerar la generacion.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El código de la model card menciona proyecciones ClipProj (W, mean_in, std_in, mean_out, std_out y un posible sink_out) que actúan como adaptador entre el espacio del encoder de texto y el pipeline de difusión, además de un MLP asociado. También se observan referencias a cuantización con torchao y a la gestión de memoria CUDA (expandable_segments), lo que indica que el modelo está pensado para ejecutarse en entornos con VRAM limitada mediante cuantización.
+No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO. El codigo de la model card muestra integracion con torchao para cuantizacion en inferencia y con un codificador de texto Qwen3-VL (en variantes de 4B, 8B o 32B cuantizada a NF4), lo que indica que el modelo puede emplear un LLM multimodal como encoder de prompts. Tampoco se detalla el numero de pasos de inferencia que requiere el modo turbo ni la resolucion o duracion de los videos generados.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (text-to-video).
-- Generación de vídeo a partir de imagen (image-to-video), que es el pipeline declarado en la ficha del modelo.
-- Generación conjunta de audio y vídeo (audio-video), gracias al autoencoder de audio dedicado.
-- Control mediante keyframes (MiniMaxH3AutoKeyframeVaeEncoderStep).
-- Integración con encoder de texto multimodal Qwen3-VL, lo que permite condicionamiento textual enriquecido.
-- Cuantización en Int8 y Float8 para reducir requisitos de memoria.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso; es un modelo generativo de medios, no un LLM conversacional.
-- Capacidades multilingües: no disponible.
-- Modo "thinking": no disponible.
+- Generacion de video a partir de texto (text-to-video).
+- Generacion de video a partir de imagen (image-to-video), que es el pipeline declarado en la ficha del repositorio.
+- Generacion conjunta de audio y video (audio-video), segun las etiquetas del repositorio y la presencia de un VAE de audio.
+- Codificacion de prompts mediante un LLM multimodal Qwen3-VL, lo que permite descripciones textuales complejas.
+- Cuantizacion en inferencia con Int8 y Float8 para reducir requisitos de memoria.
+- Modo "turbo" con destilacion DMD orientado a inferencia en pocos pasos.
+- No se documenta soporte de tool calling, function calling ni comportamiento agentico.
+- No se documentan capacidades multilingues explicitas.
 
 ## Casos de uso
 
-- Generación de clips publicitarios: el modelo puede producir vídeos cortos con audio sincronizado a partir de una descripción textual, adecuado para prototipos rápidos de anuncios.
-- Previsualización de storyboards: a partir de una imagen clave (image-to-video) se pueden generar animaciones preliminares para equipos de producción audiovisual.
-- Creación de contenido para redes sociales: clips de corta duración con pista de audio integrada, generados en un único pipeline.
-- Doblaje y sonorización automatizada: el autoencoder de audio permite generar una pista sonora asociada al vídeo, útil para demos de locución o efectos.
-- Prototipado en investigación de difusión audiovisual: el pipeline modular de diffusers facilita experimentar con pasos de denoising, layouts y keyframes.
-- Animación de ilustraciones o fotografías: el modo image-to-video permite dar movimiento a imágenes estáticas para presentaciones o material educativo.
-- Generación de material para videojuegos indie: clips de referencia para animaciones o cinemáticas preliminares.
+- Generacion de clips promocionales a partir de una imagen de producto: el pipeline image-to-video permite animar una fotografia estatica y obtener un video corto para redes sociales, aprovechando el modo turbo para reducir tiempos de generacion.
+- Creacion de video con audio sincronizado para prototipos audiovisuales: la presencia de un VAE de audio y las etiquetas audio-video permiten generar contenido con pista sonora en una sola pasada, util para maquetas de anuncios o cortinillas.
+- Previsualizacion de storyboards en produccion audiovisual: directores y guionistas pueden convertir descripciones textuales en clips de referencia antes de rodar, gracias a la generacion text-to-video.
+- Generacion de contenido para videojuegos o entornos interactivos: el modelo puede producir clips de ambiente o animaciones de elementos a partir de texto o imagen, integrables en pipelines de assets.
+- Investigacion en modelos generativos multimodales: el modelo sirve como base para estudiar destilacion DMD aplicada a video y audio, asi como el efecto de la cuantizacion Int8/Float8 en la calidad de salida.
+- Experimentacion con codificadores de texto alternativos: la model card muestra como sustituir el encoder por Qwen3-VL en distintas tallas, lo que permite investigar el impacto del encoder en la fidelidad prompt-video.
+- Prototipado rapido en entornos con GPU limitada: gracias a la cuantizacion con torchao, es posible ejecutar el pipeline en GPUs de gama alta de consumo, aunque con limitaciones de resolucion y duracion no documentadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Con ~20,1 B de parámetros, en bfloat16 se necesitarían aproximadamente 40 GB solo para los pesos, a los que se suman los autoencoders y el encoder de texto (Qwen3-VL, que puede añadir entre 8 y 32 B adicionales según la variante).
-- El código soporta cuantización Int8 y Float8 (torchao), lo que puede reducir el peso del modelo a ~20 GB en Int8, aunque los picos de memoria durante la difusión siguen siendo elevados.
-- GPU recomendadas: no disponible. Por tamaño, se requerirían GPU de数据中心 como A100 80 GB o H100; en consumer GPU (RTX 4090 24 GB) solo sería viable con cuantización agresiva y posible offloading.
-- Opciones de despliegue: diffusers (pipeline modular), con soporte de torchao para cuantización. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión de vídeo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma oficial. Con 20.100 millones de parametros en bf16, los pesos del transformer de difusion rondarian los 40 GB, a lo que hay que sumar los VAE de video y audio y el codificador de texto; el repositorio completo ocupa 120,7 GB.
+- GPU recomendadas: no disponible. Por el tamano, se requiere al menos una GPU con 40-80 GB de VRAM (A100 40/80 GB, H100) para ejecucion en bf16 sin cuantizar.
+- Cuantizacion: la model card documenta Int8 y Float8 weight-only con torchao, lo que puede reducir el uso de memoria y hacer viable la ejecucion en GPUs de 24 GB (RTX 4090) con limitaciones no especificadas.
+- Codificador de texto: la model card menciona variantes de Qwen3-VL de 4B, 8B y 32B, esta ultima cuantizada a NF4, lo que anade requisitos de VRAM adicionales.
+- Opciones de despliegue: diffusers (API modular MiniMax-H3) es el unico marco documentado; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no son adecuados para modelos de difusion de video.
+- Latencia y throughput: no disponibles; el modo turbo y la destilacion DMD sugieren inferencia en menos pasos, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidades | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / duracion | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sulphur3-hybrid-vbvr-dmd-turbo-fl2va | ~20,1 B | no disponible | texto, imagen, vídeo, audio | no disponible | Hugging Face (diffusers) |
-| MiniMax-H3-Pruned (base) | no disponible | no disponible | vídeo | no disponible | Hugging Face |
-| Otros modelos de vídeo de la familia MiniMax-H3 | no disponible | no disponible | vídeo | no disponible | Hugging Face |
+| Sulphur3-hybrid-vbvr-dmd-turbo-fl2va | 20,1 B | no disponible | Texto/imagen a video + audio | no disponible | Hugging Face (diffusers) |
+| multimodalart/MiniMax-H3-Pruned (base) | no disponible | no disponible | Video | no disponible | Hugging Face |
+| Otros modelos text-to-video open source | no disponible | no disponible | Video | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo ni de especificaciones completas de los modelos alternativos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo ni de especificaciones detalladas de los modelos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada, lo que impide confirmar si se permite uso comercial; es imprescindible contactar con el autor antes de usarlo en producción.
-- El modelo está etiquetado como "not-for-all-audiences", lo que sugiere contenido potencialmente sensible; no es apto para todos los públicos.
-- No se documentan sesgos conocidos, pero al ser un finetune sin información sobre su dataset, no se puede descartar la presencia de sesgos en los datos de entrenamiento.
-- Riesgo de alucinación visual y de artefactos propios de los modelos de difusión de vídeo; no se han publicado evaluaciones de calidad.
-- No se especifican idiomas soportados, por lo que el comportamiento multilingüe es incierto.
-- El repositorio es grande (120,7 GB) y el pipeline requiere componentes adicionales (encoder Qwen3-VL, proyecciones ClipProj), lo que complica el despliegue.
-- La model card está centrada en código y carece de documentación técnica sobre entrenamiento, datos y evaluación.
-- No hay garantías de estabilidad en producción: no se documentan latencias, throughput ni pruebas de robustez.
+- Licencia no declarada: no es posible determinar si el uso comercial esta permitido; es imprescindible consultar los terminos del modelo base MiniMax-H3-Pruned y del modelo original MiniMax-H3.
+- Etiqueta "not-for-all-audiences": el repositorio esta marcado con esta advertencia, lo que sugiere que el modelo puede generar contenido no apto para todos los publicos y requiere moderacion en produccion.
+- Riesgo de alucinacion visual: como todo modelo generativo de video, puede producir artefactos, incoherencias temporales o contenido no fiel al prompt.
+- Idiomas no documentados: se desconoce el soporte multilingue de los prompts; el codificador Qwen3-VL sugiere capacidad multilingue, pero no esta confirmado para la generacion.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas.
+- Requisitos de hardware elevados: 120,7 GB de repositorio y ~20 B de parametros implican infraestructura considerable; la cuantizacion ayuda pero no hay cifras oficiales de VRAM.
+- Dependencia de codigo custom: el repositorio incluye "custom_code" y depende de la API modular de diffusers para MiniMax-H3, lo que puede implicar incompatibilidades con versiones futuras.
+- Model card centrada en codigo de inferencia: no se documentan datos de entrenamiento, sesgos ni evaluaciones, lo que dificulta una evaluacion rigurosa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ibyteohdear/Sulphur3-hybrid-vbvr-dmd-turbo-fl2va
 - Modelo base: https://huggingface.co/multimodalart/MiniMax-H3-Pruned
-- Repositorio ClipProj: https://huggingface.co/NicoLab28/ClipProj-MiniMax-H3
-- Encoder de texto alternativo (4B): https://huggingface.co/prithivMLmods/Qwen3-VL-4B-Instruct-c_abliterated-v2
-- Encoder de texto alternativo (8B): https://huggingface.co/prithivMLmods/Qwen3-VL-8B-Instruct-c_abliterated-v3
-- Encoder de texto cuantizado (32B NF4): https://huggingface.co/ibyteohdear/qwen3_vl_32b_bnb_nf4
+- Codificador de texto alternativo (Qwen3-VL 32B NF4): https://huggingface.co/ibyteohdear/qwen3_vl_32b_bnb_nf4
+- Repositorio ClipProj-MiniMax-H3: https://huggingface.co/NicoLab28/ClipProj-MiniMax-H3
+- Libreria diffusers: https://github.com/huggingface/diffusers
+- torchao (cuantizacion): https://github.com/pytorch/ao

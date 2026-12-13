@@ -2,100 +2,97 @@
 
 ## Resumen
 
-Disctil-Qwen3-1.7B es un ajuste fino por supervisión (SFT) del modelo reaperdoesntknow/DiStil-Qwen3-1.7B-uncensored, que a su vez deriva de la familia Qwen3. Lo desarrolla el usuario reaperdoesntknow bajo la marca Convergent Intelligence LLC: Research Division, y se distribuye en Hugging Face con la librería transformers. El modelo tiene 2.031.739.904 parámetros totales (aproximadamente 1,7B en nomenclatura comercial) y un repositorio de 4,1 GB en safetensors, lo que sugiere pesos en BF16.
+Disctil-Qwen3-1.7B es un ajuste fino supervisado (SFT) del modelo reaperdoesntknow/DiStil-Qwen3-1.7B-uncensored, a su vez derivado de la familia Qwen3 en su variante de 1.7B parametros. Lo desarrolla el usuario reaperdoesntknow, vinculado a Convergent Intelligence LLC (Research Division), dentro de una coleccion denominada DistilQwen que agrupa destilaciones de Qwen3-30B-A3B hacia modelos de 1.7B y 0.6B. El modelo esta pensado para generacion de texto conversacional y despliegue en entornos de borde (edge), con un enfoque declarado de destilacion de conocimiento y bajo coste computacional.
 
-El modelo se presenta como el nodo refinado con "Discrepancy Calculus (DISC)" dentro de una cadena de destilación denominada DistilQwen, en la que se destila conocimiento desde Qwen3-30B-A3B hacia modelos de 1,7B y 0,6B. La model card describe un marco matemático propio (cálculo de discrepancias, descomposición de la identidad fundamental de malla y un teorema de meta-discrepancia) que, según el autor, preserva fronteras estructurales en el espacio de pesos que el ajuste fino convencional difumina. Esta parte teórica no viene acompañada de resultados empíricos verificables en la información disponible.
+El modelo cuenta con 2.031.739.904 parametros reales (segun safetensors) y un repositorio de 4,1 GB, lo que sugiere pesos en BF16. La model card es extremadamente escasa en cuanto a datos de entrenamiento, composicion del dataset, idiomas y licencia: se limita a indicar que se entreno con TRL 0.29.1, Transformers 5.0.0, PyTorch 2.10.0+cu128, Datasets 4.0.0 y Tokenizers 0.22.2, y a incluir una seccion teorica sobre "Discrepancy Calculus" (DISC) de caracter marcadamente especulativo y sin validacion empirica publicada.
 
-Es relevante ahora por su orientación a despliegue en el borde (tag "edge"), su tamaño contenido y su compatibilidad con text-generation-inference y endpoints. No obstante, la información pública es escasa: no se declaran licencia, idiomas ni datos de entrenamiento detallados, y las descargas (1.907) y los likes (1) indican una adopción todavía muy limitada.
+Su relevancia actual es limitada pero concreta: se trata de un modelo pequeno (1.7B) que puede ejecutarse en GPU de consumo y en CPU, orientado a experimentacion con destilacion y a prototipos conversacionales de bajo coste. No obstante, la ausencia de benchmarks, de licencia clara y de documentacion sobre datos de entrenamiento lo convierten en una opcion de riesgo para produccion, adecuada principalmente para investigacion y pruebas controladas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen3); detalles de capas y atención no disponibles |
+| Arquitectura | Transformer decoder-only (derivado de Qwen3, segun tags y nombre); detalles no disponibles |
 | Parametros totales | 2.031.739.904 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente BF16) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card incluye el campo "licence: license" sin concretar) |
-| Formato de pesos | safetensors |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada de Qwen3, sin confirmar en la model card) |
+| Tipos de cuantizacion | No disponible (repo en safetensors, presumiblemente BF16; no se documentan GGUF ni otras) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible (la model card indica "licence: license" sin especificar) |
+| Formato de pesos | Safetensors |
 | Modelo base | reaperdoesntknow/DiStil-Qwen3-1.7B-uncensored |
-| Framework de entrenamiento | TRL 0.29.1, Transformers 5.0.0, PyTorch 2.10.0+cu128, Datasets 4.0.0, Tokenizers 0.22.2 |
+| Framework de entrenamiento | TRL 0.29.1 (SFT) |
 | Tamano del repositorio | 4,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3 en su variante de 1,7B, un transformer decoder-only con atención causal estándar. El modelo se ha obtenido mediante SFT con TRL sobre el checkpoint DiStil-Qwen3-1.7B-uncensored, que a su vez forma parte de una cadena de destilación de conocimiento desde Qwen3-30B-A3B. La model card menciona tres variantes de profesor (Instruct, Thinking y Coder) y nueve modelos en la colección DistilQwen, con un total combinado de 2.788 descargas.
+La informacion disponible no detalla la arquitectura interna mas alla de su origen en Qwen3 y de los tags que indican "qwen3", "text-generation" y "distillation". Por el nombre y el tamano (1,7B), se trata de un transformer decoder-only denso, no MoE. El modelo se entreno mediante SFT con TRL, partiendo de DiStil-Qwen3-1.7B-uncensored, que a su vez forma parte de una cadena de destilacion desde Qwen3-30B-A3B segun la propia model card.
 
-El autor describe una innovación metodológica llamada Discrepancy Calculus (DISC), un marco de teoría de la medida que cuantifica el desajuste entre integración y diferenciación mediante un operador de discrepancia. Según la model card, el refinamiento DISC aplica una descomposición de la identidad fundamental de malla (parte absolutamente continua, saltos y parte de Cantor) al espacio de pesos, identificando y preservando fronteras estructurales. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO. Tampoco se detallan innovaciones de inferencia como decodificación especulativa o atención lineal.
+No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO. La model card incluye una seccion teorica sobre "Discrepancy Calculus" (DISC) que afirma aplicar una descomposicion de tipo "Mesh Fundamental Identity" al espacio de pesos, pero no aporta evidencia empirica, metricas ni reproducibilidad; debe tratarse como una afirmacion del autor sin validacion independiente. No se documentan innovaciones tecnicas verificables como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional: el pipeline de ejemplo usa el formato de mensajes con rol de usuario y devuelve texto generado.
-- Razonamiento y respuesta a preguntas abiertas: el ejemplo de la model card plantea una pregunta hipotética que requiere razonamiento y justificación.
-- Herencia de la familia Qwen3: al derivar de Qwen3, es plausible que conserve capacidades de código y matemáticas, aunque no se documentan explícitamente en la información disponible.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles; no se declaran idiomas.
-- Capacidades especiales: no se documentan modo thinking, visión ni audio. El tag "uncensored" del modelo base sugiere un ajuste orientado a reducir rechazos, sin más detalle.
-- Compatibilidad de despliegue: tags de text-generation-inference y endpoints_compatible.
+- Generacion de texto conversacional multi-turno, segun el ejemplo de uso de la model card (pipeline de transformers con formato de roles).
+- Ajuste fino supervisado orientado a instrucciones, derivado de una cadena de destilacion.
+- Etiquetas think: el modelo base pertenece a la familia Qwen3, que emplea etiquetas think, aunque no se confirma su comportamiento en este ajuste.
+- Soporte de tool calling / function calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multilingues: no disponibles (idiomas no declarados).
+- Vision o audio: no disponible (modelo solo de texto).
+- Compatibilidad declarada con text-generation-inference y endpoints (segun tags).
 
 ## Casos de uso
 
-- Prototipado rápido de asistentes conversacionales: con 1,7B parámetros y pesos safetensors, el modelo se puede cargar con transformers en una GPU de consumo para iterar sobre prompts y flujos multi-turno sin infraestructura dedicada.
-- Despliegue en el borde (edge): el tag "edge" y el tamaño contenido permiten ejecutarlo en dispositivos con recursos limitados, como mini-PC con GPU integrada o estaciones de trabajo modestas, para tareas de generación de texto offline.
-- Generación de texto en pipelines de investigación: útil como nodo de una cadena de destilación para experimentar con técnicas de compresión de conocimiento desde modelos mayores.
-- Evaluación de metodologías de ajuste fino: sirve como caso de estudio para comparar SFT convencional frente al refinamiento DISC descrito por el autor, en entornos de investigación.
-- Chatbot de dominio acotado: para preguntas y respuestas sobre un corpus específico, se puede ajustar de nuevo o usar con prompting few-shot, siempre que se valide su calidad en el idioma objetivo.
-- Servicio de inferencia ligero: compatible con text-generation-inference y endpoints, se puede exponer como API de generación de texto para cargas de baja concurrencia.
-- Generación de borradores y texto creativo: el ejemplo de la model card (pregunta hipotética sobre una máquina del tiempo) ilustra su uso para respuestas narrativas o exploratorias.
+- Prototipos de chatbot conversacional en local: el modelo puede ejecutarse con la pipeline de transformers en una GPU de consumo y gestionar dialogos de varios turnos, adecuado para pruebas de concepto antes de escalar a modelos mayores.
+- Experimentacion con destilacion de conocimiento: util como nodo intermedio en cadenas de destilacion desde modelos mayores (Qwen3-30B-A3B) hacia tamanos pequenos, para estudiar la transferencia de capacidades.
+- Despliegue en entornos de borde: con 2.000 millones de parametros y pesos en safetensors de 4,1 GB, puede ejecutarse en dispositivos con recursos limitados o en CPU con cuantizacion posterior, aunque esta no se documente.
+- Generacion de texto asistida en herramientas internas: integrable via transformers o TGI para tareas de redaccion y respuesta a preguntas de baja complejidad.
+- Evaluacion comparativa de ajustes SFT: sirve como referencia para medir el efecto de distintos datasets de instrucciones sobre un mismo modelo base.
+- Filtrado y clasificacion de texto en pipelines: por su tamano reducido, puede emplearse en tareas de preprocesado o etiquetado donde la latencia importa mas que la precision maxima.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 2.031.739.904 parámetros, en BF16 se requieren aproximadamente 4,1 GB solo para pesos; en FP16, similar; en cuantización de 8 bits, alrededor de 2 GB; en 4 bits, alrededor de 1 GB (estimaciones teóricas, no confirmadas por el autor).
-- GPU recomendadas: para BF16, una GPU con al menos 8 GB de VRAM (RTX 3060 Ti, RTX 4060 Ti, RTX 4070); para mayor throughput, A100 o H100.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4070, RTX 4080 y RTX 4090 en BF16; en GPUs de 6-8 GB requeriría cuantización.
-- Opciones de despliegue: transformers (pipeline de text-generation), text-generation-inference (tag declarado), endpoints compatibles. No se confirma soporte de llama.cpp, Ollama, vLLM ni TGI más allá del tag.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 4-5 GB solo para pesos, mas overhead de activaciones y cache KV (estimacion orientativa; no confirmada por el autor).
+- VRAM estimada en FP16/INT8: en torno a 2-3 GB para pesos cuantizados a 8 bits, si se genera la cuantizacion (no se distribuye GGUF oficial).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 y H100 para despliegue con mayor throughput; cabe en GPU de consumo.
+- CPU: viable para inferencia con llama.cpp u Ollama si se convierte a GGUF, aunque no se ofrece ese formato en el repositorio.
+- Opciones de despliegue: transformers (pipeline), text-generation-inference (segun tags), y potencialmente vLLM o llama.cpp previa conversion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Disctil-Qwen3-1.7B | 2,03B | no disponible | no disponible | Hugging Face (1.907 descargas) | SFT sobre DiStil-Qwen3-1.7B-uncensored |
-| Qwen3-1.7B (original) | ~1,7B | no disponible en esta ficha | Apache-2.0 (según familia Qwen3) | Hugging Face, amplia adopción | Modelo base de referencia de la familia |
-| Qwen3-1.7B-Coder-Distilled-SFT | ~1,7B | no disponible | no disponible | Hugging Face (1.677 descargas) | Mismo autor, orientado a código |
-| DiStil-Qwen3-1.7B-uncensored | ~1,7B | no disponible | no disponible | Hugging Face (1.602 descargas) | Modelo base directo de este ajuste |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Disctil-Qwen3-1.7B | 2,03B | No disponible | No disponible | Hugging Face (safetensors) |
+| Qwen3-1.7B (oficial) | ~1,7B | 32K (segun documentacion oficial de Qwen3) | Apache 2.0 | Hugging Face, amplia adopcion |
+| Qwen3-1.7B-Coder-Distilled-SFT (mismo autor) | ~1,7B | No disponible | No disponible | Hugging Face, 1.677 descargas |
+| DiStil-Qwen3-1.7B-uncensored (modelo base) | ~1,7B | No disponible | No disponible | Hugging Face, 1.602 descargas |
 
-La comparación con Qwen3-1.7B original se basa en la pertenencia a la familia; los datos de licencia y contexto del original no se han verificado en la información proporcionada.
+La comparativa con el Qwen3-1.7B oficial es la mas relevante: este ultimo ofrece licencia Apache 2.0, contexto documentado y benchmarks publicos, mientras que Disctil-Qwen3-1.7B carece de esos datos. Frente a sus hermanos de la coleccion DistilQwen, comparte limitaciones de documentacion.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada de forma concreta: la model card incluye "licence: license" sin especificar términos, lo que impide confirmar si el uso comercial está permitido.
-- Idiomas no declarados: no se puede garantizar un rendimiento adecuado en castellano ni en otros idiomas sin evaluación previa.
-- Contexto no documentado: se desconoce la longitud máxima de contexto, lo que limita el diseño de aplicaciones con ventanas largas.
-- Riesgo de alucinación: al ser un modelo de 1,7B ajustado por SFT, es previsible una tasa de alucinación superior a la de modelos mayores; no hay evaluaciones publicadas que lo cuantifiquen.
-- Linaje "uncensored": el modelo base está etiquetado como sin censura, lo que puede implicar menor alineación de seguridad y mayor probabilidad de generar contenido inapropiado; requiere filtros adicionales en producción.
-- Adopción muy baja: 1 like y 1.907 descargas sugieren poca validación comunitaria; no hay informes independientes de calidad.
-- Marco teórico no verificado: las afirmaciones sobre Discrepancy Calculus y el teorema de meta-discrepancia provienen únicamente del autor y no cuentan con resultados empíricos en la información disponible.
-- Sin benchmarks: no se pueden comparar sus capacidades con alternativas de forma objetiva.
-- Fecha de creación futura (2026-03-28) y actualización (2026-12-09) según los metadatos: conviene verificar la vigencia y el estado del repositorio antes de usarlo en producción.
+- Ausencia total de benchmarks publicados: no hay evidencia empirica de su calidad frente al modelo base ni frente a Qwen3-1.7B oficial.
+- Licencia no especificada: no se puede confirmar el uso comercial; la model card indica "licence: license" sin contenido util.
+- Idiomas no declarados: no se garantiza soporte multilingue ni la calidad en castellano.
+- Riesgo de alucinacion: inherente a modelos de 1,7B y agravado por la falta de evaluacion.
+- Modelo base "uncensored": el ajuste parte de una variante sin censura, lo que puede implicar menor alineacion de seguridad y mayor probabilidad de contenido inapropiado.
+- Seccion teorica (DISC) sin validacion independiente: las afirmaciones sobre "Discrepancy Calculus" y el "Meta-Discrepancy Theorem" no cuentan con replicacion ni revision por pares.
+- Datos de entrenamiento no documentados: imposible evaluar sesgos, contaminacion o composicion del dataset.
+- Contexto no confirmado: aunque Qwen3 soporta contextos amplios, no se garantiza que este ajuste los preserve.
+- Sin formato GGUF ni cuantizaciones oficiales: el despliegue en CPU o en hardware limitado requiere conversion manual.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Disctil-Qwen3-1.7B
 - Modelo base: https://huggingface.co/reaperdoesntknow/DiStil-Qwen3-1.7B-uncensored
-- Colección DistilQwen: https://huggingface.co/collections/reaperdoesntknow/distilqwen-69bf40ec669117e3f069ef1c
-- Modelo destacado de la colección: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Coder-Distilled-SFT
+- Coleccion DistilQwen: https://huggingface.co/collections/reaperdoesntknow/distilqwen-69bf40ec669117e3f069ef1c
+- Modelo destacado de la coleccion: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Coder-Distilled-SFT
 - Paper "Structure Over Scale": https://doi.org/10.57967/hf/8165
-- Repositorio del paper "Structure Over Scale": https://huggingface.co/reaperdoesntknow/Structure-Over-Scale
 - Paper "Three Teachers to Dual Cognition": https://doi.org/10.57967/hf/8184
-- Repositorio del paper "Three Teachers to Dual Cognition": https://huggingface.co/reaperdoesntknow/DualMind_Methodolgy
 - Paper "Discrepancy Calculus": https://doi.org/10.57967/hf/8194
-- Repositorio del paper "Discrepancy Calculus": https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus
-- TRL (framework de entrenamiento): https://github.com/huggingface/trl
+- Repositorio TRL: https://github.com/huggingface/trl

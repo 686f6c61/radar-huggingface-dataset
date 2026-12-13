@@ -2,109 +2,95 @@
 
 ## Resumen
 
-bayesclue/checkpoints es un repositorio de respaldo privado que contiene los puntos de control de una investigación sobre razonamiento con refuerzo basado en creencias latentes (latent-belief RL). El modelo base es Qwen/Qwen3.5-4B, un transformer decoder de aproximadamente 4.000 millones de parámetros, sobre el que se aplican adaptadores LoRA. El objeto de estudio no es un chatbot generalista, sino la capacidad de leer la "creencia" interna del modelo a partir de los logits de una sonda de elección forzada, nunca a través de texto verbalizado.
+BayesClue-Latent checkpoints es un repositorio de pesos derivado de Qwen/Qwen3.5-4B, publicado por el usuario bayesclue, orientado a cuantificación de incertidumbre y razonamiento bayesiano sobre un juego de deducción pasiva denominado "BayesClue detective game". No se trata de un modelo base nuevo, sino de un conjunto de adaptadores LoRA y un modelo fusionado resultante de un pipeline de dos etapas: un ajuste supervisado (SFT) con objetivos de divergencia KL distribucional y un posterior entrenamiento con GRPO sobre señales de logits de una sonda forzada de elección múltiple.
 
-El entrenamiento se divide en dos etapas. La primera es un SFT con divergencia KL distribucional (adaptador LoRA de rango 64) que ajusta las probabilidades del token `Answer:` contra una distribución objetivo. La segunda es un GRPO sobre la sonda de logits, con una máscara de respuesta que solo cubre el razonamiento para que la sonda no reciba gradiente. El repositorio incluye también la versión fusionada (SFT⊕GRPO) sobre el modelo base en precisión completa.
+La innovación central es que la creencia (belief) del modelo se lee directamente de los logits de una sonda de elección forzada, nunca de texto verbalizado. Esto permite entrenar el razonamiento latente con una señal objetiva de calibración probabilística. El repositorio incluye el adaptador SFT (LoRA r64), el delta LoRA de GRPO (346 módulos, lr 1e-5, paso 400) y el modelo completo fusionado en fp, con métricas de KL y top-1 reportadas por el autor.
 
-Es relevante ahora porque aborda un problema clásico de la cuantificación de incertidumbre en LLM: la diferencia entre lo que el modelo dice y lo que internamente cree. Sus métricas reportadas (KL de creencia de 0,0066 en la etapa SFT y world_kl de 0,0245 tras el RL) apuntan a que el ajuste alcanza el suelo de entropía propio de una regla de puntuación estrictamente propia, y no un artefacto de truncamiento. Se trata, en todo caso, de un artefacto de investigación con cero descargas y sin validación externa.
+El repositorio es de gran tamaño (341,6 GB) porque contiene pesos completos fusionados además de los adaptadores. La licencia es "other" y no se especifican idiomas soportados ni pipeline de inferencia. Es relevante para investigadores interesados en entrenamiento de razonamiento con recompensas basadas en calibración bayesiana y en técnicas de probing sobre logits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (base Qwen/Qwen3.5-4B) con adaptadores LoRA de rango r64 |
-| Parametros totales | ~4B (heredados del modelo base); los adaptadores anaden un delta de bajo rango sobre 346 modulos |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; la version fusionada se distribuye en precision completa) |
-| Idiomas soportados | no disponible |
-| Licencia | other (los terminos concretos no se detallan en la model card) |
-| Formato de pesos | safetensors (adaptadores LoRA y modelo fusionado en fp) |
-| Modelo base | Qwen/Qwen3.5-4B |
-| Tamanio del repositorio | 274,9 GB |
-| Fecha de creacion | 2026-06-21 |
-| Ultima actualizacion | 2026-09-16 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Transformer (base Qwen/Qwen3.5-4B) con adaptadores LoRA y fusion posterior |
+| Parametros totales | No disponible (modelo base de 4B; el repositorio incluye pesos fp completos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors, presumiblemente fp) |
+| Idiomas soportados | No disponible |
+| Licencia | other |
+| Formato de pesos | safetensors (adaptadores LoRA y modelo fusionado completo) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer decoder de ~4B parámetros (Qwen3.5-4B) al que se le acoplan adaptadores LoRA. La innovación no está en el bloque de atención, sino en el mecanismo de lectura de creencias: el modelo no verbaliza su incertidumbre, sino que esta se extrae de los logits de una sonda de elección forzada sobre un conjunto de `label_ids` en la posición del token `Answer:`. La etapa 1 (`sft_final/adapter/`) es un adaptador LoRA r64 entrenado con un objetivo de KL distribucional suave, `KL(p* ‖ softmax(logits[label_ids]))`, que hace coincidir la distribución del modelo con una distribución objetivo `p*`.
+El modelo parte de Qwen/Qwen3.5-4B y se entrena en dos etapas. La primera es un SFT con adaptador LoRA de rango 64 que minimiza una KL distribucional entre la distribución objetivo p* y el softmax de los logits en los token ids de la etiqueta, evaluada en el token `Answer:`. Esta etapa alcanza un KL de creencia en held-out de 0,0066 y un top-1 de 0,93 (checkpoint R1). La segunda etapa aplica GRPO con un delta LoRA sobre 346 módulos, learning rate 1e-5 y 400 pasos, donde la recompensa se define como R = α·(−CE(p*_H, q_H)) + (1−α)·mean_s(−CE(p*_R, q_R)) con α = 0,6. La máscara de respuesta solo cubre el razonamiento, de modo que la sonda recibe gradiente cero.
 
-La etapa 2 (`rl_lr1e5_step400/lora_adapter/`) aplica GRPO con tasa de aprendizaje 1e-5, 400 pasos y 346 módulos afectados. La función de recompensa es `R = α·(−CE(p*_H, q_H)) + (1−α)·mean_s(−CE(p*_R, q_R))` con α = 0,6, combinando la entropía cruzada sobre la cabeza de creencia y sobre las posiciones de razonamiento. Un detalle técnico clave es la máscara de respuesta limitada al razonamiento: la sonda recibe gradiente cero, de modo que el modelo aprende a razonar mejor sin poder "hackear" directamente el canal de lectura. La meseta de recompensa en −1,225 se documenta explícitamente como el óptimo `−H(p*)`, no como un artefacto de truncamiento. El repositorio incluye además la fusión correcta `SFT⊕RL` sobre el modelo base, para la que se advierte de que la herramienta estándar `verl.model_merger` escribe una copia del base y de que hay que usar un script propio con el remapeo de `model.layers.` a `model.language_model.layers.`.
+El resultado fusionado (R2) se obtiene combinando SFT y RL correctamente sobre el modelo base en fp completo, con world_kl post-razonamiento de 0,0245 (igual al suelo de entropía de proper scoring), q_entropy que converge a p_entropy y world_top1 de 0,71. El autor advierte que la fusión debe hacerse con el script `credal_verl08/remerge_sft_qwen35.py` (que remapea `model.layers.` a `model.language_model.layers.`), ya que el `verl.model_merger` estándar escribe una copia del base. También señala que la meseta de recompensa de −1,225 es el óptimo −H(p*) y no un artefacto de truncamiento.
 
 ## Capacidades
 
-- Razonamiento multi-paso sobre el escenario del juego de detective pasivo BayesClue, con el razonamiento separado de la respuesta final.
-- Estimación de creencias latentes: expone una distribución de probabilidad sobre hipótesis leída directamente de los logits, sin verbalizarla.
-- Calibración de incertidumbre: la etapa SFT está optimizada para minimizar la KL frente a una distribución objetivo.
-- Razonamiento entrenado con refuerzo (GRPO) sobre recompensas de entropía cruzada, con la sonda de creencia congelada por máscara.
-- Generación de texto y razonamiento generales heredados del modelo base Qwen3.5-4B.
-- Soporte de tool calling: no disponible en la información proporcionada.
-- Soporte de agentes y multi-step reasoning: no documentado más allá del razonamiento interno del juego.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales: modo de sonda de creencia por logits, entrenamiento con LoRA y fusión de adaptadores; no hay visión ni audio documentados.
+- Razonamiento bayesiano latente: mantiene una distribución de creencia sobre hipótesis y la actualiza a partir de observaciones del juego.
+- Lectura de creencia desde logits de sonda de elección forzada, sin verbalización.
+- Razonamiento multi-paso con máscara sobre la traza de razonamiento.
+- Entrenamiento con GRPO sobre recompensas de entropía cruzada calibrada.
+- Adaptadores LoRA y modelo fusionado listos para evaluación.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo.
 
 ## Casos de uso
 
-- Investigación en calibración de incertidumbre: usar la sonda de logits como estimador de la creencia del modelo en tareas de pregunta cerrada, comparando la distribución `q` con un objetivo `p*` y midiendo la KL resultante.
-- Detección de discrepancia entre razonamiento y respuesta: al estar el razonamiento en la respuesta y la creencia en los logits, permite auditar casos en los que el texto final no refleja la distribución interna.
-- Simulaciones de razonamiento bayesiano: el escenario BayesClue sirve como banco de pruebas para agentes que deben actualizar creencias tras cada observación del entorno.
-- Reproducción de experimentos de RL con reglas de puntuación propias: la recompensa definida con α = 0,6 y su meseta en −1,225 permiten replicar el comportamiento del óptimo teórico en otros dominios.
-- Fine-tuning adicional sobre el adaptador fusionado: al distribuirse el modelo fusionado en precisión completa, puede servir como punto de partida para SFT o RL posteriores en tareas de decisión.
-- Evaluación de fiabilidad en QA de dominio cerrado: el pipeline de sonda forzada es reutilizable para medir confianza en clasificación con etiquetas discretas (triage, categorización de tickets, diagnóstico asistido).
-- Estudio de LoRA frente a entrenamiento completo: los dos adaptadores (SFT y RL) y sus métricas asociadas permiten comparar el coste y el efecto de cada etapa en un mismo modelo base.
+- Investigación en calibración de incertidumbre: usar el modelo fusionado para estudiar cómo evoluciona la entropía de la creencia (q_entropy → p_entropy) durante el razonamiento y validar técnicas de proper scoring.
+- Reproducción de experimentos de RL con recompensas basadas en KL: el repositorio incluye adaptadores SFT y GRPO con hiperparámetros documentados (r64, lr 1e-5, 400 pasos, α=0,6) para replicar el pipeline.
+- Desarrollo de sondas de creencia: emplear la arquitectura de probing sobre logits en el token `Answer:` como plantilla para tareas de deducción en otros dominios.
+- Evaluación de técnicas de fusión LoRA: comparar el script de remapeo `remerge_sft_qwen35.py` frente a `verl.model_merger` para estudiar diferencias en los pesos fusionados.
+- Estudio de mesetas de recompensa: analizar si la meseta de −1,225 corresponde al óptimo teórico −H(p*) en distintos entornos de juego.
+- Benchmarking de razonamiento latente: usar world_kl (0,0245) y world_top1 (0,71) como referencia para comparar métodos alternativos de entrenamiento con señales probabilísticas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las únicas métricas reportadas son internas del experimento:
-
-| Metrica | R1 (SFT, `sft_final/adapter/`) | R2 (SFT⊕GRPO, `rl_lr1e5_step400/merged/`) |
+| Metrica | Etapa | Valor |
 |---|---|---|
-| KL de creencia en held-out | 0,0066 | no disponible |
-| top1 de creencia | 0,93 | no disponible |
-| world_kl post-razonamiento | no disponible | 0,0245 (suelo de entropía de la regla de puntuación propia) |
-| world_top1 | no disponible | 0,71 |
-| Recompensa GRPO | no aplica | meseta en −1,225 (= óptimo −H(p*)) |
+| Held-out belief KL | SFT (R1) | 0,0066 |
+| Top-1 de creencia | SFT (R1) | 0,93 |
+| World KL post-razonamiento | Fusionado (R2) | 0,0245 |
+| World top-1 | Fusionado (R2) | 0,71 |
+| Recompensa en meseta | GRPO | −1,225 (= −H(p*)) |
 
-No se proporciona comparación con otros modelos en estas métricas.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Los adaptadores LoRA son ligeros, pero la inferencia requiere cargar el modelo base Qwen3.5-4B completo.
-- VRAM estimada para el modelo base en bf16/fp16: en torno a 9-10 GB contando pesos y caché KV; el modelo fusionado del repositorio está en precisión completa.
-- VRAM estimada en int8: ~5 GB; en int4: ~3 GB. Estas cuantizaciones no se distribuyen en el repositorio y habría que generarlas.
-- GPU recomendadas: cualquier GPU con 16-24 GB (RTX 4090, RTX 3090, A10G, L4) para fp16 con contexto moderado; A100/H100 para entrenamiento o evaluación a gran escala.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 (24 GB) y en GPUs de 16 GB en fp16 con contexto limitado; en 8-12 GB solo con cuantización int4/int8 generada por el usuario.
-- Despliegue: vLLM o TGI para el modelo fusionado; PEFT para cargar los adaptadores sobre el base; llama.cpp u Ollama requieren convertir a GGUF, formato no publicado.
-- El repositorio ocupa 274,9 GB, por lo que conviene descargar únicamente la carpeta necesaria (`sft_final/adapter/`, `rl_lr1e5_step400/lora_adapter/` o `rl_lr1e5_step400/merged/`).
+- VRAM estimada: al tratarse de un modelo base de 4B en fp, la inferencia requiere aproximadamente 8-10 GB en fp16; el repositorio completo de 341,6 GB incluye múltiples checkpoints y pesos fusionados, por lo que el almacenamiento necesario es elevado.
+- GPU recomendadas: A100, H100 o RTX 4090 para inferencia en fp16; GPUs consumer de 16 GB o más para cuantización.
+- Cabe en GPU consumer: sí, en modelos con 16 GB o más (RTX 4080, 4090) usando cuantización.
+- Opciones de despliegue: no se documentan; al ser safetensors compatible con transformers, cabría vLLM, TGI o llama.cpp previa conversión a GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento comparables en la información proporcionada. La única referencia directa es el modelo base:
-
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Rendimiento reportado |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bayesclue/checkpoints | ~4B (LoRA sobre Qwen3.5-4B) | no disponible | other | SFT con KL distribucional + GRPO sobre sonda de logits | KL de creencia 0,0066 / world_kl 0,0245 |
-| Qwen/Qwen3.5-4B (base) | ~4B | no disponible | no disponible | LLM generalista sin sonda de creencia | no disponible |
-| Otros adaptadores de cuantificacion de incertidumbre | no disponible | no disponible | no disponible | no disponible | no disponible |
+| BayesClue-Latent (este) | 4B (base Qwen3.5-4B) | No disponible | Razonamiento bayesiano con probing de logits | other | Hugging Face (0 descargas) |
+| Qwen/Qwen3.5-4B | 4B | No disponible | Modelo base generalista | No disponible | Hugging Face |
+| Alternativas de calibración bayesiana | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de información sobre modelos comparables específicos en cuantificación de incertidumbre con probing de logits.
 
 ## Limitaciones y advertencias
 
-- Se trata de un respaldo privado de puntos de control de investigación, no de un modelo listo para producción; no hay model card de uso, demo ni evaluación externa.
-- Cero descargas y cero likes: no existe validación por parte de la comunidad.
-- La licencia es `other` y los términos no se detallan, por lo que el uso comercial no está claro y requiere consultar al autor.
-- El repositorio pesa 274,9 GB, lo que implica costes de almacenamiento y descarga considerables.
-- La fusión de los adaptadores es delicada: la herramienta estándar `verl.model_merger` escribe una copia del base en lugar del modelo fusionado; hay que usar el script con el remapeo `model.layers.` a `model.language_model.layers.`.
-- La creencia se lee exclusivamente de logits de elección forzada; no hay validación de que esa sonda se corresponda con el comportamiento en generación libre.
-- El entrenamiento está ligado al dominio del juego BayesClue, por lo que la transferencia a otros dominios no está demostrada.
-- Al derivar de un LLM generalista, hereda el riesgo de alucinación del modelo base, especialmente fuera del escenario de entrenamiento.
-- Sesgos conocidos, limitaciones de contexto e idioma: no disponibles en la información proporcionada.
+- Repositorio privado de backup: el autor lo etiqueta como "private backup", con 0 descargas, lo que sugiere que no está pensado para uso general.
+- Licencia "other": restricciones de uso comercial no especificadas; es necesario contactar con el autor.
+- Sin idiomas declarados: no se garantiza soporte multilingüe.
+- Sin pipeline de inferencia documentado: no hay instrucciones de uso directo más allá de la fusión de adaptadores.
+- Dependencia de script específico de fusión: usar `verl.model_merger` produce una copia del base, lo que puede invalidar resultados si no se sigue el procedimiento del autor.
+- Riesgo de alucinación: no evaluado en la información disponible.
+- Sesgos: no documentados.
+- Limitaciones de contexto: no especificadas.
+- Tamaño del repositorio (341,6 GB) puede dificultar su descarga y almacenamiento.
+- Métricas reportadas por el autor sin validación externa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/bayesclue/checkpoints
+- Hugging Face: https://huggingface.co/bayesclue/checkpoints
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Script de fusión citado en la model card: `credal_verl08/remerge_sft_qwen35.py` (sin URL pública en la información disponible)
-- Paper, blog o repositorio adicional: no disponible
-- Nota: los resultados de la búsqueda web (páginas sobre normativas de ingresos para inmigrantes en Países Bajos) no guardan relación con este modelo y se han descartado por no ser relevantes.
+- Script de fusión mencionado: `credal_verl08/remerge_sft_qwen35.py` (no se proporciona URL)
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la información disponible.

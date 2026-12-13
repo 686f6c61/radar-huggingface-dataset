@@ -67,8 +67,6 @@
     "base_model:merge:ReadyArt/Vesper-26B-A4B-Nocturne",
     "base_model:RicardoEstep/RPBizkit-Gemma4-v2-26B-A4B",
     "base_model:merge:RicardoEstep/RPBizkit-Gemma4-v2-26B-A4B",
-    "base_model:Sorihon/Radiant-Dawn-26B-A4B",
-    "base_model:merge:Sorihon/Radiant-Dawn-26B-A4B",
     "base_model:google/gemma-4-26B-A4B-it",
     "base_model:merge:google/gemma-4-26B-A4B-it",
     "base_model:limloop/waifu-heretic-26b-a4b",
@@ -82,7 +80,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 37,
+  "downloads_30d": 42,
   "trending_score": 0,
   "parameters": 25999063326,
   "parameters_human": "26.00B",

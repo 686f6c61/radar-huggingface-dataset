@@ -2,104 +2,107 @@
 
 ## Resumen
 
-`fastforks/lineart` es un preprocesador de deteccion de bordes y line-art para pipelines de ControlNet, empaquetado por el proyecto fastforks. No es un modelo generativo ni un LLM, sino un generador de dibujos lineales basado en el trabajo "informative-drawings" de Chan, Durand e Isola (CVPR 2022), que transforma una fotografia RGB en un mapa de lineas `[H, W]` en el rango [0, 1]. Se corresponde con el preprocesador `LineartDetector` de `controlnet_aux` y con el nodo "Realistic Lineart" de ComfyUI.
+Lineart (fastforks) es un preprocesador de detección de bordes y líneas para ControlNet, empaquetado dentro del ecosistema fastforks. No es un modelo generativo autónomo: implementa el detector `LineartDetector` del paquete `controlnet_aux` (el mismo que usa ComfyUI bajo el nombre "Realistic Lineart"), basado en el generador *informative-drawings* de Chan, Durand e Isola (CVPR 2022). Convierte una fotografía RGB en un mapa de líneas binario que sirve como condicionamiento para pipelines de difusión con ControlNet.
 
-El repositorio es exclusivamente una model card: no aloja pesos. fastforks descarga los pesos originales de `lllyasviel/Annotators` y los verifica contra hashes SHA-256 registrados. Existen dos variantes: `lineart` (modelo realista, fichero `sk_model.pth`) y `lineart-coarse` (modelo grueso, fichero `sk_model2.pth`).
+El repositorio es únicamente una model card: no aloja pesos. fastforks descarga los checkpoints originales de `lllyasviel/Annotators` (`sk_model.pth` para la variante `lineart` y `sk_model2.pth` para `lineart-coarse`) y verifica su integridad mediante SHA-256. La arquitectura es una red convolucional pequeña con 3 bloques residuales y normalización de instancia, no un transformer, por lo que el coste computacional es mínimo comparado con los modelos de difusión a los que alimenta.
 
-Su relevancia es practica: proporciona una implementacion portable y optimizada (fp16, `torch.compile`, TensorRT) de un preprocesador ampliamente usado en flujos de imagen-a-imagen con ControlNet, con mediciones de latencia y memoria publicadas y verificacion de paridad numerica frente al codigo original.
+Su relevancia práctica está en que ofrece una implementación optimizada (backends `portable` y `kernels`) del preprocesador clásico, con métricas de latencia y memoria medidas en una RTX 5060 Ti de 16 GB, y con soporte para `torch.compile` y TensorRT. Está marcado como tier experimental y su licencia de pesos no permite uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Generador convolucional (informative-drawings): 3 bloques residuales con instance norm |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | fp16 (por defecto en GPU), fp32 (CPU y referencia); no se documentan otras |
-| Idiomas soportados | no disponible (no procesa texto) |
-| Licencia | Codigo MIT; pesos sin licencia explicita del autor (MIT asumida a partir del codigo) |
-| Formato de pesos | `.pth` (PyTorch), descargados de `lllyasviel/Annotators` |
+| Arquitectura | CNN con 3 bloques residuales y normalización de instancia (informative-drawings) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de cualquier H x W >= 32, múltiplo de 32) |
+| Tipos de cuantización | fp16 y fp32 (soporte de TensorRT fp16); no se documentan GGUF ni INT8 |
+| Idiomas soportados | no aplica (procesamiento de imagen) |
+| Licencia | código MIT; pesos con LicenseRef-none (sin licencia declarada, uso comercial no permitido) |
+| Formato de pesos | `.pth` (PyTorch) descargados desde `lllyasviel/Annotators`; no se alojan en este repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un generador convolutional pequeno compuesto por tres bloques residuales con normalizacion de instancia, disenado para producir dibujos lineales a partir de fotografias. Segun la model card, el trabajo original (informative-drawings) entrena con fotografias y dibujos lineales no emparejados; no se especifica para estos checkpoints concretos el numero de tokens, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO (no aplicables a este tipo de modelo).
+El modelo es el generador de *informative-drawings* presentado por Chan, Durand e Isola en CVPR 2022. Se trata de una red convolucional ligera compuesta por 3 bloques residuales con normalización de instancia, diseñada específicamente para transformar fotografías en dibujos de línea. Existen dos variantes: `lineart` (modelo realista, `sk_model.pth`) y `lineart-coarse` (modelo de trazo grueso, `sk_model2.pth`), ambas con los mismos hiperparámetros de red.
 
-La innovacion del empaquetado fastforks no esta en la arquitectura, sino en la infraestructura: un backend "portable" en fp16 que reduce el tiempo de inferencia frente al codigo original, verificacion de paridad numerica (CPU fp32: max |diff| <= 0.002; GPU fp16: mean |diff| <= 0.02, p99 <= 0.25), y soporte de `torch.compile` y TensorRT. No se implementa backend de kernels personalizados porque, segun el autor, las convoluciones cuDNN y la instance norm dominan el tiempo y no se midio ninguna ganancia con kernels propios.
+El entrenamiento original de informative-drawings emplea pares no emparejados de fotografías y dibujos de línea. La model card de fastforks indica que los datos de entrenamiento de estos checkpoints concretos no están declarados por el autor (lllyasviel/Annotators, ControlNet 1.1). No se documenta RLHF, DPO ni ajuste por preferencias, algo esperable en un modelo de extracción de bordes. La innovación de esta distribución no está en el modelo en sí, sino en la implementación: backends `portable` y `kernels` con kernels CUDA propios, verificación de hashes SHA-256 de los pesos y soporte medido de `torch.compile` y TensorRT.
 
 ## Capacidades
 
-- Deteccion de bordes y generacion de line-art: convierte una imagen RGB en un mapa `[H, W]` en [0, 1] a la resolucion de entrada.
-- Dos variantes de estilo: `lineart` (realista) y `lineart-coarse` (gruesa).
-- Salida compatible con preprocesadores de ControlNet (line art, HED, PiDiNet, TEED / Anyline; M-LSD tambien devuelve segmentos de linea recta).
-- Entrada de cualquier tamano H x W >= 32, con padding a multiplo de 32.
-- Ejecucion en CPU (fp32) y GPU (fp16) mediante el backend portable.
-- Aceleracion opcional con `torch.compile` y TensorRT fp16.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente visual.
+- Detección de líneas y bordes sobre una imagen RGB de entrada, con salida de un mapa `[H, W]` en el rango [0, 1] donde 1 indica línea.
+- Dos variantes de estilo de trazo: `lineart` (realista) y `lineart-coarse` (grueso).
+- Preprocesamiento para ControlNet 1.1, junto con otros detectores del ecosistema (line art, HED, PiDiNet, TEED/Anyline; M-LSD además devuelve segmentos de línea recta).
+- Entrada de tamaño arbitrario con H x W >= 32, rellenada a múltiplo de 32; probado hasta 1080x1920.
+- Backends de ejecución `portable` (PyTorch) y `kernels` (kernels CUDA optimizados).
+- Compatibilidad con `torch.compile` y exportación a ONNX + TensorRT.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un extractor de características visuales.
 
 ## Casos de uso
 
-- Preprocesado para ControlNet en generacion de imagenes: se usa como paso previo que extrae el mapa de lineas de una foto de referencia, que luego condiciona el modelo de difusion para preservar la estructura en la imagen generada.
-- Flujos de imagen-a-imagen en ComfyUI: se integra como nodo "Realistic Lineart" para workflows de restilizado que requieren mantener contornos reconocibles.
-- Conversion de fotografias a dibujo lineal para ilustracion: genera directamente un line-art utilizable como base de entintado o coloreado posterior.
-- Procesamiento por lotes de alta resolucion: con 18,3 ms por imagen a 1080x1920 en una RTX 5060 Ti, es adecuado para pipelines que procesan miles de imagenes en un tiempo acotado.
-- Despliegue en produccion con TensorRT: a 1024x1024 alcanza 4,80 ms por imagen con un motor TensorRT fp16, apropiado para servicios interactivos de baja latencia.
-- Extraccion de estructura para tareas de vision por computador: el mapa de bordes sirve como caracteristica de entrada en segmentacion, registro de imagenes o deteccion de contornos.
-- Ejecucion en hardware modesto: con unos 222 MiB de memoria pico a 1080x1920, cabe en GPUs de consumo y tambien en CPU para pruebas o entornos sin acelerador.
+- Preprocesamiento para ControlNet en generación de imágenes: se pasa la foto por `lineart` para obtener el mapa de líneas que condiciona el modelo de difusión y se controla la composición y el trazo del resultado.
+- Coloreado de bocetos y cómics: a partir de un dibujo a lápiz se extrae el lineart y se usa como condicionamiento para pipelines de difusión que colorean manteniendo el trazo original.
+- Rotoanimación y storyboards: extracción de líneas de fotogramas para generar secuencias de animación o viñetas con estructura controlada.
+- Diseño de producto y arquitectura: conversión de fotos de referencia en dibujos de línea para iterar sobre propuestas visuales con modelos generativos.
+- Integración en ComfyUI: el modelo corresponde al nodo "Realistic Lineart", por lo que se puede usar directamente en flujos de trabajo de ComfyUI sin código adicional.
+- Pipelines de edición de imagen con control estructural: combinado con otros preprocesadores (HED, PiDiNet, TEED) para seleccionar el tipo de borde más adecuado a cada tarea.
+- Prototipado rápido en investigación: al ser una CNN pequeña (18,3 ms a 1080x1920 en portable fp16), permite experimentar con condicionamiento por bordes sin coste de GPU significativo.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card (RTX 5060 Ti 16 GB, sm_120; entrada sintetica 1080x1920):
+Precisión en el conjunto de test de BSDS500 (200 imágenes, correspondencia de bordes oficial con tolerancia 0,0075 de la diagonal, 99 umbrales, predicciones de 8 bits sin adelgazamiento):
 
-| Modelo | Tiempo original (ms) | Tiempo portable (ms) | Memoria pico asignada/reservada (MiB) |
-|---|---|---|---|
-| `lineart` | 29,8 | 18,3 | 221 / 264 (original), 222 / 284 (portable) |
-| `lineart-coarse` | 30,4 | 18,3 | 221 / 264 (original), 222 / 284 (portable) |
+| Variante | Dataset | Original fp32 (ODS / OIS / AP %) | Portable fp32 | Kernels |
+|---|---|---|---|---|
+| `lineart` | BSDS500 test (200 imágenes) | 50,19 / 52,90 / 38,26 | 50,19 / 52,85 / 38,26 | no disponible |
+| `lineart` | BSDS500 test (primeras 75 imágenes) | 49,18 / 52,31 / 36,92 | 49,18 / 52,27 / 36,92 | 49,18 / 52,24 / 36,92 |
 
-Rendimiento a 1024x1024 (fp16):
+Latencia y memoria (sintético, 1080x1920, RTX 5060 Ti 16 GB, sm_120):
 
-| Modelo | Portable (ms) | `torch.compile` (ms) | TensorRT fp16 (ms) | Compilacion en frio (s) | Construccion ONNX + engine (s) |
+| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs portable | Memoria pico portable (MiB alloc / reserved) |
 |---|---|---|---|---|---|
-| `lineart` | 9,93 | 6,49 | 4,80 | 9,92 | 10,3 |
-| `lineart-coarse` | 9,92 | 6,49 | 4,80 | 9,66 | 10,5 |
+| `lineart` | 29,8 | 18,3 | 15,5 | 1,2x | 222 / 284 |
+| `lineart-coarse` | 30,4 | 18,3 | 15,4 | 1,2x | 222 / 284 |
 
-Carga y primera llamada: `lineart` tarda 0,65 s en cargar con el codigo original y 0,16 s con el backend portable; la primera llamada es de 0,05 s (original) y 0,02 s (portable). No se publican resultados en benchmarks academicos estandar (MMLU, HumanEval, GSM8K u otros), por lo que no se dispone de esa comparativa.
+Con `torch.compile` y TensorRT a 1024x1024, `lineart` baja a 6,49 ms y 4,80 ms respectivamente (portable: 9,93 ms). El coste de compilación es de aproximadamente 10 s (cold first call de `torch.compile`) y 10,3 s para la construcción de ONNX + engine de TensorRT.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 222 MiB de memoria pico asignada y 284 MiB reservada a 1080x1920 en fp16; unos 129 MiB asignados a 1024x1024.
-- GPU recomendadas: cualquier GPU con soporte CUDA; las mediciones se realizaron en una RTX 5060 Ti 16 GB (sm_120). Tambien funciona en CPU en fp32.
-- Cabe en GPU de consumo: si, con margen amplio en cualquier GPU moderna con al menos 1 GB de VRAM.
-- Opciones de despliegue: libreria `fastforks` (`pip install fastforks`), con backend portable, `torch.compile` y TensorRT. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: 18,3 ms por imagen a 1080x1920 (portable), 9,93 ms a 1024x1024 (portable), 4,80 ms a 1024x1024 (TensorRT fp16).
+- VRAM estimada: unos 0,2 GiB de memoria pico asignada a 1080x1920 (222 MiB allocated, 284 MiB reserved), según medición en RTX 5060 Ti 16 GB.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; probado en RTX 5060 Ti (sm_120). Funciona también en GPUs de gama baja por su reducido tamaño.
+- Cabe holgadamente en cualquier GPU de consumo, incluidas las de 4-8 GB de VRAM, e incluso podría ejecutarse en CPU con mayor latencia (no medida en la información disponible).
+- Opciones de despliegue: PyTorch nativo (backend `portable`), kernels CUDA propios (backend `kernels`), `torch.compile`, ONNX Runtime y TensorRT. No se documenta soporte de vLLM, llama.cpp ni Ollama, lógicos por otra parte al no ser un modelo de lenguaje.
+- Latencia: 18,3 ms a 1080x1920 en portable fp16; 15,5 ms con kernels; 9,35 ms con TensorRT. A 1024x1024, 9,93 ms en portable y 4,80 ms en TensorRT.
+- Carga del modelo: 0,16 s en backend portable; primera llamada de 0,02 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Entrada | Latencia documentada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `fastforks/lineart` | Line-art convolucional | no disponible | RGB, H x W >= 32 | 18,3 ms a 1080x1920 | Codigo MIT; pesos sin licencia explicita | Hugging Face (card) + pesos en `lllyasviel/Annotators` |
-| `controlnet_aux` LineartDetector | Line-art convolucional (original) | no disponible | RGB | 29,8 ms a 1080x1920 | MIT (codigo) | GitHub / PyPI |
-| HED | Deteccion de bordes | no disponible | RGB | no disponible | no disponible | Incluido en `controlnet_aux` |
-| PiDiNet | Deteccion de bordes | no disponible | RGB | no disponible | no disponible | Incluido en `controlnet_aux` |
+| Modelo | Tipo | Entrada | Licencia | Uso comercial | Disponibilidad |
+|---|---|---|---|---|---|
+| `lineart` (fastforks) | CNN informative-drawings, realista | Imagen RGB, salida mapa de líneas | Pesos LicenseRef-none; código MIT | No | Hugging Face (solo card), pesos en lllyasviel/Annotators |
+| `lineart-coarse` (fastforks) | CNN informative-drawings, trazo grueso | Imagen RGB, salida mapa de líneas | Pesos LicenseRef-none; código MIT | No | Hugging Face (solo card), pesos en lllyasviel/Annotators |
+| HED (controlnet_aux) | Detector de bordes holístico | Imagen RGB, salida mapa de bordes | Según controlnet_aux | A verificar | Hugging Face / GitHub |
+| PiDiNet (controlnet_aux) | Detector de bordes eficiente | Imagen RGB, salida mapa de bordes | Según controlnet_aux | A verificar | Hugging Face / GitHub |
+
+La comparativa con HED y PiDiNet se limita a la categoría funcional (preprocesadores de ControlNet); no se dispone de métricas comparativas cruzadas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia de los pesos no la declara explicitamente el autor; la model card asume MIT a partir del codigo. Conviene verificarlo antes de un uso comercial en produccion.
-- El modelo card indica "research-use package" en las cadenas de licencia originales: revisar antes de cualquier uso distinto de la investigacion.
-- No se documenta el dataset de entrenamiento de estos checkpoints concretos, lo que impide evaluar sesgos o cobertura.
-- Riesgo de alucinacion no aplicable (no genera texto), pero puede producir lineas espurias o perder detalles finos en imagenes con bajo contraste.
-- El modelo no procesa texto ni idiomas; no tiene capacidades multilingues.
-- La resolucion de entrada debe ser multiplo de 32 (con padding), lo que puede introducir artefactos en los bordes.
-- El backend de kernels no esta implementado; las aceleraciones se limitan a `torch.compile` y TensorRT.
-- El repositorio no aloja pesos: requiere descarga externa y verificacion de hash, lo que anade un paso de integridad en el despliegue.
+- Licencia de pesos sin declarar (LicenseRef-none): la model card indica explícitamente que el uso comercial no está permitido. Verificar antes de cualquier despliegue en producción.
+- El repositorio no contiene pesos: es solo una model card. Cualquier uso requiere descargar los checkpoints de `lllyasviel/Annotators` y verificar el SHA-256.
+- Tier experimental según la propia model card.
+- No es un modelo generativo ni de lenguaje: no soporta tool calling, agentes, razonamiento ni conversación. Su única salida es un mapa de líneas.
+- Riesgo de alucinación no aplica en el sentido habitual, pero sí puede producir falsos positivos o negativos en la detección de bordes en imágenes con texturas complejas o bajo contraste.
+- Datos de entrenamiento no declarados para estos checkpoints concretos; el sesgo del modelo depende del dataset original de informative-drawings (fotografías y dibujos no emparejados), no caracterizado en la información disponible.
+- Tamaño mínimo de entrada de 32 px y relleno a múltiplo de 32; imágenes muy pequeñas o con relaciones de aspecto extremas pueden degradar la calidad del mapa.
+- Sin soporte documentado de cuantización más allá de fp16/fp32; no hay versiones GGUF ni INT8 publicadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fastforks/lineart
-- Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Kernels fastforks: https://huggingface.co/fastforks/kernels
-- Pesos originales: https://huggingface.co/lllyasviel/Annotators
-- Codigo original controlnet_aux: https://github.com/huggingface/controlnet_aux
-- Licencia del codigo original: https://github.com/huggingface/controlnet_aux/blob/b1aac318b15c4e65a21bc516dc236ad4bf593d46/src/controlnet_aux/lineart/LICENSE
-- Benchmarks fastforks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Paper informative-drawings: no disponible en la informacion proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/fastforks/lineart
+- Pesos originales (lllyasviel/Annotators): https://huggingface.co/lllyasviel/Annotators
+- Código fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernels
+- Código original controlnet_aux: https://github.com/huggingface/controlnet_aux
+- Fichero de licencia de controlnet_aux (lineart): https://github.com/huggingface/controlnet_aux/blob/b1aac318b15c4e65a21bc516dc236ad4bf593d46/src/controlnet_aux/lineart/LICENSE
+- Documentación de benchmarks de fastforks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Paper informative-drawings (Chan, Durand, Isola, CVPR 2022): no disponible en la información proporcionada.

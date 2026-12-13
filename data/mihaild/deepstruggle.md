@@ -2,53 +2,51 @@
 
 ## Resumen
 
-El repositorio mihaild/deepstruggle es una publicación de Hugging Face atribuida al usuario mihaild. Ocupa 15,5 GB y está etiquetado con tensorboard y onnx, pero la información disponible no incluye una model card técnica: únicamente se declara licencia MIT. No se especifican arquitectura, número de parámetros, longitud de contexto, idiomas ni formato exacto de los pesos.
+Deepstruggle es un modelo publicado en Hugging Face por el usuario mihaild bajo licencia MIT. La información disponible es extremadamente limitada: la model card únicamente declara la licencia, sin describir arquitectura, propósito, datos de entrenamiento ni capacidades. El repositorio etiqueta el contenido con tensorboard y onnx, lo que sugiere que incluye artefactos de registro de entrenamiento y exportaciones a formato ONNX, aunque no se especifica qué componente del modelo corresponde a cada uno.
 
-Por tanto, no es posible determinar qué problema resuelve, qué capacidades tiene ni por qué sería relevante frente a alternativas. La ficha se limita a documentar los metadatos verificables y a señalar los datos que faltan; no deben inferirse especificaciones a partir del tamaño del repositorio ni de las etiquetas.
+El tamaño del repositorio es de 29,8 GB, un volumen que apunta a pesos de un modelo de escala media o a múltiples artefactos derivados (checkpoints, logs, exportaciones). No obstante, sin una model card descriptiva ni fichas técnicas asociadas, no es posible determinar el número de parámetros, la longitud de contexto ni el pipeline de inferencia previsto. El campo pipeline aparece como no disponible y el modelo no registra descargas ni interacciones, lo que es coherente con una publicación reciente y sin difusión.
 
-## Especificaciones técnicas
+Dado que la fecha de creación indicada es 2026-09-25 y la de actualización 2026-12-09, se trata de un artefacto de publicación muy reciente. Para cualquier evaluador, la recomendación es tratar esta ficha como un punto de partida documental y verificar directamente los archivos del repositorio antes de asumir cualquier capacidad concreta.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parámetros totales | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible (el repo incluye artefactos ONNX, sin detalle de precisiones) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible; el repositorio está etiquetado con onnx |
-| Tamaño del repositorio | 15,5 GB |
-| Pipeline de Hugging Face | no disponible |
-| Etiquetas | tensorboard, onnx |
-| Fecha de creación | 25 de septiembre de 2026 |
-| Última actualización | 20 de octubre de 2026 |
+| Formato de pesos | no disponible; el repositorio contiene artefactos ONNX y logs de TensorBoard |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo. Las etiquetas tensorboard y onnx indican la presencia de artefactos de registro de entrenamiento y de un formato de intercambio, respectivamente, pero no permiten afirmar que se trate de un transformer, un MoE, un SSM o una arquitectura híbrida. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal.
+No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos disponibles. Las etiquetas del repositorio (tensorboard, onnx) indican la presencia de registros de entrenamiento y de exportaciones a ONNX, pero no permiten inferir si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura híbrida o un modelo de otra familia. Tampoco se dispone de datos sobre el número de tokens de entrenamiento, la composición del corpus, el uso de RLHF, DPO u otras fases de alineamiento, ni sobre innovaciones técnicas como decodificación especulativa o mecanismos de atención lineal.
 
-El tamaño de 15,5 GB corresponde al repositorio completo y no equivale necesariamente al tamaño de los pesos ni permite estimar el número de parámetros. No hay información sobre el proceso de entrenamiento, la tokenización, la función de pérdida ni la evaluación del modelo.
+La ausencia de una model card sustantiva impide reconstruir el proceso de entrenamiento. Cualquier afirmación sobre la arquitectura sería especulativa y, por tanto, se omite.
 
 ## Capacidades
 
-- Generación de texto, razonamiento, código y matemáticas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Visión, audio, modo de pensamiento u otras capacidades especiales: no disponible.
-- No hay información que permita confirmar ninguna capacidad concreta; la etiqueta onnx solo alude a un formato de artefacto, no a una funcionalidad del modelo.
+No se han documentado capacidades específicas en la información disponible. A partir de los metadatos solo puede afirmarse lo siguiente:
+
+- El repositorio incluye artefactos en formato ONNX, lo que sugiere la intención de permitir inferencia en runtimes compatibles con ONNX Runtime.
+- La presencia de logs de TensorBoard apunta a que el autor ha registrado métricas de entrenamiento, aunque su contenido no se ha publicado en la model card.
+- No hay evidencia publicada sobre generación de texto, razonamiento, código, matemáticas, visión, tool calling, capacidades de agente, multilingüismo ni modos de razonamiento explícito.
 
 ## Casos de uso
 
-No se pueden recomendar casos de uso del modelo con base técnica. Los siguientes escenarios son marcos de evaluación del repositorio, no capacidades confirmadas del modelo:
+No es posible recomendar casos de uso concretos sin conocer la arquitectura, el tamaño y las capacidades del modelo. Los siguientes escenarios son únicamente hipótesis de trabajo que requieren validación previa contra los archivos del repositorio:
 
-- Auditoría de artefactos: descargar el repositorio en un entorno aislado, inventariar los 15,5 GB y verificar checksums antes de cargar cualquier fichero. Es adecuado porque no se conoce la procedencia ni la estructura interna.
-- Prueba de compatibilidad con ONNX: si los archivos contienen un grafo ONNX, intentar su carga con ONNX Runtime y documentar entradas, salidas y operadores requeridos. La tarea real del modelo seguiría sin confirmarse.
-- Revisión de registros de TensorBoard: inspeccionar métricas de entrenamiento si están presentes, sin asumir que correspondan a un modelo final ni a una evaluación reproducible.
-- Evaluación de licencia y procedencia: comprobar que la licencia MIT cubra todos los artefactos y dependencias antes de un uso comercial o de una redistribución.
-- Banco de pruebas de inferencia: una vez identificados formato y tarea, medir memoria, latencia y throughput en hardware controlado para obtener datos de despliegue.
-- Integración experimental en CI: usar el repositorio como fixture para validar pipelines de descarga, verificación de integridad y empaquetado, no como componente de producción.
-- Formación interna o prototipado: estudiar el repositorio como ejemplo de publicación en Hugging Face, siempre con revisión previa de seguridad y licencia.
+- Evaluación de exportaciones ONNX: si los artefactos ONNX son funcionales, podrían integrarse en pipelines de inferencia con ONNX Runtime, pero debe verificarse la compatibilidad de operadores y las precisiones disponibles.
+- Análisis de curvas de entrenamiento: los logs de TensorBoard podrían servir para auditar la estabilidad del entrenamiento y detectar divergencias, si el autor los ha incluido completos.
+- Reproducción experimental: dado el volumen del repositorio (29,8 GB), podría emplearse como base para experimentos de ajuste fino, siempre que se confirme la arquitectura y el tokenizador asociado.
+- Comparación de formatos: el repositorio permitiría estudiar la equivalencia entre los pesos originales y las exportaciones ONNX, si ambos están presentes.
+- Docencia sobre empaquetado de modelos: el caso ilustra cómo un repositorio puede publicarse con licencia permisiva pero sin documentación suficiente, lo que resulta útil como ejemplo de buenas prácticas de model cards.
+- Integración en entornos con requisitos de licencia laxa: la licencia MIT facilita el uso comercial, pero la falta de especificaciones impide garantizar idoneidad técnica para producción.
+
+En ningún caso debe desplegarse el modelo en producción sin una evaluación previa de calidad, sesgos y seguridad.
 
 ## Benchmarks y rendimiento
 
@@ -56,37 +54,27 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No puede calcularse sin conocer parámetros, arquitectura, precisión y cuantización.
-- GPU recomendadas: no disponible. No hay datos para justificar A100, H100, RTX 4090 u otras GPU.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no confirmadas. La etiqueta onnx sugiere que ONNX Runtime podría ser una vía de prueba, pero no hay evidencia de que el repositorio sea ejecutable directamente. vLLM, llama.cpp, Ollama y TGI no están confirmados.
-- Latencia y throughput estimados: no disponible.
-- Almacenamiento: el repositorio ocupa 15,5 GB, cantidad que no debe confundirse con la VRAM necesaria.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (29,8 GB) no equivale al tamaño de los pesos en memoria, ya que puede incluir logs, checkpoints intermedios y exportaciones duplicadas.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinable sin conocer el número de parámetros y las precisiones de los artefactos ONNX.
+- Opciones de despliegue: potencialmente ONNX Runtime si las exportaciones son válidas; no hay evidencia de soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se puede establecer una comparativa rigurosa porque se desconoce la categoría, el tamaño y las capacidades del modelo. No se han identificado alternativas comparables en la información proporcionada.
-
-| Aspecto | mihaild/deepstruggle | Alternativas comparables |
-|---|---|---|
-| Categoría | no determinada | no disponible |
-| Parámetros | no disponible | no disponible |
-| Longitud de contexto | no disponible | no disponible |
-| Licencia | MIT | no disponible |
-| Disponibilidad | Hugging Face; 0 descargas y 0 likes en la información consultada | no disponible |
+No disponible. No se conocen modelos comparables porque se desconoce la categoría, el tamaño y la tarea del modelo.
 
 ## Limitaciones y advertencias
 
-- La model card no aporta información técnica: solo declara la licencia MIT. No hay base para evaluar calidad, seguridad o idoneidad.
-- Sesgos conocidos: no disponible. No se documentan datos de entrenamiento ni evaluaciones de sesgo.
-- Riesgo de alucinación: no evaluable sin conocer la tarea, el entrenamiento y los benchmarks.
-- Limitaciones de contexto o idioma: no disponible. No se especifican ventana de contexto ni idiomas soportados.
-- La licencia MIT permite uso comercial, modificación y redistribución con aviso de copyright y sin garantía, pero debe verificarse que cubra todos los artefactos y dependencias de terceros.
-- El repositorio figura con 0 descargas y 0 likes, lo que no permite inferir calidad, pero indica ausencia de validación comunitaria visible.
-- Las etiquetas tensorboard y onnx no garantizan que el modelo sea ejecutable, reproducible ni compatible con herramientas estándar.
-- No debe desplegarse en producción sin una evaluación previa de capacidades, seguridad, licencia y requisitos de hardware.
+- Ausencia de model card descriptiva: no hay información sobre arquitectura, datos de entrenamiento ni evaluación, lo que impide valorar su idoneidad para cualquier tarea.
+- Riesgo elevado de uso indebido: sin benchmarks ni documentación, cualquier despliegue en producción carece de garantías de calidad.
+- Sesgos y alucinaciones: no evaluables con la información disponible.
+- Idiomas y contexto: no documentados; no debe asumirse soporte multilingüe ni ventanas de contexto amplias.
+- Licencia: MIT permite uso comercial y modificación, pero no exime de responsabilidad sobre el comportamiento del modelo; conviene conservar el aviso de copyright original.
+- Procedencia: el autor (mihaild) no ha publicado documentación adicional enlazada desde la model card; se recomienda contactar con el autor o inspeccionar el repositorio antes de reutilizar los artefactos.
+- Fechas: las marcas temporales del repositorio (creación en 2026) deben tratarse con cautela si se contrastan con otras fuentes, ya que podrían reflejar metadatos inconsistentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mihaild/deepstruggle
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/mihaild/deepstruggle
+- No se han encontrado en la búsqueda web papers, blogs, repositorios de código ni demos adicionales asociados a este modelo.

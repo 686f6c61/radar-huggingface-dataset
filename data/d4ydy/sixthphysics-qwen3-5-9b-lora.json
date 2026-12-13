@@ -5,7 +5,7 @@
   "author": "d4ydy",
   "url": "https://huggingface.co/d4ydy/sixthphysics-qwen3.5-9b-lora",
   "created_at": "2026-11-18T22:31:42.000Z",
-  "updated_at": "2026-12-02T15:29:08.000Z",
+  "updated_at": "2026-12-12T15:36:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -26,6 +26,7 @@
     "a-level-physics",
     "ncuk-ify",
     "benchmark",
+    "cefr",
     "text-generation",
     "conversational",
     "en",
@@ -41,8 +42,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 252811243,
-  "storage_human": "253 MB",
+  "storage_bytes": 485633147,
+  "storage_human": "486 MB",
   "context_length": null,
   "base_model": "Qwen/Qwen3.5-9B",
   "formats": [
@@ -58,46 +59,64 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Neuro-Symbolic Physics Question Generation",
+      "task": "Neuro-Symbolic Physics Question Generation (Held-Out Val)",
+      "dataset": "SixthPhysics-Bench Locked Val (Family-Disjoint)",
+      "metric": "End-to-End Verified (0-Retry)",
+      "value": 75.81
+    },
+    {
+      "task": "Neuro-Symbolic Physics Question Generation (Held-Out Val)",
+      "dataset": "SixthPhysics-Bench Locked Val (Family-Disjoint)",
+      "metric": "End-to-End Verified (1-Retry Closed-Loop)",
+      "value": 82.02
+    },
+    {
+      "task": "Neuro-Symbolic Physics Question Generation (Held-Out Val)",
+      "dataset": "SixthPhysics-Bench Locked Val (Family-Disjoint)",
+      "metric": "Teacher-Forced Step 2 Verified",
+      "value": 88.99
+    },
+    {
+      "task": "Neuro-Symbolic Physics Question Generation (Locked Test)",
       "dataset": "SixthPhysics-Bench Locked Test (Family-Disjoint)",
       "metric": "End-to-End Verified (0-Retry)",
-      "value": 64.51
+      "value": 55.12
     },
     {
-      "task": "Neuro-Symbolic Physics Question Generation",
+      "task": "Neuro-Symbolic Physics Question Generation (Locked Test)",
       "dataset": "SixthPhysics-Bench Locked Test (Family-Disjoint)",
       "metric": "End-to-End Verified (1-Retry Closed-Loop)",
-      "value": 75.6
+      "value": 68.09
     },
     {
-      "task": "Neuro-Symbolic Physics Question Generation",
+      "task": "Neuro-Symbolic Physics Question Generation (Locked Test)",
       "dataset": "SixthPhysics-Bench Locked Test (Family-Disjoint)",
       "metric": "Syllabus Alignment (1-Retry Closed-Loop)",
-      "value": 87.03
+      "value": 86.35
     },
     {
-      "task": "Neuro-Symbolic Physics Question Generation",
+      "task": "Neuro-Symbolic Physics Question Generation (Locked Test)",
       "dataset": "SixthPhysics-Bench Locked Test (Family-Disjoint)",
       "metric": "Teacher-Forced Step 2 Verified",
-      "value": 90.61
+      "value": 85.32
     },
     {
       "task": "Multi-Syllabus Out-of-Sample Physics Question Generation",
       "dataset": "SixthPhysics-Bench Novel-1500 (IB / A-Level / NCUK)",
       "metric": "End-to-End Verified (0-Retry)",
-      "value": 67.53
+      "value": 72.47
     },
     {
       "task": "Multi-Syllabus Out-of-Sample Physics Question Generation",
       "dataset": "SixthPhysics-Bench Novel-1500 (IB / A-Level / NCUK)",
       "metric": "End-to-End Verified (1-Retry Closed-Loop)",
-      "value": 78.4
+      "value": 78
     },
     {
       "task": "Multi-Syllabus Out-of-Sample Physics Question Generation",
       "dataset": "SixthPhysics-Bench Novel-1500 (IB / A-Level / NCUK)",
       "metric": "Syllabus Alignment (1-Retry Closed-Loop)",
-      "value": 91.07
+      "value": 89.4
     }
   ],
   "sources": []

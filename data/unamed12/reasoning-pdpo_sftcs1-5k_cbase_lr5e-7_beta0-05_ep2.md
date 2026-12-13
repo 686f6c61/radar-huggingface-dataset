@@ -2,98 +2,89 @@
 
 ## Resumen
 
-`unamed12/reasoning-pdpo_sftcs1.5k_cbase_lr5e-7_beta0.05_ep2` es un ajuste fino completo (full fine-tuning) del modelo denso Qwen3-8B, publicado por el usuario `unamed12` en Hugging Face. El nombre del repositorio codifica la receta de entrenamiento: un ajuste supervisado (SFT) sobre un conjunto de aproximadamente 1.500 muestras, seguido de una etapa de preferencias tipo DPO (denominada `pdpo`) con `beta=0.05`, tasa de aprendizaje `5e-7` y 2 épocas. El prefijo `reasoning` sugiere que el objetivo es reforzar la capacidad de razonamiento del modelo base.
+`unamed12/reasoning-pdpo_sftcs1.5k_cbase_lr5e-7_beta0.05_ep2` es un ajuste fino (fine-tune) completo del modelo Qwen3-8B, publicado por el usuario unamed12 en Hugging Face. El nombre del repositorio codifica la receta de entrenamiento: un ajuste supervisado (SFT) sobre un conjunto de datos de razonamiento de aproximadamente 1.500 ejemplos ("sftcs1.5k"), con una tasa de aprendizaje de 5e-7, un coeficiente beta de 0,05 y dos epocas de entrenamiento. El prefijo "pdpo" sugiere el uso de alguna variante de optimizacion por preferencias (probablemente DPO o una derivacion similar), aunque la model card no detalla la metodologia exacta.
 
-El modelo se distribuye como un checkpoint completo en formato `safetensors`, generado con LLaMA-Factory y compatible con `transformers` y Text Generation Inference. El repositorio ocupa 114,7 GB, un tamano coherente con un modelo de 8B parámetros almacenado en varios formatos de precisión. El acceso está restringido: es necesario aceptar las condiciones en Hugging Face antes de poder descargarlo.
+El modelo parte de la arquitectura Qwen3-8B, un transformer denso de 8.000 millones de parametros desarrollado por Alibaba. Se distribuye en formato safetensors y es compatible con la libreria transformers, ademas de estar preparado para text-generation-inference y endpoints compatibles. El repositorio tiene un tamano de 114,7 GB, lo que resulta coherente con un checkpoint completo en precision alta (probablemente bfloat16 o float32) de un modelo de 8B.
 
-Se trata de un experimento de investigación con cero descargas y cero valoraciones en el momento de redactar esta ficha, sin model card descriptiva ni resultados de benchmarks declarados. Su interés es principalmente el de documentar una receta concreta de post-entrenamiento (SFT + DPO) sobre Qwen3-8B, no el de un modelo listo para producción.
+La relevancia de esta publicacion es limitada pero ilustrativa: se trata de un experimento de ajuste fino orientado al razonamiento, con acceso restringido (gated) y sin resultados de benchmarks publicados. Resulta util como referencia para quienes investigan recetas de entrenamiento con SFT y optimizacion por preferencias sobre modelos Qwen3, pero no constituye un modelo listo para produccion sin una evaluacion independiente previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-8B); sin datos especificos del ajuste |
-| Parametros totales | 308.224 segun el recuento de safetensors del repositorio; no coherente con el modelo base Qwen3-8B (~8.200 millones), por lo que el dato debe considerarse no fiable |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada; el modelo base Qwen3-8B soporta 32.768 tokens nativos, ampliables a 131.072 con YaRN |
-| Tipos de cuantizacion | no disponible en el repositorio; al derivar de Qwen3-8B es compatible con cuantizaciones GGUF/AWQ/GPTQ aplicadas a posteriori |
-| Idiomas soportados | no disponible (el modelo base Qwen3-8B cubre 119 idiomas) |
-| Licencia | other (distinta de la licencia del modelo base, que es Apache 2.0) |
-| Formato de pesos | safetensors (checkpoint completo de transformers) |
+| Arquitectura | Transformer denso (derivado de Qwen3-8B) |
+| Parametros totales | 308.224 (segun safetensors; discrepante con el modelo base de 8B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen3-8B, no confirmada en la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | other (acceso restringido, requiere aceptar condiciones) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-8B: un transformer denso con atención de grupos de consulta (GQA), 36 capas y modo de razonamiento explícito ("thinking mode") activable mediante tokens especiales. Sobre esa base, el autor aplica un pipeline de post-entrenamiento en dos fases. La primera es un SFT sobre un conjunto de aproximadamente 1.500 ejemplos (indicado por `sftcs1.5k`), con un learning rate bajo de `5e-7` y 2 épocas, lo que apunta a un ajuste conservador para evitar el olvido catastrófico. La segunda fase es una optimización de preferencias denotada `pdpo` con `beta=0.05`; el prefijo `p` podría referirse a una variante de DPO (por ejemplo, process-level o pairwise), pero la informacion proporcionada no permite confirmar la implementación concreta.
+El modelo se basa en Qwen3-8B, un transformer denso con atencion estandar y mecanismos de razonamiento propios de la familia Qwen3. El ajuste fino se realizo con la libreria llama-factory en modalidad "full" (entrenamiento completo de todos los parametros, no LoRA ni QLoRA), segun los tags del repositorio. La receta indicada en el nombre incluye SFT sobre un dataset de razonamiento de aproximadamente 1.500 ejemplos, tasa de aprendizaje 5e-7, beta 0,05 y 2 epocas.
 
-El entrenamiento se realizó con LLaMA-Factory en modo `full` (todos los pesos actualizados, no LoRA) y el modelo resultante se marca como `generated_from_trainer`. No se dispone de información sobre la composición exacta del dataset, el número total de tokens vistos, la presencia de RLHF adicional ni innovaciones técnicas propias más allá de la receta de ajuste. Tampoco se documenta si se preservó el modo de razonamiento del modelo base o si se alteró su formato de plantilla.
+No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron etapas de RLHF o DPO mas alla de lo que sugiere el prefijo "pdpo". Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. La ausencia de una model card detallada impide verificar la metodologia exacta.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato multi-turno, heredada del modelo base Qwen3-8B.
-- Razonamiento explícito: el nombre del repositorio indica un entrenamiento orientado a `reasoning`, aunque no se aportan evaluaciones que lo cuantifiquen.
-- Generación de código y matemáticas: capacidad presente en Qwen3-8B, presumiblemente conservada tras el ajuste, sin datos verificables en la informacion disponible.
-- Soporte de tool calling y function calling: disponible en el modelo base; no se confirma que el ajuste lo preserve.
-- Capacidades multilingües: el modelo base cubre 119 idiomas, pero el efecto del ajuste sobre idiomas distintos del inglés o chino es no disponible.
-- Modo thinking: Qwen3-8B incorpora un modo de razonamiento extenso; no se documenta si este checkpoint lo mantiene, lo desactiva o lo modifica.
-- Capacidades de agente y razonamiento multi-paso: no disponibles de forma verificable para este checkpoint.
+- Generacion de texto conversacional, heredada de Qwen3-8B.
+- Razonamiento multi-paso, presumiblemente reforzado por el dataset de razonamiento del ajuste fino (no verificado).
+- Generacion de codigo y matematicas, como capacidad base de Qwen3-8B (no evaluada en este checkpoint).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingues: no disponibles (los idiomas no estan declarados).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigación en post-entrenamiento: replicar o comparar la receta SFT + DPO con `beta=0.05` y `lr=5e-7` frente a otras configuraciones sobre Qwen3-8B, usando este checkpoint como punto de referencia experimental.
-- Estudio de olvido catastrófico: evaluar si un ajuste completo de 2 épocas sobre 1.500 muestras degrada capacidades del modelo base como el multilingüismo o el tool calling, comparando ambos checkpoints con el mismo harness.
-- Generación de razonamiento en dominios acotados: si el dataset de SFT está especializado, el modelo puede usarse para producir cadenas de razonamiento en ese dominio concreto, siempre tras validación empírica.
-- Base para ajustes posteriores: al ser un checkpoint completo en safetensors, puede servir como punto de partida para LoRA o DPO adicionales en lugar de partir de Qwen3-8B original.
-- Evaluación de robustez y alucinación: útil como caso de estudio de cómo un DPO con beta bajo afecta la calibración y la verbosidad del razonamiento.
-- Despliegue interno de bajo riesgo: al estar gated y sin benchmarks, solo tiene sentido en entornos controlados de I+D, no en atención al cliente ni en pipelines de producción orientados a usuarios finales.
-- Reproducción de experimentos con LLaMA-Factory: el repositorio documenta implícitamente una configuración reproducible (full, lr 5e-7, beta 0.05, 2 épocas) que otros grupos pueden reutilizar como línea base.
+- Investigacion sobre recetas de ajuste fino: el modelo sirve como punto de partida para reproducir o comparar experimentos de SFT con optimizacion por preferencias sobre Qwen3-8B, dado que el nombre del repositorio documenta hiperparametros concretos.
+- Generacion de texto experimental: puede emplearse en entornos de laboratorio para evaluar la calidad de respuestas conversacionales tras un ajuste fino ligero (1.500 ejemplos), comparandolo con el modelo base.
+- Estudio de razonamiento: util para analizar si un dataset pequeno de razonamiento mejora las capacidades deductivas de Qwen3-8B, siempre con evaluacion propia.
+- Base para nuevos ajustes: al ser un checkpoint completo en safetensors, puede servir como inicializacion para experimentos posteriores de la comunidad.
+- Pruebas de integracion con transformers y TGI: el modelo declara compatibilidad con text-generation-inference y endpoints, lo que permite validar pipelines de despliegue en entornos controlados.
+- Docencia y formacion: ejemplo practico de como se nombra y publica un fine-tune con llama-factory, util en cursos sobre ciclo de vida de modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model-index del repositorio declara una entrada con la lista de resultados vacía:
-
-| Benchmark | Resultado |
-|---|---|
-| (ninguno declarado) | no disponible |
-
-No deben inferirse cifras de MMLU, HumanEval, GSM8K ni de evaluaciones de razonamiento a partir del nombre del modelo ni del modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible. El model-index del autor declara una entrada vacia (`"results": []`), por lo que no existen metricas verificables de MMLU, HumanEval, GSM8K ni de ninguna otra tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: alrededor de 16-17 GB solo para pesos, más KV cache; en la práctica, 20-24 GB para contextos moderados.
-- VRAM en cuantización de 8 bits: aproximadamente 9-10 GB de pesos; en 4 bits (GGUF Q4), alrededor de 5-6 GB.
-- GPU recomendadas: A100 40/80 GB o H100 para FP16 con contexto largo y throughput alto; L40S o RTX 6000 Ada como alternativas.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en BF16 con contexto limitado, y en RTX 3090/4080 o superiores si se cuantiza a 8 o 4 bits.
-- Opciones de despliegue: `transformers` (formato nativo), vLLM y Text Generation Inference para serving en FP16; llama.cpp u Ollama si se generan cuantizaciones GGUF a partir del checkpoint.
-- Latencia y throughput: no disponibles; no se han publicado mediciones para este checkpoint.
-- Nota: el repositorio pesa 114,7 GB, por lo que la descarga y el almacenamiento requieren planificación independientemente de la VRAM de inferencia.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 8B en bfloat16, se requieren aproximadamente 16 GB de VRAM; en cuantizacion de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB. Estas cifras son estimaciones genericas para la clase de tamano y no estan confirmadas para este checkpoint.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Para un 8B en precision completa se suelen emplear A100, H100 o RTX 4090.
+- Compatibilidad con GPU de consumo: probable en RTX 4090 (24 GB) en bfloat16, y en GPUs de 8-12 GB con cuantizacion, aunque no verificado.
+- Opciones de despliegue: transformers, text-generation-inference (declarado en los tags) y endpoints compatibles. No se confirma soporte de llama.cpp, Ollama o vLLM.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| reasoning-pdpo_sftcs1.5k_cbase_lr5e-7_beta0.05_ep2 | 308.224 segun safetensors (no fiable); base ~8B | no disponible | sin benchmarks publicados | other | gated, 0 descargas |
-| Qwen/Qwen3-8B (modelo base) | ~8,2 B | 32.768 nativo, 131.072 con YaRN | benchmarks publicados por Qwen | Apache 2.0 | publico |
-| Qwen3-8B ajustado con LoRA (comunidad) | ~8,2 B + adaptador | el del base | variable, habitualmente sin publicar | segun autor | publico |
-| Otros checkpoints de razonamiento sobre Qwen3-8B | ~8,2 B | el del base | no disponible | variable | variable |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| unamed12/reasoning-pdpo_sftcs1.5k_cbase_lr5e-7_beta0.05_ep2 | 8B (base) | no disponible | other (gated) | Restringida |
+| Qwen/Qwen3-8B | 8B | no disponible en esta ficha | Apache 2.0 (segun el modelo base) | Publica |
+| Fine-tunes comunitarios de Qwen3-8B | 8B | variable | variable | Variable |
 
-La comparación relevante es contra el propio Qwen3-8B: este checkpoint no documenta mejoras medibles, su licencia es más restrictiva (`other` frente a Apache 2.0) y su acceso está condicionado, por lo que en igualdad de rendimiento el modelo base es la opción preferible.
+La comparacion directa con alternativas concretas no esta disponible en la informacion proporcionada. El unico punto de referencia solido es el modelo base Qwen3-8B, del que este checkpoint deriva y respecto al cual no se han publicado metricas comparativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia de que el ajuste mejore el razonamiento respecto a Qwen3-8B; podría incluso degradarlo.
-- Recuento de parámetros inconsistente: el dato de safetensors (308.224) no cuadra con un modelo de 8B, lo que sugiere un repositorio mal empaquetado o un recuento parcial; conviene verificar los archivos antes de confiar en el checkpoint.
-- Riesgo de alucinación: inherente a los modelos de 8B y potencialmente agravado por un DPO con `beta=0.05` y solo 1.500 muestras de SFT, insuficientes para un alineamiento robusto.
-- Sesgos: no documentados; se heredan los del modelo base y los del dataset de ajuste, que no se describe.
-- Idiomas: no se especifica qué idiomas cubre el ajuste; el multilingüismo del base puede haberse visto reducido por el fine-tuning completo.
-- Licencia `other`: no es Apache 2.0 como el modelo base, y las condiciones concretas no están detalladas en la informacion disponible; es obligatorio revisarlas antes de cualquier uso comercial.
-- Acceso restringido (gated): requiere aceptar condiciones, lo que limita la reproducibilidad y la integración automatizada.
-- Sin model card: no se documentan datos de entrenamiento, plantilla de chat, tokens especiales ni configuración de generación recomendada.
-- No apto para producción: cero descargas, cero validaciones de la comunidad y ausencia de evaluaciones independientes.
-- Posible sobreajuste: 2 épocas completas sobre 1.500 muestras con actualización de todos los pesos es una receta propensa a memorización.
+- No se han publicado benchmarks ni evaluaciones independientes; el rendimiento real es desconocido.
+- El model-index del autor esta vacio, lo que impide verificar mejoras sobre el modelo base.
+- El numero de parametros reportado por safetensors (308.224) es incoherente con un modelo de 8B y sugiere un error en el registro o un checkpoint incompleto; debe verificarse antes de usarlo.
+- El acceso es restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita su uso automatizado y su redistribucion.
+- La licencia "other" no especifica terminos de uso comercial; es necesario revisar las condiciones del modelo base Qwen3-8B y del autor.
+- Los idiomas soportados no estan declarados, por lo que no se puede garantizar un comportamiento multilingue adecuado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, potencialmente acentuado por un ajuste fino con solo 1.500 ejemplos.
+- No se documentan sesgos conocidos ni medidas de mitigacion.
+- El prefijo "pdpo" sugiere optimizacion por preferencias, pero la metodologia no esta documentada; la reproducibilidad es limitada.
+- No se confirma soporte para tool calling, agentes ni modo thinking, pese a heredar de Qwen3.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/unamed12/reasoning-pdpo_sftcs1.5k_cbase_lr5e-7_beta0.05_ep2
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- LLaMA-Factory (framework de entrenamiento): https://github.com/hiyouga/LLaMA-Factory
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este checkpoint.
+- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+- Libreria llama-factory: https://github.com/hiyouga/LLaMA-Factory
+- Libreria transformers: https://github.com/huggingface/transformers
+- Text-generation-inference: https://github.com/huggingface/text-generation-inference

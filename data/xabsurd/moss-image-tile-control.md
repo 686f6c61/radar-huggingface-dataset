@@ -2,90 +2,95 @@
 
 ## Resumen
 
-MOSS-Image Tile Control es un adaptador de control de tipo tile para el modelo de difusion MOSS-Image, desarrollado por el usuario Xabsurd. Su funcion es refinar detalles de imagen preservando la estructura y las caracteristicas del sujeto original, y esta pensado para tareas de image-to-image, restauracion de imagen y refinamiento tras upscaling. Se integra en ComfyUI mediante nodos personalizados del proyecto ComfyUI-MOSS-LLLite.
+MOSS-Image Tile Control es un adaptador de control de tipo tile para el modelo de difusion MOSS-Image, desarrollado por el usuario Xabsurd. Su funcion es refinar detalles de imagen preservando la estructura y las caracteristicas del sujeto original, lo que lo hace util para tareas de restauracion de imagen y refinamiento tras un reescalado (upscaling). Se trata de un adaptador, no de un modelo base: depende de OpenMOSS-Team/MOSS-Image-Base y OpenMOSS-Team/MOSS-Image-SFT para funcionar.
 
-El adaptador se construye sobre MOSS-Image-Base y MOSS-Image-SFT de OpenMOSS-Team y emplea la tecnica MOSS-LLLite para inyectar la senal de control. La version V1 es la recomendada por el autor tras cuatro iteraciones de diseno, y ofrece la mejor relacion entre claridad, detalle y retencion de color segun sus pruebas visuales. El repositorio ocupa 0,6 GB e incluye varios checkpoints (V1, beta2 y beta3) con distintos caminos de control.
+La version V1 es la recomendada por el autor tras cuatro iteraciones de diseno. Utiliza el mecanismo MOSS-LLLite para inyectar la guia de la imagen de referencia durante el muestreo, y segun las pruebas visuales del autor ofrece la mejor claridad y realce de detalle entre las versiones publicadas (V1, beta2 como LoRA y beta3 como adaptador residual). El adaptador se distribuye como un unico archivo safetensors de aproximadamente 0,6 GB de repositorio y se integra en ComfyUI mediante nodos personalizados.
 
-La relevancia del modelo radica en que aporta una via de refinamiento controlado por imagen de referencia dentro del ecosistema MOSS-Image, con un nodo experimental de compensacion de color (Apply MOSS Color Guide) que mitiga la deriva cromatica. No es un modelo generativo autonomo, sino un adaptador que requiere el modelo base y un entorno ComfyUI configurado.
+Es relevante para desarrolladores e investigadores que trabajen en pipelines de restauracion de imagen y superresolucion con modelos de difusion, ya que aporta un mecanismo de control de tile ligero que no requiere reentrenar el modelo base y que puede combinarse con un nodo experimental de correccion de color. No obstante, la informacion publica disponible es escasa en cuanto a arquitectura interna, datos de entrenamiento y metricas cuantitativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | adaptador de control tile sobre difusion (MOSS-LLLite), basado en MOSS-Image |
+| Arquitectura | Adaptador de control tipo tile sobre modelo de difusion MOSS-Image (mecanismo MOSS-LLLite) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors de precision original) |
-| Idiomas soportados | en (etiqueta de la model card) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (diffusion-single-file) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 0,6 GB |
+| Modelo base | OpenMOSS-Team/MOSS-Image-Base, OpenMOSS-Team/MOSS-Image-SFT |
+| Relacion con el modelo base | adapter |
+| Libreria | diffusion-single-file |
+| Pipeline | image-to-image |
 
 ## Arquitectura y entrenamiento
 
-El adaptador sigue el paradigma de ControlNet/LLLite aplicado al modelo MOSS-Image. La version V1 utiliza MOSS-LLLite para inyectar la imagen de referencia como senal de control en el proceso de muestreo, refinando detalles sin alterar la estructura global ni las caracteristicas del sujeto. Las versiones anteriores emplean caminos distintos: beta2 es un LoRA sobre MOSS-Image-Base orientado a maxima preservacion, y beta3 es un adaptador residual sobre MOSS-Image-SFT orientado a velocidad pero con tendencia a suavizar el detalle de alta frecuencia.
+El adaptador se construye sobre la familia MOSS-Image y emplea el mecanismo MOSS-LLLite para inyectar la imagen de referencia como guia de control durante el proceso de muestreo. A diferencia de un ControlNet clasico o de un LoRA, el control LLLite condiciona la generacion para que el resultado mantenga la estructura del sujeto y refine el detalle fino. El autor describe cuatro iteraciones de diseno: beta2 como LoRA (maxima preservacion de las caracteristicas originales, pero sin reparar detalle), beta3 como adaptador residual (el mas rapido, con control estructural fuerte pero tendencia a suavizar el detalle de alta frecuencia) y V1 como sintesis final con MOSS-LLLite y el modelo MOSS-Image-SFT.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF o DPO, que no aplican a este tipo de adaptador. La innovacion destacable es el nodo experimental Apply MOSS Color Guide, que usa colores decodificados por el VAE Flux2 como retroalimentacion para corregir el latente final y reducir la deriva de color, a costa de un mayor tiempo de procesamiento (nueve decodificaciones VAE completas adicionales con dos iteraciones).
+No se dispone de informacion publica sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO o ajuste por preferencias. Tampoco se documentan innovaciones de decodificacion especulativa ni mecanismos de atencion alternativos. La unica innovacion tecnica descrita es el nodo experimental Apply MOSS Color Guide, que utiliza colores decodificados por el VAE de Flux2 como retroalimentacion para corregir el latente final y reducir la deriva de color; se trata de una compensacion en inferencia, no de un checkpoint reentrenado.
 
 ## Capacidades
 
-- Refinamiento de detalle en image-to-image preservando estructura y sujeto.
-- Restauracion de imagen guiada por una imagen de referencia existente.
-- Refinamiento tras upscaling de imagenes.
-- Control estructural mediante tile con distintos niveles de intensidad segun version (V1, beta2, beta3).
-- Compensacion experimental de color mediante el nodo Apply MOSS Color Guide.
-- Integracion nativa en ComfyUI con nodos personalizados y soporte de la API V3 de nodos.
-- Compatibilidad con muestreo por tiles para imagenes de gran tamano.
-- No soporta tool calling, agentes ni capacidades multimodales de texto; es exclusivamente un adaptador de imagen.
+- Refinamiento de detalle de imagen preservando la estructura y las caracteristicas del sujeto de la imagen de referencia.
+- Restauracion de imagen guiada por una imagen existente, con reconstruccion plausible de detalles (no recuperacion garantizada de la informacion original).
+- Refinamiento tras reescalado (upscaling) de imagenes.
+- Control de tile para generacion image-to-image con preservacion de color en las pruebas visuales del autor.
+- Integracion en ComfyUI mediante nodos personalizados (ComfyUI-MOSS-LLLite) con API de nodos V3.
+- Soporte opcional del nodo experimental Apply MOSS Color Guide para compensacion de color en inferencia.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de audio o video.
 
 ## Casos de uso
 
-- Restauracion de fotografias antiguas o degradadas: el adaptador reconstruye texturas plausibles guiado por la imagen original, aunque los detalles generados son reconstrucciones plausibles y no recuperacion garantizada de la informacion perdida.
-- Refinamiento tras upscaling: se aplica despues de un escalado para recuperar nitidez y detalle fino manteniendo la estructura, usando V1 como opcion recomendada por el autor.
-- Limpieza de imagenes generadas previamente: permite repasar resultados de MOSS-Image o de otros pipelines para mejorar claridad y detalle sin cambiar el sujeto.
-- Flujos de trabajo en ComfyUI con muestreo por tiles: util para procesar imagenes grandes por regiones, aportando a cada sampler la referencia del tile correspondiente.
-- Correccion de deriva cromatica en pipelines de restauracion: el nodo Apply MOSS Color Guide permite reducir el desvio de color cuando la fidelidad cromatica es prioritaria, asumiendo mayor tiempo de proceso.
-- Prototipado rapido de restauracion con control: la version beta3 ofrece el camino mas rapido para pruebas donde prima la velocidad sobre el detalle de alta frecuencia.
-- Investigacion sobre adaptadores de control: sirve como referencia para estudiar la tecnica LLLite aplicada a modelos de difusion MOSS-Image.
+- Restauracion de fotografias antiguas o danadas: el adaptador toma la imagen original como referencia y regenera texturas y detalles finos preservando la estructura del sujeto, lo que permite recuperar nitidez sin alterar la composicion.
+- Refinamiento tras superresolucion: despues de aplicar un upscaler, se usa el adaptador con la imagen reescalada como referencia para anadir detalle plausible en zonas suavizadas, manteniendo la coherencia estructural.
+- Limpieza de artefactos de compresion: en imagenes con bloques o bandas por compresion agresiva, el control tile guia la regeneracion de zonas degradadas respetando los bordes y el contenido original.
+- Preparacion de material grafico para impresion: al ampliar imagenes para formatos de mayor tamano, el adaptador aporta detalle en zonas de baja resolucion sin introducir cambios de estructura perceptibles.
+- Mejora de fotogramas en pipelines de video: aplicado fotograma a fotograma con la referencia correspondiente, permite homogeneizar la nitidez de secuencias de baja calidad, aunque el autor no documenta un modo temporal especifico.
+- Prototipado en ComfyUI: investigadores que evaluan tecnicas de control tipo tile pueden montar flujos con los nodos MOSS-LLLite y comparar V1, beta2 y beta3 con los mismos pesos base, sin necesidad de reentrenar.
+- Correccion de color en flujos de restauracion: el nodo opcional Apply MOSS Color Guide permite reducir la deriva de color a costa de mayor tiempo de proceso (nueve decodificaciones VAE completas adicionales con dos iteraciones).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye unicamente comparaciones visuales subjetivas del autor entre las versiones V1, beta2 y beta3, sin metricas estandarizadas. La tabla de versiones indica que V1 ofrece la mejor claridad y detalle, beta2 la mayor preservacion de caracteristicas originales y beta3 la mayor velocidad de muestreo, pero no se aportan numeros de latencia, FID, PSNR ni SSIM.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que las comparaciones entre V1, beta2 y beta3 reflejan su evaluacion visual y sus flujos de trabajo, no un benchmark estandarizado, y que la misma intensidad numerica de control no implica la misma intensidad efectiva entre versiones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; depende del modelo base MOSS-Image y de la resolucion de muestreo. El adaptador en si ocupa 0,6 GB en disco.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; depende de los requisitos del modelo base MOSS-Image.
-- Opciones de despliegue: ComfyUI con los nodos personalizados ComfyUI-MOSS-LLLite (requiere version reciente de ComfyUI con soporte nativo de MOSS-Image, Anima LLLite y la API V3 de nodos). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion de este tipo.
-- Latencia y throughput: no disponibles. El nodo Apply MOSS Color Guide anade coste computacional con dos iteraciones (nueve decodificaciones VAE completas adicionales y seis codificaciones de calibracion).
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base MOSS-Image y de la resolucion de muestreo.
+- GPU recomendadas: no disponibles; el autor no especifica modelos concretos.
+- Compatibilidad con GPU de consumo: no confirmada en la documentacion; el adaptador en si ocupa unos 0,6 GB, pero el modelo base condiciona el requisito real.
+- Opciones de despliegue: ComfyUI con nodos personalizados ComfyUI-MOSS-LLLite (API de nodos V3), soporte nativo de MOSS-Image y Anima LLLite. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. El nodo de guia de color anade nueve decodificaciones VAE completas y seis codificaciones de calibracion pequenas con dos iteraciones, lo que incrementa el tiempo de proceso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MOSS-Image Tile Control V1 | Adaptador tile (LLLite) | MOSS-Image-SFT | Refinamiento de detalle y restauracion | no disponible | Hugging Face + ComfyUI |
-| MOSS-Image Tile Control beta2 | LoRA | MOSS-Image-Base | Maxima preservacion de caracteristicas | no disponible | Hugging Face + ComfyUI |
-| MOSS-Image Tile Control beta3 | Adaptador residual | MOSS-Image-SFT | Velocidad prioritaria | no disponible | Hugging Face + ComfyUI |
+| MOSS-Image Tile Control V1 | Adaptador tile sobre MOSS-Image | no disponible | no disponible | no disponible | Hugging Face, 1100 descargas |
+| beta2 (LoRA) | LoRA sobre MOSS-Image-Base | no disponible | no disponible | no disponible | Incluido en el mismo repositorio |
+| beta3 (adaptador residual) | Adaptador residual sobre MOSS-Image-SFT | no disponible | no disponible | no disponible | Incluido en el mismo repositorio |
 
-No se dispone de informacion sobre adaptadores tile de otros ecosistemas (por ejemplo, ControlNet tile para Stable Diffusion) que permita una comparacion cuantitativa con este modelo.
+No se dispone de informacion sobre otros adaptadores tile de la misma categoria (por ejemplo, para otros modelos de difusion) en la documentacion proporcionada, por lo que la comparativa con alternativas externas queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Los detalles generados son reconstrucciones plausibles, no recuperacion garantizada de la informacion original de la imagen.
-- La licencia no esta disponible, por lo que el uso comercial queda sin garantia juridica clara y requiere verificacion previa.
-- El nodo Apply MOSS Color Guide es experimental: puede alterar brillo y contraste local, reducir la nitidez aparente y aumentar el tiempo de procesamiento; no garantiza colores exactos.
-- La version beta3 tiende a suavizar el detalle de alta frecuencia, segun el propio autor.
-- Las comparaciones entre versiones son evaluaciones visuales del autor, no benchmarks estandarizados; la misma intensidad numerica no implica la misma intensidad de control entre versiones.
-- Requiere un entorno ComfyUI reciente con soporte nativo de MOSS-Image y Anima LLLite; la instalacion incorrecta de nodos antiguos puede provocar IDs duplicados.
-- El modelo esta etiquetado unicamente en ingles y no aporta capacidades de texto, razonamiento ni tool calling.
-- Riesgo de sesgos y alucinacion visual: el adaptador puede inventar texturas que no existian en la imagen original, especialmente en zonas con poca informacion.
+- Los detalles generados son reconstrucciones plausibles, no una recuperacion garantizada de la informacion original de la imagen.
+- La preservacion de color no esta garantizada; el nodo de guia de color es experimental, puede alterar el brillo y el contraste local, y puede reducir la nitidez aparente aunque el detalle fino se mantenga.
+- La guia de color esta desactivada por defecto (strength = 0) y anade coste computacional significativo.
+- Las dimensiones de la imagen de referencia para el nodo de guia de color deben ser multiplas de 16.
+- La licencia no esta disponible en la informacion proporcionada, por lo que no puede confirmarse el uso comercial.
+- El idioma declarado es unicamente ingles (en).
+- Las comparaciones de calidad entre versiones proceden de la evaluacion visual del autor, sin benchmark estandarizado ni metricas objetivas.
+- Es necesario usar una version reciente de ComfyUI con soporte nativo de MOSS-Image, Anima LLLite y la API de nodos V3; si existe el directorio antiguo ComfyUI-Moss-Tile-Control, debe eliminarse para evitar IDs de nodo duplicados.
+- No se documentan sesgos conocidos del adaptador; al heredar el modelo base, podria arrastrar los sesgos de este, pero no hay informacion al respecto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xabsurd/MOSS-Image-Tile-Control
-- Repositorio de nodos ComfyUI-MOSS-LLLite: https://github.com/X-absurd/ComfyUI-MOSS-LLLite
-- Documentacion del nodo de guia de color: https://github.com/X-absurd/ComfyUI-MOSS-LLLite#experimental-color-guide
-- Modelo base MOSS-Image-Base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- Modelo base MOSS-Image-SFT: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
-- Apoyo al proyecto (Ko-fi): https://ko-fi.com/xabsurd
+- [Hugging Face: Xabsurd/MOSS-Image-Tile-Control](https://huggingface.co/Xabsurd/MOSS-Image-Tile-Control)
+- [GitHub: ComfyUI-MOSS-LLLite](https://github.com/Xabsurd/ComfyUI-MOSS-LLLite)
+- [Documentacion del nodo de guia de color](https://github.com/Xabsurd/ComfyUI-MOSS-LLLite#experimental-color-guide)
+- [Ko-fi del autor](https://ko-fi.com/xabsurd)
+- Modelo base: [OpenMOSS-Team/MOSS-Image-Base](https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base)
+- Modelo base: [OpenMOSS-Team/MOSS-Image-SFT](https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT)

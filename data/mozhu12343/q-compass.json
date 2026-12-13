@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mozhu12343/Q-Compass",
+  "slug": "mozhu12343-q-compass",
+  "author": "mozhu12343",
+  "url": "https://huggingface.co/mozhu12343/Q-Compass",
+  "created_at": "2026-12-13T10:18:36.000Z",
+  "updated_at": "2026-12-13T10:21:22.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "image-quality-assessment",
+    "qwen3-vl",
+    "lora",
+    "arxiv:2612.14195",
+    "en",
+    "base_model:Qwen/Qwen3-VL-8B-Instruct",
+    "base_model:adapter:Qwen/Qwen3-VL-8B-Instruct",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 349251312,
+  "storage_human": "349 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-VL-8B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

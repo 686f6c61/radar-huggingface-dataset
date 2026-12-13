@@ -2,91 +2,103 @@
 
 ## Resumen
 
-UOGW Weather Forecast Suite (advanced) es un paquete de cabezas de prediccion tabular publicado en Hugging Face por el usuario aerostratospheric, bajo el sello de Aerostratospheric / Midwest Stratospheric Data Systems. No es un modelo de lenguaje ni una red neuronal profunda: se trata de un conjunto de estimadores de scikit-learn serializados con joblib, con pipeline declarado tabular-regression, que operan sobre variables meteorologicas numericas de la estacion de Casey, Illinois (Estados Unidos).
+UOGW Weather Forecast Suite es un conjunto de cabezas de regresión tabular entrenadas con scikit-learn para el pronóstico meteorológico a corto plazo en Casey, Illinois, y su contexto superficial UOGW. No es un modelo fundacional ni un transformer: son artefactos `.joblib` que se cargan con `joblib.load` y se invocan mediante `predict` sobre filas de características tabulares. Lo publica Aerostratospheric / Midwest Stratospheric Data Systems bajo licencia CC BY 4.0.
 
-El modelo resuelve prediccion multi-horizonte de superficie a partir del archivo horario de Open-Meteo: temperatura a 1, 3, 6 y 24 horas, ocurrencia de precipitacion a 1 y 6 horas, racha de viento a 1 hora, presion a nivel del mar y humedad relativa a 3 horas, mas un agrupamiento de regimen de superficie en 5 clases. El propio autor lo etiqueta como herramienta de cribado para investigacion y advierte de que no es un producto oficial de NWS/NOAA.
+El modelo resuelve un problema acotado: ofrecer un cribado abierto de pronóstico (temperatura, ocurrencia de precipitación, racha de viento, presión a nivel del mar, humedad relativa y régimen superficial) para una ubicación concreta, a partir del archivo horario de Open-Meteo y de variables de contexto UOGW. Cubre horizontes de 1, 3, 6 y 24 horas según la cabeza, y se apoya en características de lag y rolling.
 
-Su relevancia actual es acotada y muy local: el entrenamiento se apoya en unos 60 dias de archivo horario, el repositorio acumula 0 descargas y 0 likes en el momento de la consulta, y no se incluyen resultados de benchmarks en la informacion disponible (solo la referencia a un archivo `metrics.json`). Su interes practico esta en servir como linea base reproducible y como ejemplo de pipeline de reentrenamiento diario para una estacion concreta.
+Es relevante ahora por su carácter reproducible y su cadencia de reentrenamiento declarada (aproximadamente a las 12:15 UTC tras la sincronización del paquete UOGW), y porque ejemplifica un patrón de publicación de modelos meteorológicos ligeros en el Hub, separado de los productos operativos oficiales de NWS/NOAA. El repositorio ocupa 0.0 GB, lo que confirma su naturaleza de artefactos pequeños.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible. Conjunto de estimadores tabulares de scikit-learn (regresion y clasificacion) serializados con joblib; el algoritmo concreto de cada cabeza no se especifica en la model card |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica. Modelo tabular; usa caracteristicas de lag y rolling sobre series horarias, no una ventana de contexto de tokens |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | en (segun la model card). El modelo no procesa texto: consume variables meteorologicas numericas |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | joblib (serializacion de scikit-learn) |
+| Arquitectura | Modelos tabulares de scikit-learn (cabezas de regresión y clasificación), serializados en joblib |
+| Parametros totales | No disponible (no es una red neuronal; no se publica recuento de parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada tabular con listas de caracteristicas de lag y rolling; no hay ventana de tokens) |
+| Tipos de cuantizacion | No disponible (artefactos joblib; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | `.joblib` (un fichero por cabeza en `models/`), mas `config.json`, `metrics.json`, `inference.py` y `FRESHNESS.md` |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla el estimador concreto empleado en cada cabeza ni hiperparametros. Lo que se declara es la estructura funcional: nueve cabezas de prediccion independientes, siete de regresion (temperatura a 1, 3, 6 y 24 h; racha de viento a 1 h; presion a nivel del mar a 3 h; humedad relativa a 3 h), dos de clasificacion (ocurrencia de precipitacion a 1 h y 6 h) y una de agrupamiento en 5 clases de regimen de superficie. El empaquetado es scikit-learn con joblib, lo que implica inferencia en CPU y artefactos de muy bajo peso.
+El modelo no emplea una arquitectura de aprendizaje profundo. Se compone de cabezas independientes de scikit-learn: regresores para temperatura (`temp_1h`, `temp_3h`, `temp_6h`, `temp_24h`), racha de viento (`gust_1h`), presión a nivel del mar (`mslp_3h`) y humedad relativa (`rh_3h`); clasificadores para ocurrencia de precipitación (`precip_1h`, `precip_6h`); y un agrupamiento de régimen superficial en 5 clústeres (`surface_regime`). Cada cabeza define su propia lista de características, documentada en `metrics.json`.
 
-El entrenamiento se realizo sobre el archivo horario de Open-Meteo para Casey, Illinois, con aproximadamente 60 dias de datos, ingenieria de caracteristicas basada en retardos y ventanas moviles (lag/roll) y alineacion con el escritorio UOGW de Casey. El dataset asociado es `aerostratospheric/uogw`. La fecha de entrenamiento registrada es 2026-09-18T15:34:31Z y la cadencia de reentrenamiento prevista es diaria a las 12:15 UTC, despues de la sincronizacion del paquete UOGW. No se menciona uso de RLHF, DPO ni tecnicas de alineacion, que no aplican a este tipo de modelo.
+El entrenamiento se realizó el 2026-09-18T15:34:31Z sobre el archivo horario de Open-Meteo para Casey (aproximadamente 60 días) más contexto superficial UOGW, con características de lag y rolling. No se documentan fases de RLHF, DPO ni ajuste por preferencias, ni innovaciones como decodificación especulativa o atención lineal, dado que no hay componente neuronal ni generativo. La cadencia de reentrenamiento prevista es de aproximadamente 12:15 UTC tras la sincronización del paquete UOGW; el re-toque del Hub del 2026-09-23 no implicó reentrenamiento de pesos.
 
 ## Capacidades
 
-- Regresion de temperatura de superficie a horizontes de 1, 3, 6 y 24 horas, en grados Celsius.
-- Clasificacion binaria de ocurrencia de precipitacion a 1 hora y a 6 horas.
-- Regresion de racha de viento a 1 hora.
-- Regresion de presion a nivel del mar a 3 horas.
-- Regresion de humedad relativa a 3 horas.
-- Clasificacion no supervisada en 5 regimenes de superficie (surface_regime) como variable de contexto.
-- Extraccion de caracteristicas temporales mediante retardos y estadisticos de ventana movil sobre series horarias.
-- Inferencia en CPU con artefactos ligeros, apta para ejecucion en contenedores o tareas programadas.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling ni capacidades de agente. No es multilingue en el sentido habitual: solo declara ingles como idioma de la documentacion.
+- Regresión de temperatura a horizontes de 1, 3, 6 y 24 horas en grados Celsius.
+- Clasificación de ocurrencia de precipitación a 1 y 6 horas.
+- Regresión de racha de viento a 1 hora.
+- Regresión de presión a nivel del mar y humedad relativa a 3 horas.
+- Clasificación de régimen superficial en 5 clústeres.
+- Entrada exclusivamente tabular: requiere construir una fila de características conforme a la lista publicada en `metrics.json` para cada cabeza.
+- Carga mediante `snapshot_download` de `huggingface_hub` y `joblib.load`, o mediante el helper `inference.py` incluido.
+- Sin soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales.
+- Sin capacidades multilingües más allá del inglés en la documentación.
 
 ## Casos de uso
 
-- Linea base para prototipado meteorologico local: permite obtener predicciones rapidas de temperatura, precipitacion y viento para Casey sin depender de infraestructura GPU, y comparar despues contra modelos numericos de mayor coste.
-- Relleno de huecos en series historicas: al trabajar con caracteristicas de lag y rolling, puede emplearse para imputar valores faltantes de estaciones cercanas dentro del mismo esquema de datos de Open-Meteo.
-- Alimentacion de paneles operativos internos: las nueve cabezas cubren las variables basicas de un tablero de vigilancia de superficie, con actualizacion prevista tras el reentrenamiento diario de las 12:15 UTC.
-- Cribado de regimen de superficie: la agrupacion en 5 clases permite etiquetar periodos horarios para analisis exploratorio o para segmentar informes climaticos de la zona.
-- Seguridad en operaciones de superficie: la prediccion de racha de viento a 1 hora y de precipitacion a 6 horas puede integrarse en protocolos internos de decision sobre actividades al aire libre.
-- Automatizacion MLOps de ciclo corto: el reentrenamiento diario declarado lo convierte en un caso de prueba util para pipelines de reentrenamiento programado, versionado de artefactos joblib y validacion contra un conjunto de retencion.
-- Docencia y reproduccion: sirve como ejemplo minimo de proyecto de forecasting tabular con scikit-learn, desde la descarga de datos de Open-Meteo hasta la publicacion de cabezas de prediccion.
+- Cribado de pronóstico local para Casey, Illinois: usar `temp_1h` y `temp_3h` para obtener estimaciones rápidas de temperatura a partir de las últimas observaciones y variables de lag, útil como primera capa de contraste frente a fuentes oficiales.
+- Aviso temprano de precipitación: `precip_1h` y `precip_6h` permiten clasificar la ocurrencia de precipitación en ventanas cortas, adecuado para paneles internos o prototipos de alerta no operativos.
+- Monitorización de rachas de viento: `gust_1h` sirve para estimar rachas a una hora vista, por ejemplo en la planificación de actividades al aire libre o en la validación de sensores de una estación.
+- Seguimiento de presión y humedad: `mslp_3h` y `rh_3h` aportan variables de contexto para análisis de tendencias barométricas y de confort ambiental a tres horas.
+- Segmentación de régimen superficial: `surface_regime` agrupa las condiciones de superficie en 5 clústeres, útil para etiquetar periodos históricos o para alimentar visualizaciones de estado del tiempo.
+- Investigación reproducible y docencia: al ser artefactos scikit-learn pequeños y con licencia CC BY 4.0, permiten reproducir el pipeline completo en un portátil y comparar metodologías tabulares frente a modelos neuronales.
+- Integración en pipelines de datos: el helper `inference.py` y el `config.json` facilitan el despliegue en un job programado que reconstruya características desde Open-Meteo y ejecute las cabezas.
+- Validación cruzada con datos de vuelo UOGW: el contexto superficial y las referencias a vuelos de globo estratosférico permiten usar el modelo como capa de contraste en estudios de atmósfera superior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente remite a un archivo `metrics.json` con las puntuaciones sobre el conjunto de retencion del entrenamiento de 2026-09-18T15:34:31Z, pero dicho archivo no forma parte de la informacion proporcionada, por lo que no se reproducen cifras.
+La model card indica que las métricas de holdout (MAE, R² y exactitud) están en `metrics.json`, pero no se han incluido sus valores en la información disponible. Por tanto:
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU. Al estar construido con scikit-learn y serializado con joblib, la inferencia es de CPU.
-- VRAM estimada: 0 GB (no aplica). El consumo de memoria depende del numero de estimadores y de su tamano, dato no disponible; el repositorio ocupa 0.0 GB, lo que sugiere artefactos muy ligeros.
-- GPU recomendadas: ninguna en particular. No hay soporte declarado de CUDA ni de aceleracion por hardware.
-- Compatibilidad con GPU de consumo: irrelevante, ya que el modelo no usa GPU. Cualquier maquina capaz de ejecutar scikit-learn puede servirlo.
-- Opciones de despliegue: carga directa con joblib y scikit-learn, invocacion desde scripts de Python, tareas cron o planificadores, y exposicion mediante un microservicio propio (por ejemplo, FastAPI) si se necesita una API. No se declara soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
-- Latencia y throughput: no disponibles.
+- VRAM: no aplica; los artefactos joblib se ejecutan en CPU y el repositorio ocupa 0.0 GB.
+- GPU recomendadas: ninguna; no se requiere acelerador.
+- GPU de consumo: irrelevante, cabe en cualquier equipo con CPU moderna y memoria RAM suficiente para cargar los modelos de scikit-learn.
+- Despliegue: Python con `scikit-learn`, `joblib` y `huggingface_hub`; no se contemplan vLLM, llama.cpp, Ollama ni TGI porque no es un modelo generativo.
+- Latencia y throughput: no disponibles; al tratarse de `predict` sobre modelos tabulares, la latencia esperada es de milisegundos por fila, pero no se publica una medición.
+- Almacenamiento: el snapshot completo es inferior a 1 GB según el tamaño del repositorio.
 
 ## Comparativa con modelos similares
 
-| Alternativa | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| aerostratospheric/uogw-weather-forecast | No disponible | No aplica (tabular) | No disponible | CC-BY-4.0 | Hugging Face |
-| Dataset aerostratospheric/uogw (fuente de datos, no modelo) | No aplica | Aproximadamente 60 dias de archivo horario | No disponible | No indicada en la informacion | Hugging Face |
-| Otros modelos tabulares de forecasting meteorologico | No disponible | No disponible | No disponible | No disponible | No disponible |
+| UOGW Weather Forecast Suite | Cabezas tabulares scikit-learn | No disponible | No aplica | CC BY 4.0 | Hugging Face |
+| Modelos meteorológicos operativos NWS/NOAA | Sistemas fisicos y de asimilacion | No disponible | No aplica | Dominio publico (EE. UU.) | Servicios oficiales |
+| Modelos fundacionales meteorologicos tipo transformer | Redes neuronales | No disponible en esta ficha | No disponible | Variable | Repositorios de investigacion |
 
-No se han identificado en la informacion proporcionada modelos comparables de la misma categoria con especificaciones verificables. Cualquier comparacion cuantitativa con productos de prediccion numerica oficiales o con APIs meteorologicas comerciales requeriria datos que no se incluyen aqui.
+No se dispone de datos de rendimiento comparables en la información proporcionada para establecer una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Cobertura geografica minima: entrenado exclusivamente para Casey, Illinois, y alineado al escritorio UOGW de esa ubicacion. No es generalizable a otras zonas sin reentrenamiento.
-- Volumen de datos muy reducido: aproximadamente 60 dias de archivo horario implican una cobertura estacional parcial y riesgo alto de sobreajuste y de deriva ante cambios de regimen.
-- Naturaleza no oficial: el autor lo declara explicitamente como herramienta de cribado para investigacion, no como producto oficial de NWS/NOAA. No debe usarse como fuente unica para decisiones criticas de seguridad.
-- Ausencia de validacion externa: 0 descargas y 0 likes en el momento de la consulta, sin resultados de benchmarks publicados en la informacion disponible.
-- Dependencia de la fuente de datos: el rendimiento queda condicionado a la disponibilidad y calidad del archivo horario de Open-Meteo y del paquete UOGW; los huecos en la serie afectan directamente a las caracteristicas de lag y rolling.
-- Riesgo de falsos positivos y negativos en la clasificacion de precipitacion, con impacto directo en cualquier uso operativo derivado.
-- Sin capacidades de lenguaje natural: no procesa texto, no soporta tool calling, agentes ni razonamiento multi-paso. Las referencias a alucinacion en el sentido de los modelos generativos no aplican, pero si el riesgo de predicciones erroneas presentadas con apariencia de dato valido.
-- Licencia CC-BY-4.0: permite uso comercial y derivados siempre que se atribuya la autoria y se indique si hubo cambios, pero se ofrece sin garantias. Conviene revisar la licencia del dataset asociado, no indicada en la informacion disponible.
-- Cadencia de reentrenamiento diaria declarada como intencion, no como servicio garantizado: si el pipeline no se ejecuta, las cabezas quedan desactualizadas.
+- No es un producto oficial de NWS ni de NOAA; no debe usarse como pronóstico operativo ni para decisiones de seguridad.
+- Entrenado con aproximadamente 60 días de archivo horario de Open-Meteo, una ventana corta que limita la generalización estacional.
+- Cobertura geográfica restringida a Casey, Illinois y su contexto UOGW; no se documenta validez fuera de esa ubicación.
+- Entrada estrictamente tabular: un desajuste en el orden o la composición de las características respecto a `metrics.json` invalida las predicciones.
+- La fuente de radiación `gmc-800/latest.json` figura como obsoleta (2026-09-16) y no se usa como entrada de pronóstico en vivo.
+- Riesgo de deriva: el re-toque del Hub del 2026-09-23 no reentrenó pesos, por lo que las métricas pueden no reflejar el estado actual de los datos.
+- No se documentan sesgos específicos, pero al depender de una única fuente de archivo y de una localización concreta, los sesgos de muestreo geográfico y temporal son plausibles.
+- Licencia CC BY 4.0: permite uso comercial con atribución; es obligatorio atribuir a Open-Meteo y a las fuentes de agencia en trabajos derivados.
+- No hay garantías de soporte, mantenimiento ni exactitud por parte del editor.
 
 ## Enlaces
 
-- Pagina del modelo en Hugging Face: https://huggingface.co/aerostratospheric/uogw-weather-forecast
-- Dataset asociado: https://huggingface.co/datasets/aerostratospheric/uogw
-- Editor: https://www.midwestsds.com/
-- Nota sobre la busqueda web: los resultados devueltos correspondian en su totalidad a webcams de Jesolo (SkylineWebcams, jesolobeach.com, webcamtour.it, monti.uno) y no guardan relacion con el modelo, por lo que no se incluyen. No se han encontrado papers, repositorios, blogs ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/aerostratospheric/uogw-weather-forecast
+- Dataset UOGW: https://huggingface.co/datasets/aerostratospheric/uogw
+- Dataset Casey Open-Meteo horario: https://huggingface.co/datasets/aerostratospheric/casey-openmeteo-hourly
+- Suite científica UOGW: https://huggingface.co/aerostratospheric/uogw-scientific-suite
+- Tendencias de tornados UOGW: https://huggingface.co/aerostratospheric/uogw-tornado-trends
+- Índice de modelos abiertos: https://huggingface.co/aerostratospheric/msds-open-models
+- Repositorio Git UOGW: https://github.com/Midwest-Stratospheric/Unified-Open-Global-Weather
+- Sitio del editor: https://midwestsds.com
+- Data Hub: https://www.midwestsds.com/msds-data-hub.html
+- Descripción para desarrolladores UOGW: https://midwestsds.com/contact/knowledgebase.php?article=93
+- Marco de referencia de vuelos: https://midwestsds.com/contact/knowledgebase.php?article=94
+- Archivo de vuelos: https://www.midwestsds.com/flights.html
+- Cita: Aerostratospheric / Midwest Stratospheric Data Systems (2026). UOGW Weather Forecast Suite. Hugging Face.

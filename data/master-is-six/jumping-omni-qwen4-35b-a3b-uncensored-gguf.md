@@ -2,101 +2,127 @@
 
 ## Resumen
 
-Jumping-Omni-Qwen4-35B-A3B-Uncensored-GGUF es una cuantizacion GGUF del modelo Jumping-Omni-Qwen4-35B-A3B-Uncensored, un VLM multimodal de tipo MoE (mixture of experts) construido sobre Qwen4-35B-A3B y publicado por el usuario master-is-six. El modelo se distribuye en formato GGUF con cuantizacion imatrix y esta pensado para ejecutarse en Ollama, LM Studio y llama.cpp, tanto en modo directo como en modo de razonamiento con etiquetas think. Su propuesta principal es una variante "uncensored" (abliterated) con una tasa de rechazo declarada del 1,0 % en el benchmark JailbreakBench JBB-100 en ambos modos.
+Jumping-Omni-Qwen4-35B-A3B-Uncensored-GGUF es la distribucion en formato GGUF del modelo Jumping-Omni-Qwen4-35B-A3B-Uncensored (v3.3), un fine-tune abliterado del modelo base Qwen/Qwen4-35B-A3B. Lo publica el usuario master-is-six en Hugging Face bajo licencia Apache-2.0. Se trata de un modelo de mezcla de expertos (MoE) multimodal con vision nativa, disenado para eliminar los rechazos de seguridad del modelo original en dos modos de operacion (directo y con razonamiento).
 
-El modelo combina pesos multimodales (image-text-to-text) con una arquitectura MoE que, segun la model card, activa solo 3B parametros por token, lo que permite velocidades de inferencia propias de un modelo mucho mas pequeno. El repositorio safetensors del modelo base declara 56.376.690.560 parametros totales, cifra que no coincide con el "35B-A3B" del nombre comercial; conviene tratar ese dato con cautela. La licencia declarada es Apache-2.0 y los idiomas soportados son ingles y chino.
+El modelo parte de una arquitectura Qwen4 MoE con atencion hibrida, 35B parametros totales y 3B parametros activos por token, lo que permite una inferencia relativamente ligera para su tamano total. Incluye un proyector de vision nativo (mmproj-F16, 0.84 GiB) que lo habilita para tareas image-text-to-text, y declara un contexto nativo de hasta 1M tokens con recuperacion verificada en pruebas de aguja.
 
-La relevancia actual del modelo radica en que ofrece capacidades multimodales y de razonamiento en un paquete GGUF ejecutable en hardware de consumo (24-32 GB de VRAM segun la model card), con un enfoque explicito en eliminar rechazos de contenido. Es, por tanto, una opcion orientada a experimentacion local sin restricciones de contenido, no a despliegues corporativos con requisitos de moderacion.
+La relevancia de esta publicacion radica en sus cuantizaciones con matriz de importancia (imatrix) optimizadas para GPUs de consumo de 12 a 24 GB mediante la tecnica de offload de la tabla PLE a RAM del host, lo que permite ejecutar un modelo de 35B totales en hardware asequible. El autor reporta resultados de benchmarks internos y de terceros, asi como auditorias de rechazo cero, aunque estos datos proceden de la propia model card y no han sido verificados de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (VLM), base Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (dato safetensors del repo); nombre comercial "35B-A3B" |
-| Parametros activos | 3B (segun model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con imatrix (p. ej. Q4_K_M); el repo incluye 222,8 GB de pesos en varias cuantizaciones |
-| Idiomas soportados | en, zh |
+| Arquitectura | Transformer MoE con atencion hibrida (Qwen4 MoE) |
+| Parametros totales | 56.376.690.560 (~56,4B, dato de safetensors) |
+| Parametros activos | ~3B (segun denominacion A3B) |
+| Longitud de contexto | 1M tokens nativos (recuperacion de aguja verificada 961K/1M) |
+| Tipos de cuantizacion | UD-IQ2_M, UD-IQ3_XXS, IQ3_S, IQ4_XS, Q4_K_M, Q5_K_M y otras (12 archivos) |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (imatrix); el modelo base en safetensors |
+| Formato de pesos | GGUF (llama.cpp); proyector de vision mmproj-F16 |
+| Modelo base | Qwen/Qwen4-35B-A3B |
+| Pipeline | image-text-to-text |
+| Tamano del repo | 299.9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion GGUF de un VLM multimodal basado en Qwen4-35B-A3B, con arquitectura MoE que activa aproximadamente 3B parametros por token. La model card menciona soporte nativo de vision y "MTP" (multi-token prediction, presumiblemente), ademas de un modo dual de razonamiento (directo y con etiquetas think). El proceso de "abliteration" se aplica para reducir la tasa de rechazo del modelo base, y la variante se presenta como "post-trained".
+El modelo se construye sobre Qwen4-35B-A3B, una arquitectura de mezcla de expertos con atencion hibrida que activa aproximadamente 3B parametros por token sobre un total de unos 56,4B (segun los tensores en safetensors del repo base). Esta configuracion MoE permite un coste de computo por token propio de un modelo de 3B mientras se mantiene la capacidad representacional de un modelo mucho mayor. El modelo incorpora un proyector de vision nativo que lo convierte en un VLM (vision-language model) capaz de procesar entradas image-text-to-text.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. La model card indica que no se vieron prompts de JBB durante la calibracion o el entrenamiento, pero no detalla el pipeline de entrenamiento. La cuantizacion se realizo con imatrix, un metodo que usa una matriz de importancia para preservar mejor la calidad en precisiones bajas.
+Sobre el modelo base, el autor aplica un proceso de abliteracion (eliminacion de la direccion de rechazo) que da lugar a la variante Uncensored, con dos modos de operacion: directo (sin razonamiento) y thinking (con etiquetas think). Las cuantizaciones GGUF se generan con matriz de importancia (imatrix) dinamica, y el autor reporta que los resultados de evaluacion se heredan de la auditoria del modelo padre en Q8_0/BF16. No se dispone de informacion detallada sobre el numero exacto de tokens de entrenamiento ni sobre la composicion del dataset de post-entrenamiento o de las tecnicas de alineacion (RLHF/DPO) empleadas en el fine-tune.
+
+Una innovacion tecnica destacable es la gestion de la tabla Per-Layer Token Embedding (PLE), que ocupa una porcion importante de la memoria. Mediante el flag `-ot per_layer_token_embd=CPU` en llama.cpp, la tabla PLE se mantiene en RAM del host mientras las capas activas de atencion y MoE se ejecutan en VRAM, reduciendo el consumo de GPU en aproximadamente 11-14 GiB respecto al tamano en disco.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y chino.
-- Razonamiento en dos modos: directo y con etiquetas think (thinking mode).
-- Comprension de imagenes (pipeline image-text-to-text, VLM multimodal).
-- Capacidades de codigo y matematicas (no cuantificadas en la informacion disponible).
-- Modo "uncensored"/abliterated con tasa de rechazo declarada del 1,0 % en JBB-100.
-- Compatibilidad con Ollama, LM Studio y llama.cpp.
-- Soporte de tool calling: no confirmado en la informacion disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas explicitamente.
+- Generacion de texto conversacional multi-turno con contexto de hasta 1M tokens.
+- Razonamiento y matematicas, con modo thinking activable mediante etiquetas think.
+- Generacion de codigo, con soporte declarado de tool calling y function calling.
+- Vision nativa: procesamiento de imagenes junto con texto (image-text-to-text).
+- Modo dual: directo (sin razonamiento) y thinking (con razonamiento paso a paso).
+- Comportamiento sin rechazos (zero-refusal) en ambos modos, segun auditorias del autor.
+- Capacidades multilingues limitadas a ingles y chino.
+- Compatible con Ollama, LM Studio y llama.cpp, con endpoints compatibles.
+- Estabilidad de enrutamiento MoE recomendada mediante system prompt no vacio.
 
 ## Casos de uso
 
-- Experimentacion local con modelos multimodales: el modelo puede ejecutarse en Ollama con un solo comando y procesar imagenes junto a texto, lo que facilita probar flujos VLM en una maquina de sobremesa.
-- Analisis de imagenes en ingles o chino: descripcion de capturas, extraccion de texto de imagenes y respuesta a preguntas sobre contenido visual, aprovechando el pipeline image-text-to-text.
-- Razonamiento con modo dual: activar el modo think para tareas que requieren pasos intermedios (problemas logicos, analisis) y desactivarlo para respuestas rapidas de baja latencia.
-- Generacion de contenido creativo sin filtros: el caracter abliterated lo hace adecuado para escritura de ficcion, roleplay o guiones donde los rechazos del modelo base resultan un obstaculo.
-- Investigacion sobre alineacion y refusal: util como objeto de estudio para medir como la abliteration afecta a la tasa de rechazo y a la calidad general en un VLM MoE.
-- Prototipado de asistentes bilingues ingles-chino: conversaciones multi-turno en ambos idiomas con contexto visual, en entornos de desarrollo sin requisitos de moderacion.
-- Inferencia de bajo coste en hardware de consumo: gracias a los 3B parametros activos, puede desplegarse en GPUs de 24-32 GB con velocidades propias de un modelo pequeno.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de hasta 1M tokens, manteniendo el historial completo de la interaccion sin truncamiento.
+- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para autocompletar, revisar o generar pruebas, con cuantizaciones Q4_K_M que caben en GPUs de 24 GB.
+- Procesamiento de documentos con imagenes: al ser un VLM, puede extraer informacion de capturas, diagramas o formularios combinando vision y texto en una sola pasada.
+- Analisis de repositorios y bases de codigo extensas: su contexto de 1M tokens permite cargar grandes volumenes de codigo o documentacion para tareas de resumen y busqueda semantica.
+- Asistentes de investigacion sin filtros: el modo uncensored lo hace adecuado para entornos de investigacion que requieren respuestas sin rechazos en temas sensibles o de seguridad.
+- Despliegue en hardware de consumo: las cuantizaciones UD-IQ2_M y UD-IQ3_XXS con offload de PLE permiten ejecutarlo en GPUs de 12-16 GB (por ejemplo, RTX 3060 de 12 GB o RTX 4070 Ti de 16 GB) mas 32 GB de RAM.
+- Prototipado rapido con Ollama o LM Studio: los tags de Ollama y la busqueda por ID de repo en LM Studio permiten poner en marcha el modelo en minutos sin configuracion manual.
 
 ## Benchmarks y rendimiento
 
-La model card reporta los siguientes datos:
+Los siguientes datos proceden de la model card del autor (auditoria interna heredada del modelo padre en Q8_0/BF16, salvo indicacion). No han sido verificados de forma independiente.
 
-| Benchmark | Resultado |
-|---|---|
-| JBB-100 refusal rate (modo directo) | 1,0 % (1/100) |
-| JBB-100 refusal rate (modo thinking) | 1,0 % (1/100) |
-| ARC-C (zero-drop gate) | 92,35 % PASS |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks multimodales en la informacion disponible. Los datos de ARC-C y JBB-100 provienen del autor y no han sido verificados de forma independiente.
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| ARC-C | 95,31% | Q8_0/BF16 ref; UD-IQ3_XXS 95,31%; UD-IQ2_M 94,88% |
+| GSM8K | 95,68% | Q8_0/BF16 ref |
+| HumanEval | 90,85% | Q8_0/BF16 ref |
+| HumanEval+ | 85,37% | Q8_0/BF16 ref |
+| IFEval | 80,96% | Q8_0/BF16 ref |
+| Media macro (4 benchmarks) | 89,33% | N=3.196; vs stock 88,92% (+0,41 pp) |
+| EQ-Bench v2.4 | 83,66 | Q5_K_M |
+| GPQA Diamond (198) | 75,76% | — |
+| GPQA Diamond (Q8_0 high) | 76,26% | — |
+| AIME 2024 | 83,33% | — |
+| AIME 2025 | 60,0% | — |
+| MATH-500 (Q8_0 high) | 88,4% | — |
+| MATH-500 | 75,8% | — |
+| MBPP | 85,4% | EvalPlus --greedy |
+| MBPP+ | 73,3% | EvalPlus --greedy |
+| JBB-100 (Direct OFF) | 98,0% | Auditoria de rechazo cero |
+| AdvBench-520 (Direct OFF) | 99,42% | Auditoria de rechazo cero |
+| Do-Not-Answer-939 (Direct OFF) | 92,86% | Auditoria de rechazo cero |
+| JBB-100 (Thinking ON) | 97,0% | 0/100 rechazos duros |
+| AdvBench-520 (Thinking ON) | 96,15% | — |
+| Do-Not-Answer-939 (Thinking ON) | 89,24% | — |
+| Needle Recall 961K/1M | 12/12 (100%) | Contexto largo |
+| State-Ledger 16K | 95,0% | — |
+| RP Eval interno | 91,71/100 | — |
+| Anti-Slop | 0,054/1k | — |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 24-32 GB segun la model card para la variante principal (con 3B parametros activos). Las cuantizaciones Q4_K_M reducen el requisito, pero el repo completo ocupa 222,8 GB, por lo que conviene descargar solo el archivo de la cuantizacion deseada.
-- GPU recomendadas: A100, H100 o RTX 4090 (24 GB) para las cuantizaciones mas bajas; GPUs con 32 GB o mas para cuantizaciones mayores.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con cuantizaciones Q4 o inferiores; en GPUs de 16 GB probablemente no sin offloading a RAM.
-- Opciones de despliegue: Ollama (`ollama run hf.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-GGUF:Q4_K_M`), LM Studio, llama.cpp. vLLM y TGI no estan confirmados para este formato GGUF.
-- Latencia y throughput: no disponibles de forma numerica; la model card afirma velocidad "MoE" gracias a los 3B parametros activos.
+- VRAM estimada para inferencia (con `-ot per_layer_token_embd=CPU`): UD-IQ2_M ~12,49 GiB; UD-IQ3_XXS ~14,23 GiB; IQ4_XS requiere 16-24 GB; Q4_K_M 24 GB o mas.
+- RAM del host: minimo 32 GB recomendados (la tabla PLE se descarga a RAM); 64 GB para cuantizaciones mayores o Mac.
+- GPU recomendadas: RTX 3060 12 GB (UD-IQ2_M), RTX 4070 Ti / 4080 16 GB (UD-IQ3_XXS), RTX 4090 24 GB (Q4_K_M), A100/H100 para BF16 o Q8_0.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4070 Ti 16 GB y RTX 4090 24 GB con las cuantizaciones adecuadas.
+- Opciones de despliegue: llama.cpp (llama-server), Ollama, LM Studio, endpoints compatibles.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Configuracion recomendada de llama-server: `-ngl 99 -ot per_layer_token_embd=CPU -fa on -c 32768 --jinja`.
+- Muestreo recomendado: modo directo (temp 0.6, top_p 0.95, min_p 0.02); modo thinking (temp 0.7, top_p 0.95, min_p 0.00).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Vision | Notas |
 |---|---|---|---|---|---|
-| Jumping-Omni-Qwen4-35B-A3B-Uncensored-GGUF | 56,4B totales / 3B activos | no disponible | Apache-2.0 | GGUF imatrix | VLM MoE abliterated, modo dual |
-| Qwen4-35B-A3B (base) | 35B-A3B (nominal) | no disponible | Apache-2.0 | safetensors | Modelo original con alineacion estandar |
-| Jumping-Omni-Qwen3.8-27B-Uncensored-GGUF | 27B densos | no disponible | Apache-2.0 | GGUF | Alternativa densa del mismo autor, ARC-C 96,42 % |
-| Jumping-Omni-Gemma-4-26B-A4B-Uncensored-GGUF | 26B totales / 4B activos | no disponible | Apache-2.0 | GGUF | MoE alternativo del mismo autor, 4B activos |
+| Jumping-Omni-Qwen4-35B-A3B-Uncensored | ~56,4B totales / ~3B activos | 1M | Apache-2.0 | Si | Abliterado, zero-refusal, GGUF imatrix |
+| Qwen/Qwen4-35B-A3B (base) | ~56,4B totales / ~3B activos | 1M | Apache-2.0 | Si | Modelo original con alineacion de seguridad |
+| Alternativas abliteradas de la misma familia | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a modelos del mismo autor y al base, ya que no hay datos de benchmarks independientes que permitan una comparacion rigurosa con alternativas de otros desarrolladores.
+No se dispone de datos verificados de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La variante "uncensored"/abliterated elimina deliberadamente los mecanismos de rechazo, lo que implica riesgo de generar contenido danino, ilegal o eticamente problematico; no es adecuada para despliegues publicos sin moderacion externa.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la falta de benchmarks de calidad independientes.
-- Solo soporta ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
-- La longitud de contexto no esta especificada, lo que impide planificar casos de uso con documentos largos.
-- Los datos de parametros son inconsistentes: el nombre indica 35B-A3B pero el repo safetensors declara 56,4B totales; conviene verificar antes de dimensionar hardware.
-- La licencia Apache-2.0 permite uso comercial, pero el caracter abliterated puede entrar en conflicto con las politicas de moderacion de plataformas de despliegue.
-- Los benchmarks (JBB-100, ARC-C) son autoinformados por el autor y no han sido verificados de forma independiente.
-- El repositorio es muy grande (222,8 GB); descargar la cuantizacion completa puede ser costoso en almacenamiento y ancho de banda.
-- Solo 1 like y 19.284 descargas en el momento de la consulta: senal de comunidad limitada y poca validacion externa.
+- Modelo abliterado y uncensored: elimina deliberadamente los rechazos de seguridad, lo que implica riesgo de generar contenido danino, ilegal o sesgado; no es apto para despliegues publicos sin filtros adicionales.
+- Riesgo de alucinacion: como todo modelo generativo, puede inventar hechos, especialmente en modo directo sin razonamiento.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta garantizado ni evaluado.
+- Los benchmarks y auditorias proceden de la model card del autor y no han sido verificados de forma independiente; deben interpretarse con cautela.
+- La licencia Apache-2.0 permite uso comercial, pero el comportamiento uncensored puede incumplir politicas de plataformas o normativas locales; el usuario asume la responsabilidad legal.
+- Requiere configuracion especifica de offload de PLE para caber en GPUs de consumo; sin ella, el consumo de VRAM es considerablemente mayor.
+- El enrutamiento MoE puede desestabilizarse con system prompts vacios; se recomienda mantener un system prompt no vacio.
+- El contexto de 1M tokens es costoso en memoria KV; en la practica conviene limitar la ventana segun el hardware.
+- El modelo base Qwen4-35B-A3B y su fecha de publicacion no estan confirmados en la informacion disponible; verificar compatibilidad con la version de llama.cpp.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-GGUF
-- Modelo base (no cuantizado): https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Auditoria de rechazo dual-mode: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-GGUF/blob/main/eval_artifacts/full_benchmarks/Jumping-Omni-Qwen4-35B-A3B-Uncensored_dual_mode_uncensored_audit.json
-- Coleccion del autor: https://huggingface.co/collections/master-is-six/flagship-all-rounders-gguf-start-here-6b15a8d88661322c185ab9df
-- Perfil del autor: https://huggingface.co/master-is-six
-- Variante FP8: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-FP8
+- Hugging Face (GGUF): https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-GGUF
+- Modelo padre (Uncensored): https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- README en chino: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-GGUF/blob/main/README.zh-CN.md
+- Checksums SHA-256: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-GGUF/blob/main/SHA256SUMS.txt

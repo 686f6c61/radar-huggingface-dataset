@@ -2,134 +2,109 @@
 
 ## Resumen
 
-CellMap ONNX web models es una colección de seis redes neuronales convolucionales 3D tipo U-Net de pequeño tamaño, desarrolladas por el proyecto cellmap y distribuidas en formato ONNX para segmentación de orgánulos en imágenes de microscopía electrónica de barrido con haz de iones focalizado (FIB-SEM). Los modelos cubren tres dianas biológicas concretas: mitocondrias (representadas mediante mapas de afinidad direccional mito_aff_z, mito_aff_y y mito_aff_x), núcleos (nuc) y retículo endoplasmático (er). El objetivo es ejecutar la segmentación directamente en el navegador mediante onnxruntime-web y WebGPU, sin necesidad de enviar los volúmenes de imagen a un servidor.
+CellMap ONNX web models es una coleccion de modelos de segmentacion 3D de organulos celulares en imagenes de microscopia electronica FIB-SEM, desarrollada por el equipo CellMap y publicada en Hugging Face bajo el identificador `cellmap/onnx-web-models`. No se trata de un modelo de lenguaje, sino de una familia de redes neuronales convolucionales 3D (U-Net y ResU-Net con convoluciones validas) exportadas a formato ONNX para su ejecucion en el navegador mediante `onnxruntime-web` y WebGPU, integradas en el cliente serverless de cellmap-flow.
 
-El repositorio incluye dos arquitecturas base: ResUNet3DValid (10,7 millones de parámetros) y Unet3dIso (5,6 millones de parámetros), con checkpoints que van desde los 20.000 hasta los 340.000 pasos de entrenamiento y valores de F1 de validación entre 0,645 y 0,958 según la tarea. Cada modelo se ofrece en cuatro variantes de compresión (fp32, fp16, int8w e int8w_fp16) y en dos disposiciones de grafo funcionalmente equivalentes: una con convoluciones Conv3d nativas y otra en la que cada Conv3d se ha reescrito como Conv2d sobre un lote plegado en profundidad, lo que acelera la inferencia en WebGPU aproximadamente 16 veces.
+El repositorio agrupa seis configuraciones de modelo (`setup_53`, `setup_54`, `setup_55`, `setup_56`, `setup_61` y `setup_67`) que cubren tres dianas biologicas: afinidades de mitocondrias (mito_affinities), nucleos (nuc) y retículo endoplasmico (er). Los tamanos oscilan entre 5,6M y 10,7M de parametros, con resoluciones de voxel de 8, 16, 128 y 256 nanometros segun el organulo. Cada modelo se ofrece en dos variantes de grafo (reescritura Conv3d a Conv2d sobre batch plegado en profundidad, recomendada para WebGPU, y Conv3d nativo para runtimes con convolucion 3D rapida) y en precision fp32 y fp16.
 
-La relevancia actual del paquete radica en que demuestra que la segmentación volumétrica de orgánulos, tradicionalmente dependiente de GPU de servidor, puede ejecutarse de forma interactiva en el propio cliente con una pérdida de precisión prácticamente nula (0,0 % de voxels con decisión de umbral distinta respecto a fp32 en las pruebas publicadas). Todo el material se distribuye con la librería onnx, ocupa 2,9 GB en el repositorio y no declara licencia ni idiomas.
+La relevancia actual radica en que demuestra la viabilidad de ejecutar segmentacion volumetrica de imagenes de microscopia electronica directamente en el navegador del cliente, sin necesidad de infraestructura GPU en servidor, gracias a la reescritura de convoluciones 3D y al uso de WebGPU. El repositorio ocupa 3,1 GB e incluye pesos en formato ONNX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes U-Net 3D con convoluciones válidas; dos variantes: ResUNet3DValid y Unet3dIso |
-| Parametros totales | 5,6 M (Unet3dIso: setup_53, setup_55) y 10,7 M (ResUNet3DValid: setup_54, setup_56, setup_61, setup_67) |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (bloque de entrada fijo por fichero, _in\<N\> = N³ voxels) |
-| Tipos de cuantizacion | fp32, fp16, int8w (int8 por canal en pesos, desquantizados al cargar), int8w_fp16 |
-| Idiomas soportados | no aplicable (modelo de segmentación de imágenes, no procesa lenguaje natural) |
+| Arquitectura | CNN 3D: ResUNet3DValid y Unet3dIso (convoluciones validas, sin padding) |
+| Parametros totales | 5,6M (Unet3dIso) y 10,7M (ResUNet3DValid) por modelo |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; tamano de bloque de entrada fijo por fichero (`_in<N>` = N³ voxels), p. ej. 116³, 132³, 148³, 172³ |
+| Tipos de cuantizacion | fp32 y fp16 (no se documentan otras cuantizaciones como int8) |
+| Idiomas soportados | no aplica (modelo de vision cientifica, no linguistico) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (variantes fp32, fp16, int8w, int8w_fp16) |
+| Formato de pesos | ONNX (ficheros `.onnx` por variante de precision y tamano de bloque) |
 
 ## Arquitectura y entrenamiento
 
-Los modelos son U-Nets tridimensionales con convoluciones válidas (sin padding), de modo que la salida resulta en N−88 voxels por eje para un bloque de entrada de N³. La entrada de cada fichero es un tensor float32 de forma [1, 1, z, y, x] y la salida son logits en crudo float32 de forma [1, C, z', y', x'], a los que hay que aplicar sigmoid o bien umbralizar en 0. La normalización de entrada es uint8/255*2−1, definida en la model card como MinMaxNormalizer (min_value 0, max_value 255) seguido de LambdaNormalizer (2*x−1). Existen dos familias de arquitectura: ResUNet3DValid, con conexiones residuales, y Unet3dIso, isótropa en cuanto a resolución de trabajo. Los checkpoints indicados cubren 20.000, 200.000, 260.000, 330.000, 340.000 y 350.000 pasos según el setup.
+Los modelos son redes totalmente convolucionales 3D con convoluciones validas, lo que implica que la salida es de tamano N−88 por eje para una entrada de N³ voxeles (88 voxeles de contexto se pierden por eje y por bloque). Se ofrecen dos familias: `Unet3dIso` (5,6M de parametros) y `ResUNet3DValid` (10,7M de parametros), esta ultima con conexiones residuales. Las salidas son logits crudos en float32 con forma `[1,C,z',y',x']`, sobre los que debe aplicarse sigmoide o umbralizarse en cero. La normalizacion de entrada es `uint8 / 255 * 2 - 1`.
 
-La innovación técnica principal está en las reescrituras de grafo orientadas a WebGPU, verificadas contra el modelo original de PyTorch y con matemáticas y pesos idénticos. La primera reescribe cada Conv3d como una suma de Conv2d, una por cada tap de profundidad, sobre el volumen reorganizado a [depth, C, H, W]; como onnxruntime-web ejecuta las Conv3d con un shader WebGPU sin optimizar pero las Conv2d con kernels de matmul ajustados, el resultado es aproximadamente 16 veces más rápido (en setup_54, bloque de 148³ sobre GPU Apple M-series: de 20,9 s a 1,3 s). La segunda sustituye la ConvTranspose 3D de los decodificadores de Unet3dIso por una convolución 1×1×1 más una operación depth-to-space, porque el execution provider de WebGPU no dispone de ConvTranspose 3D. La model card no detalla la composición exacta del dataset de entrenamiento ni si se emplearon técnicas de ajuste como RLHF o DPO, algo esperable por tratarse de un problema de segmentación supervisada.
+El repositorio incluye dos disposiciones de grafo con los mismos pesos: la variante recomendada reescribe cada Conv3d como Conv2d sobre un batch plegado en profundidad, lo que acelera la inferencia aproximadamente 16× en WebGPU; la variante `conv3d/` mantiene nodos Conv3d nativos para runtimes con convolucion 3D rapida (onnxruntime CUDA/CPU, TensorRT). Se documentan checkpoints de entrenamiento (p. ej. 260000, 340000, 350000, 20000 pasos) y valores de F1 de validacion, pero no se detalla la composicion del dataset de entrenamiento, el numero de tokens (no aplica) ni si hubo tecnicas de refinamiento tipo RLHF (no aplica a vision).
 
 ## Capacidades
 
-- Segmentación de mitocondrias en volúmenes FIB-SEM mediante predicción de mapas de afinidad direccional (mito_aff_z, mito_aff_y, mito_aff_x) a vóxel de 16 nm.
-- Segmentación de núcleos celulares a vóxel de 128 nm (setup_55 y setup_56) y a vóxel de 256 nm (setup_61).
-- Segmentación de retículo endoplasmático a vóxel de 8 nm (setup_67).
-- Inferencia en navegador con onnxruntime-web, con soporte de WebGPU y respaldo WASM (CPU) para las variantes fp32 e int8w.
-- Ejecución en runtime nativo con las variantes conv3d/setup_XX para onnxruntime CUDA/CPU y TensorRT.
-- Salida de logits en crudo que permite al usuario aplicar sigmoid o umbralizar en 0 según su flujo de posprocesado.
-- Cuatro niveles de compresión que permiten ajustar el equilibrio entre tamaño de descarga, memoria de activaciones y precisión.
-- No dispone de tool calling, razonamiento multi-paso, capacidades multilingües ni modos de pensamiento, ya que no es un modelo de lenguaje.
+- Segmentacion volumetrica 3D de mitocondrias mediante mapas de afinidad en tres ejes (mito_aff_z, mito_aff_y, mito_aff_x) a 16 nm de voxel.
+- Segmentacion de nucleos (canal unico `nuc`) a 128 nm y 256 nm de voxel.
+- Segmentacion de retículo endoplasmico (canal unico `er`) a 8 nm de voxel.
+- Inferencia en navegador con `onnxruntime-web` y WebGPU, con fallback a WASM (CPU) en fp32.
+- Soporte de precision fp16 con cambios en menos del 0,05% de las decisiones `logit > 0` respecto a fp32.
+- Procesamiento por bloques con solapamiento implicito de contexto (88 voxeles por eje).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues; es un modelo puramente de vision cientifica.
 
 ## Casos de uso
 
-- Segmentación interactiva en el navegador para biólogos e investigadores: el cliente serverless cellmap-flow carga los volúmenes OpenOrganelle y ejecuta la inferencia en WebGPU sin subir datos a un servidor, gracias a la reescritura Conv3d→Conv2d que reduce el tiempo por bloque a poco más de un segundo en GPU Apple M-series.
-- Anotación asistida en pipelines de reconstrucción de tejido: los mapas de afinidad de mitocondrias (val F1 de 0,958 en setup_54) permiten preetiquetar volúmenes antes de la revisión manual, reduciendo el coste de anotación de secciones de hígado o músculo.
-- Análisis morfométrico de mitocondrias en estudios de metabolismo: la salida direccional mito_aff_z/y/x facilita la separación de instancias y el cálculo de volúmenes y elongaciones celda a celda.
-- Cuantificación de núcleos en cribados de imagen de alto rendimiento: setup_56 a vóxel de 128 nm ofrece F1 de 0,765 con solo 10,7 M de parámetros, adecuado para conteo y caracterización de núcleos en grandes series de FIB-SEM.
-- Trazado del retículo endoplasmático en estudios de tráfico vesicular: setup_67 a 8 nm de vóxel (F1 0,806) permite reconstruir una red tubular fina que otras aproximaciones de menor resolución no resuelven.
-- Despliegue edge o en portátiles sin GPU dedicada: las variantes int8w y fp32 funcionan en WASM, lo que permite ejecutar segmentación en máquinas sin WebGPU a cambio de mayor latencia.
-- Integración en visores web de microscopía: al devolver logits en formato estándar ONNX, los resultados pueden conectarse a capas de visualización volumétrica existentes sin adaptadores específicos.
-- Procesamiento por lotes en servidores con TensorRT u onnxruntime CUDA usando las variantes conv3d/setup_XX, que aprovechan las convoluciones 3D nativas de esos runtimes.
+- Segmentacion interactiva de mitocondrias en el navegador: un investigador puede cargar un volumen FIB-SEM y obtener mapas de afinidad mitocondriales sin instalar software ni enviar datos a un servidor, usando `setup_54` o `setup_53` con bloques de 148³ o 172³ y precision fp16.
+- Analisis de morfologia nuclear en cribados de alto rendimiento: `setup_56` y `setup_55` permiten cuantificar volumenes y formas nucleares a 128 nm de voxel directamente en el cliente web, util para experimentos de imagen de celulas completas.
+- Segmentacion de retículo endoplasmico a alta resolucion: `setup_67` a 8 nm de voxel sirve para estudiar la continuidad y morfologia del ER en reconstrucciones de volumen de alta resolucion.
+- Integracion en pipelines de microscopia electronica basados en web: el cliente serverless de cellmap-flow puede encadenar la descarga del bloque, la inferencia ONNX y la visualizacion, reduciendo costes de infraestructura GPU.
+- Prototipado rapido y docencia: al ejecutarse en WebGPU sobre GPUs de portatil (Apple M-series documentado), permite demostraciones y validacion de hipotesis sin cluster.
+- Preprocesado en el borde para reducir transferencia de datos: la segmentacion se realiza en el navegador del microscopista y solo se envian las mascaras resultantes, lo que disminuye el ancho de banda y mejora la privacidad de los datos biologicos.
+- Comparacion de arquitecturas (Unet3dIso frente a ResUNet3DValid) sobre los mismos datos, ya que ambos grafos comparten pesos y salidas hasta el redondeo en coma flotante.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card. La columna «vs PyTorch» es la máxima diferencia absoluta muestreada frente al modelo original; «flip % vs fp32» es el porcentaje de voxels cuya decisión con logit > 0 difiere de la variante fp32 en WebGPU. Medido en Chrome 154 sobre macOS, GPU Apple (WebGPU metal-3) y onnxruntime-web 1.27.0-dev.20260506, mejor de 3 ejecuciones tras un calentamiento, sobre datos reales de EM (jrc_mus-liver, OpenOrganelle).
+La model card proporciona F1 de validacion por modelo y tiempos de inferencia en WebGPU (Chrome, GPU Apple M-series, EM real). No se han publicado resultados de benchmarks estandar tipo MMLU, HumanEval o GSM8K, que no aplican a este dominio.
 
-| Modelo | Bloque | Variante | ms / bloque | Voxels de salida / s | Max abs vs PyTorch | Flip % vs fp32 |
+| Modelo | Diana | Voxel | Arquitectura | Parametros | Checkpoint | F1 validacion |
 |---|---|---|---|---|---|---|
-| setup_54 | 148³ | fp32 | 1203 | 179.551 | 0,001 | — |
-| setup_54 | 148³ | fp16 | 905 | 238.674 | 0,082 | 0,0 |
-| setup_54 | 148³ | int8w | 1216 | 177.632 | 0,106 | 0,0 |
-| setup_54 | 148³ | int8w_fp16 | 879 | 245.734 | 0,153 | 0,0 |
-| setup_54 | 132³ | fp32 | 796 | 107.015 | 0,0 | — |
-| setup_54 | 132³ | fp16 | 573 | 148.663 | 0,072 | 0,0 |
-| setup_54 | 132³ | int8w | 1096 | 77.723 | 0,096 | 0,0 |
-| setup_54 | 132³ | int8w_fp16 | 558 | 152.659 | 0,09 | 0,0 |
-| setup_54 | 116³ | fp32 | 516 | 42.543 | 0,001 | — |
-| setup_54 | 116³ | fp16 | 323 | 67.963 | 0,048 | 0,0 |
-| setup_54 | 116³ | int8w | 531 | 41.341 | 0,103 | 0,0 |
-| setup_54 | 116³ | int8w_fp16 | 328 | 66.927 | 0,101 | 0,0 |
-| setup_53 | 172³ | fp32 | 1137 | 521.288 | 0,001 | — |
-| setup_53 | 172³ | fp16 | 741 | 799.870 | 0,071 | 0,0 |
-| setup_53 | 172³ | int8w | 1013 | 585.098 | 0,208 | 0,0 |
-| setup_53 | 172³ | int8w_fp16 | 737 | 804.212 | 0,166 | 0,0 |
-| setup_53 | 140³ | fp32 | 533 | 263.805 | 0,0 | — |
-| setup_53 | 140³ | fp16 | 336 | 418.476 | 0,076 | 0,0 |
-| setup_53 | 140³ | int8w | 494 | 284.632 | 0,268 | 0,0 |
-| setup_53 | 140³ | int8w_fp16 | 328 | 428.683 | 0,225 | 0,0 |
-| setup_53 | 124³ | fp32 | 348 | 134.069 | 0,0 | — |
-| setup_53 | 124³ | fp16 | 157 | 297.172 | 0,073 | 0,0 |
-| setup_53 | 124³ | int8w | 317 | 147.180 | 0,194 | 0,0 |
-| setup_53 | 124³ | int8w_fp16 | 160 | 291.600 | 0,201 | 0,0 |
-| setup_56 | 148³ | fp32 | 1208 | 178.808 | 0,001 | — |
-| setup_56 | 148³ | fp16 | 921 | 234.528 | 0,2 | 0,0 |
-| setup_56 | 148³ | int8w | 1219 | 177.194 | 0,379 | 0,0 |
-| setup_56 | 148³ | int8w_fp16 | 880 | 245.455 | 0,34 | 0,0 |
-| setup_56 | 132³ | fp32 | 811 | 105.036 | 0,001 | — |
-| setup_56 | 132³ | fp16 | 574 | 148.404 | 0,16 | 0,0 |
-| setup_56 | 132³ | int8w | 822 | 103.630 | 0,447 | 0,0 |
-| setup_56 | 132³ | int8w_fp16 | 559 | 152.386 | 0,266 | 0,0 |
-| setup_56 | 116³ | fp32 | 527 | 41.655 | 0,001 | — |
-| setup_56 | 116³ | fp16 | 324 | 67.753 | 0,119 | 0,0 |
-| setup_56 | 116³ | int8w | 526 | 41.734 | 0,342 | 0,0 |
-| setup_56 | 116³ | int8w_fp16 | 326 | 67.337 | 0,332 | 0,0 |
-| setup_55 | 172³ | fp32 | 1080 | 548.800 | 0,001 | — |
-| setup_55 | 172³ | fp16 | 758 | 781.931 | 0,117 | 0,0 |
-| setup_55 | 172³ | int8w | 989 | 599.296 | no disponible (dato truncado en la model card) | no disponible |
+| setup_54 | mito_affinities (3 ch) | 16 nm | ResUNet3DValid | 10,7M | 260000 | 0,958 |
+| setup_53 | mito_affinities (3 ch) | 16 nm | Unet3dIso | 5,6M | 340000 | 0,955 |
+| setup_56 | nuc (1 ch) | 128 nm | ResUNet3DValid | 10,7M | 350000 | 0,765 |
+| setup_55 | nuc (1 ch) | 128 nm | Unet3dIso | 5,6M | 330000 | 0,645 |
+| setup_61 | nuc (1 ch) | 256 nm | ResUNet3DValid | 10,7M | 20000 | 0,738 |
+| setup_67 | er (1 ch) | 8 nm | ResUNet3DValid | 10,7M | 20000 | 0,806 |
 
-F1 de validación por modelo (declarado por el autor): setup_54 = 0,958; setup_53 = 0,955; setup_61 = 0,738; setup_56 = 0,765; setup_55 = 0,645; setup_67 = 0,806. No se detallan en la información disponible las métricas de setup_67 en la tabla de benchmark de navegador.
+Rendimiento en WebGPU (ms por bloque en estado estacionario y Mvox/s de salida):
+
+| Modelo | Bloque entrada → salida | fp32 ms | fp16 ms | Aceleracion fp16 | Mvox/s fp32 / fp16 |
+|---|---|---|---|---|---|
+| setup_54 | 148³ → 60³ | 1203 | 905 | 1,33× | 0,18 / 0,24 |
+| setup_54 | 132³ → 44³ | 796 | 573 | 1,39× | 0,11 / 0,15 |
+| setup_54 | 116³ → 28³ | 516 | 323 | 1,60× | 0,04 / 0,07 |
+| setup_53 | 172³ → 84³ | 1137 | 741 | 1,53× | 0,52 / 0,80 |
+| setup_53 | 140³ → 52³ | 533 | 336 | 1,59× | 0,26 / 0,42 |
+| setup_53 | 124³ → 36³ | 348 | 157 | 2,22× | 0,13 / 0,30 |
+| setup_56 | 148³ → 60³ | 1208 | 921 | 1,31× | 0,18 / 0,23 |
+| setup_56 | 132³ → 44³ | 811 | 574 | 1,41× | 0,11 / 0,15 |
+| setup_56 | 116³ → 28³ | 527 | 324 | 1,63× | 0,04 / 0,07 |
+| setup_55 | 172³ → 84³ | 1080 | 758 | 1,42× | 0,55 / 0,78 |
 
 ## Requisitos de hardware
 
-- El pico de memoria está dominado por las activaciones, no por los pesos: el mayor tensor individual ocupa aproximadamente 40×N³ valores en ResUNet y 32×(N−2)³ en Unet3dIso. Como referencia, con N=148 eso equivale a 259 MB en fp16 y 519 MB en fp32.
-- WebGPU: se ha medido en Chrome 154 sobre macOS con GPU Apple (metal-3) e onnxruntime-web 1.27.0-dev.20260506. Cabe en cualquier GPU con WebGPU siempre que el maxBufferSize no sea inferior al tamaño del mayor tensor; si lo es, hay que reducir el bloque.
-- Las variantes fp16 e int8w_fp16 requieren WebGPU, ya que el soporte de fp16 en WASM es deficiente. fp32 e int8w funcionan en WebGPU y en WASM (CPU).
-- GPUs de servidor: las variantes conv3d/setup_XX están pensadas para runtimes con Conv3d rápida (onnxruntime CUDA/CPU, TensorRT), donde no aplica la limitación de WebGPU.
-- Throughput de referencia en GPU Apple M-series: setup_53 a 172³ con fp16 alcanza 799.870 voxels/s; setup_55 a 172³ con fp16 llega a 781.931 voxels/s; setup_54 a 148³ con int8w_fp16 rinde 245.734 voxels/s.
-- Latencia por bloque en el mismo hardware: entre 157 ms (setup_53, 124³, fp16) y 1219 ms (setup_56, 148³, int8w).
-- Opciones de despliegue documentadas: onnxruntime-web (WebGPU y WASM) en el navegador, y onnxruntime CUDA/CPU o TensorRT para las variantes Conv3d nativas. No se mencionan vLLM, llama.cpp ni Ollama, que no aplican a este tipo de modelo.
-- No se especifican requisitos mínimos de VRAM ni GPU recomendadas concretas más allá de la GPU Apple empleada en las mediciones.
+- VRAM estimada: los ficheros ONNX pesan entre 11 MB (fp16, Unet3dIso) y 43 MB (fp32, ResUNet3DValid), por lo que la huella de pesos en GPU es minima; el consumo dominante es el de las activaciones intermedias del bloque de entrada (hasta 172³ voxeles).
+- GPU recomendadas: el benchmark documentado usa GPU Apple M-series; para la variante `conv3d/` nativa se sugiere onnxruntime CUDA/CPU o TensorRT, lo que implica GPUs NVIDIA (A100, H100, RTX 4090) como opciones naturales, aunque no se aportan cifras concretas para ellas.
+- Cabe en GPUs de consumo: si, la variante WebGPU esta pensada para ejecutarse en el navegador sobre GPUs integradas o de portatil; no se documenta el rendimiento en RTX 4090 ni en GPUs de escritorio.
+- Opciones de despliegue: `onnxruntime-web` con WebGPU (recomendado para la variante Conv2d reescrita) y fallback WASM en fp32; `onnxruntime` CUDA/CPU o TensorRT para la variante Conv3d nativa.
+- Latencia y throughput: entre 157 ms y 1208 ms por bloque segun modelo y precision, con tasas de 0,04 a 0,80 Mvox/s de salida; fp16 es entre 1,31× y 2,22× mas rapido que fp32.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (segmentación de orgánulos en FIB-SEM) ni datos de rendimiento de terceros para establecer una comparación. Las únicas alternativas documentadas son las dos arquitecturas dentro del propio paquete, que se pueden comparar entre sí: ResUNet3DValid (10,7 M de parámetros, F1 de 0,958 en mitocondrias) frente a Unet3dIso (5,6 M de parámetros, F1 de 0,955 en mitocondrias), con la primera ofreciendo mejor precisión a costa de mayor coste computacional, y la segunda siendo aproximadamente el doble de ligera y más rápida en WebGPU.
+No se dispone de datos de modelos comparables en la informacion proporcionada. La model card no incluye comparaciones con otras soluciones de segmentacion de microscopia electronica (por ejemplo, variantes de CellMap fuera de este repositorio u otros modelos de segmentacion 3D), por lo que la comparativa se limita a las diferencias internas entre las seis configuraciones ya tabuladas en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada en la información disponible, por lo que no puede confirmarse si el uso comercial está permitido. Conviene contactar con el autor antes de utilizarlo en producción.
-- Los modelos solo cubren tres dianas (mitocondrias, núcleos y retículo endoplasmático); no segmentan otras estructuras celulares.
-- La salida son logits en crudo, no máscaras segmentadas: el usuario debe aplicar sigmoid o umbralizar en 0 y, en el caso de mitocondrias, resolver los tres canales de afinidad para obtener instancias.
-- Las convoluciones son válidas, por lo que la salida pierde 88 voxels por eje respecto al bloque de entrada; hay que solapar bloques o tenerlo en cuenta al ensamblar volúmenes grandes.
-- El tamaño de bloque está fijado por fichero (_in\<N\>), de modo que no se puede ajustar libremente sin cambiar de fichero.
-- Las variantes fp16 e int8w_fp16 no funcionan correctamente en WASM; solo son viables en WebGPU. int8w reduce el tamaño de descarga pero desquantiza los pesos al cargar, por lo que no ahorra memoria de activaciones.
-- La cuantización introduce desviaciones numéricas respecto a PyTorch (hasta 0,447 de diferencia absoluta máxima en setup_56 con int8w), aunque el porcentaje de voxels con decisión de umbral distinta respecto a fp32 es 0,0 % en todas las pruebas publicadas.
-- La reescritura Conv3d→Conv2d solo aporta la aceleración indicada en WebGPU; en runtimes con Conv3d nativa conviene usar la carpeta conv3d/.
-- No se documentan sesgos del modelo (es un modelo de visión, no de lenguaje) ni análisis de generalización fuera del conjunto jrc_mus-liver empleado en las pruebas.
-- No hay información sobre la composición del dataset de entrenamiento, el preprocesado exacto de las imágenes FIB-SEM ni la procedencia de las anotaciones, lo que dificulta evaluar su comportamiento en dominios distintos.
+- La licencia no esta disponible en la informacion proporcionada, por lo que no puede confirmarse el uso comercial; es imprescindible verificar los terminos antes de cualquier despliegue en produccion.
+- Las convoluciones son validas: se pierden 88 voxeles de contexto por eje en cada bloque, lo que obliga a solapar bloques y descarta los bordes de cada inferencia.
+- El tamano de entrada es fijo por fichero; no hay soporte documentado para resoluciones arbitrarias sin reexportar el grafo.
+- Los modelos estan especializados en tres organulos (mitocondrias, nucleos, ER) sobre datos FIB-SEM; no se documenta su generalizacion a otras modalidades de imagen ni a otras especies o condiciones experimentales.
+- El F1 de validacion varia notablemente: 0,958 para mitocondrias frente a 0,645 para nucleos con Unet3dIso a 128 nm, lo que indica un rendimiento desigual entre dianas.
+- La variante fp16 altera hasta un 0,05% de las decisiones de umbral, aceptable en la mayoria de casos pero no exacto.
+- El rendimiento medido corresponde a WebGPU en Chrome sobre GPU Apple M-series; no se garantizan las mismas cifras en otros navegadores, GPUs o el fallback WASM.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones idiomaticas porque el modelo no genera texto; los riesgos se limitan a errores de segmentacion y a la calidad de los datos de entrada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cellmap/onnx-web-models
-- Cliente serverless cellmap-flow: https://github.com/mzouink/cellmap-flow/tree/serverless
+- Repositorio Hugging Face: https://huggingface.co/cellmap/onnx-web-models
+- Cliente serverless de cellmap-flow: https://github.com/mzouink/cellmap-flow/tree/serverless
 - onnxruntime-web: https://onnxruntime.ai/
-- Datos públicos OpenOrganelle (jrc_mus-liver): no disponible como enlace en la información proporcionada
-- Paper del modelo: no disponible en la información proporcionada
-- Blog o demo adicionales: no disponible en la información proporcionada
+- Ficheros de ejemplo (setup_54, fp32, 148³): https://huggingface.co/cellmap/onnx-web-models/resolve/main/setup_54/setup_54_mito_affinities_16nm_in148_fp32.onnx
+- Ficheros de ejemplo (setup_54, fp16, 148³): https://huggingface.co/cellmap/onnx-web-models/resolve/main/setup_54/setup_54_mito_affinities_16nm_in148_fp16.onnx
+- Ficheros de ejemplo (setup_53, fp32, 172³): https://huggingface.co/cellmap/onnx-web-models/resolve/main/setup_53/setup_53_mito_affinities_16nm_in172_fp32.onnx
+- Ficheros de ejemplo (setup_56, fp32, 148³): https://huggingface.co/cellmap/onnx-web-models/resolve/main/setup_56/setup_56_nuc_128nm_in148_fp32.onnx
+- Ficheros de ejemplo (setup_55, fp32, 172³): https://huggingface.co/cellmap/onnx-web-models/resolve/main/setup_55/setup_55_nuc_128nm_in172_fp32.onnx

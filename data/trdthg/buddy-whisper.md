@@ -2,103 +2,86 @@
 
 ## Resumen
 
-trdthg/buddy-whisper es un repositorio de artefactos compilados de forma cruzada para RISC-V (riscv64) con extensión `.rax`, generados para el runtime `buddy-cli` del proyecto buddy-mlir. No se trata de una publicación de pesos en formato estándar ni de un modelo entrenado por el autor: el repositorio contiene una única variante (`base`) empaquetada como `riscv64/base/whisper-base.rax`, que se ejecuta con el comando `./buddy-cli --model riscv64/<variant>/whisper-<variant>.rax`. El tamaño del repositorio es de aproximadamente 0,3 GB y no se declara licencia, idiomas soportados ni pipeline en los metadatos de Hugging Face.
+`trdthg/buddy-whisper` es un paquete de pesos de Whisper compilado de forma cruzada para la arquitectura RISC-V (riscv64) y empaquetado en formato `.rax` para su ejecución con el runtime `buddy-cli` del proyecto buddy-mlir. No se trata de un modelo entrenado por el autor del repositorio, sino de una distribución del modelo Whisper de OpenAI adaptada a un backend de compilación específico orientado a hardware RISC-V.
 
-El nombre del artefacto apunta a la variante `base` del modelo Whisper de OpenAI, un sistema de reconocimiento automático de voz (ASR) con arquitectura transformer encoder-decoder entrenado sobre audio débilmente supervisado a gran escala. No obstante, la model card de este repositorio no documenta parámetros, ventana de contexto, composición del dataset ni proceso de entrenamiento, por lo que todos esos datos se marcan como no disponibles.
+El repositorio contiene una única variante, `base`, correspondiente a Whisper base, el modelo de reconocimiento automático de voz (ASR) de OpenAI de tipo encoder-decoder transformer. El tamaño del repositorio es de 0,9 GB, coherente con los pesos de Whisper base en precisión completa o cuantización ligera, aunque el formato `.rax` no permite inspeccionar directamente el tipo de cuantización empleado.
 
-La relevancia de este repositorio es fundamentalmente de infraestructura: demuestra un flujo de compilación de un modelo de IA hasta un binario ejecutable en arquitecturas RISC-V mediante una cadena basada en MLIR. Es útil para quien trabaja en despliegue de modelos en hardware embebido o en compiladores de aprendizaje profundo, no para quien busca un checkpoint reentrenable o afinable.
+Su relevancia es acotada pero específica: permite ejecutar un modelo ASR consolidado en plataformas RISC-V mediante el ecosistema buddy-mlir, lo que resulta útil para despliegues en hardware embebido o arquitecturas no x86/ARM. La información pública disponible es muy escasa (0 descargas, 0 likes, sin licencia declarada, sin idiomas declarados y sin pipeline asignado), por lo que muchos campos de esta ficha deben marcarse como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en el repositorio. El artefacto es un paquete compilado (`.rax`) para el runtime `buddy-cli`; el nombre indica que corresponde a Whisper en su variante `base` |
-| Parametros totales | No disponible (no declarado en la model card ni en los metadatos) |
-| Parametros activos | No aplica (no se documenta una arquitectura MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el artefacto se distribuye como binario compilado, no como pesos cuantizables por el usuario) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | `.rax` (paquete compilado para riscv64 ejecutable con `buddy-cli`); no se incluyen safetensors, GGUF ni ONNX |
-| Variantes incluidas | `base` (`riscv64/base/whisper-base.rax`) |
-| Tamano del repositorio | 0,3 GB |
-| Runtime de destino | `buddy-cli` (proyecto buddy-mlir) |
-| Arquitectura de destino | riscv64 |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion registrada | 2026-09-15 |
+| Arquitectura | Transformer encoder-decoder (Whisper base de OpenAI), compilado a RISC-V |
+| Parametros totales | no disponible en la información proporcionada (Whisper base tiene ~74 M de parámetros según la referencia original de OpenAI) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (Whisper base original: ventana de audio de 30 s) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (Whisper original: multilingüe, ~99 idiomas) |
+| Licencia | no disponible |
+| Formato de pesos | `.rax` (paquete compilado para el runtime `buddy-cli` de buddy-mlir) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe ninguna arquitectura de red, dato de entrenamiento ni técnica de optimización. Se limita a listar la variante disponible y el comando de ejecución. Lo único verificable es el formato de entrega: un paquete `.rax` compilado de forma cruzada para riscv64, pensado para ser consumido por `buddy-cli`. Esto implica que la cadena de herramientas ha transformado un grafo de modelo (presumiblemente derivado de Whisper `base`) en código o bytecode ejecutable sobre RISC-V, probablemente a través de una ruta de compilación basada en MLIR propia de buddy-mlir.
+La arquitectura subyacente es la de Whisper, un transformer encoder-decoder entrenado para transcripción de voz y traducción de voz a texto. El encoder procesa espectrogramas log-Mel de 30 segundos y el decoder genera tokens de texto de forma autorregresiva. La variante incluida es `base`, la segunda más pequeña de la familia Whisper.
 
-Como contexto externo, no confirmado por este repositorio, Whisper es un modelo encoder-decoder de tipo transformer con atención sobre espectrogramas Mel, entrenado con supervisión débil sobre cientos de miles de horas de audio y orientado a transcripción y traducción de voz. La variante `base` es una de las más pequeñas de la familia. Cualquier afirmación sobre número de parámetros, ventana de audio o número de tokens de entrenamiento correspondiente a este artefacto concreto queda sin verificar: no se declara ningún proceso de RLHF, DPO ni ajuste supervisado específico del autor, y no se documenta ninguna innovación técnica adicional más allá del propio empaquetado para RISC-V.
+El repositorio no documenta ningún proceso de entrenamiento propio: se limita a distribuir los pesos compilados de forma cruzada para riscv64 mediante buddy-mlir, con el objetivo de que sean ejecutables por `buddy-cli`. No hay información sobre el dataset de entrenamiento original, el número de tokens, ni sobre ajustes posteriores (RLHF, DPO o fine-tuning). La innovación técnica del paquete es exclusivamente de despliegue: la compilación cruzada a RISC-V y el empaquetado en `.rax` para un runtime MLIR.
 
 ## Capacidades
 
-- Reconocimiento automático de voz: la única capacidad inferible del nombre del artefacto es la transcripción de audio, asumiendo que el binario reproduce fielmente el comportamiento del modelo Whisper `base`. La model card no lo confirma explícitamente.
-- Traducción de voz a texto: no disponible (no se documenta si la variante empaquetada conserva la cabeza de traducción multilingüe).
-- Multilingüismo: no disponible (no se declaran idiomas soportados ni si se trata de una variante `.en`).
-- Marcas de tiempo a nivel de palabra o segmento: no disponible.
-- Tool calling / function calling: no soportado (no es una capacidad de un modelo ASR y no se documenta integración alguna).
-- Uso como agente o razonamiento multi-paso: no aplica.
-- Generación de texto, código o matemáticas: no aplica.
-- Capacidades de visión o audio-vision: no disponible.
-- Ejecución en CPU RISC-V: capacidad derivada del formato de entrega, condicionada a que el runtime `buddy-cli` y el hardware de destino funcionen correctamente.
-- Ajuste fino o reentrenamiento: no disponible (el repositorio distribuye un binario compilado, no pesos entrenables).
+- Reconocimiento automático de voz (ASR) a partir de audio, heredado de Whisper base.
+- Transcripción de audio en múltiples idiomas, según las capacidades del Whisper original (no verificadas en este paquete).
+- Traducción de voz a texto hacia inglés, según el modelo original.
+- Ejecución en plataformas RISC-V mediante `buddy-cli`.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades de visión, audio generativo o thinking mode: no disponibles.
+- No se documentan capacidades adicionales específicas de este paquete.
 
 ## Casos de uso
 
-- Transcripción de voz en dispositivos embebidos RISC-V: el artefacto está compilado específicamente para riscv64 y se ejecuta con `buddy-cli`, por lo que encajaría en placas o SoC con esa ISA donde no se dispone de Python ni de GPUs. Requiere validar previamente la precisión real del binario.
-- Evaluación de cadenas de compilación de IA (MLIR): sirve como caso de prueba reproducible para medir si buddy-mlir genera código correcto y eficiente para un modelo de audio conocido, comparando la salida con la del modelo original.
-- Investigación en inferencia en el borde (edge inference): permite estudiar consumo de memoria, latencia y precisión de Whisper `base` en hardware de muy bajas prestaciones, sin depender de CUDA.
-- Interfaces de voz locales con requisito de privacidad: un asistente de dictado o de comandos por voz que procese el audio íntegramente en el dispositivo, sin enviar datos a la nube, siempre que el binario ofrezca la calidad mínima necesaria.
-- Docencia y demostraciones de compilación cruzada de modelos: el repositorio es un ejemplo compacto (0,3 GB) de cómo se empaqueta un modelo para una ISA no convencional, útil en cursos de compiladores o de sistemas embebidos.
-- Integración en pipelines de accesibilidad: subtitulado local de audio para aplicaciones de asistencia, sujeto a verificación de la precisión y de los idiomas soportados por la variante empaquetada.
-- Pruebas de regresión del runtime `buddy-cli`: uso del artefacto como entrada fija para comprobar que nuevas versiones del runtime no rompen la ejecución de modelos de audio.
+- Transcripción de audio en dispositivos RISC-V: el paquete permite ejecutar Whisper base directamente sobre hardware riscv64 usando `buddy-cli`, útil para prototipos de asistentes de voz en placas de bajo consumo.
+- Investigación en compilación MLIR para ASR: sirve como artefacto de referencia para estudiar cómo buddy-mlir baja un transformer encoder-decoder a RISC-V y comparar rendimiento con otras rutas de compilación.
+- Pruebas de portabilidad de modelos de voz: permite validar pipelines de inferencia ASR en arquitecturas no convencionales antes de invertir en despliegues mayores.
+- Evaluación de runtimes alternativos: útil para comparar `buddy-cli` frente a soluciones como llama.cpp u ONNX Runtime en tareas de transcripción.
+- Docencia y experimentación con hardware abierto: adecuado para prácticas sobre RISC-V y modelos de voz en entornos académicos.
+- Benchmarking de compiladores: permite medir latencia y consumo de un modelo ASR conocido en distintas configuraciones de compilación cruzada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de WER (word error rate), latencia, throughput ni comparaciones con otras implementaciones. Tampoco se declaran los conjuntos de evaluación empleados.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica. El artefacto está compilado para riscv64 y se ejecuta con `buddy-cli`, un runtime orientado a CPU; no se documenta ruta de ejecución en GPU.
-- GPU recomendadas: no disponible (no se declara soporte CUDA, ROCm ni Metal).
-- CPU de destino: riscv64 exclusivamente. No hay indicios de que el paquete `.rax` sea portable a x86-64 o ARM sin recompilación.
-- Encaje en hardware de consumo: el repositorio ocupa 0,3 GB, un tamaño compatible con memoria de sistemas embebidos, pero el consumo real en ejecución no está documentado.
-- Opciones de despliegue: únicamente `buddy-cli` según la model card (`./buddy-cli --model riscv64/<variant>/whisper-<variant>.rax`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI, CTranslate2 ni ONNX Runtime.
-- Latencia y throughput: no disponible.
-- Memoria RAM necesaria en ejecución: no disponible.
+- VRAM estimada: no disponible; el repositorio ocupa 0,9 GB, lo que sugiere que el paquete completo cabe en memoria de sistemas embebidos con 1-2 GB de RAM.
+- GPU recomendadas: no aplica de forma directa; el destino es CPU RISC-V con soporte del runtime `buddy-cli`.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: `buddy-cli` (runtime de buddy-mlir) sobre riscv64; no se documentan otras rutas como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Los datos de las alternativas proceden del conocimiento general de la familia Whisper y no se han verificado en este repositorio; se marcan como referencia externa.
-
-| Modelo | Formato de entrega | Parametros | Ventana de audio | Licencia | Plataforma de ejecucion |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| trdthg/buddy-whisper (`base`) | `.rax` compilado para riscv64 | No disponible | No disponible | No disponible | `buddy-cli` sobre RISC-V |
-| openai/whisper-base (referencia externa) | safetensors / PyTorch | ~74 M (dato de referencia, no verificado aqui) | 30 s (dato de referencia) | MIT (dato de referencia) | PyTorch sobre CPU/GPU |
-| whisper.cpp (referencia externa) | GGML / GGUF | Segun variante (tiny a large) | 30 s (dato de referencia) | MIT (dato de referencia) | CPU/GPU en x86-64, ARM y otros |
-| faster-whisper / CTranslate2 (referencia externa) | Modelo optimizado en CTranslate2 | Segun variante | 30 s (dato de referencia) | MIT (dato de referencia) | CPU y GPU |
+| trdthg/buddy-whisper | no disponible (~74 M en Whisper base) | no disponible (30 s de audio en el original) | `.rax` para RISC-V | no disponible | Hugging Face |
+| openai/whisper-base | ~74 M | 30 s de audio | PyTorch / safetensors | MIT (según OpenAI) | Hugging Face |
+| whisper.cpp (ggml) | ~74 M en variante base | 30 s de audio | GGUF | MIT | GitHub |
 
-No se dispone de benchmarks comparativos entre este artefacto y las alternativas anteriores, por lo que no es posible afirmar nada sobre su precisión relativa.
+La comparación se limita a la familia Whisper; no se dispone de datos de rendimiento del paquete RISC-V frente a las versiones PyTorch o GGUF.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no hay información sobre permisos de uso comercial, redistribución o modificación. Sin licencia explícita, el uso en producción entraña riesgo legal.
-- Trazabilidad del modelo base insuficiente: no consta de qué checkpoint exacto de Whisper se partió, ni si se aplicaron transformaciones, cuantizaciones o podas antes de la compilación.
-- Artefacto binario opaco: al distribuirse como `.rax` compilado, no es inspeccionable ni modificable con las herramientas habituales de Hugging Face, y no permite ajuste fino.
-- Plataforma restringida: solo riscv64 con `buddy-cli`; no hay ruta documentada para x86-64, ARM, CUDA ni otros runtimes.
-- Ausencia total de métricas: sin WER ni evaluaciones publicadas, no se puede estimar la calidad de transcripción real del binario.
-- Riesgo de divergencia numérica: la compilación cruzada y cualquier optimización aplicada pueden alterar ligeramente las salidas respecto al modelo original.
-- Alucinación: los modelos de la familia Whisper tienden a generar texto plausible en segmentos de silencio, ruido o audio ininteligible; en ausencia de validación específica, este riesgo no puede descartarse.
-- Idiomas no especificados: se desconoce si el artefacto conserva capacidades multilingües o si está limitado al inglés.
-- Sesgos: no hay ninguna evaluación de sesgos demográficos, acústicos o lingüísticos para este artefacto; los sesgos del modelo base subyacente se heredarían sin cuantificar.
-- Madurez del proyecto: cero descargas y cero likes en el momento de la consulta, y la fecha de creación registrada (2026-09-15) indica que se trata de una publicación reciente y sin validación por parte de la comunidad.
-- Advertencia sobre la búsqueda: los resultados de búsqueda web obtenidos no guardan relación con el modelo (corresponden a documentación de Google Maps), por lo que no aportan información adicional ni fuentes verificables.
+- La licencia no está declarada en el repositorio, lo que impide confirmar si el uso comercial es posible; debe verificarse con el autor antes de cualquier despliegue en producción.
+- El formato `.rax` es específico del runtime `buddy-cli`; no es portable a otros frameworks sin reconversión.
+- No se documentan los idiomas soportados ni la cuantización aplicada, lo que dificulta estimar la calidad de transcripción.
+- Whisper base, en su versión original, presenta mayor tasa de error que variantes medium o large, especialmente en audio con ruido o acentos marcados.
+- Riesgo de alucinación en segmentos de silencio o audio de baja calidad, comportamiento conocido en modelos Whisper.
+- El repositorio no tiene descargas ni validación comunitaria, por lo que la integridad y el funcionamiento del paquete no están contrastados.
+- No se dispone de información sobre sesgos específicos del paquete; los sesgos del Whisper original pueden persistir.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/trdthg/buddy-whisper
-- Proyecto buddy-mlir (runtime `buddy-cli`): no disponible en la informacion proporcionada; debe localizarse en el repositorio oficial del proyecto buddy-mlir.
-- Resultados de busqueda web: no se han encontrado enlaces relevantes; las referencias devueltas corresponden a documentación de Google Maps y no estan relacionadas con el modelo.
+- Proyecto buddy-mlir: https://github.com/buddy-compiler/buddy-mlir
+- Modelo original Whisper (OpenAI): https://github.com/openai/whisper
+- Whisper base en Hugging Face: https://huggingface.co/openai/whisper-base

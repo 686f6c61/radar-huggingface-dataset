@@ -2,86 +2,93 @@
 
 ## Resumen
 
-El repositorio `SZLHOLDINGS/szl-nemo` no contiene un modelo de lenguaje de gran tamaño ni un modelo generativo, sino un **surrogate de conformidad** implementado con scikit-learn. Se trata de un pipeline `Pipeline(TfidfVectorizer → LogisticRegression)` entrenado para clasificar si una respuesta de texto cumple cinco reglas doctrinales (R1–R5) definidas por SZL Holdings. El autor aclara explícitamente que no es NVIDIA Nemotron, no es un fine-tune de Nemotron y no debe cargarse con `from_pretrained` como si fuera un LLM.
+szl-nemo es un listado de Hugging Face publicado por SZLHOLDINGS que, pese a su apariencia de ficha de modelo, no contiene ningun modelo de lenguaje ni checkpoint cargable. Se trata de un espejo historico de scripts y recibos (receipts) relacionados con la conformidad de recetas (recipe conformance) de SZL Holdings, etiquetado explicitamente por el autor como `not-a-checkpoint`. El repositorio tiene un tamano de 0.0 GB y no incluye pesos, artefactos de inferencia ni una ruta de carga cualificada.
 
-La relevancia de este artefacto radica en su propósito: servir como mecanismo de verificación determinista y auditable dentro de la infraestructura de gobernanza de IA de SZL Holdings. El repositorio contiene scripts (`forge.py`, `eval.py`), un recibo de entrenamiento (`TRAINING_RECEIPT.json`) y un manifiesto, pero **no incluye el fichero `model.joblib`** que contendría el modelo entrenado. Por tanto, a día de la consulta, no es posible cargar el modelo desde Hugging Face; solo se dispone de la definición del pipeline y de los resultados reportados en el recibo.
+El propio autor indica que el scorer historico (TF-IDF con regresion logistica) y su generador permanecen en cuarentena, y que no se recomienda `joblib.load`, reentrenamiento ni publicacion futura del scorer. La model card conserva evidencia historica de un experimento de clasificacion sobre 5.620 filas etiquetadas, pero aclara que el artefacto `model.joblib` esta ausente del espejo revisado, por lo que los resultados no son reproducibles.
 
-## Especificaciones técnicas
+Por tanto, esta ficha documenta un artefacto de software historico, no un modelo de IA generativa. No dispone de arquitectura transformer, parametros, contexto ni capacidades de generacion. Cualquier evaluacion como modelo de lenguaje carece de sentido con la informacion disponible.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline scikit-learn: TfidfVectorizer + LogisticRegression |
-| Parametros totales | no disponible (modelo no publicado) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (vectorización TF-IDF sobre texto) |
-| Tipos de cuantizacion | no aplica (modelo clásico, no neuronal) |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache-2.0 (para los archivos de SZL en este repositorio) |
-| Formato de pesos | joblib (no publicado actualmente; ausente del listado de archivos) |
+| Arquitectura | no disponible (artefacto historico de software; scorer TF-IDF + regresion logistica en cuarentena) |
+| Parametros totales | no disponible (no es un modelo neuronal con pesos publicados) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (no hay pesos que cuantizar) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (declarada para los archivos SZL del repositorio) |
+| Formato de pesos | no disponible (el artefacto `model.joblib` esta ausente del espejo revisado; no hay safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline está compuesto por un `TfidfVectorizer` que transforma el texto de entrada en una representación numérica de frecuencia de términos, seguido de una regresión logística que produce una clasificación binaria: conformidad o violación de las reglas doctrinales. No se trata de una arquitectura transformer, MoE ni SSM; es un modelo clásico de aprendizaje automático.
+No existe una arquitectura de red neuronal publicada en este repositorio. La model card describe un scorer historico basado en TF-IDF y regresion logistica, entrenado con scikit-learn `1.9.0` sobre un host Replit de 2 vCPU, con semilla `20260721`. El recibo de entrenamiento (`TRAINING_RECEIPT.json`) reporta 5.620 filas etiquetadas por el checker (2.638 conformes y 2.982 infractoras) con una division estratificada 80/20. La fidelidad reportada frente al rule checker es de 1.0, y el resultado sobre parafrasis no vistas es de 0.8333 con N=12, una muestra historica muy pequena.
 
-Según el `TRAINING_RECEIPT.json`, el entrenamiento se realizó el 2026-07-21 con scikit-learn 1.9.0, sobre un host Replit de 2 vCPU y semilla 20260721. El conjunto de datos contenía 5.620 filas etiquetadas por el verificador de reglas (2.638 conformes, 2.982 violaciones), divididas en 80/20 estratificado. La fidelidad frente al verificador de reglas es 1.0, y la precisión en paráfrasis no vistas es 0.8333 con una muestra de N=12. No se emplearon técnicas de RLHF ni DPO; el proceso es supervisado y determinista.
+El autor subraya que estos datos son resultados reportados en el recibo, no mediciones nuevas de calidad, ni una evaluacion de LLM, ni un benchmark de Nemotron. El digest nombrado `model.joblib` (`d3f0cd7bebbb73fedbc9a0f098148f46f5834bf9184b43cd29b07f286a77ff5b`) no establece una ruta de carga publicada, y el artefacto esta ausente del snapshot revisado. La documentacion actual del proyecto canonico menciona comprobaciones deterministas de doctrina R1-R5 y testigos de envolvente E1-E10, pero deben permanecer solo en codigo fuente hasta que se verifique una publicacion vinculada a la fuente.
 
 ## Capacidades
 
-- Clasificación binaria de respuestas de texto según cinco reglas doctrinales (R1–R5).
-- Verificación determinista mediante la función `rule_check()` en `scripts/forge.py`, que actúa como referencia de verdad.
-- No genera texto, no razona, no ejecuta código ni soporta tool calling.
-- No es un modelo conversacional ni un asistente.
-- No se han documentado capacidades multilingües específicas.
-- No incluye modo de pensamiento, visión ni audio.
+- No ofrece generacion de texto, razonamiento, codigo ni matematicas: no hay checkpoint generativo ni modelo de lenguaje.
+- No soporta tool calling ni function calling: no existe runtime de inferencia publicado.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues declaradas.
+- No dispone de modo thinking, vision ni audio.
+- Unica funcion documentada: inspeccion de scripts historicos de conformidad de recetas y registros de recibos conservados en el repositorio.
+- El scorer y el generador historicos estan en cuarentena y no deben cargarse.
 
 ## Casos de uso
 
-- Control de calidad de salidas de LLM: el pipeline puede clasificar si una respuesta generada por un modelo de lenguaje cumple las reglas doctrinales de SZL, permitiendo filtrar o marcar respuestas no conformes en un flujo de producción.
-- Auditoría de conformidad en sistemas de gobernanza de IA: al ser determinista y auditable, sirve como registro de verificación para demostrar que una respuesta cumple ciertos criterios antes de su liberación.
-- Evaluación de recetas de inferencia local: en el contexto de SZL, se usa para validar que las respuestas de un modelo (por ejemplo, Nemotron 3 Nano 4B) se ajustan a las doctrinas definidas, sin necesidad de reentrenar el modelo grande.
-- Integración en pipelines de datos: puede incorporarse como paso de preprocesamiento o validación en flujos de ingestión de texto, clasificando automáticamente documentos o mensajes.
-- Pruebas de regresión en desarrollo de software: permite verificar que cambios en prompts o en el sistema no alteran la conformidad doctrinal de las respuestas.
-- Documentación de cumplimiento normativo: el recibo de entrenamiento y los scripts permiten trazar cómo se decidió la conformidad, útil para auditorías externas o internas.
+- Auditoria de artefactos historicos: revisar los scripts y recibos conservados en el snapshot `56c429886bf5ea98826bf99b27313626d70f01cc` para reconstruir la trazabilidad de un experimento de conformidad de recetas.
+- Verificacion de integridad documental: comparar hashes de registros y del artefacto nombrado para comprobar que coinciden con lo reportado, sin interpretarlos como autenticacion de autoria o correccion.
+- Estudio de practicas de publicacion responsable: analizar como el autor declara cuarentena, ausencia de artefacto y limites de uso en la propia model card.
+- Referencia para diseno de recibos de entrenamiento: usar el esquema de `TRAINING_RECEIPT.json` como ejemplo de documentacion de semilla, host, software y division de datos.
+- Analisis de gobernanza de artefactos: examinar `PROMOTION_READINESS_AUDIT.json` para entender que comprobaciones se exigen antes de promover un artefacto.
+- Formacion sobre riesgos de supply chain en Hugging Face: ilustrar como un listado con apariencia de modelo puede no contener pesos ni ruta de carga, y por que conviene verificar antes de integrar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de LLM (MMLU, HumanEval, GSM8K, etc.) porque este artefacto no es un modelo generativo. Los únicos datos de rendimiento disponibles provienen del recibo de entrenamiento:
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato numerico es el recibo historico del scorer, que no constituye un benchmark de modelo:
 
-| Metrica | Valor | Notas |
+| Metrica reportada en el recibo | Valor | Alcance |
 |---|---|---|
-| Fidelidad frente a rule_checker | 1.0 | Sobre el conjunto de validación |
-| Precisión en paráfrasis no vistas | 0.8333 | N=12, muestra pequeña |
-| Tamaño del conjunto de entrenamiento | 5.620 filas | 2.638 conformes, 2.982 violaciones |
-
-Estos valores no son comparables con benchmarks de LLM y deben interpretarse como una validación interna del clasificador de conformidad.
+| Fidelidad frente al rule checker | 1.0 | Experimento historico de conformidad de recetas |
+| Parafrasis no vistas | 0.8333 | N=12, muestra pequena |
+| Filas etiquetadas por el checker | 5.620 | 2.638 conformes, 2.982 infractoras |
+| Division | 80/20 estratificada | Semilla 20260721 |
 
 ## Requisitos de hardware
 
-- El modelo es un pipeline clásico de scikit-learn, por lo que se ejecuta en CPU sin necesidad de GPU.
-- El entrenamiento se realizó en un host Replit de 2 vCPU, lo que indica requisitos mínimos.
-- Para inferencia, basta con un entorno Python con scikit-learn y joblib instalados.
-- No se requieren tarjetas gráficas específicas (A100, H100, RTX 4090, etc.).
-- Despliegue típico: cargar el fichero `model.joblib` con `joblib.load()` y ejecutar `predict()` sobre nuevos textos. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI porque no es un modelo de red neuronal.
+- VRAM estimada para inferencia: no aplica; no hay pesos ni checkpoint cargable.
+- GPU recomendadas: no disponible; no existe runtime de inferencia publicado.
+- Compatibilidad con GPU de consumo: no aplica.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; el autor no establece ninguna ruta de carga aprobada.
+- Latencia y throughput: no disponible; el autor no reclama latencias de 10 ms ni resultados comparativos.
 
 ## Comparativa con modelos similares
 
-No disponible. Este artefacto no es un LLM y no existen modelos comparables estándar en la misma categoría (un clasificador de conformidad doctrinal basado en TF-IDF y regresión logística). No se pueden comparar parámetros, contexto, rendimiento ni licencia con alternativas de modelos de lenguaje.
+No disponible. No se conocen modelos comparables porque este repositorio no es un modelo de lenguaje ni un checkpoint de IA, sino un espejo historico de scripts y recibos. Compararlo con LLM, modelos de vision u otros artefactos de software carece de base tecnica con la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **No es un LLM**: no debe tratarse como Nemotron ni como un modelo generativo; cualquier intento de usarlo como chatbot fallará.
-- **Pesos no publicados**: el fichero `model.joblib` no está presente en el repositorio; el recibo menciona un hash sha256, pero el blob no se ha subido. Hasta que se publique, no es posible cargar el modelo.
-- **Muestra de validación pequeña**: la precisión en paráfrasis no vistas se calculó con solo 12 ejemplos, lo que limita la fiabilidad estadística de ese dato.
-- **Sesgo potencial**: el modelo se entrenó con datos etiquetados por un verificador de reglas; si esas reglas o las etiquetas contienen sesgos, el modelo los heredará.
-- **Licencia**: Apache-2.0 cubre los archivos de SZL en este repositorio, pero si se obtiene Nemotron por separado, se aplica la licencia de NVIDIA. No se republican pesos de NVIDIA aquí.
-- **Sin capacidad de generación**: no puede producir texto, código ni respuestas; solo clasifica texto preexistente.
-- **Contexto limitado**: al usar TF-IDF, no se modela el orden de las palabras ni relaciones semánticas profundas; puede fallar ante paráfrasis complejas o vocabulario no visto.
+- No es un modelo: el autor lo etiqueta como `not-a-checkpoint`; no hay pesos, checkpoint generativo ni ruta `from_pretrained`.
+- El scorer y el generador historicos estan en cuarentena; no se recomienda `joblib.load`, reentrenamiento ni publicacion futura del scorer.
+- El artefacto `model.joblib` esta ausente del espejo revisado; los resultados del recibo no son reproducibles desde el snapshot.
+- Los hashes identifican bytes de registros o artefactos nombrados, pero no autentican autoria, medicion ni correccion.
+- La fidelidad de 1.0 y el 0.8333 sobre N=12 son contexto historico, no garantias de calidad actual.
+- La observacion de un tag de Ollama en `BASE_MODEL_MANIFEST.json` no es un artefacto de pesos ni un vinculo base inmutable.
+- La licencia Apache-2.0 se declara para los archivos SZL del repositorio; no implica derechos sobre pesos inexistentes.
+- No se debe interpretar como modelo Nemotron ni como publicacion de NVIDIA; la referencia a Nemotron aparece solo para negar su presencia.
+- La revision del 30 de septiembre de 2026 leyo texto y registros inmutables sin descargar pesos ni ejecutar inferencia; no se repitio verificacion de firmas ni pruebas de runtime.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-nemo
-- Discusión sobre la clasificación como receta Ollama: https://huggingface.co/SZLHOLDINGS/szl-nemo/discussions/1
-- Página del producto SZL-Nemo: https://a-11-oy.com/nemo
-- Repositorio GitHub de SZL Holdings: https://github.com/szl-holdings
-- Código fuente de la versión del modelo en GitHub: https://github.com/szl-holdings/a11oy/tree/main/model_release/szl-nemo
-- Documentación para desarrolladores de SZL Holdings: https://holdings.a-11-oy.com/docs-site/developers/
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-nemo
+- Snapshot revisado: https://huggingface.co/SZLHOLDINGS/szl-nemo/tree/56c429886bf5ea98826bf99b27313626d70f01cc
+- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/szl-nemo/blob/56c429886bf5ea98826bf99b27313626d70f01cc/TRAINING_RECEIPT.json
+- Auditoria de preparacion para promocion: https://huggingface.co/SZLHOLDINGS/szl-nemo/blob/56c429886bf5ea98826bf99b27313626d70f01cc/PROMOTION_READINESS_AUDIT.json
+- Licencia: https://huggingface.co/SZLHOLDINGS/szl-nemo/blob/56c429886bf5ea98826bf99b27313626d70f01cc/LICENSE
+- Repositorio fuente: https://github.com/szl-holdings/szl-nemo
+- README canonico: https://github.com/szl-holdings/szl-nemo/blob/3860c3cb92cf5dee7f7f15635e878713330b219c/README.md
+- Evidencia en Forge: https://github.com/szl-holdings/szl-forge/blob/2b4d7a0f69e68d60cb0f35f09c9bac837d66acdc/nemo/card/README.md
+- Command Lab (Space): https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab

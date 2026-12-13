@@ -2,111 +2,93 @@
 
 ## Resumen
 
-Aura-1B es un sistema de IA neuro-simbólico publicado por el desarrollador Simonc-44 en Hugging Face bajo licencia MIT. A diferencia de un modelo de lenguaje convencional, se presenta como una arquitectura orquestada que separa el lenguaje natural, el cálculo matemático exacto y la memoria factual en módulos especializados, articulados por un orquestador central. Su regla de diseño declarada es "el modelo pequeño propone, el programa demuestra": aquello que no puede probarse se verifica o se rechaza, en lugar de generarse de forma especulativa. Está construido sobre el modelo base meta-llama/Llama-3.2-1B-Instruct, con un tamaño aproximado de 1.000 millones de parámetros.
+Aura-1B es un sistema de IA local desarrollado por Simonc-44 que combina un modelo de lenguaje de 1.000 millones de parámetros (fine-tune de `meta-llama/Llama-3.2-1B-Instruct`) con una capa de orquestación compuesta por siete agentes cognitivos, expertos simbólicos exactos y módulos de verificación. El objetivo declarado es mitigar las dos limitaciones clásicas de un LLM pequeño en CPU: la lentitud de generación (el autor cita ~14 tok/s) y la tendencia a la alucinación. La premisa de diseño es que el modelo pequeño propone y el programa demuestra; cualquier resultado no verificado se contrasta con una fuente o se rechaza.
 
-El sistema está orientado explícitamente a la ejecución local en CPU, sin necesidad de GPU, con un consumo de memoria RAM declarado de aproximadamente 1 GB. La distribución no sigue el formato habitual de pesos abiertos: el paquete se entrega como un contenedor cifrado (aura_system.aef.enc, 779 MB) protegido con AES-256-GCM y firmado con Ed25519, acompañado de un ejecutable ligero (Aura.exe) que verifica la integridad antes de arrancar. El secreto de descifrado no está publicado y debe solicitarse al autor, lo que condiciona por completo su reproducibilidad y uso en producción.
+El sistema no es un modelo monolítico entrenado desde cero, sino un envoltorio de inferencia sobre el cerebro de 1B que enruta cada consulta hacia el módulo adecuado: respuestas instantáneas en caché, resolución simbólica de matemáticas, fechas y unidades, un grafo de hechos, recuperación web con verificación y un sandbox de código. El modelo se distribuye en formato GGUF cuantizado Q4_K_M (807 MB) y se ejecuta mediante llama.cpp, sin necesidad de GPU.
 
-Su relevancia actual radica en la combinación de tres factores: despliegue en hardware de gama baja sin GPU, uso de técnicas neuro-simbólicas (Program-of-Thoughts, verificación CRITIC) para reducir la alucinación en tareas verificables, y una política de distribución sellada que prioriza la integridad del binario. En el momento de redactar esta ficha el repositorio acumula 0 descargas y 0 likes, por lo que se trata de un proyecto incipiente y sin adopción comunitaria documentada.
+La relevancia actual reside en su enfoque de "sistema frente a modelo": en lugar de competir en tamaño, Aura-1B busca comportarse como un modelo de 7-8B en tareas verificables (matemáticas, hechos anclados, código testeable) manteniendo la huella y la velocidad de un 1B. La licencia del repositorio Hugging Face es MIT, aunque el README del proyecto en GitHub muestra una insignia GPLv3, una discrepancia que conviene verificar antes de un uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Sistema neuro-simbólico orquestado; orquestador + módulos especializados (lenguaje, matemáticas exactas, memoria factual) sobre un LLM base transformer (Llama-3.2-1B-Instruct) |
-| Parametros totales | ~1.000 millones (1B, según modelo base y nomenclatura) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la model card (el modelo base Llama-3.2-1B-Instruct soporta hasta 128.000 tokens, pero no se confirma el valor efectivo en Aura-1B) |
-| Tipos de cuantizacion | No especificados; el repo usa la librería llama.cpp y etiqueta GGUF, pero el sistema se distribuye como contenedor cifrado (.aef.enc) |
-| Idiomas soportados | Francés (fr) e inglés (en) |
-| Licencia | MIT |
-| Formato de pesos | Contenedor sellado y cifrado aura_system.aef.enc (AES-256-GCM, PBKDF2 con 600.000 iteraciones, firma Ed25519); etiquetas GGUF/llama.cpp presentes |
+| Arquitectura | Transformer decoder-only (base: Llama-3.2-1B-Instruct) con orquestación multi-agente externa |
+| Parámetros totales | 1.000 millones (aproximado, heredado del modelo base) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Q4_K_M (807 MB) según la model card; otras no disponibles |
+| Idiomas soportados | Francés (fr), inglés (en) |
+| Licencia | MIT en Hugging Face; el README de GitHub muestra GPLv3 (discrepancia) |
+| Formato de pesos | GGUF (inferencia vía llama.cpp); distribución empaquetada en formato propietario `.aef` |
 
 ## Arquitectura y entrenamiento
 
-La model card describe Aura-1B como un sistema orquestado más que como un modelo monolítico. La arquitectura separa tres dominios: el procesamiento de lenguaje natural, el razonamiento matemático exacto y la memoria factual. El módulo de matemáticas emplea técnicas simbólicas citadas explícitamente en la documentación: AST (árboles de sintaxis abstracta), PAL (Program-Aided Language models) y PGS, de modo que los cálculos se ejecutan como programas en lugar de predecirse token a token. El módulo factual recurre a búsqueda web en directo y a verificación mediante el método CRITIC, de manera que los datos no verificados se rechazan en lugar de generarse.
+El modelo base es un transformer decoder-only de la familia Llama 3.2 con 1B parámetros, ajustado con instrucciones (`-Instruct`). Sobre ese cerebro, Aura-1B añade una arquitectura de sistema compuesta por: un orquestador de respuestas, un enrutador de preguntas, un módulo de respuestas instantáneas con caché, un experto simbólico, un resolvedor de fechas y unidades (PAL), un razonador de program-of-thoughts, un solver lógico, un sandbox de código, un módulo de recuperación web con verificación (DuckDuckGo), un grafo de hechos, siete agentes cognitivos y un servidor multi-LoRA. La inferencia se delega en llama.cpp.
 
-El modelo parte de un ajuste fino (finetune) de meta-llama/Llama-3.2-1B-Instruct, según los metadatos de Hugging Face. No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o DPO sobre el ajuste. Tampoco se detalla la arquitectura interna del orquestador ni cómo se enrutan las consultas entre módulos. Uno de los tags del repositorio menciona MiniCPM, lo que sugiere la presencia de componentes adicionales, pero la model card no aclara su función exacta. La innovación declarada no reside en el entrenamiento, sino en el empaquetado: un contenedor cifrado con verificación triple de SHA-256 (configuración, código y pesos) que rechaza el arranque si un solo byte ha sido alterado.
+No se especifican en la información disponible los detalles del entrenamiento del fine-tune: número de tokens, composición del dataset, uso de RLHF/DPO ni hiperparámetros. El sistema incorpora adaptadores LoRA y un servidor multi-LoRA, lo que sugiere una estrategia de especialización modular, pero no se detalla qué adaptadores se incluyen ni cómo se entrenaron. Tampoco se documenta una innovación de decodificación propia más allá de la orquestación y la verificación externa.
 
 ## Capacidades
 
-- Generación de texto en francés e inglés mediante el modelo base Llama-3.2-1B-Instruct.
-- Cálculo matemático exacto mediante ejecución de programas (AST, PAL, PGS) en lugar de predicción estadística; la model card cita como ejemplo el cálculo del cuadrado de 7 (resultado 49) y operaciones con porcentajes.
-- Resolución de operaciones con fechas y conversión de unidades de forma exacta, según la documentación.
-- Verificación factual con búsqueda web en directo y validación CRITIC, orientada a reducir la invención de datos.
-- Modo de razonamiento programático (Program-of-Thoughts) como estrategia central.
-- Ejecución en CPU sin GPU, con arranque en caché para runs posteriores.
-- Ejecución bajo línea de comandos mediante Aura.exe, pasando la consulta como argumento.
-- Verificación de integridad criptográfica y autenticidad en el arranque (3× SHA-256 + firma Ed25519).
-- No se documentan capacidades de tool calling genérico, function calling estándar, visión, audio ni modo de pensamiento explícito más allá del razonamiento programático descrito.
-- No se documentan capacidades de agente multi-paso más allá del enrutado interno entre módulos del propio sistema.
+- Generación de texto en francés e inglés con estilo ajustable mediante few-shot y edición de doble pasada.
+- Razonamiento matemático exacto y verificable mediante módulos simbólicos (por ejemplo, cálculo de cuadrados, fórmulas).
+- Resolución de fechas, unidades y conversiones con verificación programática.
+- Program-of-thoughts y resolución de restricciones lógicas.
+- Generación de código con verificación en sandbox (el autor la compara con un modelo de ~8B en código testeable).
+- Recuperación web en tiempo real (DuckDuckGo) con comprobación de pruebas y grafo de hechos para anclar respuestas.
+- Respuestas instantáneas en caché para preguntas frecuentes (0-5 ms según el autor).
+- Memoria conversacional en modo chat.
+- Soporte de adaptadores LoRA y servidor multi-LoRA.
+- No se documenta soporte de tool calling, function calling, visión, audio ni modo thinking explícito.
 
 ## Casos de uso
 
-- Cálculo aritmético y financiero local: el sistema resuelve operaciones exactas (porcentajes, fórmulas, conversiones) ejecutando programas en lugar de predecir, lo que lo hace adecuado para aplicaciones de escritorio que necesitan resultados verificables sin conexión a un servidor.
-- Asistente de escritorio sin GPU: al requerir aproximadamente 1 GB de RAM y no necesitar GPU, puede desplegarse en portátiles de gama baja, mini-PC o entornos de oficina donde no hay aceleradores disponibles.
-- Verificación de datos en tiempo real: gracias a la búsqueda web en directo y a la validación CRITIC, puede emplearse en flujos donde la información debe contrastarse contra fuentes actuales en lugar de depender del conocimiento congelado del entrenamiento.
-- Educación y tutoría de matemáticas: la ejecución simbólica permite mostrar el resultado exacto de un problema y, previsiblemente, el procedimiento, útil en herramientas de práctica para estudiantes de primaria y secundaria.
-- Automatización de tareas de línea de comandos: la interfaz Aura.exe con paso de consulta como argumento facilita integrarlo en scripts de shell o PowerShell para tareas repetitivas de cálculo y consulta.
-- Procesamiento de documentación interna con enfoque RAG: la etiqueta RAG del repositorio sugiere soporte para recuperación aumentada, útil para consultar manuales o bases de conocimiento locales manteniendo los datos en la máquina.
-- Despliegue en entornos con restricciones de red o de hardware: la ejecución local sin GPU y el contenedor sellado encajan en escenarios de borde o de intranet donde no se permite enviar datos a la nube.
+- Asistencia matemática y de unidades en local: el módulo simbólico resuelve operaciones y conversiones de forma exacta, lo que resulta adecuado para entornos educativos o de ingeniería donde no se toleran errores de cálculo.
+- Consultas factuales con verificación: la recuperación web más el grafo de hechos permiten responder preguntas de actualidad sin depender del corte de entrenamiento, útil en asistentes de escritorio.
+- Generación de código con validación en sandbox: el módulo de código ejecuta y comprueba las soluciones antes de devolverlas, lo que encaja en pipelines de prototipado rápido o scripts de automatización.
+- Despliegue en hardware sin GPU: con 807 MB en Q4_K_M y ~1 GB de RAM, puede ejecutarse en portátiles modestos o mini-PC para asistentes personales offline.
+- Atención al cliente de bajo coste en francés e inglés: la caché de respuestas instantáneas y el enrutador reducen la latencia en preguntas frecuentes, aunque el contexto y los idiomas están limitados.
+- Automatización de tareas de razonamiento lógico y restricciones: el solver lógico permite resolver problemas de planificación sencilla o validación de reglas en scripts locales.
+- Prototipado de sistemas multi-agente: la arquitectura de siete agentes y el servidor multi-LoRA sirven como base para experimentar con orquestación modular en investigación aplicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card únicamente ofrece una comparativa de rendimiento práctico frente a un modelo de 8B ejecutado en el mismo equipo, que se reproduce a continuación tal cual figura en la documentación del autor:
-
-| Métrica | Aura-1B | Un 8B en el mismo PC |
-|---|---|---|
-| Pregunta cotidiana (latencia) | 0,0–2,3 s | 30–60 s |
-| Matemáticas / fechas / unidades | Exacto (AST, PAL, PGS), según el autor | Alucina fuera de las estadísticas de entrenamiento |
-| Hechos | Web en directo + prueba CRITIC | Congelados a la fecha de entrenamiento |
-| RAM | ~1 GB | ~4,5 GB |
-| GPU | Ninguna requerida | Recomendada |
-
-Estos valores proceden exclusivamente de la model card y no han sido contrastados de forma independiente; deben interpretarse como afirmaciones del autor, no como resultados verificados.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye comparaciones cualitativas y de latencia declaradas por el autor (0,0-2,3 s frente a 30-60 s de un 8B en la misma máquina; ~1 GB de RAM frente a ~4,5 GB), pero no tablas con MMLU, HumanEval, GSM8K ni métricas estandarizadas verificables.
 
 ## Requisitos de hardware
 
-- RAM: aproximadamente 1 GB según la model card, frente a los ~4,5 GB que atribuye a un modelo de 8B en el mismo equipo.
-- GPU: no requerida. El sistema está diseñado para ejecutarse en CPU.
-- Compatibilidad con GPU de consumo: no aplica como requisito; el sistema prioriza explícitamente la ejecución sin acelerador. No se documenta soporte para RTX 4090, A100, H100 ni otras GPU concretas.
-- Opciones de despliegue: ejecución mediante el binario propietario Aura.exe sobre el contenedor aura_system.aef.enc. El repositorio está etiquetado con llama.cpp y GGUF, lo que sugiere compatibilidad con ese ecosistema, aunque no se detalla un procedimiento de despliegue alternativo (vLLM, TGI, Ollama) en la información disponible.
-- Latencia: 0,0–2,3 s para preguntas cotidianas según el autor; arranque instantáneo en ejecuciones con caché ya poblada.
-- Throughput: no disponible.
-- Almacenamiento: el contenedor sellado ocupa 779 MB (807 MB de "cerebro" según la descripción), más 8,2 MB del ejecutable y 110 bytes de firma.
+- VRAM: no requiere GPU; el cerebro Q4_K_M ocupa 807 MB y el sistema completo ~1 GB de RAM según el autor.
+- GPU recomendadas: no aplica (CPU-native); puede ejecutarse en cualquier CPU compatible con llama.cpp.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos ~1 GB de VRAM libre si se desea acelerar, aunque el diseño es para CPU.
+- Opciones de despliegue: llama.cpp (motor principal), instalador PowerShell en Windows, paquete Python con `uv`, y distribución en formato `.aef`.
+- Latencia y throughput: ~14 tok/s en el cerebro 1B en CPU según el autor; respuestas en caché de 0-5 ms y respuestas cotidianas de 0,0-2,3 s declaradas. No hay mediciones independientes.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para establecer una comparativa rigurosa con alternativas de la misma categoría, ya que no hay benchmarks públicos ni adopción medida. La model card solo compara Aura-1B con "un 8B genérico" sin nombrarlo ni aportar métricas reproducibles. A modo de referencia estructural:
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Aura-1B | ~1B (base Llama-3.2-1B-Instruct) | No disponible | LLM + orquestación multi-agente y verificación | MIT en HF (GPLv3 en GitHub) | Hugging Face + GitHub |
+| Llama-3.2-1B-Instruct | 1B | 128k (según Meta) | LLM puro | Llama 3.2 Community License | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32k (según Qwen) | LLM puro | Apache 2.0 | Hugging Face |
+| SmolLM2-1.7B-Instruct | 1,7B | 8k (según Hugging Face) | LLM puro | Apache 2.0 | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| Aura-1B | ~1B (base Llama-3.2-1B-Instruct) | No disponible | MIT | Contenedor cifrado .aef.enc; código fuente del orquestador en GitHub |
-| Llama-3.2-1B-Instruct | 1,23B | 128.000 tokens | Llama 3.2 Community License | Pesos abiertos en safetensors y GGUF |
-| Modelos pequeños tipo Qwen2.5-1.5B / Gemma-2-2B | 1,5B–2B | 32.000–128.000 tokens | Apache 2.0 / Gemma Terms | Pesos abiertos |
-
-La comparación con Llama-3.2-1B-Instruct es la más directa porque Aura-1B deriva de él, pero la diferencia clave es la distribución: Aura-1B no expone pesos abiertos, mientras que el modelo base sí. No se dispone de datos comparativos de rendimiento entre ellos.
+La comparación directa es difícil porque Aura-1B es un sistema y no solo un modelo; los datos de contexto de los alternativos provienen de sus model cards públicas y no se han verificado en esta ficha. No hay benchmarks comparativos disponibles para Aura-1B.
 
 ## Limitaciones y advertencias
 
-- El autor reconoce explícitamente en la model card que, en análisis profundo, conocimiento de nicho y lógica abstracta, un modelo de 8B ajustado supera a Aura-1B, porque esas competencias residen en los pesos y no en la orquestación simbólica. La hoja de ruta menciona LoRA y MEMIT como vías futuras para abordarlo.
-- El secreto de descifrado del contenedor no se publica y debe obtenerse del autor. Sin él, el archivo principal (.aef.enc) no es utilizable, lo que impide la reproducibilidad y limita gravemente el uso independiente.
-- La distribución sellada está pensada para bloquear la copia pasiva, pero el propio autor admite que no resiste a un ingeniero inverso determinado ni constituye un DRM absoluto.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de redactar la ficha, sin validación comunitaria ni revisiones de terceros.
-- El modelo solo declara soporte para francés e inglés; no se documenta castellano ni otros idiomas.
-- No se especifica la longitud de contexto efectiva en el sistema orquestado, por lo que no puede garantizarse el comportamiento en conversaciones largas.
-- Riesgo de alucinación reducido únicamente en dominios verificables (matemáticas, fechas, unidades, hechos con búsqueda web); en razonamiento abierto persiste el riesgo propio de un modelo de 1B.
-- La arquitectura orquestada introduce dependencia de módulos externos (búsqueda web en directo) cuyo comportamiento en producción no está documentado.
-- Aunque la licencia es MIT, la necesidad de obtener el secreto del autor para desplegar el sistema puede entrar en conflicto práctico con un uso comercial autónomo. El código del repositorio es abierto, pero el artefacto empaquetado no es totalmente libre en la práctica.
-- No se han publicado resultados de benchmarks estándar, por lo que no es posible evaluar de forma objetiva su rendimiento frente a alternativas.
+- El autor reconoce un límite honesto en análisis profundo no anclado: los pesos siguen siendo de 1B y el conocimiento de cola larga es limitado.
+- Riesgo de alucinación en tareas no cubiertas por los módulos de verificación (análisis abierto, conocimiento no anclado).
+- Idiomas limitados a francés e inglés; no se documenta soporte de castellano.
+- Longitud de contexto no especificada, lo que impide evaluar conversaciones o documentos largos.
+- Discrepancia de licencia entre Hugging Face (MIT) y GitHub (GPLv3); es imprescindible aclararla antes de un uso comercial.
+- El formato de distribución `.aef` es propietario y "sellado", lo que puede limitar la auditabilidad y la portabilidad.
+- Las afirmaciones de equivalencia con modelos de 7-8B son del autor y no están respaldadas por benchmarks públicos.
+- Dependencia de servicios externos (DuckDuckGo) para hechos en tiempo real, con posibles fallos de disponibilidad o cambios de API.
+- Proyecto con 0 descargas y 0 likes en Hugging Face en el momento de la consulta; madurez y mantenimiento no verificados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Simonc-44/aura-1b
-- Repositorio GitHub (código abierto del sistema): https://github.com/Simonc44/aura-1b
-- README completo del repositorio: https://github.com/Simonc44/aura-1b#readme
-- Releases (v0.1.0): https://github.com/Simonc44/aura-1b/releases
-- Licencia MIT: https://github.com/Simonc44/aura-1b/blob/main/LICENSE
+- Repositorio GitHub: https://github.com/Simonc44/aura-1b
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
-- Contenedor sellado: https://huggingface.co/Simonc-44/aura-1b/resolve/main/aura_system.aef.enc
-- Firma Ed25519: https://huggingface.co/Simonc-44/aura-1b/resolve/main/aura_system.aef.sig
-- Ejecutable: https://huggingface.co/Simonc-44/aura-1b/resolve/main/Aura.exe
+- README en francés: https://github.com/Simonc44/aura-1b/blob/main/README.fr.md
+- Workflow de tests: https://github.com/Simonc44/aura-1b/actions/workflows/tests.yml

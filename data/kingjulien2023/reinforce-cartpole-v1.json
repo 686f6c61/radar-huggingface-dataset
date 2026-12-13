@@ -38,32 +38,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "ITAC et les licences - Forumactif.com",
-      "url": "https://tirsportif.forumactif.com/t21233-itac-et-les-licences",
-      "snippet": "Oct 2, 2013 · Pour savoir comment se prennent les licences dans les différentes Ligues ou club, est ce que vous avez vos licences …"
-    },
-    {
-      "title": "julien-rsbrg/Reinforce-CartPole-v1 · Hugging Face",
-      "url": "https://huggingface.co/julien-rsbrg/Reinforce-CartPole-v1",
-      "snippet": "julien-rsbrg / Reinforce-CartPole-v1 like 0 Reinforcement LearningCartPole-v1reinforcecustom-implementationdeep-rl-classEval Results Model card FilesFiles and versions Community Use with library Edit model card Reinforce Agent playing CartPole-v1"
-    },
-    {
-      "title": "erreur de communication avec ITAC - Forumactif.com",
-      "url": "https://tirsportif.forumactif.com/t34700-erreur-de-communication-avec-itac",
-      "snippet": "Sep 4, 2024 · bonjour a tous ayant renouvelé ma licence 2024/2025 le 28/08/24 au bureaux de mon club STT le site EDEN me …"
-    },
-    {
-      "title": "REINFORCE on CartPole-v1 - aegean.ai",
-      "url": "https://aegean.ai/aiml-common/lectures/reinforcement-learning/policy-based-algorithms/reinforce/reinforce-cartpole/reinforce-cartpole",
-      "snippet": "Runnable policy-gradient agent trained on CartPole-v1 with live Weights & Biases tracking and a learning-curve plot."
-    },
-    {
-      "title": "prix des licences 2014/2015...info ou intox - Page 20",
-      "url": "https://tirsportif.forumactif.com/t22136p475-prix-des-licences-2014-2015-info-ou-intox",
-      "snippet": "Dec 4, 2012 · Dans le courrier de la fftir du 5 mai 2014 (cf lien ci dessous), Monsieur Crochard parle du prix des licences des autres …"
+      "task": "reinforcement-learning",
+      "dataset": "CartPole-v1",
+      "metric": "mean_reward",
+      "value": 476.25
     }
-  ]
+  ],
+  "sources": []
 }

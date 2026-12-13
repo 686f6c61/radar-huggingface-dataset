@@ -2,99 +2,96 @@
 
 ## Resumen
 
-Cross-Cohort Heart Disease Detection es un conjunto de pipelines de scikit-learn congelados, publicados como artefactos de investigacion del articulo *Cross-Cohort Heart Disease Detection Using Interpretable and Calibration-Aware Machine Learning* (I3CSET-2026, Paper 473), firmado por Kanhaiya Kumar Sahani, Anurag Kumar Ojha y Asad Khan, con la mentoria de Shanu Verma en el Departamento de Tecnologia de la Informacion del Galgotias College of Engineering and Technology (Greater Noida). No es un modelo generativo ni una red neuronal: son cuatro pipelines clasicos (regresion logistica L2 y random forest) serializados con joblib, cada uno con su preprocesado completo (imputacion, escalado y one-hot encoding) y ajustados una sola vez sobre los 303 registros del cohorte Cleveland del dataset UCI Heart Disease.
+`cross-cohort-heart-disease` es un conjunto de pipelines de scikit-learn congelados, publicados por Kanhaiya Kumar Sahani, Anurag Kumar Ojha y Asad Khan (Galgotias College of Engineering and Technology, Greater Noida) junto con el articulo *Cross-Cohort Heart Disease Detection Using Interpretable and Calibration-Aware Machine Learning* (I3CSET-2026, Track 7). No es un modelo de lenguaje ni una red neuronal: son clasificadores tabulares binarios que estiman la probabilidad de enfermedad arterial coronaria angiografica a partir de 10 o 13 variables clinicas del dataset UCI Heart Disease.
 
-El objetivo del trabajo es evaluar la transferibilidad entre cohortes de un modelo entrenado en Cleveland y aplicado sin reentrenamiento a Hungary (294 registros), Switzerland (123) y Long Beach VA (200). La variante principal, `portable_logistic.joblib`, usa solo 10 predictores portables y obtiene un AUC de 0,875 en validacion cruzada interna y de 0,815 en el conjunto externo agrupado (617 registros), con un Brier de 0,179. El otro eje del articulo es la calibracion: el modelo mantiene la capacidad de ranking pero la calibracion no transfiere, con una infraprediccion severa del riesgo en la cohorte suiza (prevalencia del 93,5 %, intercepto de calibracion de 2,968 y pendiente de 0,585).
+El objetivo del trabajo es evaluar la transferibilidad entre cohortes: el modelo se entrena una sola vez con los 303 registros de Cleveland y se congela, para despues aplicarse sin reentrenamiento sobre Hungary (294), Switzerland (123) y Long Beach VA (200). El modelo principal es una regresion logistica L2 con 10 predictores "portables" (los disponibles en las cuatro cohortes), y se compara con un random forest de 500 arboles y con variantes de 13 predictores.
 
-Es relevante ahora como referencia metodologica reproducible para quien trabaje en validacion externa y calibracion de modelos tabulares clinicos, y como ejemplo de publicacion de artefactos con manifiesto de ejecucion (semilla, versiones de paquetes y hashes de datos). El autor advierte explicitamente que es un prototipo de investigacion sobre un benchmark de 1988 y que no debe usarse en clinica.
+Su relevancia es metodologica mas que de producto: documenta con intervalos de confianza bootstrap, Brier score y parametros de calibracion (intercept y slope) que la capacidad de ranking se transfiere solo parcialmente y que la calibracion no se transfiere en absoluto. Es un ejemplo util de validacion externa honesta, publicado como artefactos reproducibles con manifiesto de ejecucion (semilla, versiones de paquetes, hashes de datos).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipelines de scikit-learn: regresion logistica L2 (C = 1, solver liblinear) y random forest (500 arboles, profundidad 5, min leaf 5) |
-| Parametros totales | No disponible (no se publica el numero de coeficientes ni de nodos de los arboles) |
+| Arquitectura | Pipelines de scikit-learn: regresion logistica L2 (liblinear, C=1) y random forest (500 arboles, profundidad 5, hoja minima 5), con imputacion, escalado y one-hot encoding integrados |
+| Parametros totales | No disponible (modelos tabulares; el random forest tiene 500 arboles, la logistica 10 o 13 coeficientes mas intercept) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (entrada tabular de 10 o 13 predictores) |
-| Tipos de cuantizacion | No disponible (no aplica; los artefactos son joblib, no pesos de red) |
-| Idiomas soportados | No disponible (no procesa lenguaje natural) |
+| Longitud de contexto | No aplica (entrada tabular de 10 o 13 columnas por registro) |
+| Tipos de cuantizacion | No disponible (no se publican variantes cuantizadas) |
+| Idiomas soportados | No disponible (no procesa texto) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | joblib (`.joblib`), con `run_manifest.json` de metadatos |
+| Formato de pesos | `.joblib` (objetos `Pipeline` serializados de scikit-learn 1.9.1) |
 
 ## Arquitectura y entrenamiento
 
-Cada artefacto es un `Pipeline` completo de scikit-learn que encadena imputacion de valores faltantes (medianas o modas de Cleveland), escalado, codificacion one-hot y clasificador. Hay dos familias: regresion logistica L2 con C = 1 y solver liblinear, y random forest de 500 arboles con profundidad maxima 5 y minimo de 5 muestras por hoja. Se publican cuatro variantes: `portable_logistic` y `portable_rf` con 10 predictores portables (age, trestbps, chol, thalach, oldpeak, sex, cp, fbs, restecg, exang), y `full_logistic` y `full_rf` con 13 predictores, que anaden slope, ca y thal.
+Cada archivo `.joblib` es un `Pipeline` completo de scikit-learn que encadena imputacion (medianas o modas de Cleveland para valores ausentes), escalado, codificacion one-hot de variables categoricas y el clasificador final. Se ajusto una unica vez sobre los 303 registros de Cleveland (45,9 % con enfermedad) y se congelo; no se reajusto en las cohortes externas. El desbalanceo no se trato con sobremuestreo ni ponderacion de clases, y no se realizo busqueda de hiperparametros.
 
-El desarrollo usa exclusivamente los 303 registros de Cleveland (45,9 % con enfermedad), con validacion cruzada estratificada de 5 pliegues repetida 10 veces y el preprocesado ajustado dentro de cada pliegue. Los modelos se congelan tras ese ajuste y se evaluan sin reentrenamiento en Hungary, Switzerland y Long Beach VA. El desenlace es enfermedad arterial coronaria angiografica (`num` > 0, al menos 50 % de estrechamiento). No se aplico sobremuestreo, ponderacion de clases ni busqueda de hiperparametros, lo que hace el resultado directamente interpretable pero limita el ajuste fino. El manifiesto de ejecucion registra semilla, versiones de paquetes (scikit-learn 1.9.1) y hashes de los datos.
+La validacion interna emplea validacion cruzada estratificada de 5 pliegues repetida 10 veces, con el preprocesamiento ajustado dentro de cada pliegue para evitar fuga de informacion. El desenlace es enfermedad coronaria angiografica (`num` > 0, al menos 50 % de estenosis). Los intervalos de confianza se obtienen con 2000 remuestreos bootstrap. El repositorio incluye `run_manifest.json` con semilla, versiones de paquetes y hashes de los datos de la ejecucion, lo que permite reproducir los artefactos.
 
 ## Capacidades
 
-- Clasificacion tabular binaria: estima la probabilidad de enfermedad arterial coronaria a partir de 10 o 13 variables clinicas codificadas segun UCI.
-- Salida probabilistica calibrada en el dominio de desarrollo: `predict_proba` devuelve la probabilidad de enfermedad, con Brier de 0,143 en validacion interna.
-- Interpretabilidad directa: los coeficientes de la regresion logistica permiten leer la contribucion de cada predictor sin tecnicas post hoc.
-- Robustez a valores faltantes: acepta `NaN` y los imputa con medianas o modas de Cleveland.
-- Analisis de calibracion: el articulo reporta intercepto y pendiente de calibracion por cohorte, lo que permite planificar recalibracion local.
+- Clasificacion binaria tabular: estima la probabilidad de enfermedad coronaria a partir de 10 variables portables (edad, presion arterial en reposo, colesterol, frecuencia cardiaca maxima, oldpeak, sexo, tipo de dolor toracico, glucemia en ayunas, electrocardiograma en reposo y angina inducida por ejercicio).
+- Variante ampliada de 13 predictores que anade `slope`, `ca` y `thal`, con mayor dependencia de la cohorte de origen.
+- Gestion de valores ausentes: acepta `NaN` y los imputa con medianas o modas de Cleveland.
+- Salida calibrada en origen: `predict_proba` devuelve probabilidades, acompanadas de metricas de calibracion (Brier, intercept, slope) en la model card.
+- Interpretabilidad directa en la variante logistica: coeficientes inspeccionables por predictor.
 - No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues.
 
 ## Casos de uso
 
-- Validacion externa de modelos clinicos tabulares: sirve como linea base reproducible para comparar el rendimiento entre cohortes de un mismo problema, ya que los pipelines estan congelados y el manifiesto fija semilla y versiones.
-- Estudio de calibracion y recalibracion: el intercepto y la pendiente por cohorte permiten demostrar por que un modelo con AUC estable puede infraestimar el riesgo en poblaciones con prevalencia distinta, y practicar recalibracion local antes de desplegar.
-- Docencia en machine learning clinico: el ejemplo de uso con un `DataFrame` de 10 columnas es un caso minimo para explicar pipelines, imputacion, one-hot encoding y evaluacion con AUC y Brier.
-- Investigacion sobre transporte de modelos entre hospitales: comparar la variante portable (10 predictores) con la completa (13) cuantifica el coste de prescindir de slope, ca y thal, variables no disponibles en todos los centros.
-- Auditoria de sesgo por subgrupos: el articulo reporta sensibilidad de 0,400 en mujeres frente a 0,754 en hombres en el conjunto externo, lo que lo convierte en un caso de estudio para analisis de equidad con tamanos muestrales pequeños.
-- Reproducibilidad de artefactos: el par `joblib` mas `run_manifest.json` es una plantilla para publicar modelos de scikit-learn con trazabilidad de versiones y hashes de datos.
-- Prototipado rapido de triaje tabular en entornos sin GPU: al ser inferencia puramente CPU y de tamano despreciable (repo de 0,0 GB), se puede integrar en scripts de analisis sin infraestructura adicional.
+- Investigacion metodologica sobre validacion externa: usar los pipelines congelados como referencia reproducible para comparar tecnicas de recalibracion (Platt scaling, regresion isotonica) sobre las cohortes de Hungary, Switzerland y Long Beach VA.
+- Docencia en ciencia de datos clinica: el par logistico/random forest con y sin predictores portables sirve para ilustrar fuga de informacion, seleccion de variables y el impacto de la calibracion en un caso real con 617 registros externos.
+- Prototipado de calculadoras de riesgo: la demo de Hugging Face Spaces muestra como exponer `predict_proba` en una interfaz de calculadora, util como plantilla para aplicaciones de triaje no clinico.
+- Analisis de sesgo por subgrupos: la diferencia de sensibilidad externa (0,400 en mujeres frente a 0,754 en hombres) permite practicar auditorias de equidad, aunque el propio autor advierte que solo 25 mujeres externas tenian enfermedad.
+- Benchmark de pipelines tabulares: comparar el rendimiento de la logistica L2 frente al random forest en regimen de baja dimensionalidad y muestra pequena (303 registros) con datos de dominio publico.
+- Integracion en cuadernos de analisis retrospectivo: cargar el `.joblib` con `hf_hub_download` y `joblib.load` para puntuar cohortes historicas propias y estudiar la deriva de calibracion entre centros.
 
 ## Benchmarks y rendimiento
 
-Resultados del modelo portable logistico publicados en la model card:
+Resultados publicados para el modelo logistico portable (punto de corte 0,50; IC del 95 % por bootstrap con 2000 remuestreos):
 
-| Evaluacion | Registros | AUC (IC 95 %) | Brier | Sensibilidad | Especificidad | Intercepto cal. | Pendiente cal. |
+| Evaluacion | Registros | AUC (IC 95 %) | Brier | Sensibilidad | Especificidad | Intercept cal. | Slope cal. |
 |---|---|---|---|---|---|---|---|
-| Cleveland (CV interna) | 303 | 0,875 (0,835-0,913) | 0,143 | 0,755 | 0,841 | -0,046 | 0,972 |
-| Hungary | 294 | 0,877 (0,832-0,919) | 0,135 | 0,783 | 0,814 | -0,551 | 0,909 |
-| Switzerland | 123 | 0,766 (0,620-0,899) | 0,267 | 0,609 | 0,625 | 2,968 | 0,585 |
-| Long Beach VA | 200 | 0,722 (0,642-0,797) | 0,188 | 0,785 | 0,529 | 0,664 | 0,488 |
-| Externo agrupado | 617 | 0,815 (0,780-0,848) | 0,179 | 0,730 | 0,749 | 0,405 | 0,702 |
+| Cleveland (VC interna) | 303 | 0,875 (0,835–0,913) | 0,143 | 0,755 | 0,841 | −0,046 | 0,972 |
+| Hungary | 294 | 0,877 (0,832–0,919) | 0,135 | 0,783 | 0,814 | −0,551 | 0,909 |
+| Switzerland | 123 | 0,766 (0,620–0,899) | 0,267 | 0,609 | 0,625 | 2,968 | 0,585 |
+| Long Beach VA | 200 | 0,722 (0,642–0,797) | 0,188 | 0,785 | 0,529 | 0,664 | 0,488 |
+| Externo agrupado | 617 | 0,815 (0,780–0,848) | 0,179 | 0,730 | 0,749 | 0,405 | 0,702 |
 
-Sensibilidad y especificidad con umbral de 0,50; intervalos de confianza por bootstrap con 2.000 remuestreos. No se publican resultados de las variantes random forest ni de los modelos completos de 13 predictores en la informacion disponible.
+No se han publicado en la informacion disponible resultados del random forest ni de las variantes de 13 predictores, ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia es en CPU y el repositorio ocupa 0,0 GB.
-- GPU: no requiere ninguna. Cualquier CPU capaz de ejecutar scikit-learn sirve; para lotes grandes conviene una maquina con varios nucleos.
-- GPU de consumo: irrelevante para este modelo; no hay version acelerada por GPU.
-- Despliegue: carga directa con `joblib.load` en Python, o servicio HTTP envolviendo el pipeline. No aplican vLLM, llama.cpp, Ollama ni TGI, que estan pensados para modelos de lenguaje.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por la naturaleza del modelo (regresion logistica y bosque de 500 arboles de profundidad 5) la inferencia por registro es del orden de microsegundos a pocos milisegundos, pero no se cita una cifra medida.
-- Requisito critico: usar scikit-learn 1.9.1, la version registrada en `run_manifest.json`, para evitar avisos y posibles incompatibilidades de deserializacion.
+- Inferencia en CPU: los pipelines de scikit-learn no requieren GPU; un solo nucleo basta para puntuar registros individuales y un portatil convencional procesa las 617 filas externas en menos de un segundo.
+- Memoria: el repositorio ocupa 0,0 GB; el random forest de 500 arboles de profundidad 5 es el artefacto mas pesado y cabe holgadamente en menos de 100 MB de RAM.
+- GPU recomendadas: no aplica; no hay soporte de aceleracion por GPU en estos artefactos.
+- Despliegue: `joblib` + scikit-learn 1.9.1 (version indicada en `run_manifest.json`), servible mediante FastAPI, Flask o Gradio; la demo oficial usa Hugging Face Spaces.
+- Latencia y throughput: no se han publicado mediciones; por la naturaleza del modelo (regresion logistica de 10 coeficientes) la latencia por peticion es del orden de microsegundos a milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | AUC externo | Licencia | Disponibilidad |
+| Modelo | Tipo | Predictores | Cohorte de entrenamiento | AUC externo agrupado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Cross-Cohort Heart Disease (portable logistic) | Regresion logistica L2 sobre 10 predictores | No disponible | No aplica | 0,815 (agrupado, 617 registros) | CC BY 4.0 | Hugging Face y GitHub |
-| Cross-Cohort Heart Disease (portable RF) | Random forest 500 arboles, profundidad 5 | No disponible | No aplica | No disponible | CC BY 4.0 | Hugging Face y GitHub |
-| Cross-Cohort Heart Disease (full logistic) | Regresion logistica L2 sobre 13 predictores | No disponible | No aplica | No disponible | CC BY 4.0 | Hugging Face y GitHub |
-| Cross-Cohort Heart Disease (full RF) | Random forest sobre 13 predictores | No disponible | No aplica | No disponible | CC BY 4.0 | Hugging Face y GitHub |
+| Este modelo (logistica portable) | Regresion logistica L2 | 10 | Cleveland (303) | 0,815 | CC BY 4.0 | Hugging Face + GitHub |
+| Este modelo (random forest portable) | Random forest | 10 | Cleveland (303) | No disponible | CC BY 4.0 | Hugging Face + GitHub |
+| Este modelo (logistica completa) | Regresion logistica L2 | 13 | Cleveland (303) | No disponible | CC BY 4.0 | Hugging Face + GitHub |
+| Framingham Risk Score | Ecuacion de riesgo clinico | Factores clasicos (edad, sexo, colesterol, tabaco, presion) | Framingham | No disponible en esta ficha | Uso clinico publico | Publicaciones clinicas |
 
-No se dispone de datos de benchmarks de modelos de terceros sobre las mismas cohortes en la informacion proporcionada, por lo que no se puede establecer una comparacion cuantitativa con alternativas externas.
+No se dispone de comparaciones directas con otros modelos publicados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La calibracion no transfiere entre cohortes: en Switzerland (prevalencia del 93,5 %) el riesgo se infrapredice de forma severa (intercepto 2,968, pendiente 0,585). Es obligatorio recalibrar con datos locales antes de cualquier uso en un centro nuevo.
-- Los datos proceden de aproximadamente 1988 y de pacientes ya derivados a angiografia; no es una herramienta de cribado poblacional.
-- La sensibilidad externa fue de 0,400 en mujeres frente a 0,754 en hombres. Solo 25 mujeres externas tenian enfermedad, por lo que es una senal para investigar mas, no una prueba de sesgo.
-- No hay datos de etnia ni socioeconomicos, ni validacion prospectiva.
-- El modelo no se reentreno en las cohortes externas y no se aplico ponderacion de clases ni busqueda de hiperparametros, lo que limita el ajuste al desbalance.
-- Riesgo de alucinacion: no aplica en el sentido de modelos generativos, pero si existe riesgo de extrapolacion silenciosa si se alimenta con distribuciones de entrada muy distintas a las de Cleveland.
-- Licencia CC BY 4.0: permite uso comercial con atribucion, pero la model card declara explicitamente que es un prototipo de investigacion y no apto para uso clinico; esa advertencia prevalece sobre cualquier habilitacion legal.
-- Seguridad de carga: solo deben cargarse los `.joblib` desde fuentes de confianza, ya que la deserializacion de joblib puede ejecutar codigo arbitrario.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de adopcion ni mantenimiento por parte de terceros.
+- Prototipo de investigacion sobre un benchmark de 1988; el propio autor indica explicitamente que no es apto para uso clinico.
+- La calibracion no se transfiere: en la cohorte suiza (93,5 % de prevalencia) el riesgo se subestima gravemente (intercept 2,968, slope 0,585). Es obligatorio recalibrar con datos locales antes de cualquier uso en un centro nuevo.
+- Los pacientes ya habian sido derivados a angiografia, por lo que no es una herramienta de cribado poblacional.
+- Sensibilidad externa de 0,400 en mujeres frente a 0,754 en hombres; solo 25 mujeres externas tenian enfermedad, de modo que es una senal de alerta, no una prueba de sesgo.
+- Sin datos de etnia ni nivel socioeconomico y sin validacion prospectiva.
+- Rendimiento externo desigual: AUC 0,722 en Long Beach VA y 0,766 en Switzerland frente a 0,877 en Hungary.
+- La variante de 13 predictores depende de variables no disponibles en todas las cohortes, lo que limita su portabilidad.
+- Cargar archivos `.joblib` de fuentes no confiables es un riesgo de seguridad por deserializacion; usar solo los artefactos del repositorio oficial y la version de scikit-learn indicada en el manifiesto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/anurag2004/cross-cohort-heart-disease
+- Demo y calculadora de riesgo: https://huggingface.co/spaces/anurag2004/cross-cohort-heart-disease
 - Codigo, datos y resultados completos: https://github.com/intojhanurag/cross-cohort-heart-disease
 - Dataset UCI Heart Disease: https://doi.org/10.24432/C52P4X
-- Referencia del dataset: Janosi A, Steinbrunn W, Pfisterer M, Detrano R. *Heart Disease.* UCI Machine Learning Repository, 1989.

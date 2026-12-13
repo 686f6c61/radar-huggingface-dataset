@@ -2,96 +2,95 @@
 
 ## Resumen
 
-FlowHMR es un modelo de captura de movimiento monocular (motion capture, MoCap) que reconstruye movimiento humano en el espacio SMPL-H a partir de vídeo RGB monoculo. Lo publica el autor ZeyuLing dentro del proyecto Motius/FlowHMR, y el artefacto de esta ficha corresponde al checkpoint "Latest", obtenido tras un post-entrenamiento PHC+ GRPO sobre el checkpoint "Base". El modelo resuelve el problema clásico de video-to-motion sin marcadores ni sensores: una sola cámara es suficiente para estimar secuencias de pose y forma corporal.
+FlowHMR Latest es un modelo de captura de movimiento monocular (motion capture, MOCAP) desarrollado por ZeyuLing que reconstruye movimiento humano en el espacio de parametros SMPL-H de 491 dimensiones a partir de video RGB monocular. No es un modelo de lenguaje: es un modelo de vision especializado en video-to-motion, con arquitectura de flow matching nativa y 460 millones de parametros (0,46B). La revision publicada corresponde al checkpoint "Latest", obtenido tras un post-entrenamiento con PHC+ y GRPO sobre el checkpoint "Base".
 
-Técnicamente se trata de un modelo de 0,46B parámetros (460.399.159 según los pesos safetensors) entrenado con flow matching nativo sobre una representación de movimiento de 491 dimensiones, con SMPL-H de 52 articulaciones y 16 parámetros de forma. Procesa tokens de (T, 3072) a 30 fps y trabaja con recortes/relleno de 360 fotogramas. El repo ocupa 9,7 GB porque el bundle incluye, además de los safetensors de inferencia, los pesos de varios componentes front-end (YOLOX, VGGT-Omega, SAM-3D-Body y MHR) junto con estadísticas de movimiento y procedencia de origen.
+El modelo resuelve el problema de estimar rotaciones articulares, forma corporal y traslacion global de una persona a partir de una unica camara, generando secuencias temporales coherentes. Su interes actual radica en que integra en un unico paquete de inferencia el frontend completo (YOLOX para deteccion, VGGT-Omega para estimacion de camara y SAM-3D-Body para caracteristicas) junto con los pesos del modelo generativo, de modo que no requiere un checkout externo del repositorio original de FlowHMR.
 
-Su relevancia es la de una pipeline de captura de movimiento end-to-end reproducible: tracking de persona, estimación de cámara, extracción de características y decodificación de malla corporal en una sola API (`infer_monocular_motion_capture`). No es un modelo de lenguaje: no genera texto ni código, y sus "capacidades" se refieren exclusivamente a reconstrucción de movimiento, cámara y contacto.
+La licencia es de tipo research-nonprofit (flowhmr-research-nonprofit), lo que restringe el uso comercial. El modelo se distribuye en formato safetensors con un repositorio de 9,7 GB, y el modelo corporal SMPL-H con licencia debe aportarse por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de flow matching nativo; no se detalla la topologia interna de red en la informacion disponible |
+| Arquitectura | Flow matching sobre representacion de movimiento (no transformer de lenguaje); frontend con YOLOX, VGGT-Omega y SAM-3D-Body |
 | Parametros totales | 460.399.159 (0,46B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; ventana temporal de 360 fotogramas (crop/padding) a 30 fps |
-| Tipos de cuantizacion | No disponible (se entrenó e infiere en FP32) |
-| Idiomas soportados | No aplica / no disponible |
-| Licencia | flowhmr-research-nonprofit (licencia de investigacion sin animo de lucro) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | ventanas de entrenamiento de 360 frames a 30 fps (12 s); inferencia sobre secuencias completas mediante keyframes de camara |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de vision/motion, no linguistico) |
+| Licencia | flowhmr-research-nonprofit (research, no comercial) |
 | Formato de pesos | safetensors |
-
-Datos adicionales: representación de movimiento SMPL-H de 491 dimensiones, 52 articulaciones, 16 parámetros de forma; tokens de entrada (T, 3072); SHA256 del checkpoint Latest `b7eb06b119feaf5ad7287bafdb2fff38d42dfc22ea9d256f8cdd2ada26dfc53a`.
+| Representacion de salida | SMPL-H de 491 dimensiones (52 joints, 16 parametros de forma) |
+| Frecuencia nativa | 30 fps |
+| Tamano del repositorio | 9,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se entrena con flow matching de objetivo x1 y muestreo temporal logit-normal (media −0,8, desviación 0,8). La función de pérdida combina términos SmoothL1 para velocidad XZ de la raíz, posición Y de la raíz, posiciones articulares locales, rotaciones, forma y contacto, junto con pérdidas de rotación FK y consistencia, con pesos 10/10/10/10/1/4/5/5 y máscaras que excluyen el relleno. El entrenamiento usa AdamW, recorte de gradiente (10) y LR coseno de 1e-4 a 1e-5, en FP32 (`mixed_precision='no'`). La receta pública son 250.000 iteraciones, equivalentes a las 25 épocas oficiales de 10.000 iteraciones; con 8 procesos se alcanza el batch global oficial de 64.
+El modelo emplea flow matching como paradigma generativo para producir secuencias de movimiento en el espacio SMPL-H de 491 dimensiones. La inferencia se realiza con un sampler Euler (20 pasos en la demo publicada, CFG 1, seed 0). El pipeline integra un frontend de percepcion compuesto por YOLOX para el seguimiento de bounding boxes, VGGT-Omega para la estimacion de camara (muestreo cada 100 frames con interpolacion de keyframes) y SAM-3D-Body para la extraccion de caracteristicas. Las caracteristicas se empaquetan en tokens de forma (T, 3072) que alimentan al modelo generativo.
 
-En datos, el corpus de entrenamiento oficial no es público: se esperan shards WebDataset en formato oficial agrupando `motion.npz`, `camera.npz`, `bbox.npz`, `feature.pt` y metadatos. El adaptador `FlowHMRDataset` aplica conversión de cámara/mundo, FK de SMPL-H, codificación de 491 dimensiones, recorte/relleno a 360 fotogramas y un 10% de dropout de características, conservando todas las articulaciones de la mano. Reemplazar los datos constituye un nuevo entrenamiento, no una reproducción exacta del dataset original. La pipeline de inferencia integra front-ends preentrenados: YOLOX para detección de persona, VGGT-Omega para cámaras, SAM-3D-Body para extracción de características y MHR. Esta release implementa el entrenamiento base; el entrenamiento PHC+ GRPO queda fuera de su alcance.
+El entrenamiento se realiza sobre ventanas de 360 frames a 30 fps. La version "Base" corresponde al entrenamiento base de flow matching, mientras que "Latest" incorpora un post-entrenamiento con PHC+ y GRPO (optimizacion por preferencias) que segun el autor mejora la calidad de la inferencia. El release implementa el entrenamiento base; el entrenamiento PHC+ GRPO queda fuera del alcance del paquete publicado. La model card documenta hashes SHA256 de los checkpoints oficial y del safetensors de inferencia, asi como un frontend compartido entre Base y Latest, lo que permite comparaciones reproducibles entre ambos.
 
 ## Capacidades
 
-- Captura de movimiento monocular: reconstruye parámetros SMPL-H de cuerpo completo desde vídeo RGB de una sola cámara.
-- Codificación de 491 dimensiones: cubre pose, forma, rotaciones, contacto y raíz en una representación unificada.
-- Conserva todas las articulaciones de la mano (no se descartan las manos en la codificación).
-- Entrada alternativa por características precalculadas: `infer_from_feature(tokens, camera_RT)` acepta tokens (T, 3072) y transformadas OpenCV mundo-a-cámara a 30 fps.
-- Transcodificación y tracking de vídeo: `infer_v2m` transcodifica el vídeo, sigue a la persona con YOLOX, predice cámaras con VGGT-Omega y extrae características SAM.
-- Post-proceso opcional: `postprocess=True` activa la limpieza upstream de contacto e IK para una semilla.
-- Determinismo por semilla: la inferencia se ejecuta con `seeds=[0]`, 20 pasos Euler y CFG 1 en los ejemplos oficiales.
-- No soporta generación de texto, tool calling, agentes ni capacidades multilingües: no es un modelo de lenguaje.
+- Captura de movimiento monocular: reconstruccion de rotaciones articulares, forma y traslacion global desde video RGB de una sola camara.
+- Salida SMPL-H de 491 dimensiones con 52 articulaciones y 16 parametros de forma.
+- Generacion temporal coherente de secuencias largas (demo de 750 frames, 25 segundos a 30 fps).
+- Estimacion de camara integrada mediante VGGT-Omega con muestreo de keyframes e interpolacion.
+- Deteccion y seguimiento de persona mediante YOLOX y extraccion de caracteristicas con SAM-3D-Body.
+- Inferencia desde caracteristicas precalculadas mediante `infer_from_feature(tokens, camera_RT)`.
+- Reconstruccion de malla SMPL-H incluida en el paquete Motius, sin necesidad de checkout externo.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades linguisticas o de audio.
 
 ## Casos de uso
 
-- Producción de animación sin traje de captura: a partir de vídeo monoculo de un actor se obtienen secuencias SMPL-H listas para retargeting en motores de animación, reduciendo el coste frente a sistemas de marcadores.
-- Análisis biomecánico y deportivo: el modelo estima pose, forma y contacto del pie, lo que permite estudiar zancada y apoyos a 30 fps desde una cámara estándar.
-- Reconstrucción de movimiento para VFX: la pipeline integra estimación de cámara (VGGT-Omega) y extracción de características (SAM-3D-Body), útil para alinear personajes digitales con el plano original.
-- Teleoperación y avatares en tiempo de generación: los tokens (T, 3072) y las transformadas de cámara permiten decodificar movimiento precomputado, facilitando pipelines que separan captura y decodificación.
-- Investigación en video-to-motion: la receta de entrenamiento (flow matching, pérdidas y pesos concretos) sirve como base reproducible para experimentos académicos, dado que el corpus oficial solo se describe en formato, no en contenido.
-- Generación de datasets de movimiento: el modelo puede anotar automáticamente grandes volúmenes de vídeo con parámetros SMPL-H para entrenar a su vez otros sistemas.
-- Evaluación comparativa de MoCap monocular: el artefacto se enlaza con un leaderboard público (`monocular-motion-capture-leaderboard`) para medir variantes bajo la misma representación de 491 dimensiones.
+- Animacion de personajes en produccion audiovisual: el modelo genera secuencias SMPL-H temporalmente coherentes a partir de video de referencia, lo que permite retargeting a rigs de animacion sin marcadores fisicos ni trajes de captura.
+- Analisis biomecanico y deportivo: la salida de 52 articulaciones y traslacion global permite medir angulos articulares y trayectorias en video de una sola camara, util para evaluacion de movimiento en investigacion.
+- Reconstruccion 3D de escenas con personas: la estimacion de camara integrada (VGGT-Omega) y la traslacion global permiten situar al sujeto en un espacio mundial, util para realidad aumentada y gemelos digitales.
+- Generacion de datos sinteticos para entrenamiento: las secuencias de movimiento producidas pueden alimentar pipelines de entrenamiento de otros modelos de vision o de control, ampliando datasets de motion capture sin captura fisica.
+- Interaccion humano-computador y motion gaming: el modelo puede procesar video de webcam a 30 fps para controlar avatares en tiempo cuasi-real, gracias a su tamano de 0,46B y a la ventana nativa de 360 frames.
+- Investigacion en generacion de movimiento: al ser flow matching nativo y liberar checkpoints Base y Latest con hashes verificables, sirve como linea base reproducible para estudiar post-entrenamiento con GRPO en dominios de movimiento.
+- Telepresencia y captura en entornos no controlados: el frontend integrado (deteccion, segmentacion y camara) reduce la dependencia de configuracion manual de estudio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card enlaza a un leaderboard público de captura de movimiento monocular, pero no incluye cifras numéricas (MPJPE, PA-MPJPE u otras métricas) en el material proporcionado, por lo que no se reproducen valores.
+No se han publicado resultados de benchmarks cuantitativos (MPJPE, PA-MPJPE, aceleracion, etc.) en la informacion disponible. La model card enlaza a un leaderboard de captura de movimiento monocular en Hugging Face Spaces, pero no incluye cifras en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada (estimación a partir del tamaño): los pesos safetensors suman aproximadamente 1,8 GB en FP32 para los 0,46B parámetros; el bundle completo ocupa 9,7 GB en disco al incluir front-ends (YOLOX, VGGT-Omega, SAM-3D-Body, MHR), de modo que el consumo real de inferencia es superior a la sola red de movimiento.
-- GPU recomendadas: se documenta ejecución en CUDA (`device="cuda"`); no se especifican modelos de GPU concretos. Por tamaño, cabría esperar funcionamiento en GPUs de gama media-alta, pero esto es una estimación y no un dato del autor.
-- GPU de consumo: no se confirma compatibilidad con GPU de consumo en la informacion disponible.
-- Dependencias externas obligatorias: requiere el modelo SMPL-H neutral oficial de AMASS (52 articulaciones, 16 parámetros de forma) y el regresor de articulaciones SMPL, que se suministran por separado por motivos de licencia.
-- Opciones de despliegue: pipeline `motius` (`Pipeline.from_pretrained`), CLI `tools/infer_flowhmr.py` y exportación local `tools/export_flowhmr_hf.py`. No aplican vLLM, llama.cpp, Ollama ni TGI al no ser un modelo de lenguaje.
-- Entrenamiento: `accelerate launch --num_processes 8 tools/train.py configs/flowhmr/train_flowhmr.py`, con reanudación mediante `--auto-resume --load-scope full`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 0,46B de parametros el modelo generativo es ligero, pero el pipeline completo incluye YOLOX, VGGT-Omega y SAM-3D-Body, que dominan el consumo de memoria.
+- GPU recomendadas: el ejemplo oficial usa `device="cuda"`; se recomienda una GPU con al menos 16-24 GB de VRAM para alojar el frontend completo (VGGT y SAM-3D-Body son los componentes mas pesados).
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) y posiblemente en RTX 3090; no confirmado en la informacion disponible.
+- Opciones de despliegue: paquete `motius` con `Pipeline.from_pretrained` e `infer_monocular_motion_capture`; requiere instalar extras `.[flowhmr,video-to-motion]`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles. La demo procesa 750 frames con 20 pasos Euler y CFG 1, pero no se publica tiempo de ejecucion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Representacion | Contexto/ventana | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Representacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Motius-FlowHMR-Latest | 0,46B | SMPL-H, 491-D | 360 fotogramas (30 fps) | flowhmr-research-nonprofit | Hugging Face (este repo) |
-| Motius-FlowHMR-Base | 0,46B (misma base) | SMPL-H, 491-D | 360 fotogramas (30 fps) | flowhmr-research-nonprofit | Hugging Face (repo hermano) |
+| FlowHMR Latest | 0,46B | Video RGB monocular | SMPL-H 491-D | research-nonprofit | Hugging Face (safetensors) |
+| FlowHMR Base | 0,46B | Video RGB monocular | SMPL-H 491-D | research-nonprofit | Hugging Face (safetensors) |
+| HYMotionV2M (retirado) | no disponible | Video a movimiento | no disponible | no disponible | no incluido en este release |
 
-No se dispone en la informacion proporcionada de modelos de terceros comparables con datos verificables (parametros, contexto y licencia) para completar la tabla. Cualquier comparacion con otros sistemas de MoCap monocular requeriria datos externos no incluidos aqui.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: `flowhmr-research-nonprofit` es una licencia de investigacion sin animo de lucro; el uso comercial no esta permitido sin autorización adicional.
-- Dependencia de activos con licencia propia: SMPL-H y el regresor de articulaciones se distribuyen por separado y estan sujetos a sus propias condiciones de uso.
-- Reproducibilidad del entrenamiento: el corpus oficial no es publico; usar datos propios constituye un entrenamiento nuevo, no una reproduccion exacta.
-- Restricciones de la receta: la release cubre solo el entrenamiento base; el post-entrenamiento PHC+ GRPO queda fuera de su alcance.
-- Reanudación no exacta: retomar el entrenamiento restaura el estado del modelo/optimizador, no el cursor exacto del flujo WebDataset (los datos se remuestrean y particionan por worker/rango).
-- Sensibilidad al número de procesos: el batch global oficial de 64 exige 8 procesos; otro recuento altera la receta.
-- Ambito de entrada limitado: solo vídeo monoculo RGB o tokens precalculados (T, 3072) con transformadas OpenCV a 30 fps; no acepta otras modalidades.
-- No es un modelo de lenguaje: no dispone de generacion de texto, tool calling, agentes ni soporte multilingue.
-- Riesgo de artefactos de estimacion: como todo sistema de MoCap monocular, la oclusion, el movimiento rapido y la oclusion de manos pueden degradar posiciones articulares; no se han publicado tasas de error concretas en el material disponible.
-- Estado del repositorio: 0 descargas y 0 "likes" en el momento de la consulta, lo que indica adopción todavia muy limitada y ausencia de validacion por terceros.
-- Sesgos: no se documentan sesgos de dataset en la informacion proporcionada, pero al no ser publico el corpus de entrenamiento no puede evaluarse su cobertura demografica.
+- Licencia research-nonprofit: el uso comercial esta restringido; es imprescindible revisar el archivo LICENSE antes de cualquier despliegue productivo.
+- Dependencia de SMPL-H con licencia: el modelo corporal neutral (52 articulaciones, 16 parametros de forma) y el regresor de articulaciones deben aportarse por separado y estan sujetos a sus propias licencias.
+- Entrada monocular: la precision depende de la calidad del video, la oclusion y la estimacion de camara; no se documentan metricas de error.
+- Ventana de entrenamiento de 360 frames (12 s a 30 fps): secuencias mas largas requieren estrategias de ventana o interpolacion de keyframes, con posible perdida de coherencia global.
+- Frecuencia nativa fija de 30 fps: videos a otras frecuencias deben convertirse preservando la duracion.
+- Riesgo de artefactos en movimiento rapido, contacto fisico o escenas con multiples personas, no cuantificado en la informacion disponible.
+- El entrenamiento PHC+ GRPO no esta incluido en el paquete; solo se libera la inferencia del checkpoint Latest.
+- No es un modelo linguistico: no soporta generacion de texto, codigo ni tool calling.
+- Sin datos publicados de sesgos, alucinacion (en el sentido de artefactos de movimiento) ni evaluacion en dominios diversos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ZeyuLing/Motius-FlowHMR-Latest
-- Checkpoint Base: https://huggingface.co/ZeyuLing/Motius-FlowHMR-Base
-- Proyecto y actualizaciones del paper: https://flowhmr.github.io/
-- Repositorio original en GitHub: https://github.com/flowhmr/flowhmr
-- Guia de datos upstream: https://github.com/flowhmr/flowhmr/blob/main/docs/resources.md
-- Leaderboard de captura de movimiento monocular: https://huggingface.co/spaces/ZeyuLing/monocular-motion-capture-leaderboard
+- [Hugging Face: ZeyuLing/Motius-FlowHMR-Latest](https://huggingface.co/ZeyuLing/Motius-FlowHMR-Latest)
+- [Checkpoint Base](https://huggingface.co/ZeyuLing/Motius-FlowHMR-Base)
+- [Proyecto y actualizaciones del paper](https://flowhmr.github.io/)
+- [Repositorio original en GitHub](https://github.com/flowhmr/flowhmr)
+- [Leaderboard de captura de movimiento monocular](https://huggingface.co/spaces/ZeyuLing/monocular-motion-capture-leaderboard)
+- [Demo de video (mesh)](https://huggingface.co/ZeyuLing/Motius-FlowHMR-Latest/resolve/main/media/demo_latest_mesh.mp4)
+- [Video de entrada de la demo](https://huggingface.co/ZeyuLing/Motius-FlowHMR-Latest/resolve/main/media/demo_input.mp4)

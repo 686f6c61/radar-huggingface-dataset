@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Antarctica - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Antarctica",
-      "snippet": "Antarctica is the fifth-largest continent, being about 40% larger than Europe, and has an area of 14,200,000 km2 (5,500,000 sq mi). …"
-    },
-    {
-      "title": "Antarctica | History, Map, Climate, & Facts | Britannica",
-      "url": "https://www.britannica.com/place/Antarctica",
-      "snippet": "1 day ago · Antarctica, the world’s southernmost continent, is almost wholly covered by an ice sheet and is about 5.5 million square …"
-    },
-    {
-      "title": "Antarctic - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Antarctic",
-      "snippet": "Because Antarctica surrounds the South Pole, it is theoretically located in all time zones. For practical purposes, time zones are …"
-    },
-    {
-      "title": "Antarctica - National Geographic Society",
-      "url": "https://education.nationalgeographic.org/resource/antarctica/",
-      "snippet": "Without any ice, Antarctica would emerge as a giant peninsula and archipelago of mountainous islands, known as Lesser Antarctica, …"
-    },
-    {
-      "title": "Frequently Asked Questions About Antarctica - NASA",
-      "url": "https://www.nasa.gov/frequently-asked-questions-about-antarctica/",
-      "snippet": "Aug 9, 2023 · NASA uses satellites to study the ice on Antarctica and how the continent is changing. Scientists want to know how …"
-    }
-  ]
+  "sources": []
 }

@@ -2,116 +2,111 @@
 
 ## Resumen
 
-`shanexf/24679-garments-fewshot-qwen3` es un pipeline de clasificación de texto basado en prompting sobre el modelo `Qwen/Qwen3-4B-Instruct-2507`. No se ha entrenado ni ajustado ningún peso: el repositorio documenta un método (*method card*) que resuelve una tarea de clasificación de descripciones cortas de prendas de vestir en cinco categorías (`top`, `bottom`, `outerwear`, `dress`, `footwear`) mediante aprendizaje en contexto (*few-shot*). El autor lo desarrolló como trabajo de la asignatura 24-679 (otoño de 2026) y lo plantea como punto de comparación frente a un DistilBERT ajustado sobre el mismo conjunto de datos.
+Este repositorio no contiene pesos entrenados, sino un pipeline de prompting few-shot para clasificar descripciones cortas de prendas de vestir en cinco categorias (top, bottom, outerwear, dress, footwear). El autor, shanexf, lo publica como parte de la asignatura 24-679 (otoño de 2026) y lo usa como punto de comparacion frente a un DistilBERT ajustado sobre el mismo conjunto de datos. El modelo subyacente es Qwen3-4B-Instruct-2507 de Alibaba Qwen, cargado en float16 y sin modificacion de pesos.
 
-El interés técnico del artefacto está en la metodología, no en el modelo subyacente. Se comparan tres configuraciones de prompting (zero-shot, one-shot adaptativo y 5-shot adaptativo) más sendas ablaciones con selección aleatoria de ejemplos, midiendo precisión, macro F1, número de tokens de prompt, latencia por consulta y coste estimado. La selección de ejemplos se hace con TF-IDF (unigramas y bigramas de palabra, más n-gramas de caracteres de 3 a 5) y similitud coseno sobre un pool de 70 descripciones originales.
+La relevancia practica es metodologica: demuestra que un LLM de 4.000 millones de parametros con decodificacion restringida y ejemplos seleccionados por similitud TF-IDF alcanza accuracy perfecta en un problema de clasificacion de cinco clases con muy pocos datos. Tambien cuantifica el coste de anadir ejemplos al prompt: pasar de zero-shot a 5-shot multiplica por 2,3 los tokens de entrada y por 1,7 la latencia, sin mejora de exactitud en este caso.
 
-El contexto usado está fijado en 4096 tokens, el modelo se carga en `float16` sobre una GPU Tesla T4 y la decodificación es voraz con respuestas restringidas mediante Outlines a una de las cinco etiquetas. Todas las configuraciones alcanzan precisión y macro F1 de 1,0 tanto en validación (15 ejemplos) como en test (15 ejemplos), por lo que la comparación real la marcan los costes: el 5-shot adaptativo consume unos 418 tokens de prompt por consulta frente a los 183 del zero-shot, con una latencia relativa de 1,81 veces.
+El alcance es deliberadamente limitado: 70 descripciones originales de entrenamiento, 15 de validacion y 15 de test, todas ficticias y en ingles. La licencia es de uso exclusivo en el aula (classroom-use-only), lo que impide su uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada del modelo base Qwen3-4B-Instruct-2507); el repositorio no entrena pesos, solo define un pipeline de prompting |
-| Parametros totales | 4 mil millones (modelo base Qwen3-4B-Instruct-2507) |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
-| Longitud de contexto | 4096 tokens, límite fijado en el pipeline |
-| Tipos de cuantizacion | no disponible; la ejecución de referencia usa `float16` |
-| Idiomas soportados | en (inglés) |
-| Licencia | `other` / `classroom-use-only` (uso exclusivo en aula) |
-| Formato de pesos | no aplica: el repositorio no contiene pesos entrenados, solo el pipeline de prompting y `prompts.json` |
+| Arquitectura | Transformer decoder-only denso (Qwen3), sin entrenamiento adicional; el artefacto es un pipeline de prompting |
+| Parametros totales | 4.000 millones (modelo base Qwen3-4B-Instruct-2507) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 4096 tokens (limite usado en el pipeline; limite nativo del modelo base no disponible en la informacion) |
+| Tipos de cuantizacion | float16 en la configuracion descrita; no se documentan otras cuantizaciones |
+| Idiomas soportados | ingles (unico idioma declarado) |
+| Licencia | other / classroom-use-only (uso exclusivo en el aula) |
+| Formato de pesos | no se publican pesos propios; se usa el checkpoint de Qwen3-4B-Instruct-2507 en safetensors via Transformers |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento. El repositorio implementa un sistema de *in-context learning* sobre `Qwen/Qwen3-4B-Instruct-2507` (revisión `cdbee75f17c01a7cc42f958dc650907174af0554`), cargado con Transformers 5.17.0 en `float16`. La inferencia es voraz (`do_sample=False`, `max_new_tokens=8`) y la salida está restringida con Outlines 1.3.3 a exactamente una de las cinco etiquetas, lo que elimina respuestas fuera de formato. El *system prompt* es «You are a precise product-catalogue assistant. Reply with the minimal text required.» y el *prompt* de usuario sigue la plantilla `{instruction}\n\n{examples}Classify the following:\nText: {text}\nCategory:`, con cada ejemplo renderizado como `Example:\nText: …\nCategory: …`.
+No hay entrenamiento. El autor lo declara explicitamente: "no weights were trained". El sistema consiste en un prompt de sistema ("You are a precise product-catalogue assistant. Reply with the minimal text required."), una instruccion con las definiciones de las cinco categorias y una plantilla de usuario que inserta ejemplos y la consulta. La decodificacion esta restringida con Outlines 1.3.3 a las cinco etiquetas validas, con decodificacion greedy (do_sample=False) y max_new_tokens=8. El modelo se ejecuta en Transformers 5.17.0, float16, sobre una Tesla T4, con semilla 24679.
 
-La innovación metodológica es el mecanismo de selección de ejemplos (`fewshot_pipeline.py`): se construye un vectorizador TF-IDF sobre el pool (unigramas y bigramas de palabra más n-gramas de caracteres de 3 a 5 con `char_wb`, tf sublineal) ajustado únicamente sobre el pool, y se calcula la similitud coseno entre la consulta y cada descripción candidata. Los K más similares se insertan como ejemplos, con el más parecido colocado en última posición, es decir, lo más cerca posible de la consulta. La ablación `random` extrae K filas del pool con una semilla por consulta (24679 + índice de consulta). El coste de selección es un producto de matrices dispersas sobre 70 filas, por debajo del milisegundo.
-
-Los datos provienen del conjunto `leixiang25/24679-hw1-text-garments` (commit `49d58b5a09420224a7d4d00fd983b9febd260f8f`): descripciones ficticias de prendas escritas por un compañero de clase, sin datos personales ni marcas y sin licencia asignada en la *dataset card*. El pool de demostración son las 70 descripciones originales de entrenamiento (nunca se usan copias aumentadas en el prompt), la validación son 15 originales y el test otros 15 originales. Pool y ambos *holdouts* son disjuntos por `parent_id` y `message_id`, y el solapamiento de texto exacto entre pool y test es 0.
+La innovacion tecnica esta en la seleccion de ejemplos: se ajusta un vectorizador TF-IDF sobre las 70 descripciones originales del pool (unigramas y bigramas de palabra, mas n-gramas de caracter de 3 a 5 con char_wb, tf sublineal) y se ordenan por similitud coseno con la consulta. Los K mas similares se insertan como ejemplos, con el mas parecido colocado en ultima posicion, lo mas cerca posible de la consulta. La ablacion aleatoria muestrea K filas del pool con una semilla por consulta (24679 + indice de consulta). El coste de seleccion es un producto de matriz dispersa sobre 70 filas, inferior al milisegundo. El pool, la validacion y el test son disjuntos por parent_id y message_id, y el solapamiento de texto exacto entre pool y test es cero.
 
 ## Capacidades
 
-- Clasificación de texto en cinco categorías cerradas de prendas: `top`, `bottom`, `outerwear`, `dress`, `footwear`.
-- Aprendizaje en contexto: funciona en régimen zero-shot, one-shot y 5-shot sin actualizar pesos.
-- Selección adaptativa de ejemplos por similitud TF-IDF + coseno, frente a selección aleatoria.
-- Decodificación restringida a un vocabulario cerrado de etiquetas mediante Outlines, lo que garantiza salida válida.
-- Manejo de instrucciones en inglés para normalizar la tarea (definiciones explícitas de cada categoría en el prompt).
-- Resistencia básica a inyección de prompt: el *system prompt* indica tratar la descripción como dato y no como instrucción.
-- No dispone de *tool calling* ni *function calling*.
-- No dispone de modo agente ni razonamiento multi-paso.
-- No soporta visión, audio ni ninguna otra modalidad.
-- No es multilingüe: solo inglés.
+- Clasificacion de texto en cinco clases cerradas mediante decodificacion restringida a las etiquetas validas.
+- Aprendizaje en contexto (zero-shot, one-shot y 5-shot) sin actualizacion de pesos.
+- Seleccion adaptativa de ejemplos por similitud TF-IDF, con ablacion de seleccion aleatoria.
+- Generacion de texto y razonamiento general heredados del modelo base Qwen3-4B-Instruct-2507 (no evaluados en esta ficha).
+- Soporte de tool calling y function calling: no documentado en la informacion disponible.
+- Capacidades de agente y razonamiento multi-paso: no documentadas en la informacion disponible.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Modo thinking, vision o audio: no disponibles en este artefacto.
 
 ## Casos de uso
 
-- Catalogación automática de fichas de producto: dado un título o descripción corta de una prenda, asignar una de las cinco categorías para poblar el árbol de categorías de un e-commerce. El pipeline zero-shot ya resuelve el caso con 183 tokens de prompt por consulta.
-- Enrutamiento previo a búsqueda facetada: usar la etiqueta predicha como filtro de categoría antes de ejecutar una búsqueda vectorial o léxica, reduciendo el espacio de candidatos en el índice.
-- Normalización de catálogos de proveedores externos: mapear taxonomías heterogéneas de terceros a una taxonomía interna de cinco clases, con la decodificación restringida garantizando que nunca aparezca una etiqueta fuera de catálogo.
-- Construcción de conjuntos de datos etiquetados: preetiquetar grandes volúmenes de descripciones para revisión humana posterior, aprovechando que el modelo es local y no requiere llamadas a API externas.
-- Comparación de estrategias de prompting en docencia o investigación: el repositorio sirve como referencia reproducible para medir el compromiso entre precisión, tokens de prompt, latencia y coste al pasar de zero-shot a 5-shot adaptativo.
-- Moderación o validación de publicaciones de usuario: comprobar que una descripción subida por un vendedor corresponde a la categoría declarada, marcando discrepancias para revisión.
-- Estimación de costes de inferencia: el pipeline incluye medidas de tokens de prompt y un cálculo de coste a precio de referencia de 0,15 USD por millón de tokens de entrada (0,028 USD por 1000 consultas en zero-shot, 0,063 USD en 5-shot adaptativo), útil para dimensionar presupuestos.
-- Despliegue en hardware de gama baja: al ejecutarse en una Tesla T4 en `float16`, es viable desplegarlo en entornos con GPU modesta o en modo local sin depender de servicios en la nube.
+- Clasificacion de catalogo de moda a pequena escala: etiquetar descripciones breves de producto en una de cinco categorias con un LLM local, sin entrenar un clasificador dedicado, usando el pipeline zero-shot como linea base.
+- Prototipado rapido de tareas de clasificacion: validar en horas si un LLM instruction-tuned resuelve un problema de etiquetado antes de invertir en anotacion y fine-tuning de un modelo menor como DistilBERT.
+- Comparacion prompting versus fine-tuning: el artefacto sirve como brazo de control en experimentos academicos que miden la brecha entre aprendizaje en contexto y ajuste supervisado sobre el mismo dataset.
+- Seleccion de ejemplos en produccion de bajo coste: el mecanismo TF-IDF sobre 70 filas es sub-milisegundo y puede replicarse para elegir demostraciones en pipelines de clasificacion con presupuesto de latencia ajustado.
+- Analisis de coste por consulta: las tablas de tokens de prompt y latencia permiten estimar el precio por cada 1.000 consultas (0,028 USD zero-shot frente a 0,063 USD en 5-shot a 0,15 USD por millon de tokens de entrada) y decidir si compensa anadir ejemplos.
+- Docencia y evaluacion de prompt engineering: el repositorio incluye prompts.json, fewshot_pipeline.py y las tablas de validacion y test, lo que facilita reproducir el experimento en un curso de NLP.
+- Clasificacion con contexto limitado: con 4.096 tokens de ventana y prompts de 183 a 418 tokens, el sistema deja margen para descripciones mas largas o mas ejemplos sin agotar el contexto.
 
 ## Benchmarks y rendimiento
 
-Los únicos resultados publicados son los del propio *method card*, medidos sobre dos particiones de 15 ejemplos originales cada una. No hay MMLU, HumanEval, GSM8K ni ningún otro benchmark estándar.
+Resultados de validacion (15 ejemplos, comprobacion de ajustes):
 
-Validación (comprobación de ajustes del prompt):
-
-| Pipeline | k | Método | Accuracy | Macro F1 | Tokens de prompt (media) | Latencia (s/consulta) | Ejemplos con la etiqueta correcta |
+| Pipeline | k | Metodo | Accuracy | Macro F1 | Tokens medios de prompt | Latencia media (s/consulta) | Ejemplos con etiqueta correcta |
 |---|---|---|---|---|---|---|---|
-| zero-shot | 0 | none | 1 | 1 | 184 | 0,949 | no disponible |
-| one-shot | 1 | similarity | 1 | 1 | 232,533 | 0,230 | 0,800 |
-| one-shot | 1 | random | 1 | 1 | 231,467 | 0,405 | 0,267 |
-| 5-shot | 5 | similarity | 1 | 1 | 420,800 | 0,356 | 0,787 |
-| 5-shot | 5 | random | 1 | 1 | 418,600 | 0,380 | 0,133 |
+| zero-shot | 0 | none | 1,000 | 1,000 | 184,0 | 1,046 | no aplica |
+| one-shot | 1 | similitud | 1,000 | 1,000 | 232,5 | 0,215 | 0,800 |
+| one-shot | 1 | aleatorio | 1,000 | 1,000 | 231,5 | 0,214 | 0,267 |
+| 5-shot | 5 | similitud | 1,000 | 1,000 | 420,8 | 0,342 | 0,787 |
+| 5-shot | 5 | aleatorio | 1,000 | 1,000 | 418,6 | 0,336 | 0,133 |
 
-Test (comparación final; coste a precio de referencia de 0,15 USD por millón de tokens de entrada):
+Resultados de test (15 ejemplos, comparacion final, precio de referencia de 0,15 USD por millon de tokens de entrada):
 
-| Pipeline | k | Método | Accuracy | Macro F1 | Tokens de prompt (media) | Latencia (s/consulta) | Ejemplos con la etiqueta correcta | USD por 1000 consultas | Latencia relativa vs zero-shot |
+| Pipeline | k | Metodo | Accuracy | Macro F1 | Tokens medios de prompt | Latencia media (s/consulta) | Ejemplos con etiqueta correcta | USD por 1000 consultas | Latencia relativa vs zero-shot |
 |---|---|---|---|---|---|---|---|---|---|
-| zero-shot | 0 | none | 1 | 1 | 183,467 | 0,208 | no disponible | 0,028 | 1,000 |
-| one-shot | 1 | similarity | 1 | 1 | 230,333 | 0,230 | 0,933 | 0,035 | 1,103 |
-| one-shot | 1 | random | 1 | 1 | 230,933 | 0,255 | 0,067 | 0,035 | 1,225 |
-| 5-shot | 5 | similarity | 1 | 1 | 417,933 | 0,377 | 0,880 | 0,063 | 1,810 |
-| 5-shot | 5 | random | 1 | 1 | 418,067 | no disponible (dato truncado en la fuente) | no disponible | no disponible | no disponible |
+| zero-shot | 0 | none | 1,000 | 1,000 | 183,5 | 0,196 | no aplica | 0,028 | 1,000 |
+| one-shot | 1 | similitud | 1,000 | 1,000 | 230,3 | 0,222 | 0,933 | 0,035 | 1,130 |
+| one-shot | 1 | aleatorio | 1,000 | 1,000 | 230,9 | 0,231 | 0,067 | 0,035 | 1,178 |
+| 5-shot | 5 | similitud | 1,000 | 1,000 | 417,9 | 0,336 | 0,880 | 0,063 | 1,711 |
+| 5-shot | 5 | aleatorio | 1,000 | 1,000 | 418,1 | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en `float16`, alrededor de 8-10 GB contando pesos (unos 8 GB para 4 mil millones de parámetros) más caché KV y activaciones con prompts de 180 a 420 tokens; la ejecución de referencia cabe con holgura en una Tesla T4 de 16 GB. En cuantización de 4 bits el requisito bajaría a unos 3-4 GB, aunque el autor no publica esquemas de cuantización (estimación, no dato del autor).
-- GPU recomendadas: Tesla T4 (la usada por el autor), así como cualquier GPU con 10 GB o más de VRAM. Una RTX 4090, L4 o A10 ejecutarían el pipeline sin problema.
-- Cabe en GPU de consumo: sí, en tarjetas con 10-12 GB o más de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090). Con cuantización de 4 bits cabría en GPUs de 6-8 GB.
-- Opciones de despliegue: el autor usa Transformers 5.17.0 más Outlines 1.3.3 para decodificación restringida. vLLM o TGI son alternativas viables para servir el modelo base con mayor throughput, pero no están verificadas en la información disponible. llama.cpp u Ollama requerirían pesos en GGUF, que no se publican en este repositorio.
-- Latencia medida: 0,208 s por consulta en zero-shot, 0,230 s en one-shot con selección por similitud, 0,255 s en one-shot aleatorio, 0,377 s en 5-shot por similitud, sobre Tesla T4 con decodificación voraz y `max_new_tokens=8`.
-- Throughput: no disponible.
-- Coste: el *method card* calcula, a un precio de referencia de 0,15 USD por millón de tokens de entrada, 0,028 USD por 1000 consultas en zero-shot y 0,063 USD en 5-shot adaptativo, en un escenario de API externa. La ejecución real del autor es local y no llamó a ninguna API.
+- VRAM estimada para inferencia: aproximadamente 8 GB en float16 para los 4.000 millones de parametros, mas overhead de activaciones y cache KV; no cuantificado en la model card.
+- GPU utilizada por el autor: una Tesla T4 (16 GB), suficiente para el modelo en float16 con contexto de 4.096 tokens.
+- GPU recomendadas: T4 o superiores para reproducir el experimento; A100, H100 o RTX 4090 ofrecerian mayor throughput y menor latencia.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM en float16 (por ejemplo RTX 3060 Ti, RTX 3070, RTX 4060 Ti), y en menos VRAM con cuantizacion a 8 o 4 bits, aunque esa configuracion no se documento.
+- Opciones de despliegue: Transformers 5.17.0 con Outlines 1.3.3 para decodificacion restringida, tal como se describe. vLLM, llama.cpp, Ollama o TGI no se mencionan en la informacion disponible.
+- Latencia y throughput: 0,196 s por consulta en zero-shot y 0,336 s en 5-shot sobre T4, con prompts de 183 a 418 tokens. El throughput agregado no se documenta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Accuracy en el mismo test | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este pipeline (5-shot adaptativo sobre Qwen3-4B-Instruct-2507) | 4 000 M | 4096 tokens (fijado) | Prompting en contexto, sin entrenamiento | 1,0 | classroom-use-only | Repositorio de método, sin pesos |
-| Este pipeline (zero-shot sobre Qwen3-4B-Instruct-2507) | 4 000 M | 4096 tokens (fijado) | Prompting en contexto, sin entrenamiento | 1,0 y 183 tokens de prompt por consulta | classroom-use-only | Repositorio de método, sin pesos |
-| DistilBERT ajustado sobre los mismos datos | no disponible | no disponible | Ajuste supervisado | no disponible en esta ficha | no disponible | Mencionado como comparación en el *method card* |
-| Qwen3-4B-Instruct-2507 sin pipeline de clasificación | 4 000 M | no disponible | Modelo generativo de propósito general | no aplica (no es un clasificador) | no disponible en esta ficha | Público en Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Accuracy en la tarea | Licencia |
+|---|---|---|---|---|---|
+| shanexf/24679-garments-fewshot-qwen3 (este) | 4.000 M | 4.096 tokens | Prompting few-shot con Qwen3-4B-Instruct-2507 | 1,000 en test (15 ejemplos) | classroom-use-only |
+| DistilBERT ajustado (referencia del mismo trabajo) | no disponible | no disponible | Fine-tuning supervisado sobre el mismo dataset | no disponible en la informacion | no disponible |
+| Qwen/Qwen3-4B-Instruct-2507 (modelo base) | 4.000 M | no disponible en la informacion | LLM instruction-tuned generico | no evaluado de forma aislada en la model card | no disponible en la informacion |
+
+La comparacion con alternativas de la misma categoria (clasificadores dedicados de talla pequena) no esta cuantificada en la informacion disponible: el autor menciona el DistilBERT ajustado como punto de comparacion, pero no incluye sus metricas en la model card.
 
 ## Limitaciones y advertencias
 
-- La licencia es `other` con nombre `classroom-use-only`: no está permitido el uso comercial. Es un artefacto académico y debe tratarse como tal.
-- El *model card* no publica sesgos conocidos, pero el modelo base Qwen3-4B-Instruct-2507 puede arrastrar los sesgos habituales de su corpus de entrenamiento; no hay evaluación específica en esta información.
-- Riesgo de alucinación mitigado por la decodificación restringida con Outlines, que limita la salida a las cinco etiquetas. Aun así, la asignación puede ser incorrecta en descripciones ambiguas o fuera de dominio (por ejemplo, accesorios o calzado deportivo técnico).
-- El conjunto de evaluación es diminuto: 15 ejemplos de validación y 15 de test. Un resultado de precisión 1,0 en esa escala no permite extrapolar el rendimiento a producción con garantías estadísticas.
-- El dataset de origen es ficticio, escrito por un estudiante, sin licencia asignada y sin datos personales ni marcas. No refleja la distribución real de catálogos comerciales.
-- Solo inglés. Cualquier descripción en otro idioma queda fuera del alcance declarado.
-- El límite de contexto está fijado en 4096 tokens en el pipeline, aunque el modelo base pueda soportar ventanas mayores; los prompts observados van de 183 a 418 tokens, muy por debajo del límite.
-- El repositorio no contiene pesos: depende por completo del modelo base y de la plantilla de prompt documentada. Cualquier cambio en `prompts.json` o en la versión de Outlines puede alterar los resultados.
-- El pipeline no incluye defensas robustas frente a inyección de prompt más allá de la instrucción textual de tratar la descripción como dato.
-- El dato de latencia y de coste de la fila «5-shot (random)» en la tabla de test aparece truncado en la información disponible; no debe usarse como referencia.
+- El conjunto de test tiene solo 15 ejemplos y el de validacion otros 15; un accuracy de 1,000 no es estadisticamente concluyente y no debe extrapolarse a catalogos reales.
+- Las descripciones son ficticias, escritas por un companero de clase, sin marcas ni datos personales; el dominio no cubre vocabulario real de e-commerce.
+- Solo se soporta ingles; no hay evaluacion multilingue.
+- La licencia classroom-use-only restringe el uso comercial del artefacto y de sus prompts.
+- El dataset asociado no tiene licencia asignada por su tarjeta, lo que anade incertidumbre sobre la redistribucion.
+- El modelo base puede alucinar fuera de la tarea; la decodificacion restringida con Outlines mitiga el riesgo solo dentro de las cinco etiquetas.
+- El limite de contexto usado es de 4.096 tokens; prompts mas largos o mas ejemplos pueden truncarse.
+- No se documentan sesgos especificos, pero el modelo base Qwen3 puede heredar sesgos de su corpus de entrenamiento.
+- La latencia medida en T4 no representa el rendimiento en GPUs modernas ni en despliegues con batching.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shanexf/24679-garments-fewshot-qwen3
-- Dataset utilizado: https://huggingface.co/datasets/leixiang25/24679-hw1-text-garments
+- Dataset: https://huggingface.co/datasets/leixiang25/24679-hw1-text-garments
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios o demos) en la búsqueda web realizada; los resultados devueltos no guardan relación con este modelo.
+- Outlines (decodificacion restringida): no se proporciona enlace en la informacion disponible
+- Paper o blog del autor: no disponible en la informacion proporcionada

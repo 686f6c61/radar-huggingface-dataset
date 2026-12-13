@@ -2,92 +2,98 @@
 
 ## Resumen
 
-LFM2.5-8B-A1B-Opus-Distil es un checkpoint experimental de ajuste fino supervisado (SFT) desarrollado por el usuario reaperdoesntknow sobre el modelo base LiquidAI/LFM2.5-8B-A1B, un Liquid Foundation Model de tipo híbrido causal. El ajuste se realizó sobre el dataset angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k, orientado a generar respuestas con estilo de razonamiento en inglés, e incorpora una pila de optimización propia denominada CIxOpt (Convergent Intelligence optimizer) con enrutamiento heterogéneo por tipo de parámetro.
+LFM2.5-8B-A1B-Opus-Distil es un checkpoint experimental de ajuste fino supervisado (SFT) publicado por el usuario reaperdoesntknow sobre el modelo base LiquidAI/LFM2.5-8B-A1B, un modelo fundacional de tipo Liquid Foundation Model con arquitectura hibrida y diseno MoE (la nomenclatura A1B sugiere aproximadamente 1.000 millones de parametros activos sobre un total de 8.460 millones). El ajuste se ha realizado sobre el dataset angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k, compuesto por trazas de razonamiento en ingles, con el objetivo de reforzar respuestas de estilo analitico y explicaciones paso a paso.
 
-El modelo tiene 8.467.856.832 parámetros totales según los tensores safetensors publicados, y se distribuye bajo licencia Apache 2.0 heredada del modelo base. Su propósito declarado no es la producción, sino la investigación sobre adaptación eficiente de modelos de la familia LFM: el autor emplea una estrategia de participación dispersa que congela la mayor parte del backbone y ajusta selectivamente capas superiores de proyección y normalización.
+La relevancia de este checkpoint no reside en un salto de capacidades frente al modelo base, sino en su caracter metodologico: el autor documenta el uso de una pila de optimizacion propia denominada CIxOpt (Convergent Intelligence), que aplica enrutamiento heterogeneo de actualizaciones segun el tipo de parametro (momentum tipo Lion para matrices de proyeccion grandes, AdamW para capas de normalizacion, Adamax para embeddings y cabeza de lenguaje) combinado con una estrategia de participacion dispersa que congela la mayor parte del backbone y adapta selectivamente capas superiores de proyeccion y normalizacion.
 
-Es relevante ahora porque explora dos líneas de trabajo activas: la arquitectura Liquid Foundation Model (sucesora de los modelos puramente transformer en la línea de Liquid AI) y los optimizadores con enrutamiento por tipo de tensor aplicados a ajustes de bajo coste computacional. No obstante, el propio autor lo describe como un checkpoint de investigación sin evaluación completa en suites de seguridad, factualidad, código o matemáticas.
+Se trata, por tanto, de un artefacto de investigacion orientado a estudiar la adaptacion eficiente de modelos de la familia LFM bajo restricciones de computo, no de un modelo listo para produccion. El autor lo declara explicitamente como checkpoint experimental sin evaluacion completa en suites de seguridad, factualidad, codigo o matematicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Liquid Foundation Model / modelo de lenguaje causal híbrido (familia lfm2_moe) |
-| Parametros totales | 8.467.856.832 |
-| Parametros activos | no disponible |
+| Arquitectura | Liquid Foundation Model (LFM) hibrida, causal LM con diseno MoE (familia lfm2_moe) |
+| Parametros totales | 8.467.856.832 (8,47 mil millones) |
+| Parametros activos | aproximadamente 1.000 millones (inferido de la nomenclatura A1B; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el repo pesa 33,9 GB) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors en bf16/fp16; no se documentan GGUF ni otras variantes) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors (repo de 33,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM2.5-8B-A1B, descrito por el autor como un Liquid Foundation Model de tipo híbrido causal con tag de arquitectura `lfm2_moe`, lo que sugiere una variante con mezcla de expertos dentro de la familia LFM2.5. El ajuste fino se realizó como tarea de modelado de lenguaje causal sobre ejemplos formateados en estilo chat, tras filtrar ejemplos vacíos o malformados del dataset de razonamiento de 8,7k muestras.
+El modelo base LiquidAI/LFM2.5-8B-A1B pertenece a la familia Liquid Foundation Model, una arquitectura hibrida de lenguaje causal que combina mecanismos de estado recurrente/lineal con componentes de atencion y un esquema de mezcla de expertos (MoE) con aproximadamente 1.000 millones de parametros activos por token sobre un total de 8.470 millones. La model card del checkpoint no detalla la composicion exacta de capas ni la ventana de contexto del backbone, por lo que esos datos deben consultarse en la documentacion del modelo base.
 
-La innovación técnica principal es el optimizador CIxOpt, que aplica enrutamiento heterogéneo según el tipo de parámetro y la estructura del tensor: momentum con signo estilo Lion para matrices de proyección grandes, actualizaciones estilo AdamW para superficies de normalización sensibles, manejo estilo Adamax para embeddings y cabezas de lenguaje, estado del optimizador en fp32 para seguridad con bf16/fp16, centralización de gradientes en matrices elegibles, filtrado de cautela basado en discrepancia para actualizaciones de signo, weight decay desacoplado y recorte de gradientes. La estrategia de participación dispersa congela la mayor parte del backbone preentrenado y adapta selectivamente capas superiores de proyección y normalización, preservando el sustrato representacional inferior. No se especifican en la información disponible el número de tokens de entrenamiento, la composición completa del dataset ni si hubo fases de RLHF o DPO.
+El ajuste fino se realizo sobre el dataset angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k, formateado como ejemplos conversacionales compatibles con el tokenizer, con filtrado previo de ejemplos vacios o malformados. La innovacion tecnica declarada es el optimizador CIxOpt, que combina actualizaciones estilo Lion con filtrado de cautela basado en discrepancia para actualizaciones de signo, AdamW para superficies de normalizacion sensibles, Adamax para embeddings y cabeza de lenguaje, centralizacion de gradientes en matrices elegibles, weight decay desacoplado y clipping de gradiente, todo con estado del optimizador en fp32 para seguridad numerica sobre pesos bf16/fp16. La estrategia de entrenamiento congela la mayor parte del backbone preentrenado y adapta selectivamente capas superiores de proyeccion y normalizacion, bajo la hipotesis de que las capas inferiores conservan el sustrato representacional y las superiores moldean el estilo de respuesta y razonamiento.
+
+No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo fases de RLHF o DPO posteriores al SFT.
 
 ## Capacidades
 
-- Generación de texto causal en inglés con estilo de razonamiento y trazas analíticas.
-- Generación de respuestas de tipo instructivo tras el ajuste SFT sobre datos de razonamiento.
-- Compresión de trazas de razonamiento (reasoning trace compression), según los casos de uso declarados por el autor.
-- Explicación técnica y generación de respuestas analíticas.
-- Uso como backbone experimental para agentes a pequeña escala.
-- Capacidad de ajuste fino posterior o adaptación de dominio (el checkpoint está pensado para continuación de entrenamiento).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generacion de texto en ingles con estilo de razonamiento explicito y trazas analiticas, heredado del dataset de ajuste.
+- Razonamiento multi-paso orientado a explicaciones tecnicas y compresion de cadenas de razonamiento.
+- Seguimiento de instrucciones conversacionales en formato chat.
+- Generacion de codigo basica (no evaluada ni garantizada por el autor).
+- Capacidades matematicas elementales (no evaluadas).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso autonomo: no verificado; el autor lo menciona solo como posible backbone experimental para agentes.
+- Capacidades multilingues: limitadas al ingles segun la metadata del modelo.
+- Capacidades especiales: modo de razonamiento estilo "thinking" inducido por datos, sin etiquetas think nativas confirmadas.
+- Vision y audio: no soportados.
 
 ## Casos de uso
 
-- Investigación sobre ajuste fino de modelos LFM: el checkpoint sirve para estudiar cómo responde un backbone Liquid Foundation Model a una adaptación dispersa de capas superiores, comparando con el modelo base LiquidAI/LFM2.5-8B-A1B.
-- Experimentación con el optimizador CIxOpt: permite reproducir y evaluar el enrutamiento heterogéneo por tipo de tensor en un escenario real de SFT con datos de razonamiento.
-- Generación de explicaciones técnicas: el ajuste sobre datos de razonamiento favorece respuestas analíticas y explicativas, útil para prototipos de documentación técnica o tutoriales.
-- Compresión de trazas de razonamiento: el modelo puede emplearse para condensar cadenas de razonamiento largas en resúmenes más breves, un caso de uso declarado por el autor.
-- Backbone experimental para agentes: al estar pensado para ajuste continuado, puede integrarse en prototipos de agentes de bajo coste computacional antes de escalar a modelos mayores.
-- Estudios comparativos de comportamiento en modelos pequeños o con adaptación dispersa: útil para analizar cómo cambian capacidades de forma desigual tras un ajuste selectivo.
-- Adaptación de dominio posterior: al conservar el sustrato preentrenado, puede servir como punto de partida para ajustes específicos de dominio con presupuesto limitado.
+- Investigacion sobre ajuste eficiente de modelos LFM: el checkpoint sirve como referencia reproducible para estudiar como la adaptacion dispersa de capas superiores altera el comportamiento sin tocar el sustrato inferior, comparando directamente contra LiquidAI/LFM2.5-8B-A1B.
+- Experimentacion con el optimizador CIxOpt: util para equipos que investigan enrutamiento heterogeneo de actualizaciones por tipo de parametro y quieran replicar o auditar la receta descrita por el autor.
+- Generacion de explicaciones tecnicas: el ajuste sobre trazas de razonamiento favorece respuestas analiticas paso a paso, adecuadas para documentacion interna o borradores de tutoriales en ingles.
+- Compresion de trazas de razonamiento: el modelo puede reescribir cadenas de pensamiento largas en versiones mas concisas, un caso que el propio autor cita como uso previsto.
+- Backbone para prototipos de agentes: con 8.470 millones de parametros totales y aproximadamente 1.000 millones activos, el coste de inferencia por token es contenido, lo que permite iterar rapidamente en entornos de laboratorio con pipelines de agentes simples.
+- Evaluacion comparativa de modelos pequenos o con adaptacion dispersa: util como linea base en estudios de comportamiento de modelos pequenos frente a alternativas densas de tamano similar.
+- Ajuste fino posterior o adaptacion de dominio: al estar liberado en Apache 2.0 y en safetensors, puede servir como punto de partida para SFT adicional en dominios especificos en ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que el modelo "has not been fully benchmarked across safety, factuality, coding, mathematics, or instruction-following suites".
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el checkpoint no ha sido evaluado de forma completa en suites de seguridad, factualidad, codigo, matematicas ni seguimiento de instrucciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 17 GB solo para pesos (8,47 mil millones de parámetros × 2 bytes), más overhead de activaciones y caché KV; en la práctica, alrededor de 20-24 GB para contextos moderados.
-- En cuantización de 8 bits: en torno a 9-10 GB de pesos; en 4 bits, en torno a 5-6 GB, aunque el autor no publica versiones cuantizadas.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para bf16 sin compromisos; RTX 4090 (24 GB) puede alojar el modelo en bf16 con contextos limitados.
-- GPU de consumo: cabe en RTX 4090 y posiblemente en RTX 3090 (24 GB) en bf16 con gestión cuidadosa; en GPUs de 16 GB requeriría cuantización, no publicada oficialmente.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (método documentado por el autor); vLLM, llama.cpp, Ollama o TGI no están confirmados para esta arquitectura en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bf16: en torno a 17 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda un minimo de 24 GB para secuencias cortas y 40-48 GB para contextos largos.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 9-10 GB de pesos, con margen adicional para cache KV.
+- VRAM estimada en cuantizacion de 4 bits: aproximadamente 5-6 GB de pesos, aunque la calidad no esta validada por el autor.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S para despliegue en bf16; RTX 4090 (24 GB) para inferencia en bf16 con contextos moderados o en cuantizacion de 8 bits.
+- GPU de consumo: cabe en RTX 4090 y RTX 3090 en bf16 con contextos cortos; en GPUs de 16 GB (RTX 4080, 4070 Ti Super) solo con cuantizacion.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (metodo documentado por el autor); vLLM, llama.cpp, Ollama y TGI no estan confirmados para esta arquitectura en la informacion disponible.
+- Latencia y throughput estimados: no disponibles; al tratarse de un MoE con aproximadamente 1.000 millones de parametros activos, el throughput por token deberia ser sustancialmente mayor que el de un modelo denso de 8.470 millones, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| LFM2.5-8B-A1B-Opus-Distil | 8,47 B | no disponible | Apache 2.0 | Hugging Face (1.835 descargas) | Checkpoint experimental SFT con CIxOpt |
-| LiquidAI/LFM2.5-8B-A1B (base) | 8,47 B | no disponible | Apache 2.0 | Hugging Face (oficial) | Modelo base sin ajuste de razonamiento |
-| Modelos causales de ~8B de otras familias | ~7-9 B | variable | variable | variable | No se dispone de comparación directa publicada en la información |
+| LFM2.5-8B-A1B-Opus-Distil | 8,47 mil millones | aproximadamente 1.000 millones | no disponible | Apache 2.0 | Checkpoint experimental SFT sobre LFM2.5-8B-A1B |
+| LiquidAI/LFM2.5-8B-A1B (base) | 8,47 mil millones | aproximadamente 1.000 millones | no disponible | Apache 2.0 | Modelo original sin ajuste de razonamiento; referencia directa |
+| Qwen3-8B (denso) | 8 mil millones | 8 mil millones | no disponible en esta ficha | Apache 2.0 | Alternativa densa de tamano similar, con contexto largo documentado en su model card |
+| Llama 3.1 8B Instruct | 8 mil millones | 8 mil millones | 128.000 tokens | Llama 3.1 Community License | Alternativa densa ampliamente evaluada; licencia con restricciones de uso |
 
-No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas.
+La comparacion con modelos densos de 8.000 millones es pertinente por tamano total, pero no por coste de inferencia: al ser un MoE con aproximadamente 1.000 millones de parametros activos, el checkpoint aqui descrito se situa en una categoria de eficiencia distinta, mas cercana a modelos pequenos en computo por token. No hay datos de rendimiento publicados que permitan una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint experimental de investigación; el autor no lo recomienda para despliegue autónomo de alto riesgo sin evaluación adicional.
-- Puede alucinar hechos, citas, fechas o atribuciones de fuentes.
-- Puede heredar sesgos y artefactos del modelo base y del dataset de ajuste.
-- Tiende a sobreproducir explicaciones de estilo razonamiento cuando se prefieren respuestas cortas.
-- Es sensible al formato del prompt.
-- No ha sido evaluado en suites de seguridad, factualidad, código, matemáticas ni seguimiento de instrucciones.
-- El ajuste sobre datos de razonamiento no garantiza razonamiento correcto.
-- La adaptación dispersa puede dejar algunas capacidades cercanas al modelo base y modificar otras de forma desigual.
-- Solo soporta inglés según los metadatos.
-- Uso comercial permitido por Apache 2.0, pero sin garantías de calidad ni idoneidad para producción.
-- No debe usarse como único decisor en diagnóstico médico, juicio legal, decisiones financieras, respuesta a emergencias, automatización ofensiva, selección de personal, vigilancia o cualquier contexto que requiera precisión factual verificada.
+- Checkpoint experimental sin evaluacion completa: el autor declara que no se han ejecutado suites de seguridad, factualidad, codigo, matematicas ni seguimiento de instrucciones.
+- Riesgo elevado de alucinacion: la model card advierte explicitamente de posibles invenciones de hechos, citas, fechas y atribuciones de fuentes.
+- Sesgos heredados: puede arrastrar sesgos del modelo base LiquidAI/LFM2.5-8B-A1B y del dataset de razonamiento utilizado en el ajuste.
+- Idioma limitado: solo se declara soporte de ingles; el rendimiento en castellano no esta evaluado ni garantizado.
+- Sensibilidad al formato de prompt: el autor advierte de que el modelo puede responder de forma inconsistente ante variaciones en el formato de entrada.
+- Sobregeneracion de razonamiento: puede producir explicaciones largas cuando se esperan respuestas breves, lo que afecta a latencia y coste en produccion.
+- Adaptacion desigual: la estrategia de participacion dispersa puede dejar algunas capacidades intactas respecto al base y alterar otras de forma no uniforme, sin garantia de mejora global.
+- Licencia Apache 2.0: permite uso comercial, pero el autor desaconseja explicitamente su uso como unico decisor en diagnostico medico, juicios legales, decisiones financieras, respuesta a emergencias, automatizacion ofensiva en ciberseguridad, seleccion de personal, vigilancia o cualquier contexto que exija exactitud factual verificada.
+- Requiere `trust_remote_code=True` en transformers, lo que implica ejecutar codigo del repositorio; conviene auditar el codigo remoto antes de desplegarlo.
+- No se documentan versiones cuantizadas oficiales ni soporte confirmado en runtimes de alto rendimiento como vLLM o llama.cpp.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/reaperdoesntknow/LFM2.5-8B-A1B-Opus-Distil
+- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/LFM2.5-8B-A1B-Opus-Distil
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-8B-A1B
 - Dataset de ajuste: https://huggingface.co/datasets/angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k
+- Organizacion LiquidAI en Hugging Face: https://huggingface.co/LiquidAI
+- Perfil del autor: https://huggingface.co/reaperdoesntknow

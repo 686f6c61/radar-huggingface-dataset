@@ -2,94 +2,101 @@
 
 ## Resumen
 
-TinyOCRkhmer es un modelo de reconocimiento óptico de caracteres (OCR) especializado en líneas de texto que combinan escritura jemer (khmer) con fórmulas matemáticas en LaTeX, desarrollado por el usuario krotreaksmey. Está pensado para digitalizar contenido de libros de texto del currículo nacional de Camboya (MoEYS), donde el jemer y las expresiones matemáticas aparecen mezclados en la misma línea, un escenario que los OCR genéricos no resuelven bien. La versión 4.0 es la más reciente y logra un CER del 11,11 % y un WER del 24,94 % sobre su conjunto de test.
+TinyOCRkhmer es un modelo de reconocimiento óptico de caracteres (OCR) especializado en líneas de texto que combinan escritura jemer (khmer) con fórmulas matemáticas en LaTeX. Lo desarrolla el usuario krotreaksmey y está pensado para digitalizar los libros de texto del currículo nacional de matemáticas de Camboya (MoEYS), un dominio para el que existen muy pocos recursos públicos. El modelo resuelve el problema de transcribir simultáneamente texto Unicode jemer y expresiones matemáticas complejas dentro de una misma línea, tarea que los OCR genéricos abordan con una precisión muy baja.
 
-Arquitectónicamente es un PARSeq: un codificador Vision Transformer de 12 bloques con parches de 4x8 sobre imágenes de 64x256 píxeles (512 parches) y un decodificador autorregresivo con atención de 6 cabezas. El modelo total es muy compacto, con 24,3 millones de parámetros (21,57 M en el codificador y 2,76 M en el decodificador), y los pesos ocupan unos 93 MB en formato PyTorch (`.pt`).
+La arquitectura es PARSeq: un codificador Vision Transformer (ViT) de 12 bloques que procesa la imagen de entrada y un decodificador transformer autorregresivo de 4 capas que genera la secuencia de tokens. El checkpoint principal (v7.0) tiene 31,4 millones de parámetros, acepta imágenes de 64 x 256 píxeles y usa un vocabulario híbrido de 478 tokens que cubre caracteres jemer, símbolos matemáticos Unicode y comandos LaTeX. Su carácter "tiny" permite inferencia muy rápida en CPU o en GPUs de consumo.
 
-Su relevancia actual radica en que cubre un nicho poco atendido —OCR jemer con matemáticas— con un modelo ligero que puede ejecutarse en CPU, y en que publica checkpoints intermedios con métricas comparables, además de un tokenizador híbrido de 478 tokens que soporta tanto ortografía Chuon Nath y numerales jemer como comandos LaTeX y símbolos matemáticos Unicode.
+El modelo es relevante ahora porque alcanza un CER del 5,59 % y un WER del 16,99 % en su conjunto de validación, cifras que el autor presenta como el estado del arte para OCR de matemáticas en jemer. Se publica bajo licencia Apache 2.0 y con un tamaño de repositorio de 0,3 GB, lo que lo hace desplegable en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PARSeq (Vision Transformer encoder + decodificador autorregresivo) |
-| Parametros totales | 24.335.326 (~24,3 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (secuencia de salida de 193 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | jemer (km), ingles (en) |
+| Arquitectura | PARSeq: codificador ViT-12 + decodificador transformer autorregresivo de 4 capas |
+| Parametros totales | 31.436.638 (~31,4 M): 21.528.192 en el codificador y 9.908.446 en el decodificador |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 193 tokens (block size de la secuencia de salida) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Jemer (km) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pt`) |
+| Formato de pesos | `.pt` (PyTorch); fichero de 120,01 MB |
+
+Otros datos técnicos: resolución de entrada 64 x 256 píxeles RGB (512 parches), tamaño de parche 4 x 8, dimensión de embedding 384, 6 cabezas de atención en el codificador y 12 en el decodificador, vocabulario de 478 tokens y normalización RMSNorm con activación GELU en el decodificador.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura PARSeq: un codificador ViT de 12 bloques que procesa la imagen de entrada (64x256 px, RGB, parches de 4x8, 512 parches) con dimensión de embedding 384 y 6 cabezas de atención, seguido de un decodificador autorregresivo de 6 cabezas y 2,76 M de parámetros que genera la secuencia de texto. El vocabulario es de 478 tokens e incluye grupos LaTeX entre corchetes (`\left(`, `\right)`), entornos (`\pmatrix`, `\cases`), funciones (`\dfrac`, `\lim`, `\int`), letras griegas (`\alpha`, `\beta`, `\theta`), ortografía Chuon Nath, numerales jemer y símbolos matemáticos Unicode (`∈`, `∉`, `⊂`, `∪`, `∩`, `∫`, `√`, `∞`). La secuencia de salida tiene un tamaño de bloque de 193 tokens.
+El modelo sigue la familia PARSeq, un esquema de reconocimiento de texto basado en un codificador ViT y un decodificador autorregresivo con permutación de secuencia. La imagen de la línea de texto se divide en 512 parches de 4 x 8 píxeles, que el codificador de 12 bloques proyecta a una dimensión de 384. El decodificador de 4 capas genera la transcripción token a token sobre un vocabulario de 478 entradas que mezcla caracteres jemer (incluida la ortografía Chuon Nath y los numerales Unicode jemer), símbolos matemáticos Unicode y comandos LaTeX como `\left(`, `\right)`, `\pmatrix`, `\cases`, `\dfrac`, `\lim`, `\int`, `\alpha`, `\beta` o `\theta`.
 
-El entrenamiento se realizó sobre 52.549 recortes de línea "limpios" (filtrados de ruido) procedentes del dataset `krotreaksmey/khmer-math-textbook`, con distribución equilibrada entre álgebra, cálculo, trigonometría y geometría, durante 50 épocas. La model card no detalla el uso de RLHF/DPO ni innovaciones de decodificación especulativa; la mejora de la v4.0 frente a versiones anteriores proviene de la resolución de entrada ampliada (de 48x192 a 64x256), mayor dimensión de embedding y un conjunto de datos curado.
+El entrenamiento del checkpoint v7.0 se realizó durante 33 épocas con el planificador OneCycleLR y un tamaño de lote de 32, sobre 33.801 muestras de entrenamiento y 5.965 de validación (39.766 líneas en total), procedentes de recortes de líneas del currículo de matemáticas de MoEYS filtrados para eliminar ruido y equilibrados entre álgebra, cálculo, trigonometría y geometría. La pérdida de entrenamiento bajó de 0,6790 en la época 10 a 0,5484 en la época 33, mientras que el CER de validación pasó del 8,97 % al 4,42 % en la época 30. No se documentan fases de RLHF ni DPO; el modelo es un reconocedor supervisado, no un modelo generativo de propósito general.
 
 ## Capacidades
 
-- Reconocimiento de texto en imágenes de una sola línea (image-to-text) con salida de texto jemer y LaTeX.
-- Transcripción de fórmulas matemáticas complejas: fracciones, matrices, casos, límites, integrales y símbolos griegos.
-- Soporte nativo de ortografía jemer Chuon Nath, numerales jemer y símbolos matemáticos Unicode.
-- Manejo de líneas mixtas jemer + matemáticas en la misma imagen.
-- Inferencia en CPU (según el ejemplo de la model card con `device="cpu"`).
-- No se documentan capacidades de tool calling, agentes, visión general, audio ni modo de razonamiento extendido.
+- Reconocimiento de líneas de texto jemer impreso, incluida la ortografía Chuon Nath y los numerales Unicode jemer.
+- Reconocimiento de fórmulas matemáticas en LaTeX dentro de la misma línea: fracciones, matrices, casos, integrales, límites y símbolos griegos.
+- Transcripción de símbolos matemáticos Unicode (`∈`, `∉`, `⊂`, `∪`, `∩`, `∫`, `√`, `∞`).
+- Salida de texto mixto jemer-LaTeX en una sola secuencia, sin necesidad de segmentar la línea por tipo de contenido.
+- Procesamiento de imágenes de una sola línea (image-to-text); no realiza detección de líneas por sí mismo, para lo que el autor ofrece un detector YOLO v3.1 independiente.
+- Inferencia muy rápida por su tamaño reducido (31,4 M de parámetros) y su resolución de entrada baja (64 x 256).
+- No dispone de tool calling, function calling, modo de razonamiento, capacidades de agente ni procesamiento de audio o vídeo.
 
 ## Casos de uso
 
-- Digitalización de libros de texto matemáticos camboyanos: el modelo transcribe recortes de línea del currículo MoEYS y devuelve jemer con fórmulas LaTeX, adecuado por su entrenamiento específico en ese dominio.
-- Construcción de corpus matemáticos bilingües: permite convertir escaneos en texto estructurado para investigación lingüística o educativa, gracias a su tokenizador híbrido jemer/LaTeX.
-- Accesibilidad educativa: generación de versiones en texto de material impreso para lectores de pantalla o plataformas de aprendizaje, con un modelo ligero (93 MB) que se puede desplegar en infraestructura modesta.
-- Pipelines de document AI para editoriales: integración como etapa de reconocimiento de línea dentro de un flujo que primero detecte líneas (por ejemplo, con el detector YOLO v3.1 del mismo autor) y después transcriba con TinyOCRkhmer.
-- Archivado de exámenes y apuntes: procesamiento por lotes en CPU de recortes de línea para preservar contenido matemático en formato editable.
-- Prototipado rápido en entornos con recursos limitados: al caber en memoria de CPU y pesar menos de 100 MB, sirve para demos y pruebas de concepto sin GPU.
+- Digitalización de libros de texto de matemáticas de Camboya: el modelo transcribe línea a línea los recortes de página producidos por el detector YOLO del autor, generando texto jemer con fórmulas LaTeX listas para maquetación o para un editor matemático.
+- Construcción de corpus paralelos imagen-texto para entrenar modelos OCR mayores: su bajo coste de inferencia permite procesar grandes volúmenes de páginas escaneadas y producir pares de entrenamiento a escala.
+- Accesibilidad para estudiantes con discapacidad visual: integrado en un pipeline de detección de líneas más síntesis de voz, permite convertir material didáctico jemer con fórmulas en audio o en texto ampliable.
+- Indexación y búsqueda de contenido matemático: al emitir LaTeX, las transcripciones se pueden buscar por expresión (por ejemplo, localizar todas las integrales de un temario) en lugar de por coincidencia de imagen.
+- Digitalización de exámenes y hojas de ejercicios: el modelo reconoce líneas con mezcla de enunciado jemer y fórmula, adecuado para archivar pruebas nacionales y reutilizarlas en plataformas de evaluación.
+- Extracción de datos para investigación educativa: permite analizar la distribución de tipos de problemas (álgebra, trigonometría, geometría) en los libros de texto a partir de las transcripciones, con un CER del 5,59 % suficientemente bajo para estudios estadísticos.
+- Preprocesado en sistemas de resolución automática de problemas: la salida LaTeX se puede pasar directamente a un motor de álgebra computacional o a un modelo de razonamiento matemático.
 
 ## Benchmarks y rendimiento
 
-| Checkpoint | Datos de entrenamiento | Entrada | Parametros | CER | WER |
-|---|---|---|---|---|---|
-| `best_khmer_parseq_model_clean_data_V4.pt` (SOTA) | 52.549 líneas limpias | 64x256 | 24,3 M | 11,11 % | 24,94 % |
-| `best_khmer_parseq_model_101K_cer21.35%.pt` (v3.0) | 101.463 líneas | 48x192 | 6,1 M | 21,35 % | 37,67 % |
-| `best_khmer_parseq_model_60K_50epoch_cer_23.31%.pt` (v2.0) | 66.259 líneas | 48x192 | 6,1 M | 23,31 % | ~42,0 % |
-| `best_khmer_parseq_model _50epoch.pt` | ~45.000 líneas | 48x192 | 6,1 M | ~26,0 % | ~46,5 % |
-| `best_khmer_parseq_model_30epoch.pt` (v1.0) | ~41.900 líneas | 48x192 | 6,1 M | ~34,8 % | ~54,0 % |
+Resultados publicados por el autor sobre el conjunto de validación:
 
-No se han publicado comparaciones con modelos externos (MMLU, HumanEval u otros benchmarks estándar) en la información disponible.
+| Version | Datos de entrenamiento | Entrada | Parametros | CER | WER |
+|---|---|---|---|---|---|
+| v7.0 (`best_khmer_parseq_model_v7.pt`) | 39.766 líneas (33,8K train / 5,96K val) | 64 x 256 | 31,4 M | 5,59 % | 16,99 % |
+| v4.0 (`best_khmer_parseq_model_clean_data_V4.pt`) | 52.549 líneas limpias | 64 x 256 | 24,3 M | 11,11 % | 24,94 % |
+| v3.0 (`..._101K_cer21.35%.pt`) | 101.463 líneas | 48 x 192 | 6,1 M | 21,35 % | 37,67 % |
+| v2.0 (`..._60K_50epoch_cer_23.31%.pt`) | 66.259 líneas | 48 x 192 | 6,1 M | 23,31 % | ~42,0 % |
+| v1.0 (`..._30epoch.pt`) | ~41.900 líneas | 48 x 192 | 6,1 M | ~34,8 % | ~54,0 % |
+
+No se han publicado comparaciones con otros modelos de OCR en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 24,3 M de parámetros y pesos de ~93 MB, la inferencia cabe en memoria de CPU y en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte PyTorch es suficiente (RTX 3060, RTX 4090, A100, H100), aunque el modelo está pensado para ejecutarse incluso en CPU.
-- Cabe en GPU consumer: sí, en cualquier modelo actual, incluidas integradas.
-- Opciones de despliegue: PyTorch nativo mediante `model.py` y `load_model`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo OCR).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB con pesos en fp32 (120 MB de pesos más activaciones de una imagen de 64 x 256); cabe holgadamente en cualquier GPU con 2 GB o más.
+- GPU recomendadas: cualquier GPU moderna sirve; para máximo throughput, una RTX 4090 o A100/H100 en lotes grandes. El modelo también funciona en CPU con latencia aceptable por su tamaño reducido.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo actual (GTX 1650, RTX 3060, RTX 4090) e incluso en hardware integrado.
+- Opciones de despliegue: al ser un checkpoint PyTorch `.pt` con arquitectura PARSeq personalizada, requiere el código del repositorio del autor para cargarlo; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos de lenguaje. El despliegue típico es un script Python con PyTorch, opcionalmente empaquetado como servicio REST o en un Space de Hugging Face.
+- Latencia y throughput estimados: no disponibles de forma explícita; por el tamaño (31,4 M de parámetros y 512 parches) se espera un throughput alto en GPU, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto/entrada | Idiomas | Licencia |
 |---|---|---|---|---|---|
-| TinyOCRkhmer v4.0 | PARSeq OCR línea | 24,3 M | 64x256 px, 193 tokens | Apache 2.0 | Hugging Face |
-| Tesseract (khmer) | OCR clásico | no disponible | imagen completa | Apache 2.0 | open source |
-| TrOCR (variantes) | Transformer OCR | ~334 M (base) | imagen de línea | MIT | Hugging Face |
+| TinyOCRkhmer v7.0 | PARSeq (ViT + decoder) | 31,4 M | 64 x 256 px, 193 tokens | Jemer, ingles | Apache 2.0 |
+| TrOCR (Microsoft) | ViT + transformer encoder-decoder | 62 M a 558 M | 384 x 384 px | Ingles principalmente | MIT |
+| Donut | Swin Transformer + BART | ~200 M | 2560 x 1920 px (pagina completa) | Ingles y multilingue limitado | MIT |
+| PaddleOCR (reconocedor) | CNN + CTC/attention | 4-12 M | variable | Multilingue (sin jemer matemático específico) | Apache 2.0 |
 
-No se dispone de datos de benchmark comparativos con estos modelos en la información proporcionada; la comparación se limita a características generales.
+No se dispone de resultados de benchmarks comparativos directos entre TinyOCRkhmer y estos modelos en la información proporcionada; la comparación se limita a características arquitectónicas y de licencia.
 
 ## Limitaciones y advertencias
 
-- Está diseñado exclusivamente para recortes de una sola línea; no procesa páginas completas ni maquetación compleja.
-- El CER del 11,11 % y el WER del 24,94 % implican un margen de error apreciable en producción, especialmente en fórmulas densas.
-- El vocabulario está limitado a 478 tokens; comandos LaTeX fuera de ese conjunto no se reconocerán correctamente.
-- Entrenado principalmente con material del currículo camboyano; puede degradarse con otras fuentes tipográficas, ruido de escaneo o dominios distintos.
-- Riesgo de alucinación en secuencias largas o imágenes de baja calidad, propio de los decodificadores autorregresivos.
-- No se documentan sesgos específicos ni evaluaciones de robustez fuera del conjunto de test del autor.
-- Licencia Apache 2.0, que permite uso comercial con atribución y sin garantías; conviene revisar las condiciones del dataset subyacente.
-- La model card no detalla cuantizaciones ni formatos alternativos a PyTorch.
+- Solo procesa recortes de una única línea de texto; no realiza detección ni segmentación de líneas, por lo que necesita un detector externo (el autor publica un YOLO v3.1).
+- Dominio restringido a texto impreso de libros de texto de matemáticas de Camboya; el rendimiento en manuscritos, otras tipografías o documentos no curriculares no está documentado.
+- El CER del 5,59 % y el WER del 16,99 % implican que aproximadamente una de cada seis palabras contiene algún error, lo que exige revisión humana en flujos de producción críticos.
+- Riesgo de confusión entre glifos jemer visualmente similares y entre comandos LaTeX de estructura parecida; no se documentan análisis de errores por categoría.
+- No se han publicado evaluaciones de sesgo; al ser un OCR, el riesgo principal es la degradación de precisión en variedades dialectales o en texto no representado en el corpus de entrenamiento.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo depende de código de arquitectura PARSeq cuyo origen y licencia conviene verificar en el repositorio del autor.
+- La carga del modelo requiere el código de definición de la arquitectura PARSeq personalizada; no es compatible directamente con cargadores genéricos de transformers.
+- No dispone de versiones cuantizadas publicadas (GGUF, ONNX, etc.), lo que limita su uso en algunos entornos de despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/krotreaksmey/TinyOCRkhmer
-- Dataset: https://huggingface.co/datasets/krotreaksmey/khmer-math-textbook
-- Detector de líneas YOLO v3.1: https://huggingface.co/krotreaksmey/Yolo_Detect_khmer_math
+- Dataset de entrenamiento: https://huggingface.co/datasets/krotreaksmey/khmer-math-textbook
+- Detector de líneas YOLO: https://huggingface.co/krotreaksmey/Yolo_Detect_khmer_math
 - Demo interactiva (Space): https://huggingface.co/spaces/krotreaksmey/khmer-math-detector
-- Pesos SOTA: https://huggingface.co/krotreaksmey/TinyOCRkhmer/blob/main/best_khmer_parseq_model_clean_data_V4.pt
+- Checkpoint v4.0: https://huggingface.co/krotreaksmey/TinyOCRkhmer/blob/main/best_khmer_parseq_model_clean_data_V4.pt

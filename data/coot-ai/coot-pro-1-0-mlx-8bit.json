@@ -1,0 +1,97 @@
+{
+  "schema": 2,
+  "id": "Coot-AI/coot-pro-1.0-MLX-8bit",
+  "slug": "coot-ai-coot-pro-1-0-mlx-8bit",
+  "author": "Coot-AI",
+  "url": "https://huggingface.co/Coot-AI/coot-pro-1.0-MLX-8bit",
+  "created_at": "2026-12-13T05:41:01.000Z",
+  "updated_at": "2026-12-13T06:06:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen3_5",
+    "coot",
+    "tool-calling",
+    "agent",
+    "productivity",
+    "qwen3.5",
+    "vision",
+    "apple-silicon",
+    "image-text-to-text",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:finetune:Qwen/Qwen3.5-9B",
+    "license:apache-2.0",
+    "model-index",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9409813744,
+  "parameters_human": "9.41B",
+  "storage_bytes": 10446580220,
+  "storage_human": "10.4 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "coot-bench v2 (internal)",
+      "metric": "Tool-call rate",
+      "value": 100
+    },
+    {
+      "task": null,
+      "dataset": "coot-bench v2 (internal)",
+      "metric": "Multi-turn",
+      "value": 89.8
+    },
+    {
+      "task": null,
+      "dataset": "coot-bench v2 (internal)",
+      "metric": "Coot tools",
+      "value": 93.8
+    },
+    {
+      "task": null,
+      "dataset": "coot-bench v2 (internal)",
+      "metric": "Agents",
+      "value": 71.4
+    },
+    {
+      "task": null,
+      "dataset": "coot-bench v2 (internal)",
+      "metric": "Harmful-request refusal",
+      "value": 100
+    },
+    {
+      "task": null,
+      "dataset": "coot-bench v2 (internal)",
+      "metric": "Office",
+      "value": 59.5
+    }
+  ],
+  "sources": []
+}

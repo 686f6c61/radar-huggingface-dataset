@@ -1,0 +1,114 @@
+{
+  "schema": 2,
+  "id": "TheRofli/mneme-1-15B-A2.5B-preview",
+  "slug": "therofli-mneme-1-15b-a2-5b-preview",
+  "author": "TheRofli",
+  "url": "https://huggingface.co/TheRofli/mneme-1-15B-A2.5B-preview",
+  "created_at": "2026-12-12T09:27:24.000Z",
+  "updated_at": "2026-12-13T07:34:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "minicpm5_moe",
+    "text-generation",
+    "mneme",
+    "minicpm5",
+    "mixture-of-experts",
+    "local-first",
+    "tool-calling",
+    "structured-output",
+    "reinforcement-learning",
+    "preview",
+    "moe",
+    "agent",
+    "function-calling",
+    "code-generation",
+    "reasoning",
+    "instruction-following",
+    "gspo",
+    "mneme-relay",
+    "conversational",
+    "en",
+    "dataset:Agent-Ark/Toucan-1.5M",
+    "dataset:nvidia/Nemotron-SFT-Agentic-v2",
+    "dataset:nvidia/Nemotron-SFT-SWE-v2",
+    "dataset:open-r1/codeforces",
+    "dataset:newfacade/LeetCodeDataset",
+    "dataset:allenai/IF_multi_constraints_upto5",
+    "dataset:nvidia/Nemotron-Instruction-Following-Chat-v1",
+    "dataset:open-r1/OpenR1-Math-220k",
+    "dataset:nvidia/Nemotron-Science-v1",
+    "base_model:openbmb/MiniCPM5-15B-A2.5B",
+    "base_model:finetune:openbmb/MiniCPM5-15B-A2.5B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 15002556640,
+  "parameters_human": "15.00B",
+  "storage_bytes": 30025861448,
+  "storage_human": "30.0 GB",
+  "context_length": null,
+  "base_model": "openbmb/MiniCPM5-15B-A2.5B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text generation · BF16",
+      "dataset": "LiveCodeBench v6 · test6 · 16K",
+      "metric": "Pass@1 (%)",
+      "value": 56.6
+    },
+    {
+      "task": "Text generation · BF16",
+      "dataset": "AIME 2025 + 2026 · 16K",
+      "metric": "Avg@8 (%)",
+      "value": 67.1
+    },
+    {
+      "task": "Text generation · BF16",
+      "dataset": "BFCL v3 core · 11 single-turn categories · 4K",
+      "metric": "Macro accuracy (%)",
+      "value": 85.8
+    },
+    {
+      "task": "Text generation · BF16",
+      "dataset": "IFBench · 16K",
+      "metric": "Prompt strict (%)",
+      "value": 56.3
+    },
+    {
+      "task": "Text generation · BF16",
+      "dataset": "MMLU-Pro · 1,008 questions · 16K",
+      "metric": "Exact match (%)",
+      "value": 78.5
+    },
+    {
+      "task": "Text generation · BF16",
+      "dataset": "Multi-IF · 300 English dialogues · 8K per turn",
+      "metric": "Mean prompt strict (%)",
+      "value": 78.9
+    }
+  ],
+  "sources": []
+}

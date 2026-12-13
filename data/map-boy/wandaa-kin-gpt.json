@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.com/",
-      "snippet": "Train Nearby places Restaurants Gas stations ATMs Shopping Map details Satellite Transit lines Traffic"
-    },
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.com/maps/search/",
-      "snippet": "Train Nearby places Restaurants Gas stations ATMs Shopping Map details Satellite Transit lines Traffic"
-    },
-    {
-      "title": "Mappy - Plans, comparateur d'itinéraires et cartes de France",
-      "url": "https://fr.mappy.com/",
-      "snippet": "Recherche d'adresses, de lieux, comparateur d'itinéraires pour préparer vos déplacements partout en France"
-    },
-    {
-      "title": "Apple Maps: Directions, Guides & Traffic",
-      "url": "https://maps.apple.com/",
-      "snippet": "Find local businesses, get place recommendations, view maps and get driving directions on Apple Maps."
-    },
-    {
-      "title": "Google Earth",
-      "url": "https://earth.google.com/web",
-      "snippet": "View a map over time with Timelapse and Historical Imagery. Manage your data and projects with enhanced collaboration features. …"
-    }
-  ]
+  "sources": []
 }

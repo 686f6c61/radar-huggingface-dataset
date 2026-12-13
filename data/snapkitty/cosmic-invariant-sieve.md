@@ -2,73 +2,89 @@
 
 ## Resumen
 
-El repositorio `Snapkitty/cosmic-invariant-sieve` no corresponde a un modelo de inteligencia artificial generativa, sino a un sistema de verificación formal de código fuente generado por agentes. Según la model card, se trata de un "pipeline de verificación de 10 compuertas" que combina pruebas matemáticas en Isabelle/HOL, evaluación de políticas con ASP/Clingo, análisis estructural en Julia y un "tripwire" de cadena de préstamos en INTERCAL, con el objetivo de garantizar que todo parche producido por un agente cumpla invariantes formales antes de generar un binario firmado.
+Cosmic Invariant Sieve es un proyecto publicado en Hugging Face por el usuario Snapkitty que se presenta como una infraestructura de verificación formal para código generado por agentes, no como un modelo de lenguaje. El repositorio combina etiquetas de verificación formal, Lean 4 y Python, y describe un pipeline de diez puertas ("gates") que evalúa parches de código mediante demostración matemática en Isabelle/HOL, evaluación de políticas con ASP/Clingo, análisis estructural en Julia y una comprobación adversaria basada en INTERCAL. La idea central es que ningún binario se produce si el código fuente no supera todas las comprobaciones.
 
-El proyecto, desarrollado por el usuario Snapkitty, se presenta como un "punto de control aduanero" para código generado automáticamente, con una política estricta: sin prueba formal, sin satisfacibilidad, sin cadena de préstamos válida, no se produce binario. No se publican pesos, arquitectura neuronal, ni datos de entrenamiento, por lo que no es un modelo de lenguaje en el sentido convencional. La ficha siguiente refleja la información disponible, indicando explícitamente los campos no disponibles.
+El proyecto se autodenomina "compilador con forma de aduana" para código generado por agentes y aplica una política explícita de "sin prueba, sin SAT, sin cadena de préstamos, sin binario". La model card incluye un teorema de corrección con esquema de demostración, una descripción de arquitectura en forma de diagrama de flujo y referencias a documentación adicional en un repositorio de GitHub externo.
 
-## Especificaciones tecnicas
+No se dispone de información sobre parámetros, arquitectura de red neuronal, contexto, datos de entrenamiento ni pesos. El repositorio no contiene descargas ni interacciones, y la licencia es una licencia propia denominada "sovereign-source-license", lo que limita sustancialmente su evaluación y reutilización. Esta ficha documenta lo que el autor declara, señalando de forma explícita los datos no disponibles.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (no es un modelo neuronal; es un pipeline de verificación formal) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no aplica, no es un modelo MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | No disponible (no se distribuyen pesos) |
+| Arquitectura | no disponible (el proyecto describe un pipeline de verificación, no una arquitectura de red neuronal) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | sovereign-source-license (licencia propia; enlace en el repositorio) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo de inteligencia artificial entrenado con datos. Según la documentación, el sistema implementa un pipeline de verificación en diez etapas: parseo a una representación intermedia canónica, compilación de invariantes matemáticos en Isabelle/HOL, comprobación de tokens de invariante, evaluación de políticas con ASP/Clingo (debe retornar SATISFIABLE), análisis estructural en Julia (estabilidad de tipos, validez de ownership, ámbitos de préstamo, efectos declarados), compilación de un "tripwire" en INTERCAL y verificación de que el artefacto nativo coincide con el hash de la fuente. No se mencionan datos de entrenamiento, número de tokens ni técnicas como RLHF o DPO. El componente de "entrenamiento" no aplica en el sentido de aprendizaje automático.
+La documentación describe una arquitectura de procesamiento por etapas, no un transformer ni un modelo generativo. La entrada, descrita como LaTeX, modelo de código fuente o código generado por agentes, se normaliza a una representación intermedia canónica. A continuación se ejecutan diez puertas secuenciales: análisis sintáctico a IR canónico; compilación de invariantes matemáticos en Isabelle/HOL; comprobación de presencia de tokens de invariante; evaluación de políticas en mundo cerrado con ASP/Clingo; análisis estructural en Julia de estabilidad de tipos, propiedad de recursos, ámbitos de préstamo y efectos declarados; compilación de una comprobación adversaria en INTERCAL; y verificación de que el artefacto nativo de Julia coincide con el hash del fuente. Cualquier fallo en una puerta provoca congelación del fuente, cuarentena, emisión de un recibo y bloqueo de la fusión.
+
+No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO, porque el proyecto no declara ser un modelo entrenado. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal. La única innovación declarada es el uso de una "cadena de préstamos" (borrow chain) codificada como suma de comprobación impuesta por el compilador, junto con un recibo que sella la ruta exacta de la prueba. El teorema de corrección se presenta con un esquema de demostración basado en un operador de consecuencia monótono, pero no se aporta una formalización completa verificable en el material disponible.
 
 ## Capacidades
 
-- Verificación formal de código fuente mediante pruebas matemáticas en Isabelle/HOL.
-- Evaluación de políticas de cumplimiento con razonamiento de mundo cerrado mediante ASP/Clingo.
-- Análisis estructural estático en Julia: estabilidad de tipos, asignación de memoria, validez de ownership y ámbitos de préstamo.
-- Detección de efectos no declarados mediante análisis de efectos en Julia.
-- Generación de recibos sellados que documentan la ruta de prueba para cada parche.
-- Cuarentena automática de código que falla en cualquier compuerta, bloqueando su integración.
-- Integración con flujos de trabajo de agentes generadores de código, actuando como compuerta de validación previa a la generación de binarios firmados.
+- Verificación formal de invariantes matemáticos mediante Isabelle/HOL, según la documentación del proyecto.
+- Evaluación de políticas en mundo cerrado con ASP/Clingo, orientada a comprobar condiciones de admisibilidad.
+- Análisis estructural de código en Julia: estabilidad de tipos, propiedad de recursos, ámbitos de préstamo y efectos declarados.
+- Comprobación adversaria de integridad mediante un programa INTERCAL que actúa como disparador de seguridad.
+- Emisión de recibos de verificación y bloqueo de la producción de binarios cuando falla alguna puerta.
+- Integración declarada con flujos de agentes generadores de código, con política de código de agente documentada.
+- No se declaran capacidades de generación de texto, razonamiento general, código, matemáticas, visión, audio, tool calling, agentes conversacionales ni multilingüismo.
 
 ## Casos de uso
 
-- Integración en pipelines de CI/CD para validar automáticamente parches generados por agentes de IA antes de fusionarlos en repositorios críticos.
-- Auditoría de código generado automáticamente en entornos con requisitos regulatorios estrictos (aeroespacial, finanzas, sanidad) donde se exige trazabilidad formal.
-- Prevención de vulnerabilidades de ownership y préstamo en código Rust o similar, mediante el análisis estructural en Julia y el tripwire de INTERCAL.
-- Generación de recibos de verificación para cumplimiento normativo, documentando qué invariantes se probaron y cómo.
-- Filtrado de propuestas de código en entornos de desarrollo colaborativo donde múltiples agentes contribuyen, asegurando que solo el código que satisface todas las compuertas llega a producción.
-- Investigación en verificación formal aplicada a código sintético, sirviendo como banco de pruebas para políticas de agentes y técnicas de prueba automática.
+- Verificación de parches en integración continua: el pipeline puede insertarse como etapa obligatoria antes de fusionar cambios, de modo que un parche que no supere Isabelle/HOL o ASP/Clingo quede en cuarentena y no produzca artefacto.
+- Auditoría de código generado por agentes: dado que la política exige prueba formal y análisis de préstamos, el sistema serviría para revisar automáticamente salidas de agentes antes de su despliegue.
+- Cumplimiento de invariantes en sistemas críticos: en entornos con requisitos de corrección matemática, las puertas de Isabelle/HOL permiten documentar que cada invariante se ha demostrado, no solo testeado.
+- Control de acceso a la compilación: la política de "sin prueba, sin binario" permite usar el pipeline como puerta de seguridad que impide generar artefactos ejecutables a partir de fuentes no verificadas.
+- Análisis de propiedad y préstamos en código Julia: las puertas 5 a 8 permiten detectar usos de memoria, efectos no declarados y violaciones de ámbitos de préstamo antes de compilar.
+- Trazabilidad y auditoría con recibos: la emisión de un recibo que sella la ruta de prueba facilita la reconstrucción posterior de por qué un parche fue aceptado o rechazado.
+- Investigación en verificación formal aplicada: el proyecto puede servir como banco de pruebas para combinar Isabelle/HOL, ASP y análisis estático en un único flujo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos sobre latencia, throughput ni comparaciones con otros sistemas de verificación. El repositorio no incluye métricas de rendimiento ni evaluaciones cuantitativas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-No se especifican requisitos de hardware en la información disponible. Dado que el pipeline depende de herramientas como Isabelle/HOL, ASP/Clingo, Julia e INTERCAL, se requeriría un entorno con capacidad de cómputo suficiente para ejecutar demostradores de teoremas y solvers SAT/ASP, pero no se detallan cantidades de VRAM ni modelos de GPU. No se mencionan opciones de despliegue como vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje.
+- No se dispone de datos sobre VRAM, GPU recomendadas ni latencia, porque el proyecto no declara ser un modelo de inferencia neuronal.
+- El despliegue descrito depende de Isabelle/HOL, ASP/Clingo, Julia e INTERCAL, además de un repositorio Git y un flujo de compilación; no se especifican requisitos de CPU, memoria ni almacenamiento.
+- No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que no hay pesos de modelo que servir.
+- No se indica si cabe en GPU de consumo; la pregunta no aplica al pipeline descrito.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen sistemas equivalentes que combinen verificación formal, evaluación de políticas y análisis de préstamos de esta manera. Los modelos de lenguaje convencionales (como los LLM de código) no realizan verificación formal exhaustiva; sistemas como Dafny, F* o Why3 se centran en verificación deductiva pero no integran una cadena de compuertas con INTERCAL ni ASP/Clingo. No se dispone de datos para una comparación cuantitativa.
+| Proyecto | Tipo | Verificación formal | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Cosmic Invariant Sieve | Pipeline de verificación de código | Declarada (Isabelle/HOL, ASP, Julia, INTERCAL) | sovereign-source-license | Repositorio de Hugging Face sin descargas |
+| Lean 4 | Asistente de demostración | Sí, núcleo de demostración | Apache 2.0 | Ampliamente disponible |
+| Coq/Rocq | Asistente de demostración | Sí, núcleo de demostración | LGPL 2.1 | Ampliamente disponible |
+| Kani (Rust) | Verificación de modelos | Sí, bounded model checking | Apache 2.0 / MIT | Disponible en GitHub |
+
+La comparación es aproximada: los tres proyectos alternativos son herramientas de verificación establecidas y documentadas públicamente, mientras que Cosmic Invariant Sieve se presenta como un pipeline integrador cuya implementación no se ha podido evaluar con los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA generativa: no puede generar texto, código ni mantener conversaciones.
-- No se han publicado pesos, arquitectura neuronal ni datos de entrenamiento, por lo que no es reproducible como modelo de aprendizaje automático.
-- La licencia no está especificada, lo que impide conocer las condiciones de uso comercial o modificación.
-- La model card presenta un "teorema" con una prueba esquemática; no se ha verificado externamente la corrección formal del sistema.
-- El pipeline depende de herramientas externas (Isabelle/HOL, Clingo, Julia, INTERCAL) que deben estar instaladas y configuradas correctamente; la integración puede ser compleja.
-- No hay información sobre el rendimiento en código real, ni sobre la tasa de falsos positivos/negativos en la verificación.
-- El proyecto parece estar en una fase inicial (0 descargas, 0 likes) y no se ha validado en entornos de producción.
-- Riesgo de alucinación no aplica (no es un modelo generativo), pero sí existe riesgo de que el sistema rechace código válido o acepte código inválido si las invariantes no están bien definidas.
+- No se dispone de pesos, código de instalación reproducible ni resultados de pruebas independientes en la información proporcionada.
+- La licencia "sovereign-source-license" es una licencia propia; no se han podido verificar sus términos de uso comercial, redistribución ni modificación a partir de los datos disponibles.
+- El teorema de corrección se presenta con un esquema de demostración, no con una formalización completa verificable en el material consultado.
+- El uso de INTERCAL como mecanismo de seguridad es una elección inusual y no se documenta su robustez frente a adversarios reales.
+- No hay información sobre sesgos, alucinación o limitaciones de idioma, porque el proyecto no declara ser un modelo de lenguaje.
+- El repositorio no registra descargas ni interacciones, lo que impide inferir adopción o validación por parte de la comunidad.
+- La documentación remite a rutas relativas (`docs/ARCHITECTURE.md`, `docs/BORROW_CHAIN.md`, `docs/AGENT_CODE_POLICY.md`) que no se han podido verificar en el material disponible.
+- No se debe asumir que el pipeline es production-ready sin una auditoría independiente del código y de la licencia.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/Snapkitty/cosmic-invariant-sieve
-- Repositorio GitHub (según la model card): https://github.com/SNAPKITTYWEST/cosmic-invariant-sieve
-- Documentación de arquitectura (referenciada): docs/ARCHITECTURE.md
-- Documentación de cadena de préstamos (referenciada): docs/BORROW_CHAIN.md
-- Política de código de agentes (referenciada): docs/AGENT_CODE_POLICY.md
+- Repositorio en Hugging Face: https://huggingface.co/Snapkitty/cosmic-invariant-sieve
+- Repositorio en GitHub: https://github.com/SNAPKITTYWEST/cosmic-invariant-sieve
+- Licencia: https://huggingface.co/Snapkitty/cosmic-invariant-sieve/blob/main/LICENSE
+- Documentación de arquitectura: docs/ARCHITECTURE.md (ruta relativa en el repositorio)
+- Documentación de cadena de préstamos: docs/BORROW_CHAIN.md (ruta relativa en el repositorio)
+- Política de código de agentes: docs/AGENT_CODE_POLICY.md (ruta relativa en el repositorio)

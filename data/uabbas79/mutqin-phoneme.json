@@ -59,7 +59,7 @@
       "task": "Quran phoneme recognition",
       "dataset": "Quran Tajweed Benchmark, correct_t1p_test",
       "metric": "Phoneme error rate (%)",
-      "value": 0.91
+      "value": 0.54
     }
   ],
   "sources": []

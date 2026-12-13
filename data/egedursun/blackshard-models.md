@@ -2,58 +2,62 @@
 
 ## Resumen
 
-BlackShard models es un repositorio de distribución que empaqueta copias sin modificar de los pesos que la aplicación BlackShard descarga en su primer uso. No se trata de un modelo entrenado por el autor, sino de un agregado de más de una decena de modelos independientes de terceros (visión, voz, imagen, música, genómica y percepción) que dan soporte a las funciones de la aplicación. El autor, egedursun, publica este paquete para que la app no dependa de que los repositorios originales sigan en línea.
+BlackShard models no es un modelo de lenguaje único, sino un repositorio agregado que contiene copias sin modificar de los pesos que la aplicación BlackShard descarga en su primer uso. El autor, egedursun, mantiene este espacio para que su aplicación no dependa de que repositorios de terceros sigan en línea. El repositorio agrupa más de una veintena de componentes heterogéneos: modelos de visión 3D, reconocimiento de voz, segmentación de hablantes, generación de imagen, clonación de voz, síntesis musical, percepción de vídeo y audio, y un conjunto muy amplio de recursos genómicos.
 
-El repositorio mezcla arquitecturas muy distintas: un modelo de reconstrucción de cuerpo 3D (SAM 3D Body, basado en DINOv3), un modelo de inpainting (LaMa), reconocimiento de voz (whisper.cpp), detección de actividad vocal (Silero VAD), embeddings de hablante (CAM++), un VLM de 2B parámetros (Qwen3-VL-2B-Instruct), búsqueda semántica de imágenes (SigLIP2), clonación de voz (Audio8-TTS), clonación facial (LAM-20K), generación de imágenes (Z-Image-Turbo en cuantización bnb-4bit), percepción de vídeo y audio (YoloMT, LFM2.5-VL-450M, MiDashengLM-0.6B, CLIP, CLAP, GPT-2), composición musical (ACE-Step 1.5) y análisis de ADN en crudo.
+El dato de parámetros totales reportado por safetensors (1.720.574.976, aproximadamente 1,72 mil millones) corresponde a la suma de los tensores detectados en el repositorio, no a un único modelo transformer. Cada carpeta tiene su propia licencia y su propio origen, y el archivo LICENSE del repositorio las recopila. La licencia global figura como "mixed" y "other", con componentes Apache-2.0, MIT, MPL-2.0, GPL-3.0, CC BY 4.0, CC BY-SA 4.0, CC BY-NC 4.0 y la LFM Open License v1.0, entre otras.
 
-Es relevante ahora como ejemplo de patrón de empaquetado reproducible para aplicaciones de IA local: el autor fija commits concretos, incluye sumas de comprobación SHA-256 y documenta la licencia de cada carpeta. El dato de parámetros totales reportado por Hugging Face (1.720.574.976) corresponde a la suma agregada de los tensores safetensors del repo, no a un único modelo.
+Por su naturaleza, este repositorio es relevante para quienes despliegan la aplicación BlackShard o quieren auditar exactamente qué pesos descarga, con checksums SHA-256 publicados para verificación. No es un modelo para evaluar por sus capacidades de razonamiento o generación de texto, sino un paquete de dependencias de inferencia multimodal y bioinformática.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Agregado heterogeneo: transformers (Qwen3-VL, LFM2.5-VL, MiDashengLM, GPT-2, SigLIP2, CLIP, CLAP), difusion (Z-Image-Turbo, ACE-Step), ONNX (LaMa, CAM++, Silero VAD, SigLIP2), GGUF (whisper.cpp, Qwen3-VL, Audio8), modelos 3D (SAM 3D Body, LAM-20K) |
-| Parametros totales | 1.720.574.976 (suma agregada de safetensors del repo) |
-| Parametros activos | no disponible (no es un modelo MoE unico) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bnb-4bit (Z-Image-Turbo), GGUF (whisper, Qwen3-VL, Audio8), ONNX fp32 (LaMa), fp32 (MiDashengLM) |
-| Idiomas soportados | no disponible a nivel de repo; whisper.cpp y CAM++ cubren zh/en segun nombre de fichero; Qwen3-VL multilingue |
-| Licencia | mixta (ver detalle por carpeta en la model card); incluye CC BY-NC 4.0 solo no comercial en `lam/lam-20k/` y LFM Open License v1.0 con umbral de 10 M USD de facturacion |
-| Formato de pesos | safetensors, ONNX, GGUF, ckpt, tar, binarios varios |
+| Arquitectura | Agregado heterogéneo: difusión (Z-Image-Turbo, ACE-Step), ViT/CLIP/SigLIP2, Whisper (ASR), modelos de voz (VoxCPM2, CAM++), detección de objetos (YoloMT), VLM (Qwen3-VL-2B, LFM2.5-VL-450M), modelos 3D (SAM 3D Body, LAM-20K), talking head (Ditto/LivePortrait), LaMa (inpainting), entre otros |
+| Parámetros totales | 1.720.574.976 (suma de tensores safetensors del repo; no es un único modelo) |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Incluye GGUF (whisper.cpp, Qwen3-VL), ONNX (LaMa, SigLIP2, Silero VAD, modelo de emociones cuantizado), bnb-4bit (Z-Image-Turbo), fp32 (LaMa, MiDashengLM), safetensors y coreml |
+| Idiomas soportados | No disponible a nivel de repositorio; los componentes individuales tienen sus propios idiomas (Whisper multilingüe, Qwen3-VL multilingüe, modelo de emociones multilingüe) |
+| Licencia | Mixta ("mixed"/"other"); ver tabla de componentes en la model card |
+| Formato de pesos | safetensors, GGUF, ONNX, CoreML, checkpoints .ckpt/.pt |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no entrena ningún modelo: es un espejo de pesos de terceros con commits fijados. Cada carpeta conserva la arquitectura de su origen. `sam-3d-body/` contiene el checkpoint oficial de SAM 3D Body (DINOv3 como backbone visual) para reconstrucción de cuerpo 3D a partir de fotos. `qwen3-vl/` es Qwen3-VL-2B-Instruct en GGUF, un transformer multimodal para descripción de imágenes. `siglip2/` es SigLIP2 base patch16-256 en ONNX para búsqueda semántica. `whisper/` son los pesos de whisper.cpp para ASR, `silero-vad/` un detector de voz en ONNX, `campplus/` un extractor de embeddings de hablante. `audio8/` es un TTS de clonación de voz en GGUF con codec y embeddings. `lam/` incluye LAM-20K (clonación facial, pesos CC BY-NC 4.0) y LAM audio2exp (movimiento facial a partir de audio). `z-image-turbo-bnb4/` es Z-Image-Turbo cuantizado a 4 bits para generación de imágenes. `ace-step-1.5/` es ACE-Step 1.5 para composición musical, con Qwen3-Embedding-0.6B incluido. `perception/` agrupa YoloMT, LFM2.5-VL-450M, MiDashengLM-0.6B, pesos Lighthouse, CLIP ViT-B/32, CLAP y GPT-2 para percepción de vídeo y audio. `dna/` no son pesos neuronales sino recursos de referencia genómica (ClinVar, PharmCAT, Haplogrep, Beagle, 1000 Genomes, PGS Catalog, AADR, FLARE, YFull, GWAS Catalog, GenCC, PharmGKB, Ensembl).
+El repositorio no entrena ningún modelo propio: replica pesos ya publicados, fijados a commits concretos, para garantizar reproducibilidad. La model card documenta cada carpeta con su fuente original y su commit de referencia, e incluye checksums SHA-256 para los archivos principales. Entre los componentes destacan SAM 3D Body (facebook/sam-3d-body-dinov3) para reconstrucción corporal 3D, LaMa-ONNX para inpainting de texturas, whisper.cpp para transcripción, Silero VAD para detección de voz, CAM++ para embeddings de hablante, Qwen3-VL-2B-Instruct-GGUF para descripción de imágenes, SigLIP2 base patch16-256 para búsqueda semántica de fotos, VoxCPM2 para clonación de voz y Z-Image-Turbo en cuantización bnb-4bit para generación de imágenes.
 
-No hay información sobre datasets de entrenamiento, número de tokens, RLHF o DPO, porque el autor no entrena nada: remite a las fuentes originales. La innovación técnica del repo es de ingeniería de distribución: fijado de commits, checksums SHA-256 por fichero y trazabilidad de licencias por carpeta.
+El bloque de percepción combina YoloMT, LFM2.5-VL-450M, MiDashengLM-0.6B, pesos Lighthouse, CLIP ViT-B/32, MS-CLAP y GPT-2. La síntesis musical usa ACE-Step 1.5 (con Qwen3-Embedding-0.6B embebido), y la clonación facial usa LAM-20K (no comercial) más una plantilla Audio2Expression. El avatar con sincronización labial proviene de un derivado de Ditto con redes LivePortrait. El directorio dna/ no contiene pesos neuronales, sino recursos de referencia genómica (ClinVar, PharmCAT, Haplogrep, Beagle, 1000 Genomes, PGS Catalog, AADR, FLARE, YFull, GWAS Catalog, GenCC, PharmGKB, Ensembl).
+
+No se documentan en la información disponible detalles de datasets de entrenamiento, número de tokens ni procesos de RLHF/DPO para los componentes individuales; esa información corresponde a las model cards originales de cada fuente.
 
 ## Capacidades
 
-- Reconstrucción de cuerpo 3D a partir de fotos (SAM 3D Body).
-- Inpainting de texturas corporales (LaMa).
-- Reconocimiento de voz a texto (whisper.cpp).
-- Detección de actividad vocal (Silero VAD).
-- Reconocimiento de hablante mediante embeddings (CAM++).
-- Descripción de imágenes con un VLM de 2B (Qwen3-VL-2B-Instruct).
-- Búsqueda de imágenes por significado (SigLIP2).
-- Clonación de voz (Audio8-TTS).
-- Clonación facial y animación labial desde audio (LAM-20K y LAM audio2exp).
-- Generación de imágenes (Z-Image-Turbo, 4 bits).
-- Composición musical (ACE-Step 1.5).
-- Percepción de vídeo y audio (YoloMT, LFM2.5-VL-450M, MiDashengLM, CLIP, CLAP).
-- Análisis de ADN en crudo: variantes ClinVar, farmacogenómica, haplotipos, imputación, ascendencia, puntuaciones poligénicas.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso a nivel de repo.
+- Generación de imágenes mediante Z-Image-Turbo (Tongyi-MAI), en cuantización bnb-4bit.
+- Composición musical con ACE-Step 1.5, incluyendo embeddings de texto Qwen3-Embedding-0.6B.
+- Transcripción de voz a texto con whisper.cpp (GGUF).
+- Detección de actividad de voz (Silero VAD) y reconocimiento de hablante (CAM++).
+- Clonación de voz con VoxCPM2.
+- Clonación facial con LAM-20K y plantilla Audio2Expression.
+- Avatar parlante con sincronización labial (Ditto + LivePortrait).
+- Descripción de imágenes y razonamiento visual con Qwen3-VL-2B-Instruct.
+- Búsqueda semántica de fotos con SigLIP2.
+- Reconstrucción corporal 3D a partir de fotos con SAM 3D Body.
+- Relleno de texturas no vistas con LaMa.
+- Percepción de vídeo y audio con YoloMT, LFM2.5-VL-450M, MiDashengLM, Lighthouse, CLIP y CLAP.
+- Lectura y anotación de archivos de ADN en crudo (ClinVar, PharmCAT, Haplogrep, Beagle, PGS, ancestría, YFull, GWAS, PharmGKB, lift-over Ensembl).
+- Soporte de tool calling / function calling: no disponible como capacidad propia del repositorio.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Aplicación de captura 3D personal: usar `sam-3d-body/` para reconstruir el cuerpo del usuario desde fotos y `lama/` para rellenar texturas no observadas, con la ventaja de que los pesos están fijados por commit y checksum.
-- Transcripción y diarización de reuniones: encadenar `whisper/` (ASR), `silero-vad/` (segmentación de habla) y `campplus/` (embeddings de hablante) para separar interlocutores en local sin dependencias externas.
-- Búsqueda semántica en fototeca personal: indexar imágenes con `siglip2/` y describirlas con `qwen3-vl/`, permitiendo consultas en lenguaje natural sobre un catálogo local.
-- Generación de avatares parlantes: combinar `lam/lam-20k/` (identidad facial), `lam/audio2exp/` (movimiento labial desde audio) y `audio8/` (clonación de voz) para producir vídeo sintético; atención a la licencia no comercial de LAM-20K.
-- Creación de contenido musical asistida: usar `ace-step-1.5/` para generar canciones a partir de indicaciones, con Qwen3-Embedding para condicionamiento semántico.
-- Generación de ilustraciones en local: desplegar `z-image-turbo-bnb4/` en una GPU de consumo gracias a la cuantización 4 bits.
-- Análisis genómico personal: procesar ficheros de ADN en crudo con `dna/` (ClinVar, PharmCAT, ascendencia, puntuaciones poligénicas) sin enviar datos a servicios externos.
-- Percepción multimodal en dispositivos: usar `perception/` (LFM2.5-VL-450M, MiDashengLM-0.6B, CLAP) para etiquetar vídeo y audio en pipelines de bajo coste.
+- Reconstrucción corporal 3D desde fotografías: SAM 3D Body genera mallas corporales y LaMa rellena las zonas de textura no visibles, útil en aplicaciones de escaneo corporal o avatares.
+- Transcripción y diarización de reuniones: whisper.cpp transcribe, Silero VAD segmenta el habla y CAM++ identifica hablantes, permitiendo actas con atribución de turnos.
+- Generación de imágenes bajo demanda: Z-Image-Turbo en bnb-4bit permite crear ilustraciones o assets en local con requisitos de VRAM reducidos.
+- Composición musical asistida: ACE-Step 1.5 genera pistas a partir de descripciones textuales, con Qwen3-Embedding para condicionamiento semántico.
+- Clonación de voz para doblaje o accesibilidad: VoxCPM2 replica una voz de referencia; el modelo de emociones multilingüe permite ajustar la entonación antes de sintetizar.
+- Avatar conversacional con labios sincronizados: el pipeline Ditto/LivePortrait anima una cara estática a partir de audio, adecuado para asistentes virtuales o demos interactivas.
+- Búsqueda semántica en fototecas personales: SigLIP2 indexa imágenes por significado y Qwen3-VL-2B describe su contenido en lenguaje natural.
+- Análisis genómico personal: el directorio dna/ permite interpretar archivos de ADN en crudo (ancestría, farmacogenómica, variantes GWAS, portadores recesivos) sin enviar datos a servicios externos.
+- Percepción multimodal de vídeo: YoloMT, LFM2.5-VL-450M y MiDashengLM permiten detectar objetos, describir escenas y clasificar sonidos en un mismo flujo.
 
 ## Benchmarks y rendimiento
 
@@ -61,55 +65,61 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy variable por submodelo. `qwen3-vl/` (2B en GGUF) cabe en 4-8 GB según cuantización; `z-image-turbo-bnb4/` requiere una GPU con al menos 8-12 GB; `ace-step-1.5/` y `lam/lam-20k/` son los componentes más pesados y probablemente necesiten 16-24 GB.
-- GPU recomendadas: RTX 4090 o superior para los componentes generativos (Z-Image-Turbo, ACE-Step, LAM); A100/H100 para servir varios submodelos en paralelo.
-- Cabe en GPU de consumo: sí para whisper.cpp, Silero VAD, CAM++, SigLIP2, CLIP, CLAP, GPT-2, LFM2.5-VL-450M y MiDashengLM-0.6B. Los modelos generativos requieren gama alta.
-- Opciones de despliegue: llama.cpp/Ollama para los GGUF, ONNX Runtime para los ONNX, diffusers para Z-Image-Turbo y ACE-Step, y vLLM/TGI para los transformers en fp16.
-- Latencia y throughput: no disponibles.
+- El repositorio completo ocupa 49,8 GB, por lo que el almacenamiento necesario para una copia local es de al menos 50 GB.
+- El consumo de VRAM depende del componente: Z-Image-Turbo en bnb-4bit está pensado para GPUs de consumo; Qwen3-VL-2B en GGUF puede ejecutarse en GPUs de 8-16 GB según cuantización; whisper.cpp funciona en CPU; SAM 3D Body y LAM-20K requieren más memoria y se benefician de GPUs con 16 GB o más.
+- GPUs recomendadas: RTX 4090 o superior para los pipelines 3D y de avatar; A100/H100 para despliegues concurrentes o procesamiento por lotes.
+- Cabe en GPU de consumo: sí para los componentes cuantizados (GGUF, ONNX, bnb-4bit); no para el pipeline completo simultáneo.
+- Opciones de despliegue: llama.cpp/Ollama para los GGUF (whisper, Qwen3-VL), ONNX Runtime para LaMa, SigLIP2, Silero VAD y el modelo de emociones, diffusers para Z-Image-Turbo, y los runtimes específicos de cada componente (Ditto/LivePortrait, ACE-Step, VoxCPM2, Beagle para genómica).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| BlackShard models (este repo) | 1.720.574.976 agregados | no disponible | mixta | Hugging Face, 261 descargas |
-| Qwen3-VL-2B-Instruct (fuente de `qwen3-vl/`) | 2B | 256K (según model card oficial) | Apache-2.0 | Hugging Face |
-| LFM2.5-VL-450M (fuente de `perception/`) | 450M | no disponible | LFM Open License v1.0 (comercial bajo 10 M USD) | Hugging Face |
-| SAM 3D Body (fuente de `sam-3d-body/`) | no disponible | no disponible | SAM License | Hugging Face (facebook) |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BlackShard models (este repo) | Agregado multimodal | ~1,72 B (suma) | No disponible | Mixta | Hugging Face |
+| Qwen3-VL-2B-Instruct (componente) | VLM | 2 B | No disponible en esta ficha | Apache-2.0 | Hugging Face |
+| LFM2.5-VL-450M (componente) | VLM | 450 M | No disponible en esta ficha | LFM Open License v1.0 | Hugging Face |
+| Z-Image-Turbo (componente) | Difusión texto-imagen | No disponible | No disponible | Apache-2.0 | Hugging Face |
 
-La comparativa directa con "modelos similares" no aplica porque el repo no es un modelo, sino un agregado. Cada carpeta debe compararse con su fuente original, que suele ser idéntica bit a bit.
+No se dispone de una comparativa directa con otros agregados de dependencias porque el formato es específico de la aplicación BlackShard.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado: cualquier evaluación de calidad debe hacerse sobre el modelo original de cada carpeta.
-- Licencia mixta: `lam/lam-20k/` es CC BY-NC 4.0 y prohíbe uso comercial; `perception/` incluye YoloMT y LFM2.5-VL bajo LFM Open License v1.0, con uso comercial permitido solo por debajo de 10 M USD de facturación anual; el resto varía entre Apache-2.0, MIT, GPL-3.0, CC BY 4.0, CC BY-SA 4.0, MS-PL y términos de EMBL-EBI. Revisar LICENSE antes de producción.
-- `ace-step-1.5/` incluye dos ficheros Python cuya revisión de origen no está registrada, lo que rompe la reproducibilidad estricta de esa carpeta.
-- Riesgo de alucinación en los componentes generativos (Qwen3-VL, LFM2.5-VL, GPT-2) y en las descripciones automáticas de imágenes.
-- El análisis genómico (`dna/`) usa referencias poblacionales que pueden no representar a todos los grupos; no sustituye consejo médico.
-- Tamaño del repo (43,5 GB) y dependencia de múltiples runtimes (ONNX, GGUF, diffusers, PyTorch) complican el despliegue unificado.
-- Idiomas soportados no documentados de forma agregada; verificar por submodelo.
-- No se documentan sesgos, límites de contexto ni latencias.
+- No es un modelo único: no debe evaluarse como un LLM ni usarse con una API de chat estándar.
+- Licencia mixta: LAM-20K es CC BY-NC 4.0 y prohíbe el uso comercial; los componentes YoloMT y LFM2.5-VL usan la LFM Open License v1.0, que solo permite uso comercial por debajo de 10 millones de USD de ingresos anuales.
+- Algunos archivos (ACE-Step 1.5) tienen revisiones de código no registradas, lo que complica la reproducibilidad exacta.
+- Riesgo de alucinación: aplica a los componentes generativos (Qwen3-VL, LFM2.5-VL, GPT-2, ACE-Step, Z-Image-Turbo) según sus propias limitaciones.
+- El directorio dna/ procesa datos genómicos sensibles; su uso debe cumplir la normativa de protección de datos aplicable.
+- Idiomas soportados a nivel de repositorio no documentados; dependen de cada componente.
+- El repositorio se actualiza con commits fijados, pero la aplicación puede requerir versiones concretas; verificar los checksums SHA-256 antes de desplegar.
+- No hay benchmarks publicados que permitan estimar calidad o latencia agregadas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/egedursun/blackshard-models
-- Proyecto BlackShard: https://github.com/egedursun/blackshard-engram
+- Aplicación BlackShard (GitHub): https://github.com/egedursun/blackshard-engram
 - SAM 3D Body: https://huggingface.co/facebook/sam-3d-body-dinov3
-- LaMa ONNX: https://huggingface.co/Carve/LaMa-ONNX
+- LaMa-ONNX: https://huggingface.co/Carve/LaMa-ONNX
 - whisper.cpp: https://huggingface.co/ggerganov/whisper.cpp
 - Silero VAD: https://huggingface.co/onnx-community/silero-vad
 - CAM++ speaker embeddings: https://huggingface.co/csukuangfj/speaker-embedding-models
-- Qwen3-VL-2B-Instruct GGUF: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF
-- SigLIP2 ONNX: https://huggingface.co/onnx-community/siglip2-base-patch16-256-ONNX
-- Audio8 TTS: https://huggingface.co/Edge0/Audio8-TTS-Realistic-Air
+- Qwen3-VL-2B-Instruct-GGUF: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF
+- SigLIP2 base patch16-256 ONNX: https://huggingface.co/onnx-community/siglip2-base-patch16-256-ONNX
+- VoxCPM2: https://huggingface.co/openbmb/VoxCPM2
+- VoxCPM (GitHub): https://github.com/OpenBMB/VoxCPM
+- Modelo de emociones multilingüe: https://huggingface.co/Horizon-Labs/multilingual-basic-emotions-base
+- Talkinghead (Ditto + LivePortrait): https://huggingface.co/ampixa/talkinghead
+- Ditto (GitHub): https://github.com/antgroup/ditto-talkinghead
+- LivePortrait (GitHub): https://github.com/KwaiVGI/LivePortrait
 - LAM-20K: https://huggingface.co/3DAIGC/LAM-20K
-- LAM audio2exp: https://huggingface.co/3DAIGC/LAM_audio2exp
-- Z-Image-Turbo bnb4: https://huggingface.co/unsloth/Z-Image-Turbo-unsloth-bnb-4bit
+- LAM_audio2exp: https://huggingface.co/3DAIGC/LAM_audio2exp
+- Z-Image-Turbo bnb-4bit: https://huggingface.co/unsloth/Z-Image-Turbo-unsloth-bnb-4bit
 - Z-Image-Turbo original: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
 - YoloMT: https://huggingface.co/Nessim/YoloMT
 - LFM2.5-VL-450M: https://huggingface.co/LiquidAI/LFM2.5-VL-450M
 - MiDashengLM-0.6B: https://huggingface.co/mispeech/midashenglm-0.6b-fp32
-- Lighthouse weights: https://doi.org/10.5281/zenodo.13960580 y https://doi.org/10.5281/zenodo.17422909
-- CLIP: https://github.com/openai/CLIP
+- Pesos Lighthouse (Zenodo): https://doi.org/10.5281/zenodo.13960580 y https://doi.org/10.5281/zenodo.17422909
+- CLIP (GitHub): https://github.com/openai/CLIP
 - MS-CLAP: https://huggingface.co/microsoft/msclap
 - GPT-2: https://huggingface.co/openai-community/gpt2
 - ACE-Step 1.5: https://huggingface.co/ACE-Music/Ace-Step1.5

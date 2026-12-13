@@ -2,115 +2,111 @@
 
 ## Resumen
 
-Qwen3.8-27B-DFlash2-Kapitsa-GGUF es un modelo borrador (draft model) en formato GGUF pensado para decodificacion especulativa con llama.cpp sobre el modelo objetivo Qwen/Qwen3.8-27B. Lo publica oneiron-dev, la organizacion de Oneiron, y deriva de una cadena de modelos de la comunidad: el draft DFlash2 de incoai y su variante Kapitsa de nace-ai. No es un modelo conversacional autonomo, sino un acelerador de inferencia: se carga junto al modelo objetivo y propone bloques de tokens que el modelo grande verifica en paralelo.
+Qwen3.8-27B-DFlash2-Kapitsa-GGUF es un modelo borrador (draft model) para decodificación especulativa, empaquetado en formato GGUF para su uso en llama.cpp. No es un modelo generativo autónomo, sino un componente auxiliar que acelera la inferencia del modelo objetivo Qwen/Qwen3.8-27B mediante el mecanismo de drafting paralelo por bloques denominado DFlash2. Lo desarrolla el usuario oneiron-dev (proyecto Oneiron) a partir del draft nace-ai/Qwen3.8-27B-DFlash2-Kapitsa, y se distribuye con licencia Apache 2.0.
 
-El modelo resuelve el problema del throughput en decodificacion de un solo usuario en GPU local. Segun las mediciones del autor en una RTX 4090 con llama.cpp upstream, el uso del draft eleva la generacion de 47,96 tok/s (objetivo solo) a 129,67 tok/s con la cuantizacion Q8_0, un factor de 2,698x, con una longitud media de aceptacion de 4,36 tokens por paso de verificacion y un pico de 20.682 MiB de VRAM incluyendo el objetivo Q4_K_M y cache KV q8_0.
+El modelo resuelve un problema concreto de rendimiento: la decodificación autorregresiva token a token de un modelo de 27B es lenta en un único usuario. Este borrador propone varios tokens por paso que el modelo objetivo verifica en paralelo, aumentando el throughput sin alterar la distribución de salida. En la versión v2 incorpora un cabezal de vocabulario reducido (d2t de 98.304 tokens) que reduce el tamaño del fichero y el consumo de VRAM manteniendo la velocidad.
 
-Aunque la ficha del modelo base habla de 27B, el dato real de parametros del artefacto publicado es de 1.924.404.480 parametros (unos 1,92B), coherente con un draft pequeno que comparte embeddings y lm_head con el objetivo. El repositorio ocupa 3,2 GB y contiene dos cuantizaciones: Q8_0 y Q4_K_M. La licencia es Apache 2.0.
+Es relevante ahora porque permite casi triplicar la velocidad de generación de Qwen3.8-27B en una RTX 4090 sin parches del motor ni cambios en el cliente, usando únicamente llama.cpp upstream con `--spec-type draft-dflash2`. El repositorio incluye dos variantes de pesos (Q4_0-mix y Q8_0) y datos de benchmark reproducibles sobre MT-Bench.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo borrador para decodificacion especulativa DFlash2 con block_size=16) |
-| Parametros totales | 1.924.404.480 (aprox. 1,92B) |
+| Arquitectura | Modelo borrador DFlash2 (drafting paralelo por bloques) para decodificacion especulativa sobre Qwen3.8-27B |
+| Parametros totales | 1.924.404.480 (dato real de safetensors del modelo base del repo) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible de forma independiente; las pruebas se ejecutaron con -c 4096 |
-| Tipos de cuantizacion | Q8_0 y Q4_K_M (GGUF) |
+| Longitud de contexto | ventana de borrador con cabezal d2t de 98.304 tokens; contexto de servicio de ejemplo 4096 tokens |
+| Tipos de cuantizacion | Q4_0-mix (cuerpo con Q8_0 en selector y convoluciones causales) y Q8_0 (vocabulario completo) |
 | Idiomas soportados | en |
 | Licencia | apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una conversion GGUF del modelo nace-ai/Qwen3.8-27B-DFlash2-Kapitsa, que a su vez deriva de incoai/Qwen3.8-27B-DFlash2 y, en ultima instancia, de Qwen/Qwen3.8-27B. Se trata de un draft model para decodificacion especulativa basada en bloques paralelos (DFlash2) con block_size=16: el borrador genera un bloque de hasta 16 tokens candidatos y el modelo objetivo los verifica en una sola pasada. Comparte los embeddings y la lm_head del modelo objetivo, lo que reduce el coste de memoria y mantiene alineado el espacio de vocabulario.
+Se trata de un modelo borrador de decodificación especulativa DFlash2, diseñado para proponer bloques de tokens en paralelo que el modelo objetivo Qwen3.8-27B verifica en cada paso. La variante v2 incorpora un cabezal de borrador con tabla de vocabulario reducida (d2t) de 98.304 tokens, cuantizado en Q4_0, junto con un cuerpo Q4_0-mix que mantiene en Q8_0 el selector y las proyecciones de convolución causal. La variante Q8_0 conserva el vocabulario completo y comparte el `lm_head` del modelo objetivo.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens utilizados ni si hubo fases de RLHF o DPO. La model card solo documenta el proceso de conversion, verificacion y medicion por parte de Oneiron. La innovacion practica es la integracion en llama.cpp upstream (build b12377 o superior) mediante el tipo de especulacion `draft-dflash2`, sin necesidad de parches ni cambios en el cliente. La verificacion multirfila puede alterar argmax en empates cercanos bajo cuantizacion; el autor reporta 0 divergencias con margen de logit superior a 0,50 en las 80 peticiones de la prueba.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens utilizados ni si hubo etapas de RLHF o DPO. La innovación técnica destacable es el drafting paralelo por bloques con verificación multi-fila: el modelo objetivo valida cada propuesta, de modo que la distribución de salida se mantiene exacta aunque el borrador solo proponga tokens dentro de su tabla reducida. Los tokens raros fuera de la tabla recaen en la verificación del objetivo.
 
 ## Capacidades
 
-- Aceleracion de decodificacion especulativa: propone bloques de hasta 16 tokens que el objetivo Qwen3.8-27B verifica en paralelo.
-- Generacion de texto delegada: no produce respuestas finales por si mismo, sino candidatos que el modelo objetivo acepta o rechaza.
-- Soporte de sampling greedy y probabilistico (con `--spec-draft-sampling probabilistic`).
-- Compatibilidad con llama.cpp upstream desde b12377 mediante `--spec-type draft-dflash2`.
-- Integracion con llama-server y endpoints compatibles (`endpoints_compatible`).
-- Rendimiento medido en cargas de coding, matematicas, razonamiento, extraccion, humanidades, roleplay, stem y writing.
-- Capacidades multilingues: solo se declara ingles (en).
-- No dispone de vision, audio ni modo thinking propio; hereda el comportamiento del modelo objetivo.
+- Aceleración de decodificación especulativa del modelo objetivo Qwen3.8-27B en llama.cpp.
+- Propuesta de bloques de tokens en paralelo con verificación exacta por parte del modelo objetivo.
+- Soporte de muestreo greedy y probabilístico (`--spec-draft-sampling probabilistic`).
+- Funcionamiento con cabezal de vocabulario reducido (d2t de 98.304 tokens) con fallback al objetivo para tokens fuera de tabla.
+- Compatibilidad con caché KV cuantizada q8_0 y con `--spec-draft-n-max` configurable.
+- No genera texto de forma autónoma: requiere siempre el modelo objetivo Qwen3.8-27B.
+- Capacidades multilingües limitadas al inglés según la model card.
 
 ## Casos de uso
 
-- Asistencia de codigo en local: con una RTX 4090 y el objetivo Q4_K_M, el draft permite alcanzar unos 129 tok/s en tareas de coding (2,564x frente a decodificacion plana), lo que hace viable un asistente de autocompletado interactivo en una sola GPU.
-- Razonamiento matematico interactivo: la categoria math alcanza 3,638x de aceleracion con longitud de aceptacion de 5,95, adecuada para sesiones de resolucion paso a paso donde la latencia percibida importa.
-- Extraccion de datos estructurados: la categoria extraction logra 3,631x, lo que permite procesar lotes de documentos con un unico usuario y latencia baja.
-- Chat y roleplay local: con 2,455x en roleplay y 2,128x en humanidades, el modelo acelera conversaciones multi-turno en equipos de consumo sin renunciar al objetivo de 27B.
-- Despliegue en estaciones de trabajo con 24 GB: el pico medido de 20.682 MiB con cache KV q8_0 y contexto 4096 deja margen para usar el objetivo cuantizado en una RTX 4090.
-- Evaluacion de pipelines de inferencia: sirve como referencia para medir el impacto de la decodificacion especulativa frente a `ngram-mod` (2,416x) o MTP (2,168x) en un mismo servidor.
-- Prototipado de agentes con llama-server: la compatibilidad con endpoints permite integrarlo en servicios existentes sin modificar el cliente.
+- Servicio de chat interactivo de un solo usuario: desplegar Qwen3.8-27B con este borrador en una RTX 4090 para alcanzar unos 142 tok/s en lugar de unos 49 tok/s en decodificación plana, reduciendo la latencia percibida en conversaciones multi-turno.
+- Asistentes de código en local: el desglose por categoría muestra 3,386x de aceleración en coding, adecuado para autocompletado y generación de parches en entornos de desarrollo sin GPU de datacenter.
+- Extracción de datos estructurados: con 4,476x en la categoría extraction, útil para pipelines que convierten documentos en JSON o tablas con muchas llamadas secuenciales.
+- Razonamiento matemático por lotes pequeños: 4,480x en math permite procesar problemas GSM8K-like con baja concurrencia y latencia ajustada.
+- Prototipado e investigación en decodificación especulativa: el repositorio ofrece mediciones reproducibles sobre MT-Bench con orden A/B/B/A y dos líneas base, útil para validar configuraciones de drafting.
+- Despliegue en estaciones de trabajo con 24 GiB de VRAM: la variante Q4_0-mix cabe con el objetivo UD-Q4_K_M en 20.316 MiB de pico, permitiendo inferencia local de un modelo de 27B a velocidad interactiva.
+- Evaluación comparativa de motores: sirve para medir el impacto del drafting DFlash2 frente a decodificación plana en distintas cargas de trabajo.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en RTX 4090 con llama.cpp upstream, 80 peticiones (question.jsonl), decodificacion greedy, un usuario, `-c 4096` y cache KV q8_0:
+Mediciones en RTX 4090 con llama.cpp upstream, run NE-326-qwen38-27b-kapitsa-vocatrim-d2t-r5, sobre 80 prompts MT-Bench, decodificación greedy, usuario único, `--spec-draft-n-max 15`, caché KV q8_0.
 
-| Configuracion | tok/s ponderados | vs plano | Longitud de aceptacion |
+| Arm | tok/s ponderado | vs Plain | Precision viva | ms/paso | VRAM pico (MiB) |
+|---|---:|---:|---:|---:|---:|
+| Objetivo plano (dos ejecuciones en frío) | 49,55 | baseline | — | 20,18 | — |
+| Q8_0 vocabulario completo (v1) | 138,50 | 2,795x | 4,71 | 33,97 | 20.674 |
+| Q8_0 + cabezal d2t-98K Q8_0 | 139,92 | 2,824x | 4,68 | 33,42 | 21.376 |
+| Q4_0-mix + cabezal d2t-98K Q4_0 (v2) | 142,64 | 2,879x | 4,63 | 32,47 | 20.316 |
+
+Desglose por categoría de la variante v2:
+
+| Categoria | vs Plain | Precision viva | ms/paso |
 |---|---:|---:|---:|
-| Objetivo solo (dos ejecuciones en frio) | 47,96 | baseline | — |
-| `ngram-mod` | 53,57 | 1,117x | — |
-| Unsloth MTP | 103,97 | 2,168x | 3,11 |
-| IncoAI DFlash2 | 125,46 | 2,616x | 3,99 |
-| Kapitsa DFlash2 Q4_K_M (draft corto) | 126,08 | 2,621x | 3,91 |
-| Kapitsa DFlash2 Q4_K_M | 128,80 | 2,680x | 4,35 |
-| Kapitsa DFlash2 Q8_0 | 129,67 | 2,698x | 4,36 |
+| coding | 3,386x | 5,51 | 32,82 |
+| extraction | 4,476x | 7,34 | 33,09 |
+| humanities | 2,143x | 3,43 | 32,27 |
+| math | 4,480x | 7,34 | 33,03 |
+| reasoning | 3,250x | 5,24 | 32,52 |
+| roleplay | 2,172x | 3,46 | 32,15 |
+| stem | 2,734x | 4,38 | 32,36 |
+| writing | 2,289x | 3,66 | 32,26 |
 
-Desglose por categoria para Kapitsa DFlash2 Q8_0:
-
-| Categoria | vs plano | Longitud de aceptacion |
-|---|---:|---:|
-| coding | 2,564x | 4,11 |
-| extraction | 3,631x | 5,91 |
-| humanities | 2,128x | 3,40 |
-| math | 3,638x | 5,95 |
-| reasoning | 3,183x | 5,32 |
-| roleplay | 2,455x | 3,96 |
-| stem | 2,208x | 3,55 |
-| writing | 2,672x | 4,27 |
+Muestreo no greedy (T=1.0, top_p=0.95, top_k=20, 16 prompts): objetivo plano 49,79 tok/s; borrador greedy 124,88 tok/s (2,508x, precisión viva 3,94); borrador probabilístico 123,89 tok/s (2,488x, precisión viva 3,97).
 
 ## Requisitos de hardware
 
-- VRAM pico medida: 20.682 MiB con objetivo Qwen3.8-27B-UD-Q4_K_M, draft Q8_0 y cache KV q8_0 a contexto 4096.
-- GPU recomendada: RTX 4090 (24 GB) para el objetivo de 27B cuantizado; tarjetas mas pequenas pueden alojar objetivos de 2B segun el autor.
-- Cabe en GPU de consumo: si, en RTX 4090 con el objetivo Q4_K_M; en GPUs de menor VRAM solo con objetivos mas pequenos.
-- Despliegue: llama.cpp upstream b12377 o superior mediante llama-server; requiere `-md` para el draft y `--spec-type draft-dflash2`.
-- Parametros sugeridos: `-ngl 99 -ngld 99 -np 1 -fa on --cache-type-k q8_0 --cache-type-v q8_0 --jinja --spec-draft-n-max 15 --spec-draft-p-min 0`.
-- Concurrencia: para 2-4 slots, usar `-kvu --cache-ram 0 --no-cache-idle-slots --spec-draft-n-max 4`; en batching intenso la decodificacion plana es mas rapida.
-- Throughput: 129,67 tok/s en un solo usuario con la configuracion medida; no se publican cifras de latencia por token.
+- VRAM estimada: 20.316 MiB de pico con la variante Q4_0-mix junto al objetivo UD-Q4_K_M en RTX 4090; la variante Q8_0 con cabezal d2t-98K alcanza 21.376 MiB.
+- GPU recomendadas: RTX 4090 (24 GiB) validada; A100 y H100 disponibles por capacidad, aunque no hay mediciones publicadas en la información.
+- Cabe en GPU de consumo: sí, en RTX 4090 con contexto de 4096 tokens; en tarjetas de 24 GiB con contexto más largo puede ser necesario prescindir del borrador (`-md`) o usar un borrador de ventana deslizante más pequeño.
+- Opciones de despliegue: llama.cpp upstream con `--spec-type draft-dflash2`; requiere `-md` para cargar el borrador junto al objetivo, `-ngl 99 -ngld 99`, `-fa on`, caché KV q8_0 y `--jinja`.
+- Throughput: hasta 142,64 tok/s en decodificación greedy y 124,88 tok/s con muestreo no greedy, frente a unos 49,5 tok/s en decodificación plana.
+- Latencia por paso: 32,47 ms en la variante v2 frente a 20,18 ms en decodificación plana.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Aceleracion vs plano | Licencia |
-|---|---|---:|---:|---|
-| Kapitsa DFlash2 Q8_0 (este) | 1,92B | Draft DFlash2, block_size=16 | 2,698x | apache-2.0 |
-| IncoAI DFlash2 | no disponible | Draft DFlash2 | 2,616x | no disponible |
-| Unsloth MTP | no disponible | Multi-token prediction | 2,168x | no disponible |
-| `ngram-mod` (llama.cpp) | n/a | Especulacion por n-gramas | 1,117x | MIT (llama.cpp) |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-DFlash2-Kapitsa-GGUF (v2, Q4_0-mix) | 1,92B (borrador) | borrador d2t 98.304; servicio 4096 | 142,64 tok/s en RTX 4090 | apache-2.0 | Hugging Face, GGUF |
+| Qwen3.8-27B-DFlash2-Kapitsa Q8_0 (v1) | 1,92B (borrador) | borrador vocabulario completo | 138,50 tok/s en RTX 4090 | apache-2.0 | Hugging Face, GGUF |
+| Borrador de ventana deslizante RedHatAI | no disponible | no disponible | no disponible | no disponible | mencionado en la model card |
+
+No se dispone de datos de benchmarks comparativos con borradores de otros proveedores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el objetivo Qwen3.8-27B cargado no genera respuestas utiles.
-- Alta concurrencia: con batching intenso, la decodificacion plana supera al esquema especulativo; hay que ajustar `--spec-draft-n-max` y flags de cache.
-- Empates cercanos en greedy: la verificacion multirfila puede invertir argmax en empates proximos bajo cuantizacion; el autor reporta 0 divergencias con margen superior a 0,50, pero el riesgo existe en otros dominios.
-- Idioma: solo se declara ingles; el rendimiento en castellano no esta medido.
-- Contexto: las pruebas se limitan a 4096 tokens; no hay datos sobre ventanas mayores.
-- Dependencia de version: requiere llama.cpp b12377 o superior; versiones anteriores no soportan `--spec-type draft-dflash2`.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los modelos de la cadena (Qwen, incoai, nace-ai).
-- Los datos de rendimiento provienen de un unico entorno (RTX 4090, un usuario) y no deben extrapolarse sin medir.
+- No es un modelo generativo autónomo: solo funciona como borrador junto al objetivo Qwen3.8-27B y requiere llama.cpp con `--spec-type draft-dflash2`.
+- El cabezal d2t reducido solo propone tokens dentro de su tabla de 98.304; los tokens raros fuera de ella recaen en la verificación del objetivo, lo que mantiene la distribución exacta pero puede reducir la precisión del borrador en dominios con vocabulario atípico.
+- En escenarios de alta concurrencia, la decodificación por lotes plana es más rápida que la especulativa.
+- En empates cercanos con decodificación greedy, la verificación multi-fila puede alterar argmax en matmuls cuantizados; el margen máximo de logit medido fue 0,1659 sobre 32 prompts reproducidos, con 0 divergencias por encima de 0,50.
+- El uso del borrador consume VRAM adicional junto al objetivo; en tarjetas de 24 GiB y contextos largos puede requerir prescindir de él.
+- Idiomas soportados limitados al inglés según la model card.
+- No hay información sobre sesgos, riesgo de alucinación específico del borrador ni sobre el dataset de entrenamiento.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo objetivo Qwen3.8-27B tiene su propia licencia que debe verificarse por separado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oneiron-dev/Qwen3.8-27B-DFlash2-Kapitsa-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Draft intermedio: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
-- Draft Kapitsa: https://huggingface.co/nace-ai/Qwen3.8-27B-DFlash2-Kapitsa
-- Objetivo cuantizado: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
-- Organizacion: https://oneiron.dev
-- Contacto: contact@oneiron.dev
+- Modelo en Hugging Face: https://huggingface.co/oneiron-dev/Qwen3.8-27B-DFlash2-Kapitsa-GGUF
+- Modelo base objetivo: https://huggingface.co/Qwen/Qwen3.8-27B
+- Draft original: https://huggingface.co/nace-ai/Qwen3.8-27B-DFlash2-Kapitsa
+- Pesos del objetivo en GGUF (unsloth): https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
+- llama.cpp (requerido con `--spec-type draft-dflash2`): https://github.com/ggml-org/llama.cpp

@@ -2,101 +2,77 @@
 
 ## Resumen
 
-`laura-mismetti/ttt-msms` es un repositorio alojado en Hugging Face cuyo unico contenido verificable es su identificador, su licencia declarada (`openmdw-1.0`) y la etiqueta de region (`us`). El repositorio presenta un tamano de 0.0 GB, cero descargas y cero interacciones, y su model card no contiene mas que el bloque de metadatos de licencia, sin descripcion, sin datos de arquitectura y sin pesos publicados.
+TTT-MSMS es una familia de checkpoints publicada por Laura Mismetti junto al articulo "Test-Time Tuned Language Models Enable End-to-end De Novo Molecular Structure Generation from MS/MS Spectra". El modelo resuelve un problema concreto de quimica analitica: dado un espectro de fragmentacion en tandem (MS/MS) y la formula molecular, generar directamente la estructura quimica en forma de SMILES, sin depender de bases de datos de referencia ni de reglas de fragmentacion escritas a mano.
 
-No es posible determinar que tipo de modelo es, que problema resuelve ni por que seria relevante. El nombre del repositorio sugiere la sigla "ttt" (posiblemente *test-time training*) y "msms" (posiblemente *multi-stage mass spectrometry*), pero se trata de una inferencia a partir del nombre y no de un dato confirmado por el autor, por lo que no debe tomarse como informacion fiable.
+Tecnicamente se trata de un modelo multimodal de lenguaje quimico entrenado en dos fases. Primero se preentrena sobre espectros MS/MS simulados, excluyendo por coincidencia de InChIKey 2D todas las moleculas de los conjuntos de test de MSG y NPLIB1 para evitar fuga de datos. Despues se aplica test-time training (TTT) sobre el conjunto de evaluacion real, de modo que el modelo se adapta a la distribucion instrumental concreta antes de inferir. El repositorio incluye cuatro checkpoints: las variantes preentrenadas (`msg/pt`, `nplib1/pt`) y sus versiones tras TTT (`msg/ttt-msg`, `nplib1/ttt-nplib1`, semilla 3247).
 
-La busqueda web realizada no ha devuelto ningun resultado relacionado con este modelo: todos los enlaces recuperados corresponden a entidades homonimas sin relacion tecnica (una liga regional de futbol, una pelicula de 1944, un nombre propio y una marca de ropa). En consecuencia, esta ficha se limita a documentar la ausencia de informacion y no debe usarse para evaluar el modelo en un contexto de produccion.
+El interes actual reside en que demuestra que el ajuste en tiempo de test mejora la elucidacion de novo con modelos de lenguaje, un enfoque poco habitual en espectrometria de masas, donde predominan los metodos basados en reglas o en busqueda en librerias. La entrada combina el espectro y la formula molecular; la salida es un SMILES generado mediante busqueda por haces (beam search). El repositorio ocupa 7,5 GB y se distribuye bajo licencia OpenMDW-1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (modelo de lenguaje multimodal para espectros MS/MS y formula molecular; detalles en el paper) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | openmdw-1.0 (identificador declarado en los metadatos del repositorio) |
-| Formato de pesos | no disponible (el repositorio no contiene ficheros de pesos; tamano declarado de 0.0 GB) |
-
-Datos adicionales del repositorio, segun la informacion proporcionada:
-
-| Parametro | Valor |
-|---|---|
-| Autor | laura-mismetti |
-| Pipeline declarado | no disponible |
-| Etiquetas | `license:openmdw-1.0`, `region:us` |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creacion | 2026-09-25T16:04:53.000Z (segun metadatos) |
-| Fecha de actualizacion | 2026-09-25T16:04:53.000Z (segun metadatos) |
+| Idiomas soportados | no disponible (la salida es SMILES, no lenguaje natural) |
+| Licencia | OpenMDW-1.0 |
+| Formato de pesos | checkpoints PyTorch (`.ckpt`) con configuracion Hydra (`config.yaml`) y `preprocessor.pkl` |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card del repositorio unicamente contiene la declaracion de licencia (`license: openmdw-1.0`) y no incluye ninguna descripcion de la arquitectura, del proceso de entrenamiento, del volumen de tokens utilizados, de la composicion del dataset ni de posibles fases de ajuste por RLHF, DPO u otras tecnicas de alineamiento.
+La model card no detalla la arquitectura interna mas alla de describirla como un modelo de lenguaje aplicado a espectros MS/MS. La entrada es la pareja formada por el espectro de fragmentacion y la formula molecular; la salida es una cadena SMILES producida con beam search. El preprocesado y la tokenizacion se comparten entre los dos modelos de cada familia mediante `preprocessor.pkl`, y cada checkpoint va acompanado de su `config.yaml` de Hydra con las rutas de datos relativas a la carpeta del modelo.
 
-Tampoco hay innovaciones tecnicas documentadas (atencion lineal, decodificacion especulativa, mezcla de expertos, arquitecturas hibridas con SSM, etc.). El tamano del repositorio, 0.0 GB, indica que no hay ficheros de pesos publicados, por lo que no es posible inspeccionar la arquitectura a partir de los tensores.
+El entrenamiento sigue un esquema de dos etapas. La etapa de preentrenamiento usa espectros MS/MS simulados, con todas las moleculas de test de MSG (para la familia `msg`) o de NPLIB1 (para la familia `nplib1`) eliminadas mediante coincidencia de InChIKey 2D, lo que garantiza que la evaluacion no este contaminada. La segunda etapa aplica test-time training sobre el conjunto de evaluacion real partiendo del checkpoint preentrenado correspondiente, con semilla 3247 en ambos casos. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset simulado ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- No disponible. No se ha publicado ninguna descripcion de capacidades en la informacion proporcionada.
-- No hay evidencia de soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay evidencia de soporte de *tool calling* o *function calling*.
-- No hay evidencia de soporte para agentes o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales (*thinking mode*, audio, vision u otros).
+- Generacion de estructuras moleculares en formato SMILES a partir de espectros MS/MS y formula molecular.
+- Elucidacion de novo: no requiere coincidencia con librerias espectrales ni reglas de fragmentacion manuales.
+- Adaptacion en tiempo de test: los checkpoints `ttt-*` incorporan ajuste sobre la distribucion del conjunto de evaluacion.
+- Generacion con beam search, lo que permite explorar varias hipotesis estructurales.
+- Modelo especifico de quimica analitica; no se documentan capacidades de texto general, codigo, matematicas, vision, audio ni tool calling.
+- No se documenta soporte multilingue ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas: se desconoce la tarea para la que el modelo fue entrenado, su tamano, su modalidad de entrada y salida, y no hay pesos publicados que permitan ejecutarlo. Cualquier escenario que se describiera aqui seria especulativo y, por tanto, inutil para un equipo de evaluacion.
-
-Como referencia de lo que falta por documentar antes de poder plantear casos de uso, seria necesario conocer al menos:
-
-- La tarea objetivo (clasificacion, generacion, regresion sobre espectros, etc.).
-- El dominio de los datos de entrenamiento (el sufijo "msms" podria apuntar a espectrometria de masas en tandem, pero no esta confirmado).
-- El formato de entrada y salida esperado.
-- Los requisitos de computo en inferencia.
-- La licencia aplicable a los pesos y sus restricciones de uso comercial.
-
-Hasta que el autor publique esta informacion, la recomendacion es no considerar este repositorio como candidato para ningun caso de uso.
+- Elucidacion estructural en metabolomica no dirigida: dado un espectro MS/MS experimental y su formula molecular, el modelo propone estructuras candidatas que el analista puede priorizar frente a la busqueda en librerias, util cuando la molecula no esta catalogada.
+- Identificacion de compuestos desconocidos en control de calidad farmaceutico: para impurezas o productos de degradacion sin espectro de referencia, la generacion de novo acota el espacio estructural antes de la sintesis de estandares.
+- Analisis de muestras ambientales: en estudios de contaminantes emergentes, el modelo puede generar hipotesis estructurales para senales huerfanas detectadas por LC-MS/MS.
+- Flujo de trabajo con adaptacion al instrumento: el esquema de test-time training permite partir del checkpoint preentrenado y ajustarlo con espectros del propio laboratorio para compensar diferencias de plataforma.
+- Investigacion en quimica computacional: el par de checkpoints `pt` y `ttt` sirve como banco de pruebas para estudiar el efecto del ajuste en tiempo de test en tareas de traduccion espectro-estructura.
+- Generacion de candidatos para verificacion ortogonal: las estructuras propuestas pueden contrastarse con espectros NMR o con movilidad ionica, integrando el modelo como primer filtro en un pipeline multimodal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La busqueda web no ha arrojado ningun resultado asociado al modelo, y el repositorio no incluye tablas de evaluacion (MMLU, HumanEval, GSM8K, MT-Bench ni cualquier otra metrica).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al articulo (Mismetti et al.) para las metricas de evaluacion sobre MSG y NPLIB1.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Sin conocer el numero de parametros ni la arquitectura no es posible calcularla.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio (7,5 GB) incluye cuatro checkpoints y preprocesadores, no el peso de un unico modelo.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, transformers): no disponibles, ya que el repositorio no contiene ficheros de pesos en ningun formato (safetensors, GGUF, PyTorch binario u otros).
-- Latencia y throughput estimados: no disponibles.
-
-Nota operativa: con un tamano de repositorio de 0.0 GB no hay artefactos descargables, por lo que actualmente no existe ninguna ruta de despliegue funcional.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el uso previsto es mediante el codigo del repositorio de GitHub con checkpoints PyTorch y configuracion Hydra.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al desconocerse la categoria del modelo (tamano, modalidad y tarea), no es posible seleccionar alternativas comparables ni establecer una comparacion con datos verificables.
+No disponible. La informacion proporcionada no incluye otros modelos de elucidacion estructural de novo comparables ni datos de rendimiento que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Repositorio vacio en la practica: 0.0 GB de contenido y ausencia de ficheros de pesos, por lo que el modelo no es ejecutable tal y como esta publicado.
-- Model card sin informacion tecnica: no permite reproducir, evaluar ni auditar el modelo.
-- Cero descargas y cero interacciones: no existe validacion por parte de la comunidad ni informes de terceros.
-- Sin resultados de benchmarks: no hay evidencia empirica de rendimiento ni de calidad.
-- Idiomas no declarados: no se puede garantizar cobertura linguistica alguna, ni siquiera del castellano.
-- Riesgo de confusion con entidades homonimas: la busqueda web sobre el termino "laura" devuelve resultados no relacionados, lo que dificulta localizar documentacion adicional fiable.
-- Licencia: el repositorio declara `openmdw-1.0`, pero el texto completo de la licencia no se incluye en la informacion proporcionada. Antes de cualquier uso comercial es imprescindible verificar los terminos exactos en el propio repositorio y en la fuente oficial de dicha licencia.
-- Fechas de creacion y actualizacion identicas (2026-09-25) y posteriores a la fecha habitual de consulta: conviene comprobar la coherencia de los metadatos temporales antes de citar el repositorio.
-- No se debe asumir que las siglas del nombre ("ttt-msms") describan la arquitectura o el dominio reales: es una suposicion no confirmada por el autor.
+- Requiere conocer la formula molecular de antemano; no resuelve el problema completo sin esa entrada.
+- El rendimiento depende de la similitud entre los espectros simulados de preentrenamiento y los datos reales del instrumento, lo que motiva el test-time training.
+- Los checkpoints `ttt-*` estan ajustados sobre los conjuntos de evaluacion MSG y NPLIB1; su uso en otras distribuciones exige reajuste y validacion propia.
+- Riesgo de estructuras quimicamente invalidas o incorrectas: la salida SMILES debe validarse quimicamente antes de cualquier decision experimental.
+- No hay informacion sobre sesgos, cobertura de clases quimicas ni limitaciones por tipo de compuesto.
+- Licencia OpenMDW-1.0: conviene revisar sus terminos antes de uso comercial; la model card no detalla restricciones adicionales.
+- No se documentan requisitos de hardware ni latencias, por lo que el coste de despliegue debe medirse empiricamente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/laura-mismetti/ttt-msms
-- Paper: no disponible
-- Blog o articulo tecnico: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
-- Resultados de la busqueda web: no se ha encontrado ningun enlace relevante al modelo. Los resultados devueltos corresponden a entidades sin relacion tecnica (https://laurafoot.fff.fr/, https://fr.wikipedia.org/wiki/Laura_(film,_1944), https://www.journaldesfemmes.fr/prenoms/laura/prenom-9092, https://www.youtube.com/watch?v=prgsiq1Z8wM, https://laura.ca/fr).
+- Modelo en Hugging Face: https://huggingface.co/laura-mismetti/ttt-msms
+- Codigo: https://github.com/rxn4chemistry/MultimodalAnalytical/tree/ttt-msms
+- Licencia OpenMDW-1.0: https://spdx.org/licenses/OpenMDW-1.0.html

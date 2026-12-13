@@ -2,82 +2,87 @@
 
 ## Resumen
 
-chaski-r2-GGUF es la versión cuantizada en formato GGUF (Q4_K_M) del modelo SZLHOLDINGS/chaski-r2, publicada por el mismo autor. El artefacto está pensado para ejecutarse directamente en llama.cpp y en cualquier runtime compatible con GGUF (LM Studio, Ollama, text-generation-webui, mlc-llm), lo que lo convierte en una opción práctica para despliegue local sin necesidad de GPUs de gran capacidad. El modelo base cuenta con 752.393.024 parámetros (aproximadamente 0,75 mil millones), lo que lo sitúa en la categoría de modelos pequeños.
+chaski-r2-GGUF es la versión cuantizada en formato GGUF del modelo SZLHOLDINGS/chaski-r2, publicada por el mismo autor (SZLHOLDINGS) como parte de su "estate acceleration campaign 1", ejecutada sobre un clúster de GPUs A6000 el 2 de diciembre de 2026. Se trata de un artefacto de cuantización Q4_K_M (4 bits, K-quant medium), el punto estándar de equilibrio entre calidad y tamaño, que reduce el peso del modelo aproximadamente 4 veces respecto a fp16. El modelo base cuenta con 752.393.024 parámetros (unos 752 millones), lo que lo sitúa en la categoría de modelos pequeños, aptos para inferencia en hardware de consumo.
 
-La cuantización se realizó el 2 de diciembre de 2026 en el clúster "Massed A6000" dentro de la "estate acceleration campaign 1" del autor, y el repositorio ocupa 0,5 GB. El modelo se distribuye bajo licencia Apache 2.0 y está etiquetado como text-generation y conversational, con compatibilidad declarada con endpoints OpenAI.
+El propósito de este artefacto es ofrecer una versión ejecutable directamente en llama.cpp y en cualquier runtime compatible con GGUF (LM Studio, Ollama, text-generation-webui, mlc-llm), con una API compatible con OpenAI a través de `llama-server`. El repositorio ocupa 0,5 GB, coherente con la cuantización de 4 bits de un modelo de 752 millones de parámetros.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de cuantización sin model card técnica detallada del modelo base, sin datos de entrenamiento publicados, sin benchmarks y sin información sobre idiomas soportados. La propia model card advierte explícitamente de que no se ha publicado ninguna evaluación por cuantización y que el artefacto debe validarse en los propios criterios antes de usarlo en producción.
+La relevancia de esta ficha es limitada por la escasez de información técnica publicada: la model card no documenta arquitectura, datos de entrenamiento, idiomas ni resultados de benchmarks, y el propio autor advierte explícitamente de que no se ha publicado ningún "eval receipt" para esta cuantización. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, no confirmado en la información) |
-| Parámetros totales | 752.393.024 |
-| Parámetros activos | no aplica (no hay indicios de MoE) |
-| Longitud de contexto | no disponible (el ejemplo de arranque usa `-c 8192`, no confirmado como contexto nativo) |
-| Tipos de cuantización | Q4_K_M (4-bit K-quant medium); el autor menciona fp16 como referencia del modelo base |
+| Arquitectura | no disponible |
+| Parámetros totales | 752.393.024 (aprox. 752 M) |
+| Parámetros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (el ejemplo de arranque usa `-c 8192`, pero no se confirma como contexto nativo) |
+| Tipos de cuantización | Q4_K_M (4 bits, K-quant medium); el repo contiene el artefacto GGUF cuantizado |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (artefacto cuantizado); el modelo base se distribuye presumiblemente en safetensors, no confirmado |
+| Formato de pesos | GGUF (artefacto cuantizado); el modelo fuente se distribuye aparte |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base chaski-r2: la model card del artefacto GGUF no describe si se trata de un transformer denso, un MoE, un modelo híbrido o cualquier otra variante. Tampoco se detallan los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF, DPO u otras técnicas de alineamiento), ni innovaciones técnicas como decodificación especulativa o atención lineal.
+No se dispone de información sobre la arquitectura del modelo base en la documentación proporcionada. La model card del artefacto GGUF no describe si chaski-r2 emplea un transformer denso, una arquitectura MoE, SSM o híbrida, ni detalla el número de tokens de entrenamiento, la composición del dataset o si se aplicaron técnicas de alineación como RLHF o DPO. El dato objetivo disponible es el recuento de parámetros del modelo fuente (752.393.024), registrado en los safetensors.
 
-La única información técnica disponible se refiere al proceso de cuantización: se aplicó Q4_K_M, descrito por el autor como "el punto estándar de equilibrio calidad/tamaño", que reduce el tamaño aproximadamente 4x respecto a fp16 a cambio de una pérdida menor de precisión. La cuantización se ejecutó en un clúster de GPUs A6000 el 2 de diciembre de 2026. No se han publicado detalles sobre el pipeline de cuantización, la herramienta empleada (llama.cpp, quantize, etc.) ni los parámetros exactos más allá de la designación Q4_K_M.
+La única información técnica verificable se refiere al proceso de cuantización: Q4_K_M aplicado sobre el adaptador fuente SZLHOLDINGS/chaski-r2, producido en el clúster "Massed A6000" durante la campaña de aceleración del estate. El autor indica que Q4_K_M sacrifica un margen pequeño de precisión a cambio de una reducción de tamaño de aproximadamente 4 veces frente a fp16, y recomienda usar el adaptador fuente si el caso de uso es crítico en precisión. No se documentan innovaciones arquitectónicas ni técnicas de decodificación específicas.
 
 ## Capacidades
 
-- Generación de texto conversacional: el modelo está etiquetado como `conversational` y `text-generation`, orientado a diálogo multi-turno.
-- Compatibilidad con endpoints OpenAI: el autor indica que cualquier cliente compatible con la API de OpenAI puede conectarse al servidor llama.cpp en `http://127.0.0.1:8080/v1`.
-- Ejecución en runtimes GGUF: funciona en llama.cpp, LM Studio, Ollama, text-generation-webui y mlc-llm.
-- Capacidades de razonamiento, código, matemáticas, visión o audio: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (no se declaran idiomas).
-- Modo thinking u otras capacidades especiales: no disponibles.
+- Generación de texto conversacional: la etiqueta `conversational` y el pipeline `text-generation` indican uso previsto para diálogo.
+- Servido mediante API compatible con OpenAI: `llama-server` expone un endpoint `/v1` que acepta clientes compatibles con la API de OpenAI.
+- Ejecución en runtimes GGUF: llama.cpp, LM Studio, Ollama, text-generation-webui y mlc-llm.
+- Tool calling / function calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multilingües: no disponible (no se declaran idiomas).
+- Capacidades especiales (modo thinking, visión, audio): no disponible (no documentado).
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: el modelo, con 0,75 mil millones de parámetros en Q4_K_M (0,5 GB), cabe en cualquier portátil y permite iterar sobre prompts y flujos de diálogo sin coste de infraestructura, usando llama.cpp o Ollama como servidor local.
-- Despliegue en entornos con recursos muy limitados: al ocupar 0,5 GB en disco y requerir poca memoria, es adecuado para dispositivos edge, Raspberry Pi o contenedores pequeños donde un modelo mayor no cabría.
-- Backend de pruebas para pipelines compatibles con OpenAI: al exponer una API compatible, se puede usar como sustituto de bajo coste en tests de integración de aplicaciones que consumen la API de OpenAI, sin llamar a servicios externos.
-- Generación de texto offline y privacidad por diseño: al ejecutarse íntegramente en local, es apto para escenarios donde los datos no pueden salir del dispositivo (documentación interna, borradores, clasificación básica de texto).
-- Chatbot de soporte de baja complejidad: para consultas simples y conversaciones de pocos turnos, un modelo de este tamaño puede bastar si se valida previamente la calidad en el dominio concreto; la model card insiste en hacer esa validación antes de cualquier afirmación de calidad.
-- Base para fine-tuning ligero o experimentación: al ser Apache 2.0 y pequeño, sirve como punto de partida para ajustes específicos de dominio en GPUs de consumo, aunque no se documentan recetas de entrenamiento del modelo base.
+- Prototipado local de asistentes conversacionales: con 752 M de parámetros y un artefacto de 0,5 GB, el modelo puede levantarse en un portátil con llama.cpp u Ollama para validar flujos de diálogo antes de migrar a un modelo mayor; el endpoint compatible con OpenAI simplifica la integración con SDKs existentes.
+- Inferencia en dispositivos con recursos limitados: la cuantización Q4_K_M permite ejecutar el modelo en CPU o en GPUs de gama baja, útil para demos en entornos sin acelerador dedicado.
+- Backend de pruebas en pipelines de CI: al ser un artefacto pequeño y de arranque rápido, sirve como servidor de texto simulado en tests de integración que consumen una API compatible con OpenAI, sin coste de GPU de datacenter.
+- Generación de texto de baja latencia en edge: para tareas de autocompletado o respuestas cortas donde el coste por token importa más que la calidad máxima, el tamaño reducido del modelo favorece el throughput.
+- Evaluación comparativa de cuantizaciones: útil como caso de estudio para medir la degradación de Q4_K_M frente al adaptador fuente en las puertas de calidad propias, tal como recomienda el autor.
+- Experimentación educativa: modelo de escala manejable para estudiar el efecto de la cuantización de 4 bits en la calidad de generación sin necesidad de infraestructura grande.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del artefacto indica explícitamente que "no se ha publicado ningún recibo de evaluación por cuantización" y que el artefacto debe compararse contra el adaptador de origen en los propios criterios de evaluación antes de emitir cualquier afirmación de calidad de despliegue.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no existe un "eval receipt" por cuantización para este artefacto y que cualquier afirmación de calidad debe validarse contra el adaptador fuente en las propias puertas de evaluación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el artefacto pesa 0,5 GB en Q4_K_M; la inferencia requiere aproximadamente 1-2 GB de memoria en total (pesos más overhead de contexto), aunque no se han publicado mediciones oficiales.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; el autor no especifica modelos concretos. La cuantización se generó en un clúster de A6000, pero el artefacto está pensado para hardware mucho menor.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo moderna (RTX 3060, RTX 4060, GTX 1660, etc.) e incluso en CPU.
-- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, Ollama, text-generation-webui, mlc-llm, y cualquier runtime compatible con GGUF y la API de OpenAI.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: el artefacto GGUF ocupa aproximadamente 0,5 GB en disco; en memoria, Q4_K_M para 752 M de parámetros requiere del orden de 0,5-0,7 GB para los pesos, más la memoria del contexto (KV cache), que crece con la longitud de contexto configurada.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede alojar el modelo; no se requiere A100 ni H100. El propio autor menciona que la cuantización se produjo en A6000, pero eso se refiere al proceso de cuantización, no al despliegue.
+- ¿Cabe en GPU de consumo? Sí, con holgura: cabe en GPUs de gama de entrada y en iGPU con memoria unificada suficiente; también es viable en CPU.
+- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, Ollama, text-generation-webui, mlc-llm. El ejemplo de la model card usa `llama-server -m ./chaski-r2-GGUF-Q4_K_M.gguf -c 8192 --host 127.0.0.1 --port 8080`.
+- Latencia y throughput estimados: no disponibles (no se publican mediciones).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparación rigurosa. Como referencia de categoría, el modelo se sitúa en el rango de 0,75 mil millones de parámetros, pero no se dispone de datos objetivos para contrastarlo con alternativas.
+No se dispone de datos de rendimiento ni de arquitectura del modelo base que permitan una comparación rigurosa con alternativas de la misma categoría. A continuación se indica únicamente lo que puede afirmarse con la información disponible.
+
+| Modelo | Parámetros | Contexto | Licencia | Formato | Rendimiento |
+|---|---|---|---|---|---|
+| chaski-r2-GGUF (Q4_K_M) | 752 M | no disponible | Apache 2.0 | GGUF | no disponible |
+| Alternativas de ~700 M-1 B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se identifican en la información proporcionada modelos comparables concretos con datos verificables; la comparación cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Sin evaluación publicada: no existe ningún recibo de benchmarks ni evaluación por cuantización; cualquier afirmación de calidad debe basarse en pruebas propias.
-- Pérdida de precisión por cuantización: Q4_K_M reduce el tamaño aproximadamente 4x respecto a fp16 a cambio de una merma de precisión; para casos críticos, el autor recomienda usar el modelo base.
-- Model card incompleta: no se documentan arquitectura, datos de entrenamiento, idiomas, contexto nativo ni capacidades reales del modelo base.
-- Idiomas no declarados: se desconoce si el modelo funciona correctamente en castellano u otros idiomas; no hay información al respecto.
-- Riesgo de alucinación: inherente a los modelos generativos de este tamaño, agravado por la ausencia de evaluaciones publicadas.
-- Sesgos conocidos: no documentados, pero un modelo sin información de dataset ni alineamiento declarado puede presentar sesgos no caracterizados.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento ni sobre el cumplimiento normativo en dominios regulados.
-- Fechas futuras en los metadatos: el repositorio figura creado el 2 de diciembre de 2026, lo que conviene verificar antes de asumir su vigencia.
-- Contexto no confirmado: el ejemplo de arranque usa `-c 8192`, pero no se confirma que sea la longitud de contexto nativa del modelo.
+- Sin evaluación publicada: no existe un "eval receipt" para esta cuantización; el autor prohíbe explícitamente fabricar resultados verdes y recomienda evaluar contra el adaptador fuente antes de cualquier afirmación de calidad en despliegue.
+- Degradación por cuantización: Q4_K_M introduce una pérdida de precisión frente a fp16; para casos críticos en exactitud, el autor recomienda usar el adaptador fuente SZLHOLDINGS/chaski-r2.
+- Sesgos conocidos: no disponible (no documentados).
+- Riesgo de alucinación: no cuantificado; al no haber benchmarks ni evaluación de fidelidad, debe asumirse el riesgo habitual de un modelo generativo sin datos que lo acoten.
+- Limitaciones de contexto e idioma: no se declara longitud de contexto nativa ni idiomas soportados; el `-c 8192` del ejemplo es una configuración de arranque, no una garantía de contexto entrenado.
+- Licencia: Apache 2.0, permite uso comercial y modificación con atribución; no se identifican restricciones adicionales en la información disponible.
+- Gobernanza del artefacto: la model card menciona que la auditoría de cobertura del 6 de diciembre de 2026 marcó la tarjeta como "stub GGUF sin enlace de receipts", corregido el 9 de diciembre; conviene contrastar la procedencia en el ledger de receipts del estate antes de confiar en el artefacto para producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face del artefacto GGUF: https://huggingface.co/SZLHOLDINGS/chaski-r2-GGUF
-- Modelo base (referenciado en la model card): https://huggingface.co/SZLHOLDINGS/chaski-r2
-- Ledger de recibos (wave-logs): https://huggingface.co/datasets/SZLHOLDINGS/wave-logs
-- Hogar de recibos del estate: https://huggingface.co/SZLHOLDINGS/salad-flagship54-v1/tree/main/receipts
+- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/chaski-r2-GGUF
+- Modelo fuente (adaptador original): https://huggingface.co/SZLHOLDINGS/chaski-r2
+- Ledger de receipts (wave-logs mesh): https://huggingface.co/datasets/SZLHOLDINGS/wave-logs
+- Receipts del estate: https://huggingface.co/SZLHOLDINGS/salad-flagship54-v1/tree/main/receipts
+- Auditoría de cobertura de receipts (2026-12-06): mesh/2026-12-06/ouroboros/dec6-receipts-coverage-20261206/RECEIPTS_COVERAGE.md (referencia interna citada en la model card, sin URL pública)

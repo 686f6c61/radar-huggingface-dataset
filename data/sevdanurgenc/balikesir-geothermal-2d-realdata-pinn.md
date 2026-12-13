@@ -2,68 +2,79 @@
 
 ## Resumen
 
-El modelo `SevdanurGenc/Balikesir-Geothermal-2D-RealData-PINN` es una red neuronal informada por la física (PINN, por sus siglas en inglés) desarrollada por Sevdanur Genc, profesora asistente de ingeniería informática en la Universidad de Balikesir (Turquía). El modelo está diseñado para modelar estructuras geotérmicas en dos dimensiones utilizando datos reales de la región de Balikesir, una zona con actividad geotérmica relevante. Su propósito es predecir magnitudes físicas como la temperatura y el flujo de calor en el subsuelo, integrando las ecuaciones físicas que gobiernan el fenómeno como parte de la función de pérdida.
+SevdanurGenc/Balikesir-Geothermal-2D-RealData-PINN es un repositorio alojado en Hugging Face por el usuario SevdanurGenc, identificado con el DOI 10.57967/hf/10253 y publicado bajo licencia MIT. Por el nombre del repositorio, el contenido se asocia a una red neuronal informada por la fisica (PINN, physics-informed neural network) aplicada a un problema bidimensional de datos reales de un campo geotermico en la provincia de Balikesir (Turquia). Se trata, por tanto, de un artefacto de investigacion cientifica orientado a la modelizacion de campos de temperatura o flujo en subsuelo, y no de un modelo de lenguaje generativo.
 
-La relevancia actual de este modelo radica en la combinación de aprendizaje profundo con conocimiento físico explícito, lo que permite obtener predicciones más consistentes y generalizables en regiones con datos observacionales escasos. Aunque la ficha de Hugging Face no proporciona detalles técnicos sobre la arquitectura, el número de parámetros o el proceso de entrenamiento, se sabe por la publicación asociada que el enfoque incluye transferencia de aprendizaje (transfer learning) para mejorar la precisión en zonas sin datos. El modelo se distribuye bajo licencia MIT, lo que facilita su uso y modificación tanto en investigación como en aplicaciones comerciales.
+La model card publicada es practicamente vacia: unicamente declara la licencia MIT y no incluye descripcion, arquitectura, datos de entrenamiento, resultados ni instrucciones de uso. El repositorio no registra descargas ni interacciones, y no dispone de pipeline declarado en Hugging Face. Cualquier evaluacion tecnica detallada queda por tanto limitada a lo que el nombre del repositorio sugiere.
+
+Por su naturaleza, no es un modelo comparable a los LLM habituales de este blog: no genera texto, no soporta tool calling ni dispone de ventana de contexto. La ficha se emite igualmente por rigor documental, marcando como "no disponible" todos aquellos datos que el autor no ha publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (probablemente MLP, no confirmado) |
+| Arquitectura | PINN (physics-informed neural network), segun el nombre del repositorio; no disponible en detalle |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es modelo de lenguaje) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo numerico) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información publica sobre la arquitectura exacta del modelo (numero de capas, funciones de activacion, etc.) ni sobre el proceso de entrenamiento (numero de epocas, optimizador, funcion de perdida). Sin embargo, por el nombre y el articulo asociado, se trata de una red neuronal informada por la fisica (PINN) que incorpora las ecuaciones diferenciales parciales que rigen el flujo de calor y la conveccion en medios porosos como terminos de regularizacion en la perdida. El articulo menciona el uso de transferencia de aprendizaje para integrar conocimiento previo de expertos y mejorar la prediccion en regiones sin datos observacionales. El modelo fue validado con simulaciones numericas 2D de sistemas geotermicos tipicos, aunque no se especifican los datos de entrenamiento concretos (numero de muestras, procedencia, etc.).
+La informacion disponible no permite describir la arquitectura interna. El identificador del repositorio indica el uso de una red neuronal informada por la fisica (PINN) sobre datos reales bidimensionales de la zona geotermica de Balikesir. Las PINN combinan una red neuronal convencional con el residuo de una ecuacion en derivadas parciales (tipicamente conduccion de calor o flujo en medio poroso) incorporado a la funcion de perdida, de modo que el modelo ajusta simultaneamente los datos observados y la fisica del problema. Esta descripcion es generica del paradigma y no una confirmacion de lo implementado en este repositorio concreto.
+
+No se ha publicado informacion sobre el numero de parametros de la red, la composicion o el volumen del dataset de entrenamiento, el numero de epocas, la ecuacion gobernante empleada, las condiciones de contorno ni el esquema de validacion. Tampoco consta si se aplicaron tecnicas de regularizacion, curriculum learning o entrenamiento por etapas. Todos estos datos deben considerarse no disponibles.
 
 ## Capacidades
 
-- Prediccion de campos fisicos (temperatura, presion, flujo de calor) en sistemas geotermicos 2D.
-- Integracion de ecuaciones fisicas en la funcion de perdida, lo que permite obtener soluciones mas suaves y fisicamente plausibles.
-- Capacidad de transferencia de aprendizaje para adaptarse a nuevas regiones con pocos datos observacionales.
-- Modelo numerico, no generativo: no produce texto, codigo ni imagenes.
+- Modelizacion de campos fisicos bidimensionales (temperatura, presion o flujo) en un dominio geotermico, segun la denominacion del repositorio.
+- Ajuste a datos reales, no solo a soluciones sinteticas, de acuerdo con el sufijo "RealData" del identificador.
+- Potencial uso como surrogate model para evaluar soluciones de la ecuacion gobernante sin resolver numericamente el sistema completo, si la implementacion sigue el paradigma PINN estandar.
+- No dispone de generacion de texto, razonamiento linguistico, codigo, matematicas simbolicas, vision, audio ni capacidades multimodales.
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- No dispone de capacidades multilingues por no ser un modelo de lenguaje.
+- No consta modo thinking ni ninguna capacidad especial adicional.
 
 ## Casos de uso
 
-- Exploracion geotermica: el modelo puede estimar la distribucion de temperatura en el subsuelo a partir de datos geologicos limitados, ayudando a identificar zonas de alto potencial geotermico en la region de Balikesir.
-- Simulacion de reservorios: permite generar campos de temperatura y presion para estudios preliminares de viabilidad de plantas geotermicas, reduciendo la necesidad de simulaciones numericas costosas.
-- Monitorizacion de campos geotermicos: con datos de pozos existentes, el modelo puede interpolar y predecir la evolucion termica en tiempo casi real para la gestion de la extraccion.
-- Investigacion academica: sirve como base para comparar tecnicas de PINN con metodos clasicos de simulacion numerica en geociencias.
-- Integracion en pipelines de machine learning: al ser un modelo ligero (tamano desconocido pero probablemente modesto), puede integrarse en flujos de trabajo de analisis de datos geologicos.
-- Transferencia a otras regiones: gracias al enfoque de transfer learning, el modelo puede adaptarse a otras cuencas geotermicas con reentrenamiento minimo, siempre que se disponga de datos fisicos de referencia.
+- Modelizacion de yacimientos geotermicos: estimacion de la distribucion de temperatura en un corte 2D del subsuelo a partir de datos de sondeos, empleando la PINN como aproximador de la solucion de la ecuacion de conduccion de calor.
+- Validacion de metodos numericos: comparacion de la solucion obtenida por la red con la de un solver de diferencias o elementos finitos sobre el mismo dominio de Balikesir, para evaluar el error de la aproximacion.
+- Investigacion academica en PINN: uso del repositorio como referencia reproducible de aplicacion a datos reales, dado que la mayoria de ejemplos publicos emplean datos sinteticos.
+- Estimacion de recursos geotermicos: apoyo a estudios preliminares de viabilidad energetica en la region, siempre con validacion por expertos en geologia e ingenieria de yacimientos.
+- Docencia en metodos scientific machine learning: ejemplo practico de incorporacion de residuos de EDP en la funcion de perdida sobre un caso real.
+- Integracion en pipelines de asimilacion de datos: si el modelo expone pesos entrenados, podria emplearse como punto de partida para reentrenamiento con nuevos datos de campo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El articulo asociado reporta validaciones con simulaciones numericas 2D, pero no se proporcionan metricas cuantitativas (error relativo, RMSE, etc.) en la ficha de Hugging Face ni en los resultados de busqueda.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de error (MSE, RMSE, error relativo L2), comparaciones con solvers numericos ni curvas de entrenamiento.
 
 ## Requisitos de hardware
 
-No se dispone de informacion sobre el tamano del modelo ni sus requisitos de inferencia. Al tratarse de un modelo PINN, el entrenamiento requiere tipicamente una GPU con al menos 8-16 GB de VRAM para redes de tamano medio, pero sin datos concretos no es posible dar una estimacion fiable. Para inferencia, un modelo de este tipo (si es un MLP de pocas capas) podria ejecutarse en CPU, pero se desconoce el tamano real. Se recomienda contactar con la autora o consultar el repositorio de codigo asociado para obtener detalles.
+- VRAM estimada: no disponible, al no conocerse el tamano de la red.
+- GPU recomendadas: no disponible. Para redes PINN de complejidad moderada suele bastar una GPU de gama media, pero no hay datos que permitan confirmarlo en este caso.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: no disponibles. No consta publicacion de pesos en formatos como safetensors, GGUF, ONNX o TorchScript, ni scripts de inferencia.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la misma categoria (PINN aplicados a geotermia). La literatura cientifica incluye otros trabajos de PINN para problemas de transferencia de calor, pero no se han encontrado modelos publicados en Hugging Face con caracteristicas equivalentes. Por tanto, no se puede establecer una comparativa objetiva.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria, y la ausencia de especificaciones tecnicas impide establecer una comparacion fundamentada con otras PINN publicadas.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado especificamente para la region de Balikesir y puede no generalizar bien a otras zonas geologicas sin reentrenamiento o adaptacion.
-- Al ser un modelo numerico, no debe utilizarse para tareas de lenguaje natural ni generacion de texto.
-- No se han publicado evaluaciones de incertidumbre ni analisis de robustez frente a datos ruidosos o incompletos.
-- La licencia MIT permite uso comercial, pero se recomienda verificar la procedencia de los datos de entrenamiento si se utilizan en aplicaciones criticas.
-- No se proporciona informacion sobre la version de los pesos, el formato de guardado ni las dependencias necesarias para cargar el modelo.
-- La ausencia de documentacion tecnica detallada limita la reproducibilidad y la integracion en entornos de produccion.
+- Model card practicamente vacia: sin descripcion, arquitectura, datos de entrenamiento ni metricas, lo que impide verificar la calidad del artefacto.
+- Cero descargas y cero interacciones en Hugging Face: no existe evidencia de uso o validacion por parte de la comunidad.
+- El nombre del repositorio sugiere un alcance muy especifico (region de Balikesir, dominio 2D), por lo que la generalizacion a otras zonas o geometrias es dudosa.
+- No es un modelo de lenguaje: no debe evaluarse con criterios de MMLU, HumanEval o GSM8K, ni emplearse para tareas de texto.
+- Riesgo de extrapolacion fuera del dominio de entrenamiento: las PINN pueden producir predicciones fisicamente plausibles pero incorrectas fuera del rango de datos cubierto.
+- La licencia MIT permite uso comercial y modificacion, pero no implica validacion cientifica de los resultados; cualquier aplicacion en ingenieria requiere verificacion independiente.
+- No consta informacion sobre sesgos, aunque en este contexto el termino se refiere a sesgo en la distribucion de datos geotermicos y no a sesgos sociales.
+- Ausencia de pesos o codigo documentado: no puede confirmarse que el repositorio contenga artefactos utilizables.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/SevdanurGenc/Balikesir-Geothermal-2D-RealData-PINN)
-- [Perfil de GitHub de la autora](https://github.com/SevdanurGENC)
-- [Pagina personal de Sevdanur Genc](https://sevdanurgenc.github.io/)
-- [Articulo en Springer (Geothermal Energy)](https://link.springer.com/article/10.1186/s40517-024-00312-7)
-- [PDF en arXiv (posible preprint)](https://arxiv.org/pdf/2210.08685v1)
+- Repositorio en Hugging Face: https://huggingface.co/SevdanurGenc/Balikesir-Geothermal-2D-RealData-PINN
+- DOI asociado: https://doi.org/10.57967/hf/10253
+- No se han encontrado en la informacion proporcionada papers, blogs, repositorios de codigo ni demos adicionales.

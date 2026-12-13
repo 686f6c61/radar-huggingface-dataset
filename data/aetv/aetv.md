@@ -2,74 +2,90 @@
 
 ## Resumen
 
-AETV (Autoencoder Television) es un códec de vídeo neuronal experimental y módem OFDM diseñado para transmitir vídeo analógico sobre canales HF de radioaficionado. El repositorio en Hugging Face contiene los checkpoints de inferencia para las dos modalidades principales del sistema: V7 y V8, que el software descarga automáticamente y verifica mediante SHA-256. No se trata de un modelo de generación de vídeo generalista, sino de un componente especializado dentro de una cadena de transmisión que combina codificación fuente-canal conjunta (joint source-channel coding) con modulación OFDM.
+AETV es un conjunto de checkpoints de entrenamiento y grafos ONNX publicados en Hugging Face por el autor homonimo AETV, asociados al proyecto de codigo abierto AETV alojado en GitHub (plaingca/AETV). No se trata de un modelo de lenguaje ni de un modelo generativo de proposito general, sino de un codec de video aprendido combinado con un modem OFDM, disenado especificamente para transmitir video sobre canales de radioaficionado HF/VHF especialmente hostiles. El repositorio actua como almacen de distribucion desde el que la aplicacion de escritorio descarga los bundles de ejecucion seleccionados por el operador.
 
-El proyecto surge del trabajo previo de Andrew Rodland en SSTVAE y de FreeDV RADE de David Rowe y Jean-Marc Valin, adoptando el enfoque de latente analógico sobre OFDM, codificación Golay y simulación de canal HF. La relevancia actual radica en su enfoque experimental para comunicaciones de vídeo de baja velocidad en bandas de radioaficionado, un área con escasa actividad de investigación reciente. Los checkpoints publicados son específicos para la geometría de modulación y modo de AETV, por lo que no son intercambiables con otros sistemas.
+El modelo resuelve un problema de ingenieria muy concreto: la transmision de video a traves de canales de radio con desvanecimiento (fading), ruido y ancho de banda extremadamente limitado, empleando codificacion conjunta fuente-canal (joint source-channel coding). En lugar de comprimir el video de forma convencional y anadir capas de correccion de errores, la red aprende de extremo a extremo una representacion latente tolerante al canal y la modula directamente sobre OFDM. Los checkpoints incluidos cubren varias generaciones (V7, V8, V9) con distintos compromisos entre resolucion, tasa de fotogramas y ancho de banda ocupado.
+
+La relevancia actual es de nicho pero significativa: demuestra que las tecnicas de codificacion neuronal de video y de aprendizaje conjunto fuente-canal pueden llevarse a un entorno real de radioaficionado, con bundles ONNX verificados por SHA-256 y modos de operacion seleccionables por el operador. El repositorio ocupa 12,7 GB e incluye tanto pesos PyTorch de entrenamiento como grafos ONNX de inferencia. No hay informacion publica sobre arquitectura interna, numero de parametros ni datos de entrenamiento en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Autoencoder neuronal con latente analógico sobre OFDM (códec de vídeo + módem) |
+| Arquitectura | no disponible (codec de video aprendido con modem OFDM; sin detalle de capas en la model card) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (procesa vídeo por tramas, no texto) |
-| Tipos de cuantizacion | no disponible (checkpoints en formato PyTorch nativo) |
-| Idiomas soportados | no aplicable |
-| Licencia | Artistic License 2.0 |
-| Formato de pesos | PyTorch (.pt) |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (no aplica: no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos PyTorch `.pt` y grafos ONNX; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponible (no aplica: procesa video, no texto) |
+| Licencia | Artistic-2.0 |
+| Formato de pesos | PyTorch (`.pt`) y ONNX (`.onnx`, pares encoder/decoder) |
+| Tamano del repositorio | 12,7 GB |
+| Modalidades de video | 256x144 a 12 fps (V7); 192x108 a 6 fps (V8 y V9) |
+| Ancho de banda | Flex-8k (V7), HF-3k (V8), banda de 3,8 kHz para filtros de transmision de 6 kHz (V9) |
 
 ## Arquitectura y entrenamiento
 
-AETV combina un autoencoder de vídeo con un módem OFDM en un esquema de codificación fuente-canal conjunta. El vídeo se codifica en un espacio latente analógico que se modula directamente sobre subportadoras OFDM, evitando la separación tradicional entre compresión y corrección de errores. El sistema emplea codificación Golay para tramas y simulación de canal HF durante el entrenamiento, lo que permite al modelo aprender a ser robusto frente a desvanecimientos, ruido impulsivo y distorsiones propias de la propagación ionosférica.
+La model card no describe la arquitectura interna de la red: no se indica si se trata de un autoencoder convolutional, un transformer o un esquema hibrido, ni se detalla el numero de capas, dimensiones latentes o mecanismo de modulacion. Lo que si se documenta es el planteamiento funcional: un codec de video aprendido acoplado a un modem OFDM, con codificacion conjunta fuente-canal, de modo que el encoder de video y el modulador se optimizan de forma coordinada para el canal objetivo. El repositorio incluye checkpoints de entrenamiento (con estado del optimizador y del discriminador en algunos casos) y exports de inferencia en los que ese estado se ha eliminado.
 
-El entrenamiento sigue un enfoque en dos etapas, heredado de FreeDV RADE. La primera etapa entrena el autoencoder con datos de vídeo genéricos; la segunda afina con objetivos perceptuales y GAN, como se observa en el checkpoint V8 (`v8-hf3k-face-gan.pt`), que incorpora recorte facial y ajuste fino con GAN para mejorar la calidad percibida en rostros. El checkpoint V7 (`v8-flex8k-ota-rxfix.pt`) es un modelo corregido para transmisión over-the-air con el modo Flex-8k. Los checkpoints `v7-flex8k-severe*.pt` son exportaciones solo-inferencia sin estado de optimizador ni discriminador.
+Los datos de entrenamiento no se detallan: no se especifica el numero de tokens, horas de video, composicion del dataset ni si se emplearon tecnicas de RLHF o DPO (lo cual, por otra parte, no aplica a este tipo de modelo). Si se mencionan elementos reveladores del proceso: el checkpoint `v8-hf3k-mpp12-ft.pt` es un modelo basado en una face-GAN afinado a traves del modem V8 y de un modelo de desvanecimiento denominado `mpp12`; el checkpoint `v8-flex8k-ota-rxfix.pt` incorpora una correccion del receptor derivada de pruebas over-the-air (OTA); y existe un refinador opcional de fronteras de GOP (`v8-gop-refiner-motion.pt`, modulo `aetv.gop_boundary`) que anade un GOP (1 segundo) de latencia en el receptor. Los ficheros `v7-flex8k-severe*.pt` son exports solo de inferencia. La innovacion tecnica destacable es precisamente la integracion de codificacion fuente-canal aprendida con un modem OFDM operando en canales de radioaficionado reales.
 
 ## Capacidades
 
-- Transmisión de vídeo de baja resolución sobre canales HF: 256×144 a 12 fps en modo V7, 192×108 a 6 fps en modo V8.
-- Codificación fuente-canal conjunta: el modelo integra compresión y modulación, optimizando el rendimiento extremo a extremo.
-- Robustez frente a condiciones de canal adversas: entrenado con simulación de canal HF, incluyendo desvanecimiento y ruido.
-- Corrección de errores integrada mediante codificación Golay en el tramado.
-- Recuperación de rostros: el modo V8 incluye ajuste fino con GAN y recorte facial para mejorar la fidelidad en videoconferencia de baja velocidad.
-- Verificación de integridad: los checkpoints se descargan con verificación de SHA-256 y tamaño, garantizando reproducibilidad.
+- Codificacion y decodificacion de video a resoluciones y tasas muy bajas: 256x144 a 12 fps (modo V7) y 192x108 a 6 fps (modos V8 y V9).
+- Modulacion y demodulacion OFDM integradas en el mismo pipeline, con codificacion conjunta fuente-canal.
+- Operacion sobre canales HF/VHF con desvanecimiento modelado (modelo `mpp12`) y condiciones OTA reales.
+- Tres modos de operacion seleccionables por el operador (V7, V8, V9) con distintos compromisos de ancho de banda y geometria de filtros de transmision.
+- Refinado opcional de fronteras de GOP en el receptor para mejorar la continuidad temporal, a costa de 1 segundo de latencia adicional.
+- Ejecucion mediante grafos ONNX con pares encoder/decoder separados, aptos para despliegue en la aplicacion de escritorio AETV.
+- Verificacion de integridad de los bundles descargados mediante recuento de bytes y SHA-256, con indice completo en `manifest.json`.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision generica, audio ni capacidades multilingues: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Radioaficionado experimental: transmisión de vídeo de baja velocidad entre estaciones de HF sin infraestructura de internet, usando modos Flex-8k o HF-3k según el ancho de banda disponible.
-- Demostraciones educativas de codificación fuente-canal: el sistema sirve como banco de pruebas para enseñar conceptos de joint source-channel coding en entornos universitarios o de laboratorio.
-- Enlace de vídeo de emergencia: en situaciones donde las redes convencionales no están disponibles, AETV puede establecer un enlace de vídeo de muy baja tasa usando transceptores HF estándar.
-- Investigación en códecs neuronales robustos: los checkpoints permiten reproducir experimentos y comparar estrategias de entrenamiento en dos etapas con GAN frente a otras aproximaciones.
-- Evaluación de calidad de vídeo en canales degradados: el modelo puede usarse para estudiar cómo afectan distintos perfiles de canal HF a la calidad percibida, gracias a los modos de operación y los checkpoints de variantes.
-- Integración en sistemas de telemetría visual: para aplicaciones de radioaficionado como balones meteorológicos o vehículos no tripulados que necesitan enviar vídeo de baja resolución a larga distancia.
+- Transmision de video en HF/VHF para radioaficionados: el modo V7 (256x144 a 12 fps) permite enviar video en movimiento sobre canales Flex-8k con correccion de receptor derivada de pruebas OTA, adecuado para enlaces experimentales entre estaciones.
+- Enlaces de bajo ancho de banda con filtros estrechos: el modo V9 (`v9-wide4k`) opera en una banda de 3,8 kHz pensada para filtros de transmision de 6 kHz, lo que encaja en equipos de radioaficionado con limitaciones de ancho de banda tipicas de HF.
+- Comunicaciones de emergencia o apoyo civil: un enlace de video a 6 fps y 192x108 puede bastar para monitorizar una zona o verificar el estado de una persona en escenarios donde no hay infraestructura de red, usando el modo V8.
+- Investigacion en codificacion conjunta fuente-canal: los checkpoints y el refinador de GOP permiten reproducir experimentos y comparar puntos de operacion (V7, V8, V9, variantes `severe` y `robust`) sobre el mismo pipeline.
+- Evaluacion de robustez frente a desvanecimiento: el checkpoint `v8-hf3k-mpp12-ft.pt`, afinado con el modelo de fading `mpp12`, sirve para medir el comportamiento del codec en condiciones controladas de canal antes de pasar a pruebas OTA.
+- Transmision de rostros en condiciones adversas: la variante basada en face-GAN (`v8-hf3k-face-gan.pt`) esta orientada a preservar detalle facial a baja resolucion, util en videollamadas de emergencia o identificacion visual remota.
+- Integracion en la aplicacion de escritorio AETV: el gestor de modelos descarga bundles seleccionados y verifica su integridad, lo que facilita desplegar el codec en estaciones de operador sin gestion manual de dependencias.
+- Prototipado de modems aprendidos: los grafos ONNX encoder/decoder separados permiten sustituir o evaluar etapas del pipeline en entornos de investigacion sin reentrenar el modelo completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas objetivas como PSNR, SSIM o tasas de error de bit para los distintos modos. La ausencia de datos comparativos impide evaluar cuantitativamente el rendimiento frente a otros códecs o sistemas de transmisión.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (PSNR, SSIM, LPIPS, tasa de error de bit, throughput) ni comparaciones cuantitativas con otros codecs o modems.
 
 ## Requisitos de hardware
 
-- Los checkpoints son archivos PyTorch de aproximadamente 2.6 GB en total, pero el tamaño individual de cada checkpoint no se especifica en la información disponible.
-- No se indican requisitos mínimos de VRAM ni GPU recomendadas. Dado que el procesamiento es de vídeo de baja resolución (máximo 256×144), es probable que una GPU de gama media (p. ej., RTX 3060 o superior) sea suficiente, pero no hay confirmación oficial.
-- El despliegue requiere el software AETV del repositorio GitHub (plaingca/AETV), que gestiona la descarga de checkpoints y la inferencia. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- La latencia y el throughput dependen del modo (V7 o V8) y del hardware, pero no se proporcionan cifras concretas.
+- VRAM estimada para inferencia: no disponible. El repositorio pesa 12,7 GB e incluye multiples checkpoints y exports; el peso individual de cada bundle no se detalla en la informacion proporcionada.
+- GPU recomendadas: no disponible. Al tratarse de un codec de video a resoluciones muy bajas (192x108 y 256x144) con grafos ONNX, es plausible que la inferencia sea ligera, pero no hay datos publicados que lo confirmen.
+- Compatibilidad con GPU de consumo: no confirmada. No se especifica si cabe en tarjetas tipo RTX 4090, RTX 3060 u otras.
+- Opciones de despliegue: la via documentada es la aplicacion AETV, que descarga los bundles ONNX desde Hugging Face y verifica su integridad. No se mencionan vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables aqui). El runtime ONNX puede integrarse en otros entornos, pero no se documenta.
+- Latencia y throughput: no disponibles. El unico dato relacionado es que el refinador de fronteras de GOP anade 1 segundo de latencia en el receptor.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la misma categoría (códecs neuronales de vídeo para HF). Los proyectos relacionados mencionados son SSTVAE y FreeDV RADE, pero no se ofrecen datos cuantitativos que permitan una comparación directa. Por tanto, la comparativa no está disponible.
+No disponible. La informacion proporcionada no incluye modelos comparables de codificacion neuronal de video para canales de radioaficionado ni datos de rendimiento frente a codecs tradicionales (H.264, H.265, AV1) o modems OFDM convencionales.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AETV | no disponible | no aplica | no disponible | Artistic-2.0 | Hugging Face + GitHub |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los checkpoints son específicos para la geometría de modulación y modo de AETV; no son modelos de generación de vídeo generalistas y no pueden usarse fuera del contexto del sistema completo.
-- El detalle generado puede ser plausible pero no exacto respecto a la fuente, especialmente en canales dañados y en rostros pequeños, según advierte el propio autor.
-- La licencia Artistic 2.0 permite uso comercial y modificación, pero exige conservar avisos de copyright y atribución. Es recomendable revisar los términos completos antes de un uso comercial.
-- No hay información sobre sesgos o riesgos de alucinación, al no ser un modelo de lenguaje. Sin embargo, la naturaleza generativa del códec implica que los detalles reconstruidos pueden ser inventados por el modelo.
-- El proyecto es experimental: no hay garantías de estabilidad, soporte o mantenimiento a largo plazo.
-- La fecha de creación del repositorio (agosto de 2026) sugiere que es un proyecto reciente y en fase de desarrollo.
+- Los checkpoints estan disenados especificamente para la geometria de modem y modo de AETV; no son modelos generales de generacion de video y no deben usarse como tales.
+- El detalle generado puede ser plausible pero no exacto respecto a la fuente, especialmente en canales degradados y en rostros pequenos. Esto es un riesgo directo si el video se usa como evidencia.
+- Ambos extremos de un enlace V8 deben usar el mismo checkpoint; mezclar versiones puede degradar o romper la comunicacion.
+- El refinador de GOP anade 1 segundo de latencia, lo que puede ser inaceptable en aplicaciones interactivas.
+- No hay informacion publica sobre sesgos del modelo, composicion del dataset de entrenamiento ni evaluacion de robustez fuera de los canales previstos.
+- La licencia Artistic-2.0 permite uso comercial, pero conviene revisar sus condiciones de redistribucion y atribucion antes de integrar los pesos en un producto.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validacion externa muy limitada por parte de la comunidad.
+- No se documentan requisitos de hardware, latencia ni throughput, lo que dificulta planificar un despliegue en produccion.
+- La ausencia de benchmarks publicados impide verificar las afirmaciones de rendimiento del autor.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AETV/AETV
-- Repositorio GitHub del proyecto: https://github.com/plaingca/AETV
-- Proyecto SSTVAE (referencia): https://github.com/plaingca/SSTVAE (no confirmado, se menciona en el README)
-- FreeDV RADE (referencia): https://github.com/drowe67/FreeDV (no confirmado, se menciona en el README)
+- Modelo en Hugging Face: https://huggingface.co/AETV/AETV
+- Repositorio del proyecto AETV en GitHub: https://github.com/plaingca/AETV

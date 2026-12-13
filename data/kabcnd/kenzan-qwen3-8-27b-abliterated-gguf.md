@@ -2,91 +2,92 @@
 
 ## Resumen
 
-Kenzan-Qwen3.8-27B-Abliterated-GGUF es una cuantizacion experimental en formato GGUF del modelo Huihui-Qwen3.8-27B-abliterated, publicada por el usuario kabcnd. El interés principal no reside en el modelo base (un derivado "abliterated" de la familia Qwen3.8, es decir, con las capas de rechazo eliminadas mediante técnicas de abliteration), sino en el esquema de cuantizacion propietario que introduce el autor: un formato ternario híbrido denominado Kenzan, con variantes ptq1_0 y q4_1, que empaqueta pesos en torno a 1,75 bits por parámetro mediante un codebook y un router de precisión variable.
+Kenzan-Qwen3.8-27B-Abliterated-GGUF es una cuantizacion PTQ (post-training quantization) de tipo ternario publicada por el usuario kabcnd sobre el modelo huihui-ai/Huihui-Qwen3.8-27B-abliterated, que a su vez deriva de la familia Qwen3.8 de Alibaba. El modelo base conserva la arquitectura transformer densa de Qwen3.8 con 26.895.998.464 parametros (aproximadamente 26,9 mil millones), y la version abliterated elimina las direcciones de rechazo del espacio de activaciones, lo que da como resultado un modelo sin censura alineada.
 
-El modelo cuenta con 26.895.998.464 parámetros reales según los safetensors del modelo base, lo que lo sitúa en la categoría de ~27B. El repositorio GGUF ocupa 6,9 GB, un tamaño notablemente reducido para esa cantidad de parámetros, coherente con el esquema de compresión agresiva anunciado. Los tags incluyen referencias a Apple Silicon y Metal, decodificación especulativa, dflash2 y kenzan-router, lo que sugiere que el autor ha optimizado el formato para inferencia en hardware de Apple además de llama.cpp genérico.
+La aportacion principal de esta ficha es el esquema de cuantizacion propietario denominado "kenzan", que combina pesos ternarios (aproximadamente 1,75 bits por parametro) con un codebook y un componente de enrutado (kenzan-router), ademas de soporte para decodificacion especulativa dflash2. El objetivo es reducir el modelo a un tamano de repositorio de 6,9 GB, lo que lo hace viable en hardware de consumo y en Apple Silicon mediante Metal a traves de llama.cpp.
 
-La relevancia actual es doble: por un lado, explora los límites prácticos de la cuantizacion extrema (por debajo de 2 bits por parámetro) en modelos de ~27B; por otro, lo hace sobre una variante sin censura, un nicho con demanda específica. La licencia es Apache 2.0, pero el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face. El modelo soporta inglés, chino y ruso según los metadatos.
+El modelo esta pensado para desarrolladores que necesitan un LLM de ~27B sin restricciones de contenido, con contexto largo y capacidad de ejecucion local en equipos de gama alta. La licencia es Apache 2.0, aunque el acceso al repositorio esta restringido y requiere aceptar condiciones en Hugging Face. El modelo soporta ingles, chino y ruso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3.8); cuantizacion ternaria híbrida Kenzan |
+| Arquitectura | Transformer denso (base Qwen3.8), cuantizacion ternaria híbrida con codebook |
 | Parametros totales | 26.895.998.464 (~26,9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ptq1_0 (ternaria, ~1,75 bit/param), q4_1 (híbrida con capas en 4 bits) |
-| Idiomas soportados | en, zh, ru |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Ternaria PTQ (~1,75 bits/param), q4_1, ptq1_0 |
+| Idiomas soportados | Ingles, chino, ruso |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (variantes ptq1_0 y q4_1) |
+| Formato de pesos | GGUF (llama.cpp) |
+| Tamano del repositorio | 6,9 GB |
+| Modelo base | huihui-ai/Huihui-Qwen3.8-27B-abliterated |
+| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base Huihui-Qwen3.8-27B-abliterated, un transformer decoder-only de la familia Qwen3.8 con aproximadamente 26,9 mil millones de parámetros. Sobre ese modelo, el autor aplica una cuantizacion post-entrenamiento (PTQ) propia denominada Kenzan, que combina pesos ternarios (valores en {-1, 0, +1} escalados por un codebook) con capas selectivas en 4 bits (q4_1). El resultado son ficheros GGUF de 6,9 GB en total, lo que implica una media efectiva cercana a 1,75 bits por parámetro en la variante ptq1_0.
+El modelo subyacente es un transformer denso de la familia Qwen3.8 con aproximadamente 26,9 mil millones de parametros. Sobre el se aplico el proceso de abliteration por parte de huihui-ai, que identifica y elimina las direcciones de activacion asociadas al rechazo de peticiones, dando lugar a un modelo "uncensored". No se dispone de informacion sobre el numero de tokens de entrenamiento original ni sobre la composicion del dataset de Qwen3.8 en la informacion proporcionada.
 
-Los tags mencionan un "kenzan-router" que presumiblemente decide qué capas o tensores se mantienen en mayor precisión y cuáles se degradan a ternario, así como "dflash2" y "speculative-decoding", lo que apunta a soporte de decodificación especulativa en el runtime de llama.cpp para compensar la pérdida de calidad y velocidad de la cuantizacion extrema. No se dispone de información sobre el dataset de entrenamiento original del modelo base, número de tokens, ni si hubo RLHF o DPO; la abliteration del modelo Huihui se realiza típicamente mediante intervención en las direcciones de rechazo de las activaciones, sin reentrenamiento completo.
+La capa Kenzan introduce una cuantizacion post-entrenamiento ternaria con pesos de aproximadamente 1,75 bits, apoyada en un codebook y un enrutador (kenzan-router) que asigna los valores cuantizados. El repositorio incluye tambien variantes q4_1 y ptq1_0, y declara soporte para decodificacion especulativa dflash2, orientada a acelerar la generacion en llama.cpp. No se detalla en la informacion disponible si hubo fases de RLHF o DPO adicionales sobre el modelo abliterated, ni las tecnicas exactas de calibracion de la cuantizacion.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del modelo Qwen3.8 base.
-- Razonamiento y matemáticas a nivel del modelo original, con degradación esperable por la cuantizacion ternaria.
-- Generación de código, condicionada a la calidad retenida tras la compresión.
-- Capacidades multilingües limitadas a inglés, chino y ruso según los metadatos.
-- Modelo "abliterated" / "uncensored": no aplica rechazos aprendidos, lo que permite respuestas sin filtros de seguridad.
-- Soporte de decodificación especulativa (tag speculative-decoding) en el runtime.
-- Optimización para Apple Silicon y Metal (tags apple-silicon, metal).
-- Tool calling / function calling: no confirmado explícitamente en la información disponible.
-- Modo thinking: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno en ingles, chino y ruso.
+- Razonamiento general y respuesta a instrucciones (modelo tipo chat).
+- Generacion de codigo y matematicas, heredadas del modelo base Qwen3.8.
+- Modo sin censura: la abliteration elimina las direcciones de rechazo, por lo que responde a peticiones que el modelo original rechazaria.
+- Soporte de tool calling / function calling: no confirmado en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente.
+- Decodificacion especulativa dflash2 declarada en los tags.
+- Optimizado para Apple Silicon y Metal mediante llama.cpp.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Investigación sobre cuantizacion extrema: evaluar la viabilidad de pesos ternarios (~1,75 bit/param) en un modelo de ~27B comparando la variante ptq1_0 con q4_1 sobre el mismo checkpoint, midiendo perplejidad y calidad de generación.
-- Despliegue en Apple Silicon: aprovechar los tags Metal y apple-silicon para ejecutar el modelo en Macs con memoria unificada, donde 6,9 GB caben holgadamente incluso en configuraciones de 16 GB.
-- Experimentación con modelos sin censura: escenarios de investigación en los que se necesita un modelo que no aplique rechazos, como estudios de sesgo, red teaming controlado o generación de contenido creativo sin filtros.
-- Prototipado rápido en local: usar llama.cpp u Ollama para levantar un endpoint de generación de texto en una estación de trabajo sin GPU dedicada, gracias al reducido tamaño del GGUF.
-- Evaluación de decodificación especulativa: probar el soporte de speculative-decoding y dflash2 del autor para medir aceleración en la práctica frente a decodificación autoregresiva estándar.
-- Benchmarking de codebooks: analizar cómo el kenzan-router asigna precisión por capa y qué impacto tiene en tareas de razonamiento frente a una cuantizacion Q4_K_M convencional.
-- Fine-tuning ligero o adaptación con LoRA sobre el modelo base (no sobre el GGUF), usando la variante abliterated como punto de partida.
+- Inferencia local en Apple Silicon: gracias a su cuantizacion ternaria (~1,75 bits) y sus 6,9 GB, el modelo puede ejecutarse en Macs con memoria unificada de 16-32 GB usando llama.cpp con backend Metal, sin necesidad de GPU dedicada.
+- Investigacion sobre alineacion y seguridad: el caracter abliterated lo hace util para estudiar como se comporta un modelo sin direcciones de rechazo, comparandolo con el Qwen3.8 original en tareas de evaluacion de sesgos y negativas.
+- Generacion creativa sin restricciones: escritura de ficcion, guiones o contenido adulto donde el modelo base aplicaria filtros, con la salvedad de las responsabilidades legales del usuario.
+- Prototipado rapido en equipos de consumo: al caber en 6,9 GB, permite desplegar un LLM de ~27B en portatiles de gama alta para pruebas de concepto sin infraestructura cloud.
+- Procesamiento multilingue EN/ZH/RU: traduccion y generacion de contenido en esos tres idiomas en entornos con recursos limitados.
+- Experimentacion con cuantizacion ternaria: el esquema kenzan con codebook y router sirve como banco de pruebas para investigar la relacion entre compresion extrema y calidad de generacion en llama.cpp.
+- Despliegue en pipelines de CI/CD para generacion de codigo: siempre que se valide el soporte de tool calling, puede integrarse en tareas de autocompletado o revision en entornos controlados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~7 GB para la variante ptq1_0 completa (repo de 6,9 GB); la variante q4_1 requerirá más, aunque no se especifica cuánto.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3060 Ti, RTX 4060, RTX 4070) para la variante ternaria.
-- GPU recomendadas para producción: no disponible; el foco del autor parece estar en Apple Silicon (Metal) y CPU.
-- Apple Silicon: ejecutable en Macs con memoria unificada de 16 GB o superior; los tags sugieren optimización específica para Metal.
-- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama (si acepta el esquema Kenzan, no confirmado), y potencialmente forks específicos del autor para el router y la decodificación especulativa.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: el repositorio GGUF ocupa 6,9 GB, por lo que la inferencia completa requiere del orden de 7-9 GB de memoria considerando overhead de contexto y KV cache.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB), A100 y H100 para despliegues de mayor throughput.
+- Consumer GPU: si, cabe en GPUs de 8-16 GB (RTX 3060 Ti, 4060 Ti, 4070, 4080) y en Apple Silicon con memoria unificada de 16 GB o superior.
+- Opciones de despliegue: llama.cpp (principal, con backend Metal), Ollama y otros frontends compatibles con GGUF. vLLM y TGI no soportan de forma estandar el formato ternario kenzan.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La decodificacion especulativa dflash2 deberia mejorar el throughput frente a decodificacion autoregresiva estandar, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Kenzan-Qwen3.8-27B-Abliterated-GGUF | ~26,9B | no disponible | Ternaria 1,75 bit / q4_1 | Apache 2.0 | Gated |
-| Huihui-Qwen3.8-27B-abliterated (base) | ~26,9B | no disponible | Safetensors (bf16/fp16) | Apache 2.0 (heredada) | Abierto |
-| Qwen3.8-27B original | ~26,9B | no disponible | Múltiples (GGUF, AWQ, GPTQ) | Apache 2.0 | Abierto |
-| Cuantizaciones GGUF estándar Q4_K_M de 27B | ~27B | no disponible | 4-5 bits | Apache 2.0 | Abierto |
+| Kenzan-Qwen3.8-27B-Abliterated-GGUF | ~26,9B | no disponible | Ternaria ~1,75 bits, q4_1 | Apache 2.0 | Restringido (gated) |
+| huihui-ai/Huihui-Qwen3.8-27B-abliterated | ~26,9B | no disponible | BF16/FP16 original | Apache 2.0 | Publico |
+| Qwen3.8-27B (original) | ~26,9B | no disponible | BF16/FP16 | Apache 2.0 | Publico |
+| Modelos GGUF Q4 de ~27B (p. ej. Qwen2.5-32B) | ~27-32B | variable | Q4_K_M (~4 bits) | Apache 2.0 | Publico |
 
-La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de datos de rendimiento del esquema Kenzan frente a cuantizaciones convencionales.
+La ventaja del Kenzan es su tamano reducido (~1,75 bits frente a ~4 bits de un Q4_K_M), a costa de una posible perdida de calidad que no se cuantifica en la informacion disponible. Frente al modelo abliterated original, ofrece un despliegue mucho mas ligero; frente a un Q4 convencional, ocupa aproximadamente la mitad de espacio pero con mayor compresion.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion ternaria a ~1,75 bit/param implica una pérdida de calidad significativa y no cuantificada; no hay benchmarks publicados que la respalden.
-- Modelo "abliterated": elimina los mecanismos de rechazo, lo que lo hace inadecuado para aplicaciones de cara al público sin capas de seguridad adicionales.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en pipelines automatizados.
-- Idiomas limitados a en, zh y ru; no se declara soporte de español.
-- Riesgo elevado de alucinación y degradación gramatical por la compresión extrema de pesos.
-- El esquema Kenzan es propietario y no estándar; puede no ser compatible con todas las herramientas del ecosistema GGUF (vLLM, TGI, Ollama) sin adaptaciones.
-- No se dispone de información sobre sesgos específicos del modelo base ni del proceso de abliteration.
-- La licencia Apache 2.0 permite uso comercial, pero la naturaleza "uncensored" traslada al desplegador la responsabilidad legal y ética del contenido generado.
-- El autor es un particular (kabcnd) y el modelo tiene muy poca tracción (154 descargas, 2 likes), por lo que la fiabilidad y el mantenimiento no están garantizados.
+- La cuantizacion ternaria a ~1,75 bits puede degradar la calidad de generacion respecto al modelo BF16; no se publican evaluaciones que cuantifiquen esa perdida.
+- Modelo abliterated: elimina los rechazos de seguridad, lo que implica riesgo de generar contenido danino, ilegal o sesgado. El usuario asume la responsabilidad del uso.
+- Riesgo de alucinacion inherente a los LLM, agravado potencialmente por la compresion extrema.
+- Soporte limitado a ingles, chino y ruso; el rendimiento en castellano no esta garantizado.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatizacion de descargas en produccion.
+- El formato ternario kenzan no es estandar; el soporte depende de versiones concretas de llama.cpp y no es compatible con vLLM o TGI sin adaptaciones.
+- Longitud de contexto no documentada en la informacion proporcionada; conviene verificarla antes de usos con documentos largos.
+- La licencia Apache 2.0 del modelo no exime del cumplimiento de normativas locales sobre contenido generado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kabcnd/Kenzan-Qwen3.8-27B-Abliterated-GGUF
+- Hugging Face: https://huggingface.co/kabcnd/Kenzan-Qwen3.8-27B-Abliterated-GGUF
 - Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
-- llama.cpp (runtime GGUF): https://github.com/ggml-org/llama.cpp
+- llama.cpp: https://github.com/ggml-org/llama.cpp

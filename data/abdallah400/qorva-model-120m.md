@@ -2,56 +2,79 @@
 
 ## Resumen
 
-El modelo `qorva-model-120m`, publicado por el usuario `abdallah400` en Hugging Face, es un modelo de inteligencia artificial cuyo nombre sugiere una escala de 120 millones de parámetros, aunque esta cifra no está confirmada en la documentación disponible. El repositorio fue creado el 20 de junio de 2026 y actualizado el 16 de agosto de 2026, con un tamaño total de 154,3 GB, lo que resulta inusualmente grande para un modelo de esa escala y podría indicar la presencia de múltiples formatos de pesos, datasets adicionales o archivos de entrenamiento. La licencia declarada es Apache 2.0, lo que permite uso comercial y modificación, pero la model card está prácticamente vacía, sin descripción técnica, arquitectura, datos de entrenamiento ni ejemplos de uso.
+Qorva-model-120m es un modelo publicado en Hugging Face por el usuario abdallah400 bajo licencia Apache 2.0. Por el nombre se deduce que se trata de un modelo de aproximadamente 120 millones de parametros, lo que lo situa en la categoria de modelos pequenos, orientados previsiblemente a tareas de generacion de texto con requisitos de computo modestos. Sin embargo, la model card publicada no contiene ninguna descripcion tecnica: se limita a declarar la licencia, sin especificar arquitectura, datos de entrenamiento, idiomas ni capacidades.
 
-En el momento de redactar esta ficha, el modelo no cuenta con descargas ni valoraciones, y no se ha publicado ninguna documentación adicional en el repositorio. Esta ausencia total de información técnica impide realizar una evaluación rigurosa de sus capacidades, rendimiento o requisitos de hardware. Se recomienda encarecidamente a cualquier desarrollador o investigador interesado que contacte con el autor o espere a que se publique una model card completa antes de considerar su uso en cualquier proyecto.
+La informacion disponible es, por tanto, extremadamente limitada. El repositorio ocupa 403,1 GB, un tamano desproporcionado para un modelo de 120 millones de parametros, lo que sugiere que puede contener artefactos adicionales (checkpoints intermedios, estados de optimizador, datasets o ficheros auxiliares) mas alla de los pesos finales. No se han registrado descargas ni interacciones en la plataforma en el momento de la consulta.
+
+Dada la ausencia de documentacion, benchmarks y ejemplos de uso, esta ficha se limita a reflejar los datos verificables del repositorio e indica explicitamente "no disponible" en todos aquellos apartados que el autor no ha documentado. No se recomienda su evaluacion en produccion sin una inspeccion directa de los ficheros del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere 120M, sin confirmar) |
-| Parametros activos | no disponible |
+| Parametros totales | aproximadamente 120 millones (inferido del nombre) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 154,3 GB, sin especificar) |
+| Formato de pesos | no disponible (el repositorio contiene 403,1 GB sin detallar ficheros) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado ninguna información sobre la arquitectura del modelo (si es transformer, MoE, SSM u otro tipo), los datos de entrenamiento (número de tokens, composición del dataset, técnicas de alineación como RLHF o DPO) ni innovaciones técnicas destacables. La model card únicamente contiene la línea `license: apache-2.0`, sin ningún otro detalle. El tamaño del repositorio (154,3 GB) es notablemente grande para un modelo de 120M de parámetros, lo que sugiere que podría contener archivos adicionales no documentados, pero esto es una especulación sin base verificable.
+No se ha publicado informacion sobre la arquitectura del modelo. El nombre sugiere un transformer decoder-only de aproximadamente 120 millones de parametros, pero el autor no confirma esta hipotesis ni detalla componentes como atencion, normalizacion, tokenizador o funciones de activacion.
+
+Tampoco hay datos sobre el corpus de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO, SFT) o posibles innovaciones tecnicas. El unico dato estructural verificable es el tamano del repositorio (403,1 GB), que no es coherente con los pesos de un modelo de 120 millones de parametros en precision estandar (del orden de cientos de megabytes en fp32) y apunta a la presencia de material adicional no documentado.
 
 ## Capacidades
 
-No se dispone de información sobre las capacidades del modelo. No se puede confirmar si es capaz de generar texto, razonar, escribir código, resolver problemas matemáticos, procesar visión, soportar tool calling, actuar como agente o trabajar en múltiples idiomas. Tampoco se conocen modos especiales como thinking mode o procesamiento de audio. Cualquier afirmación al respecto sería una invención.
+- Generacion de texto: presumiblemente soportada por tratarse de un modelo de lenguaje, aunque no esta documentada.
+- Razonamiento, codigo y matematicas: no disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo de razonamiento con etiquetas think, vision, audio): no disponible.
 
 ## Casos de uso
 
-No es posible determinar casos de uso concretos sin información técnica verificada. El modelo no tiene documentación, benchmarks ni ejemplos de aplicación. Se desaconseja su uso en cualquier escenario de producción hasta que el autor publique una model card completa con especificaciones, capacidades y limitaciones. Los desarrolladores que busquen modelos de tamaño similar (120M) con licencia Apache 2.0 pueden encontrar alternativas bien documentadas en el ecosistema de Hugging Face, como los modelos de la familia GPT-2 o Pythia, que sí ofrecen información detallada.
+- Experimentacion academica con modelos pequenos: un modelo de 120 millones de parametros puede servir para practicas de fine-tuning o para estudiar el comportamiento de modelos de baja capacidad, siempre que se valide previamente la integridad de los pesos.
+- Prototipado de pipelines de inferencia: util para probar infraestructura (servidores de inferencia, tokenizacion, formateo de prompts) sin incurrir en costes de GPU elevados.
+- Generacion de texto en entornos con recursos limitados: por su tamano, podria ejecutarse en CPU o en GPU de gama baja, si bien el rendimiento real no esta verificado.
+- Fine-tuning especifico de dominio: punto de partida para ajustar tareas concretas (clasificacion, extraccion de entidades) sobre un modelo base pequeno.
+- Educacion y divulgacion: ejemplo practico para explicar el ciclo de vida de un modelo open source, desde la publicacion hasta la evaluacion.
+- Pruebas de comparacion de tokenizadores o tecnicas de cuantizacion: su tamano reducido facilita experimentos controlados.
+
+En todos los casos, la ausencia de documentacion obliga a realizar una evaluacion propia antes de cualquier uso real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos de MMLU, HumanEval, GSM8K ni ninguna otra métrica estándar. Tampoco hay comparaciones con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de información sobre requisitos de hardware. No se puede estimar la VRAM necesaria, las GPU recomendadas, ni las opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.). El tamaño del repositorio (154,3 GB) sugiere que, si se trata de un modelo de 120M, los archivos podrían estar en un formato poco eficiente o incluir datos adicionales, pero esto no permite calcular requisitos reales de inferencia.
+- VRAM estimada para inferencia: no disponible; para un modelo de 120 millones de parametros en fp16 se puede estimar del orden de 0,3-0,5 GB de pesos, pero esta cifra es una aproximacion generica no confirmada por el autor.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano reducido, aunque no esta verificado.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se confirma el formato de pesos ni la compatibilidad con estos motores.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables de la misma categoría con los que se pueda establecer una comparación fiable, dado que no se dispone de ninguna especificación técnica del modelo evaluado.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: la model card está vacía, lo que impide conocer la arquitectura, el entrenamiento, las capacidades y los límites del modelo.
-- Riesgo de alucinación y sesgos desconocidos: sin datos de entrenamiento ni evaluaciones, no se puede evaluar la fiabilidad del modelo.
-- Tamaño del repositorio inusualmente grande (154,3 GB) para un modelo de 120M: podría indicar archivos corruptos, duplicados o contenido no relacionado con el modelo en sí.
-- Sin descargas ni valoraciones: no hay evidencia de que el modelo haya sido probado por otros usuarios.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de documentación hace inviable su adopción en entornos profesionales.
-- No se recomienda su uso en producción ni en investigación hasta que el autor publique información completa y verificable.
+- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, datos, idiomas ni sesgos.
+- Riesgo de alucinacion: no evaluado; en modelos pequenos sin alineacion documentada el riesgo suele ser elevado.
+- Sesgos conocidos: no documentados.
+- Limitaciones de contexto e idioma: no disponibles.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias sobre el contenido ni sobre el origen de los datos de entrenamiento.
+- Tamano del repositorio anormalmente grande (403,1 GB) para un modelo de 120 millones de parametros: conviene inspeccionar los ficheros antes de descargar para evitar consumos de almacenamiento y ancho de banda innecesarios.
+- Cero descargas y cero interacciones: no existe validacion por parte de la comunidad.
+- No apto para produccion sin una evaluacion independiente previa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/abdallah400/qorva-model-120m
+- Hugging Face: https://huggingface.co/abdallah400/qorva-model-120m
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

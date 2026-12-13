@@ -2,87 +2,91 @@
 
 ## Resumen
 
-`hr-employee-attrition-predictor` es un clasificador tabular binario publicado por el usuario Leviana679 en Hugging Face. No es un modelo de lenguaje ni una red neuronal profunda: se distribuye como artefactos `joblib` (presumiblemente un estimador de scikit-learn junto con un escalador y una lista de nombres de características) y su tarea es predecir si un empleado abandonara la empresa (clase 1) o permanecera en ella (clase 0). El problema que aborda es la prediccion de rotacion de personal (*attrition*) para que los equipos de recursos humanos puedan disenar estrategias de retencion proactivas.
+El modelo `hr-employee-attrition-predictor`, publicado por el usuario Leviana679 en Hugging Face, es un clasificador binario tabular orientado a la prediccion de riesgo de abandono laboral (attrition) de empleados. No es un modelo de lenguaje ni una red neuronal profunda: se distribuye como artefacto serializado con `joblib` y se entrena sobre el dataset publico IBM HR Analytics Employee Attrition & Performance, compuesto por 1.470 filas ficticias y 35 columnas originales. El repositorio ocupa 0,0 GB y no registra descargas ni interacciones en el momento de la consulta.
 
-El modelo se entrena exclusivamente sobre el dataset publico *IBM HR Analytics Employee Attrition & Performance*, disponible en Kaggle, que contiene 1.470 filas de empleados ficticios de IBM con 35 columnas originales. De ahi se derivan 23 caracteristicas numericas estandarizadas y 7 categoricas o binarias (genero, horas extra, viajes de trabajo, departamento, area de formacion, rol y estado civil). El repositorio ocupa 0.0 GB, lo que confirma que se trata de un artefacto ligero, no de pesos de red neuronal.
+La relevancia del modelo es limitada y muy acotada a un caso de uso demostrativo de analitica de RR. HH. sobre datos tabulares. No emplea arquitectura transformer ni dispone de ventana de contexto, tokenizador o capacidades generativas: su funcion es recibir un vector de caracteristicas del empleado (edad, ingresos, satisfaccion, horas extra, departamento, etc.) y devolver una probabilidad de clase positiva. La model card declara licencia MIT y etiqueta el modelo con el idioma indonesio, aunque el dataset subyacente y las variables son de origen angloparlante (IBM).
 
-Su relevancia es limitada y muy acotada: sirve como ejemplo didactico de pipeline de clasificacion tabular y como demostracion de un caso de uso de RR. HH., pero sus metricas de validacion (recall del 2,04 % y F1 del 3,84 % sobre la clase positiva) lo inhabilitan para cualquier decision real sobre personas. Es importante subrayar que, pese a las etiquetas `tabular` y `classification`, no debe confundirse con un modelo generativo ni evaluarse con los criterios habituales de los LLM.
+El rendimiento declarado por el autor es muy desequilibrado: una exactitud del 82,99 % convive con una sensibilidad (recall) del 2,04 % y un F1 de 3,84 %. Esto indica que el clasificador practicamente predice siempre la clase mayoritaria (permanencia), lo que lo hace inutil para priorizacion real de retencion sin un reajuste de umbral o de pesos de clase. Cualquier evaluacion seria debe tratar estas cifras como referencia preliminar y no como validacion de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (artefacto `joblib`; por la presencia de `scaler` y `feature_names` se infiere un estimador clasico de scikit-learn, sin confirmar) |
-| Parametros totales | No disponible (no es una red neuronal; el numero de parametros no aplica) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica (entrada tabular de 30 caracteristicas por fila) |
-| Tipos de cuantizacion | No disponible (no aplica; el artefacto se serializa con `joblib`) |
-| Idiomas soportados | `id` (indonesio), segun la etiqueta del repositorio; las caracteristicas son valores numericos y categoricos, no texto libre |
+| Arquitectura | clasificador tabular clasico serializado con joblib (algoritmo concreto no disponible) |
+| Parametros totales | no disponible (no es un modelo neuronal; depende del algoritmo subyacente) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular de 30 caracteristicas) |
+| Tipos de cuantizacion | no disponible (artefacto joblib; no se distribuyen pesos GGUF ni safetensors) |
+| Idiomas soportados | indonesio (etiqueta declarada); variables de entrada en ingles |
 | Licencia | MIT |
-| Formato de pesos | `joblib` (artefactos: modelo, `scaler.joblib`, `feature_names.joblib`) |
+| Formato de pesos | `joblib` (junto con `scaler.joblib` y `feature_names.joblib`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no especifica el algoritmo concreto (regresion logistica, random forest, gradient boosting, etc.). Lo que si se documenta es el pipeline: estandarizacion de las 23 variables numericas mediante un escalador persistido aparte, codificacion de las 7 variables categoricas o binarias, y ajuste de pesos de clase para compensar el fuerte desbalance del dataset (la rotacion en el conjunto de IBM ronda el 16 %). Ese ajuste de pesos explica el comportamiento observado en test: el modelo prioriza la clase mayoritaria y apenas detecta positivos.
+El modelo es un clasificador binario supervisado sobre datos tabulares. La model card no especifica el algoritmo exacto (regresion logistica, random forest, gradient boosting, etc.), pero si documenta el pipeline: estandarizacion de 23 variables numericas (`Age`, `MonthlyIncome`, `YearsAtCompany`, `JobSatisfaction`, `OverTime`, entre otras) y codificacion de 7 variables categoricas o binarias (`Gender`, `BusinessTravel`, `Department`, `EducationField`, `JobRole`, `MaritalStatus`, `OverTime`). El artefacto se entrega junto a un `scaler` y una lista de nombres de caracteristicas, lo que sugiere un flujo clasico de `scikit-learn` con `StandardScaler` y un estimador final.
 
-El entrenamiento se realizo sobre las 1.470 filas del dataset de IBM, sin que se indique el numero de tokens (no aplica), la division train/test ni si hubo validacion cruzada. No se menciona ningun tipo de refinamiento posterior (RLHF, DPO) ni innovacion tecnica alguna; es un ajuste supervisado convencional sobre datos tabulares sinteticos.
+El entrenamiento se realizo sobre el dataset publico IBM HR Analytics Employee Attrition & Performance de Kaggle: 1.470 registros sinteticos con 35 columnas originales. La model card menciona explicitamente un "ajuste de pesos de clase" para compensar el fuerte desbalanceo (la tasa de attrition en este dataset ronda el 16 %). No se documentan tecnicas de validacion cruzada, busqueda de hiperparametros, calibracion de probabilidades ni estrategias de sobremuestreo (SMOTE u otras). Tampoco se indica el tamano del conjunto de prueba ni la semilla utilizada, lo que impide reproducir las metricas declaradas.
 
 ## Capacidades
 
-- Clasificacion binaria tabular: predice rotacion (si/no) a partir de 30 caracteristicas de empleado.
-- Entrada estructurada: requiere un `DataFrame` con las columnas exactas documentadas y el escalador asociado para las numericas.
-- Salida de probabilidad o etiqueta, segun el estimador subyacente (no confirmado en la model card).
-- Sin soporte de tool calling ni function calling.
-- Sin capacidades de agente ni razonamiento multi-paso.
-- Sin capacidades multilingues en sentido estricto: no procesa texto libre, solo valores categoricos fijos.
-- Sin modo de razonamiento, vision ni audio.
+- Clasificacion binaria tabular: devuelve una prediccion de attrition (si/no) a partir de 30 caracteristicas del empleado.
+- Puntuacion de riesgo: al ser un clasificador probabilistico, puede exponer una probabilidad asociada a la clase positiva (sujeta a calibracion no documentada).
+- Procesamiento por lotes: al ser un artefacto `joblib`, admite inferencia vectorizada sobre `pandas.DataFrame` con multiples filas.
+- Integracion con pipelines de `scikit-learn`: compatible con `Pipeline`, `ColumnTransformer` y herramientas de validacion del ecosistema.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling, function calling ni agentes multi-paso.
+- No dispone de capacidades multilingues mas alla de la etiqueta declarada; las variables de entrada estan en ingles.
+- No dispone de modo de razonamiento (thinking mode) ni de etiquetas think.
 
 ## Casos de uso
 
-- Prototipado docente de pipelines de clasificacion tabular: sirve para ilustrar el flujo completo (carga de `joblib`, escalado, prediccion) en cursos de ciencia de datos, dado su tamano minimo y su licencia MIT.
-- Demostracion de sesgo por desbalance de clases: el contraste entre accuracy (82,99 %) y recall (2,04 %) es un ejemplo de manual para explicar por que la exactitud engana con clases desbalanceadas.
-- Prueba de integracion de artefactos `joblib` en un servicio interno: permite validar el empaquetado y la carga de modelos serializados en un backend antes de sustituirlos por un modelo real.
-- Generacion de cuadros de mando sinteticos: alimentar un panel de RR. HH. de demostracion con predicciones sobre datos ficticios de IBM, sin exponer datos de empleados reales.
-- Comparacion de tecnicas de reequilibrado: usar sus metricas como linea base frente a variantes con SMOTE, `class_weight` distinto o umbrales ajustados.
-- Analisis de asociacion de variables: inspeccionar que caracteristicas (horas extra, satisfaccion, anos en el puesto) pesan mas en la prediccion, siempre como ejercicio exploratorio y nunca como diagnostico causal.
+- Priorizacion de planes de retencion en RR. HH.: el modelo puede puntuar a toda la plantilla de una organizacion y ordenar a los empleados por riesgo estimado, permitiendo que los equipos de People Analytics concentren entrevistas de retencion en el percentil superior. Es adecuado solo si se recalibra el umbral, dado el recall del 2,04 %.
+- Segmentacion de cohortes para analisis descriptivo: usar las probabilidades como variable auxiliar en dashboards de BI (Power BI, Looker, Metabase) para cruzar riesgo con departamento, rol o nivel salarial.
+- Prototipado rapido de un caso de negocio de attrition: sirve como linea base reproducible en un cuaderno de Jupyter para comparar contra modelos propios antes de invertir en infraestructura.
+- Docencia y formacion en ciencia de datos aplicada a RR. HH.: el par `model.joblib` + `scaler.joblib` + `feature_names.joblib` ejemplifica un flujo completo de preprocesado y serializacion para cursos introductorios.
+- Pruebas de integracion en APIs internas: al ser un artefacto pequeno (repo de 0,0 GB), se puede cargar en un microservicio FastAPI o Flask para validar el contrato de entrada/salida antes de sustituirlo por un modelo en produccion.
+- Analisis de sensibilidad de variables: inspeccionando los coeficientes o importancias del estimador subyacente se pueden identificar factores asociados a la attrition (horas extra, distancia al trabajo, anos sin promocion) para orientar politicas internas, siempre con caracter asociativo y no causal.
 
 ## Benchmarks y rendimiento
 
-Metricas reportadas por el autor sobre el conjunto de prueba:
-
-| Metrica | Valor |
+| Metrica | Valor declarado |
 |---|---|
-| Accuracy | 82,99 % |
+| Exactitud (accuracy) | 82,99 % |
 | Precision | 33,33 % |
-| Recall (sensibilidad) | 2,04 % |
+| Sensibilidad (recall) | 2,04 % |
 | F1-score | 3,84 % |
 
-No se han publicado comparaciones con otros modelos en la informacion disponible.
+No se han publicado resultados comparativos con otros modelos en la informacion disponible. Las cifras anteriores proceden exclusivamente de la model card del autor y no incluyen intervalo de confianza, tamano de muestra de test ni matriz de confusion, por lo que no son directamente comparables con benchmarks estandar.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el artefacto es un modelo tabular serializado que se ejecuta en CPU.
-- GPU: no necesaria; cualquier CPU moderna es suficiente.
-- Cabe en cualquier equipo, incluidos portatiles de gama baja y entornos serverless con poca memoria.
-- Despliegue: carga directa con `joblib` en Python; integrable en FastAPI, Flask, un script por lotes o un notebook. No aplican vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por la naturaleza del estimador se espera un coste por inferencia del orden de microsegundos a milisegundos, pero no hay medicion publicada.
+- VRAM: no aplica; el modelo es un artefacto `joblib` que se ejecuta en CPU.
+- GPU recomendadas: no aplica; no se requiere aceleracion por hardware.
+- Cabe en cualquier equipo consumer: el repositorio ocupa 0,0 GB y el artefacto cargado en memoria es del orden de kilobytes a pocos megabytes, dependiendo del algoritmo subyacente.
+- Opciones de despliegue: carga directa con `joblib.load` en Python; integracion en FastAPI, Flask, Streamlit o Gradio; empaquetado en contenedores Docker; no es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada; en la practica, un clasificador tabular de este tamano suele resolver inferencias en microsegundos a milisegundos por fila en CPU, pero no hay medicion publicada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros modelos de rotacion de personal con los que comparar parametros, contexto, rendimiento o licencia. Como referencia cualitativa, cualquier modelo de gradient boosting (XGBoost, LightGBM) entrenado sobre el mismo dataset de IBM suele superar ampliamente el recall reportado aqui, pero no se dispone de cifras verificadas en esta ficha.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `Leviana679/hr-employee-attrition-predictor` | Clasificador tabular (joblib) | no disponible | no aplica | Accuracy 82,99 %, recall 2,04 %, F1 3,84 % | MIT | Hugging Face |
+| Modelos de attrition sobre IBM HR en Kaggle | Clasificadores tabulares (varios) | no disponible | no aplica | Habitualmente accuracy 85-88 % y recall 20-40 % con reequilibrio | variable | Kaggle |
+| `scikit-learn` `RandomForestClassifier` como linea base | Clasificador tabular | no disponible | no aplica | Depende del ajuste | BSD-3 | PyPI |
+
+No se dispone de comparativas publicadas con alternativas equivalentes en la informacion proporcionada; las filas de Kaggle y `scikit-learn` se incluyen como referencia de categoria, no como medicion directa.
 
 ## Limitaciones y advertencias
 
-- Recall del 2,04 %: el modelo practicamente no detecta empleados que se van; inutil para retencion real.
-- Precision del 33,33 %: dos de cada tres alertas de rotacion son falsos positivos, segun reconoce el propio autor.
-- Entrenado sobre 1.470 filas ficticias de IBM; no generaliza a otras empresas, paises ni demografias.
-- El autor advierte de que las correlaciones son asociativas, no causales, y que el modelo solo es optimo en demografias similares a la del conjunto de entrenamiento.
-- Riesgo de sesgo por variables sensibles (genero, estado civil, edad) presentes como caracteristicas de entrada; su uso en decisiones laborales puede vulnerar normativas de proteccion de datos y de no discriminacion.
-- No es un modelo de lenguaje: no procesa texto libre, no responde preguntas y no admite prompts.
-- Licencia MIT: permite uso comercial y modificacion, pero la licencia no exime del cumplimiento normativo en materia de decision automatizada sobre personas.
-- No debe desplegarse en produccion para decisiones de RR. HH. sin reentrenamiento, validacion externa y supervision humana.
+- Desempeno inutilizable para retencion real: con un recall del 2,04 %, el modelo deja escapar a aproximadamente 98 de cada 100 empleados que realmente abandonarian, segun las propias metricas del autor.
+- Precision baja (33,33 %): dos de cada tres alertas de attrition serian falsos positivos, lo que puede erosionar la confianza de RR. HH. en la herramienta.
+- Sesgo de dominio: entrenado exclusivamente sobre 1.470 registros ficticios de IBM; no representa la demografia, los roles ni las condiciones laborales de otras organizaciones.
+- Riesgo de alucinacion no aplica (no es un modelo generativo), pero si existe riesgo de sobreinterpretacion causal: las correlaciones detectadas son asociativas, no causales, como advierte la propia model card.
+- Limitacion idiomatica: la etiqueta declara indonesio, pero las variables de entrada y el dataset original estan en ingles; no hay soporte documentado para otros idiomas.
+- Restricciones de licencia: MIT permite uso comercial y modificacion, pero no exime del cumplimiento del RGPD y de la normativa laboral aplicable al tratar datos de empleados.
+- Caveat de produccion: no se documentan semilla, particion train/test, calibracion de probabilidades ni version del estimador, lo que impide reproducibilidad y auditoria.
+- Ausencia de mantenimiento: 0 descargas, 0 likes y actualizacion posterior a la creacion en el mismo dia; no hay evidencia de soporte o iteracion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Leviana679/hr-employee-attrition-predictor
-- Dataset de origen (Kaggle): https://www.kaggle.com/datasets/pavansubhasht/ibm-hr-analytics-attrition-dataset
+- Hugging Face: https://huggingface.co/Leviana679/hr-employee-attrition-predictor
+- Dataset IBM HR Analytics Employee Attrition & Performance (Kaggle): https://www.kaggle.com/datasets/pavansubhasht/ibm-hr-analytics-attrition-dataset

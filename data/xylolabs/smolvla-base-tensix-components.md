@@ -2,88 +2,88 @@
 
 ## Resumen
 
-SmolVLA-base-Tensix-Components es un archivo de componentes de inferencia extraidos del modelo robotico SmolVLA (`lerobot/smolvla_base`) y empaquetados en safetensors portables por Xylolabs. No se trata de un modelo completo listo para usar, sino de un conjunto de pesos separados por submodulos (vision, conector, prefijo de texto de 16 capas, experto de accion de 16 capas y tensores de estado/ensamblaje) pensado para integracion numerica en el hardware Tensix de Tenstorrent. El modelo base SmolVLA es un modelo vision-language-action (VLA) compacto desarrollado por Hugging Face (LeRobot) para control de robots, construido sobre el backbone SmolVLM2.
+SmolVLA for Tenstorrent Tensix es un paquete de componentes de inferencia extraidos de SmolVLA, el modelo de vision-lenguaje-accion (VLA) desarrollado por Hugging Face dentro del ecosistema LeRobot. Lo publica Xylolabs con el objetivo de facilitar su despliegue sobre hardware Tenstorrent Tensix, una familia de aceleradores de IA de arquitectura abierta. No se trata de un modelo nuevo ni de un fine-tune funcional completo, sino de un subconjunto seleccionado de pesos preparado para integrarse en un pipeline de inferencia propio.
 
-El interes de esta publicacion es la portabilidad: separa 499 tensores aprendidos en cuatro ficheros de componentes con dtypes originales preservados (473 entradas BF16 y 31 FP32, incluyendo cinco mascaras/tablas rotatorias estaticas), omitiendo la cabeza del modelo de lenguaje, que no se usa en inferencia de politica robotica. El archivador declara unos 0,81 GB de memoria de dispositivo solo para los pesos de los componentes.
+El paquete incluye la torre de vision junto con el conector, el prefijo de texto de 16 capas, el experto de accion de 16 capas con sus proyecciones de accion y tiempo, y los tensores de estado y ensamblaje. Se omite deliberadamente la cabeza del modelo de lenguaje, que no se utiliza en este flujo. Los pesos se distribuyen en FP32 y BF16, con un total de 0,81 GB, lo que refleja que se trata de un recorte de componentes y no del modelo completo.
 
-Es relevante ahora porque permite a desarrolladores que trabajan con aceleradores Tenstorrent reutilizar los pesos de SmolVLA sin depender de un runner completo de LeRobot, aunque exige ensamblar la politica por separado. No establece exito en tareas roboticas ni throughput; solo garantiza identidad numerica con la politica original fijada.
+Su relevancia es acotada pero concreta: sirve a quienes quieren ejecutar o portar SmolVLA sobre Tenstorrent sin partir del checkpoint original completo, y a quienes necesitan aislar las partes del modelo relevantes para el control robotic. Requiere, sin embargo, la implementacion original de LeRobot, el tokenizer, el preprocesado y un adaptador de nombres para reconstruir la politica completa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) basada en SmolVLM2; vision + conector + prefijo de texto (16 capas) + experto de accion (16 capas) con proyecciones de accion/tiempo |
-| Parametros totales | no disponible (el repo ocupa 0,8 GB; el archivador declara ~0,81 GB de memoria para pesos de componentes) |
-| Parametros activos | no disponible (no es MoE segun la informacion proporcionada) |
+| Arquitectura | VLA basada en SmolVLM2 (vision-lenguaje) con experto de accion; componentes seleccionados para Tensix |
+| Parametros totales | no disponible (repo de 0,8 GB; subconjunto del modelo base) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | sin cuantizacion nueva; dtypes originales BF16 y FP32 (473 BF16, 31 FP32) |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | FP32 y BF16 (pesos en `components-bf16/`) |
+| Idiomas soportados | en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (componentes separados; `component.json` declara formas/dtypes y hashes por fichero) |
+| Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es SmolVLA, un modelo VLA que combina un codificador visual, un conector y un transformer de lenguaje dividido en un prefijo de texto de 16 capas y un experto de accion de 16 capas con proyecciones de accion y tiempo. Esta exportacion conserva 499 tensores aprendidos con sus valores y dtypes originales, mas cinco constantes estaticas de ensamblaje regeneradas con las formulas originales. Se omiten la cabeza del modelo de lenguaje no utilizada y cualquier componente de ensamblaje de politica completo.
+El paquete deriva de SmolVLA, un modelo de vision-lenguaje-accion construido sobre el backbone SmolVLM2. La porcion distribuida aqui comprende la torre de vision y su conector, un prefijo de texto de 16 capas, un experto de accion de 16 capas con proyecciones de accion y tiempo, y tensores auxiliares de estado y ensamblaje. La cabeza del modelo de lenguaje queda excluida, de modo que estos pesos no constituyen por si solos una politica completa: hay que ensamblarlos con la implementacion de LeRobot y un adaptador de nombres de componentes.
 
-No se proporcionan en la informacion disponible datos sobre volumen de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones de decodificacion del modelo base. La evaluacion realizada por Xylolabs se limita a verificar que cada uno de los 499 tensores aprendidos coincide exactamente con la politica original fijada, que el fichero de politica original coincide con su hash LFS de Hugging Face, que las cinco constantes estaticas se regeneran en GPU y coinciden, y que todos los valores almacenados son finitos. No se reporta evaluacion de tareas roboticas ni velocidad.
+No se proporcionan en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. El modelo base SmolVLA se describe en el paper arXiv:2506.01844, que es la referencia para detalles de entrenamiento. La innovacion de esta publicacion es de despliegue, no de modelado: adapta los componentes a un formato consumible por Tensix y separa los tensores estaticos y de ensamblaje.
 
 ## Capacidades
 
-- Archivo de componentes de inferencia para politica robotica VLA: vision, conector, prefijo de texto y experto de accion.
-- Carga verificada por hash, nombre de tensor, forma, dtype y valor finito sin alterar precision.
-- Preservacion de dtypes originales (BF16 y FP32) para integracion numerica en hardware Tensix.
-- No incluye cabeza de modelo de lenguaje ni runner completo; requiere ensamblaje de politica con LeRobot, tokenizer y preprocesado.
-- No soporta `from_pretrained` directo como politica.
-- Capacidades de tool calling, agentes, razonamiento multi-paso o multilingue: no disponibles en esta informacion.
-- Capacidad especial: orientado a control robotico (acciones), no a generacion de texto general.
+- Control robotic basado en vision y lenguaje: el modelo base SmolVLA genera acciones a partir de observaciones visuales e instrucciones en lenguaje natural.
+- Percepcion visual: incluye la torre de vision y el conector del backbone SmolVLM2.
+- Procesamiento de instrucciones en ingles: el prefijo de texto de 16 capas codifica la parte linguistica.
+- Generacion de acciones: el experto de accion de 16 capas, con proyecciones de accion y tiempo, produce las trayectorias de control.
+- Integracion con LeRobot: pensado para ensamblarse con la implementacion de referencia de Hugging Face.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Capacidades especiales (thinking mode, vision, audio): vision si; thinking mode y audio no disponibles.
 
 ## Casos de uso
 
-- Integracion en aceleradores Tenstorrent: cargar los componentes en el dispositivo Tensix mediante el loader incluido para ejecutar la politica SmolVLA sobre hardware de Tenstorrent, verificando hashes y dtypes antes de la inferencia.
-- Validacion numerica de portes: usar los tensores como referencia exacta para comprobar que una implementacion propia de SmolVLA reproduce los valores de la politica original fijada.
-- Investigacion en robotica con VLA: ensamblar una politica de control a partir de los componentes y el codigo de LeRobot para experimentar con tareas de manipulacion, asumiendo que el exito en tarea debe medirse aparte.
-- Desarrollo de pipelines de despliegue en borde: aprovechar el tamano compacto (~0,81 GB de pesos) para prototipos en dispositivos con memoria limitada, siempre que se disponga de un adaptador de nombres de componente.
-- Auditoria de pesos: emplear `component.json` y los hashes por fichero para auditar la procedencia y consistencia de los pesos antes de desplegarlos en produccion.
-- Benchmarking de hardware: comparar latencia y throughput de la politica ensamblada entre Tensix y GPU, aunque este archivador no reporta cifras propias de rendimiento.
+- Despliegue de SmolVLA en hardware Tenstorrent: usar los componentes de `components-bf16/` como entrada para un runtime sobre Tensix, evitando cargar el checkpoint completo y la cabeza de lenguaje innecesaria.
+- Portado y validacion de pipelines VLA: servir como base para comparar la inferencia en Tensix frente a la implementacion original en GPU, aislando vision, prefijo de texto y experto de accion.
+- Investigacion en robotica de manipulacion: reconstruir la politica con LeRobot y el adaptador de nombres para experimentar con control visual-lenguaje en entornos simulados.
+- Desarrollo de adaptadores de pesos: el paquete incluye tensores de estado y ensamblaje que facilitan escribir capas de compatibilidad entre el formato original y el destino.
+- Evaluacion de precision FP32 frente a BF16: al distribuirse en ambos formatos, permite medir el impacto de la cuantizacion en la calidad de las acciones generadas.
+- Integracion en cadenas de preprocesado propias: al requerir tokenizer y preprocesado externos, encaja en pipelines que ya dispongan de esa infraestructura y solo necesiten los pesos del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta verificacion de identidad numerica (499 tensores coincidentes, hashes validados, valores finitos) y no reporta exito en tareas roboticas ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria de dispositivo: aproximadamente 0,81 GB solo para pesos de componentes, mas buffers de trabajo.
-- GPU recomendadas: no disponible (el objetivo declarado es hardware Tenstorrent Tensix).
-- Compatibilidad con GPU consumer: no disponible; el archivador no especifica requisitos de VRAM para GPU convencional.
-- Opciones de despliegue: loader propio (`load_components.py`) con PyTorch, safetensors y huggingface_hub; requiere LeRobot para ensamblar la politica. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no reportados.
+- VRAM estimada para inferencia: no disponible de forma directa; el subconjunto de componentes ocupa 0,81 GB en disco, pero la politica completa requiere ademas la cabeza de lenguaje y el resto del pipeline.
+- GPU recomendadas: no especificadas; el destino declarado es hardware Tenstorrent Tensix, no GPU convencionales.
+- Compatibilidad con GPU de consumo: no confirmada; al tratarse de un recorte de componentes, no puede ejecutarse de forma autonoma sin LeRobot y el resto del modelo.
+- Opciones de despliegue: carga via PyTorch y safetensors con el script `load_components.py` incluido; el ensamblaje de la politica requiere la implementacion de LeRobot.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/smolvla-base-Tensix-Components | no disponible (~0,81 GB de pesos) | no disponible | Apache 2.0 | safetensors (componentes) | Archivo de componentes, no politica completa |
-| lerobot/smolvla_base | no disponible | no disponible | Apache 2.0 | safetensors | Modelo base original completo |
-| SmolVLM2 (backbone) | no disponible | no disponible | Apache 2.0 | safetensors | Backbone vision-language del que deriva SmolVLA |
+| Xylolabs/smolvla-base-Tensix-Components | no disponible (subconjunto de SmolVLA) | no disponible | Apache 2.0 | Componentes de SmolVLA para Tensix | Hugging Face |
+| lerobot/smolvla_base | no disponible en la informacion | no disponible | Apache 2.0 | VLA completo de referencia | Hugging Face |
+| SmolVLM2 (backbone) | no disponible en la informacion | no disponible | Apache 2.0 | Vision-lenguaje | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo ejecutable de extremo a extremo: requiere ensamblaje de politica, tokenizer, preprocesado y adaptador de nombres de componente.
-- No soporta `from_pretrained` directo como politica.
-- No se ha evaluado el exito en tareas roboticas ni el rendimiento; solo se garantiza identidad numerica con la politica original.
-- Solo idioma ingles declarado.
-- Riesgo de sesgos y alucinacion del modelo base no documentado en esta informacion.
-- Licencia Apache 2.0 permite uso comercial, pero el autor declara no estar afiliado ni respaldado por Tenstorrent.
-- Se proporciona "tal cual", sin garantia.
-- La cabeza del modelo de lenguaje esta excluida; no sirve para generacion de texto general.
+- No es un modelo autonomo: omite la cabeza del modelo de lenguaje y requiere la implementacion de LeRobot, tokenizer, preprocesado y un adaptador de nombres para construir la politica.
+- Uso limitado al ingles segun la model card.
+- No hay informacion sobre sesgos, tasas de alucinacion ni robustez en entornos reales para este paquete concreto.
+- Al ser un recorte de componentes, los benchmarks del modelo base no son directamente extrapolables.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar el fichero `NOTICE` para conocer el alcance exacto y las fuentes declaradas.
+- El nombre del repositorio en el comando de descarga de la model card (`smolvla-base-Tenstorrent-Tensix`) no coincide con el ID actual del modelo, lo que puede provocar errores si se copia literalmente.
+- Dirigido a hardware Tenstorrent Tensix; el soporte en GPU convencionales no esta documentado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/smolvla-base-Tensix-Components
-- Modelo base: https://huggingface.co/lerobot/smolvla_base
-- Codigo del loader: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/smolvla-base-Tensix-Components
+- Modelo base SmolVLA: https://huggingface.co/lerobot/smolvla_base
+- Paper de SmolVLA: https://arxiv.org/abs/2506.01844
 - Implementacion LeRobot: https://github.com/huggingface/lerobot
-- Paper SmolVLA: https://arxiv.org/abs/2506.01844
-- Documentacion Tenstorrent: https://docs.tenstorrent.com
+- Repositorio de Xylolabs (loader y utilidades): https://github.com/XylolabsInc/tensix-bfp-gptq

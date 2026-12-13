@@ -56,31 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google",
-      "url": "https://www.google.com/",
-      "snippet": "Search the world's information, including webpages, images, videos and more. Google has many special features to help you find …"
-    },
-    {
-      "title": "Gmail - Google Accounts",
-      "url": "https://accounts.google.com/login?service=mail",
-      "snippet": "Gmail is email that’s intuitive, efficient, and useful. 15 GB of storage, less spam, and mobile access."
-    },
-    {
-      "title": "Google",
-      "url": "https://ipv4.google.com/?hl=fr",
-      "snippet": "Publicité À propos de Google Google.com in English © 2026 - Confidentialité - Conditions"
-    },
-    {
-      "title": "G - Wikipedia",
-      "url": "https://en.m.wikipedia.org/wiki/G",
-      "snippet": "G (minuscule: g) is the seventh letter of the Latin alphabet, used in the modern English alphabet, the alphabets of other Western …"
-    },
-    {
-      "title": "G (lettre) — Wikipédia",
-      "url": "https://fr.m.wikipedia.org/wiki/G_(lettre)",
-      "snippet": "G (lettre) ... G (appelée gé, /ʒe/, en français) est la septième lettre et la cinquième consonne de l' alphabet latin."
-    }
-  ]
+  "sources": []
 }

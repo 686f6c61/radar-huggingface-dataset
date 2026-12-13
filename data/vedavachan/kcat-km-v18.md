@@ -2,91 +2,104 @@
 
 ## Resumen
 
-kcat-km-v18 (identificador V18) es un modelo de predicción de parámetros cinéticos enzimáticos desarrollado por el usuario VedaVachan. No es un modelo de lenguaje: es un ensemble de árboles de decisión (LightGBM y ExtraTrees) que predice `log10_kcat` y `log10_km` a partir de la secuencia de una enzima y la estructura SMILES de su sustrato. Resuelve un problema clásico de biología computacional: estimar la constante catalítica (kcat) y la constante de Michaelis (Km) sin recurrir a experimentación de laboratorio.
+kcat-km-v18 es un modelo de predicción de parámetros cinéticos enzimáticos desarrollado por VedaVachan Reddy (IIT Madras) en el contexto de la asignatura DA3410 Deep Learning Lab. El modelo estima dos magnitudes fundamentales de la cinética de Michaelis-Menten: la constante catalítica kcat (número de recambio, moléculas de sustrato convertidas por enzima y segundo) y la constante de Michaelis Km (concentración de sustrato a la que la reacción alcanza la mitad de su velocidad máxima). La entrada es un par enzima-sustrato formado por la secuencia aminoacídica de la enzima y el SMILES del sustrato.
 
-El modelo parte de 3.065 características base que combinan composición proteica, descriptores químicos (Morgan, MACCS, RDKit) y un embedding medio congelado de ESM2-8M, a las que añade características derivadas del target mediante validación cruzada. Se entrena sobre la tabla de competición (42.524 filas) más una tabla externa de CatPred-DB (BRENDA + SABIO-RK), lo que el propio autor reconoce que invalida cualquier estimación de generalización libre de fuga en el leaderboard.
+A diferencia de los modelos de lenguaje generativos, se trata de un ensemble de árboles de decisión (LightGBM y ExtraTrees) que opera exclusivamente en CPU, sin necesidad de GPU. Combina embeddings congelados de ESM2-8M con descriptores moleculares de RDKit y un conjunto de características auxiliares construidas mediante validación cruzada. El modelo predice log10_kcat y log10_km de forma independiente, con un modelo separado por cada objetivo.
 
-Su relevancia es doble: por un lado, demuestra una receta práctica de bajo coste (CPU, 2 hilos, inferencia offline) para cinética enzimática; por otro, es un caso ejemplar de transparencia sobre solapamiento de datos, ya que el autor documenta explícitamente que la tabla externa contiene etiquetas para el 58,1% de los pares de validación.
+Su relevancia radica en el contexto de la ingeniería de proteínas y el diseño de enzimas: predecir kcat y Km permite priorizar mutaciones, estimar rendimientos de biocatalizadores y filtrar candidatos antes de recurrir a ensayos experimentales costosos. El modelo alcanza un Spearman medio de 0,7399 en el leaderboard de validación, aunque el propio autor advierte que esta cifra está inflada por el solapamiento con datos externos de entrenamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de árboles: 3 miembros (A/B/C), cada uno promedia LightGBM por target y ExtraTrees (200 árboles) al 50/50 |
-| Parámetros totales | no disponible (modelo de árboles, no red neuronal; tamaño de repo 1,0 GB) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada tabular: secuencia proteica + SMILES) |
-| Tipos de cuantización | no aplica (árboles de decisión; no se cuantiza) |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
-| Licencia | no disponible |
-| Formato de pesos | joblib y safetensors (según tags del repo) |
+| Arquitectura | Ensemble de árboles: 3 miembros, cada uno 50% LightGBM + 50% ExtraTrees, con features auxiliares cruzadas |
+| Parametros totales | no disponible (modelo de árboles; el componente principal es ESM2-8M congelado, ~8M parámetros, no reentrenado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; las secuencias largas usan los primeros 256 y últimos 256 residuos |
+| Tipos de cuantizacion | no disponible (no aplica a modelos de árboles) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje; entrada en secuencia aminoacídica y SMILES) |
+| Licencia | no disponible en la model card (las dependencias tienen licencias MIT, CC-BY-4.0) |
+| Formato de pesos | joblib y safetensors (según tags de Hugging Face); repo de 1,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es un transformer sino un ensemble supervisado de árboles. Cada uno de los tres miembros se entrena sobre 3.065 características base (composición de la proteína, descriptores químicos Morgan/MACCS/RDKit y el embedding medio congelado de ESM2-8M, revisión c731040fcd8d73dceaa04b0a8e6329b345b0f5df) más 12, 25 y 25 características derivadas del target obtenidas por validación cruzada. Cada miembro combina LightGBM (uno por target) y ExtraTrees (200 árboles) con media 50/50, y los tres miembros se promedian por igual.
+El modelo no es una red neuronal entrenada de extremo a extremo, sino un pipeline de extracción de características seguido de un ensemble de árboles. Para la proteína se emplean embeddings congelados de ESM2-8M (nunca reentrenados) más características de composición aminoacídica; para secuencias largas se concatenan los primeros 256 y los últimos 256 residuos. Para el sustrato se calculan fingerprints de Morgan, claves MACCS y descriptores moleculares con RDKit.
 
-Respecto a V14, la inclusión de filas externas con una sola etiqueta por par obligó a tres cambios: las estadísticas de referencia ignoran las etiquetas ausentes por target (verificado idéntico a V14 cuando no falta ninguna, diferencia absoluta máxima 0,0), se usa un ExtraTrees de salida única por target y miembro en lugar de un bosque de dos salidas, y las rondas de LightGBM se eligen por early stopping dentro de las filas de ajuste (holdout por clúster, paciencia 150, tope 4000, refit ×1,1) en lugar de los conteos fijados de V14. El codificador, las ventanas y el pooling no cambian; los embeddings de las nuevas secuencias externas se extrajeron con el mismo código.
+La innovación principal son las características auxiliares construidas con validación cruzada (cross-fitting), de modo que ninguna fila ve su propia etiqueta: incluyen un prior por sustrato, estadísticas de las 10 enzimas más similares y estadísticas de los 5 sustratos más similares. El ensemble final consta de tres miembros que difieren en qué características auxiliares usan; cada miembro promedia 50% LightGBM y 50% ExtraTrees, y los tres se promedian por igual. kcat y Km se modelan por separado porque cada fila externa contiene solo una de las dos etiquetas.
+
+Los datos de entrenamiento combinan 42.524 filas oficiales de la competición con 31.287 filas limpias de CatPred-DB (Boorla & Maranas, Nature Communications 2025), derivada de BRENDA y SABIO-RK. La limpieza incluyó eliminación de cofactores y moléculas pequeñas, canonicalización con RDKit, verificación de unidades, fusión de pares repetidos y eliminación de pares ya presentes en los datos oficiales. No se menciona RLHF ni DPO, al no tratarse de un modelo generativo.
 
 ## Capacidades
 
-- Predicción de `log10_kcat` y `log10_km` para pares enzima-sustrato a partir de secuencia proteica y SMILES.
-- Procesamiento por lotes mediante `predict.py --input in.parquet --output out.csv`, con columnas de entrada `id, smiles, sequence` y salida exacta `id,log10_kcat,log10_km`, una fila por ID y valores finitos.
-- Codificación única de pares de entrada duplicados, sin caché de embeddings ni de predicciones específica por entrada.
-- Inferencia offline y solo en CPU (2 hilos).
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües: es un modelo tabular de regresión, no generativo.
+- Predicción de log10_kcat y log10_km para pares enzima-sustrato a partir de secuencia y SMILES.
+- Procesamiento de secuencias proteicas largas mediante truncamiento a primeros y últimos 256 residuos.
+- Extracción de características moleculares del sustrato con RDKit (Morgan, MACCS, descriptores).
+- Inferencia exclusiva en CPU, sin requisito de GPU.
+- Ejecución offline dentro de una imagen Docker construida desde el repositorio.
+- Entrada en parquet con columnas `id`, `smiles`, `sequence`; salida en CSV con `id`, `log10_kcat`, `log10_km`.
+- No soporta tool calling, agentes, visión, audio ni capacidades multilingües: es un modelo predictivo de regresión, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Priorización de enzimas candidatas en ingeniería de proteínas: dado un panel de secuencias y un sustrato de interés, el modelo estima kcat y Km para ordenar variantes antes de ensayos de laboratorio, reduciendo el número de experimentos necesarios.
-- Anotación de bases de datos enzimáticas: procesar lotes en formato parquet con `predict.py` permite rellenar huecos de kcat/Km en catálogos internos de forma offline y en CPU.
-- Filtrado previo en pipelines de biología sintética: descartar combinaciones enzima-sustrato con Km predicho desfavorable antes de construir cepas o rutas metabólicas.
-- Análisis de sensibilidad de sustratos: comparar el Km predicho para distintos SMILES sobre una misma enzima para guiar la elección de sustrato en ensayos.
-- Docencia y prototipado en cinética computacional: el modelo corre en CPU con 2 hilos y sin dependencias de GPU, lo que facilita su uso en entornos docentes o de recursos limitados.
-- Baseline interno para modelos más complejos: al ser un ensemble de árboles con features químicas y ESM2-8M, sirve como referencia de rendimiento frente a enfoques de deep learning como CatPred.
+- Priorización de mutaciones en ingeniería de proteínas: dado un conjunto de variantes de una enzima y un sustrato de interés, el modelo estima kcat y Km para cada variante y permite ordenar candidatos antes de ensayos experimentales, reduciendo el número de experimentos necesarios.
+- Diseño de biocatalizadores industriales: evaluar si una enzima candidata presenta una kcat suficiente para un proceso a escala y una Km compatible con las concentraciones de sustrato previstas en el reactor.
+- Filtrado en pipelines de descubrimiento enzimático: integrado como paso de scoring en un flujo que recibe secuencias de metagenómica y sustratos objetivo, descartando pares con baja actividad predicha.
+- Análisis de especificidad de sustrato: comparar las predicciones de Km para una misma enzima frente a varios sustratos y detectar cuáles se unen con mayor afinidad.
+- Docencia e investigación en cinética enzimática: usar el modelo como línea base reproducible (CPU, Docker, sin GPU) para comparar con métodos experimentales o con otros predictores.
+- Enriquecimiento de bases de datos cinéticas: generar estimaciones preliminares de kcat y Km para pares no medidos en BRENDA o SABIO-RK, marcándolas como predicciones para su posterior validación.
+- Selección de sustratos en síntesis biocatalítica: estimar la afinidad de una enzima concreta frente a una biblioteca de sustratos y priorizar los que presenten menor Km.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor reporta únicamente evidencia local interna, no verificable de forma independiente:
+La métrica es la correlación de Spearman (coincidencia del orden predicho con el real) por objetivo; la media es el promedio de kcat y Km.
 
-| Partición interna | Ganancia media de SCC emparejada vs V14 |
-|---|---|
-| Inner | +0,045 |
-| Development | +0,039 |
-| Confirmation | +0,062 |
+| Test | Media Spearman | kcat | Km |
+|---|---|---|---|
+| Leaderboard de validación | 0,7399 | 0,6579 | 0,8220 |
+| Conjunto de test oculto (publicado por los organizadores) | 0,723 | no disponible | no disponible |
+| Test de desarrollo local | 0,5668 | 0,4416 | 0,6920 |
+| Test interno local | 0,5665 | no disponible | no disponible |
+| Test de confirmación local | 0,6357 | no disponible | no disponible |
 
-El autor advierte que estas ganancias tampoco están libres de fuga (la tabla externa contiene homólogos cercanos y sustratos de las filas de consulta) y que no reclama ninguna puntuación de leaderboard.
+Los tests locales dividen los datos por familia enzimática, de modo que enzimas similares no aparecen a ambos lados de la partición; por eso sus puntuaciones son más bajas y más representativas de la generalización a enzimas nuevas. El autor advierte que la puntuación de validación es optimista por el solapamiento con CatPred-DB. No se han publicado comparaciones directas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia solo en CPU, con 2 hilos; no requiere GPU.
-- VRAM estimada: no aplica (no hay inferencia en GPU).
-- GPU recomendadas: no aplica.
-- Cabe en cualquier equipo de consumo: el coste dominante es la memoria para cargar los modelos joblib y el codificador ESM2-8M congelado, no el cómputo.
-- Opciones de despliegue: script `predict.py` incluido en el repo, con entrada parquet y salida CSV; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de árboles).
-- Latencia y throughput: no disponibles en la información proporcionada; la codificación de ESM2-8M por par es el paso más costoso.
+- Inferencia exclusiva en CPU; no requiere GPU ni VRAM.
+- Tiempo medido por el autor: 137-166 s para las 1.901 entradas públicas en 2 CPUs.
+- El repositorio ocupa 1,0 GB, principalmente por los embeddings ESM2-8M y los pesos de los árboles.
+- Despliegue recomendado mediante la imagen Docker construida desde el repositorio, con el comando `python /app/predict.py --input INPUT --output OUTPUT`.
+- No se documentan opciones de vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- No se proporcionan cifras de latencia por muestra ni de throughput más allá del tiempo total citado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Targets | Datos externos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| kcat-km-v18 | Ensemble LightGBM + ExtraTrees con features ESM2-8M | kcat, Km | CatPred-DB (BRENDA + SABIO-RK) | no disponible | Hugging Face |
-| CatPred (Boorla & Maranas, Nat Commun 2025) | Deep learning probabilístico | kcat, Km, Ki con cuantificación de incertidumbre | BRENDA + SABIO-RK (MIT / CC-BY-4.0) | MIT / CC-BY-4.0 (según la fuente externa citada) | Paper y framework publicado |
-| V14 (versión previa del mismo autor) | Ensemble LightGBM + ExtraTrees | kcat, Km | Solo tabla de competición | no disponible | No referenciado como repo independiente |
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. Como referencia cualitativa, el modelo se apoya en CatPred-DB (Boorla & Maranas, Nature Communications 2025) como fuente de datos externos, pero no se ofrece una comparación de rendimiento frente a CatPred ni frente a otros predictores de kcat/Km.
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
+| Modelo | Parametros | Contexto | Spearman medio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| kcat-km-v18 | no disponible (ensemble de árboles + ESM2-8M) | no aplica | 0,7399 (validación, optimista); 0,5668 (desarrollo local) | no disponible | Hugging Face |
+| CatPred | no disponible | no disponible | no disponible | MIT / CC-BY-4.0 (datos) | no disponible en esta ficha |
+| Otros predictores de kcat/Km | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Fuga de datos documentada: la tabla externa contiene etiquetas para 1.104 de los 1.901 pares de `val_inputs` (58,1%; 911 de kcat y 1.083 de Km), por lo que cualquier puntuación de leaderboard no es una estimación de generalización libre de fuga.
-- Las tablas de referencia (prior de sustrato, vecinos de enzima y sustrato) también se construyen con datos externos, lo que amplía el solapamiento más allá de las etiquetas directas.
-- Condiciones experimentales no modeladas: temperatura y pH no se incluyen como variables, pese a que los datos externos provienen de condiciones heterogéneas.
-- Sesgo sistemático en kcat: los valores externos son máximos por par en la fuente, y los valores de la competición para los mismos pares difieren en +0,30 log10 de media (Spearman 0,80).
-- El estado de referencia contiene etiquetas agregadas del entrenamiento (ver NOTICE.md), lo que puede introducir dependencias no evidentes entre predicciones.
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
-- Confirmación escrita del solapamiento con datos externos pendiente según el propio autor; el visto bueno del personal del curso se basa en la declaración del remitente.
-- Sin métricas de benchmarks públicas ni validación independiente; 0 descargas y 0 likes en el momento de la consulta.
+- El solapamiento con el 58,1% de los pares de validación (1.104 de 1.901) hace que la puntuación de validación sea optimista y no represente el rendimiento sobre enzimas completamente nuevas.
+- kcat es más difícil de predecir que Km: en el test de desarrollo local el Spearman es 0,4416 para kcat frente a 0,6920 para Km.
+- Las enzimas muy distintas a las del entrenamiento son difíciles de predecir con fiabilidad.
+- La temperatura y el pH no forman parte de las entradas, y las mediciones externas provienen de condiciones de laboratorio heterogéneas.
+- Los valores externos de kcat son máximos por par y aproximadamente 0,30 más altos en log10 de media que los valores oficiales para los mismos pares, lo que introduce un sesgo sistemático.
+- La licencia del modelo no está especificada en la model card; deben revisarse las licencias de las dependencias (ESM2 MIT, CatPred-DB MIT/CC-BY-4.0) antes de un uso comercial.
+- El modelo no es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no debe evaluarse con métricas de LLM.
+- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de predicciones poco fiables fuera de la distribución de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/VedaVachan/kcat-km-v18
-- Publicación sobre CatPred (LinkedIn, V. S. Boorla): https://www.linkedin.com/posts/vsboorla_catpred-a-comprehensive-framework-for-deep-activity-7302012512214872065-iaZg
+- CatPred-DB (Boorla & Maranas, Nature Communications 2025): no disponible en la información proporcionada
+- ESM2 (Meta): no disponible en la información proporcionada
+- RDKit: no disponible en la información proporcionada
+- LightGBM: no disponible en la información proporcionada
+- scikit-learn: no disponible en la información proporcionada
+- BRENDA: no disponible en la información proporcionada
+- SABIO-RK: no disponible en la información proporcionada

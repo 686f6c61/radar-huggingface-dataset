@@ -2,95 +2,90 @@
 
 ## Resumen
 
-dClimate/persistence-baseline no es un modelo de aprendizaje automatico: es un generador de predicciones de referencia (baseline) basado en persistencia para la temperatura a 2 metros. Su funcionamiento consiste en tomar la ultima instantanea disponible de un campo de analisis en rejilla (T+0) y repetirla sin cambios en cada hora de plazo (lead hour). No tiene parametros, no se ha entrenado con datos y no incorpora ningun mecanismo de aprendizaje ni de correccion.
+Persistence baseline es una referencia de pronostico trivial publicada por dClimate bajo el identificador `dClimate/persistence-baseline`. No es un modelo de aprendizaje automatico: no tiene parametros, no se ha entrenado con datos y no contiene pesos en el sentido habitual. Su funcion es tomar el analisis de temperatura a 2 metros en el instante T+0 y arrastrarlo sin cambios a todas las horas de adelanto, generando un pronostico de referencia con el que comparar sistemas meteorologicos reales.
 
-Su relevancia es metodologica. En prediccion meteorologica, la persistencia es la referencia trivial estandar: un sistema de prediccion solo demuestra habilidad cuando supera a la persistencia, y el margen con el que lo hace en cada plazo es un dato mas informativo que una puntuacion de error aislada. Por eso se publica como control reproducible dentro del ecosistema de dClimate, con licencia MIT y sin coste de computo asociado.
+Su relevancia es metodologica. En meteorologia, la persistencia es el control estandar: un sistema de pronostico solo demuestra habilidad cuando supera a la persistencia, y el margen con el que lo hace en cada plazo es una medida mas informativa que un error absoluto aislado. Cualquier evaluacion de un modelo numerico o de un modelo de IA para prediccion del tiempo deberia incluir esta linea base para que los resultados sean interpretables.
 
-El repositorio no contiene pesos. Incluye `predict.py`, que lee la variable `2m_temperature` de un analisis en rejilla en netCDF con dimensiones `(time, latitude, longitude)` (latitud descendente de +90 a -90, longitud ascendente en convencion 0-360) y emite `temperature_2m` con dimensiones `(lead_hour, latitude, longitude)` en la misma rejilla y en Kelvin, mas `earthboi.yaml`, que declara variables, plazos y rejilla.
+El repositorio es minimo: un script `predict.py` que implementa el comportamiento y un fichero `earthboi.yaml` que declara variables, plazos y rejilla. La licencia es MIT, lo que facilita su integracion en pipelines de evaluacion sin restricciones de uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: baseline determinista de persistencia, sin red neuronal ni parametros entrenables |
-| Parametros totales | 0 (no tiene parametros) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica; utiliza un unico paso temporal (el mas reciente, T+0) |
-| Tipos de cuantizacion | No aplica (no hay pesos que cuantizar) |
-| Idiomas soportados | No aplica (no procesa lenguaje natural); variable tratada: `2m_temperature` |
+| Arquitectura | No aplica; regla de persistencia (copia del analisis en T+0) |
+| Parametros totales | 0 (sin parametros entrenables) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | No disponible (no procesa lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | No aplica; el repositorio incluye `predict.py` y `earthboi.yaml` |
+| Formato de pesos | No disponible; el repositorio contiene `predict.py` y `earthboi.yaml`, sin ficheros de pesos |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura neuronal. El procedimiento es una copia directa: se lee el ultimo registro temporal del analisis en netCDF, se conserva el campo espacial tal cual y se replica para cada plazo declarado en `earthboi.yaml`, produciendo `temperature_2m` con una dimension adicional `lead_hour`. La unidad de salida es Kelvin, la misma del campo de origen. No existe fase de entrenamiento, ajuste fino, RLHF ni DPO, y por tanto tampoco hay conjunto de datos de entrenamiento ni numero de tokens asociado.
+No hay arquitectura neuronal ni proceso de entrenamiento. El modelo implementa una transformacion determinista: lee el campo `2m_temperature` de un analisis en rejilla en formato netCDF con dimensiones `(time, latitude, longitude)`, toma el ultimo paso temporal disponible y lo replica en la dimension de plazo de pronostico. La salida es `temperature_2m` con dimensiones `(lead_hour, latitude, longitude)` sobre la misma rejilla de entrada y en kelvin, la unidad del campo de origen.
 
-La unica logica tecnica reseñable es de validacion del formato de entrada: convencion de longitudes 0-360, latitud descendente y lectura del paso temporal mas reciente. El modelo card describe ademas el comportamiento esperado del error por plazo (+6 h, muy dificil de batir por la autocorrelacion atmosferica; +24 h, superado claramente por cualquier sistema competente; +120 h, el error se aproxima al de la climatologia) y señala que un error que no crece con el plazo indica un problema en la evaluacion, no en la prediccion.
+La convencion de rejilla esta fijada en la model card: latitud descendente de +90 a -90 y longitud ascendente en convencion 0-360. No hay RLHF, DPO ni decodificacion especulativa; la unica "innovacion" es la ausencia total de coste computacional y de dependencia de datos de entrenamiento, lo que convierte al componente en un control reproducible y libre de sesgos de modelo.
 
 ## Capacidades
 
-- Generacion de un pronostico de temperatura a 2 m por persistencia para cada plazo configurado, sobre la rejilla del analisis de entrada.
-- Salida en Kelvin con dimensiones `(lead_hour, latitude, longitude)`, lista para compararse con predicciones reales en la misma rejilla.
-- Actua como termino de referencia en el calculo de skill scores (por ejemplo, la mejora relativa frente al error de persistencia en cada plazo).
-- Funciona como control de calidad del pipeline de evaluacion: si un sistema no supera a la persistencia a +24 h, o si el error de persistencia no crece con el plazo, hay un fallo de implementacion.
-- Referencia de comparacion frente a la climatologia en plazos largos (del orden de +120 h).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues: no procesa lenguaje.
+- Generacion de pronosticos de referencia de temperatura a 2 metros por persistencia para cualquier plazo declarado en `earthboi.yaml`.
+- Lectura de analisis meteorologicos en netCDF con rejilla regular latitud-longitud.
+- Preservacion exacta de la unidad de entrada (kelvin) y de la geometria de la rejilla.
+- Calculo de la linea base para evaluaciones de habilidad por plazo de adelanto (comparacion de errores a +6 h, +24 h, +120 h, etc.).
+- Deteccion de fallos de evaluacion: si el error no crece con el plazo, el problema esta en el sistema de evaluacion, no en el pronostico.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues.
 
 ## Casos de uso
 
-- Evaluacion de modelos meteorologicos: calcular la mejora de un sistema de prediccion respecto a la persistencia en cada plazo y reportar ese margen en lugar de un error absoluto aislado.
-- Control de regresion en pipelines de prediccion: ejecutar la persistencia como linea base fija en cada version del pipeline y detectar degradaciones cuando el modelo evaluado deja de superarla.
-- Auditoria de codigo de evaluacion: comprobar que el error de la persistencia crece con el plazo; si no lo hace, el fallo esta en las metricas, en el alineamiento de rejillas o en las unidades, no en el pronostico.
-- Calculo de skill scores normalizados: usar la persistencia como denominador en metricas relativas, de forma que los resultados sean comparables entre regiones y periodos con distinta variabilidad.
-- Docencia y formacion: ilustrar con codigo minimo y sin entrenamiento la jerarquia persistencia < modelo con habilidad, y el concepto de autocorrelacion atmosferica a corto plazo.
-- Pruebas de integracion de formatos: validar la lectura de netCDF con latitud descendente y longitud 0-360, y verificar la forma y las unidades de salida antes de conectar un modelo real.
-- Referencia para plazos largos: estimar el suelo de error cercano a climatologia en torno a +120 h como cota inferior de exigencia para un sistema operativo.
+- Evaluacion de modelos de pronostico meteorologico: servir como control en cada experimento para calcular el margen de habilidad de un modelo numerico o de un modelo de IA por plazo de adelanto, en lugar de reportar errores absolutos sin referencia.
+- Validacion de pipelines de evaluacion: comprobar que el error del sistema evaluado crece con el plazo; si no lo hace, el bug esta en la evaluacion y no en el modelo, tal como advierte la model card.
+- Integracion en suites de CI para modelos meteorologicos: ejecutar la persistencia como test de cordura en cada version del pipeline, con coste practicamente nulo y sin dependencias de GPU.
+- Benchmarking de modelos de difusion o transformers aplicados al tiempo: aportar la linea base estandar de la literatura para que las comparaciones publicadas sean homogeneas.
+- Docencia y formacion: ilustrar el concepto de autocorrelacion atmosferica y la diferencia entre error y habilidad usando un sistema sin parametros.
+- Analisis de sensibilidad por region y plazo: al replicar el analisis en toda la rejilla, permite estudiar en que zonas y plazos la persistencia es mas dificil de batir (tipicamente +6 h) y donde cualquier sistema competente la supera con claridad (+24 h).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo card no incluye cifras de error (RMSE, MAE) ni comparaciones cuantitativas con otros sistemas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo describe el comportamiento cualitativo esperado por plazo:
 
-El unico contenido cuantitativo aportado es una descripcion cualitativa del comportamiento esperado por plazo:
-
-| Plazo | Comportamiento tipico descrito por el autor |
+| Plazo | Comportamiento tipico |
 |---|---|
-| +6 h | Dificil de superar por un margen amplio; la atmosfera esta fuertemente autocorrelacionada en este rango |
+| +6 h | Dificil de superar por mucho margen; la atmosfera esta fuertemente autocorrelacionada |
 | +24 h | Superado claramente por cualquier pronostico competente |
 | +120 h | El error se aproxima al de la climatologia |
 
 ## Requisitos de hardware
 
-- VRAM: ninguna. No hay pesos ni operaciones en GPU.
-- GPU recomendadas: no aplica; la ejecucion es de CPU y de un solo hilo en la practica.
-- Cabe en cualquier equipo: portatil, contenedor pequeno o funcion serverless, limitado solo por la memoria necesaria para cargar el netCDF de entrada y escribir la salida.
-- Opciones de despliegue: ejecucion directa de `predict.py` en Python; integrable como paso de un DAG (Airflow, Prefect) o como funcion en un pipeline de evaluacion. No aplica vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos con pesos.
-- Latencia y throughput: no disponibles. El coste dominante es la E/S del netCDF (lectura del ultimo paso temporal y escritura de todos los plazos), no el computo.
+- VRAM: 0 GB; no requiere GPU.
+- GPU recomendadas: ninguna; la ejecucion es de CPU.
+- Cabe en cualquier GPU consumer y en cualquier maquina sin acelerador.
+- Despliegue: ejecucion directa de `predict.py` en un entorno Python con soporte de netCDF; no aplica vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma numerica; el coste dominante es la lectura y escritura de ficheros netCDF, no el calculo.
 
 ## Comparativa con modelos similares
 
-| Referencia | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dClimate/persistence-baseline | 0 | No aplica (un paso temporal T+0) | Superado por cualquier sistema competente a partir de +24 h; converge a climatologia hacia +120 h | MIT | Repositorio de Hugging Face, 0 descargas y 0 likes segun los metadatos |
-| Climatologia (referencia estadistica) | No disponible | No aplica | Referencia de error a plazos largos; el autor situa la persistencia cerca de ella hacia +120 h | No disponible | No disponible |
-| Sistemas de prediccion con habilidad (NWP fisico o modelos de ML tipo GraphCast o Pangu-Weather) | No disponible | No disponible | Superan la persistencia a partir de +24 h, segun la descripcion del autor | No disponible | No disponible |
+| dClimate/persistence-baseline | 0 | No aplica | Linea base de referencia; sin metricas publicadas | MIT | Hugging Face |
+| Climatologia de referencia | 0 | No aplica | Linea base alternativa; error tipicamente mayor que persistencia a corto plazo | No disponible | No disponible |
+| Modelos numericos de prediccion (p. ej. IFS, GFS) | No disponible | No aplica | Superan la persistencia desde +24 h | No disponible | No disponible |
 
-No se dispone en la informacion proporcionada de cifras de parametros, contexto ni benchmarks de las alternativas, por lo que no se incluyen numeros.
+No se dispone de datos comparativos cuantitativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un sistema de prediccion: no modela la evolucion atmosferica, solo replica el analisis inicial.
-- Habilidad muy limitada: practicamente nula mas alla de unas pocas horas y proxima a la climatologia hacia +120 h.
-- Hereda todos los sesgos y errores del analisis de entrada y los propaga sin correccion a todos los plazos.
-- Salida determinista, sin incertidumbre ni miembros de ensemble.
-- Cubre una unica variable (`2m_temperature`); no sirve para precipitacion, viento, presion ni otras variables.
-- Requiere un netCDF con el formato exacto descrito (dimensiones `(time, latitude, longitude)`, latitud descendente de +90 a -90, longitud 0-360, ultimo paso temporal); cualquier desviacion de convencion invalida el resultado.
-- No procesa lenguaje natural: no tiene capacidades de generacion de texto, codigo ni conversacion, por lo que no aplica el riesgo de alucinacion en el sentido habitual. El riesgo equivalente es interpretar su salida como un pronostico valido.
-- Licencia MIT: permite uso comercial y modificacion sin restricciones practicas, con el unico requisito de conservar el aviso de copyright y de licencia.
-- Los metadatos indican 0 descargas y 0 likes, y una fecha de creacion posterior a la fecha de actualizacion (mismo segundo de diferencia), sin evidencia de adopcion ni de mantenimiento posterior.
+- No es un modelo predictivo util para operacion: su error crece con el plazo hasta aproximarse a la climatologia en torno a +120 h.
+- Solo cubre la variable `2m_temperature`; no genera precipitacion, viento, presion ni otras variables.
+- Depende de la calidad y disponibilidad del analisis de entrada; un analisis erroneo se propaga sin correccion a todos los plazos.
+- Asume una rejilla concreta (latitud descendente de +90 a -90, longitud ascendente en 0-360) y devuelve la salida en kelvin; cualquier conversion de unidades o remuestreo debe hacerse fuera del modelo.
+- No tiene capacidades de lenguaje, vision ni agentes; no debe evaluarse con benchmarks de NLP.
+- Licencia MIT: permite uso comercial y modificacion, pero no ofrece garantias; no hay sesgos de entrenamiento porque no hay entrenamiento, aunque si hereda los sesgos del analisis de origen.
+- Riesgo de malinterpretacion: usar el error absoluto de la persistencia como si fuera el rendimiento de un sistema real; su unico valor es comparativo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dClimate/persistence-baseline
-- Ficheros incluidos en el repositorio, segun el modelo card: `predict.py` (implementacion) y `earthboi.yaml` (variables, plazos y rejilla declarados)
-- Paper, blog, repositorio de codigo adicional o demo: no disponibles en la informacion proporcionada
-- La busqueda web realizada no devolvio resultados relevantes: todas las entradas recibidas tratan sobre comparativas entre Pilates y yoga y no guardan relacion con este modelo.
+- Hugging Face: https://huggingface.co/dClimate/persistence-baseline
+- Repositorio de codigo: no disponible
+- Paper: no disponible
+- Blog o demo: no disponible

@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MIT - Massachusetts Institute of Technology",
-      "url": "https://web.mit.edu/",
-      "snippet": "MIT’s vital research and education — on topics such as human health, energy innovation, quantum computing, and advanced …"
-    },
-    {
-      "title": "Massachusetts Institute of Technology — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Massachusetts_Institute_of_Technology",
-      "snippet": "Ce qui caractérise le MIT est sa proximité avec le monde industriel et sa très forte implication dans la recherche scientifique et …"
-    },
-    {
-      "title": "Accueil | MIT Professional Education",
-      "url": "https://professionalprograms.mit.edu/fr/",
-      "snippet": "Afin de lancer nos programmes dans différentes langues, MIT Professional Education collabore avec Global Alumni, une EdTech …"
-    },
-    {
-      "title": "MIT App Inventor",
-      "url": "https://appinventor.mit.edu/",
-      "snippet": "On June 25, the MIT App Inventor team welcomed 35 teachers from the Phillips Exeter summer program for educators (Teaching in …"
-    },
-    {
-      "title": "Massachusetts Institute of Technology - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Massachusetts_Institute_of_Technology",
-      "snippet": "Engineering remains its largest school, though MIT has also developed prominent programs in basic science, economics, …"
-    }
-  ]
+  "sources": []
 }

@@ -2,52 +2,50 @@
 
 ## Resumen
 
-SocialJev es un modelo publicado en Hugging Face por el laboratorio tsinghua-fib-lab (FIB, Facultad de Ingenieria de la Informacion de la Universidad de Tsinghua). El repositorio tiene licencia Apache 2.0 y fue creado y actualizado en diciembre de 2026. La model card disponible es practicamente vacia: solo contiene el encabezado con la licencia y el nombre del modelo, sin descripcion, arquitectura, tamano ni datos de entrenamiento.
+SocialJEV-2B es un modelo de lenguaje de tipo texto, afinado a partir de Qwen3.5-2B-Base por el grupo tsinghua-fib-lab (Universidad de Tsinghua), especializado en la predicción de comportamiento humano y razonamiento social. No es un modelo generativo de propósito general: está diseñado para recibir un contexto situacional o de encuestado junto con un conjunto de opciones de respuesta y puntuar cada opción, de modo que la opción con mayor probabilidad se interpreta como la respuesta más plausible.
 
-Por el nombre y el perfil del autor, es plausible que se trate de un modelo orientado a tareas de analisis social o simulacion de comportamiento, pero esta informacion no esta confirmada en la documentacion publicada. No hay pipeline declarado, no se listan idiomas soportados y el repositorio no registra descargas ni interacciones en el momento de la consulta.
+El modelo resuelve un problema concreto: automatizar la predicción de respuestas humanas ante situaciones sociales o encuestas de opción múltiple, una tarea relevante en investigación de ciencias sociales, estudios de opinión y simulación de agentes. Se distribuye como pesos BF16 en formato Safetensors, con 1.881.825.088 parámetros totales (aproximadamente 1,88 mil millones), lo que lo sitúa en la gama de modelos pequeños desplegables en hardware de consumo.
 
-Dado que no se dispone de especificaciones tecnicas verificables, esta ficha documenta unicamente los datos confirmados (autor, licencia, fechas y estado del repositorio) e indica explicitamente como "no disponible" cualquier dato que no aparece en la informacion proporcionada. Cualquier evaluacion de capacidades o rendimiento requeriria consultar directamente los archivos del repositorio o la documentacion del autor.
+Su relevancia actual radica en que ofrece una alternativa ligera y de licencia permisiva (Apache 2.0) frente a modelos mucho mayores para tareas de puntuación de opciones, y en que se apoya en la arquitectura Qwen3.5, aunque la información disponible no detalla la longitud de contexto ni la composición del dataset de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer decoder-only (familia Qwen3.5, tag `qwen3_5_text`) |
+| Parametros totales | 1.881.825.088 (aprox. 1,88 B) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en BF16; cuantizaciones posteriores no documentadas) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | Safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card disponible. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante, ni el numero de parametros, capas o dimensiones del modelo.
+SocialJEV-2B emplea una arquitectura transformer decoder-only heredada de Qwen3.5-2B-Base, tal como indica el tag `qwen3_5_text`. El modelo se ha afinado (fine-tuning) sobre esos pesos base para una tarea específica de puntuación de opciones: dado un prompt con un contexto, una pregunta y un conjunto de opciones etiquetadas de `(A)` a `(L)`, el modelo puntúa el siguiente token sobre las etiquetas presentes en la pregunta y se selecciona la de mayor probabilidad tras aplicar softmax.
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO, SFT) o innovaciones tecnicas destacables. Toda esta informacion figura como no disponible.
+La información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. El único dato de entrenamiento explícito es el modelo base y el objetivo de la tarea (predicción de comportamiento humano y razonamiento social).
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card publicada.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No se declaran capacidades multilingues ni idiomas cubiertos.
-- No se indica si dispone de modo de razonamiento (thinking mode), vision, audio u otras modalidades.
-- No hay ejemplos de uso ni demos publicadas en el repositorio.
+- Puntuación de opciones de respuesta múltiple: el modelo asigna probabilidades a etiquetas `(A)` a `(L)` en función del contexto y la pregunta.
+- Predicción de comportamiento humano: dado un contexto situacional, estima cómo reaccionaría o se sentiría una persona.
+- Razonamiento social: interpreta situaciones sociales y relaciones entre personas para inferir respuestas plausibles.
+- Modelado de encuestados: puede recibir contexto de un respondiente y predecir su respuesta ante una pregunta de encuesta.
+- Generación de texto: al ser un modelo de lenguaje causal, puede generar texto, aunque su afinado está orientado a la puntuación de opciones.
+- Uso como clasificador de opción múltiple: integrable en pipelines de evaluación tipo multiple-choice.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito (etiquetas think).
 
 ## Casos de uso
 
-No es posible detallar casos de uso concretos y realistas sin informacion sobre las capacidades del modelo. A continuacion se indican escenarios hipoteticos que requeririan validacion previa contra la documentacion del autor:
-
-- Analisis de redes sociales: si el modelo estuviera entrenado para procesar texto social, podria emplearse en clasificacion de opiniones o deteccion de tendencias, pero no hay evidencia documental de ello.
-- Simulacion de agentes sociales: por el nombre del modelo, podria orientarse a simulacion de interacciones, sin confirmacion en la model card.
-- Investigacion academica: el origen en un laboratorio universitario sugiere uso en experimentos reproducibles, pendiente de verificar los artefactos publicados.
-- Fine-tuning sobre dominios especificos: la licencia Apache 2.0 permitiria adaptaciones, siempre que existan pesos descargables.
-- Integracion en pipelines de investigacion: viable solo si el repositorio incluye pesos en formatos estandar (safetensors, GGUF), dato no confirmado.
-- Prototipado en entornos de bajo presupuesto: dependeria del tamano del modelo, que no se ha publicado.
-
-En todos los casos, la ausencia de especificaciones impide afirmar idoneidad tecnica.
+- Simulación de encuestas: dado el perfil de un encuestado y una pregunta con opciones, el modelo puntúa cada opción para estimar la distribución de respuestas, útil para pre-test de cuestionarios antes del trabajo de campo.
+- Investigación en ciencias sociales: permite modelar respuestas humanas ante escenarios sociales controlados y comparar las predicciones con datos reales de estudios.
+- Evaluación de estudios de opinión: sirve para generar respuestas sintéticas de opción múltiple que ayuden a detectar preguntas ambiguas o sesgadas en un cuestionario.
+- Simulación de agentes sociales: en entornos de simulación multiagente, el modelo puede puntuar cómo reaccionaría un agente ante una situación descrita, aportando comportamiento plausible a bajo coste computacional.
+- Análisis de narrativas y textos: dado un fragmento con una situación y una pregunta sobre emociones o intenciones, el modelo estima la opción más probable, aplicable a análisis de contenido.
+- Prototipado rápido en investigación: al ser un modelo de 1,88 B en BF16 (repo de 3,8 GB), puede desplegarse en una GPU de consumo para iterar sobre prompts y opciones sin infraestructura dedicada.
+- Clasificación de opción múltiple en producción ligera: integrable con `transformers>=5.12.1` para tareas de scoring donde no se requiera generación libre.
 
 ## Benchmarks y rendimiento
 
@@ -55,27 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano del modelo, que no se ha publicado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no consta que el repositorio incluya pesos en formatos compatibles.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 3,8 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, unos 5-6 GB en BF16.
+- En cuantización de 8 bits: aproximadamente 2 GB de pesos; en 4 bits: aproximadamente 1 GB, aunque no se documentan cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para BF16 (RTX 3060 Ti, RTX 4060, RTX 4070); A100 o H100 no son necesarias para este tamaño.
+- Cabe en GPU de consumo: sí, en la mayoría de GPU consumer modernas con 8 GB o más en BF16.
+- Opciones de despliegue: `transformers` (versión >= 5.12.1, según la model card); el tag `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face. No se documenta soporte explícito de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin datos de arquitectura, tamano ni rendimiento no es posible establecer una comparacion fundamentada con modelos de la misma categoria.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SocialJEV-2B | 1,88 B | no disponible | Prediccion de comportamiento humano / opcion multiple | Apache 2.0 | Hugging Face |
+| Qwen3.5-2B-Base | aprox. 2 B | no disponible | Generacion de texto general | no disponible en la informacion | Hugging Face |
+| Alternativas de razonamiento social de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La informacion disponible no permite establecer una comparativa cuantitativa con modelos de la misma categoria; solo se conoce el modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no hay descripcion funcional, arquitectura ni datos de entrenamiento.
-- No se puede evaluar el riesgo de sesgo, alucinacion o degradacion en contextos largos sin informacion sobre el entrenamiento.
-- No se declaran idiomas soportados, por lo que el rendimiento en castellano es desconocido.
-- El repositorio no registra descargas ni interacciones, lo que sugiere ausencia de validacion por parte de la comunidad.
-- Aunque la licencia es Apache 2.0 (permisiva para uso comercial), la falta de documentacion impide garantizar que los pesos publicados sean funcionales o completos.
-- No se debe asumir que el modelo este operativo solo por la existencia del repositorio; conviene verificar los archivos disponibles antes de cualquier integracion en produccion.
+- Es un modelo especializado en puntuacion de opciones; no esta pensado como asistente generativo de proposito general y su uso fuera de esa tarea puede dar resultados pobres.
+- Riesgo de alucinacion: al ser un modelo de lenguaje, puede asignar alta probabilidad a opciones incorrectas cuando el contexto es ambiguo o ajeno a su distribucion de entrenamiento.
+- Sesgos conocidos: no se documentan, pero al derivar de un modelo base entrenado con datos web, puede heredar sesgos sociales y culturales; la prediccion de comportamiento humano es especialmente sensible a sesgos de representacion.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan documentados; no se garantiza un rendimiento multilingue.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y reconocer los pesos y el tokenizador de Qwen Team; conviene revisar el archivo LICENSE del repositorio.
+- Para produccion: el modelo tiene muy pocas descargas (8) y un solo like, por lo que su validacion externa es practicamente nula; se recomienda evaluarlo en el dominio concreto antes de desplegarlo.
+- El formato de prompt es estricto (opciones de `(A)` a `(L)`, terminar con `Answer: (`); desviarse de ese formato puede degradar la puntuacion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/tsinghua-fib-lab/SocialJev
-- Perfil del autor en Hugging Face: https://huggingface.co/tsinghua-fib-lab
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/tsinghua-fib-lab/SocialJev
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B-Base
+- Repositorio del autor: https://huggingface.co/tsinghua-fib-lab
+- No se han encontrado en la busqueda web papers, blogs, repositorios o demos adicionales.

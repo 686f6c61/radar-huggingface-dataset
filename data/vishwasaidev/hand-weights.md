@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Hand Weights es un modelo de texto a imagen experimental publicado por el usuario Vishwasaidev en Hugging Face. Su particularidad es radical: sus 4.071 parametros fueron escritos a mano o derivados de formulas geometricas, sin dataset, sin entrenamiento y sin descenso de gradiente. Cada peso tiene una interpretacion directa, de modo que la fila 12 de un tensor de plano corresponde literalmente al borde izquierdo de un triangulo. Es, por tanto, un modelo juguete orientado a la interpretabilidad y a la docencia, no un sistema de generacion de imagenes de proposito general.
+Hand Weights es un modelo generativo de imagen a texto presentado por el autor independiente Vishwasaidev bajo el identificador `Vishwasaidev/hand-weights`. Su particularidad es que no ha sido entrenado: sus 204.969 parametros son pesos escritos a mano o derivados de forma determinista a partir de arte vectorial, sin dataset, sin descenso de gradiente ni ejecucion de entrenamiento alguna. El modelo dibuja escenas simples de libro infantil a partir de una frase en ingles y convierte un relato corto en una pagina por frase, manteniendo el color de cada personaje entre paginas.
 
-La arquitectura se organiza en cuatro etapas: un embedding de 83 palabras a vectores de 32 dimensiones con ranuras para forma, color, posicion, tamano, cielo y suelo; un binder con recurrencia con compuertas que propaga adjetivos y resuelve frases de posicion; un decodificador de ranuras con capas lineales y valores por defecto por forma; y un renderizador de tres capas basado en neuronas de semiplano, combinaciones AND/OR/AND-NOT y una neurona lineal de sombreado con compuerta de composicion alfa. El resultado se genera con NumPy y Pillow, sin dependencias de aprendizaje profundo.
+La arquitectura no es un transformer: es un pipeline de etapas implementado en NumPy (embedding de 229 palabras a 94 dimensiones, un binder con recurrencia con puertas y dos registros, un decodificador de slots, un modulo de layout y un renderer por neuronas de semiplano con pooling min y composicion OR/AND-NOT). Los pesos reales en `weights.safetensors` suman 27.188 numeros; el resto son colores y flags por parte almacenados en metadatos, mas aproximadamente 177.000 parametros derivados de 48 animales convertidos desde Twemoji.
 
-Su relevancia es conceptual: responde a la afirmacion de que se pueden fijar pesos en un modelo nuevo sin entrenamiento. El autor demuestra que es posible cuando el modelo es diminuto y la tarea esta disenada para que cada neurona tenga una funcion nombrable. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el modelo no esta pensado para produccion.
+Es relevante ahora como pieza de interpretabilidad radical: cada numero del modelo se puede inspeccionar y explicar (una fila de un tensor de plano es literalmente el borde izquierdo de la oreja del gato). No compite en calidad de generacion con modelos de difusion, pero sirve como banco de pruebas educativo y como demostracion de que una red con estructura geometrica explicita puede producir imagenes coherentes sin aprendizaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline modular con embedding, binder recurrente con compuertas, decodificador de ranuras y renderizador neuronal de semiplanos |
-| Parametros totales | 4.071 (4.020 en `weights.safetensors` y 51 colores por parte en metadatos) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (vocabulario de 83 palabras, sin contexto en tokens) |
-| Tipos de cuantizacion | no disponible (pesos en precision nativa de NumPy) |
-| Idiomas soportados | no disponible (vocabulario cerrado de palabras en ingles) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (`weights.safetensors`) generado desde `handweights.py`, con metadatos de vocabulario, layout de embedding y estructura del renderizador |
+| Arquitectura | Pipeline determinista en NumPy: embedding (229x94), binder con recurrencia con puertas, decodificador de slots, layout y renderer por neuronas de semiplano con min-pool y composicion OR / AND-NOT |
+| Parametros totales | 204.969 (27.875 escritos a mano + ~177.000 derivados de arte vectorial) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (procesa una frase o un relato corto por paginas, sin ventana definida) |
+| Tipos de cuantizacion | no disponible (pesos en coma flotante de NumPy; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible en la model card; el vocabulario de 229 palabras y los ejemplos estan en ingles |
+| Licencia | MIT para el codigo; el arte de animales deriva de Twemoji bajo CC-BY 4.0 |
+| Formato de pesos | safetensors (`weights.safetensors`) mas metadatos `renderer_structure` y `animals.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo no se entrena. Todos sus parametros se escriben a mano o se derivan de geometria. La etapa de embedding mapea 83 palabras a vectores de 32 dimensiones con ranuras semanticas para forma, color, posicion, tamano, cielo y suelo. El binder aplica una recurrencia con compuertas implementada mediante mascaras, sin pesos libres: los adjetivos se propagan hacia el siguiente token de objeto y las frases de posicion como "on the left" se enlazan hacia atras con el ultimo objeto mencionado. El decodificador de ranuras usa capas lineales que recurren a colores, tamanos y alturas por defecto cuando el prompt no los especifica.
+El modelo se organiza en etapas encadenadas. La primera es un embedding de 229 palabras a vectores de 94 dimensiones con slots dedicados a forma, pronombre, color, posicion, tamano, expresion, copula, conjuncion, cielo y suelo (`encoder.embedding`, 229x94). Le sigue un binder con recurrencia con puertas y sin pesos libres, basado en mascaras, que arrastra adjetivos al siguiente objeto, enlaza frases de posicion hacia atras y, tras una copula, vuelve a enlazar adjetivos. Despues, un decodificador de slots con capas lineales que recurre a colores, tamanos y alturas por defecto segun la forma, y un modulo de layout que reparte objetos no colocados y hace que un prop seguido de un personaje quede sujeto por este mediante un punto de agarre y un ancla en mano o pie.
 
-El renderizador consta de tres capas. La primera usa neuronas de semiplano por pixel con la forma `sigmoid(s·(d − nx·x − ny·y))`, donde cada fila de los tensores `renderer.<shape>.part<i>` codifica la normal `(nx, ny)` y el desplazamiento `d` de un borde. La segunda combina esos semiplanos con neuronas AND, OR y AND-NOT para construir figuras: un circulo con 32 aristas, una estrella como pentagono mas cinco triangulos, un corazon como dos circulos mas un triangulo y una luna como un circulo menos otro circulo. La tercera capa aplica una neurona lineal de sombreado con luz desde arriba a la izquierda y una compuerta de composicion alfa. Los cielos, el agua, la hierba y las estrellas de fondo son formulas escritas en codigo, no neuronas. El archivo `handweights.py` es la fuente de verdad y `export_weights.py` regenera el safetensors.
+El renderer trabaja en tres capas: la primera usa neuronas de semiplano por pixel con la forma `s·(d − nx·x − ny·y)`; la segunda aplica min-pool sobre los semiplanos de una hoja (AND exacto a cualquier escala) y compone hojas con neuronas OR, AND-NOT y AND para construir circulos, elipses, una estrella de cinco puntas o sonrisas; la tercera aplica sigmoide, una neurona lineal de sombreado y una puerta de composicion alfa. Los contornos de tinta son la misma forma con cada sesgo `d` incrementado unos 2,4 px, dibujada primero. No hay dataset ni RLHF ni DPO: los 48 animales adicionales provienen de arte vectorial plano de Twemoji convertido de forma exacta y determinista mediante simplificacion y triangulacion earcut en `vecdecoder/export_to_handweights.py`; el modo historia es codigo plano, no pesos.
 
 ## Capacidades
 
-- Generacion de imagenes sinteticas simples a partir de prompts en ingles con un vocabulario cerrado de 83 palabras.
-- Renderizado de diez formas: circulo, cuadrado, triangulo, estrella, luna, corazon, casa, arbol, sol y nube, con sinonimos como ball, box, pyramid o home.
-- Control de color con catorce opciones: red, green, blue, yellow, orange, purple, pink, white, black, brown, gray, cyan, gold y silver.
-- Control de posicion (left, right, top/above, bottom/below, center) y de tamano (tiny, small, medium, big, huge).
-- Fondos de escena predefinidos: day, sky, night, sunset, space, sea, grass, desert y snow, con sinonimos.
-- Composicion de varias figuras en una misma imagen mediante el binder de adjetivos y posiciones.
-- Sombreado con luz desde arriba a la izquierda y composicion alfa entre capas.
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes ni capacidades multilingues.
-- No soporta modo thinking, vision, audio ni ninguna modalidad distinta de texto a imagen.
+- Generacion de imagen a partir de una frase en ingles con escenas de libro infantil (personajes, props y paisaje).
+- Modo historia: divide un relato en frases y genera una pagina por frase, resolviendo pronombres he/she/it/they contra los personajes de la pagina anterior.
+- Persistencia de color por personaje a lo largo de la historia y continuidad de escena cuando una frase no nombra personaje.
+- Cuatro personajes principales (gato, conejo, oso, nino) con 20 pilas de cara y cinco expresiones: feliz, triste (ceño, cejas, lagrima), somnoliento (ojos en arco cerrado y una Z), sorprendido y enfadado.
+- 48 animales adicionales (perro, caballo, vaca, elefante, jirafa, tigre, ballena, dinosaurio, dragon, panda y sinonimos como puppy, pony, lamb o hen) que se sostienen sobre el suelo, sujetan globos, pelotas, flores o paraguas y conservan su color en la historia.
+- Recoloreado por rol: "a pink fox" cambia el color del cuerpo, entendido como la forma mas grande del animal.
+- Expresiones en 44 de los 48 animales; las cuatro excepciones (caracol, abeja, mariposa, mariquita) no tienen ojos dibujados y por tanto no cambian de expresion.
+- No dispone de tool calling, function calling, razonamiento multi-paso, capacidades multilingues ni modo thinking; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Docencia de redes neuronales: inspeccionar `weights.safetensors` permite mostrar a estudiantes que cada numero tiene una funcion geometrica concreta, algo imposible en un modelo entrenado de gran tamano.
-- Experimentos de interpretabilidad mecanicista: al no haber entrenamiento, se puede modificar una fila del tensor de un semiplano y observar de inmediato el efecto en el borde renderizado, sin necesidad de reentrenar.
-- Prueba de concepto sobre pesos manuales: sirve para validar o refutar afirmaciones de que se pueden fijar pesos sin entrenamiento en modelos pequenos y tareas estructuradas.
-- Generacion de iconos y diagramas simples en entornos sin GPU: al depender solo de NumPy y Pillow, se ejecuta en cualquier maquina, incluida una Raspberry Pi, para producir formas basicas.
-- Test de pipelines de exportacion: `export_weights.py` y el volcado a safetensors permiten practicar la serializacion de pesos y metadatos en un caso minimo y totalmente auditable.
-- Material de divulgacion: el Space asociado permite a un publico no tecnico escribir prompts y ver como el vocabulario cerrado limita y determina la salida, ilustrando el papel de la tokenizacion.
-- Referencia negativa en evaluaciones: util como linea base trivial para comparar con modelos de texto a imagen reales y cuantificar la diferencia entre generacion aprendida y generacion programada.
+- Docencia de interpretabilidad: abrir `weights.safetensors` y explicar que hace cada numero, ya que una fila de un tensor de plano corresponde al borde de una oreja, lo que permite ensenar redes neuronales sin caja negra.
+- Ilustracion automatizada de cuentos infantiles: pasar un relato corto en ingles al modo historia y obtener una pagina por frase con personajes de color consistente, util para prototipos editoriales.
+- Pruebas de conceptos de renderizado neuronal: usar las capas de semiplano, min-pool y composicion OR/AND-NOT como referencia para estudiar representaciones geometricas explicitas frente a modelos de difusion.
+- Generacion de material didactico en el navegador: la demo en Pyodide permite ejecutar el modelo sin instalacion, adecuada para talleres o aulas con recursos limitados.
+- Investigacion sobre modelos sin entrenamiento: sirve como linea base para comparar cuanto rendimiento se obtiene solo con estructura y conocimiento codificado a mano frente a modelos entrenados.
+- Extension controlada de vocabulario visual: el pipeline determinista de conversion desde arte vectorial permite anadir animales nuevos sin reentrenar, util para experimentos de derivacion de pesos desde arte.
+- Prototipado rapido de escenas simples: con unos 1 s por animal en renderizado, permite iterar sobre composiciones de personajes y props en tareas de baja exigencia grafica.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente nula; el modelo completo ocupa unos pocos kilobytes en memoria y se ejecuta en CPU.
-- GPU recomendadas: no requiere GPU; funciona en cualquier CPU con Python, NumPy y Pillow.
-- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU, como contenedores ligeros o dispositivos embebidos.
-- Opciones de despliegue: ejecucion directa con `python handweights.py "<prompt>"`, modo demo con `python handweights.py --demo` y el Space de Hugging Face alojado por el autor. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que no es un transformer ni usa pesos en formato GGUF.
-- Latencia y throughput: no disponibles de forma oficial; por el tamano del modelo y la ausencia de operaciones matriciales grandes, se espera una latencia de milisegundos por imagen en CPU, aunque no se ha publicado una medicion.
+- Inferencia en CPU: el modelo se ejecuta en NumPy puro, sin necesidad de GPU, lo que permite correrlo en cualquier maquina con Python.
+- VRAM estimada: practicamente nula; los pesos ocupan 27.188 numeros en `weights.safetensors` y el resto son metadatos, con un repositorio de 0,0 GB.
+- GPU recomendadas: no aplica; no requiere A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: irrelevante, ya que no usa aceleracion grafica.
+- Opciones de despliegue: ejecucion directa con `python handweights.py`, aplicacion web en Heroku y demo en el navegador mediante Pyodide en el Space de Hugging Face.
+- Latencia y throughput: aproximadamente 1 s por animal en renderizado; las formas originales son mas rapidas. No se documentan cifras de throughput.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables directos en la informacion disponible. Los modelos de texto a imagen convencionales, como Stable Diffusion o DALL-E, se basan en difusion con cientos de millones o miles de millones de parametros entrenados y no admiten comparacion significativa en parametros, contexto ni licencia con este modelo juguete.
-
-| Modelo | Parametros | Entrenamiento | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hand Weights | 4.071 | Ninguno (pesos manuales) | no disponible | MIT | Hugging Face, 0 descargas |
-| Modelos de difusion de texto a imagen | Cientos de millones a miles de millones | Preentrenamiento masivo | Tokens de texto, variable | Variable segun modelo | Amplia |
-| Modelos de texto a imagen basados en transformers | Variable | Preentrenamiento masivo | Variable | Variable | Amplia |
+| Hand Weights | 204.969 | no disponible | Ninguno (pesos a mano y derivados) | MIT (codigo), CC-BY 4.0 (arte) | Hugging Face, Space y Heroku |
+| Stable Diffusion (familia) | cientos de millones a miles de millones | condicionado por prompt, no aplica | Entrenado con datasets masivos | CreativeML Open RAIL-M y variantes | Hugging Face y multiples integraciones |
+| DALL-E (familia) | no disponible | no disponible | Entrenado con datos propietarios | Propietaria | API de OpenAI |
+
+La comparacion es asimetrica: Hand Weights no busca calidad fotografica ni adherencia a prompts complejos, sino transparencia total de sus pesos y ejecucion sin entrenamiento. Frente a modelos de difusion, su ventaja es la interpretabilidad y el coste computacional nulo; su desventaja es el dominio cerrado de escenas infantiles y el vocabulario limitado a 229 palabras.
 
 ## Limitaciones y advertencias
 
-- Vocabulario cerrado de 83 palabras: cualquier termino fuera de el se ignora, y la aplicacion muestra cuales se han descartado.
-- No sabe contar: un prompt como "two clouds" dibuja una sola nube.
-- No modela relaciones espaciales complejas: "a sun above a house" coloca ambos elementos, pero no garantiza la relacion descrita.
-- No puede aprender ni generalizar; su utilidad esta acotada al diseno manual de cada neurona.
-- No hay datos publicados sobre sesgos, alucinacion o comportamiento en dominios no previstos, aunque por su naturaleza determinista no genera texto ni contenido abierto.
-- La licencia MIT permite uso comercial, pero el modelo no es adecuado para produccion por su alcance limitado y su naturaleza de juguete.
-- No dispone de soporte multilingue: el vocabulario esta en ingles.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo dia (2026-11-03), por lo que no hay historial de uso ni validacion externa.
+- Dominio muy restringido: solo dibuja escenas de libro infantil con un vocabulario de 229 palabras y formas predefinidas; no generaliza a otros estilos ni a peticiones fuera de ese repertorio.
+- Idioma: los ejemplos y el vocabulario estan en ingles; no se documenta soporte de otros idiomas.
+- Sin entrenamiento: no hay aprendizaje de sesgos de datos, pero si sesgos de diseno derivados de las formas y colores elegidos a mano y del arte de Twemoji.
+- Alucinacion en sentido estricto no aplica, pero el binder y el decodificador de slots pueden producir composiciones inesperadas con frases ambiguas o fuera de la gramatica soportada.
+- Animales de perfil: los animales de vista lateral tienen ojos diminutos, de modo que las expresiones de sorpresa, sueno y tristeza se leen con claridad, pero las cejas de enfado son sutiles.
+- Sin expresiones en caracol, abeja, mariposa y mariquita por carecer de ojos dibujados.
+- Varios animales en una misma frase se reparten de forma uniforme y los grandes pueden solaparse.
+- Dependencia de `animals.json`: si falta, el modelo recurre a las 18 formas originales y pierde los 48 animales adicionales.
+- Licencia: el codigo es MIT, pero el arte derivado de Twemoji esta bajo CC-BY 4.0 y exige atribucion a Twitter, Inc y contribuidores; conviene revisar el cumplimiento en uso comercial.
+- No es un modelo de lenguaje: no soporta tool calling, agentes, razonamiento multi-paso ni contexto largo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Vishwasaidev/hand-weights
-- Space de demostracion: https://huggingface.co/spaces/Vishwasaidev/hand-weights
-- Repositorio del autor: no disponible
-- Paper: no disponible
-- Blog del autor: no disponible
+- Space con demo en Pyodide: https://huggingface.co/spaces/Vishwasaidev/hand-weights
+- Aplicacion web en Heroku: https://hand-weights-2e9287e1a1d4.herokuapp.com/
+- Arte de animales Twemoji: https://github.com/jdecked/twemoji
+- Licencia CC-BY 4.0 del arte: https://creativecommons.org/licenses/by/4.0/

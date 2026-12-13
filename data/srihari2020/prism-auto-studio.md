@@ -2,54 +2,52 @@
 
 ## Resumen
 
-Prism Auto Studio es un paquete de inferencia y una interfaz de usuario local para generación de imágenes texto-a-imagen, publicado por el usuario Srihari2020 en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una aplicación autocontenida construida con Diffusers y Streamlit que empaqueta dos modelos SDXL de terceros y enruta automáticamente cada prompt hacia el motor más adecuado: RealVisXL V5.0 Lightning para fotorrealismo y Animagine XL 3.1 para anime 2D.
+Prism Auto Studio es un paquete de generación de imágenes local que combina dos modelos SDXL (Stable Diffusion XL) bajo una interfaz Streamlit y una capa de enrutado automático. Lo desarrolla el usuario Srihari2020 y se distribuye en Hugging Face como repositorio de la librería diffusers con pesos en safetensors. No es un modelo único entrenado desde cero, sino una aplicación autocontenida que empaqueta dos checkpoints base: RealVisXL V5.0 Lightning (orientado a fotorrealismo) y Animagine XL 3.1 (orientado a anime 2D).
 
-El valor diferencial del repositorio no está en los pesos (que son finetunes públicos de Stable Diffusion XL) sino en la capa de orquestación: detección del dominio del prompt, limpieza de muletillas conversacionales, mapeo de personajes de anime a etiquetas Danbooru, selección automática de relación de aspecto y un pase de detalle Hires Fix a 1,5x siempre activo. Todo ello optimizado para ejecutarse en GPUs con 8 GB de VRAM mediante `bfloat16`, `enable_model_cpu_offload()`, VAE tiling y liberación de caché CUDA al cambiar de motor.
+El problema que resuelve es la fricción de configurar un estudio de imagen local: el sistema detecta si el prompt pide fotorrealismo o anime, carga el motor correspondiente, limpia el prompt de muletillas conversacionales, mapea personajes de anime a sus etiquetas Danbooru y aplica un paso de detalle Hires 1.5x siempre activo. Todo ello optimizado para GPUs de 8 GB de VRAM mediante bfloat16, offload de CPU, VAE tiling y liberación de caché CUDA al cambiar de motor.
 
-Es relevante para desarrolladores que quieran un estudio de generación de imágenes local sin configuración, con dos estilos cubiertos y requisitos de hardware modestos. El repositorio ocupa 20,8 GB e incluye ambos conjuntos de pesos SDXL, lo que explica su tamaño. No hay información sobre idiomas soportados más allá del inglés implícito en los prompts de Danbooru y los modelos base.
+Es relevante ahora por dos motivos: por un lado, demuestra un patrón de empaquetado de modelos (aplicación + pesos + enrutado) que reduce el tiempo de puesta en marcha; por otro, el repositorio ocupa 20,8 GB y no tiene descargas registradas en el momento de la consulta, por lo que debe evaluarse como proyecto incipiente y no como un checkpoint de referencia. La licencia del código es MIT, mientras que los pesos heredan las licencias de sus modelos base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión latente (Stable Diffusion XL, UNet + VAE + doble text encoder CLIP) |
-| Parametros totales | no disponible (dos modelos SDXL empaquetados; el tamaño del repo es 20,8 GB) |
+| Arquitectura | Difusión latente (SDXL, Stable Diffusion XL); dos checkpoints empaquetados: RealVisXL V5.0 Lightning y Animagine XL 3.1 |
+| Parametros totales | no disponible (no se declara el recuento; los checkpoints SDXL son de aproximadamente 2,6 mil millones de parámetros cada uno según la arquitectura SDXL estándar) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (prompt de texto; sin límite documentado, sujeto al tokenizador CLIP de SDXL) |
-| Tipos de cuantizacion | `bfloat16` en inferencia; no se documentan GGUF, FP8 ni otras cuantizaciones |
-| Idiomas soportados | no disponible (prompts en inglés por defecto; etiquetas Danbooru en inglés) |
-| Licencia | MIT para el código de la aplicación; los pesos base conservan sus licencias upstream |
+| Longitud de contexto | no aplica (modelo text-to-image; no hay ventana de contexto de tokens de texto) |
+| Tipos de cuantizacion | Pesos en bfloat16; no se documentan variantes GGUF, FP8 ni INT8 |
+| Idiomas soportados | no disponible (los prompts se procesan con el text encoder de SDXL; la model card no declara idiomas) |
+| Licencia | MIT para el código de la aplicación; los pesos siguen las licencias de RealVisXL V5.0 Lightning y Animagine XL 3.1 |
 | Formato de pesos | safetensors (librería diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo. Se compone de dos pipelines de difusión SDXL empaquetados: RealVisXL V5.0 Lightning (finetune fotorrealista de SDXL, destilado para pocos pasos) y Animagine XL 3.1 (finetune orientado a anime 2D con vocabulario Danbooru). La aplicación actúa como orquestador: clasifica el prompt por dominio, aplica preprocesado de texto, selecciona el pipeline y ejecuta la generación con parámetros fijos por motor.
+La arquitectura subyacente es SDXL, un modelo de difusión latente con un UNet y un par de text encoders (CLIP ViT-L y OpenCLIP ViT-bigG), que genera imágenes a partir de ruido latente condicionado por el prompt. Prism Auto Studio no entrena pesos nuevos: actúa como orquestador sobre dos checkpoints ya existentes. El motor de fotorrealismo usa RealVisXL V5.0 Lightning con 10 pasos, CFG 2.2 y sampler SDE DPM-Solver++ Karras; el motor de anime usa Animagine XL 3.1 con 22 pasos, CFG 6.5 y Euler Ancestral.
 
-Los parámetros de muestreo están predefinidos por motor. Para fotorrealismo: 10 pasos, CFG 2.2, sampler SDE DPM-Solver++ Karras. Para anime: 22 pasos, CFG 6.5, sampler Euler Ancestral. Tras la generación se ejecuta siempre un segundo pase `img2img` con `strength=0.28` a 1,5x de resolución (Hires Fix) para afinar rostros, manos y texturas. La optimización de memoria combina `bfloat16`, offload de modelo a CPU, VAE tiling y limpieza de caché CUDA al alternar motores, lo que permite operar en 8 GB de VRAM.
-
-No se documentan datos de entrenamiento propios, composición de dataset, ni etapas de RLHF/DPO, ya que el autor no entrena pesos. La innovación técnica es de ingeniería de inferencia: enrutado dual automático, normalización de prompts y mapeo de personajes a tags Danbooru.
+La innovación técnica está en la capa de aplicación, no en el modelo: enrutado automático por detección de intención del prompt, normalización de prompts (eliminación de frases conversacionales), mapeo de personajes a etiquetas Danbooru, selección automática de relación de aspecto y un pase Hires fix de 1.5x mediante img2img con strength 0.28. La optimización de memoria combina bfloat16, enable_model_cpu_offload(), VAE tiling y vaciado de caché CUDA al alternar motores. No se documentan datos de entrenamiento propios, número de tokens, composición del dataset ni fases de RLHF o DPO, porque el proyecto no entrena.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen en dos dominios: fotorrealismo y anime 2D.
-- Enrutado automático del prompt al motor adecuado sin intervención del usuario.
-- Limpieza de prompts: elimina frases conversacionales y muletillas antes de la inferencia.
-- Mapeo de personajes de anime populares a sus etiquetas Danbooru exactas para mejorar el parecido.
-- Selección automática de relación de aspecto según el prompt.
-- Pase de detalle Hires Fix a 1,5x siempre activo (`img2img`, `strength=0.28`).
-- Interfaz Streamlit mínima: escribir prompt, generar y descargar la imagen.
-- Optimización para 8 GB de VRAM con offload de CPU y VAE tiling.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un LLM).
-- No soporta visión, audio ni modo thinking.
+- Generación de imágenes text-to-image con dos estilos: fotorrealismo y anime 2D.
+- Enrutado automático entre motores según el prompt, sin selección manual por parte del usuario.
+- Limpieza y normalización de prompts: elimina muletillas conversacionales y reformula la petición.
+- Mapeo de personajes de anime a etiquetas Danbooru para mejorar el parecido.
+- Selección automática de relación de aspecto según el contenido del prompt.
+- Pase de detalle Hires fix 1.5x siempre activo (segunda etapa img2img con strength 0.28) para afinar caras, manos y texturas.
+- Interfaz Streamlit de configuración mínima: escribir prompt, generar y descargar el resultado.
+- Ejecución local con offload de CPU y VAE tiling para GPUs de 8 GB de VRAM.
+- No se documenta soporte de tool calling, agentes, visión de entrada, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Estudio de generación de imágenes local sin configuración: el usuario clona el repo, instala dependencias y ejecuta `streamlit run app.py`; el enrutado automático evita tener que elegir modelo o sampler manualmente.
-- Prototipado rápido de arte conceptual en dos estilos: un equipo de diseño puede alternar entre fotorrealismo y anime escribiendo prompts en la misma interfaz, sin cambiar de pipeline ni de parámetros.
-- Generación de retratos fotorrealistas en hardware de consumo: con 10 pasos y CFG 2.2 sobre RealVisXL Lightning, cabe en una RTX 5060 de 8 GB y produce imágenes listas para revisión en segundos.
-- Ilustración de personajes de anime con fidelidad a franquicias: el mapeo a tags Danbooru permite obtener personajes reconocibles sin que el usuario conozca el vocabulario técnico de etiquetado.
-- Creación de assets para proyectos personales o demos: la licencia MIT del código y el uso local facilitan integrar la generación en flujos privados sin depender de APIs de pago.
-- Pruebas de concepto de pipelines de difusión: sirve como base para experimentar con enrutado por dominio, Hires Fix y gestión de memoria en GPUs pequeñas, modificando el código de la aplicación.
+- Estudio de imagen local para desarrolladores: clonar el repositorio, instalar dependencias y lanzar `streamlit run app.py` permite disponer de generación de imágenes sin servicios en la nube ni configuración de pipelines, útil para prototipos rápidos.
+- Generación de ilustraciones anime con personajes concretos: el mapeo a etiquetas Danbooru y el motor Animagine XL 3.1 permiten obtener retratos de personajes conocidos con mayor fidelidad que un prompt genérico.
+- Render fotorrealista de producto o retrato: el motor RealVisXL V5.0 Lightning con 10 pasos y CFG 2.2 ofrece generación rápida en pocos pasos, adecuada para iterar variaciones de una misma escena.
+- Pruebas de concepto en hardware de consumo: al estar optimizado para 8 GB de VRAM, sirve para validar flujos de generación de imagen en equipos con RTX 5060 o similares sin necesidad de GPU de datacenter.
+- Automatización de assets para prototipos de videojuegos o aplicaciones: el enrutado automático y la selección de aspecto reducen la intervención manual al generar lotes de imágenes de distinto estilo.
+- Docencia y demostración de pipelines de difusión: el código MIT y la estructura de dos motores conmutables facilitan explicar el enrutado, el Hires fix y la gestión de memoria en un entorno reproducible.
+- Base para experimentación con samplers y pasos: al exponer dos configuraciones distintas (SDE DPM-Solver++ Karras frente a Euler Ancestral) se puede comparar el efecto de cada sampler sobre el mismo prompt.
 
 ## Benchmarks y rendimiento
 
@@ -57,37 +55,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 8 GB o más (probado en RTX 5060 de 8 GB según la model card).
+- VRAM estimada: 8 GB o más para inferencia con bfloat16 y offload de CPU; el autor indica que está probado en una RTX 5060 de 8 GB.
 - RAM del sistema: 16 GB o más recomendados para el offload de CPU.
-- Almacenamiento: unos 15 GB libres para los dos modelos SDXL empaquetados (el repo completo ocupa 20,8 GB).
-- GPU recomendadas: cualquier NVIDIA con 8 GB+ de VRAM; RTX 5060, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090, A100 o H100 funcionarían con mayor margen, aunque no se documentan pruebas en todas ellas.
-- Cabe en GPU de consumo: sí, en modelos con 8 GB o más de VRAM.
-- Despliegue: Streamlit como interfaz; internamente usa Diffusers con `enable_model_cpu_offload()`, VAE tiling y `bfloat16`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a difusión).
-- Latencia y throughput: no disponibles de forma numérica; la model card solo indica que está optimizado para 8 GB de VRAM.
+- Almacenamiento: aproximadamente 15 GB libres para los dos modelos SDXL empaquetados; el repositorio completo ocupa 20,8 GB.
+- GPU recomendadas: NVIDIA con 8 GB o más de VRAM; no se documentan pruebas en A100, H100 ni RTX 4090, aunque por capacidad de memoria deberían funcionar.
+- ¿Cabe en GPU de consumo? Sí, según el autor, en tarjetas de 8 GB como la RTX 5060.
+- Opciones de despliegue: la aplicación Streamlit incluida; la librería diffusers permite cargar los checkpoints por separado en otros entornos, pero no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no a difusión).
+- Latencia y throughput: no disponibles; el autor solo indica el número de pasos por motor (10 y 22) y el pase Hires adicional.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Prism Auto Studio | Paquete de inferencia + UI sobre dos SDXL | no disponible (dos SDXL, 20,8 GB de repo) | no disponible | MIT (código); pesos upstream | Hugging Face, 0 descargas |
-| RealVisXL V5.0 Lightning | Modelo SDXL fotorrealista | no disponible | no disponible | según upstream (no disponible en la información) | Hugging Face, público |
-| Animagine XL 3.1 | Modelo SDXL anime | no disponible | no disponible | según upstream (no disponible en la información) | Hugging Face, público |
-| Stable Diffusion XL base | Modelo de difusión generalista | no disponible | no disponible | CreativeML Open RAIL++-M (no confirmado en la información) | Hugging Face, público |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Prism Auto Studio | Aplicación + 2 checkpoints SDXL | no disponible (SDXL estándar) | no aplica | Sin benchmarks publicados | MIT (código); pesos según upstream | Hugging Face, 0 descargas |
+| RealVisXL V5.0 Lightning | Checkpoint SDXL fotorrealista | no disponible (SDXL estándar) | no aplica | Sin datos en esta ficha | Según su model card | Hugging Face (modelo base) |
+| Animagine XL 3.1 | Checkpoint SDXL anime | no disponible (SDXL estándar) | no aplica | Sin datos en esta ficha | Según su model card | Hugging Face (modelo base) |
+| SDXL base 1.0 | Checkpoint SDXL generalista | no disponible (SDXL estándar) | no aplica | Sin datos en esta ficha | CreativeML Open RAIL++-M | Hugging Face |
 
-Prism Auto Studio no compite en calidad de generación con los modelos base, sino en ergonomía: combina dos motores y automatiza el enrutado y el postprocesado. Frente a usar RealVisXL o Animagine por separado, ofrece cobertura de dos dominios en una sola interfaz, a costa de un repositorio más pesado y de menor control granular sobre los parámetros.
+La comparativa relevante no es de rendimiento, sino de empaquetado: Prism Auto Studio añade enrutado, normalización de prompts y Hires fix sobre dos checkpoints que por separado requerirían configuración manual de pipelines.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado: la calidad final depende enteramente de RealVisXL V5.0 Lightning y Animagine XL 3.1; el autor no aporta pesos nuevos.
-- El enrutado automático por dominio puede clasificar mal prompts ambiguos o híbridos (por ejemplo, anime fotorrealista), enviándolos al motor equivocado.
-- El mapeo de personajes a tags Danbooru está limitado a los personajes incluidos en la aplicación; personajes no mapeados perderán fidelidad.
-- El pase Hires Fix siempre activo aumenta el tiempo de inferencia y no es configurable según la model card; puede no ser deseable para todos los casos.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni evidencia de robustez en producción.
-- Riesgo de sesgos y alucinaciones visuales heredado de los modelos base (sesgos demográficos, anatomía incorrecta, texto ilegible en imágenes).
-- La licencia MIT cubre el código de la aplicación, pero los pesos base conservan sus licencias upstream; es responsabilidad del usuario verificar las condiciones de uso comercial de RealVisXL V5.0 Lightning y Animagine XL 3.1.
-- Sin información sobre idiomas soportados más allá del inglés implícito en los prompts y etiquetas Danbooru.
-- Requiere GPU NVIDIA; no se documenta soporte para CPU, AMD, Apple Silicon ni otros aceleradores.
-- Fechas de creación y actualización del repositorio (2026) posteriores a la información habitual de modelos públicos; verificar la vigencia del contenido antes de usarlo.
+- No es un modelo entrenado: cualquier mejora de calidad depende de los checkpoints base, no del proyecto.
+- Sin benchmarks ni evaluaciones publicadas; no hay evidencia cuantitativa de calidad frente a alternativas.
+- Cero descargas registradas en el momento de la consulta y dos likes: proyecto incipiente, sin validación comunitaria.
+- El repositorio pesa 20,8 GB y requiere clonar con Git LFS, lo que complica su uso en entornos con almacenamiento limitado.
+- La licencia MIT cubre el código de la aplicación, pero los pesos heredan las condiciones de RealVisXL V5.0 Lightning y Animagine XL 3.1; es necesario revisar ambas antes de uso comercial.
+- Riesgo de sesgos y alucinación visual inherente a los modelos de difusión: anatomía incorrecta, texto ilegible en la imagen y estereotipos en la representación de personas.
+- El enrutado automático puede clasificar mal un prompt ambiguo y cargar el motor equivocado, con el consiguiente cambio de estilo.
+- El mapeo a etiquetas Danbooru está limitado a personajes populares; personajes poco conocidos no se beneficiarán de él.
+- No se declaran idiomas soportados; los prompts en castellano pueden funcionar peor que en inglés, dado el text encoder de SDXL.
+- El pase Hires fix siempre activo incrementa el tiempo de generación y el consumo de memoria; en GPUs justas de 8 GB puede provocar intercambio a CPU.
+- No hay información sobre latencia, throughput ni estabilidad en producción.
 
 ## Enlaces
 

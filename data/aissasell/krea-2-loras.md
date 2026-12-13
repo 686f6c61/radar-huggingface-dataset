@@ -2,83 +2,92 @@
 
 ## Resumen
 
-El repositorio `aissasell/Krea-2-LoRAs` contiene un conjunto de adaptadores LoRA (Low-Rank Adaptation) entrenados sobre el modelo base `krea/Krea-2-Turbo`, un modelo de generación de imágenes y vídeo. Los LoRA están pensados para modificar atributos específicos de las imágenes generadas: estilo artístico, anatomía, ángulo de cámara, etc. El autor, `aissasell`, publica este material marcado como "not-for-all-audiences" (no apto para todos los públicos) con un contenido explícitamente NSFW.
+Krea-2-LoRAs es una colección de adaptadores LoRA (Low-Rank Adaptation) publicada por el usuario aissasell en Hugging Face, diseñada para su uso sobre el modelo base krea/Krea-2-Turbo. No se trata de un modelo fundacional, sino de un repositorio de pesos PEFT que modifica el comportamiento del modelo base. El repositorio tiene un tamaño de 7,3 GB y fue creado el 4 de septiembre de 2026, con una última actualización el 28 de septiembre de 2026.
 
-El repositorio se crea tras la desactivación por Hugging Face de un Space que alojaba uno de estos modelos por riesgo de generación de imágenes íntimas no consensuadas (NCII). En la model card, el autor transcribe el aviso recibido y ofrece alternativas: buscar un espejo o ejecutar el modelo en Runpod clonando su repositorio de GitHub. No se dispone de información técnica detallada sobre la arquitectura del modelo base ni de sus parámetros, por lo que quedan indicados como no disponibles.
+Según la model card, el contenido de los LoRA está orientado explícitamente a la generación de imágenes para adultos (NSFW), incluyendo adaptadores para rasgos anatómicos, sliders de proporciones corporales, estilos de renderizado (Pixar/Disney 3D) y un LoRA de reducción de rechazos ("TextFusion Refusal-Reduction"). El autor indica que retiró un Hugging Face Space asociado tras una notificación del equipo de Hugging Face, que deshabilitó el espacio por alojar un modelo ajustado para generación image-to-video de contenido adulto, citando el riesgo de generación de imágenes íntimas no consentidas (NCII).
+
+La relevancia de esta ficha es limitada desde el punto de vista técnico: no hay información sobre arquitectura del modelo base, datos de entrenamiento, benchmarks ni licencia. Se documenta aquí como ejemplo de adaptadores PEFT sobre un modelo de difusión, con las advertencias de uso y licencia correspondientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Adaptadores LoRA (PEFT) sobre modelo base krea/Krea-2-Turbo; arquitectura del base no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (adaptadores LoRA) |
+| Tamano del repositorio | 7,3 GB |
+| Libreria | peft |
+| Modelo base | krea/Krea-2-Turbo |
+| Descargas | 0 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-Los archivos de este repositorio son adaptadores LoRA, una técnica de fine-tuning eficiente que modifica un pequeño subconjunto de pesos de un modelo preentrenado mediante matrices de bajo rango. El modelo base es `krea/Krea-2-Turbo`, del cual no se proporciona información sobre su arquitectura, tamaño o datos de entrenamiento en el material disponible.
+No se dispone de información sobre la arquitectura del modelo base Krea-2-Turbo ni sobre el proceso de entrenamiento de los adaptadores. Por la naturaleza del repositorio (librería `peft`, pesos en safetensors, tags `base_model:adapter`), se trata de adaptadores LoRA de bajo rango que se cargan junto al modelo base para modificar su comportamiento generativo. El tamaño del repositorio (7,3 GB) sugiere que contiene múltiples adaptadores, algunos de rango elevado (la model card menciona al menos un archivo con `rank_128`).
 
-La model card no detalla el proceso de entrenamiento: no se indica número de tokens, composición del dataset, ni uso de RLHF, DPO u otras metodologías de alineación. Tampoco se describen innovaciones técnicas específicas. El autor menciona únicamente un repositorio de GitHub para ejecutar el modelo en Runpod, pero sin información sobre el entrenamiento de los adaptadores.
+No hay datos sobre número de tokens, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas. La model card únicamente enumera los archivos y sus enlaces a CivitAI, sin detallar hiperparámetros de entrenamiento (rango, alpha, tasa de aprendizaje, pasos).
 
 ## Capacidades
 
-- Ajuste fino de atributos visuales en la generación de imágenes y vídeo mediante LoRAs dedicados: sliders de tamaño y forma, estilo artístico, etc.
-- Modificación de aspectos anatómicos concretos a partir de la lista de nombres incluida en la model card (por ejemplo, "Hairy Pussy", "spread_pussy v2", "Breast Size Slider", "Areola Size Slider").
-- Aplicación de estilos concretos como "Pixar - Disney 3D Style" o control de ángulo de cámara ("POV Slider").
-- Reducción de rechazos del modelo ante ciertos inputs mediante el LoRA "Krea2 TextFusion Refusal-Reduction".
-- Los LoRAs son compatibles con la librería `peft`, lo que facilita su carga y combinación con el modelo base.
-- No se dispone de información sobre capacidades de tool calling, agentes, razonamiento multietapa, soporte multilingüe ni modos especiales como thinking o visión (más allá de la generación de imágenes).
+- Modificación del comportamiento generativo del modelo base Krea-2-Turbo mediante adaptadores LoRA.
+- Adaptadores orientados a rasgos anatómicos y proporciones corporales (sliders de tamaño, edad, etc.).
+- Adaptador de reducción de rechazos ("TextFusion Refusal-Reduction"), que disminuye las negativas del modelo base ante ciertas peticiones.
+- Adaptador de estilo visual (Pixar/Disney 3D).
+- Adaptador de rostro (Japanese Woman Face 01).
+- No se documentan capacidades de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo; el repositorio es de generación de imágenes.
 
 ## Casos de uso
 
-- Prototipado de personajes en 3D: el LoRA "Pixar - Disney 3D Style" permite generar imágenes con estética de animación 3D para previsualizar conceptos de personajes antes del modelado final.
-- Control de encuadre en fotografía generativa: el "POV Slider" ajusta la perspectiva de la cámara, útil en fotorrealismo para variar el punto de vista en series de imágenes.
-- Investigación en métodos de adaptación LoRA: este repositorio sirve como referencia para estudiar cómo distintos LoRAs de baja dimensión afectan a un modelo base de Krea-2-Turbo en tareas específicas.
-- Experimentación con la reducción de rechazos en modelos de texto-a-imagen: el LoRA "TextFusion Refusal-Reduction" puede emplearse en entornos controlados para estudiar las barreras de seguridad implementadas en el modelo base.
-- Generación de contenido para audiencias adultas de manera legal y consentida, siempre que se cumplan las normativas locales y no se produzcan imágenes de personas reales sin su consentimiento.
-- Despliegue en Runpod: el autor proporciona un repositorio de GitHub para ejecutar el modelo en GPU en la nube, lo que permite escalar la inferencia fuera de Hugging Face Spaces.
+- Investigación sobre adaptadores PEFT: el repositorio sirve como ejemplo de cómo se estructuran múltiples LoRA sobre un modelo de difusión y cómo se enlazan a CivitAI para su distribución.
+- Estudio de mitigación de rechazos: el adaptador "Refusal-Reduction" puede analizarse académicamente para entender cómo los LoRA alteran las capas de seguridad de un modelo base.
+- Generación de imágenes de estilo cartoon: el adaptador Pixar/Disney 3D permite obtener un estilo de renderizado concreto sobre el base, útil en proyectos de ilustración no sensible.
+- Ajuste fino de retratos: el adaptador de rostro japonés puede emplearse en pipelines de generación de retratos con un sesgo estilístico definido.
+- Pruebas de sliders de proporciones: los adaptadores de slider permiten experimentar con control continuo de atributos en la generación, una técnica habitual en investigación de control de difusión.
+- Auditoría de seguridad de modelos: el conjunto permite evaluar cómo los LoRA pueden eludir filtros del modelo base, relevante para equipos de moderación y seguridad.
+
+Advertencia: muchos de los adaptadores listados están explícitamente orientados a contenido para adultos y su uso en producción conlleva riesgos legales y de política de plataforma.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
+- VRAM estimada para inferencia: no disponible para los adaptadores; depende enteramente del modelo base Krea-2-Turbo, cuyas especificaciones no se proporcionan.
 - GPU recomendadas: no disponible.
-- No se indica si puede ejecutarse en GPU de consumo o solo en GPUs profesionales.
-- Opciones de despliegue: el autor sugiere usar Runpod clonando el repositorio de GitHub `minipasila/Krea-2-Turbo_I2I`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: no determinable sin conocer el tamaño del modelo base.
+- Opciones de despliegue: al ser pesos PEFT en safetensors, se cargan con la librería `peft` de Hugging Face sobre el modelo base; el autor menciona un repositorio de GitHub para ejecutarlo en Runpod.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo / repositorio | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| aissasell/Krea-2-LoRAs | no disponible | no disponible | no publicado | no disponible | público con tag not-for-all-audiences |
-| aissasell/Krea-2-Models | no disponible | no disponible | no publicado | no disponible | público con tag not-for-all-audiences |
-| mpasila/Krea-2-Models (origen de duplicado) | no disponible | no disponible | no publicado | no disponible | público con tag not-for-all-audiences |
+| Krea-2-LoRAs (este) | Colección de LoRA sobre Krea-2-Turbo | no disponible | no disponible | no disponible | Hugging Face (0 descargas) |
+| Krea-2-Turbo | Modelo base de difusión | no disponible | no disponible | no disponible | Hugging Face (referenciado) |
+| Adaptadores LoRA genéricos en CivitAI | LoRA sobre modelos SD/SDXL/Flux | variable | no aplica | variable | CivitAI |
 
-Nota: `aissasell/Krea-2-LoRAs` comparte nombre con los archivos alojados en `mpasila/Krea-2-LoRAs` según los enlaces de la model card, aunque no se dispone de detalles técnicos comparativos.
+No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Contenido explícitamente NSFW: el repositorio está marcado como "not-for-all-audiences" y los LoRAs tratan temática pornográfica.
-- Riesgo elevado de NCII (imágenes íntimas no consensuadas): Hugging Face deshabilitó un Space del autor por este motivo, tal como se cita en la model card.
-- No se aportan sistemas de moderación de entradas ni salidas, lo que incrementa el riesgo de abuso.
-- Licencia no especificada: el uso comercial, la redistribución o la modificación quedan sin definir.
-- No hay información sobre el proceso de entrenamiento ni sobre la composición de los datos, por lo que pueden existir sesgos implícitos en los adaptadores.
-- Al no ser un modelo de lenguaje, los riesgos de alucinación textual no aplican; sin embargo, el modelo base puede generar contenido visual no deseado o inapropiado.
-- La fecha de creación registrada (4 de septiembre de 2026) parece incorrecta, pero no se aportan datos que permitan confirmarlo.
+- Contenido explícito para adultos: la mayoría de los adaptadores están diseñados para generar contenido NSFW, lo que puede violar las políticas de uso de plataformas de despliegue.
+- Riesgo de NCII: Hugging Face deshabilitó el Space asociado por el riesgo de generación de imágenes íntimas no consentidas al combinar capacidades image-to-video con un modelo adulto sin moderación.
+- Licencia no especificada: la ausencia de licencia impide determinar si el uso comercial está permitido; en la práctica, debe asumirse restricción hasta confirmación.
+- Sin información sobre el modelo base: no se conocen parámetros, contexto ni requisitos de hardware, lo que impide evaluar su viabilidad en producción.
+- Adaptador de reducción de rechazos: puede degradar las salvaguardas del modelo base y facilitar usos no deseados.
+- Sesgos: no documentados, pero los adaptadores de rasgos anatómicos y de edad pueden introducir sesgos de representación.
+- Riesgo de alucinación y calidad: no evaluable sin benchmarks ni demos.
+- Repositorio con 0 descargas y 1 like: sin validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face del repositorio: https://huggingface.co/aissasell/Krea-2-LoRAs
-- Repositorio duplicado de modelos: https://huggingface.co/aissasell/Krea-2-Models
-- Repositorio de GitHub citado para Runpod: https://github.com/minipasila/Krea-2-Turbo_I2I
-- Archivos de LoRA (de la model card): https://huggingface.co/mpasila/Krea-2-LoRAs/resolve/main/Damp_Armpit_v1_Full_Krea2.safetensors
-- Enlace de ejemplo a CivitAI: https://civitai.red/models/2796748/damp-armpit-hair-hairy-sweaty-male-armpits-long-curly-thick-wet-bushy-pits-krea-2?modelVersionId=3161349
+- Hugging Face: https://huggingface.co/aissasell/Krea-2-LoRAs
+- Modelo base: https://huggingface.co/krea/Krea-2-Turbo
+- Repositorio GitHub del autor: https://github.com/minipasila/Krea-2-Turbo_I2I
+- Enlaces a CivitAI de cada LoRA: incluidos en la model card (varios, orientados a contenido adulto)

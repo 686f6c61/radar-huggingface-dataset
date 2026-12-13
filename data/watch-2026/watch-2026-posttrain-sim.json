@@ -35,11 +35,6 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Apple Watch - Apple (FR)",
-      "url": "https://www.apple.com/fr/watch/",
-      "snippet": "Familiarisez-vous avec votre nouvelle Apple Watch. Découvrez comment profiter au maximum de votre nouvelle Apple Watch grâce …"
-    },
-    {
       "title": "Découvrez l’univers des montres Swatch | Swatch® France",
       "url": "https://www.swatch.com/fr-fr/",
       "snippet": "Plongez dans l’univers tendance des montres Swatch pour tous les styles. Parcourez notre boutique de montres en ligne."
@@ -50,14 +45,19 @@
       "snippet": "Apple Watch is the ultimate device for a healthy life. Available in three models: Apple Watch Series 12, Apple Watch Ultra 4, and …"
     },
     {
+      "title": "Apple Watch - Apple (FR)",
+      "url": "https://www.apple.com/fr/watch/",
+      "snippet": "Avec une Apple Watch et des AirPods, vous pouvez réaliser une multitude de choses sans votre iPhone. Passez des appels, …"
+    },
+    {
+      "title": "Watchfinder & Co. - Le spécialiste des montres d'occasion",
+      "url": "https://www.watchfinder.fr/",
+      "snippet": "Acheter et vendre des montres d'occasion avec Watchfinder & Co. Plus de 3500 montres disponibles auprès de Rolex, Omega, …"
+    },
+    {
       "title": "Chrono24: The World's Leading Watch Market",
       "url": "https://www.chrono24.com/",
       "snippet": "Every month, 9 million watch enthusiasts search for their next watch on Chrono24 – perhaps they’re looking for your watch? Create a …"
-    },
-    {
-      "title": "The Watch Gallery - Montres indépendantes & abordables",
-      "url": "https://www.thewatchgallery.fr/",
-      "snippet": "Montres de marques indépendantes & abordables, neuves et d'occasion, à Paris et Lille. Behrens, Awake, Agelocer, Citizen, Alpina, …"
     }
   ]
 }

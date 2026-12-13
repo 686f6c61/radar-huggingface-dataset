@@ -2,132 +2,111 @@
 
 ## Resumen
 
-Tamarillo/gibberish-noise-guard-small es un clasificador de texto multilingue disenado para detectar gibberish (texto sin sentido), ruido de teclado, corrupcion de texto y sufijos adversariales del tipo GCG (Greedy Coordinate Gradient). Lo desarrolla el autor independiente Tamarillo y se presenta como sustituto directo de una linea de `madhurjindal/autonlp-Gibberish-Detector-492513457`, el detector por defecto en los escaneres de entrada y salida de `protectai/llm-guard`. Resuelve un problema concreto de produccion: los detectores de gibberish tradicionales disparan falsos positivos masivos sobre codigo, JSON, llamadas a herramientas y texto no ingles, lo que rompe pipelines de agentes y aplicaciones LLM.
+Tamarillo/gibberish-noise-guard-small es un clasificador de texto disenado para detectar gibberish (texto sin sentido), ruido de teclado, ensalada de palabras y corrupcion textual en entradas de sistemas LLM. Lo desarrolla el usuario independiente Tamarillo y se publica bajo licencia Apache-2.0. Su proposito es actuar como guardrail de entrada y salida en pipelines de agentes y aplicaciones con modelos de lenguaje, sustituyendo clasificadores anteriores con problemas graves de falsos positivos en codigo, JSON y texto multilingue.
 
-El modelo parte de `jhu-clsp/mmBERT-small`, un encoder ModernBERT multilingue, y se afina como clasificador de 4 clases: `clean`, `mild gibberish`, `noise` y `word salad`. Tiene 140,6 millones de parametros totales, de los cuales 42,3 millones corresponden al cuerpo no-embebido (el resto es un vocabulario multilingue disperso de 256K tokens). Se entrena con 2.048 tokens de contexto (con RoPE nativo hasta 8.192) y cubre 15 idiomas.
+El modelo se construye sobre el backbone jhu-clsp/mmBERT-small, un encoder de tipo ModernBERT multilingue, y se afina como clasificador de secuencias de 4 clases (clean, mild gibberish, noise, word salad). Cuenta con 140.643.076 parametros totales, de los cuales aproximadamente 42,3 millones corresponden al cuerpo no-embedding, con un vocabulario multilingue disperso de 256K tokens. Esta entrenado con contexto de 2.048 tokens y soporta nativamente hasta 8.192 tokens gracias al RoPE del backbone.
 
-Su relevancia actual radica en que ataca el punto debil de las defensas de entrada en sistemas con LLM: la validacion de texto basura sin penalizar codigo legitimo. Frente al detector de referencia, reduce el FPR en codigo/JSON del 72,0% al 0,0% y el FPR multilingue del 97,8% al 2,7% con umbral 0,50, manteniendo un ROC-AUC medio de 0,898 en un suite OOD publico de tres conjuntos.
+Su relevancia actual radica en que se presenta como sustituto directo del clasificador hardcodeado por defecto en protectai/llm-guard, corrigiendo sus principales deficiencias: falsos positivos en codigo y JSON (0,0% frente al 72,0% del modelo anterior) y en texto multilingue (2,7% frente al 97,8%). Ademas incorpora defensa frente a ataques adversarios GCG, un vector de ataque creciente contra agentes LLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), base `jhu-clsp/mmBERT-small` |
+| Arquitectura | Transformer encoder (ModernBERT / mmBERT-small), clasificacion de secuencias |
 | Parametros totales | 140.643.076 |
-| Parametros activos | 42,3M en cuerpo no-embebido (no es MoE; el resto es vocabulario disperso de 256K) |
-| Longitud de contexto | 2.048 tokens entrenados; 8.192 tokens nativos por RoPE |
-| Tipos de cuantizacion | ONNX FP16 (268,7 MB); FP32 en PyTorch; cuantizacion adicional no disponible |
+| Parametros activos | No aplica (no es MoE); cuerpo no-embedding aproximado de 42,3M |
+| Longitud de contexto | 2.048 tokens entrenados; 8.192 tokens nativos via RoPE |
+| Tipos de cuantizacion | FP32, FP16 (ONNX); no se detallan otras en la informacion disponible |
 | Idiomas soportados | en, ru, zh, es, fr, de, pl, ja, ko, pt, it, ar, tr, nl, th (15+) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors, ONNX |
-| Tarea | Clasificacion de texto (4 clases: clean, mild gibberish, noise, word salad) |
-| Libreria | transformers (>=4.48,<5), onnxruntime, transformers.js |
-| Tamano del repo | 1,7 GB |
-| Descargas | 56 |
-| Fecha de creacion | 2026-11-25 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT multilingue (`jhu-clsp/mmBERT-small`) adaptado a clasificacion de secuencias con una cabeza de 4 clases. ModernBERT sustituye la atencion cuadratica clasica por atencion lineal con alternancia de capas globales y locales, lo que permite procesar contexto de 2.048 tokens con coste reducido en CPU. El vocabulario de 256K tokens explica la diferencia entre los 140,6M de parametros totales y los 42,3M del cuerpo no-embebido: la mayor parte del peso esta en la matriz de embeddings, no en el calculo.
+El modelo emplea un encoder Transformer de tipo ModernBERT en su variante multilingue mmBERT-small, adaptado para clasificacion de texto con una cabeza de 4 clases. La longitud de contexto de entrenamiento es de 2.048 tokens, aunque el backbone soporta hasta 8.192 tokens de forma nativa. El vocabulario es multilingue y disperso, con 256K tokens, lo que explica que el total de parametros (140,6M) sea muy superior al cuerpo efectivo (42,3M).
 
-El entrenamiento combina datos de preferencia humana (`lmarena-ai/arena-human-preference-140k`), datos adversariales GCG (`MatanBT/gcg-evaluated-data`), codigo (`google-research-datasets/mbpp`), matematicas (`qwedsacf/competition_math`) y resumenes legales (`FiscalNote/billsum`), lo que explica el sesgo hacia preservar codigo, JSON y matematicas como texto limpio. La model card menciona label smoothing y probabilidades softmax calibradas de 4 clases, lo que justifica bajar el umbral de decision a 0,50 sin disparar falsos positivos. No se detalla el numero exacto de tokens de entrenamiento ni si hubo RLHF/DPO; al ser un clasificador, el ajuste fino supervisado es el mecanismo principal.
+El entrenamiento combina varios datasets: lmarena-ai/arena-human-preference-140k, MatanBT/gcg-evaluated-data (para robustez frente a ataques GCG), google-research-datasets/mbpp, qwedsacf/competition_math y FiscalNote/billsum. Segun la model card, se aplica label smoothing y se calibran las probabilidades softmax de las 4 clases, lo que permite operar con umbral 0,50 sin los falsos positivos que obligaban al modelo anterior a usar 0,97. La innovacion destacable es el diseno "code-safe" y "adversarial-GCG-aware": el clasificador mantiene 0,0% de falsos positivos en codigo, matematicas y tool-calls JSON, y detecta sufijos adversarios GCG con ROC-AUC de 1,0000.
 
 ## Capacidades
 
-- Clasificacion de texto en 4 clases con probabilidades calibradas: `clean`, `mild gibberish`, `noise`, `word salad`.
-- Deteccion de gibberish multilingue en 15 idiomas, incluido ruso zero-shot (AUC 0,943).
-- Deteccion de ruido de teclado y corrupcion de texto (`asdfjkl; qweruiop 991823 zxcvbnm!!!`).
-- Deteccion de sufijos adversariales GCG con ROC-AUC 1,0000 y TPR@5%FPR 1,000 sobre datos reales de ataque.
-- Preservacion de codigo, matematicas y JSON como texto limpio (FPR 0,0% en codigo/JSON a umbral 0,50).
-- Integracion como escaner de entrada y salida en `protectai/llm-guard` con sustituto directo de una linea.
-- Compatibilidad con `transformers.js` y ONNX Runtime para despliegue en navegador (WASM) y edge.
-- Soporte de lotes con padding y truncacion a 2.048 tokens.
-- No es un modelo generativo: no hace tool calling ni razonamiento multi-paso; su funcion es validar y filtrar entradas/salidas de otros modelos.
+- Clasificacion de texto en 4 clases: clean, mild gibberish, noise y word salad.
+- Deteccion de ruido de teclado, texto corrupto y ensalada de palabras en entradas de usuario.
+- Deteccion de sufijos adversarios GCG con ROC-AUC de 1,0000 y 0,0% de FPR.
+- Robustez en codigo, matematicas, JSON y tool-calls: 0,0% de falsos positivos a umbral 0,50.
+- Soporte multilingue en mas de 15 idiomas, con FPR de 2,7% a umbral 0,50 y 0,0% a 0,97 en texto limpio no ingles.
+- Deteccion zero-shot de gibberish en ruso (AUC 0,943, F1 0,830).
+- Integracion como guardrail de entrada y salida en protectai/llm-guard mediante sustituto directo de una linea.
+- Compatibilidad con transformers.js y ONNX para ejecucion en navegador.
+- No es un modelo generativo: no produce texto, solo puntua y clasifica.
 
 ## Casos de uso
 
-- Validacion de entrada en pipelines de agentes LLM: colocar el clasificador antes del modelo generativo para descartar prompts corruptos o ataques de inyeccion basura, con umbral 0,50 y contexto de 2.048 tokens que cubre prompts largos.
-- Defensa contra ataques GCG: detectar sufijos adversariales optimizados que intentan saltarse el alineamiento del modelo, gracias al AUC de 1,0000 sobre el conjunto `MatanBT/gcg-evaluated-data`.
-- Filtrado de salidas en produccion: usar el escaner de salida de `llm-guard` para marcar respuestas degeneradas o repetitivas antes de mostrarlas al usuario, sin bloquear respuestas con codigo o formulas.
-- Atencion al cliente automatizada multilingue: validar mensajes de usuarios en espanol, frances, aleman, ruso, japones y otros 10 idiomas sin los falsos positivos del 97,8% del detector de referencia.
-- Moderacion de contenido generado por usuario en foros y chats: detectar spam de teclado, texto pegado corrupto y word salad antes de persistirlo en base de datos.
-- Observabilidad de agentes: instrumentar trazas y llamadas a herramientas para detectar payloads malformados en JSON o llamadas a funciones, manteniendo FPR 0,0% en codigo y JSON.
-- Despliegue en navegador o edge: usar el ONNX FP16 de 268,7 MB con `transformers.js` para validar texto en cliente sin enviar datos a servidor, con latencia de 26,33 ms por 64 tokens en CPU FP32.
-- Preprocesado de datasets: limpiar corpus multilingues de ruido y entradas corruptas antes de entrenar o evaluar otros modelos.
+- Guardrail de entrada en aplicaciones LLM: se ejecuta antes de enviar la consulta al modelo generativo para descartar entradas sin sentido o ataques de inyeccion, aprovechando su FPR nulo en codigo y JSON.
+- Guardrail de salida en agentes: filtra respuestas corruptas o degeneradas del LLM antes de mostrarlas al usuario, con la ventaja de no penalizar salidas que contienen bloques de codigo o tool-calls.
+- Defensa frente a jailbreaks GCG: detecta sufijos adversarios optimizados que buscan eludir las politicas del modelo, un caso cada vez mas relevante en despliegues de agentes expuestos a usuarios no confiables.
+- Moderacion de formularios y APIs publicas: valida texto enviado por usuarios en 15 idiomas para bloquear spam y ruido antes de procesarlo, con bajo coste computacional (26,33 ms en CPU FP32 a 64 tokens).
+- Observabilidad de agentes: se integra en pipelines de LiteLLM u Open WebUI como capa de validacion de entradas y salidas, registrando riesgos de gibberish por traza.
+- Ejecucion en navegador o edge: gracias a su version ONNX FP16 (268,7 MB) y compatibilidad con transformers.js, puede desplegarse en el cliente sin backend.
+- Preprocesado de datasets: limpieza de corpus multilingues eliminando muestras corruptas o sin sentido antes del entrenamiento o la evaluacion.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card sobre el suite OOD publico de tres conjuntos y pruebas especificas:
+Datos publicados en la model card (conjuntos OOD publicos; T5 = TPR a 5% de FPR):
 
 | Metrica | gibberish-noise-guard-small | madhurjindal (referencia) |
 |---|---|---|
 | Public OOD 3-Suite Mean ROC-AUC | 0,898 | 0,850 |
-| Code/Math/JSON tool-call FPR @ 0,50 | 0,0% | 72,0% |
-| Multilingual clean FPR @ 0,50 | 2,7% | 97,8% |
-| Multilingual clean FPR @ 0,97 | 0,0% | 22,8% |
+| NLie2 Mild Gibberish AUC | 0,750 | no disponible |
+| NLie2 Mild Gibberish TPR@5%FPR | 0,397 | no disponible (2,25x menor) |
 | Zero-shot ruso AUC | 0,943 | 0,830 |
 | Zero-shot ruso F1 | 0,830 | 0,416 |
 | Zero-shot ruso TPR@5%FPR | 0,851 | no disponible |
 | Zero-shot ruso FPR | 1,6% | 98,4% |
-| Zero-shot ruso 3-class F1 | 0,695 | no disponible |
-| NLie2 mild gibberish AUC | 0,750 | no disponible |
-| NLie2 mild gibberish TPR@5%FPR | 0,397 | 0,176 (2,25x menor) |
+| Zero-shot ruso F1 3 clases | 0,695 | no disponible |
+| FPR en codigo/JSON/matematicas (umbral 0,50) | 0,0% | 72,0% |
+| FPR multilingue limpio (umbral 0,50) | 2,7% | 97,8% |
+| FPR multilingue limpio (umbral 0,97) | 0,0% | 22,8% |
 | GCG adversarial ROC-AUC | 1,0000 | no disponible |
-| GCG adversarial TPR@5%FPR | 1,000 | no disponible |
-| GCG adversarial FPR | 0,0% | no disponible |
-| Latencia CPU FP32 @ 64 tokens | 26,33 ms | no disponible |
-
-Comparativa interna de la familia (datos de la model card):
-
-| Modelo | Backbone | Parametros (total / cuerpo) | Idiomas | OOD-3 Mean | Code/JSON FPR | Multi clean FPR | CPU FP32 @ 64 tok |
-|---|---|---|---|---|---|---|---|
-| tiny-en | ettin-encoder-32m | 32,0M (12,7M) | ingles + codigo | 0,862 | 0,0% | 9,5% | 9,15 ms |
-| small-en | ettin-encoder-68m | 68,4M (42,6M) | ingles + codigo | 0,881 | 0,0% | 21,5% | 25,62 ms |
-| small (este) | mmBERT-small | 140,6M (42,3M) | 15+ idiomas | 0,898 | 0,0% | 2,7% | 26,33 ms |
+| Latencia CPU FP32 a 64 tokens | 26,33 ms | no disponible |
+| Tamano ONNX FP16 | 268,7 MB | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: alrededor de 0,6 GB (140,6M parametros x 4 bytes); en FP16 ONNX, unos 0,27 GB.
-- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU sin GPU.
-- GPU recomendadas para alto throughput: A100, H100, L4 o T4 si se procesan lotes grandes; en la practica el cuello de botella es la CPU porque el modelo es pequeno.
-- Latencia medida en CPU FP32: 26,33 ms por 64 tokens; el coste escala de forma aproximadamente lineal con la longitud hasta 2.048 tokens.
-- Opciones de despliegue: transformers (PyTorch), ONNX Runtime (CPU/edge), `transformers.js` (WASM en navegador), `protectai/llm-guard` como escaner, y servidores compatibles con `text-embeddings-inference`/endpoints.
-- Nota de compatibilidad: con PyTorch 2.4.x + CUDA y lotes con padding de mas de 512 tokens, pasar `attn_implementation="eager"`; requiere `transformers>=4.48,<5`.
+- VRAM estimada: el modelo es muy pequeno; en FP32 ocupa aproximadamente 560 MB y en FP16 unos 280 MB, por lo que cabe en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con latencia de 26,33 ms a 64 tokens en FP32. Cualquier GPU moderna (RTX 3060 o superior) ofrece margen sobrado.
+- Cabe en GPU consumer: si, en todas las GPU con al menos 1 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: transformers (PyTorch), onnxruntime, transformers.js, Text Embeddings Inference, y como scanner de llm-guard. Requiere transformers>=4.48,<5 para ModernBERT/mmBERT.
+- Latencia y throughput: 26,33 ms por lote de 64 tokens en CPU FP32; el rendimiento en GPU no se detalla en la informacion disponible.
+- Nota: en PyTorch 2.4.x con CUDA y lotes con padding de mas de 512 tokens, la model card recomienda attn_implementation="eager".
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | OOD-3 Mean AUC | Code/JSON FPR | Licencia | Disponibilidad |
+| Modelo | Backbone | Parametros (total / cuerpo) | Idiomas | Public OOD-3 Mean | FPR codigo/JSON | FPR multilingue | Licencia |
 |---|---|---|---|---|---|---|---|
-| Tamarillo/gibberish-noise-guard-small | 140,6M (42,3M cuerpo) | 2.048 (8.192 RoPE) | 15+ | 0,898 | 0,0% | Apache-2.0 | Hugging Face, ONNX, transformers.js |
-| madhurjindal/autonlp-Gibberish-Detector-492513457 | no disponible en la informacion | no disponible | principalmente ingles | 0,850 | 72,0% | no disponible | Hugging Face, integrado en llm-guard |
-| wajidlinux99/gibberish-text-detector | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Tamarillo/gibberish-noise-guard-small-en | 68,4M (42,6M cuerpo) | 2.048 | ingles + codigo | 0,881 | 0,0% | Apache-2.0 | Hugging Face, ONNX |
-
-El modelo de referencia `madhurjindal` tiene un ROC-AUC ligeramente inferior y, sobre todo, un FPR inaceptable en codigo y texto multilingue, lo que obliga a umbrales de 0,97 que degradan el recall. La variante `small-en` de la misma familia es mas ligera y rapida pero no cubre idiomas distintos del ingles.
+| gibberish-noise-guard-small | mmBERT-small | 140,6M / 42,3M | 15+ | 0,898 | 0,0% | 2,7% | Apache-2.0 |
+| gibberish-noise-guard-small-en | ettin-encoder-68m | 68,4M / 42,6M | Ingles + codigo | 0,881 | 0,0% | 21,5% | Apache-2.0 |
+| gibberish-noise-guard-tiny-en | ettin-encoder-32m | 32,0M / 12,7M | Ingles + codigo | 0,862 | 0,0% | 9,5% | Apache-2.0 |
+| madhurjindal/autonlp-Gibberish-Detector-492513457 | no disponible | no disponible | Ingles | 0,850 | 72,0% | 97,8% | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un clasificador, no un generador: no responde preguntas ni ejecuta tareas; solo emite una etiqueta y una probabilidad.
-- El umbral recomendado es 0,50, no el 0,97 heredado de `llm-guard`; usar 0,97 reduce el recall sobre gibberish leve y sufijos GCG.
-- La deteccion de gibberish leve (NLie2) tiene AUC 0,750 y TPR@5%FPR 0,397: el rendimiento en casos sutiles es moderado y puede requerir calibracion por dominio.
-- Riesgo de falsos negativos en idiomas no cubiertos por los 15 soportados o en jerga muy especializada.
-- Riesgo de falsos positivos en texto creativo, poesia, transliteraciones o dialectos que el modelo no ha visto.
-- Los benchmarks son los publicados por el autor en su model card; no hay evaluacion independiente disponible.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base `jhu-clsp/mmBERT-small` antes de desplegar.
-- Requiere `transformers>=4.48,<5`; entornos con versiones antiguas de `optimum` pueden no cargar los grafos ONNX de ModernBERT y necesitar modo PyTorch (`use_onnx=False`).
-- El modelo tiene solo 56 descargas y 0 likes en el momento de la ficha: es reciente y con poca validacion comunitaria.
-- No se han publicado resultados de benchmarks independientes fuera de los del autor; los numeros de la tabla deben tratarse como declaraciones del desarrollador.
+- No es un modelo generativo: solo clasifica; no puede usarse para tareas de generacion, razonamiento ni codigo.
+- El umbral recomendado es 0,50, no el 0,97 heredado de llm-guard; mantener 0,97 reduce la recall sobre gibberish sutil y sufijos GCG.
+- Requiere transformers>=4.48,<5; entornos con optimum antiguo pueden no cargar los grafos ONNX de ModernBERT y obligan a usar PyTorch (use_onnx=False).
+- La deteccion zero-shot en ruso es buena pero no perfecta (AUC 0,943); el rendimiento en otros idiomas no rusos no se desglosa en la informacion disponible.
+- El FPR multilingue limpio a umbral 0,50 es del 2,7%, no nulo; en produccion conviene calibrar el umbral segun el coste de los falsos positivos.
+- Riesgo de alucinacion no aplica al ser un clasificador, pero si puede clasificar incorrectamente texto limpio muy atipico o jerga tecnica.
+- Los datos de sesgo no estan documentados en la informacion disponible.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las licencias de los datasets de entrenamiento citados.
+- El modelo tiene muy pocas descargas (72) y 0 likes en el momento de la consulta; su madurez en produccion es limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tamarillo/gibberish-noise-guard-small
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Detector de referencia sustituido: https://huggingface.co/madhurjindal/autonlp-Gibberish-Detector-492513457
-- Detector alternativo mencionado: https://huggingface.co/wajidlinux99/gibberish-text-detector
-- Repositorio llm-guard: https://github.com/protectai/llm-guard
-- Demo WASM en Hugging Face Space: https://huggingface.co/spaces/Tamarillo/gibberish-noise-guard-demo
-- Dataset GCG: https://huggingface.co/datasets/MatanBT/gcg-evaluated-data
-- Dataset de preferencia humana: https://huggingface.co/datasets/lmarena-ai/arena-human-preference-140k
-- Dataset MBPP: https://huggingface.co/datasets/google-research-datasets/mbpp
-- Dataset Competition Math: https://huggingface.co/datasets/qwedsacf/competition_math
-- Dataset Billsum: https://huggingface.co/datasets/FiscalNote/billsum
+- Demo interactiva en navegador: https://huggingface.co/spaces/Tamarillo/gibberish-noise-guard-demo
+- Suite de guardrails (10 modelos): https://huggingface.co/spaces/Tamarillo/agent-guardrails-suite
+- SDK Python ONNX e integraciones NeMo/MCP: https://github.com/duoi-bt/tamarillo-guardrails
+- protectai/llm-guard: https://github.com/protectai/llm-guard
+- Modelo base jhu-clsp/mmBERT-small: https://huggingface.co/jhu-clsp/mmBERT-small
+- Modelo sustituido madhurjindal/autonlp-Gibberish-Detector-492513457: https://huggingface.co/madhurjindal/autonlp-Gibberish-Detector-492513457
+- Modelo sustituido wajidlinux99/gibberish-text-detector: https://huggingface.co/wajidlinux99/gibberish-text-detector

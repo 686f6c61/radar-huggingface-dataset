@@ -1,94 +1,104 @@
 # satost112/Qwen4-28B-A3B-ja-clean-GGUF
 
 ## Resumen
-Qwen4-28B-A3B-ja-clean-GGUF es una distribucion cuantizada en formato GGUF, lista para llama.cpp, del modelo satost112/Qwen4-28B-A3B-ja-clean, un ajuste en japones del Qwen4-35B-A3B del equipo Qwen de Alibaba. El autor, satost112 (desarrollado y publicado por Skill Bridge Co., Ltd.), ha reducido el numero de expertos por capa MoE de 256 a 192 para mitigar la mezcla de idiomas en japones (caracteres chinos simplificados, hangul y concatenaciones de minusculas latinas tras texto japones). El resultado es un modelo de aproximadamente 48.100 millones de parametros totales, con arquitectura MoE y una ventana de contexto que el autor documenta hasta 16.384 tokens en configuracion cuantizada.
 
-La relevancia de esta ficha esta en el empaquetado: el autor ha calibrado con imatrix sobre corpus japones y ha disenado un esquema de cuantizacion que permite ejecutar las 41 capas completas en una unica GPU de 16 GB, algo poco habitual en modelos de esta escala. La variante IQ4_XS ocupa 14,91 GiB de VRAM reales con contexto de 16k y KV cache en q8_0, y la IQ3_M baja a 12,62 GiB, lo que deja margen para entornos con escritorio grafico.
+Qwen4-28B-A3B-ja-clean-GGUF es una distribucion cuantizada en formato GGUF, publicada por el usuario satost112 (desarrollo atribuido a Skill Bridge Co., Ltd.), del modelo satost112/Qwen4-28B-A3B-ja-clean, que a su vez deriva de Qwen/Qwen4-35B-A3B de Alibaba Qwen. El modelo base ha sido modificado para reducir la mezcla de idiomas no deseados en japones (caracteres chinos simplificados, hangul y concatenacion de minusculas inglesas tras texto japones), un problema habitual en modelos multilingues de gran tamano. La variante aqui descrita comprime los expertos MoE de cada capa de 256 a 192, reduciendo el total de parametros del modelo original.
 
-El modelo se publica bajo licencia Apache 2.0, con pesos en GGUF de un solo archivo y un archivo imatrix separado para recalibrar otras cuantizaciones. Esta pensado para generacion de texto conversacional y tareas en japones e ingles, con soporte de modo de razonamiento (thinking) configurable en llama-server.
+La aportacion principal de esta publicacion es el empaquetado para inferencia local: un unico archivo GGUF calibrado con una matriz de importancia (imatrix) sobre corpus japones, con proteccion selectiva de tensores sensibles y una tabla de asociacion de palabras de la primera capa almacenada en 4 bits no lineal con carga bajo demanda. Segun el autor, esto permite ejecutar los 41 niveles (40 del cuerpo mas 1 de MTP) en una GPU de 16 GB con contexto de 16.384 tokens, algo relevante para quienes despliegan modelos MoE de ~48.000 millones de parametros totales en hardware de consumo o de gama profesional compacta.
+
+El modelo es relevante ahora porque combina tres tendencias: arquitecturas MoE con pocos parametros activos (A3B), optimizacion agresiva para GPU de 16 GB y especializacion linguistica en japones con preservacion de capacidades en ingles. La licencia Apache-2.0 facilita su uso comercial, aunque conviene revisar las condiciones del modelo base original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con capas GatedDeltaNet, Hyper-Connection y MTP (multi-token prediction); 40 capas de cuerpo mas 1 capa MTP |
-| Parametros totales | 48.116.926.336 (aprox. 48,1 mil millones) |
-| Parametros activos | no disponible (el nombre A3B sugiere 3 mil millones activos, pero no se confirma en la informacion proporcionada) |
-| Longitud de contexto | 16.384 tokens en la configuracion de referencia documentada por el autor |
-| Tipos de cuantizacion | IQ3_M (3 bits con calibracion por importancia), IQ4_XS (4 bits con calibracion por importancia), Q4_K_M (4 bits K-quant); imatrix japones separado |
+| Arquitectura | Transformer MoE (segun tags: moe; incluye MTP y componentes GatedDeltaNet/Hyper-Connection segun la model card) |
+| Parametros totales | 48.116.926.336 (dato real de safetensors del modelo base) |
+| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3B activos, no confirmado en la informacion) |
+| Longitud de contexto | 16.384 tokens (contexto de referencia usado en las mediciones) |
+| Tipos de cuantizacion | IQ3_M, IQ4_XS, Q4_K_M; imatrix en f16/q8_0/q6_k/iq4_nl por tensor |
 | Idiomas soportados | japones (ja), ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (un solo archivo por cuantizacion); modelo base en BF16 |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base BF16) |
 
 ## Arquitectura y entrenamiento
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con expertos por capa. El ajuste satost112/Qwen4-28B-A3B-ja-clean reduce el numero de expertos por capa de 256 a 192, lo que rebaja el total de parametros hasta los 48,1 mil millones y, segun el autor, disminuye la mezcla de idiomas en generacion japonesa. La arquitectura incorpora componentes especificos de Qwen4 que el autor protege de forma individual durante la cuantizacion: capas GatedDeltaNet con puertas de decaimiento (ssm_beta_alpha), conexiones Hyper-Connection en la salida (output_hc_.*), convolucion corta de primera capa (ple_conv1d), expertos compartidos siempre activos (ffn_.*_shexp) y proyeccion MTP (nextn.eh_proj). No se detalla en la informacion disponible el volumen de tokens de entrenamiento ni la composicion exacta del dataset, ni si hubo RLHF o DPO.
 
-La innovacion tecnica principal de esta distribucion es el esquema de cuantizacion con proteccion selectiva de tensores. La tabla de asociacion de tokens de primera capa (per_layer_token_embd) se almacena en iq4_nl no lineal, lo que reduce el archivo en unos 10 GiB; en inferencia se carga bajo demanda con --lazy-mode on y no consume VRAM. La capa de salida (output.weight) se cuantiza a q8_0 y la embedding de entrada (token_embd.weight) a q6_k, ambas calibradas con un imatrix japones de 100 fragmentos usando --process-output --nextn. Las conexiones Hyper-Connection de salida, las puertas GatedDeltaNet y la convolucion de primera capa se mantienen en f16 sin perdida, mientras que las conexiones de flujo (hc_.*), los expertos compartidos y la proyeccion MTP se fijan en q8_0.
+El modelo es una variante MoE derivada de Qwen4-35B-A3B, con los expertos de cada capa reducidos de 256 a 192. La model card menciona componentes estructurales especificos: capas MTP (multi-token prediction), GatedDeltaNet con puertas de decaimiento (ssm_beta_alpha), conexiones Hyper-Connection en la salida (output_hc_.*) y una tabla de asociacion de palabras por capa (per_layer_token_embd) con filas de longitud 128. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+
+La innovacion tecnica destacable esta en el proceso de cuantizacion: se aplica una imatrix calibrada con 100 fragmentos de corpus japones (con --process-output --nextn) y se protegen tensores sensibles con precisiones especificas: output.weight en q8_0, token_embd.weight en q6_k, y f16 para las puertas GatedDeltaNet, la convolucion corta de la primera capa y las Hyper-Connection de salida. Los tensores de union de flujo (hc_.*), los expertos compartidos (ffn_.*_shexp) y la proyeccion MTP (nextn.eh_proj) se mantienen en q8_0. La tabla per_layer_token_embd se almacena en iq4_nl (bloques de 32), lo que segun el autor ahorra unos 10 GiB de tamano de archivo.
 
 ## Capacidades
-- Generacion de texto conversacional en japones e ingles, con control del modo de razonamiento (thinking) mediante plantilla de chat.
-- Razonamiento de multiples pasos en modo thinking, con esfuerzo de razonamiento configurable (reasoning_effort).
-- Codigo: el modelo base reporta HumanEval 90,24% en la version BF16.
-- Matematicas: GSM8K 96,21% y MGSM-ja 85,20% en BF16.
-- Instrucciones y formato: IFEval 79,85% en BF16.
-- Capacidades multilingues limitadas a japones e ingles de forma declarada; el ajuste busca eliminar filtraciones de otros idiomas (chino simplificado, hangul).
-- Prediccion multi-token (MTP) integrada en la arquitectura, con la capa nextn incluida en el GGUF.
-- No se documenta soporte de tool calling, function calling, agentes o vision en la informacion disponible.
+
+- Generacion de texto conversacional en japones e ingles con bajas tasas de mezcla de idiomas no deseada (0,0 % de caracteres chinos simplificados en las pruebas del autor con pp=1.5).
+- Razonamiento con modo de pensamiento (thinking) activable o desactivable mediante plantilla de chat y parametros de razonamiento.
+- Prediccion multi-token (MTP) integrada en la arquitectura.
+- Capacidades preservadas en tareas en lenguas extranjeras (27/27 segun la evaluacion del autor).
+- Inferencia local en llama.cpp con soporte de servidor compatible con la API de OpenAI.
+- No se documentan en la informacion disponible capacidades de vision, audio ni tool calling explicito.
 
 ## Casos de uso
-- Asistencia conversacional en japones en local: el modelo mantiene conversaciones multi-turno con 16.384 tokens de contexto y, gracias a la calibracion imatrix japonesa, evita filtraciones de chino simplificado o hangul que el modelo original Qwen4-35B-A3B produce en un 46,0% de los casos segun la tabla del autor. Adecuado para atencion al cliente en japones desplegada en una estacion de trabajo con GPU de 16 GB.
-- Generacion de codigo en japones: con HumanEval 90,24% en BF16 y soporte de plantilla de chat, puede integrarse en un servidor llama-server compatible con la API de OpenAI para autocompletar y explicar codigo en japones dentro de un IDE o pipeline interno.
-- Razonamiento matematico y tutoria: GSM8K 96,21% y MGSM-ja 85,20% permiten usarlo como asistente de resolucion de problemas paso a paso en japones, activando el modo thinking solo cuando se requiere precision.
-- Procesamiento de documentos en japones: el contexto de 16k y la reduccion de mezcla de idiomas lo hacen util para resumir y extraer informacion de informes y contratos en japones en un entorno sin conexion.
-- Despliegue en hardware de consumo: la variante IQ3_M (12,62 GiB reales) permite ejecutar el modelo completo en una GPU de 16 GB con escritorio grafico activo, habilitando prototipado local sin depender de la nube.
-- Evaluacion y ajuste de modelos japoneses: el archivo imatrix japones publicado permite recalibrar otras cuantizaciones del mismo modelo, util para equipos que investigan el efecto de la cuantizacion en la calidad linguistica.
-- Servicio de inferencia autohospedado: llama-server expone una API compatible con OpenAI, lo que facilita sustituir endpoints en aplicaciones existentes sin reescribir el cliente.
+
+- Asistencia conversacional en japones en produccion: el modelo mantiene respuestas limpias en japones sin contaminacion de caracteres chinos simplificados ni hangul, lo que lo hace adecuado para atencion al cliente y chatbots orientados a usuarios japoneses.
+- Despliegue en GPU de 16 GB: con IQ3_M (12,62 GiB medidos en H200 con contexto de 16k) cabe en tarjetas de 16 GB con margen de unos 3,4 GiB para el sistema y la interfaz grafica, permitiendo ejecutar los 41 niveles en GPU.
+- Servidor local compatible con OpenAI: el ejemplo de llama-server con --lazy-mode on y -ot "token_embd\.weight=CPU" permite exponer el modelo como API en un equipo de sobremesa con GPU de 16 GB.
+- Generacion de texto en japones con contexto medio-largo: los 16.384 tokens permiten resumir documentos, mantener conversaciones multi-turno extensas o procesar articulos tecnicos en japones.
+- Traduccion y redaccion bilingue ja/en: la preservacion de capacidades en ingles (27/27 en la evaluacion) permite tareas de traduccion y redaccion en ambos idiomas.
+- Prototipado e investigacion local: la licencia Apache-2.0 y el empaquetado en un unico archivo GGUF facilitan experimentos reproducibles sin infraestructura de centro de datos.
+- Inferencia en modo sin pensamiento para baja latencia: la configuracion con --reasoning off y enable_thinking:false reduce el coste de generacion en escenarios de respuesta rapida.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Base | pfgen-bench (50x30) | Chino simplificado pp=1.5 | Chino simplificado pp=0 | Latinas tras japones pp=1.5 | Otras lenguas pp=1.5 | Retencion tareas extranjeras |
-|---|---|---:|---:|---:|---:|---:|---:|
-| Qwen4-28B-A3B-ja-clean-IQ4_XS.gguf | llama.cpp | 0,6997 | 0/300 (0,0%) | 1/300 (0,3%) | 1/300 (0,3%) | 2/300 (0,7%) | 27/27 |
-| Qwen4-28B-A3B-ja-clean (BF16) | vLLM | 0,7049 | 0/300 (0,0%) | 1/300 (0,3%) | 1/300 (0,3%) | 2/300 (0,7%) | 27/27 |
-| Qwen4-35B-A3B-ja-clean (BF16) | vLLM | 0,7613 | 5/300 (1,7%) | 1/300 (0,3%) | 6/300 (2,0%) | 6/300 (2,0%) | 27/27 |
-| Qwen/Qwen4-35B-A3B (BF16) | vLLM | 0,7285 | 138/300 (46,0%) | 113/300 (37,7%) | 66/300 (22,0%) | 141/300 (47,0%) | 27/27 |
+Resultados publicados por el autor (pfgen-bench, 50 preguntas x 30 intentos):
 
-Resultados del modelo base BF16 (segun la model card del autor): JMMLU 67,40%, MMLU 73,15%, GSM8K 96,21%, MGSM-ja 85,20%, HumanEval 90,24%, IFEval 79,85%. La perdida de pfgen-bench al cuantizar a IQ4_XS es de 0,0052 puntos (0,7049 a 0,6997) y se mantienen 0/300 casos de mezcla de chino simplificado y 0 respuestas vacias o truncadas.
+| Modelo | Ejecucion | pfgen-bench | Chino simplificado (pp=1.5) | Chino simplificado (pp=0) | Concatenacion de minusculas (pp=1.5) | Mezcla total (pp=1.5) | Retencion en lenguas extranjeras |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Qwen4-28B-A3B-ja-clean-IQ4_XS.gguf | llama.cpp, reintento en respuestas vacias | 0,6997 | 0/300 (0,0 %) | 1/300 (0,3 %) | 1/300 (0,3 %) | 2/300 (0,7 %) | 27/27 |
+| Qwen4-28B-A3B-ja-clean (BF16) | vLLM, toma unica | 0,7049 | 0/300 (0,0 %) | 1/300 (0,3 %) | 1/300 (0,3 %) | 2/300 (0,7 %) | 27/27 |
+| Qwen4-35B-A3B-ja-clean (35B BF16) | vLLM, toma unica | 0,7613 | 5/300 (1,7 %) | 1/300 (0,3 %) | 6/300 (2,0 %) | 6/300 (2,0 %) | 27/27 |
+| Qwen/Qwen4-35B-A3B (35B BF16) | vLLM, toma unica | 0,7320 | 138/300 (46,0 %) | 113/300 (37,7 %) | 66/300 (22,0 %) | 141/300 (47,0 %) | 27/27 |
+
+El autor advierte que las condiciones de ejecucion difieren entre GGUF (llama-server con reintentos) y BF16 (vLLM con toma unica), por lo que las cifras no son estrictamente comparables entre filas. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar.
 
 ## Requisitos de hardware
-- VRAM medida con llama-server, 41 capas en GPU (-ngl 99), --lazy-mode on, token_embd en CPU, contexto 16.384 con KV q8_0:
-  - IQ3_M: 12.925 MiB (12,62 GiB), archivo de 22,89 GiB.
-  - IQ4_XS: 15.269 MiB (14,91 GiB), archivo de 25,24 GiB.
-  - Q4_K_M: 16.993 MiB (16,59 GiB), archivo de 26,99 GiB.
-- GPU recomendadas: una unica GPU de 16 GB para IQ3_M e IQ4_XS; 20-24 GB o Apple Silicon con memoria unificada para Q4_K_M. No se especifican modelos concretos (A100, H100, RTX 4090) en la informacion disponible, aunque por capacidad encajan tarjetas de 16 GB como RTX 4060 Ti 16 GB, RTX 4070 Ti Super, RTX 4080 o superiores.
-- Cabe en GPU de consumo: si, con IQ4_XS en 16 GB dedicados y IQ3_M en 16 GB con escritorio activo (que consume 1,5-2 GB en Windows).
-- Opciones de despliegue: llama.cpp (llama-server) con soporte de Qwen4; requiere --lazy-mode on y, en 16 GB, -ot "token_embd\.weight=CPU". La API es compatible con OpenAI.
+
+- VRAM medida en NVIDIA H200 con contexto de 16.384 tokens, KV en q8_0, --lazy-mode on y token_embd en CPU: IQ3_M 12.925 MiB (12,62 GiB); IQ4_XS 15.269 MiB (14,91 GiB); Q4_K_M 16.993 MiB (16,59 GiB).
+- GPU de 16 GB: IQ3_M es la opcion recomendada si se comparte GPU con pantalla (margen de ~3,4 GiB); IQ4_XS solo cabe en equipos sin salida de pantalla (~1,1 GiB de margen).
+- GPU de 20-24 GB: Q4_K_M o IQ4_XS con margen holgado.
+- Apple Silicon con memoria unificada: Q4_K_M segun la model card.
+- Despliegue: llama.cpp con soporte para Qwen4 (llama-server, servidor compatible con OpenAI); requiere --lazy-mode on y, en 16 GB, -ot "token_embd\.weight=CPU".
+- Tamano de archivo: IQ3_M 22,89 GiB; IQ4_XS 25,24 GiB; Q4_K_M 26,99 GiB; imatrix 0,28 GiB. El repositorio completo ocupa 81,0 GB.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-28B-A3B-ja-clean-GGUF (IQ4_XS) | 48,1 mil millones | 16.384 | Apache 2.0 | GGUF | Calibrado en japones, cabe en 16 GB |
-| Qwen4-28B-A3B-ja-clean (BF16) | 48,1 mil millones | no disponible | Apache 2.0 | safetensors/BF16 | Requiere vLLM y VRAM muy superior |
-| Qwen4-35B-A3B-ja-clean (BF16) | 35B segun nombre, no confirmado | no disponible | Apache 2.0 | safetensors/BF16 | Mejor pfgen-bench (0,7613) pero mayor mezcla de idiomas |
-| Qwen/Qwen4-35B-A3B (BF16) | no disponible | no disponible | Apache 2.0 | safetensors/BF16 | Modelo original; mezcla de idiomas en 46,0% de casos |
+| Modelo | Parametros totales | Contexto | pfgen-bench | Licencia | Formato |
+|---|---|---:|---:|---|---|
+| Qwen4-28B-A3B-ja-clean-GGUF (este) | 48.116.926.336 | 16.384 | 0,6997 (IQ4_XS) | Apache-2.0 | GGUF |
+| Qwen4-28B-A3B-ja-clean (BF16) | 48.116.926.336 | no disponible | 0,7049 | Apache-2.0 | safetensors |
+| Qwen4-35B-A3B-ja-clean | no disponible | no disponible | 0,7613 | Apache-2.0 | safetensors / GGUF |
+| Qwen/Qwen4-35B-A3B | no disponible | no disponible | 0,7320 | Apache-2.0 | safetensors |
+
+La comparativa se limita a las variantes documentadas por el autor; no se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Sesgos: no se documentan evaluaciones de sesgo; al derivar de Qwen4, puede heredar sesgos del corpus original.
-- Alucinacion: no se aportan metricas de factualidad; el modo thinking puede aumentar la longitud de respuesta y el coste computacional.
-- Contexto: la ventana de 16.384 tokens es la configuracion validada; no se confirma si el modelo soporta contextos mayores.
-- Idioma: solo japones e ingles de forma declarada; el ajuste esta orientado a eliminar filtraciones de otros idiomas, por lo que el rendimiento en castellano u otras lenguas no esta garantizado.
-- Licencia: Apache 2.0 permite uso comercial, pero se debe conservar LICENSE y NOTICE; conviene revisar las condiciones del modelo base Qwen4-35B-A3B.
-- Produccion: el modelo tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 2026-12-10; es un artefacto reciente sin validacion externa. Requiere una version de llama.cpp con soporte de Qwen4 y el flag --lazy-mode on; sin el, la tabla de asociacion de tokens consume VRAM adicional.
-- El nombre A3B sugiere 3 mil millones de parametros activos, pero no se confirma en la informacion disponible; verificar antes de dimensionar el hardware.
+
+- El modelo esta especializado en japones e ingles; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
+- Las mediciones de VRAM se realizaron en una NVIDIA H200, no en GPU de 16 GB reales; el ajuste en hardware de consumo debe validarse.
+- Las cifras de pfgen-bench no son directamente comparables entre GGUF y BF16 por diferencias de ejecucion y de manejo de respuestas vacias.
+- La reduccion de expertos de 256 a 192 implica una perdida de conocimiento respecto al modelo de 35B; el autor reporta un pfgen-bench inferior (0,6997 frente a 0,7613 del 35B).
+- Riesgo de alucinacion inherente a los modelos generativos; no se documentan evaluaciones especificas de factualidad.
+- No se detallan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
+- La licencia Apache-2.0 se aplica a esta publicacion, pero conviene verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B antes de uso comercial.
+- El uso de --lazy-mode on depende de acceso a disco para la tabla de asociacion de palabras; en almacenamiento lento puede afectar la latencia.
 
 ## Enlaces
-- Hugging Face (GGUF): https://huggingface.co/satost112/Qwen4-28B-A3B-ja-clean-GGUF
+
+- Hugging Face: https://huggingface.co/satost112/Qwen4-28B-A3B-ja-clean-GGUF
 - Modelo base BF16: https://huggingface.co/satost112/Qwen4-28B-A3B-ja-clean
-- Version 35B: https://huggingface.co/satost112/Qwen4-35B-A3B-ja-clean
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Variante 35B GGUF: https://huggingface.co/satost112/Qwen4-35B-A3B-ja-clean-GGUF
+- Variante 35B BF16: https://huggingface.co/satost112/Qwen4-35B-A3B-ja-clean
+- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Codigo de entrenamiento, cuantizacion y evaluacion: https://github.com/skill-bridge/qwen4-ja-clean
 - Script de cuantizacion: https://github.com/skill-bridge/qwen4-ja-clean/blob/main/compact/run_28b_gguf.sh
 - Desarrollador: https://skillbridge.co.jp/
-- Servicio de desarrollo con IA: https://skillbridge.co.jp/ai-kaihatsu-teigaku/
+- Equipo de desarrollo de IA: https://skillbridge.co.jp/ai-kaihatsu-teigaku/

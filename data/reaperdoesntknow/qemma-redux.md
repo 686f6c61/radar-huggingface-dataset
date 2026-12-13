@@ -2,51 +2,49 @@
 
 ## Resumen
 
-Qemma-redux es un modelo de lenguaje de tipo híbrido creado por el desarrollador independiente reaperdoesntknow (Convergent Intelligence LLC, Research Division). Se construye mediante una fusión a nivel de pesos de dos modelos existentes: la columna vertebral (backbone) de Gemma-3 de 1B parámetros y el mecanismo de atención de Qwen-3 de 0.6B, proyectado y alineado a la dimensión oculta de Gemma. Sobre esta base, el autor aplica un ajuste fino supervisado (SFT) orientado a razonamiento paso a paso. La variante Redux añade además una segunda fusión entre el modelo previo Qemma-sft y Qwen3-0.6B, junto con escalado de RoPE de tipo YaRN.
+Qemma-redux es un modelo de lenguaje de tipo híbrido desarrollado por reaperdoesntknow (Convergent Intelligence LLC, Research Division) que fusiona a nivel de pesos dos arquitecturas distintas: el cuerpo y la MLP de Gemma-3 (1B) y el mecanismo de atención de Qwen-3 (0.6B). No se trata de un ensamblaje mediante adaptadores, sino de una combinación directa de tensores proyectados y alineados a la dimensión oculta de Gemma. Sobre esa base híbrida se aplica un ajuste fino supervisado (SFT) orientado a razonamiento paso a paso.
 
-El modelo resuelve el problema de experimentar con arquitecturas híbridas y destilación estructural a bajo coste computacional, ya que su tamaño reducido permite entrenamiento e inferencia en hardware modesto. Es relevante ahora como ejemplo de investigación sobre fusión de pesos entre familias de modelos distintas (Gemma y Qwen) y como banco de pruebas para técnicas de ajuste fino con datos de razonamiento.
+Esta variante "Redux" añade un segundo merge entre el modelo previo Qemma-sft y Qwen3-0.6B, e incorpora escalado de RoPE basado en YaRN con una ratio 1:1 respecto a `max_position_embeddings`. El resultado es un modelo de aproximadamente 1B parámetros, con 26 capas, dimensión oculta de 1152 y MLP de 6912, entrenado exclusivamente en inglés y publicado bajo licencia OSL-3.0.
 
-Arquitectura transformer con backbone Gemma-3 (26 capas, dimensión oculta 1152, MLP de 6912) y atención de estilo Qwen reagrupada en 4 cabezas de 256 dimensiones. El contexto se extiende mediante escalado YaRN con proporción 1:1 respecto a max_position_embeddings. El modelo está entrenado exclusivamente en inglés y se distribuye bajo licencia OSL-3.0.
+Su relevancia es fundamentalmente experimental: explora la viabilidad de combinar topologías de pesos de dos familias de modelos distintas para obtener un híbrido nativo de Hugging Face, sin depender de adaptadores ni de destilación explícita. Está pensado para investigación, ajuste fino posterior y experimentación con arquitecturas híbridas, no como un modelo de producción de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: backbone Gemma-3 + atención estilo Qwen, fusionados a nivel de pesos |
-| Parametros totales | no disponible (repo de 12.0 GB en bf16; coherente con el rango de ~1B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible explícitamente; ampliado mediante YaRN Rope Scaling 1:1 sobre max_position_embeddings |
-| Tipos de cuantizacion | no disponible (pesos publicados en transformers; sin GGUF en el repo) |
+| Arquitectura | Transformer híbrido: cuerpo/MLP de Gemma-3 (1B) + atención estilo Qwen-3 (0.6B), alineado a dimensión oculta de Gemma |
+| Parametros totales | ~1B (derivado de Gemma-3 1B como base; cifra exacta no disponible) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (usa YaRN RoPE scaling 1:1 sobre `max_position_embeddings`; valor numérico no especificado) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; no se listan GGUF ni otras variantes) |
 | Idiomas soportados | en (inglés) |
 | Licencia | OSL-3.0 |
-| Formato de pesos | safetensors (transformers, bfloat16) |
+| Formato de pesos | safetensors (repo de 12.0 GB, biblioteca transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una fusión estructural: toma el cuerpo y el MLP de Gemma-3 (1B) y le injerta el mecanismo de atención de Qwen-3 (0.6B), proyectado y alineado a la dimensión oculta de Gemma (1152). La atención de Qwen se reagrupa en 4 cabezas de 256 dimensiones para encajar con la configuración de Gemma. El tokenizador y la plantilla de chat son los de Gemma-3. La variante Redux incorpora una segunda fusión entre Qemma-sft y Qwen3-0.6B, además de escalado de RoPE de tipo YaRN con proporción 1:1 respecto a max_position_embeddings, lo que amplía el contexto efectivo.
+La arquitectura combina el backbone de Gemma-3 (26 capas, hidden 1152, MLP 6912) con la atención de Qwen-3, reagrupada a la configuración de 4×256 cabezas de Gemma. El tokenizador y la plantilla de chat son los de Gemma-3. La variante Redux realiza un merge adicional entre Qemma-sft y Qwen3-0.6B e introduce escalado de RoPE tipo YaRN con ratio 1:1 respecto a `max_position_embeddings`, lo que en teoría permite extrapolar contexto más allá del entrenado, aunque no se especifica la ventana resultante.
 
-El entrenamiento se realizó en varias fases: aproximadamente 512 pasos de warm-start con datos estilo Alpaca, 256 pasos adicionales de preentrenamiento sobre O1-OPEN/OpenO1-SFT, 128 pasos de SFT con Jackrong/gpt-oss-120b-reasoning-STEM-5K y 256 pasos de SFT con O1-OPEN/OpenO1-SFT. Se usó TRL 0.25.0, Transformers 4.57.1, PyTorch 2.8.0 y Datasets 4.4.1. No se documenta uso de RLHF ni DPO. El autor enmarca el trabajo en su marco teórico "Discrepancy Calculus (DISC)", de carácter especulativo y sin validación independiente.
+El entrenamiento se organiza en cuatro fases: aproximadamente 512 pasos de warm-start con datos estilo Alpaca, 256 pasos adicionales de preentrenamiento sobre O1-OPEN/OpenO1-SFT, 128 pasos de SFT con Jackrong/gpt-oss-120b-reasoning-STEM-5K y 256 pasos de SFT con O1-OPEN/OpenO1-SFT. No se documenta el número total de tokens, la composición exacta del dataset ni si hubo RLHF o DPO. El modelo se enmarca en el marco teórico "Discrepancy Calculus" del autor, una aproximación de teoría de la medida al análisis de singularidades de entrenamiento, sin que se aporten métricas que respalden su eficacia.
 
 ## Capacidades
 
 - Generación de texto conversacional e instrucciones en inglés.
-- Razonamiento paso a paso (stepwise reasoning) potenciado por el SFT con datos de tipo OpenO1 y STEM.
-- Resolución de problemas de matemáticas y ciencia de nivel básico-intermedio, gracias al dataset STEM-5K.
-- Asistencia de código y análisis técnico a nivel básico (indicado en la model card como "code/help, analysis").
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente, aunque el SFT busca razonamiento por pasos.
+- Razonamiento paso a paso (stepwise reasoning) gracias al SFT sobre datos de tipo O1 y STEM.
+- Asistencia en código y análisis básico, según la model card ("code/help, analysis").
+- Soporte de tool calling / function calling: no disponible (no se menciona en la documentación).
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita; el SFT apunta a razonamiento por pasos, pero sin infraestructura de agentes documentada.
 - Capacidades multilingües: limitadas al inglés.
-- Capacidad especial: contexto ampliado mediante YaRN Rope Scaling; no hay modo thinking explícito ni visión.
+- Capacidades especiales (thinking mode, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Experimentación en investigación sobre fusión de pesos: sirve como banco de pruebas para estudiar cómo se comporta un backbone Gemma con atención Qwen, útil para grupos que investigan arquitecturas híbridas sin gran presupuesto de cómputo.
-- Ajuste fino adicional (SFT/RLHF) como base: al ser un modelo pequeño y con plantilla de chat Gemma, es adecuado como punto de partida para fine-tuning de dominio específico en inglés.
-- Asistente conversacional ligero en inglés: puede gestionar diálogos multi-turno sencillos en entornos de demo o prototipado donde el coste y la latencia importan más que la precisión máxima.
-- Razonamiento matemático básico: el SFT con datos STEM permite usarlo en ejercicios guiados paso a paso, por ejemplo en herramientas educativas de apoyo.
-- Generación de explicaciones técnicas: útil para producir análisis y resúmenes de conceptos en inglés dentro de pipelines de documentación.
-- Evaluación comparativa de metodologías de destilación: encaja en estudios que comparan destilación clásica frente a fusión estructural, dado que el autor publica una familia de modelos relacionados.
-- Prototipado de bajo coste en CPU/GPU consumer: su tamaño reducido permite desplegarlo en estaciones de trabajo modestas para pruebas de concepto.
+- Investigación sobre arquitecturas híbridas: sirve como banco de pruebas para estudiar cómo se comporta la combinación de atención de Qwen-3 con el cuerpo de Gemma-3 a nivel de pesos, y para analizar los efectos del merge en la coherencia del modelo.
+- Ajuste fino posterior (SFT/RLHF): al ser un modelo pequeño y nativo de transformers, es adecuado como base para experimentos de ajuste con TRL sobre dominios concretos en inglés.
+- Generación de razonamiento paso a paso en dominios STEM: el SFT sobre gpt-oss-120b-reasoning-STEM-5K lo orienta a problemas matemáticos y científicos sencillos, útil para prototipos de tutores o asistentes educativos.
+- Experimentación con escalado de contexto: la inclusión de YaRN RoPE permite probar la extrapolación de ventana en un modelo de ~1B, comparando el comportamiento antes y después del escalado.
+- Prototipado rápido en local: con ~1B parámetros y pesos en bfloat16 (repo de 12 GB), puede ejecutarse en GPU de consumo para validar ideas antes de escalar a modelos mayores.
+- Evaluación comparativa de metodologías de merge: útil para investigadores que quieran reproducir o contrastar la técnica de fusión de pesos entre familias de modelos distintas.
 
 ## Benchmarks y rendimiento
 
@@ -54,43 +52,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: en torno a 2-3 GB para pesos de ~1B parámetros (el repo ocupa 12.0 GB, lo que sugiere posibles pesos duplicados o checkpoints de entrenamiento; conviene verificar los ficheros reales).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4090) es suficiente; también A100/H100 para lotes grandes.
-- Cabe en GPU consumer: sí, holgadamente, incluso en GPUs de 8 GB en bf16/fp16.
-- Opciones de despliegue: transformers (soporte nativo, con text-generation-inference y endpoints_compatible según tags); llama.cpp/Ollama/vLLM no están confirmados para este modelo concreto al no publicarse GGUF.
-- Latencia y throughput estimados: no disponibles; por tamaño, se espera alta velocidad en GPU consumer, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: en bfloat16, aproximadamente 2-3 GB de pesos más overhead de activaciones y caché KV; en la práctica, 4-6 GB según longitud de contexto y lote.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bf16; RTX 3060/4060, RTX 4090, A100 o H100 para mayor throughput.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090).
+- Opciones de despliegue: transformers (biblioteca nativa documentada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles. No se documentan pesos GGUF, por lo que llama.cpp u Ollama requerirían conversión manual.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qemma-redux | ~1B (híbrido Gemma+Qwen) | ampliado vía YaRN (valor no disponible) | sin benchmarks publicados | OSL-3.0 | Hugging Face (transformers) |
-| Gemma-3 1B | ~1B | 32K (según familia Gemma-3) | benchmarks públicos de Google | Gemma license | Hugging Face, muy extendido |
-| Qwen3-0.6B | 0.6B | 32K (según familia Qwen3) | benchmarks públicos de Alibaba | Apache 2.0 | Hugging Face, muy extendido |
-| SmolLM2-1.7B | 1.7B | 8K-32K según variante | benchmarks públicos | Apache 2.0 | Hugging Face |
+| Qemma-redux | ~1B | no disponible (YaRN 1:1) | OSL-3.0 | Hugging Face, transformers | Híbrido Gemma-3 + Qwen-3, solo inglés |
+| Gemma-3 1B | ~1B | 32K (modelo original) | Gemma Terms | Hugging Face, amplia adopción | Modelo base del cuerpo; multilingüe |
+| Qwen3-0.6B | 0.6B | 32K (modelo original) | Apache 2.0 | Hugging Face, amplia adopción | Modelo base de la atención; multilingüe |
+| Qwen3-1.7B | 1.7B | 32K (modelo original) | Apache 2.0 | Hugging Face, amplia adopción | Alternativa de tamaño similar con mejor soporte |
 
-Los modelos comparables de referencia (Gemma-3 1B y Qwen3-0.6B) cuentan con benchmarks oficiales y amplia adopción; Qemma-redux es un experimento de investigación sin evaluación publicada, por lo que la comparación de rendimiento no es posible con los datos disponibles.
+Los datos de contexto y licencia de Gemma-3 1B y Qwen3 corresponden a los modelos originales; no se dispone de benchmarks comparativos publicados para Qemma-redux.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación reconocido explícitamente por el autor; no apto para decisiones críticas de seguridad, médicas, legales o financieras.
-- Solo entrenado en inglés; el rendimiento en otros idiomas, incluido el castellano, no está garantizado.
-- Licencia OSL-3.0: permite uso comercial pero impone obligaciones de compartir modificaciones bajo la misma licencia; revisar términos antes de producción.
-- Modelo experimental de investigación: sin benchmarks, sin evaluación independiente y con adopción muy baja (0 likes, ~2145 descargas).
-- El marco teórico "Discrepancy Calculus" que rodea al modelo no cuenta con validación por pares más allá de los DOI del propio autor; tratarlo como contexto especulativo.
-- Posibles sesgos heredados de los datasets de SFT (Alpaca, OpenO1, STEM-5K) y de los modelos base Gemma-3 y Qwen-3.
-- La fusión de pesos entre familias distintas puede producir comportamientos impredecibles en tareas fuera del dominio de entrenamiento.
-- El tamaño del repo (12.0 GB) frente a un modelo de ~1B sugiere que puede contener checkpoints de entrenamiento además de los pesos finales; verificar antes de desplegar.
+- Riesgo de alucinación: la propia model card advierte que el modelo puede alucinar.
+- No apto para decisiones críticas: el autor lo desaconseja explícitamente para usos médicos, legales, financieros o de seguridad crítica.
+- Idioma: entrenado exclusivamente en inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- Contexto: aunque incorpora YaRN, no se especifica la ventana efectiva ni se han publicado evaluaciones de extrapolación.
+- Licencia OSL-3.0: impone obligaciones de copyleft sobre obras derivadas y puede condicionar el uso comercial; conviene revisar los términos antes de integrarlo en productos.
+- Procedencia experimental: el modelo surge de un merge de pesos entre dos arquitecturas distintas y de un SFT breve (en torno a 1.150 pasos totales), por lo que su robustez y coherencia no están validadas con benchmarks públicos.
+- Ecosistema limitado: sin variantes GGUF ni cuantizaciones publicadas, y con cero "likes" en Hugging Face, el soporte comunitario es mínimo.
+- Marco teórico no validado: las referencias a "Discrepancy Calculus" no vienen acompañadas de métricas reproducibles en la model card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Qemma-redux
 - Modelo base: https://huggingface.co/reaperdoesntknow/Qemma-sft
 - Perfil del autor: https://huggingface.co/reaperdoesntknow
-- Paper Discrepancy Calculus: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)
+- Discrepancy Calculus: Foundations and Core Theory: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)
 - Structure Over Scale: https://huggingface.co/reaperdoesntknow/Structure-Over-Scale (DOI: 10.57967/hf/8165)
 - Three Teachers to Dual Cognition: https://huggingface.co/reaperdoesntknow/DualMind_Methodolgy (DOI: 10.57967/hf/8184)
+- Repositorio TRL: https://github.com/huggingface/trl
 - Dataset O1-OPEN/OpenO1-SFT: https://huggingface.co/datasets/O1-OPEN/OpenO1-SFT
 - Dataset yahma/alpaca-cleaned: https://huggingface.co/datasets/yahma/alpaca-cleaned
 - Dataset Jackrong/gpt-oss-120b-reasoning-STEM-5K: https://huggingface.co/datasets/Jackrong/gpt-oss-120b-reasoning-STEM-5K
-- Repositorio TRL: https://github.com/huggingface/trl

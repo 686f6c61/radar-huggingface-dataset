@@ -2,54 +2,54 @@
 
 ## Resumen
 
-El modelo `opd-teacher-R1Distill-Differentiate-step149` es un ajuste fino de `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B` publicado por el usuario davidheineman en Hugging Face. Se trata de un "teacher" (modelo profesor) entrenado especificamente para tareas de derivacion matematica, dentro de un flujo de destilacion on-policy (OPD, On-Policy Distillation). El modelo forma parte de la coleccion RLVE OPD Teachers, un conjunto de profesores especializados por entorno que se usan para transferir capacidad de razonamiento a modelos estudiantes mas pequenos.
+El modelo `opd-teacher-R1Distill-Differentiate-step149` es un ajuste fino (fine-tune) del modelo `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B`, publicado por el usuario davidheineman en Hugging Face. Se trata de un "teacher model" (modelo profesor) entrenado específicamente para una tarea de razonamiento llamada "Differentiate", dentro de un proyecto de investigación sobre ciencia de los datos de aprendizaje por refuerzo (etiquetado como `science-of-rl-data` y `reinforcement-learning`).
 
-El entrenamiento se realizo con RL (concretamente GRPO) durante 150 pasos sobre prompts de dificultad 0 del entorno `Differentiate`, con cuatro prompts y 16 rollouts por paso, y sin el filtrado de prompts de DAPO. Los pesos publicados corresponden al paso 149. La arquitectura subyacente es la del modelo base, un transformer decoder-only de la familia Qwen2 con aproximadamente 1,78 mil millones de parametros.
+El modelo hereda la arquitectura de DeepSeek-R1-Distill-Qwen-1.5B, es decir, un transformer decoder-only de la familia Qwen2 con aproximadamente 1.777 millones de parámetros (1,78 B), destilado a partir del modelo de razonamiento DeepSeek-R1. El sufijo `step149` del identificador sugiere que corresponde al checkpoint del paso 149 de un proceso de entrenamiento, lo que indica que es un artefacto intermedio de un pipeline de investigación más que un modelo listo para producción.
 
-Su relevancia es fundamentalmente metodologica: no es un modelo de proposito general, sino una pieza de infraestructura de investigacion para experimentos de destilacion. El repositorio tiene 0 descargas y 0 likes, y no se ha publicado model card con detalles de licencia, idiomas o rendimiento.
+Su relevancia es limitada fuera del contexto de investigación del autor: cuenta con 17 descargas y 0 likes, no dispone de model card detallada ni de datos de licencia o idiomas declarados. Resulta útil como pieza de un experimento de RL (posiblemente generación de datos de entrenamiento o destilación), no como modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2, segun tag `qwen2` del repositorio) |
+| Arquitectura | Transformer decoder-only (Qwen2), base DeepSeek-R1-Distill-Qwen-1.5B |
 | Parametros totales | 1.777.088.000 (~1,78 B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base suele emplear 131.072 tokens; dato no confirmado para este ajuste) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; se pueden derivar cuantizaciones a FP16/BF16, INT8 e INT4 con herramientas externas) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF no publicadas por el autor) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (el modelo base es MIT; la licencia de este ajuste no se especifica) |
+| Licencia | no disponible |
 | Formato de pesos | safetensors |
-
-Metadatos adicionales: tamano del repositorio 3,6 GB; pipeline no disponible; creado el 2026-09-30; actualizado el 2026-09-30; grupo de entrenamiento `opd-teachers-r1-nofilter16-20260929-231458`; proyecto de entrenamiento `david-heineman/rl-data-opd-teachers-r1-distil`.
+| Libreria | transformers |
+| Tamano del repositorio | 3,6 GB |
+| Modelo base | deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B |
+| Pipeline | text-generation |
+| Tags | science-of-rl-data, reinforcement-learning, conversational, endpoints_compatible |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base `DeepSeek-R1-Distill-Qwen-1.5B`, un transformer decoder-only autorregresivo de la familia Qwen2 con 1,78 B de parametros. Ese modelo base es a su vez un destilado del modelo de razonamiento DeepSeek-R1 sobre un backbone Qwen, por lo que ya incorpora trazas de razonamiento (cadena de pensamiento) en su comportamiento. El ajuste aqui no modifica la arquitectura: solo actualiza los pesos mediante aprendizaje por refuerzo.
+La arquitectura subyacente es la de DeepSeek-R1-Distill-Qwen-1.5B: un transformer decoder-only de la familia Qwen2 con 1,78 B de parámetros, resultado de destilar las capacidades de razonamiento de DeepSeek-R1 en un modelo Qwen2 pequeño. El modelo aquí publicado es un fine-tune de ese checkpoint base, orientado a la tarea de razonamiento "Differentiate".
 
-El entrenamiento consistio en 150 pasos de GRPO (Group Relative Policy Optimization) sobre el entorno `Differentiate` a dificultad 0, con cuatro prompts por paso y 16 rollouts por paso, sin filtrado de prompts tipo DAPO. El modelo se etiqueta con `rlve`, `grpo` y `opd-teacher`. Su funcion es servir como profesor en un esquema de destilacion on-policy: un estudiante se inicializa desde el mismo modelo base y se le da supervision a nivel de token a partir de las distribuciones del profesor, segun la linea de trabajo de destilacion on-policy y la senal "delta" descritas en la literatura enlazada (OPD2, naver-ai). El resultado es un profesor especializado en un unico entorno de derivacion, no un modelo generalista.
-
-No se especifica en la model card el numero de tokens de entrenamiento, la composicion del dataset mas alla de los prompts de `Differentiate`, ni si se aplicaron fases adicionales de SFT/RLHF/DPO.
+La model card es mínima y solo indica que se trata de "one final reasoning-task teacher trained on Differentiate", dentro de un proyecto etiquetado como ciencia de los datos de RL. No se especifican el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF/DPO, ni detalles del proceso de RL. El identificador `step149` apunta a un checkpoint intermedio de un entrenamiento por pasos. No hay información sobre innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de tipo cadena de pensamiento, heredado del modelo base DeepSeek-R1-Distill-Qwen-1.5B.
-- Resolucion de problemas de derivacion matematica (entorno `Differentiate`), que es el unico dominio sobre el que se ha entrenado especificamente.
-- Formato de salida adecuado para destilacion on-policy: sirve como fuente de distribuciones a nivel de token para entrenar un modelo estudiante.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada; se limita al entorno de entrenamiento.
-- Capacidades multilingues: no disponibles (idiomas no declarados).
-- Capacidades especiales (vision, audio, thinking mode explicito): no disponibles. El comportamiento de razonamiento proviene del destilado base, no de una modificacion arquitectonica.
+- Generación de texto conversacional (tag `conversational`), heredada del modelo base.
+- Razonamiento de tipo "chain-of-thought" mediante etiquetas think, propias de la familia DeepSeek-R1 destilada.
+- Especialización en la tarea de razonamiento "Differentiate" (naturaleza exacta no documentada).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado; el modelo base R1-Distill sí tiene capacidades de razonamiento multi-paso, pero no se confirma su conservación tras este fine-tune.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (visión, audio, thinking mode explícito): no disponible más allá del razonamiento heredado del base.
 
 ## Casos de uso
 
-- Destilacion on-policy de un modelo estudiante: el uso principal y previsto es actuar como profesor que proporciona supervision token a token a un estudiante inicializado desde el mismo modelo base, con el objetivo de transferir comportamiento de razonamiento especializado.
-- Investigacion en aprendizaje por refuerzo: sirve como punto de referencia reproducible de GRPO sobre un entorno unico (150 pasos, 4 prompts y 16 rollouts por paso), util para estudiar la dinamica de entrenamiento por pasos.
-- Estudio de transferencia de razonamiento: permite analizar hasta que punto un profesor entrenado solo en `Differentiate` transfiere capacidad de derivacion frente a un profesor generalista.
-- Generacion de soluciones de derivacion como linea base: se puede usar para producir derivadas simbolicas paso a paso y comparar con otros profesores de la misma coleccion (variante Q2.5I).
-- Experimentos de destilacion multi-profesor: al existir varios profesores por entorno en la coleccion RLVE, este modelo puede combinarse como uno de los senales de un esquema multi-teacher.
-- Evaluacion de tecnicas de RL y destilacion: util como componente controlado en estudios comparativos entre SFT y RL como fuentes de supervision (linea del trabajo Train4Merge).
-- Reproducibilidad de pipelines de RL: dado que expone el paso exacto (step 149) y la configuracion del grupo de entrenamiento, permite reproducir o continuar el entrenamiento desde ese punto.
+- Investigación en ciencia de los datos de RL: el modelo puede emplearse como "teacher" para generar trayectorias de razonamiento en la tarea Differentiate, que luego sirvan para destilar o entrenar modelos estudiantes, que es precisamente el propósito declarado en la model card.
+- Generación de datos sintéticos de razonamiento: al ser un checkpoint especializado en una tarea concreta, puede producir soluciones de referencia para esa tarea y alimentar pipelines de anotación automática.
+- Reproducción de experimentos de destilación: dado que el identificador incluye el paso de entrenamiento (step149), permite reproducir o comparar estados intermedios de un mismo run de RL.
+- Evaluación comparativa de checkpoints: útil para medir la evolución del rendimiento a lo largo del entrenamiento en la tarea Differentiate.
+- Prototipado de asistentes de razonamiento matemático/simbólico: el modelo base destilado de R1 tiene capacidades matemáticas; este fine-tune puede probarse en tareas de derivación o diferenciación simbólica si "Differentiate" se refiere a ello (no confirmado).
+- Fine-tuning posterior: al ser un modelo de 1,78 B en safetensors, cabe en una GPU consumer y puede servir como punto de partida para ajustes adicionales con recursos limitados.
 
 ## Benchmarks y rendimiento
 
@@ -57,41 +57,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,6 GB en BF16/FP16 (los pesos ocupan ~3,56 GB), en torno a 1,8 GB en INT8 y alrededor de 1 GB en INT4.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para BF16; una RTX 3060 (12 GB), RTX 4070, RTX 4090 o superiores son mas que suficientes. Para lotes grandes o contexto largo, A100/H100 aportan margen.
-- Cabe en GPU de consumo: si, con holgura. Modelo de 1,78 B apto para practicamente cualquier GPU consumer moderna.
-- Opciones de despliegue: transformers (PyTorch), vLLM, TGI, Ollama y llama.cpp (previo paso a GGUF, ya que el repositorio solo contiene safetensors). Tambien puede cargarse como modelo profesor en pipelines de destilacion personalizados.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en FP16/BF16: ~3,6 GB de pesos, más overhead de activaciones y caché KV; en la práctica, unos 4-6 GB según longitud de contexto.
+- VRAM estimada en cuantización de 8 bits: ~2 GB de pesos; en 4 bits: ~1 GB de pesos (cuantizaciones no publicadas por el autor, pero generables con herramientas estándar).
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16 (RTX 3060 Ti, RTX 4060, RTX 4090); A100/H100 no necesarias para este tamaño.
+- Cabe en GPU consumer: sí, en la mayoría de GPUs modernas con 8 GB o más.
+- Opciones de despliegue: transformers (soporte nativo declarado), text-generation-inference (tag `endpoints_compatible`), y potencialmente llama.cpp/Ollama/vLLM tras conversión a los formatos correspondientes (no verificadas por el autor).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| opd-teacher-R1Distill-Differentiate-step149 (este) | 1,78 B | no disponible | Derivacion (entorno `Differentiate`, dificultad 0) | no disponible | Hugging Face, 0 descargas |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B (base) | 1,78 B | no disponible en esta ficha | Razonamiento general | MIT (modelo base) | Hugging Face |
-| davidheineman/opd-teacher-Q2.5I-Differentiate-step149 | ~1,5 B (Qwen 2.5 1.5B Instruct) | no disponible | Derivacion (mismo entorno, base instruct) | no disponible | Hugging Face / Featherless |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| opd-teacher-R1Distill-Differentiate-step149 | ~1,78 B | no disponible | no disponible | Hugging Face (17 descargas) |
+| deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B (base) | ~1,78 B | no disponible en esta ficha | MIT (según el modelo base original) | Hugging Face, ampliamente usado |
+| Qwen2.5-1.5B-Instruct | ~1,5 B | 32.768 tokens (según versión) | Apache 2.0 (según versión) | Hugging Face, ampliamente usado |
+| deepseek-ai/DeepSeek-R1-Distill-Qwen-7B | ~7 B | no disponible en esta ficha | MIT (según modelo original) | Hugging Face |
 
-La comparacion con otros profesores de la coleccion RLVE (por ejemplo los entrenados sobre 32 de los 400 entornos) y con alternativas del mismo tamano dentro de la familia Qwen no puede completarse con rendimiento numerico porque no se han publicado benchmarks.
+El modelo aquí descrito es esencialmente una variante especializada del primero de los comparables; frente a Qwen2.5-1.5B-Instruct o al distil de 7 B, carece de documentación pública de rendimiento, licencia e idiomas, por lo que la comparación cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- Especializacion extrema: el modelo se ha entrenado unicamente sobre el entorno `Differentiate` a dificultad 0; su utilidad fuera de ese dominio es limitada y no se puede asumir comportamiento generalista.
-- No hay model card detallada: faltan datos sobre licencia, idiomas, composicion del dataset y regimen de entrenamiento completo, lo que dificulta evaluar su idoneidad en produccion.
-- Licencia de uso comercial indeterminada: aunque el modelo base es MIT, este ajuste no declara licencia, por lo que el uso comercial no esta garantizado.
-- Riesgo de alucinacion: no evaluado; se hereda el riesgo tipico de los modelos de razonamiento destilados, que pueden generar pasos de derivacion plausibles pero incorrectos.
-- Sin datos de sesgo: no se ha publicado ningun analisis de sesgos.
-- Repositorio practicamente sin uso: 0 descargas y 0 likes, sin evidencia de validacion por parte de la comunidad.
-- Orientado a investigacion: concebido como componente de un pipeline de destilacion, no como endpoint de inferencia para usuarios finales.
-- Pesos solo en safetensors: para desplegarlo en llama.cpp u Ollama hay que convertir previamente a GGUF.
-- Sin confirmacion de contexto: la longitud de contexto efectiva no se declara; no se debe asumir la del modelo base sin verificacion.
+- Licencia no declarada: no se puede confirmar si el uso comercial está permitido; conviene consultar la licencia del modelo base (DeepSeek-R1-Distill-Qwen-1.5B) antes de cualquier uso en producción.
+- Idiomas no declarados: se desconoce el soporte multilingüe real tras el fine-tune.
+- Model card mínima: no hay información sobre dataset, proceso de entrenamiento ni evaluación, lo que impide validar su calidad.
+- Checkpoint intermedio (`step149`): puede no representar el estado final óptimo del entrenamiento y presentar un rendimiento inestable.
+- Riesgo de alucinación: inherente a los modelos de la familia R1-Distill, especialmente en razonamiento largo; no hay evaluación publicada que lo cuantifique.
+- Sesgos: no documentados; se heredan los del modelo base y los del dataset de fine-tune, desconocido.
+- Uso previsto de investigación: por su naturaleza de "teacher model" en un pipeline de RL, no está pensado para despliegue directo en producción.
+- Sin cuantizaciones oficiales ni datos de latencia/throughput: requiere validación propia antes de integrarlo en sistemas reales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/davidheineman/opd-teacher-R1Distill-Differentiate-step149
-- Coleccion RLVE OPD Teachers: https://huggingface.co/collections/davidheineman/rlve-opd-teachers
-- Perfil del autor: https://huggingface.co/davidheineman
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
-- Modelo hermano (base Qwen 2.5 1.5B Instruct): https://featherless.ai/models/davidheineman/opd-teacher-Q2.5I-Differentiate-step149
-- Paper de entornos RLVE: https://arxiv.org/abs/2511.07317
-- On-Policy Delta distillation (OPD2, naver-ai): https://github.com/naver-ai/opd2
-- Train4Merge, estudio de RL frente a SFT como profesores: https://arxiv.org/abs/2609.32303
+- Perfil del autor: https://huggingface.co/davidheineman

@@ -2,96 +2,100 @@
 
 ## Resumen
 
-SmolVLM2 es una familia de modelos multimodales ligeros publicada por Hugging Face, con variantes de 256M, 500M y 2.2B parámetros. Cada modelo combina un codificador de imagen SigLIP con un decodificador de texto SmolLM2 siguiendo la arquitectura Idefics3. Esta ficha corresponde al preset `smolvlm2_256m_video_instruct`, la variante más pequeña de la familia, con 256,48M de parámetros, empaquetada y distribuida por el equipo de Keras a través de KerasHub para su uso con el backend de Keras (JAX, TensorFlow o PyTorch).
+SmolVLM2 es una familia de modelos multimodales ligeros publicada por Hugging Face, disponible en tamanos de 256M, 500M y 2.2B parametros. Cada modelo combina un codificador de imagen SigLIP con un decodificador de texto SmolLM2, siguiendo la arquitectura Idefics3. El modelo que nos ocupa, `smolvlm2_256m_video_instruct`, es la variante mas pequena (256,48M parametros) y esta ajustada por instrucciones para comprension de imagenes y video. Acepta texto, imagenes (una o varias) y fotogramas de video intercalados, y genera texto.
 
-El modelo acepta como entrada texto intercalado, una o varias imágenes y fotogramas de vídeo, y genera texto. Está ajustado por instrucciones para comprensión de imagen y vídeo, lo que lo orienta a tareas de subtitulado, respuesta visual a preguntas, comprensión de documentos y gráficos, y detección de momentos destacados en vídeo. Su interés actual reside en que ofrece capacidades multimodales en un rango de tamaño que cabe en hardware muy limitado, lo que facilita el despliegue en dispositivos de borde y entornos con pocos recursos.
+La relevancia de esta ficha concreta es que se trata de la implementacion en KerasHub del modelo original de Hugging Face: los pesos estan empaquetados para su uso con la libreria `keras-hub`, lo que permite cargarlos y ejecutarlos sobre cualquiera de los backends de Keras 3 (JAX, PyTorch, TensorFlow). Esto facilita la integracion en pipelines existentes de Keras y el despliegue en entornos con recursos limitados.
 
-La relevancia de este preset concreto es doble: por un lado, demuestra la portabilidad del modelo original de Hugging Face al ecosistema KerasHub, con código de modelo publicado bajo Apache 2.0; por otro, al ser la variante más pequeña, sirve como punto de entrada de bajo coste para experimentar con pipelines multimodales texto-imagen-vídeo sin infraestructura dedicada. El modelo no genera imágenes ni vídeo.
+El modelo esta pensado para tareas como subtitulado de imagenes y video, respuesta a preguntas visuales, comprension de documentos y graficos, y deteccion de momentos destacados en video, todo ello en hardware modesto. No genera imagenes ni video. El publicador indica que no esta destinado a decisiones de alto impacto que afecten al bienestar o al sustento de una persona.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Idefics3 (codificador de visión SigLIP-B/16 + decodificador de texto SmolLM2) |
-| Parámetros totales | 256,48M |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Multimodal Idefics3: codificador de vision SigLIP-B/16 + decodificador de texto SmolLM2 |
+| Parametros totales | 256,48M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (la model card no la declara; los ejemplos usan `max_length` de hasta 2048 tokens) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (pesos); código Keras bajo Apache 2.0 |
-| Formato de pesos | no disponible (distribuido vía preset de KerasHub; el repositorio ocupa 1,0 GB) |
+| Licencia | Apache 2.0 (pesos); codigo Keras bajo Apache 2 |
+| Formato de pesos | checkpoints de KerasHub (repo de 1,0 GB); no se indica GGUF ni safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Idefics3: un codificador visual SigLIP-B/16 que proyecta las imágenes y los fotogramas de vídeo a un espacio de embeddings que el decodificador de texto SmolLM2 consume junto con los tokens de texto. La variante de 256M emplea el codificador SigLIP-B/16 y un decodificador SmolLM2 de menor tamaño, a diferencia del modelo de 2.2B, que usa SigLIP-SO400M y SmolLM2-1.7B. El modelo está ajustado por instrucciones para tareas de imagen y vídeo, e ingiere entradas intercaladas de texto, imágenes múltiples y fotogramas de vídeo.
+El modelo sigue la arquitectura Idefics3: un codificador visual SigLIP-B/16 procesa las imagenes, que se dividen en varios recortes, cada uno de los cuales consume `image_seq_len` tokens en la secuencia del decodificador. El decodificador de texto es un SmolLM2 de menor tamano. La entrada admite texto, imagenes y fotogramas de video intercalados; el video se pasa como un array de forma `(num_frames, height, width, 3)` y se marca con el placeholder de video, acompanado de metadatos como los FPS. La entrada de video es solo para inferencia.
 
-No se dispone en la información proporcionada del número de tokens de entrenamiento, de la composición del dataset ni de si se aplicaron técnicas de RLHF o DPO en el ajuste. Tampoco se detallan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. La model card remite al paper de SmolVLM2 (arXiv:2504.05299) y a la model card del modelo original de Hugging Face para benchmarks, fuentes de datos y casos de uso previstos, que no se incluyen en esta ficha.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal. Lo que si se explicita es el ajuste por instrucciones para comprension de imagen y video, y que el modelo es solo de generacion de texto (no genera imagenes ni video).
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen: subtitulado, respuesta visual a preguntas y descripción de contenido visual.
-- Comprensión de vídeo: procesa fotogramas de vídeo como entrada, lo que permite tareas de resumen y detección de momentos destacados.
-- Entrada multi-imagen: acepta varias imágenes intercaladas con texto en una misma petición.
-- Comprensión de documentos y gráficos: lectura de contenido visual estructurado y extracción de información.
-- Ajuste por instrucciones: responde a indicaciones en formato conversacional (etiquetas tipo `<|im_start|>User:`).
-- Generación solo de texto: no produce imágenes ni vídeo.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo de razonamiento explícito (thinking mode), audio o visión especializada: no disponible.
+- Generacion de texto condicionada por imagen, multiples imagenes y video.
+- Respuesta a preguntas visuales (VQA) sobre una o varias imagenes.
+- Subtitulado y descripcion de imagenes y de fotogramas de video.
+- Comprension de documentos y graficos.
+- Deteccion de momentos destacados en video.
+- Procesamiento de prompts por lotes (batched prompts) mediante `generate()`.
+- Muestreo configurable: greedy por defecto, y samplers como top-k y top-p con temperatura.
+- Ajuste fino sobre un lote de texto mediante `fit()`.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, audio): no disponible.
 
 ## Casos de uso
 
-- Subtitulado automático de imágenes en catálogos de producto: el modelo genera descripciones textuales a partir de una imagen de entrada, adecuado para etiquetar grandes volúmenes de fichas en hardware modesto gracias a sus 256M de parámetros.
-- Respuesta visual a preguntas en asistentes de accesibilidad: un usuario sube una imagen y formula una pregunta en lenguaje natural; el modelo responde en texto, lo que permite integrarlo en aplicaciones móviles o de escritorio con recursos limitados.
-- Resumen de vídeo y detección de momentos destacados: procesando secuencias de fotogramas, el modelo puede describir el contenido de un clip o señalar fragmentos relevantes, útil en herramientas de edición y archivado de vídeo.
-- Comprensión de documentos y gráficos: extracción de información de capturas de pantalla, tablas e infografías para tareas de digitalización y enriquecimiento de datos, con la ventaja de que el modelo cabe en entornos sin GPU dedicada.
-- Prototipado rápido de pipelines multimodales: al estar disponible como preset de KerasHub, permite escribir una vez el código y ejecutarlo sobre JAX, TensorFlow o PyTorch, lo que acelera la experimentación y la comparación de backends.
-- Despliegue en dispositivos de borde y entornos embebidos: su tamaño reducido (repositorio de 1,0 GB) facilita la inferencia en portátiles, mini-PC y dispositivos con memoria limitada donde modelos multimodales mayores no caben.
-- Filtrado y moderación de contenido visual: clasificación y descripción de imágenes subidas por usuarios para detectar contenido no deseado antes de su publicación, aprovechando la latencia baja esperable en un modelo de este tamaño.
+- Subtitulado automatico de imagenes en catalogos de producto: el modelo recibe una imagen y genera una descripcion textual, adecuado por su bajo coste computacional para procesar lotes grandes.
+- Respuesta a preguntas sobre documentos y graficos: se le pasa la imagen de un grafico o una pagina escaneada y se le pregunta por valores o tendencias concretas, aprovechando la comprension visual del codificador SigLIP.
+- Descripcion de video para accesibilidad: se extraen fotogramas a una tasa de FPS configurable y se pasan como array junto con el placeholder de video para generar una narracion textual.
+- Deteccion de momentos destacados en video: analizando secuencias de fotogramas, el modelo puede describir que ocurre en cada tramo y ayudar a localizar escenas relevantes.
+- Asistente visual en dispositivos con recursos limitados: al tener solo 256M parametros, puede ejecutarse en entornos donde modelos multimodales mayores no caben, integrado via KerasHub sobre JAX, PyTorch o TensorFlow.
+- Prototipado rapido de pipelines multimodales en Keras: al cargarse con `from_preset()`, permite experimentar con entrada de imagen y video y ajuste fino ligero sin salir del ecosistema Keras.
+- Clasificacion y anotacion semiautomatica de imagenes en investigacion: generar descripciones para conjuntos de datos de imagen antes de una revision humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 256,48M de parámetros, los pesos en precisión completa (fp32) ocuparían aproximadamente 1,0 GB, y en fp16/bf16 alrededor de 0,5 GB, a lo que habría que sumar la memoria del codificador visual y de las activaciones.
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, el modelo es apto para GPUs de consumo, pero no se detallan modelos concretos.
-- ¿Cabe en GPU de consumo? Sí, por su tamaño, aunque no se especifican modelos ni configuraciones validadas.
-- Opciones de despliegue: KerasHub con backends JAX, TensorFlow o PyTorch (instalación vía `pip install -U keras-hub keras`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 256,48M parametros y un repo de 1,0 GB, el modelo es muy ligero y cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: no especificadas en la informacion; por tamano, es apto para GPUs de consumo como RTX 3060, RTX 4060 o superiores, y para aceleradores en la nube (A100, H100) sin problema de capacidad.
+- Cabe en GPU de consumo: si, por el reducido numero de parametros.
+- Opciones de despliegue: KerasHub (`keras_hub.models.SmolVLM2CausalLM.from_preset`) sobre backends JAX, PyTorch o TensorFlow. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| smolvlm2_256m_video_instruct (este modelo) | 256,48M | no disponible | Apache 2.0 | KerasHub (preset) |
-| smolvlm2_500m_video_instruct | 507,48M | no disponible | Apache 2.0 | KerasHub (preset) |
-| smolvlm2_2.2b_instruct | 2,25B | no disponible | Apache 2.0 | KerasHub (preset) |
+| smolvlm2_256m_video_instruct (esta ficha) | 256,48M | no disponible | Apache 2.0 | KerasHub |
+| smolvlm2_500m_video_instruct | 507,48M | no disponible | Apache 2.0 | KerasHub |
+| smolvlm2_2.2b_instruct | 2,25B | no disponible | Apache 2.0 | KerasHub |
 
-Las tres variantes comparten familia, licencia y arquitectura base (Idefics3), diferenciándose en tamaño y en el codificador visual empleado: las variantes de 256M y 500M usan SigLIP-B/16, mientras que la de 2.2B usa SigLIP-SO400M con decodificador SmolLM2-1.7B. No se dispone de datos de rendimiento comparativo entre ellas en la información proporcionada.
+Los tres pertenecen a la misma familia SmolVLM2 y comparten arquitectura Idefics3; se diferencian en el tamano del codificador y del decodificador. El de 2.2B usa SigLIP-SO400M y SmolLM2-1.7B, mientras que el de 256M y el de 500M usan SigLIP-B/16 con un decodificador SmolLM2 menor. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El editor declara que el modelo no está destinado a decisiones de alto impacto que afecten al bienestar o al sustento de una persona.
-- No genera imágenes ni vídeo; su salida es exclusivamente texto.
-- Riesgo de alucinación: no se documenta en la información disponible, pero es un riesgo inherente a los modelos generativos de este tipo; conviene validar las salidas en producción.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están documentados en la información disponible.
-- Licencia: los pesos se publican bajo Apache 2.0 y el código Keras bajo Apache 2.0, lo que permite uso comercial; conviene verificar los términos del modelo original de Hugging Face del que deriva este preset.
-- Al ser un modelo de 256M de parámetros, su capacidad de razonamiento y su precisión en tareas complejas serán previsiblemente inferiores a las de variantes mayores de la misma familia; no se han publicado métricas que lo cuantifiquen.
-- La model card indica que los checkpoints se estaban subiendo en el momento de su publicación, por lo que la disponibilidad de algunos presets puede haber sido parcial.
+- No genera imagenes ni video; solo produce texto.
+- El publicador declara que no esta destinado a decisiones de alto impacto que afecten al bienestar o al sustento de una persona.
+- Riesgo de alucinacion: no documentado de forma explicita, pero inherente a los modelos generativos de este tipo.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Limitaciones de contexto e idioma: no declaradas; los ejemplos de la model card usan `max_length` de hasta 2048 tokens, y el coste en tokens de cada imagen depende de `image_seq_len`, por lo que conviene mantener `max_length` amplio.
+- La entrada de video es solo para inferencia, no para entrenamiento.
+- El prompt debe contener exactamente un placeholder de imagen cuando se pasa una imagen.
+- Licencia Apache 2.0 para los pesos, lo que permite uso comercial; el codigo Keras se distribuye bajo Apache 2.
+- Los checkpoints estaban en proceso de subida segun la model card, y la tabla de presets remite al PR #3096 de KerasHub; conviene verificar la disponibilidad efectiva del preset antes de usarlo en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/keras/smolvlm2_256m_video_instruct
-- Model card del modelo original: https://huggingface.co/HuggingFaceTB/SmolVLM2-2.2B-Instruct
-- Paper de SmolVLM2: https://arxiv.org/abs/2504.05299
-- Guía de inicio de KerasHub: https://keras.io/guides/keras_hub/getting_started/
-- Guía de publicación de modelos de KerasHub: https://keras.io/guides/keras_hub/upload/
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Licencia del código Keras: https://github.com/keras-team/keras-hub/blob/master/LICENSE
-- Keras: https://keras.io/
+- Hugging Face: https://huggingface.co/keras/smolvlm2_256m_video_instruct
+- Model card original de SmolVLM2: https://huggingface.co/HuggingFaceTB/SmolVLM2-2.2B-Instruct
+- Documentacion de la API SmolVLM2 en Keras: https://keras.io/keras_hub/api/models/smolvlm2/
+- Guia de inicio de KerasHub: https://keras.io/guides/keras_hub/getting_started/
+- Guia de publicacion de modelos de KerasHub: https://keras.io/guides/keras_hub/upload/
 - Codificador SigLIP: https://huggingface.co/collections/google/siglip-659d5e62f0ae1a57ae0e83ba
 - Decodificador SmolLM2: https://huggingface.co/collections/HuggingFaceTB/smollm2-6723884218bcda64b34d7db9
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Licencia del codigo KerasHub: https://github.com/keras-team/keras-hub/blob/master/LICENSE
+- Keras: https://keras.io/
+- Keras 3: https://keras.io/keras_3/

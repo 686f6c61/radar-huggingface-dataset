@@ -2,93 +2,103 @@
 
 ## Resumen
 
-`CharlesZhang-USTC/snf_experiments` es un repositorio alojado en Hugging Face por el usuario CharlesZhang-USTC, publicado el 18 de septiembre de 2026 y actualizado por última vez ese mismo dia segun los metadatos de la plataforma. El repositorio tiene un tamano de 0,1 GB, licencia CC-BY-4.0 y registra 0 descargas y 0 likes en el momento de la consulta. No declara pipeline, idiomas soportados ni ninguna etiqueta descriptiva mas alla de la licencia y la region (`region:us`).
+`snf_experiments` no es un modelo de lenguaje, sino un paquete de experimentación reproducible publicado en Hugging Face por CharlesZhang-USTC. Contiene el código, los scripts de orquestación y las recetas de entorno necesarias para ejecutar un protocolo comparativo sobre cinco modelos generativos distintos: Meissonic, Self Forcing, MoMask, SD3.5 Medium y la versión original de Show-o. El objetivo es estudiar el comportamiento de mecanismos de control y ordenación de commits en modelos de difusión enmascarada y de generación de vídeo causal, dentro de un marco experimental unificado.
 
-La model card asociada contiene unicamente el bloque de metadatos con la licencia; no incluye descripcion, arquitectura, numero de parametros, datos de entrenamiento ni instrucciones de uso. La busqueda web realizada no ha devuelto ningun resultado relacionado con este repositorio: los enlaces recuperados corresponden a sitios de minijuegos en turco y no guardan ninguna relacion con el proyecto.
+El paquete se distribuye como contexto de construcción de una imagen Docker basada en CUDA 12.8.1, Ubuntu 22.04, Python 3.10 y PyTorch 2.7.1/cu128, pensada para ejecutarse en Linux x86_64 con cuatro GPU RTX PRO 6000 de 96 GB. Los pesos de los modelos no se incluyen: se descargan en tiempo de ejecución desde Hugging Face (o Google Drive, en el caso de MoMask) y se montan en el contenedor mediante volúmenes. La licencia declarada del repositorio es CC-BY-4.0.
 
-Por tanto, no es posible confirmar que se trate de un modelo de lenguaje desplegable ni caracterizarlo tecnicamente. El nombre del repositorio sugiere un espacio de experimentos personales, pero esto es una interpretacion del identificador y no un dato verificado. Cualquier evaluacion o uso en produccion requeriria contactar con el autor para obtener documentacion adicional.
+Es relevante ahora porque documenta de forma explícita el estado de validación: el autor indica que solo se han ejecutado comprobaciones de CPU e integridad de código fuente, y que la construcción de la imagen y la aceptación con inferencia real en GPU están pendientes. El repositorio funciona, por tanto, como material metodológico y de infraestructura reproducible, no como un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea una arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | no disponible |
-| Tamano del repositorio | 0,1 GB |
-| Pipeline declarado | no disponible |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | No aplica (paquete de experimentación); agrupa Meissonic, Self Forcing, MoMask, SD3.5 Medium y Show-o |
+| Parametros totales | No disponible (depende de cada modelo incluido) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | CC-BY-4.0 (repositorio); los modelos vendorizados conservan sus licencias originales |
+| Formato de pesos | Pesos descargados en tiempo de ejecución (Hugging Face y Google Drive); no se incluyen en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer, una mezcla de expertos (MoE), un modelo de espacio de estados (SSM), una arquitectura hibrida o cualquier otra variante. Tampoco se documenta el numero de parametros, la longitud de contexto, la tokenizacion ni la estrategia de atencion empleada.
+El repositorio no entrena ningún modelo. Su función es empaquetar cuatro proyectos oficiales de código fuente en `vendor/`, con sus licencias, y una implementación de SD3.5 Medium que se instala mediante Diffusers 0.31.0 fijado. El fichero `sources.lock.json` registra los commits upstream y `sources.manifest.json` verifica 397 ficheros de origen. La capa base comparte CUDA y PyTorch entre modelos, mientras que Show-o utiliza un entorno virtual separado con versiones antiguas de Transformers y Diffusers para aislar procesos.
 
-Respecto al entrenamiento, no hay datos sobre el volumen de tokens, la composicion del corpus, el uso de tecnicas de alineacion como RLHF, DPO o similares, ni sobre innovaciones tecnicas concretas. El unico dato objetivo es el tamano del repositorio (0,1 GB), que limita el volumen total de ficheros almacenados, pero no permite deducir el numero de parametros ni el formato de los pesos, ya que podria contener desde un modelo pequeno en precision completa hasta un conjunto de checkpoints parciales, configuraciones o artefactos de experimentacion. No se dispone de informacion sobre articulos tecnicos, informes de entrenamiento ni notas de version.
+El diseño experimental incluye un planificador de tareas, control de semillas, ejecución con reanudación, calibración isotónica en conjuntos held-out y diagnósticos de calidad (CLIP, LPIPS y métricas de velocidad, aceleración y jerk para movimiento). El escalado previsto es de 27.000 generaciones en el experimento principal, con barridos adicionales en el perfil completo. La orquestación distribuye tareas independientes entre las cuatro GPU, con un worker por GPU y sin paralelismo tensorial dentro de un mismo modelo. No se documentan datos de entrenamiento, número de tokens ni procesos de RLHF o DPO, porque el paquete no entrena modelos.
 
 ## Capacidades
 
-No es posible enumerar capacidades concretas del modelo. La informacion disponible no incluye ninguna descripcion funcional, ejemplos de uso, resultados de evaluacion ni documentacion de la API.
-
-Los unicos elementos verificables son administrativos: el repositorio existe, tiene licencia CC-BY-4.0, ocupa 0,1 GB y no declara pipeline ni idiomas. En consecuencia, se desconoce si el artefacto soporta:
-
-- Generacion de texto, razonamiento, codigo o matematicas.
-- Tool calling o function calling.
-- Flujos agénticos o razonamiento multi-paso.
-- Capacidades multilingues y que idiomas cubriria.
-- Modalidades adicionales como vision, audio o modo de razonamiento explicito (thinking).
-- Servicio mediante endpoints de inferencia de Hugging Face.
+- Ejecución reproducible de cinco pipelines generativos: imagen (Meissonic, SD3.5 Medium, Show-o), vídeo causal (Self Forcing) y movimiento humano (MoMask).
+- Comparación controlada de órdenes de commit en modelos de difusión enmascarada: confianza primero, aleatorio, objetivo primero y objetivo al final, con la misma semilla y el mismo presupuesto de llamadas.
+- Estudio de inyección de prefijos y guiado en Self Forcing, incluyendo la variante de prefijo completo y el guiado débil.
+- Comparación de inyección de estado síncrona frente a guiado predictivo en SD3.5, como control sin commits permanentes.
+- Barridos de pasos de denoising (8, 18, 32 y 64) y entradas de sesgo logit discreto para modelos enmascarados.
+- Reintento de ruido de referencia con semilla de generación fija y comparación de liberación blanda y dura.
+- Remuestreo de candidatos completos (2, 4 y 8 veces) con selección por distancia a la región de referencia y registro del total de llamadas.
+- Reversión limitada de bloques en Self Forcing (1, 2 y 4 bloques) con reinicio mediante la interfaz oficial `initial_latent` y registro de refrescos de caché.
+- Calibración isotónica en conjunto de desarrollo y evaluación en conjunto de test con beta solicitado, sin truncar objetivos inalcanzables.
+- Diagnósticos de calidad: CLIP, LPIPS de imagen y métricas cinemáticas de movimiento.
+- Renderizado de vídeo de movimiento mediante proyección ortogonal de articulaciones XYZ reales, sin depender del exportador BVH antiguo.
+- Sondas de acoplamiento KL con estado fijado para modelos enmascarados de imagen, movimiento y Show-o.
+- Reanudación de ejecuciones, parada controlada mediante fichero `STOP` y rechazo de mezcla de resultados cuando cambia la identidad del run.
 
 ## Casos de uso
 
-No se pueden proponer casos de uso concretos y realistas sin documentacion tecnica que acredite las capacidades del artefacto. Enumerar escenarios de produccion (atencion al cliente, generacion de codigo, analisis documental, etc.) implicaria asumir arquitectura, contexto, licencia de uso efectiva y rendimiento, y ninguno de esos datos esta disponible. Cualquier lista de este tipo seria especulativa y, por tanto, inutil para un desarrollador que necesite evaluar el modelo.
-
-Para poder derivar casos de uso seria necesario obtener, como minimo:
-
-- Naturaleza del contenido del repositorio (pesos, checkpoints intermedios, datos o scripts).
-- Numero de parametros y arquitectura, para estimar requisitos de inferencia.
-- Longitud de contexto y ventana efectiva.
-- Idiomas y dominio de especializacion.
-- Existencia de ajuste por instrucciones o de alineacion.
-- Formato de pesos y compatibilidad con runtimes estandar.
-- Confirmacion de que la licencia CC-BY-4.0 se aplica tambien a los pesos y no solo a la documentacion.
+- Reproducción de experimentos académicos sobre ordenación de commits: el paquete implementa de forma explícita los cuatro órdenes de commit con la misma semilla y presupuesto, lo que permite replicar comparativas entre modelos de difusión enmascarada sin reescribir la lógica de control.
+- Evaluación comparativa de modelos generativos de imagen: Meissonic, SD3.5 Medium y Show-o comparten el mismo formato de tareas y las mismas métricas de diagnóstico, lo que facilita tablas comparativas homogéneas.
+- Investigación en generación de vídeo causal: Self Forcing se ejecuta con orden causal nativo y permite medir el efecto de la inyección de prefijos y de la reversión de bloques con contabilidad exacta de llamadas al denoiser.
+- Estudio de generación de movimiento humano: MoMask se integra con referencias en el formato original de HumanML3D (`[196,263]`), con validación estricta de dimensiones y sin reescalado silencioso.
+- Calibración de mecanismos de control: el flujo `held-out isotonic` permite fijar la intensidad de guiado en desarrollo y medir el error en test, útil para estudiar la transferibilidad de parámetros de control.
+- Infraestructura reproducible en clúster: los scripts `build.sh`, `start.sh`, `run_all.sh` y `validate_gpu.sh` permiten desplegar el conjunto en servidores de alquiler con cuatro GPU y reanudar ejecuciones interrumpidas.
+- Auditoría de integridad de dependencias: `sources.manifest.json` y los commits fijados permiten verificar que el código vendorizado coincide con las versiones upstream declaradas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-No hay datos de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion, y tampoco se dispone de comparaciones con modelos de referencia. No se deben inferir cifras a partir del nombre del repositorio ni del tamano de los ficheros.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye puntuaciones de MMLU, HumanEval, GSM8K, FID, FVD ni métricas oficiales de HumanML3D; el propio autor indica que la evaluación FID/FVD y la suite oficial de recuperación de HumanML3D aún no están implementadas. El conjunto `tasks.curated.jsonl` (60 tareas de imagen, 60 temporales y 8 de desarrollo) es una colección propia del autor y no debe presentarse como resultado de benchmark público.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Sin conocer el numero de parametros ni el formato de pesos, no es posible calcular el consumo de memoria en ninguna cuantizacion.
-- GPU recomendadas: no disponible. No se puede determinar si el artefacto requiere aceleradores de centro de datos (A100, H100) o si cabe en hardware de consumo.
-- Compatibilidad con GPU de consumo: no verificable. El unico dato objetivo es que el repositorio ocupa 0,1 GB, lo que acota el tamano de los ficheros almacenados, pero no permite concluir que exista un modelo ejecutable ni con que precision esta guardado.
-- Opciones de despliegue: no disponible. No se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama, TGI, TensorRT-LLM ni con la libreria Transformers.
-- Latencia y throughput: no disponibles. No hay mediciones publicadas ni parametros suficientes para estimarlas.
+- GPU: cuatro RTX PRO 6000 de 96 GB como configuración objetivo declarada. El paquete no documenta requisitos para configuraciones menores.
+- VRAM estimada: no disponible por modelo; el autor no publica cifras de memoria por pipeline. El resultado de cada tarea registra el consumo de VRAM observado en `result.json`.
+- Compatibilidad con GPU de consumo: no verificada. El entorno se ha diseñado para CUDA 12.8 y el autor no confirma funcionamiento en RTX 4090 u otras GPU de consumo.
+- Almacenamiento: se recomienda reservar entre 0,5 y 2 TB para resultados del barrido completo, según extrapolación del pilot.
+- Despliegue: imagen Docker con CUDA 12.8.1, Ubuntu 22.04, Python 3.10 y PyTorch 2.7.1/cu128; requiere Docker y NVIDIA Container Toolkit en el host, con un driver compatible con CUDA 12.8.
+- Paralelismo: un worker por GPU, sin paralelismo tensorial intra-modelo; las tareas independientes se reparten entre GPUs.
+- Latencia y throughput: no disponibles. El paquete registra el número de llamadas al denoiser (`control_loop_model_evaluations`) y el tiempo de reloj por tarea, pero no publica cifras agregadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables porque se desconoce la categoria del artefacto: no se ha confirmado que sea un modelo de lenguaje, ni su tamano, ni su tarea objetivo, ni su arquitectura. Sin esos ejes no hay una base valida para comparar parametros, contexto, rendimiento, licencia o disponibilidad con alternativas del ecosistema abierto.
+No disponible. El repositorio no es un modelo y no existe una categoría directa de comparación. Como referencia de los componentes que agrupa:
+
+| Componente | Tipo | Funcion en el paquete | Licencia |
+|---|---|---|---|
+| Meissonic | Difusión enmascarada de imagen | Modelo sujeto a barridos de orden de commit | No disponible en la informacion |
+| Self Forcing | Generación de vídeo causal | Estudio de inyección de prefijos y reversión de bloques | No disponible en la informacion |
+| MoMask | Generación de movimiento humano | Barridos de orden y diagnóstico cinemático | No disponible en la informacion |
+| SD3.5 Medium | Difusión de imagen | Control sin commits permanentes | No disponible en la informacion |
+| Show-o (original) | Modelo multimodal | Rama de generación de imagen | No disponible en la informacion |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene la licencia, sin descripcion, arquitectura, datos de entrenamiento ni instrucciones de uso.
-- Procedencia no verificada: no hay informacion sobre el proceso de entrenamiento, la calidad de los datos ni posibles sesgos, por lo que no se puede evaluar el riesgo de alucinacion ni de contenido sesgado.
-- Naturaleza experimental: el identificador `snf_experiments` apunta a un espacio de experimentacion personal, no a un modelo publicado con garantias de mantenimiento.
-- Trazabilidad nula: 0 descargas y 0 likes indican que el artefacto no ha sido validado por la comunidad.
-- Licencia: se declara CC-BY-4.0, que permite uso comercial con atribucion, pero no se especifica si esa licencia cubre los pesos, los datos o solo la documentacion, ni si existen restricciones adicionales de terceros.
-- Fechas de publicacion y actualizacion atipicas (18 de septiembre de 2026) registradas en los metadatos de la plataforma; conviene verificarlas antes de citarlas.
-- No apto para produccion sin auditoria previa: usarlo en un sistema real requeriria inspeccionar los ficheros, confirmar el formato de pesos y validar el comportamiento en el dominio objetivo.
-- Resultados de busqueda no relevantes: las consultas web asociadas no devolvieron ninguna fuente tecnica relacionada con el repositorio.
+- Estado de validación incompleto: el autor declara que no se ha construido la imagen distribuible ni se ha completado la aceptación con inferencia real en GPU; el entorno es una configuración candidata, no verificada.
+- No es un modelo utilizable directamente: no contiene pesos ni una API de inferencia; requiere descargar pesos y montar volúmenes.
+- Dependencia de acceso externo: SD3.5 y otros modelos requieren un `HF_TOKEN` válido; MoMask depende de un paquete alojado en Google Drive.
+- El conjunto de tareas es de elaboración propia y transparentemente marcado como tal; no constituye un benchmark público ni permite comparaciones con la literatura.
+- Las métricas L1 internas son diagnósticas y no sustituyen la calidad perceptiva ni las puntuaciones oficiales.
+- Evaluaciones pendientes: FID/FVD, suite oficial de HumanML3D y validación predictiva de las sondas de acoplamiento no lineal.
+- La rama de comprensión y generación intercalada de Show-o no está implementada; las conclusiones solo cubren su rama de generación de imagen.
+- La reversión de bloques y los tamaños de bloque no nativos (1 y 7 fotogramas frente a 3) suponen un cambio de distribución y así se etiquetan.
+- El vídeo se guarda con compresión; los diagnósticos CLIP se calculan sobre el MP4 decodificado, lo que introduce pérdida respecto al píxel original.
+- El renderizado de movimiento no muestra apariencia, solo esqueleto proyectado; la naturalidad de las acciones requiere revisión humana.
+- Licencia CC-BY-4.0 para el repositorio, pero cada modelo vendorizado conserva su licencia original; es necesario revisarlas por separado antes de un uso comercial.
+- Riesgo de sesgo y alucinación: no evaluado en este paquete; no se publican análisis de sesgo de los modelos subyacentes.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/CharlesZhang-USTC/snf_experiments
-- Model card: https://huggingface.co/CharlesZhang-USTC/snf_experiments/blob/main/README.md
-- Perfil del autor en Hugging Face: https://huggingface.co/CharlesZhang-USTC
-- Paper, blog tecnico, repositorio de codigo y demo: no disponibles. La busqueda web no devolvio ningun enlace relacionado con este proyecto.
+- Meissonic (proyecto upstream referenciado en `vendor/`): no disponible en la informacion
+- Self Forcing (proyecto upstream referenciado en `vendor/`): no disponible en la informacion
+- MoMask (proyecto upstream referenciado en `vendor/`): no disponible en la informacion
+- SD3.5 Medium (vía Diffusers 0.31.0): no disponible en la informacion
+- Show-o original (proyecto upstream referenciado en `vendor/`): no disponible en la informacion

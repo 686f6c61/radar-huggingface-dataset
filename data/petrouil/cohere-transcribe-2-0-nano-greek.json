@@ -66,11 +66,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 39,
   "trending_score": 0,
   "parameters": 455985527,
   "parameters_human": "456.0M",
-  "storage_bytes": 1407987367,
+  "storage_bytes": 1401811288,
   "storage_human": "1.4 GB",
   "context_length": null,
   "base_model": "CohereLabs/cohere-transcribe-2.0-nano",

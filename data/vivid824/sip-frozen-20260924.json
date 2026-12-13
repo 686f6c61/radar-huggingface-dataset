@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Vivid824 (Ishaan Panigrahi) - Hugging Face",
-      "url": "https://huggingface.co/Vivid824",
-      "snippet": "AI & ML interests ... Recent Activity updated a model 2 months ago ... published a model 2 months ago"
-    },
-    {
-      "title": "Why AI Video Subjects Look Frozen and How to Fix It",
-      "url": "https://invideo.io/faq/why-do-ai-video-models-produce-frozen-statue-like/",
-      "snippet": "Learn why AI video models produce statue-like subjects and how to add natural movement using deliberate gestures, aliveness layers, and separate motion prompts."
-    },
-    {
-      "title": "AI Model Release Calendar: Latest AI Model Releases by Date",
-      "url": "https://www.scriptbyai.com/ai-model-release-calendar/",
-      "snippet": "Track major AI model releases by date across OpenAI, Anthropic, Google, SpaceXAI, DeepSeek, Qwen, Kimi, Meta, Mistral, and more."
-    },
-    {
-      "title": "Latest AI Model Releases — September 2026",
-      "url": "https://aireleasetracker.com/latest",
-      "snippet": "The newest tracked AI model releases as of September 2026. Release data currently runs through Sep 22 2026; most recent: GPT-6 Sol by OpenAI. Browse exact dates for the latest models from leading AI labs."
-    },
-    {
-      "title": "OpenAI | Research & Deployment",
-      "url": "https://openai.com/",
-      "snippet": "We believe our research will eventually lead to artificial general intelligence, a system that can solve human-level problems."
-    }
-  ]
+  "sources": []
 }

@@ -2,55 +2,50 @@
 
 ## Resumen
 
-Kenzan-Flint-40B-Abliterated-Hepta48Up-GGUF es una cuantizacion GGUF del modelo Flint-abliterated de orcarouter, publicada por el usuario kabcnd bajo licencia Apache 2.0. El modelo parte de una base de aproximadamente 39.800 millones de parametros y se distribuye en formato GGUF con variantes ternarias (PTQ1_0) y Q4_0, optimizadas para inferencia en Apple Silicon mediante Metal. La nomenclatura "Hepta48Up" y "Kenzan-Router" sugiere una capa de enrutamiento propia del autor sobre la arquitectura base, aunque la model card no detalla su funcionamiento interno.
+Kenzan-Flint-40B-Abliterated-Hepta48Up-GGUF es una cuantizacion PTQ (post-training quantization) en formato GGUF de un modelo base de ~39.800 millones de parametros, derivado de `orcarouter/Flint-abliterated-GGUF`. El autor, `kabcnd`, aplica un esquema de cuantizacion ternaria (etiquetada como `ternary` y `ptq1_0`) junto con un router propio (`kenzan-router`) y decodificacion especulativa, orientado a ejecucion en Apple Silicon mediante Metal. El modelo conserva la naturaleza "abliterated" (sin censura) del base y esta etiquetado como MoE, aunque la informacion disponible no desglosa parametros activos.
 
-El modelo se presenta como "abliterated" y "uncensored", lo que implica que se ha aplicado una tecnica de ablacion de direcciones de rechazo para reducir el comportamiento de negativa ante peticiones sensibles. Esta orientado a generacion de texto conversacional y declara soporte para ingles, ruso y chino. El acceso esta restringido (gated) en Hugging Face: es necesario aceptar condiciones antes de descargar los pesos.
+La relevancia practica del artefacto esta en la compresion agresiva: un modelo de ~40B reducido a un repositorio de 21 GB, lo que lo situa en el rango de ejecucion en hardware de consumo de gama alta. El soporte declarado de idiomas es ingles, ruso y chino, y la licencia es Apache 2.0, aunque el acceso al repositorio esta restringido y requiere aceptar condiciones en Hugging Face.
 
-Con 95 descargas y 0 likes en el momento de la consulta, se trata de una publicacion de nicho, sin benchmarks publicados ni documentacion tecnica extensa. Su interes principal radica en la combinacion de cuantizacion ternaria, decodificacion especulativa y optimizacion para hardware Apple, un nicho poco cubierto por los modelos GGUF convencionales.
+No se dispone de model card detallada, datos de entrenamiento ni resultados de benchmarks en la informacion proporcionada, por lo que varias especificaciones se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (segun tags), transformer con router propietario ("Kenzan-Router") |
-| Parametros totales | 39.785.287.456 (~39,8 B) |
+| Arquitectura | MoE (segun tags del repositorio); detalles de capas y atencion no disponibles |
+| Parametros totales | 39.785.287.456 (~39,8B, dato real de safetensors) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | PTQ1_0 (ternaria), Q4_0, GGUF |
-| Idiomas soportados | en, ru, zh |
+| Tipos de cuantizacion | ternaria PTQ (`ptq1_0`) y `q4_0` en GGUF |
+| Idiomas soportados | ingles (en), ruso (ru), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
-| Modelo base | orcarouter/Flint-abliterated-GGUF |
-| Tamano del repositorio | 21,0 GB |
-| Acceso | Restringido (gated) |
+| Formato de pesos | GGUF (repo de 21,0 GB); base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible es limitada. Los tags indican que el modelo es de tipo MoE (mixture of experts) con aproximadamente 39,8 mil millones de parametros totales, aunque no se especifica cuantos parametros se activan por token ni cuantos expertos componen la mezcla. El sufijo "Hepta48Up" podria referirse a una configuracion de siete expertos o a un esquema de upscaling, pero la model card no lo aclara.
+El modelo base es un transformer con mezcla de expertos (MoE) segun las etiquetas del repositorio, aunque no se detalla el numero de expertos, el enrutador original ni la dimension oculta. Sobre esa base, el autor aplica una cuantizacion post-entrenamiento ternaria (`ptq1_0`) con transformadas de Hadamard (tag `hadamard`), una tecnica habitual para reducir el error de cuantizacion en pesos de muy baja precision. Tambien se incluye una variante `q4_0` como alternativa de mayor fidelidad.
 
-El autor menciona un componente denominado "Kenzan-Router", presumiblemente una capa de enrutamiento entre expertos o entre modos de decodificacion, y el uso de transformadas de Hadamard en el pipeline de cuantizacion (tag "hadamard"), una tecnica habitual para mejorar la calidad de cuantizaciones de baja precision mediante rotaciones que reducen outliers. Tambien se referencia decodificacion especulativa ("speculative-decoding"), lo que sugiere que el formato GGUF incluye cabezas o modulos auxiliares para acelerar la generacion. No hay datos sobre volumen de tokens de entrenamiento, composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La naturaleza "abliterated" implica una modificacion post-entrenamiento para eliminar direcciones de rechazo, pero no se documenta el metodo exacto.
+El artefacto incorpora un componente propietario denominado `kenzan-router` y soporte de decodificacion especulativa, orientados a acelerar la inferencia en Apple Silicon con backend Metal. No hay informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si el modelo base paso por RLHF o DPO; el termino "abliterated" indica que se ha eliminado o atenuado la capa de rechazo del modelo original, pero no se documenta el procedimiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento general y respuesta a instrucciones (pipeline text-generation).
-- Capacidades multilingues limitadas a ingles, ruso y chino.
-- Comportamiento "uncensored" derivado de la ablacion, con menor tasa de rechazos.
-- Cuantizacion ternaria (PTQ1_0) orientada a inferencia de bajo consumo en Apple Silicon.
-- Soporte de decodificacion especulativa segun los tags del repositorio.
+- Generacion de texto conversacional en ingles, ruso y chino.
+- Razonamiento y respuesta multi-turno (pipeline `text-generation`, tag `conversational`).
+- Salida sin censura ("uncensored", "abliterated"): no aplica filtros de rechazo aprendidos en el base.
+- Decodificacion especulativa para reducir latencia en inferencia.
+- Enrutamiento interno mediante `kenzan-router` (funcion exacta no documentada).
+- Ejecucion en Apple Silicon via Metal (tag `apple-silicon`).
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de vision o audio: no disponible.
+- Capacidades de vision, audio o modo thinking explicito: no disponibles.
 
 ## Casos de uso
 
-- Experimentacion con cuantizacion ternaria en Apple Silicon: el formato PTQ1_0 permite ejecutar un modelo de ~40 B en equipos con memoria unificada limitada, usando Metal como backend, lo que resulta util para investigar el impacto de la cuantizacion extrema en la calidad de salida.
-- Investigacion sobre ablacion y alineacion: al ser un modelo "abliterated", sirve para estudiar como la eliminacion de direcciones de rechazo afecta a la distribucion de respuestas en comparacion con el modelo base sin ablacionar.
-- Generacion de texto creativo sin filtros: para entornos de investigacion donde se necesita explorar respuestas sin las restricciones habituales de los modelos alineados, siempre con las salvaguardas adecuadas.
-- Procesamiento multilingue en ingles, ruso y chino: util para prototipos de traduccion o generacion en esos tres idiomas, aunque sin garantias de calidad equiparable a modelos especializados.
-- Evaluacion de routers de expertos: el componente "Kenzan-Router" puede analizarse para estudiar estrategias de enrutamiento en arquitecturas MoE cuantizadas.
-- Benchmarking de decodificacion especulativa: permite medir ganancias de latencia en hardware Apple frente a decodificacion autoregresiva estandar.
-- Pruebas de despliegue con llama.cpp u Ollama: al ser GGUF, se integra en el ecosistema habitual de inferencia local, util para validar pipelines antes de pasar a produccion.
+- Inferencia local en Mac con chip Apple Silicon: el formato GGUF ternario y el backend Metal permiten cargar un modelo de ~40B en un equipo de sobremesa con memoria unificada de 32-64 GB, algo inviable con pesos en fp16.
+- Investigacion sobre cuantizacion extrema: util para medir la degradacion de calidad de esquemas ternarios (`ptq1_0`) frente a `q4_0` sobre el mismo modelo base, comparando perplejidad y coherencia.
+- Generacion creativa sin restricciones de contenido: el caracter abliterated lo hace adecuado para experimentacion con narrativa o roleplay donde los filtros del modelo original resultan limitativos, siempre con supervision humana.
+- Procesamiento multilingue en/ru/zh: traduccion y resumen de documentos en esos tres idiomas en entornos offline, sin dependencia de APIs externas.
+- Prototipado de pipelines de decodificacion especulativa: sirve como banco de pruebas para evaluar el impacto del draft model y el `kenzan-router` en throughput sobre Metal.
+- Despliegue en estaciones de trabajo sin GPU dedicada: al ejecutarse con llama.cpp u Ollama sobre CPU/Metal, cubre escenarios de laboratorio con hardware heterogeneo.
 
 ## Benchmarks y rendimiento
 
@@ -58,36 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 21,0 GB, por lo que la variante Q4_0 requerira del orden de 21-24 GB de memoria unificada o VRAM; la variante ternaria PTQ1_0 deberia reducir sustancialmente ese requisito, aunque no se especifica el tamano exacto de cada archivo.
-- GPU recomendadas: no disponible. El modelo esta claramente orientado a Apple Silicon (tag "apple-silicon", "metal").
-- Cabe en GPU de consumo: probablemente en GPUs con 24 GB o mas (RTX 3090, RTX 4090) para la variante Q4_0; la ternaria podria caber en configuraciones menores, sin datos confirmados.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; el soporte de PTQ1_0 depende de la implementacion concreta.
-- Latencia y throughput: no disponible.
+- VRAM/memoria estimada: el repositorio GGUF ocupa 21,0 GB; la variante ternaria deberia rondar ese tamano, mientras que `q4_0` para ~40B se situa tipicamente en 22-24 GB, aunque no se confirma en la informacion disponible.
+- GPU recomendadas: no disponible; el autor orienta el artefacto a Apple Silicon con Metal.
+- Compatibilidad con GPU de consumo: probable en RTX 4090 (24 GB) con `q4_0` al limite, y en Mac con memoria unificada de 32 GB o superior; no confirmado por el autor.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) por el formato GGUF; vLLM y TGI no soportan de forma estandar cuantizacion ternaria de este tipo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Kenzan-Flint-40B-Abliterated-Hepta48Up-GGUF | ~39,8 B (MoE) | no disponible | Apache 2.0 | GGUF (PTQ1_0, Q4_0) | Gated, optimizado Apple Silicon |
-| Modelo base: orcarouter/Flint-abliterated-GGUF | no disponible | no disponible | no disponible | GGUF | Referencia directa del autor |
-| Alternativas de ~40 B abliterated | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables |
+| Kenzan-Flint-40B-Abliterated-Hepta48Up | ~39,8B (MoE) | no disponible | ternaria, q4_0 | Apache 2.0 | gated |
+| Flint-abliterated (base) | ~40B (MoE) | no disponible | GGUF | no disponible | no disponible |
+| Modelos densos de ~32B en q4_0 | ~32B | variable | q4_0 | variable | publico |
+| Mezclas MoE abiertas de ~40B | ~40B | variable | q4_0, q5_K_M | variable | publico |
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con modelos de la misma categoria.
+La comparacion cuantitativa con alternativas concretas no esta disponible: no hay benchmarks publicados ni ficha tecnica del base que permita contrastar calidad, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de descargar.
-- Documentacion tecnica muy escasa: no se detallan parametros activos, contexto, dataset ni metodo de ablacion.
-- Modelo "uncensored": la ablacion reduce los rechazos, lo que incrementa el riesgo de generar contenido inapropiado o danino; no recomendado para produccion sin capas de moderacion externas.
-- Riesgo de alucinacion: sin benchmarks ni evaluaciones publicadas, no hay evidencia de robustez factual.
-- Cobertura idiomatica limitada a en, ru, zh; el castellano no esta declarado como soportado.
-- Cuantizacion ternaria: la perdida de calidad frente al modelo en precision completa no esta cuantificada.
-- Licencia Apache 2.0 declarada, pero el modelo base podria tener condiciones adicionales no reflejadas; conviene verificar antes de uso comercial.
-- Sin garantias de soporte, mantenimiento ni actualizaciones por parte del autor.
-- El tag "Kenzan-Router" y "Hepta48Up" no estan documentados, lo que dificulta reproducir o auditar el comportamiento del modelo.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
+- Modelo abliterated: la eliminacion de la capa de rechazo incrementa el riesgo de generar contenido danino, ofensivo o ilegal; requiere moderacion externa en produccion.
+- Cuantizacion ternaria: la perdida de precision puede degradar coherencia, razonamiento y adherencia a instrucciones frente al base en fp16; no hay evaluacion publicada que lo cuantifique.
+- Riesgo de alucinacion: no documentado, pero esperable en modelos de este tamano sin datos de evaluacion.
+- Idiomas: solo se declaran en, ru y zh; el castellano no figura como soportado.
+- Sin datos de contexto maximo, parametros activos ni composicion del entrenamiento, lo que impide planificar cargas de trabajo con ventanas largas.
+- La licencia Apache 2.0 del artefacto no garantiza que el modelo base o los datos de entrenamiento carezcan de restricciones adicionales; conviene verificar la cadena de derivacion antes de uso comercial.
+- El `kenzan-router` y el esquema de decodificacion especulativa no estan documentados publicamente, lo que dificulta su auditoria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kabcnd/Kenzan-Flint-40B-Abliterated-Hepta48Up-GGUF
 - Modelo base: https://huggingface.co/orcarouter/Flint-abliterated-GGUF
-- Paper, blog, repositorio o demo adicionales: no disponible
+- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.

@@ -2,50 +2,52 @@
 
 ## Resumen
 
-Luminescent-Kitchoon-31B-i1-GGUF es una colección de cuantizaciones GGUF generadas por mradermacher a partir del modelo base Cyclone-Labs/Luminescent-Kitchoon-31B. No se trata de un modelo entrenado desde cero, sino de una distribucion de pesos comprimidos en multiples niveles de cuantizacion (desde IQ1_S hasta Q6_K) pensada para ejecutar el modelo original en hardware con recursos limitados mediante llama.cpp y derivados.
+Luminescent-Kitchoon-31B-i1-GGUF es una colección de cuantizaciones GGUF del modelo base Cyclone-Labs/Luminescent-Kitchoon-31B, un merge de aproximadamente 30.700 millones de parámetros orientado a roleplay, narrativa y contenido conversacional para adultos. El trabajo de cuantización lo firma mradermacher, un publicador habitual de versiones GGUF de modelos de la comunidad, y emplea el formato i1 con matriz de importancia (imatrix) generada específicamente para este modelo, lo que mejora la fidelidad respecto a las cuantizaciones estáticas equivalentes en tamaño.
 
-El modelo base, segun su nombre, declara 31B parametros, aunque el campo de parametros totales reportado en el repo (6.850.770) no es coherente con esa cifra y probablemente corresponde a un unico tensor o a un recuento parcial. La model card es puramente tecnica: solo incluye metadatos del proceso de cuantizacion (version 2, conversion desde safetensors, uso de imatrix ponderada) y no aporta informacion sobre arquitectura, entrenamiento, licencia ni idiomas.
+El modelo base es un merge, es decir, una combinación de pesos de otros modelos afinados para roleplay y storytelling, no un modelo entrenado desde cero. La model card no documenta la composición del merge ni los modelos de origen, y tampoco detalla el proceso de entrenamiento. La relevancia práctica de esta ficha radica en que las cuantizaciones i1 permiten ejecutar un modelo de 31B en hardware de consumo, con opciones desde 7,3 GB (IQ1_S) hasta 25,3 GB (Q6_K).
 
-La relevancia de esta ficha es limitada: se trata de un artefacto de cuantizacion reciente (diciembre de 2026) sin descargas ni likes, sin documentacion del modelo subyacente y sin datos verificables de rendimiento. Es util unicamente como punto de acceso a los pesos GGUF del modelo original para quienes ya conozcan Cyclone-Labs/Luminescent-Kitchoon-31B.
+La licencia declarada es Apache 2.0, lo que en principio permite uso comercial, aunque conviene verificar la licencia del modelo base y de los modelos fusionados, ya que un merge puede arrastrar restricciones de sus componentes. El modelo está etiquetado como vision model en la model card, pero los ficheros mmproj no están incluidos en este repositorio, sino en el repositorio de cuantizaciones estáticas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 6.850.770 (segun safetensors; el nombre del modelo indica 31B, dato no verificado) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer denso (merge de modelos; arquitectura exacta no disponible) |
+| Parametros totales | 30.697.345.596 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas de safetensors del modelo base) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (con fichero imatrix aparte) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Cyclone-Labs/Luminescent-Kitchoon-31B en la informacion proporcionada. El nombre sugiere un modelo de aproximadamente 31.000 millones de parametros, pero no se confirma tipo de transformer, uso de MoE, atencion lineal ni ninguna otra innovacion estructural.
+No se dispone de información detallada sobre la arquitectura interna del modelo base más allá de que se trata de un merge de aproximadamente 30.700 millones de parámetros. Los tags del repositorio indican transformers como librería, pero no se especifica si emplea atención completa, atención con ventana deslizante, GQA u otras variantes. Tampoco se documenta el tokenizador ni el tamaño del vocabulario.
 
-Respecto al proceso de cuantizacion, la model card indica que se han generado cuantizaciones "weighted/imatrix", es decir, con una matriz de importancia (imatrix) calculada sobre un corpus de calibracion para reducir la perdida de calidad en niveles bajos de bits. La version de quantize es la 2 y la conversion se realizo desde el formato hf (safetensors) al formato GGUF. No hay datos sobre tokens de entrenamiento, composicion del dataset, RLHF, DPO ni tecnicas de alineacion del modelo original.
+El proceso de cuantización sí está documentado en la model card: se generó una matriz de importancia (imatrix) específica para el modelo y se aplicó el método i1 de mradermacher, que combina cuantización ponderada con imatrix para reducir la pérdida de calidad en comparación con las cuantizaciones estáticas. El repositorio incluye el fichero imatrix (0,1 GB) para que otros usuarios puedan generar sus propias cuantizaciones. No hay información sobre el dataset de entrenamiento, el número de tokens, ni si hubo RLHF, DPO u otras fases de alineamiento.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada de cualquier modelo de lenguaje de gran tamano, aunque no verificada en la informacion disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
+- Generación de texto conversacional orientada a roleplay y narrativa multi-turno.
+- Storytelling: escritura de ficción, descripciones y desarrollo de personajes.
+- Contenido para adultos (NSFW), según los tags del repositorio y la etiqueta not-for-all-audiences.
+- Conversación multi-turno con mantenimiento de contexto, aunque la longitud exacta de ventana no está documentada.
+- Capacidad de visión declarada en la model card, pero los ficheros mmproj no están en este repositorio; deben descargarse del repositorio de cuantizaciones estáticas.
+- Soporte de tool calling y function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio: no disponible.
-- Ejecucion local mediante llama.cpp y derivados: si, al estar distribuido en formato GGUF con multiples niveles de cuantizacion.
+- Capacidades multilingües: solo inglés declarado.
+- Modo thinking con etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en CPU o GPU de gama media: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar un modelo de ~31B en equipos con 16-24 GB de RAM/VRAM, aunque el rendimiento real depende de la arquitectura no documentada.
-- Despliegue en entornos con memoria muy limitada: las variantes IQ1_S e IQ2_XXS reducen el peso a unos pocos GB, utiles para pruebas de concepto o hardware embebido, a costa de una degradacion de calidad significativa.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 24 variantes, lo que permite medir la perdida de calidad frente al modelo original en tareas concretas.
-- Integracion en pipelines de llama.cpp: al ser GGUF, se puede cargar directamente en llama-server, Ollama (tras importacion) o text-generation-webui.
-- Reproduccion de resultados del modelo base: sirve como via de acceso a los pesos de Cyclone-Labs/Luminescent-Kitchoon-31B cuando no se dispone de GPU suficiente para safetensors en fp16.
-- Experimentacion con tecnicas de cuantizacion con imatrix: el repositorio documenta el proceso (quantize_version 2, imatrix ponderada), util para investigadores que estudien el impacto de estas tecnicas.
+- Roleplay conversacional: el modelo está afinado para mantener personajes y estilo narrativo a lo largo de conversaciones multi-turno, lo que lo hace adecuado para aplicaciones de entretenimiento y chat con personajes.
+- Escritura de ficción asistida: generación de escenas, diálogos y descripciones con coherencia estilística, aprovechando el ajuste específico para storytelling.
+- Prototipado de narrativa interactiva: motores de aventuras de texto o novelas visuales que requieren respuestas coherentes con un personaje y un tono definidos.
+- Generación de contenido para adultos en entornos controlados: el modelo está etiquetado como NSFW, por lo que puede emplearse en plataformas de ficción para adultos con las salvaguardas adecuadas.
+- Evaluación de merges en local: investigadores que quieran comparar el comportamiento de merges de 31B pueden usar las distintas cuantizaciones i1 para medir el impacto de la compresión en calidad.
+- Despliegue en hardware de consumo: con la cuantización i1-Q4_K_M (18,8 GB) el modelo cabe en GPUs de 24 GB, lo que permite ejecutar un 31B en una RTX 3090 o RTX 4090 para experimentación.
+- Generación de datos sintéticos de rol: útil para crear datasets de diálogo con estilo narrativo, siempre que se revise el contenido generado.
 
 ## Benchmarks y rendimiento
 
@@ -53,27 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: no disponible con precision al no confirmarse el numero real de parametros. Para un modelo de ~31B, las estimaciones orientativas serian: Q6_K ~26 GB, Q5_K_M ~22 GB, Q4_K_M ~19 GB, IQ4_XS ~17 GB, Q3_K_M ~15 GB, IQ2_M ~11 GB, IQ1_S ~6 GB. Estas cifras son estimaciones genericas para 31B y no datos verificados del modelo.
-- GPU recomendadas: no disponible. Para 31B en Q4 se suele requerir una RTX 4090 (24 GB) o superior; para fp16 serian necesarias A100 80 GB o H100.
-- Compatibilidad con GPU de consumo: probable en cuantizaciones Q4 o inferiores en RTX 3090/4090, sujeto a verificacion.
-- Opciones de despliegue: llama.cpp, llama-server, Ollama (previa importacion del GGUF), text-generation-webui, KoboldCpp. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 8 GB (i1-IQ1_S, 7,3 GB de pesos) y 26-28 GB (i1-Q6_K, 25,3 GB de pesos), añadiendo overhead de contexto y caché KV.
+- GPU recomendadas: A100 40 GB o H100 para las cuantizaciones altas con contexto largo; RTX 4090 (24 GB) para i1-Q4_K_M (18,8 GB) e i1-Q4_K_S (17,9 GB); RTX 3090 (24 GB) en las mismas cuantizaciones.
+- Cabe en GPU de consumo: sí, desde i1-IQ1_S (7,3 GB) en GPUs de 8 GB, aunque con calidad muy degradada; i1-Q3_K_M (15,4 GB) en GPUs de 16 GB; i1-Q4_K_M (18,8 GB) en GPUs de 24 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. Para el fichero imatrix se requiere llama.cpp con soporte de imatrix.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables en la informacion proporcionada, ya que no se documenta la arquitectura, el entrenamiento ni el proposito del modelo base Cyclone-Labs/Luminescent-Kitchoon-31B.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Luminescent-Kitchoon-31B-i1-GGUF | 30,7B | no disponible | apache-2.0 | GGUF | Merge para roleplay/NSFW, cuantizado con imatrix |
+| Luminescent-Kitchoon-31B-GGUF (mradermacher) | 30,7B | no disponible | apache-2.0 | GGUF | Cuantizaciones estáticas del mismo base, incluye mmproj |
+| Cyclone-Labs/Luminescent-Kitchoon-31B | 30,7B | no disponible | apache-2.0 | safetensors | Modelo base sin cuantizar |
+
+No se dispone de información sobre otros merges de 31B comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card descriptiva: no hay informacion sobre arquitectura, datos de entrenamiento, licencia ni idiomas, lo que impide evaluar su idoneidad para produccion.
-- Incoherencia en el recuento de parametros: el campo safetensors indica 6.850.770 mientras el nombre declara 31B; es necesario verificar el modelo base antes de asumir capacidades.
-- Licencia no disponible: no se puede confirmar el uso comercial. Es imprescindible consultar la licencia del modelo original Cyclone-Labs/Luminescent-Kitchoon-31B.
-- Riesgo de alucinacion y sesgos: no evaluables sin documentacion ni benchmarks.
-- Degradacion por cuantizacion: las variantes IQ1_S, IQ2_XXS e IQ2_XS pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso serio.
-- Sin descargas ni likes: repositorio sin validacion por parte de la comunidad; no hay evidencia de que las cuantizaciones hayan sido probadas.
-- Fecha de creacion futura (2026-12-10): verificar la autenticidad y vigencia del repositorio antes de descargar.
+- Contenido NSFW: el modelo está etiquetado como not-for-all-audiences y entrenado para contenido para adultos; no es adecuado para aplicaciones generales sin filtrado.
+- Riesgo de alucinación: al ser un merge orientado a narrativa, puede generar contenido plausible pero falso, especialmente en contextos factuales.
+- Idiomas: solo se declara inglés; el rendimiento en castellano no está documentado y probablemente sea deficiente.
+- Contexto: la longitud de ventana no está documentada, lo que impide planificar despliegues con contexto largo.
+- Licencia: aunque se declara Apache 2.0, al ser un merge conviene verificar las licencias de los modelos fusionados antes de un uso comercial.
+- Visión: la model card menciona capacidad de visión, pero los ficheros mmproj no están en este repositorio; sin ellos, el modelo no procesa imágenes.
+- Cuantizaciones extremas: las variantes IQ1 e IQ2 degradan notablemente la calidad; la propia model card las describe como "for the desperate" o "mostly desperate".
+- Sin benchmarks: no hay datos objetivos de rendimiento que permitan comparar con alternativas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Luminescent-Kitchoon-31B-i1-GGUF
 - Modelo base: https://huggingface.co/Cyclone-Labs/Luminescent-Kitchoon-31B
+- Cuantizaciones estáticas del mismo modelo: https://huggingface.co/mradermacher/Luminescent-Kitchoon-31B-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Luminescent-Kitchoon-31B-i1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico de calidad de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Página de solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

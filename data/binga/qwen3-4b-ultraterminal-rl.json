@@ -5,7 +5,7 @@
   "author": "binga",
   "url": "https://huggingface.co/binga/qwen3-4b-ultraterminal-rl",
   "created_at": "2026-12-11T17:25:24.000Z",
-  "updated_at": "2026-12-11T17:29:28.000Z",
+  "updated_at": "2026-12-12T09:29:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

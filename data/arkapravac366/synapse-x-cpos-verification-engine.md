@@ -2,106 +2,100 @@
 
 ## Resumen
 
-Synapse-X CPoS Verification Engine es un artefacto de aprendizaje automatico publicado por el usuario arkapravac366 en Hugging Face, orientado a la verificacion de autoría de codigo. A diferencia de un modelo de lenguaje, se trata de un clasificador tabular (pipeline declarado `tabular-classification`) implementado como Random Forest y serializado en un fichero `joblib`. Su objetivo declarado es separar volcados de codigo generados por IA de implementaciones humanas, sustituyendo la comparacion probabilistica de tokens por extraccion determinista de caracteristicas sobre el Abstract Syntax Tree (AST) de Python.
+Synapse-X CPoS Verification Engine es un clasificador tabular, empaquetado como artefacto `joblib`, disenado para verificar la autoria cognitiva de codigo Python y distinguir entre salidas generadas por IA y codigo escrito por ingenieros humanos. Lo desarrolla el usuario de Hugging Face arkapravac366 y se presenta como un modulo de integridad de codigo para auditoria institucional, orientado a entornos academicos y de contratacion tecnica.
 
-El modelo clasifica cada unidad de codigo en tres clases: artefactos de mimetismo sintactico (salidas generativas sin elaboracion), constructores procedurales deterministas (codigo lineal y utilitario) y arquitectos heuristicos cognitivos (flujos con alta complejidad y abstraccion). La model card describe ocho caracteristicas derivadas del AST, entre ellas el recuento de nodos, la profundidad maxima, la complejidad ciclomatica, la densidad sintactica y la ratio de comentarios.
+A diferencia de los detectores de texto generico, el sistema no analiza tokens de lenguaje natural sino caracteristicas estructurales extraidas del arbol de sintaxis abstracta (AST) de Python: profundidad de anidamiento, complejidad ciclomatica, densidad sintactica y proporcion de comentarios. El modelo subyacente es un Random Forest con ponderacion de clases, entrenado sobre algo mas de 940 unidades de codigo procedentes del benchmark HumanEval y de bibliotecas open source como `requests`, `flask`, `click`, `jinja2`, `werkzeug` y `scikit-learn`.
 
-El proyecto se presenta como una solucion para despliegue institucional en instalaciones aisladas de red, sin dependencias de nube y con inferencia en CPU. Es relevante como ejemplo de enfoque no neuronal para deteccion de codigo generado, pero los datos publicos disponibles son limitados: cero descargas, un "me gusta", repositorio de 0,0 GB y licencia "other" sin terminos detallados. Ademas, la metadata indica una fecha de creacion de 2026, posterior a la consulta, lo que resulta anómalo.
+La propuesta es relevante en el contexto actual de proliferacion de codigo generado por LLM en entornos educativos y procesos de seleccion, donde los detectores basados en texto fallan por fragilidad ante renombrado de variables y por falsos positivos en codigo boilerplate. El modelo declara inferencia en CPU con latencia de milisegundos y despliegue on-premise sin dependencias de nube, aunque el repositorio no contiene pesos en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Random Forest (bosque aleatorio) con optimizacion estratificada balanceada sobre caracteristicas extraidas de forma determinista del AST de Python |
-| Parametros totales | no disponible (no es una red neuronal; no se especifica numero de arboles, profundidad ni numero de hojas) |
-| Longitud de contexto | no aplica (modelo tabular; no dispone de ventana de contexto) |
-| Tipos de cuantizacion | no disponible (la model card menciona un "artefacto cuantizado" sin especificar el metodo; el formato entregado es joblib) |
-| Idiomas soportados | en (etiqueta declarada); el analisis se limita a codigo fuente Python |
-| Licencia | other (terminos no especificados en la informacion disponible) |
+| Arquitectura | Random Forest con optimizacion estratificada balanceada (clasificador tabular sobre caracteristicas AST) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de contexto; procesa unidades de codigo funcionales) |
+| Tipos de cuantizacion | no disponible (artefacto `joblib`; el autor menciona "model artifact cuantizado" sin detallar el esquema) |
+| Idiomas soportados | en (etiqueta declarada); el analisis es sobre codigo Python, no sobre lenguaje natural |
+| Licencia | other (sin terminos concretos publicados) |
 | Formato de pesos | joblib (`synapse_x_cpos_core.joblib`) |
-| Tipo de tarea | Clasificacion tabular (3 clases) |
-| Clases de salida | Class 0: artefactos de mimetismo sintactico; Class 1: constructores procedurales deterministas; Class 2: arquitectos heuristicos cognitivos |
-| Caracteristicas de entrada | `ast_node_count`, `ast_max_depth`, `cyclomatic_complexity`, `code_lines`, `comment_ratio`, `ast_density`, `function_count`, `market_weighted_complexity` |
-| Volumen del repositorio | 0,0 GB |
-| Descargas / likes | 0 descargas / 1 like |
-| Fecha de creacion declarada | 2026-09-25 |
-| Ultima actualizacion declarada | 2026-09-25 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un clasificador Random Forest, no un transformer ni un modelo generativo. El pipeline se apoya en dos componentes: un extractor determinista que recorre el codigo fuente Python mediante el modulo estandar `ast` y calcula ocho caracteristicas estructurales, y el bosque aleatorio que asigna una de las tres clases taxonomicas. Segun la model card, la extraccion se ejecuta directamente sobre el codigo fuente, sin tokenizacion de texto ni embeddings, con el argumento de que esto evita la fragilidad frente a renombrado de variables y los falsos positivos sobre codigo boilerplate de bibliotecas estandar.
+El modelo no es una red neuronal ni un transformer: es un clasificador tabular de tipo Random Forest que opera sobre ocho caracteristicas deterministas extraidas con el modulo estandar `ast` de Python. Las variables son `ast_node_count`, `ast_max_depth`, `cyclomatic_complexity`, `code_lines`, `comment_ratio`, `ast_density` (nodos AST divididos entre lineas ejecutables), `function_count` y `market_weighted_complexity`, esta ultima una complejidad ciclomatica ponderada por coeficientes derivados de 21 fuentes de noticias tecnicas y empleo.
 
-El corpus de ingesta declarado comprende mas de 940 unidades de codigo de produccion. Las muestras de Class 0 provienen de las implementaciones oficiales del benchmark HumanEval; las de Class 1 y Class 2 se extrajeron de modulos estructurales y arquitectonicos de proyectos como `psf/requests`, `pallets/click`, `pallets/flask`, `urllib3`, `jinja2`, `werkzeug` y `scikit-learn`. La validacion se realizo con validacion cruzada estratificada de 5 particiones sobre las particiones de entrenamiento puras, con ponderacion inversamente proporcional de clases para compensar el desbalanceo. El autor afirma que no se inyecto ruido sintetico (`np.random` prohibido en el pipeline), si bien no se publican metricas numericas asociadas a esa validacion.
-
-Como elemento diferenciador, la caracteristica `market_weighted_complexity` pondera la complejidad ciclomatica con coeficientes derivados de 21 fuentes de noticias tecnicas y de empleo. No se especifican las fuentes, la metodologia de ponderacion, la frecuencia de actualizacion ni el procedimiento para reproducir esos coeficientes, por lo que la trazabilidad de esta caracteristica no puede verificarse con la informacion disponible.
+El corpus de entrenamiento comprende mas de 940 unidades de codigo de produccion. La clase 0 (salidas de IA) se nutre de implementaciones del benchmark HumanEval de OpenAI; las clases 1 y 2 (codigo humano procedimental y arquitecturas heuristicas avanzadas) se extraen de modulos de `psf/requests`, `pallets/click`, `pallets/flask`, `urllib3`, `jinja2`, `werkzeug` y `scikit-learn`. La validacion se realizo con validacion cruzada estratificada de 5 folds sobre particiones de entrenamiento puras, con ponderacion inversamente proporcional de clases y sin inyeccion de ruido sintetico (el autor prohibe explicitamente `np.random` en el pipeline). No se documentan tecnicas de RLHF, DPO ni decodificacion especulativa, que no aplican a esta familia de modelo.
 
 ## Capacidades
 
-- Clasificacion de autoría de codigo Python en tres niveles de sofisticacion estructural (mimetismo sintactico, implementacion procedural, arquitectura heuristica).
-- Extraccion determinista de metricas estructurales: recuento de nodos AST, profundidad maxima del arbol, complejidad ciclomatica, lineas de codigo ejecutables, ratio de comentarios, densidad sintactica, numero de funciones.
-- Analisis estatico de codigo sin ejecucion del mismo.
-- Deteccion declarada de artefactos generativos por heuristicas estructurales (baja profundidad de AST, ramificacion escasa, exceso de comentarios explicativos frente a codigo funcional).
-- Inferencia en CPU con latencia declarada de milisegundos, sin requisito de GPU.
-- Despliegue en modo air-gapped, mediante microservicio FastAPI en un appliance Docker on-premises.
-- Capacidades de razonamiento, generacion de texto, codigo, matematicas, vision, tool calling, agentes, multilingue, audio o modo de pensamiento: no disponibles (no es un modelo generativo y no se declaran).
+- Clasificacion de codigo Python en tres clases: artefactos de mimetismo sintactico (clase 0), constructores procedimentales deterministas (clase 1) y arquitectos heuristicos cognitivos (clase 2).
+- Extraccion determinista de caracteristicas AST sin dependencia de tokenizacion de lenguaje natural.
+- Robustez declarada frente a renombrado de variables y reformateo superficial del codigo.
+- Deteccion de artefactos tipicos de LLM, como proporcion elevada de comentarios explicativos frente a codigo funcional.
+- Inferencia en CPU con latencia de milisegundos, sin GPU.
+- Despliegue on-premise y air-gapped mediante microservicio FastAPI y contenedor Docker.
+- Integracion via webhook HTTP con portales LMS universitarios.
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Solo procesa codigo Python; no hay soporte multilingue de programacion declarado.
 
 ## Casos de uso
 
-- Verificacion de autoría en entregas academicas: el motor recibe el codigo enviado por el estudiante, extrae las ocho caracteristicas del AST y devuelve una clase de la taxonomia, de modo que el profesorado dispone de una senal cuantitativa adicional antes de una revision manual.
-- Triaje previo en procesos de seleccion tecnica: analisis por lotes de pruebas de codigo enviadas por candidatos para ordenar las muestras por nivel estructural declarado, reduciendo el volumen de revision manual.
-- Auditoria interna de repositorios: ejecucion sobre un historial de commits para localizar bloques con patrones estructurales compatibles con volcados generativos sin elaboracion.
-- Deteccion de codigo copiado de benchmarks publicos: al haberse entrenado con implementaciones oficiales de HumanEval, el modelo puede usarse para marcar soluciones con estructura muy proxima a las soluciones canonicas de ese benchmark.
-- Integracion en pipelines de evaluacion de plataformas de formacion: llamada al endpoint HTTP desde el sistema de correccion para clasificar automaticamente cada entrega y etiquetar las que requieran revision.
-- Control de integridad en entornos regulados o air-gapped: al no requerir conexion a servicios externos ni APIs de terceros, encaja en instituciones que no pueden enviar codigo propiedad de la organizacion a la nube.
-- Monitorizacion de calidad estructural de un codebase: uso de las metricas individuales (densidad, profundidad, complejidad ciclomatica) como indicadores agregados de mantenibilidad, independientemente de la clasificacion de autoría.
+- Verificacion de autoria en entregas academicas: el motor se integra en el portal del LMS mediante webhook y clasifica cada entrega Python, marcando como clase 0 las salidas de IA no verificadas para revision manual del docente.
+- Triaje en procesos de seleccion tecnica: las pruebas tecnicas enviadas por candidatos se procesan en lote y se ordenan por clase estructural, permitiendo a los reclutadores priorizar revisiones sobre codigo con senales de mimetismo sintactico.
+- Auditoria de repositorios internos: un equipo de ingenieria puede ejecutar el clasificador sobre commits o modulos para detectar bloques de codigo volcados por asistentes sin revision, como paso previo a la revision de codigo.
+- Deteccion de boilerplate generado en pipelines de CI: integrado como check no bloqueante, el motor senala ficheros con `comment_ratio` anomalo y baja densidad AST para que el revisor humano decida.
+- Investigacion sobre atribucion de codigo: el conjunto de caracteristicas deterministas y auditables permite reproducir experimentos sobre deteccion de codigo generado sin depender de modelos caja negra.
+- Cumplimiento y privacidad de datos de estudiantes: al ejecutarse on-premise y sin llamadas a APIs externas, encaja en instituciones con requisitos estrictos de residencia de datos.
+- Formacion de evaluadores: el desglose de caracteristicas por clase sirve como material didactico para explicar que senales estructurales diferencian codigo humano de codigo generado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona validacion cruzada estratificada de 5 particiones, pero no incluye exactitud, precision, recall, F1 ni matriz de confusion por clase, ni comparacion con detectores alternativos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona validacion cruzada estratificada de 5 folds y una "distribucion de importancia de caracteristicas auditable", pero no incluye valores numericos de exactitud, precision, recall ni F1, ni comparaciones cuantitativas con otros detectores.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica, el autor declara inferencia en CPU sin GPU.
-- GPU recomendadas: no disponible; no se requiere ninguna.
-- Capacidad en GPU de consumo: no aplica.
-- RAM estimada: no disponible. El artefacto es un fichero joblib de un Random Forest de 940 muestras de entrenamiento, que se carga integramente en memoria y es viable en equipos de sobremesa convencionales; conviene verificar el tamano real del fichero, ya que el repositorio figura con 0,0 GB.
-- Opciones de despliegue: aplicacion FastAPI en contenedor Docker, descarga del artefacto mediante `huggingface_hub`, parseo con el modulo `ast` y serializacion con `joblib`. No se declaran integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput: el autor afirma latencia de nivel de milisegundos en CPU; no se aportan medidas reproducibles ni cifras de peticiones por segundo.
-- Dependencias declaradas: `joblib`, `ast`, `pandas` y `huggingface_hub`.
+- VRAM: no requiere GPU; la inferencia es en CPU.
+- GPU recomendadas: ninguna; el autor declara inferencia en CPU a nivel de milisegundos.
+- GPU de consumo: irrelevante para este modelo, al no ser una red neuronal.
+- Memoria RAM: no disponible; un Random Forest sobre ocho caracteristicas y 940 muestras de entrenamiento ocupa un espacio reducido, pero el autor no publica cifras.
+- Opciones de despliegue: FastAPI como microservicio, contenedor Docker on-premise, carga del artefacto con `joblib` y descarga via `huggingface_hub`.
+- Latencia y throughput: el autor afirma latencia de milisegundos por unidad de codigo en CPU; no se publican medidas de throughput ni percentiles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos en la informacion proporcionada. La busqueda web realizada no devolvio resultados relevantes sobre este modelo ni sobre alternativas comparables (los resultados obtenidos no guardan relacion con el ambito tecnico). La tabla siguiente recoge unicamente lo que puede afirmarse con la informacion disponible:
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Enfoque | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Synapse-X CPoS Verification Engine | no disponible | no aplica (tabular) | no disponible | other | Hugging Face, 0 descargas, repositorio de 0,0 GB |
-| Clasificadores de codigo generado basados en transformers de codigo | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible |
-| Detectores de texto generado basados en perplexity o estadistica | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible |
-| Herramientas de similitud de codigo (MOSS, JPlag) | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible |
+| Synapse-X CPoS | Clasificador tabular (Random Forest) | Caracteristicas AST deterministas | No aplica | other | Repositorio Hugging Face, pesos no presentes en el momento de la consulta |
+| Detectores de codigo basados en LLM (p. ej. clasificadores fine-tuned) | Transformer | Tokens de codigo y texto | Depende del modelo base | Variable | Amplia, pero con mayor coste computacional |
+| Detectores de plagio estructural (p. ej. MOSS, JPlag) | Algoritmos de similitud | Comparacion entre pares de codigo | No aplica | Variable | Herramientas establecidas en ambito academico |
+| Clasificadores de texto generado (p. ej. GPTZero y similares) | Modelos NLP | Perplejidad y patrones de texto | No aplica a codigo | Propietaria | Servicios comerciales |
+
+La comparativa directa con cifras no esta disponible: el autor no publica resultados frente a alternativas. Frente a MOSS o JPlag, la diferencia conceptual es que Synapse-X clasifica autoria estructural en lugar de comparar similitud entre entregas; frente a clasificadores NLP, evita la tokenizacion de lenguaje natural.
 
 ## Limitaciones y advertencias
 
-- Cero descargas y un unico "me gusta": no existe validacion independiente por parte de la comunidad.
-- Repositorio de 0,0 GB: no puede confirmarse que el artefacto `synapse_x_cpos_core.joblib` este realmente publicado o sea descargable.
-- Metadata con fecha de creacion 2026-09-25, posterior a la fecha de consulta; conviene tratar los metadatos temporales con cautela.
-- Licencia "other" sin texto de licencia publicado: el uso comercial, la redistribucion y la modificacion quedan en un limbo legal.
-- Ambito restringido a Python: el parser se apoya en el modulo `ast` de Python, por lo que no analiza otros lenguajes.
-- Idiomas: la etiqueta declarada es `en`; no se documenta soporte de otros idiomas en la documentacion ni en las salidas.
-- Corpus de entrenamiento reducido (alrededor de 940 unidades) y sesgado hacia bibliotecas de codigo abierto muy concretas; la generalizacion a otros dominios y estilos no esta demostrada.
-- Class 0 se define a partir de implementaciones de HumanEval, un conjunto pequeno y poco representativo de la diversidad real de codigo generado por modelos actuales.
-- Riesgo de sesgo contra estilo humano verboso o principiante: el uso de la densidad sintactica y la ratio de comentarios como senales principales penaliza codigo bien documentado y poco denso, que puede ser perfectamente humano.
-- La caracteristica `market_weighted_complexity` depende de 21 fuentes externas no identificadas y de coeficientes no reproducibles; si esas fuentes cambian, las salidas del modelo dejan de ser estables con el mismo artefacto.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero el modelo produce etiquetas categoricas con una confianza no publicada, lo que invita a interpretar la salida como veredicto definitivo cuando es una heuristica de estilo.
-- El material solo proporciona el inicio del script de inferencia; el flujo completo de verificacion no esta documentado en la informacion disponible.
-- Advertencia de uso: emplear la clasificacion como prueba de autoría frente a una persona (academica o laboral) sin revision humana es juridicamente arriesgado y puede entrar en conflicto con normativa de proteccion de datos y de decision automatizada.
-- No se han publicado metricas de error ni tasas de falso positivo y falso negativo, aspecto critico en cualquier sistema con consecuencias sobre personas.
+- El repositorio figura con 0.0 GB y 0 descargas; no esta confirmado que el artefacto `synapse_x_cpos_core.joblib` este realmente disponible para descarga.
+- Solo procesa codigo Python; no cubre otros lenguajes ni codigo en lenguaje natural.
+- La clase 0 se entrena exclusivamente con HumanEval, un benchmark de funciones cortas y bien delimitadas; la generalizacion a codigo generado por LLM en proyectos grandes es incierta.
+- Las clases 1 y 2 se extraen de bibliotecas open source maduras, lo que puede introducir sesgo hacia el estilo de esas bases de codigo y penalizar estilos humanos legitimos pero atipicos.
+- El componente `market_weighted_complexity` depende de 21 fuentes de noticias y empleo en tiempo real; su reproducibilidad y estabilidad no estan documentadas.
+- Riesgo de falsos positivos en codigo muy comentado o didactico, que el modelo puede asimilar a mimetismo sintactico.
+- Riesgo de falsos negativos ante codigo generado por LLM con estructura AST profunda o refactorizado manualmente.
+- La licencia "other" no especifica condiciones de uso comercial; es necesario contactar con el autor antes de un despliegue productivo.
+- No se publican metricas de rendimiento, matrices de confusion ni curvas ROC, lo que impide evaluar la fiabilidad real del clasificador.
+- Uso en decisiones de contratacion o evaluacion academica sin supervision humana plantea riesgos eticos y de debido proceso.
+- El autor no documenta sesgos demograficos ni linguisticos, aunque el entrenamiento se limita a codigo en ingles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/arkapravac366/synapse-x-cpos-verification-engine
-- Repositorio de referencia citado en el entrenamiento, `psf/requests`: https://github.com/psf/requests
-- Repositorio de referencia citado en el entrenamiento, `pallets/click`: https://github.com/pallets/click
-- Repositorio de referencia citado en el entrenamiento, `pallets/flask`: https://github.com/pallets/flask
-- Benchmark HumanEval (origen declarado de la clase 0): https://github.com/openai/human-eval
-- Paper, blog, demo o documentacion adicional: no disponible. La busqueda web realizada no devolvio enlaces relacionados con el modelo ni con deteccion de codigo generado.
+- Repositorio de HumanEval (OpenAI), citado como fuente de la clase 0: https://github.com/openai/human-eval
+- psf/requests: https://github.com/psf/requests
+- pallets/click: https://github.com/pallets/click
+- pallets/flask: https://github.com/pallets/flask
+- urllib3: https://github.com/urllib3/urllib3
+- jinja2: https://github.com/pallets/jinja
+- werkzeug: https://github.com/pallets/werkzeug
+- scikit-learn: https://github.com/scikit-learn/scikit-learn
+- Documentacion del modulo `ast` de Python: https://docs.python.org/3/library/ast.html

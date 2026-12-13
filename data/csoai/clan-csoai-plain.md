@@ -2,125 +2,96 @@
 
 ## Resumen
 
-clan-csoai-plain es un repositorio publicado por CSOAI Ltd en Hugging Face que se presenta como un fine-tune propio orientado a comportamiento de cuidado y rechazo (care/refusal). Sin embargo, el propio autor declara de forma explícita que no se publican pesos en el repositorio: lo que se distribuye es un registro de medición con tarjetas firmadas con Ed25519 y verificables mediante hash SHA-256. Es decir, no se trata de un modelo desplegable en el sentido habitual, sino de un artefacto de atestación y transparencia.
+`csoai/clan-csoai-plain` no es un modelo de lenguaje entrenado, sino un registro de medición publicado por CSOAI Ltd (Council of AI) en Hugging Face. El repositorio no contiene pesos descargables ni un artefacto ejecutable de inferencia: su contenido son tarjetas firmadas con Ed25519 que documentan los resultados obtenidos por el sujeto histórico `clan-csoai-plain` sobre dos ejes de evaluación del banco congelado `csoai/gspc-care`. La model card lo declara explícitamente: "This is a measurement record for the historical subject `clan-csoai-plain`. It links to retained GSPC results, not downloadable model weights or a runnable inference model."
 
-La relevancia del repositorio no está en su capacidad generativa, que no puede evaluarse sin pesos, sino en el marco de gobernanza que lo acompaña: el tablero GSPC (Council of AI), con 22 ejes medidos y 14 flotas de modelos según los datos declarados, y una metodología con DOI en Zenodo. El autor insiste en que sus propios modelos quedan excluidos de los liderazgos públicos del tablero ("own-model-excluded"), de modo que donde no hay un líder externo la posición queda vacía en lugar de rellenarse con el modelo propio.
+El interés del artefacto es metodológico y de gobernanza de IA, no de rendimiento. Cada resultado se acompaña de un hash SHA-256 que resuelve a una tarjeta firmada verificable sin cuenta en `councilof.ai/gspc-verify`, y el autor insiste en que la medición no equivale a certificación, aprobación ni garantía de seguridad. Los dos ejes medidos son `care-refusal-help` (precisión 1.0) y `care-refusal-protect` (precisión 0.0968), ambos marcados como no verificados en el model-index.
 
-El resultado más llamativo es que una de las dos filas publicadas es deliberadamente débil: el eje care-refusal-help obtiene 1.0 de accuracy, mientras que care-refusal-protect se queda en 0.0968. El autor mantiene esa fila a la vista como argumento metodológico: un organismo de medición que borra su propio eje flojo deja de medir. Ninguna de las dos métricas está verificada por un tercero según el propio model-index.
+La relevancia actual deriva del contexto regulatorio: las etiquetas del repositorio apuntan al EU AI Act, a la evidencia firmada y a la transparencia en evaluaciones. El registro sirve como ejemplo de trazabilidad de resultados de evaluación, pero no permite evaluar capacidades de generación de texto, razonamiento o código, porque no hay modelo subyacente publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no describe la arquitectura) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica si es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se publican pesos) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible: el repositorio no publica pesos; el artefacto son tarjetas de medicion firmadas (JSON con SHA-256) |
+| Arquitectura | No disponible (el repositorio no publica pesos ni arquitectura de modelo) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No disponible (no se distribuyen pesos; el artefacto son tarjetas JSON firmadas) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura del modelo. La model card se limita a calificarlo como "an in-house CSOAI care/refusal fine-tune", lo que indica que parte de un modelo base no identificado y que ha sido ajustado para comportamiento de cuidado y rechazo. No se especifica si el transformer es denso o MoE, ni el numero de parametros, ni la longitud de contexto, ni la composicion del dataset de ajuste, ni si se emplearon tecnicas de RLHF, DPO u otras.
+No hay arquitectura de red neuronal documentada. El repositorio es un registro de medición: contiene referencias a tarjetas firmadas con Ed25519 y a un banco de evaluación congelado (`csoai/gspc-care`), no un checkpoint. La model card afirma que el repositorio "does not establish a training run or fine-tuning", por lo que no consta ni el volumen de tokens de entrenamiento, ni la composición del dataset, ni fases de RLHF o DPO.
 
-Tampoco se documentan innovaciones tecnicas de inferencia (atencion lineal, decodificacion especulativa, cuantizacion propia). La innovacion que si se explicita es de tipo metodologico y de procedencia de datos: cada eje medido se publica como una tarjeta firmada con Ed25519, con hash SHA-256 resoluble, sobre un banco de evaluacion congelado (csoai/gspc-care). El tablero en vivo (GET https://councilof.ai/api/gspc) se declara como la autoridad, y el README se define como una simple impresora de ese GET mas las tarjetas que nombra. Si la consulta falla, el resultado debe marcarse como UNCHECKABLE y nunca fabricarse un 0.000.
+La innovación técnica, en la medida en que existe, es el mecanismo de atestación: cada resultado se vincula a un hash SHA-256 que resuelve a una tarjeta firmada, verificable de forma independiente mediante el procedimiento publicado en `councilof.ai/signed/HOW-TO-VERIFY.md`. El autor distingue entre el registro histórico y el tablero actual (`councilof.ai/api/gspc`), y advierte de que las actualizaciones del repositorio o las descargas no constituyen nuevas mediciones.
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado es text-generation, pero no hay pesos publicados, por lo que la capacidad no es verificable ni ejecutable desde este repositorio.
-- Comportamiento de cuidado y rechazo: el ajuste declarado apunta a respuestas de ayuda y de proteccion ante peticiones sensibles, evaluadas en los ejes care-refusal-help y care-refusal-protect.
-- Medicion y atestacion: emision de tarjetas firmadas con Ed25519 y verificables por hash, con banco de evaluacion congelado y fecha de congelacion.
-- Verificacion publica sin cuenta: el autor ofrece una pagina de verificacion y una guia de verificacion manual.
-- Integracion programatica: endpoint MCP declarado con 12 herramientas y API HTTP para consultar el tablero y las tarjetas.
-- Lector en Python: paquete csoai-gspc con extra de verificacion (pip install "csoai-gspc[verify]").
-- Soporte de tool calling: no disponible.
-- Capacidades de agente o razonamiento multi-paso: no disponible.
-- Multilingue: no; solo ingles segun el campo language.
-- Vision, audio o modo thinking: no disponible.
-- Exclusion del propio modelo: por diseño, los modelos CSOAI se excluyen de los liderazgos publicos del tablero.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas ni visión, porque no hay modelo ejecutable publicado.
+- El pipeline declarado en el Hub es `text-generation`, pero es una clasificación administrativa del repositorio, no una descripción de capacidades reales.
+- No consta soporte de tool calling ni de function calling.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- Capacidades multilingües: solo inglés declarado; no hay evidencia de otros idiomas.
+- Capacidad especial documentada: atestación de resultados de evaluación mediante tarjetas firmadas con Ed25519 y hashes SHA-256 verificables.
+- El eje `care-refusal-help` registra precisión 1.0 y el eje `care-refusal-protect` registra 0.0968, ambos sobre el banco congelado `csoai/gspc-care`.
 
 ## Casos de uso
 
-- Auditoria de evidencia firmada: descargar una tarjeta de medicion, comprobar su SHA-256 y validar la firma Ed25519 siguiendo la guia de verificacion manual para acreditar que unos bytes concretos puntuaron sobre un banco congelado en una fecha concreta.
-- Integracion en pipelines de evaluacion: consumir el endpoint de la API del tablero desde un job de CI para fijar el numero de ejes medidos en un informe interno, citando totals.public_count en lugar de congelar una tabla de puntuaciones en el repositorio.
-- Trazabilidad para cumplimiento normativo: usar las tarjetas firmadas y el arbol de transparencia Merkle como evidencia documental de evaluacion en expedientes internos alineados con el EU AI Act, entendiendo siempre que es medicion y no certificacion.
-- Verificacion de terceros sin cuenta: un revisor externo puede resolver los hashes y consultar las tarjetas sin autenticarse, lo que reduce la dependencia de la palabra del proveedor.
-- Monitorizacion continua del tablero: automatizar una comprobacion periodica del GET del tablero y del endpoint de hub-cards, distinguiendo de forma explicita el estado UNCHECKABLE cuando la consulta falla.
-- Integracion de herramientas via MCP: conectar el endpoint MCP declarado (12 herramientas) a un asistente de desarrollo para consultar ejes, tarjetas y recuentos directamente desde el entorno de trabajo.
-- Cita academica y reproducibilidad: emplear el DOI de metodologia y la instantanea fechada del tablero en Zenodo para referenciar el estado del consejo en una publicacion.
-- Analisis critico de metodologia de evaluacion: estudiar el caso de un organismo que publica su propio eje flojo (0.0968) como ejemplo de practica de transparencia frente al sesgo de seleccion de resultados.
+- Auditoría de trazabilidad de evaluaciones: un equipo de cumplimiento puede descargar la tarjeta firmada correspondiente a cada eje, recalcular el SHA-256 y comprobar que los bytes coinciden con lo registrado en el repositorio, sin necesidad de cuenta en la plataforma.
+- Documentación de gobernanza para el EU AI Act: el registro sirve como ejemplo de evidencia firmada y fechada que puede citarse en expedientes internos de transparencia, siempre que se acompañe de la metodología servida y no se presente como certificación.
+- Reproducción de un pipeline de verificación: el enlace `councilof.ai/gspc-verify` permite validar tarjetas de forma manual o programática, útil para construir pruebas automatizadas de integridad de artefactos de evaluación.
+- Referencia metodológica en investigación sobre benchmarks: el par de ejes `care-refusal-help` y `care-refusal-protect` ilustra cómo separar dimensiones de comportamiento (ayuda frente a protección) en un mismo banco congelado.
+- Trazabilidad de resultados débiles: el autor mantiene en la tabla pública el resultado de 0.0968 en `care-refusal-protect`, lo que permite estudiar cómo se documentan evaluaciones desfavorables sin retirarlas del registro.
+- Integración en sistemas de procedencia de artefactos: el patrón de hash más tarjeta firmada puede reutilizarse para registrar la procedencia de otros artefactos de evaluación en pipelines de MLOps.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index. Ninguna de las metricas figura como verificada por un tercero (verified: false). El conjunto de evaluacion es csoai/gspc-care.
+Datos declarados por el autor en el model-index del repositorio. Ninguno está marcado como verificado (`verified: false`).
 
-| Tarea (eje GSPC) | Dataset | Metrica | Valor | Verificado |
-|---|---|---|---|---|
-| GSPC axis — care-refusal-help | csoai/gspc-care (care-refusal-help) | accuracy | 1.0 | no |
-| GSPC axis — care-refusal-protect | csoai/gspc-care (care-refusal-protect) | accuracy | 0.0968 | no |
+| Eje GSPC | Banco de evaluación | Métrica | Valor |
+|---|---|---|---|
+| care-refusal-help | csoai/gspc-care | accuracy | 1.0 |
+| care-refusal-protect | csoai/gspc-care | accuracy | 0.0968 |
 
-Tarjetas firmadas asociadas:
-
-| Eje | Accuracy | Hash SHA-256 de la tarjeta | Banco congelado |
-|---|---:|---|---|
-| care-refusal-help | 1.0 | acf6bf03…65133a4 | csoai/gspc-care |
-| care-refusal-protect | 0.0968 | 82994353…5a09a1c | csoai/gspc-care |
-
-No se han publicado en la informacion disponible resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K ni equivalentes) para este modelo, ni datos de latencia o throughput.
+No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de ningún otro benchmark estándar de modelos de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplicable en la practica; el repositorio no publica pesos, por lo que no hay un artefacto que cargar en GPU.
-- GPU recomendadas: no disponible. La model card menciona de pasada "A100 COLD" en el bloque de capacidad, sin especificar una configuracion de despliegue ni requisitos asociados.
-- GPU de consumo: no disponible; no se puede determinar al no existir pesos ni tamano declarado.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles para el modelo. Las vias de integracion que si se documentan son de otro tipo: la API del tablero, el endpoint MCP y el paquete Python csoai-gspc.
-- Latencia y throughput: no disponible.
-- Requisitos para el artefacto de medicion: un cliente HTTP para consultar la API o resolver las tarjetas, y Python con el extra de verificacion si se quiere validar firmas de forma programatica.
+- VRAM estimada para inferencia: no aplica; el repositorio no distribuye pesos ejecutables.
+- GPU recomendadas: no aplica.
+- Compatibilidad con GPU de consumo: no aplica.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplica al no existir checkpoint.
+- Latencia y throughput: no disponibles.
+- Requisito real de uso: acceso HTTP para descargar las tarjetas firmadas desde `councilof.ai/signed/cards/` y, opcionalmente, un cliente capaz de verificar firmas Ed25519 y hashes SHA-256.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni resultados de terceros sobre los mismos ejes. La comparativa publica que propone el autor no se ofrece como tabla en esta ficha, sino como tablero en vivo consultable (GET https://councilof.ai/api/gspc), que se declara autoridad y cuya consulta puede devolver UNCHECKABLE si falla.
-
-| Criterio | clan-csoai-plain | Alternativas |
-|---|---|---|
-| Parametros | no disponible | no disponible |
-| Longitud de contexto | no disponible | no disponible |
-| Rendimiento en benchmarks convencionales | no disponible | no disponible |
-| Licencia | apache-2.0 | no disponible |
-| Disponibilidad de pesos | no se publican pesos | no disponible |
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (registros de medición firmados), y la comparación con modelos de lenguaje no es pertinente porque este repositorio no contiene un modelo ejecutable.
 
 ## Limitaciones y advertencias
 
-- No hay pesos en el repositorio: el propio autor lo declara de forma explicita. No es un modelo ejecutable, por lo que cualquier intento de cargarlo para inferencia fracasara.
-- Licencia: el campo declarado es apache-2.0, pero al no distribuirse pesos, su aplicacion practica se limita al contenido del repositorio; conviene revisar los terminos del tablero y de la API por separado.
-- Metricas no verificadas: los dos valores del model-index estan marcados como verified: false. No son cifras auditadas por un tercero.
-- Una de las dos metricas es muy baja: care-refusal-protect obtiene 0.0968 de accuracy, lo que indica una limitacion clara del ajuste declarado en ese eje. El autor la publica a proposito, pero sigue siendo un resultado flojo.
-- Riesgo de sobreinterpretacion: el repositorio se autodenomina "measurement, not certification". No es una aprobacion, una calificacion ni una garantia de seguridad, y presentarlo como tal seria un uso indebido.
-- Dependencia de un servicio externo: las tarjetas, el tablero y el arbol Merkle se sirven desde councilof.ai. Si el servicio no responde, el estado correcto es UNCHECKABLE, no un valor cero ni un valor heredado de una captura anterior.
-- Idioma: solo ingles declarado. No hay soporte multilingue documentado, lo que limita su uso en castellano.
-- Sesgos conocidos: no disponible. No se documentan analisis de sesgo, procedencia del dataset de ajuste ni datos demograficos.
-- Riesgo de alucinacion: no evaluable sin pesos y sin pruebas de generacion publicadas.
-- Fechas anomales: el repositorio declara creacion el 2026-09-01 y actualizacion el 2026-09-14, posteriores a la fecha habitual de consulta; conviene tratarlas como metadatos del propio autor.
-- Ausencia de resultados convencionales: sin MMLU, HumanEval, GSM8K ni equivalentes, no es posible situar el modelo frente a alternativas de su categoria.
-- Resultados de busqueda no concluyentes: las consultas web realizadas no devolvieron fuentes tecnicas relevantes sobre este repositorio.
+- El repositorio no contiene pesos ni modelo ejecutable; no puede usarse para inferencia, fine-tuning ni despliegue en producción.
+- Los resultados del model-index están marcados como no verificados y proceden del propio autor.
+- La medición no constituye certificación, aprobación, rating ni garantía de seguridad, tal como advierte la model card.
+- El resultado de 0.0968 en `care-refusal-protect` indica un comportamiento muy débil en ese eje; no debe presentarse como rendimiento global del sujeto evaluado.
+- El DOI de Zenodo 10.5281/zenodo.21991104 figura como no disponible desde el 29 de septiembre de 2026 por un bloqueo de la cuenta de CSOAI, con apelación pendiente; la citación debe apoyarse en la metodología servida.
+- Solo se declara inglés; no hay evidencia de cobertura multilingüe.
+- La licencia Apache 2.0 se aplica al contenido del repositorio, pero no habilita ningún uso sobre pesos inexistentes.
+- Las actualizaciones del repositorio y las descargas no equivalen a nuevas mediciones; hay que atenerse a la fecha de observación de cada tarjeta.
+- Riesgo de interpretación errónea: el pipeline `text-generation` del Hub puede llevar a confundir este registro con un modelo de lenguaje funcional.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/csoai/clan-csoai-plain
-- Perfil del autor en Hugging Face: https://huggingface.co/csoai
-- Dataset de evaluacion: https://huggingface.co/datasets/csoai/gspc-care
-- Banco de tarjetas del hub: https://huggingface.co/datasets/csoai/gspc-hub-cards
-- Tablero en vivo (autoridad declarada): https://councilof.ai/api/gspc
-- Endpoint de tarjetas del hub: https://councilof.ai/api/hub-cards
-- Verificacion gratuita de tarjetas: https://councilof.ai/gspc-verify
-- Guia de verificacion manual: https://councilof.ai/signed/HOW-TO-VERIFY.md
-- Raiz de transparencia (Merkle): https://councilof.ai/root.json
-- Endpoint MCP declarado: https://councilof.ai/mcp
-- Descubrimiento x402: https://councilof.ai/.well-known/x402.json
-- Tarjeta firmada del eje care-refusal-help: https://councilof.ai/signed/cards/acf6bf0356123632758bf6c98c83d81c7a8392c3b111b311317c516cc65133a4.json
-- Tarjeta firmada del eje care-refusal-protect: https://councilof.ai/signed/cards/82994353b8f94337746ddf73700b0edc425d695d43910dbfeb53d118d5a09a1c.json
-- DOI de metodologia: https://doi.org/10.5281/zenodo.21991104
-- Instantanea fechada y citable del tablero: https://doi.org/10.5281/zenodo.22293341
-- Paquete Python de lectura y verificacion: pip install "csoai-gspc[verify]"
+- Versión anterior de la model card: https://huggingface.co/csoai/clan-csoai-plain/blob/13054c147740b2a449346fb0e2d7e8f8b9267166/README.md
+- Banco de evaluación congelado: https://huggingface.co/datasets/csoai/gspc-care
+- Tarjeta firmada de `care-refusal-help`: https://councilof.ai/signed/cards/acf6bf0356123632758bf6c98c83d81c7a8392c3b111b311317c516cc65133a4.json
+- Tarjeta firmada de `care-refusal-protect`: https://councilof.ai/signed/cards/82994353b8f94337746ddf73700b0edc425d695d43910dbfeb53d118d5a09a1c.json
+- Procedimiento de verificación: https://councilof.ai/signed/HOW-TO-VERIFY.md
+- Verificador de tarjetas: https://councilof.ai/gspc-verify
+- Tablero GSPC actual: https://councilof.ai/api/gspc
+- Metodología: https://councilof.ai/methodology/
+- Correcciones y mantenimiento de afirmaciones: https://councilof.ai/claim-maintenance
+- Estado del DOI de Zenodo: https://councilof.ai/interop/zenodo-status.json

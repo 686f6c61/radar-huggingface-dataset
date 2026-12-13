@@ -5,7 +5,7 @@
   "author": "algorithm-intelligence-llc",
   "url": "https://huggingface.co/algorithm-intelligence-llc/BOGO-Nemotron-3-Super-120B-A12B-FinQA",
   "created_at": "2026-12-07T04:43:30.000Z",
-  "updated_at": "2026-12-09T23:59:58.000Z",
+  "updated_at": "2026-12-13T03:44:58.000Z",
   "license": "nvidia-nemotron-open-model-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

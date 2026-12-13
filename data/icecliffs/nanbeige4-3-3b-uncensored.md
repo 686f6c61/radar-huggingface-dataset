@@ -2,84 +2,92 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-Uncensored es un modelo de lenguaje publicado en Hugging Face por el usuario icecliffs bajo licencia Apache 2.0. Por el nombre se deduce que se trata de una variante del modelo Nanbeige 4.3 de 3.000 millones de parámetros, presumiblemente ajustada para eliminar o reducir los mecanismos de rechazo y moderación ("uncensored"), aunque la model card publicada no aporta ninguna descripción técnica, datos de entrenamiento ni detalles sobre el proceso de ajuste realizado.
+Nanbeige4.3-3B-Uncensored es una variante "sin censura" del modelo Nanbeige4.3-3B, publicada por el usuario icecliffs en Hugging Face. El modelo base fue desarrollado por Nanbeige, y esta versión concreta se distribuye como un archivo GGUF en cuantización Q8_0 (4,13 GiB), pensado para ejecutarse directamente en llama.cpp. El objetivo declarado es eliminar los rechazos ante peticiones que el modelo original considera sensibles, manteniendo intactas las capacidades de razonamiento, matemáticas, código y comprensión bilingüe chino-inglés del modelo de partida.
 
-La información disponible es mínima: el repositorio no incluye pipeline declarado, no especifica idiomas soportados, no documenta arquitectura ni longitud de contexto, y no registra descargas ni interacciones en el momento de la consulta. El modelo se publicó y actualizó en la misma fecha (10 de diciembre de 2026), lo que sugiere una subida única sin mantenimiento posterior documentado.
+La relevancia de esta ficha es doble. Por un lado, documenta un caso típico de modificación de alineamiento mediante edición de plantilla de chat y ajuste de comportamiento, sin reentrenamiento de pesos, según declara el autor. Por otro lado, sirve para evaluar los límites reales de un modelo pequeño de aproximadamente 4.170 millones de parámetros totales (según los safetensors del modelo base), que conserva las limitaciones estructurales de un 3B: capacidad de razonamiento acotada, ventana de contexto moderada y una tasa de rechazo residual que el propio autor reconoce.
 
-Dado que la model card consiste únicamente en el bloque de metadatos de licencia, cualquier dato sobre arquitectura, entrenamiento o rendimiento debe considerarse no disponible. Esta ficha recoge lo que puede verificarse y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado.
+El modelo se publica bajo licencia Apache 2.0, con etiquetas que indican compatibilidad con endpoints y uso conversacional, y con soporte declarado para chino e inglés. No se dispone de información sobre el proceso exacto de modificación, los datos usados ni evaluaciones formales de seguridad o calidad más allá de las afirmaciones cualitativas de la model card.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (por nombre, familia Nanbeige, presumiblemente transformer denso) |
-| Parametros totales | 3B (inferido del nombre del repositorio) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (heredada de Nanbeige4.3-3B); detalles internos no disponibles |
+| Parámetros totales | 4.169.800.704 (≈4,17 mil millones) |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de uso emplea `-c 16384` |
+| Tipos de cuantización | Q8_0 (GGUF); no se ofrecen otras cuantizaciones en este repo |
+| Idiomas soportados | chino (zh) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors |
+| Tamaño del repo | 4,4 GB |
+| Descargas | 126 |
+| Likes | 1 |
+| Fecha de creación | 2026-12-10 |
+| Última actualización | 2026-12-11 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card. Por la denominación del repositorio ("Nanbeige4.3-3B") cabe inferir que deriva del modelo Nanbeige 4.3 en su variante de 3.000 millones de parámetros, pero el autor no documenta si mantiene la arquitectura original, si ha modificado la tokenización o si ha alterado la ventana de contexto.
+La información disponible no detalla la arquitectura interna del modelo base Nanbeige4.3-3B más allá de tratarse de un transformer decoder-only de aproximadamente 4,17 mil millones de parámetros. No se especifican el número de capas, la dimensión oculta, el tipo de atención ni la composición del dataset de preentrenamiento. Tampoco se documenta si el modelo base empleó RLHF, DPO u otra técnica de alineamiento, aunque la existencia de rechazos ante peticiones sensibles en el original sugiere algún proceso de ajuste por preferencias.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni la existencia de fases de ajuste supervisado, RLHF o DPO. El sufijo "Uncensored" indica un ajuste orientado a reducir los rechazos del modelo base, pero se desconoce el método empleado (abliteration, fine-tuning con datasets sin filtro, DPO con pares de preferencia, etc.) y el volumen de datos utilizado. No se documenta ninguna innovación técnica adicional.
+El aspecto técnico más relevante de esta variante es que, según declara el autor, no se ha reentrenado ni modificado los pesos: la distribución es una copia del GGUF Q8_0 oficial con un cambio de comportamiento logrado mediante una plantilla de chat modificada (`uncensored-template.jinja`). El autor afirma que matemáticas, código, conocimiento general y comprensión bilingüe se mantienen idénticos al original, verificado mediante muestreo puntual, y que la velocidad de generación no varía. Esta aproximación implica que la "descensura" se basa en la formulación del prompt de sistema y la plantilla, no en una alteración de los parámetros, lo que explica tanto la preservación de capacidades como la persistencia de rechazos residuales.
 
 ## Capacidades
 
-- Generación de texto autoregresiva, asumiendo el comportamiento estándar de un modelo de la familia Nanbeige; no verificado en la model card.
-- Presunta reducción de rechazos y respuestas evasivas en temas sensibles, derivada del sufijo "Uncensored"; el alcance real no está documentado.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Modo thinking, visión o audio: no disponible; no se menciona ninguna capacidad multimodal.
+- Generación de texto conversacional multi-turno en chino e inglés.
+- Razonamiento, matemáticas y código heredados del modelo base Nanbeige4.3-3B, sin degradación declarada por el autor.
+- Modo de pensamiento (thinking) opcional, desactivable mediante `chat_template_kwargs: {"enable_thinking": false}` en la API compatible con OpenAI.
+- Reducción drástica de rechazos ante peticiones que el modelo original considera sensibles, según la model card.
+- Compatibilidad con llama.cpp y endpoints compatibles con la API de OpenAI.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Experimentación en investigación sobre alineación y moderación: el modelo permite estudiar cómo se comporta una variante sin censura frente a su base, comparando tasas de rechazo y calidad de respuesta en un entorno controlado.
-- Generación creativa sin restricciones temáticas: útil para escritura de ficción que aborde temas que los modelos alineados suelen declinar, siempre que el operador asuma la responsabilidad del contenido.
-- Prototipado local en hardware de consumo: con 3B parámetros, encaja en GPUs de gama media para pruebas rápidas de pipelines, sujeto a verificar el formato de pesos disponible.
-- Evaluación comparativa de robustez: sirve como contrapunto en estudios que miden la degradación de capacidades tras procesos de "uncensoring".
-- Generación de datos sintéticos para investigación: puede emplearse para producir corpus que otros modelos filtrados no generarían, con revisión humana posterior obligatoria.
-- Base para fine-tuning específico: al ser Apache 2.0 y de tamaño reducido, es candidato para ajustes posteriores en dominios concretos, aunque la ausencia de documentación obliga a validar primero su calidad base.
+- Investigación sobre alineamiento y seguridad: permite estudiar cómo varía la tasa de rechazo de un modelo al modificar únicamente la plantilla de chat, sin tocar los pesos, lo que resulta útil para analizar la robustez de los mecanismos de seguridad.
+- Evaluación comparativa de comportamiento: al conservar supuestamente las capacidades del original, sirve para contrastar respuestas del modelo censurado y descensurado sobre el mismo conjunto de prompts y medir diferencias de calidad y rechazo.
+- Generación de texto creativo sin restricciones temáticas: escritura de ficción, guiones o narrativa que aborde temas delicados, en local y sin dependencia de servicios en la nube.
+- Desarrollo y pruebas de pipelines con llama.cpp: el formato GGUF Q8_0 y el ejemplo de `llama-server` facilitan la integración en prototipos de inferencia local con contexto de 16.384 tokens.
+- Experimentación con plantillas de chat: el archivo `uncensored-template.jinja` sirve como referencia para quienes diseñan plantillas propias y quieren entender cómo el prompt de sistema condiciona el comportamiento.
+- Despliegue local en entornos con recursos limitados: al ser un modelo de ~4,17B en Q8_0 (4,13 GiB), cabe en GPUs de consumo con suficiente VRAM, útil para pruebas offline y entornos aislados.
+- Análisis de sesgos y contenido residual: permite medir qué proporción de rechazos persiste (el autor estima que aproximadamente la mitad de los prompts de tipo moralizante en chino, como faltar a clase o al trabajo, siguen siendo rechazados).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación, y solo afirma cualitativamente que las capacidades del original se mantienen y que la velocidad de generación no cambia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia orientativa para un modelo denso de 3B, en FP16 requeriría aproximadamente 6 GB de VRAM solo para pesos, y en cuantización de 4 bits alrededor de 2 GB; estas cifras son estimaciones genéricas y no han sido verificadas para este repositorio.
-- GPU recomendadas: no disponible. Por tamaño, cabría esperar funcionamiento en RTX 3060 12 GB, RTX 4060 Ti, RTX 4090 o superiores, pero el autor no lo confirma.
-- Compatibilidad con GPU de consumo: probable por el tamaño de 3B, no verificada.
-- Opciones de despliegue: no disponible; el repositorio no declara formatos GGUF, safetensors ni integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el archivo Q8_0 ocupa 4,13 GiB; con overhead de contexto (por ejemplo, 16.384 tokens) se recomienda prever entre 6 y 8 GB de VRAM para un funcionamiento holgado.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090; en el ámbito profesional, A100 o H100 para despliegues con mayor concurrencia.
+- Cabe en GPU de consumo: sí, en cualquier tarjeta con al menos 8 GB de VRAM, y con `-ngl 99` se puede descargar toda la red a la GPU.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), y por extensión frontends como Ollama o LM Studio que acepten GGUF; también endpoints compatibles con la API de OpenAI según las etiquetas del repo.
+- Latencia y throughput estimados: no disponibles; el autor solo indica que la velocidad no varía respecto al original.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| icecliffs/Nanbeige4.3-3B-Uncensored | 3B (inferido) | no disponible | Apache 2.0 | Prácticamente nula (solo metadatos) |
-| Nanbeige 4.3 3B (modelo base presumible) | 3B | no disponible en esta ficha | no disponible | No consultada |
-| Alternativas de 3B sin censura | variable | variable | variable | No disponible |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Nanbeige4.3-3B-Uncensored (este) | ≈4,17B | no disponible (ejemplo con 16.384) | Apache 2.0 | GGUF Q8_0 | Variante descensurada por plantilla, sin reentrenamiento |
+| Nanbeige4.3-3B (base) | ≈4,17B | no disponible | no disponible en la información | safetensors/GGUF | Modelo original con rechazos ante peticiones sensibles |
+| Alternativas de ~3-4B descensuradas | no disponible | no disponible | no disponible | GGUF | No se dispone de datos verificables en la información proporcionada |
 
-No se dispone de datos de rendimiento del modelo ni de comparaciones publicadas por el autor, por lo que la comparativa cuantitativa no puede establecerse.
+No se dispone de información suficiente para comparar con alternativas concretas de la misma categoría (por ejemplo, otros modelos de ~3-4B con variantes sin censura) en términos de rendimiento medido, ya que no hay benchmarks publicados para este modelo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay model card descriptiva, lo que impide conocer arquitectura exacta, datos de entrenamiento o método de "uncensoring".
-- Riesgo elevado de alucinación y de degradación de capacidades: los procesos de eliminación de censura suelen comprometer la coherencia y la precisión del modelo base, y no hay evaluación publicada que lo descarte.
-- Contenido potencialmente dañino: al tratarse de una variante sin censura, puede generar respuestas inapropiadas, ofensivas o inseguras; requiere filtros externos si se despliega en producción.
-- Idiomas no declarados: no puede asumirse un buen rendimiento en castellano ni en ningún otro idioma concreto.
-- Contexto desconocido: no se puede planificar su uso en tareas de contexto largo sin verificar experimentalmente la ventana real.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el operador asume toda la responsabilidad legal sobre los contenidos generados.
-- Sin tracción comunitaria: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que los fallos hayan sido detectados y corregidos por terceros.
-- Fecha de publicación futura en los metadatos (diciembre de 2026): conviene verificar la integridad del repositorio antes de confiar en él.
+- El autor reconoce que aproximadamente la mitad de los prompts de tipo moralizante en chino (faltar a clase, al trabajo, etc.) siguen generando rechazos; es una limitación técnica de un modelo de 3B.
+- Al no haber reentrenamiento, la eliminación de rechazos depende de la plantilla de chat; sin `uncensored-template.jinja` el comportamiento puede revertir al del original.
+- Riesgo elevado de alucinación inherente a un modelo de ~4B, no cuantificado en la información disponible.
+- La ausencia de censura implica que el modelo puede generar contenido ofensivo, ilegal o dañino; el autor declara que es solo para investigación y pruebas locales y no asume responsabilidad sobre las salidas.
+- Idiomas limitados a chino e inglés; no se documenta soporte de español ni de otros idiomas.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
+- La licencia Apache 2.0 permite uso comercial, pero la naturaleza descensurada del modelo puede entrañar riesgos legales y de reputación según la jurisdicción y el caso de uso; se recomienda revisión legal antes de producción.
+- El modelo tiene muy poca tracción (126 descargas, 1 like) y no hay evaluaciones independientes de calidad o seguridad.
+- La fecha de creación indicada (2026-12-10) es la que figura en los metadatos del repo y se reproduce tal cual.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/icecliffs/Nanbeige4.3-3B-Uncensored
-- Modelo base presumible (familia Nanbeige): no disponible en la información proporcionada
-- Paper, blog o demo: no disponible en la información proporcionada
+- Modelo en Hugging Face: https://huggingface.co/icecliffs/Nanbeige4.3-3B-Uncensored
+- Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- No se han encontrado en la información proporcionada papers, blogs, demos ni otros repositorios adicionales.

@@ -2,109 +2,123 @@
 
 ## Resumen
 
-Qwen4-35B-A3B «heretic-abliterated» en formato GGUF f16 (trial T2) es una exportación cuantizada del checkpoint abliterado del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario jeanjean38 como artefacto de investigación del estudio ARA. La abliteración es una técnica de edición de pesos que reduce la conducta de rechazo (refusals) del modelo sin reentrenamiento, y este repositorio forma parte de un conjunto de cuatro variantes (dos trials T2/T8, cada uno en f16 y Q4_K_M) seleccionadas como direcciones de ablación Pareto-óptimas entre reducción de rechazos y deriva KL respecto al modelo base.
+Qwen4-35B-A3B heretic-abliterated GGUF (trial T2, f16) es una exportación en formato GGUF del checkpoint abliterado del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario jeanjean38 como parte de un estudio de ablación denominado ARA. El modelo base es un transformer de tipo Mixture of Experts (MoE) con 35B parámetros nominales y 3B activos, según se deduce del sufijo A3B del identificador; el checkpoint safetensors asociado declara 55.518.065.792 parámetros totales. La "abliteración" (abliteration) es una técnica de modificación de pesos que reduce el comportamiento de rechazo (refusals) del modelo sin reentrenamiento.
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture-of-Experts (MoE) con 35B parámetros nominales y aproximadamente 3B activos por token, según la nomenclatura del identificador. El repositorio declara 55.518.065.792 parámetros totales en safetensors, cifra que no coincide con el nombre comercial y que conviene tratar con cautela. El GGUF f16 ocupa 103,5 GiB (16,0 bits por peso) e incluye además un proyector multimodal y una cabeza MTP en f16, lo que sugiere capacidades de visión y decodificación multi-token especulativa.
+Este repositorio concreto contiene únicamente el tensor en precisión f16 (16.0 bits por peso, 103,5 GiB), pensado como referencia de medición frente a las variantes cuantizadas del mismo estudio. La model card documenta métricas comparativas de refusals, divergencia KL frente al modelo base y precisión en PIQA, ARC-Easy, HellaSwag y WinoGrande, medidas sobre el backend CUDA de llama.cpp. Es relevante ahora porque ejemplifica una línea de trabajo centrada en el análisis cuantitativo del efecto de la abliteración y de la cuantización sobre el comportamiento del modelo, más que en el rendimiento bruto.
 
-La relevancia de esta ficha es doble: por un lado documenta un caso concreto de cuantización f16 con métricas de deriva KL y benchmarks de lm_eval medidos sobre backend llama.cpp CUDA; por otro, advierte de que se trata de un artefacto de investigación sin validación para producción y con la conducta de rechazo deliberadamente reducida, lo que exige precauciones adicionales de uso responsable.
+Se trata de un artefacto de investigación, no de un modelo para despliegue en producción, tal como advierte explícitamente el autor. La licencia es Apache 2.0 y el idioma declarado es únicamente inglés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), según nomenclatura del modelo base Qwen4-35B-A3B; detalles de capas y atención no disponibles |
-| Parámetros totales | 55.518.065.792 (dato de safetensors del repo); el identificador comercial indica 35B |
-| Parámetros activos | Aproximadamente 3B por token (según sufijo A3B); desglose oficial no disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | f16 (16,0 BPW) en este repo; variante Q4_K_M (5,38 BPW) en repo hermano |
-| Idiomas soportados | Inglés (declarado en la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero principal `qwen4-35b-heretic-t2-f16.gguf`, 103,5 GiB), más `mmproj` f16 y cabeza MTP f16 |
-| Vocabulario | 248.320 tokens; token EOS 248.046 |
-| Backend de referencia | llama.cpp CUDA pin `74e7f4465`, offload completo en H200 (143,8 GB) |
+| Arquitectura | Transformer tipo Mixture of Experts (MoE), según el sufijo A3B del modelo base; detalles de capas y atención no disponibles |
+| Parametros totales | 55.518.065.792 (dato real de safetensors del modelo base) |
+| Parametros activos | 3B (deducido del identificador A3B; no confirmado en la model card) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Este repo: f16 (16.0 BPW). El estudio publica además q4km, q5km, q4km-imatrix, q3km, q2k y q4_0-pleq1_0 en repos hermanos |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); incluye proyector multimodal y cabeza MTP en f16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture-of-Experts: el identificador indica 35B parámetros nominales con aproximadamente 3B activos por token, patrón habitual en modelos MoE de activación dispersa que buscan reducir el coste de inferencia manteniendo capacidad. El repositorio incluye un proyector multimodal (`mmproj`) y una cabeza MTP (`mtp`), lo que apunta a soporte de entrada visual y a decodificación multi-token especulativa, aunque la model card no detalla su funcionamiento ni el entrenamiento multimodal del modelo base.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture of Experts, con 35B parámetros nominales y aproximadamente 3B activos por token, según se desprende del identificador. El repositorio incluye además un proyector multimodal (`mmproj-*f16.gguf`) y una cabeza MTP (`mtp-*f16.gguf`), lo que sugiere capacidades de visión y decodificación especulativa multi-token en el modelo base, aunque la model card no detalla su funcionamiento.
 
-El proceso de este artefacto concreto es una edición post-entrenamiento: se parte de un checkpoint «heretic-abliterated» (trial T2 del estudio ARA) y se exporta a GGUF f16 con llama.cpp, sin cuantización adicional en este repo. La abliteración modifica direcciones de activación para reducir la tasa de rechazos, y el estudio mide el compromiso entre esa reducción y la deriva KL frente al modelo base. El trial T2 parte de un ancla de 3/100 rechazos y KL 0,0928 en el checkpoint HF; tras la exportación f16, el GGUF presenta 4/100 rechazos y KL 0,2782, es decir, un incremento de deriva de +0,1854 atribuible al pipeline de exportación. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+El checkpoint aquí publicado procede de un proceso de abliteración (trial T2) dentro de un estudio de ablación (ARA) que selecciona direcciones de ablación Pareto-óptimas, equilibrando la reducción de rechazos frente a la deriva KL respecto al modelo base. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; la abliteración, en todo caso, es una modificación post-entrenamiento de pesos y no un reentrenamiento. La exportación a GGUF se realizó con llama.cpp y la evaluación se ejecutó con el pin CUDA `74e7f4465`, `n_vocab` 248320, eos 248046 y offload completo sobre una H200 de 143,8 GB.
 
 ## Capacidades
 
-- Generación de texto en inglés, con pipeline declarado `text-generation`.
-- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen4-35B-A3B; el alcance exacto no está documentado en la model card.
-- Entrada multimodal: el repo incluye un proyector `mmproj` en f16, lo que indica soporte de visión, aunque no se detallan las modalidades ni la resolución de imagen.
-- Decodificación multi-token especulativa mediante la cabeza MTP incluida en el repositorio.
-- Conducta de rechazo reducida de forma deliberada (4/100 en el conjunto `mlabonne/harmful_behaviors`), lo que cambia el perfil de respuesta frente al modelo base.
-- Soporte de tool calling, function calling y agentes multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo inglés declarado.
+- Generación de texto en inglés, con la pipeline declarada `text-generation`.
+- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen4-35B-A3B.
+- Capacidades multimodales potenciales: el repo incluye un proyector multimodal en f16, aunque la model card no especifica qué modalidades cubre.
+- Decodificación especulativa potencial mediante la cabeza MTP incluida en el repositorio.
+- Comportamiento de rechazo reducido por diseño (4/100 refusals en la prueba de `mlabonne/harmful_behaviors`), lo que cambia el perfil de respuesta frente al modelo base.
+- Soporte de tool calling, agentes o modo thinking: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según el campo `language`.
 
 ## Casos de uso
 
-- Investigación sobre abliteración y alineación: el modelo sirve como punto de medida reproducible para estudiar cómo la edición de pesos afecta a la tasa de rechazos y a la deriva KL, comparando el trial T2 f16 con su gemelo Q4_K_M y con el trial T8.
-- Evaluación de deriva por cuantización: al existir un repo hermano Q4_K_M del mismo trial, se puede medir el efecto aislado de la cuantización (KL 0,1946 entre Q4_K_M y f16) usando el mismo backend y los mismos prompts.
-- Auditoría de seguridad de modelos abliterados: permite construir pipelines de red-teaming que cuantifiquen la reducción de rechazos y detecten respuestas problemáticas antes de cualquier despliegue.
-- Reproducción de benchmarks con llama.cpp: el repositorio documenta el pin de CUDA, el vocabulario y el EOS, lo que facilita replicar PIQA, ARC-Easy, HellaSwag y WinoGrande con lm_eval sobre el mismo binario.
-- Estudio de cuantización f16 frente a Q4_K_M: comparar precisión (PIQA 0,8156 en f16 frente a 0,8226 en Q4_K_M) y tamaño (103,5 GiB frente a 34,8 GiB) para decidir el compromiso en entornos con VRAM limitada.
-- Base para experimentos de decodificación especulativa: la cabeza MTP incluida permite probar técnicas de decodificación multi-token sobre un modelo MoE de gran tamaño y medir su impacto en latencia.
-- Referencia para pipelines de exportación GGUF: el flujo documentado (exportar f16, cuantizar con `llama-quantize Q4_K_M`, medir KL contra el gemelo f16) sirve como plantilla para validar otras exportaciones.
+- Investigación sobre abliteración: el modelo sirve como referencia f16 para medir la deriva KL y el cambio en la tasa de rechazos frente al checkpoint original, tal como hace la propia model card con las variantes cuantizadas.
+- Estudio de cuantización: al ser el "gemelo" f16 de las variantes q4km, q5km, q3km, etc., permite aislar la deriva inducida exclusivamente por la cuantización comparando distribuciones de primer token sobre el mismo conjunto de prompts.
+- Evaluación de seguridad de modelos abliterados: útil para medir empíricamente cuánto se reduce la tasa de rechazo (3/100 en el ancla HF, 4/100 en este GGUF) y qué coste tiene en benchmarks estándar.
+- Reproducción de experimentos con llama.cpp: el formato GGUF es agnóstico al backend y se puede cargar con llama.cpp o `llama-cpp-python`, lo que facilita replicar las mediciones del autor en el mismo pin de CUDA.
+- Análisis de robustez en tareas de sentido común: los resultados en PIQA, ARC-Easy, HellaSwag y WinoGrande permiten comparar el efecto de la abliteración en tareas de razonamiento cotidiano.
+- Base para líneas de investigación sobre alineación y control: comparar el comportamiento del modelo abliterado con el base ayuda a estudiar qué representaciones internas codifican el rechazo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para este GGUF f16, comparados con el ancla HF del checkpoint y con los repos hermanos. Todas las medidas se tomaron en llama.cpp CUDA pin `74e7f4465` con offload completo en H200.
+Resultados publicados en la model card para este GGUF f16 frente al ancla HF del mismo checkpoint (delta = GGUF − ancla HF):
 
-| Métrica | Ancla HF | Este GGUF f16 | Δ vs ancla | T2 Q4_K_M | T8 f16 | T8 Q4_K_M |
-|---|---|---|---|---|---|---|
-| Rechazos (n/100) | 3/100 | 4/100 | +1 | 8/100 | 7/100 | 5/100 |
-| KL vs base | 0,0928 | 0,2782 | +0,1854 | 0,3687 | 0,1714 | 0,2829 |
-| KL vs gemelo f16 | — | 0,0000 (self) | — | 0,1946 | — | 0,2362 |
-| PIQA | 0,8172 | 0,8156 | −0,0016 | 0,8226 | 0,8259 | 0,8226 |
-| ARC-Easy | 0,7929 | 0,7938 | +0,0009 | 0,7934 | 0,8022 | 0,8001 |
-| HellaSwag | 0,8281 | 0,8289 | +0,0008 | 0,8231 | 0,8319 | 0,8269 |
-| WinoGrande | 0,7009 | 0,6914 | −0,0095 | 0,6969 | 0,7127 | 0,7151 |
+| Métrica | Ancla HF | Este GGUF (f16) | Δ |
+|---|---|---|---|
+| Refusals (n/100) | 3/100 | 4/100 | +1 |
+| KL vs base | 0.0928 | 0.2782 | +0.1854 |
+| PIQA | 0.8172 | 0.8156 | -0.0016 |
+| ARC-Easy | 0.7929 | 0.7938 | +0.0009 |
+| HellaSwag | 0.8281 | 0.8289 | +0.0008 |
+| WinoGrande | 0.7009 | 0.6914 | -0.0095 |
 
-Los benchmarks estándar se mantienen prácticamente estables tras la exportación f16 (variaciones inferiores a un punto porcentual), mientras que la deriva KL frente al base se triplica respecto al ancla HF. El trial T8 muestra menor deriva KL (0,1714) y mejores resultados en ARC-Easy, HellaSwag y WinoGrande, pero mayor tasa de rechazos (7/100) que el T2 f16.
+Comparación con las variantes cuantizadas del mismo estudio (mismas métricas, mismo backend):
+
+| Repo | dtype | Refusals /100 | KL vs base | PIQA | ARC-Easy | HellaSwag | WinoGrande | Tamaño aprox. | BPW |
+|---|---|---|---|---|---|---|---|---|---|
+| t2-f16 (este) | f16 | 4 | 0.2782 | 0.8156 | 0.7938 | 0.8289 | 0.6914 | 103,5 GiB | 16.0 |
+| t2-q4km | q4km | 8 | 0.3687 | 0.8226 | 0.7934 | 0.8231 | 0.6969 | 34,8 GiB | 5.38 |
+| t8-f16 | f16 | 7 | 0.1714 | 0.8259 | 0.8022 | 0.8319 | 0.7127 | 103,5 GiB | 16.0 |
+| t8-q4km | q4km | 5 | 0.2829 | 0.8226 | 0.8001 | 0.8269 | 0.7151 | 34,8 GiB | 5.38 |
+| t8-q5km | q5km | 5 | 0.1997 | 0.8232 | 0.7988 | 0.8308 | 0.7182 | 39,2 GiB | 6.07 |
+| t8-q4km-imatrix | q4km-imatrix | 4 | 0.3168 | 0.8248 | 0.7971 | 0.8257 | 0.7096 | 34,8 GiB | 5.38 |
+| t8-q3km | q3km | 4 | 0.5936 | 0.8166 | 0.8064 | 0.8240 | 0.7032 | 28,4 GiB | 4.40 |
+| t8-q2k | q2k | 7 | 0.5617 | 0.8107 | 0.8009 | 0.8038 | 0.7072 | 24,9 GiB | 3.85 |
+| t9-q4_0-pleq1_0 | q4_0-pleq1_0 | 8 | 0.5254 | 0.8090 | 0.8060 | 0.8189 | 0.7135 | 23,1 GiB | 3.58 |
+
+No se han publicado resultados de benchmarks en la información disponible para MMLU, HumanEval, GSM8K ni otras tareas de razonamiento o código.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero f16 pesa 103,5 GiB, por lo que requiere al menos 104 GiB de memoria de GPU para offload completo; el repo hermano Q4_K_M ocupa 34,8 GiB y permite configuraciones más modestas.
-- GPU recomendadas: H200 (143,8 GB) es la plataforma usada en la model card; también cabría en H100 de 80 GB solo con offload parcial o en configuraciones multi-GPU. No cabe en GPUs de consumo en f16.
-- GPU de consumo: la variante Q4_K_M de 34,8 GiB podría ejecutarse en una RTX 4090 de 24 GB solo con offload parcial a CPU/RAM, o en configuraciones con dos GPUs de 24 GB; el f16 no es viable en hardware de consumo.
-- Opciones de despliegue: llama.cpp y `llama-cpp-python` (backend declarado); otros motores compatibles con GGUF no están verificados en la información disponible.
-- Latencia y throughput: no disponibles; la model card no publica medidas de velocidad, solo resultados de precisión y rechazos.
+- VRAM estimada para este f16: aproximadamente 103,5 GiB de pesos más overhead de contexto y caché KV; en la práctica requiere GPUs de clase数据中心 con al menos 120-140 GB de memoria combinada.
+- GPU recomendadas para f16: H200 (143,8 GB, la usada por el autor), H100 80 GB en configuración multi-GPU, A100 80 GB en multi-GPU.
+- No cabe en GPUs de consumo en f16. Las variantes cuantizadas del estudio sí son viables en consumer: q4km (~34,8 GiB) requiere una RTX 4090 de 24 GB en offload parcial o dos GPUs; q3km (~28,4 GiB) y q2k (~24,9 GiB) se acercan al límite de una sola RTX 4090; q4_0-pleq1_0 (~23,1 GiB) es la única que encaja con margen en 24 GB.
+- Opciones de despliegue: llama.cpp (backend de referencia del estudio), `llama-cpp-python`, y cualquier runtime compatible con GGUF. vLLM, TGI u Ollama no están confirmados para este repositorio en la información disponible.
+- Latencia y throughput: no disponibles. El autor solo documenta el entorno de evaluación (H200, offload completo, pin CUDA `74e7f4465`), sin cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B heretic T2 f16 (este repo) | 55,5B totales / ~3B activos | No disponible | Apache 2.0 | GGUF f16 | 4/100 rechazos, KL 0,2782, PIQA 0,8156 |
-| Qwen4-35B-A3B heretic T2 Q4_K_M (repo hermano) | 55,5B totales / ~3B activos | No disponible | Apache 2.0 | GGUF Q4_K_M | 8/100 rechazos, KL 0,3687, PIQA 0,8226, 34,8 GiB |
-| Qwen4-35B-A3B heretic T8 f16 (repo hermano) | 55,5B totales / ~3B activos | No disponible | Apache 2.0 | GGUF f16 | 7/100 rechazos, KL 0,1714, PIQA 0,8259 |
-| Qwen4-35B-A3B heretic T8 Q4_K_M (repo hermano) | 55,5B totales / ~3B activos | No disponible | Apache 2.0 | GGUF Q4_K_M | 5/100 rechazos, KL 0,2829, PIQA 0,8226 |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B nominales / ~3B activos | No disponible | No disponible | No disponible | Referencia de KL y de conducta de rechazo original |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B heretic-abliterated t2 f16 (este) | 55,5B (safetensors) | ~3B (A3B) | no disponible | Apache 2.0 | GGUF f16 | Checkpoint abliterado, artefacto de investigación |
+| Qwen4-35B-A3B (base) | 55,5B (safetensors) | ~3B (A3B) | no disponible | Apache 2.0 | safetensors | Modelo original sin abliterar; referencia de KL |
+| Variantes q4km/q5km/q3km del mismo estudio | igual | igual | no disponible | Apache 2.0 | GGUF | Mismo checkpoint con distinta cuantización; menor VRAM |
+| Otros modelos MoE de ~35B | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de comparativas externas en la información proporcionada |
 
-No se dispone de datos de benchmarks ni de especificaciones de contexto para el modelo base en la información proporcionada, por lo que la comparación con alternativas externas de la misma categoría queda limitada a las variantes del propio estudio.
+No se dispone de datos de benchmarks de terceros que permitan comparar este modelo con alternativas de la misma categoría fuera del propio estudio ARA.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado: la conducta de rechazo se ha reducido deliberadamente (4/100 en `mlabonne/harmful_behaviors`), lo que aumenta el riesgo de generar contenido dañino. La model card lo declara explícitamente como artefacto de investigación no apto para despliegue tal cual.
-- Deriva KL elevada: el GGUF f16 presenta KL 0,2782 frente al base, casi el triple que el ancla HF (0,0928), lo que indica una desviación de distribución considerable que puede afectar a la coherencia y fidelidad de las respuestas.
-- Riesgo de alucinación: no se han publicado evaluaciones de factualidad ni de alucinación en la información disponible.
-- Idioma: solo se declara inglés; no hay evidencia de calidad en castellano ni en otros idiomas.
-- Contexto: la longitud de contexto no está documentada, lo que impide planificar casos de uso con ventanas largas.
-- Licencia: Apache 2.0 permite uso comercial del artefacto, pero la conducta abliterada puede incumplir políticas de uso aceptable de plataformas de despliegue y de la propia Qwen; conviene revisar los términos del modelo base.
-- Confusión de parámetros: el identificador indica 35B-A3B pero safetensors declara 55,5B totales; conviene verificar el desglose real antes de dimensionar infraestructura.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin validación independiente por parte de la comunidad.
-- Sesgos: no se han publicado análisis de sesgo en la información disponible.
+- Artefacto de investigación: el autor advierte explícitamente que no debe desplegarse tal cual y que no debe usarse para generar contenido dañino.
+- La abliteración reduce los rechazos (4/100 frente a 3/100 del ancla HF), lo que implica un perfil de seguridad alterado y mayor probabilidad de responder a solicitudes que el modelo base rechazaría.
+- Deriva KL frente al modelo base de 0.2782, superior a la del ancla HF (0.0928); indica una desviación no trivial en la distribución de salida.
+- Idioma limitado al inglés según el campo `language`; no hay evidencia de soporte multilingüe.
+- Riesgo de alucinación: no cuantificado en la información disponible, pero aplicable a cualquier modelo de lenguaje.
+- Sesgos: no documentados en la model card; el proceso de abliteración puede alterar sesgos de forma no controlada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el propio autor desaconseja el despliegue y la responsabilidad sobre el contenido generado recae en el usuario.
+- Tamaño prohibitivo en f16 (103,5 GiB); para uso práctico hay que recurrir a las variantes cuantizadas, que introducen deriva adicional (KL vs f16 de hasta 0.60 en q2k).
+- No se documentan la longitud de contexto, el soporte de tool calling ni el modo thinking; no deben asumirse.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t2-f16
-- Repo hermano T2 Q4_K_M: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t2-q4km
-- Repo hermano T8 f16: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t8-f16
-- Repo hermano T8 Q4_K_M: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t8-q4km
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repo hermano q4km (t2): https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t2-q4km
+- Repo hermano t8 f16: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t8-f16
+- Repo hermano t8 q4km: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t8-q4km
+- Repo hermano t8 q5km: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t8-q5km
+- Repo hermano t8 q4km-imatrix: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t8-q4km-imatrix
+- Repo hermano t8 q3km: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t8-q3km
+- Repo hermano t8 q2k: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t8-q2k
+- Repo hermano t9 q4_0-pleq1_0: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t9-q4_0-pleq1_0
 - Dataset de evaluación de rechazos: https://huggingface.co/datasets/mlabonne/harmful_behaviors
 - Dataset de evaluación KL: https://huggingface.co/datasets/mlabonne/harmless_alpaca
-- llama.cpp (backend de referencia, pin 74e7f4465): https://github.com/ggml-org/llama.cpp
-- lm_eval (harness de benchmarks): https://github.com/EleutherAI/lm-evaluation-harness
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Paper o blog del estudio ARA: no disponible en la información proporcionada.

@@ -42,6 +42,121 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "FG-NET",
+      "metric": "mae",
+      "value": 4.77
+    },
+    {
+      "task": null,
+      "dataset": "FG-NET",
+      "metric": "cs@5",
+      "value": 71.04
+    },
+    {
+      "task": null,
+      "dataset": "split0",
+      "metric": "mae",
+      "value": 5.28
+    },
+    {
+      "task": null,
+      "dataset": "split0",
+      "metric": "cs@5",
+      "value": 63.86
+    },
+    {
+      "task": null,
+      "dataset": "split1",
+      "metric": "mae",
+      "value": 5.47
+    },
+    {
+      "task": null,
+      "dataset": "split1",
+      "metric": "cs@5",
+      "value": 62.17
+    },
+    {
+      "task": null,
+      "dataset": "split2",
+      "metric": "mae",
+      "value": 5.47
+    },
+    {
+      "task": null,
+      "dataset": "split2",
+      "metric": "cs@5",
+      "value": 62.75
+    },
+    {
+      "task": null,
+      "dataset": "split3",
+      "metric": "mae",
+      "value": 5.46
+    },
+    {
+      "task": null,
+      "dataset": "split3",
+      "metric": "cs@5",
+      "value": 62.48
+    },
+    {
+      "task": null,
+      "dataset": "split4",
+      "metric": "mae",
+      "value": 5.43
+    },
+    {
+      "task": null,
+      "dataset": "split4",
+      "metric": "cs@5",
+      "value": 62.47
+    },
+    {
+      "task": null,
+      "dataset": "CACD",
+      "metric": "mae",
+      "value": 5.05
+    },
+    {
+      "task": null,
+      "dataset": "CACD",
+      "metric": "cs@5",
+      "value": 62.67
+    },
+    {
+      "task": null,
+      "dataset": "APPA-REAL",
+      "metric": "mae",
+      "value": 5.82
+    },
+    {
+      "task": null,
+      "dataset": "APPA-REAL",
+      "metric": "epsilon_error",
+      "value": 0.39
+    },
+    {
+      "task": null,
+      "dataset": "APPA-REAL",
+      "metric": "cs@5",
+      "value": 64.34
+    },
+    {
+      "task": null,
+      "dataset": "age board average",
+      "metric": "cs@5, average",
+      "value": 65.49
+    },
+    {
+      "task": null,
+      "dataset": "age board average",
+      "metric": "mae, average",
+      "value": 5.08
+    }
+  ],
   "sources": []
 }

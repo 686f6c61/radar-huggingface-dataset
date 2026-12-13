@@ -2,103 +2,103 @@
 
 ## Resumen
 
-TRUEWATCH detector (final) es un detector de objetos exportado a ONNX por el usuario sreekar12 para el canal de apariencia de la pila de vigilancia fronteriza TRUEWATCH. Se trata de un ajuste fino de la variante pequeña de YOLO11 (YOLO11-s) de Ultralytics, una red convolucional de detección en una sola etapa, convertida a ONNX opset 17 en FP32 mediante el script `export_onnx.py` del repositorio fuente. El modelo resuelve un problema acotado: localizar y clasificar cinco categorías de interés para vigilancia de fronteras y tráfico (persona, vehículo de dos ruedas, coche, camión y carro).
+TRUEWATCH detector (final) es un modelo de deteccion de objetos basado en YOLO11-s, exportado a ONNX en FP32 y publicado por el autor sreekar12. Forma parte del canal de apariencia de la pila de vigilancia fronteriza TRUEWATCH y ha sido ajustado (fine-tuning) sobre un conjunto de datasets publicos de investigacion, principalmente escenas de carretera, vigilancia fija y video aereo termico. El modelo no se distribuye como pesos PyTorch, sino como un unico fichero `final.onnx` (opset 17) pensado para inferencia directa.
 
-El repositorio no publica cifras de precisión. La propia model card remite a `METRICS.md` en el repositorio de GitHub para los resultados medidos, con su split y el host de medición. Tampoco se declaran parámetros, idiomas soportados ni variantes cuantizadas, y el tamaño del repositorio figura como 0,0 GB, por lo que conviene verificar que el archivo `final.onnx` está efectivamente disponible antes de integrarlo.
+La relevancia de este modelo es acotada: no es un modelo de proposito general, sino un detector de cinco clases (persona, vehiculo de dos ruedas, coche, camion y carro) con una interfaz de entrada y salida muy concreta y sin NMS integrado en el grafo. Su utilidad practica depende de integrarlo en un pipeline que gestione el post-procesado (NMS) y el letterboxing de la imagen de entrada.
 
-Su relevancia es práctica más que de investigación: es un artefacto de despliegue (ONNX, entrada fija de 640×640, eje de batch dinámico) pensado para incrustarse en una pila de videovigilancia existente, con la advertencia de que la licencia AGPL-3.0 heredada de Ultralytics condiciona fuertemente su uso en servicios accesibles por red.
+El aspecto mas importante de la ficha es la licencia: aunque el codigo derivado de Ultralytics YOLO11 esta bajo AGPL-3.0, los datos de entrenamiento incluyen datasets de uso exclusivamente academico o de investigacion (VisDrone2019-DET con CC BY-NC-SA 3.0, IDD bajo acuerdo de registro), por lo que el autor restringe explicitamente el uso a evaluacion no comercial. El repositorio de Hugging Face tiene 0 descargas y 0 likes, y no publica cifras de precision en la model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red convolucional de detección en una sola etapa (single-stage), familia YOLO11 de Ultralytics, variante "s" (small), exportada a ONNX opset 17 |
-| Parámetros totales | no disponible (la model card no publica el recuento; corresponde a la variante "s" de YOLO11) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen fija de 640×640 píxeles, sin ventana de contexto textual) |
-| Tipos de cuantización | no disponible; el único artefacto documentado es FP32 y no se publican variantes INT8/FP16 |
-| Idiomas soportados | no disponible (modelo de detección visual; no se declaran idiomas; el repositorio está etiquetado como region:us) |
-| Licencia | AGPL-3.0 (heredada de Ultralytics YOLO11; la sección 13 aplica al uso del modelo a través de red) |
-| Formato de pesos | ONNX (`final.onnx`), opset 17, FP32 |
-| Entrada | `images`: float32, forma (batch, 3, 640, 640), RGB escalado a 0-1, con letterbox sobre relleno gris 114; eje de batch dinámico, alto y ancho fijos |
-| Salida | `output0`: float32, forma (batch, 9, anchors); filas 0-3 son cx, cy, w, h en píxeles de entrada y las 5 restantes son puntuaciones por clase tras sigmoide |
-| Clases detectadas | 0: person, 1: two_wheeler, 2: car, 3: truck, 4: cart |
-| Post-procesado | No hay NMS dentro del grafo; debe aplicarse externamente |
-| Datos de ajuste fino | IDD, LLVIP y KAIST (conjuntos públicos de investigación, no redistribuidos) |
-| Tamaño del repositorio | 0,0 GB (según los metadatos de Hugging Face) |
-| Hash SHA-256 del archivo | `dd63db0a7b4e5ef6b22687f54953742b6d5012c31b4b6f432656fc7c5f39921b` |
-| Hash SHA-256 de los pesos fuente | `9c84ced99b63825061f2d7ae33a10a101acf62e5ff37eb64423c952d96ee9e67` |
+| Arquitectura | YOLO11-s (detector de una etapa, CNN), exportado a ONNX |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | no disponible (el fichero publicado es FP32; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (no aplica; modelo de vision) |
+| Licencia | AGPL-3.0, con restriccion adicional de uso solo para investigacion y evaluacion no comercial derivada de los terminos de los datasets de entrenamiento |
+| Formato de pesos | ONNX (opset 17, FP32, fichero `final.onnx`) |
+
+Otros datos de interfaz relevantes:
+
+| Parametro | Valor |
+|---|---|
+| Entrada | `images`, float32, forma (batch, 3, 640, 640), RGB escalado a 0-1, letterbox sobre relleno gris 114; eje de batch dinamico, alto y ancho fijos |
+| Salida | `output0`, float32, forma (batch, 9, anchors); filas 0-3 = cx, cy, w, h en pixeles de entrada; filas restantes = puntuaciones por clase tras sigmoid |
+| NMS | no incluido en el grafo |
+| Clases | 0 persona, 1 two_wheeler, 2 coche, 3 camion, 4 carro |
+| Metadatos embebidos | nombres de clase y tamano de entrada como `metadata_props` ONNX |
+| SHA-256 pesos fuente | `9c84ced99b63825061f2d7ae33a10a101acf62e5ff37eb64423c952d96ee9e67` |
+| SHA-256 del fichero | `dd63db0a7b4e5ef6b22687f54953742b6d5012c31b4b6f432656fc7c5f39921b` |
+| Tamano del repo | 0.0 GB (segun la ficha de Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un detector convolucional de una sola etapa de la familia YOLO11, en su variante "s". La cabeza produce un tensor de forma (batch, 9, anchors): las cuatro primeras filas contienen las coordenadas de caja (centro, ancho y alto en píxeles de la entrada) y las cinco restantes, las puntuaciones por clase ya pasadas por sigmoide. La exportación a ONNX opset 17 en FP32 mantiene el eje de batch dinámico y fija alto y ancho en 640×640, con preprocesado de letterbox sobre relleno gris de valor 114. El grafo no incluye supresión de no máximos (NMS), de modo que cualquier consumidor debe aplicarla por su cuenta. Los nombres de clase y el tamaño de entrada van embebidos en el archivo como `metadata_props` de ONNX, lo que permite leerlos sin documentación externa.
+La arquitectura subyacente es YOLO11-s, un detector de objetos de una etapa de la familia Ultralytics, caracterizado por un backbone convolucional con bloques C3k2 y C2PSA, y una cabeza de deteccion que produce predicciones densas por ancla. El modelo publicado es unicamente la exportacion ONNX del detector ajustado, sin NMS en el grafo, lo que traslada el post-procesado al consumidor. La entrada esta fijada a 640x640 con letterboxing sobre relleno gris 114 y normalizacion a rango 0-1 en RGB.
 
-No se detallan en la model card el número de tokens o imágenes de entrenamiento, la composición exacta del dataset, el régimen de aumento de datos, la resolución de entrenamiento ni el número de épocas. Se indica únicamente que los pesos proceden de un ajuste fino de YOLO11-s sobre tres conjuntos públicos de investigación (IDD, LLVIP y KAIST) y que los datos no se redistribuyen. Técnicas como RLHF o DPO no aplican a un detector de objetos. La model card tampoco documenta innovaciones adicionales (atención lineal, decodificación especulativa u otras), más allá de la exportación a ONNX y la trazabilidad mediante hashes SHA-256.
+El ajuste fino (version v2) se realizo sobre siete datasets publicos de investigacion: IDD Detection (IIIT Hyderabad, escenas de carretera indias), Teledyne FLIR ADAS Thermal v2 (RGB y termico vehicular, dia y noche), LLVIP (pares visible/infrarrojo de peatones), VisDrone2019-DET (fotogramas aereos visibles), HIT-UAV (fotogramas termicos de UAV), AAU-PD-T (camaras termicas fijas de vigilancia) y BIRDSAI (video aereo termico nocturno). KAIST se evaluo como fuente pero no se uso. No se documenta el numero de tokens ni el volumen exacto de imagenes, ni si hubo etapas de RLHF/DPO (no aplicables a un detector). Tampoco se detalla el esquema de aumentacion de datos ni la configuracion de entrenamiento en la model card.
 
 ## Capacidades
 
-- Detección de objetos en una sola pasada sobre cinco clases cerradas: persona, vehículo de dos ruedas, coche, camión y carro.
-- Salida estructurada y directamente consumible: cajas en píxeles de entrada más puntuaciones por clase, sin NMS embebida, lo que permite al integrador elegir su propio umbral de confianza y su algoritmo de supresión.
-- Procesamiento por lotes de imágenes o fotogramas gracias al eje de batch dinámico, con resolución de entrada fija de 640×640.
-- Metadatos integrados: nombres de clase y tamaño de entrada embebidos como `metadata_props` de ONNX.
-- Ejecución portable mediante cualquier runtime compatible con ONNX opset 17 (ONNX Runtime, TensorRT, OpenCV DNN, entre otros).
-- Orientado a fotogramas RGB de vídeo procedentes de cámaras o streams, no a imágenes térmicas de forma declarada en la tarjeta.
-- No implementa generación de texto, razonamiento, código, matemáticas, tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingües ni ningún modo de pensamiento. Es exclusivamente un detector visual.
+- Deteccion de objetos en imagenes RGB con cinco clases: persona, vehiculo de dos ruedas, coche, camion y carro.
+- Inferencia por lotes con eje de batch dinamico (alto y ancho fijos a 640x640).
+- Exportacion ONNX opset 17 lista para ejecucion con ONNX Runtime u otros motores compatibles.
+- Metadatos de clase y tamano de entrada embebidos en el fichero, lo que facilita la integracion sin ficheros auxiliares.
+- Entrenado sobre escenas visibles y termicas, incluyendo imagenes nocturnas y aereas, aunque la entrada del modelo publicado es RGB de tres canales.
+- No incluye NMS en el grafo: el consumidor debe aplicar supresion de no maximos sobre las 9 filas de salida.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un detector de vision puro.
 
 ## Casos de uso
 
-- Vigilancia perimetral y control fronterizo: es el caso de uso declarado por el autor; el modelo actúa como canal de apariencia de la pila TRUEWATCH, detectando peatones, vehículos y carros en fotogramas de cámara y entregando cajas con clase para que la capa de seguimiento o de reglas decida alertas.
-- Analítica de tráfico y conteo vehicular: la separación explícita entre `car`, `truck` y `two_wheeler` permite clasificar el flujo por tipo de vehículo y agregar conteos por carril o por franja horaria sin necesidad de un segundo modelo.
-- Control de accesos en recintos industriales o logísticos: la clase `cart` resulta útil para detectar carros de carga o carretillas en muelles y almacenes, mientras que `person` y `truck` cubren la operativa de personal y vehículos pesados.
-- Integración en plataformas de videovigilancia IP: al ser ONNX opset 17 en FP32, puede cargarse en ONNX Runtime o TensorRT y desplegarse junto a un decodificador RTSP, aprovechando el batch dinámico para atender varios canales desde una misma GPU.
-- Automatización de revisiones en cámara de circuito cerrado (CCTV): procesado por lotes de grabaciones para etiquetar y filtrar segmentos con presencia de personas o vehículos, reduciendo el tiempo de revisión manual.
-- Investigación aplicada en visión por computador: el modelo sirve como línea base reproducible (con hashes publicados) para comparar estrategias de preprocesado, letterbox, umbrales de confianza y algoritmos de NMS sobre las cinco clases.
-- Despliegue en el borde (edge): su tamaño reducido y su formato ONNX permiten compilarlo a TensorRT o ejecutarlo en aceleradores de baja potencia para cámaras inteligentes y dispositivos tipo Jetson.
-- Prototipado rápido en el navegador o en el escritorio: mediante ONNX Runtime Web o DirectML puede ejecutarse localmente sin servicio de inferencia dedicado, útil para demos y validación de la interfaz de integración.
+- Vigilancia fronteriza y perimetral: el modelo se integra en el canal de apariencia de TRUEWATCH para detectar personas y vehiculos en fotogramas de camaras fijas; su entrenamiento con AAU-PD-T y escenas termicas lo hace adecuado para entornos de vigilancia continua.
+- Monitorizacion de trafico en carretera: con clases especificas para coche, camion, vehiculo de dos ruedas y carro, permite contar y clasificar flujo vehicular en escenas de carretera tipo IDD o FLIR.
+- Analisis de video aereo con drones: el ajuste sobre VisDrone2019-DET y HIT-UAV lo orienta a deteccion de peatones y vehiculos desde UAV, util para inspeccion de infraestructuras o busqueda y rescate.
+- Deteccion nocturna con camaras termicas: el entrenamiento con LLVIP, FLIR Thermal y BIRDSAI permite su uso en pipelines que convierten imagenes termicas a representaciones RGB de tres canales para deteccion de personas en condiciones de baja visibilidad.
+- Prototipado de sistemas de vision en investigacion: al ser un ONNX autocontenido con metadatos, se puede desplegar rapidamente en cuadernos o scripts de evaluacion academica sin dependencias de PyTorch.
+- Integracion en pipelines de video en tiempo real: al ser un modelo YOLO11-s (variante pequena) y aceptar batch dinamico, es adecuado para procesamiento por lotes de fotogramas en servidores con GPU modesta, siempre que se anada NMS externo.
+- Evaluacion comparativa de detectores en entornos academicos: sirve como linea base para comparar con otros detectores sobre los mismos datasets, dado que el autor publica las metricas en el repositorio fuente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no incluye cifras de precisión y remite a `METRICS.md` en el repositorio de origen para los resultados medidos, con su split y el host de medición. No se dispone de valores de mAP, precisión, recall, latencia ni throughput verificables para este artefacto.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no incluye cifras de precision y remite a `METRICS.md` en el repositorio fuente para resultados medidos con su split y host de ejecucion. No se deben asumir valores de mAP, latencia ni throughput sin consultar esa fuente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no publicada. A modo orientativo, un detector de escala "s" con entrada FP32 de 640×640 y batch 1 suele requerir del orden de 1 a 2 GB de VRAM entre pesos y activaciones; con lotes grandes la memoria crece de forma aproximadamente lineal con el batch. Estas cifras son estimaciones, no medidas del autor.
-- GPU recomendadas: cualquier GPU moderna con al menos 4 GB de VRAM es suficiente. Para producción con varios streams, resultan adecuadas NVIDIA T4, L4, RTX 3060/4060/4090, A10, A100 o H100, aunque las gamas altas quedan sobredimensionadas para este tamaño de modelo.
-- Compatibilidad con GPU de consumo: sí. Debería ejecutarse sin problemas en tarjetas de gama media y baja con soporte ONNX/CUDA o DirectML, incluidas RTX 3050, RTX 4060 y similares.
-- Aceleradores de borde: Jetson Orin y Jetson Nano, así como NPU integradas en cámaras inteligentes, previa compilación del grafo ONNX al runtime correspondiente.
-- Opciones de despliegue: ONNX Runtime (CPU/GPU), NVIDIA TensorRT, OpenCV DNN, NVIDIA Triton Inference Server y NVIDIA DeepStream para pipelines de vídeo. Los servidores orientados a modelos de lenguaje (vLLM, TGI, llama.cpp, Ollama) no son aplicables a este artefacto.
-- Latencia y throughput: no disponibles. No se han publicado mediciones. Tenga en cuenta que el coste de aplicar NMS fuera del grafo se suma al tiempo de inferencia.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Al tratarse de un YOLO11-s en FP32 con entrada 640x640, la huella es moderada, pero no se aportan cifras.
+- GPU recomendadas: no disponible. Por el tamano de la variante "s", es esperable que quepa en GPU de consumo, pero el autor no lo documenta.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
+- Opciones de despliegue: al ser un fichero ONNX opset 17, es compatible con ONNX Runtime, TensorRT (previa conversion), OpenVINO y otros motores que acepten ONNX. No se documenta soporte nativo de vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de vision.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos alternativos no forman parte de la información proporcionada; se listan únicamente como referencia de categoría y deben verificarse en sus repositorios oficiales.
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TRUEWATCH detector (final) | no disponible (YOLO11-s) | imagen 640x640, batch dinamico | sin cifras publicadas en la model card | AGPL-3.0 + restriccion no comercial por datasets | ONNX en Hugging Face, 0 descargas |
+| YOLO11-s original (Ultralytics) | no disponible en la informacion | imagen 640x640 | no disponible en la informacion | AGPL-3.0 | pesos PyTorch y exportaciones oficiales |
+| Otros detectores de la familia YOLO | no disponible | no disponible | no disponible | variable | no disponible |
 
-| Modelo | Tarea y clases | Parámetros | Entrada | Métricas publicadas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| TRUEWATCH YOLO11-s (este modelo) | Detección de 5 clases (person, two_wheeler, car, truck, cart) | no disponible | 640×640, batch dinámico | No en la model card; remite a METRICS.md | AGPL-3.0 | Hugging Face, ONNX FP32 |
-| Ultralytics YOLO11-s (modelo base) | Detección genérica, 80 clases COCO | no disponible en esta información | 640×640 | no disponible | AGPL-3.0 | Repositorio de Ultralytics |
-| YOLOv8-s | Detección genérica, 80 clases COCO | no disponible | 640×640 | no disponible | AGPL-3.0 (familia Ultralytics) | Repositorio de Ultralytics |
-| Detectores end-to-end sin NMS (por ejemplo, familia RT-DETR) | Detección genérica | no disponible | resolución variable | no disponible | no disponible en esta información | Repositorios de referencia |
-
-La diferencia funcional relevante frente a los detectores genéricos es la especialización en cinco clases de interés para vigilancia y tráfico, a cambio de perder el vocabulario completo de COCO. Frente a los detectores end-to-end, la ausencia de NMS en el grafo traslada esa responsabilidad al integrador.
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas. La comparacion con YOLO11-s original es la mas directa por derivacion, pero no se aportan metricas de ninguno de los dos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de métricas en la model card: no hay mAP, precisión, recall ni latencia. No debe desplegarse en producción sin medir antes el rendimiento en el dominio objetivo; la referencia `METRICS.md` no se incluye en el repositorio de Hugging Face.
-- Vocabulario cerrado de cinco clases: cualquier objeto distinto de persona, vehículo de dos ruedas, coche, camión o carro no se reconocerá correctamente, y las clases semánticamente próximas (por ejemplo `car` frente a `truck` o `cart`) pueden confundirse en escenas ambiguas.
-- Sin NMS dentro del grafo: si no se aplica supresión de no máximos en el post-procesado, se obtendrán detecciones duplicadas y conteos inflados.
-- Entrada rígida de 640×640 con letterbox sobre gris 114: alimentar el modelo con otro preprocesado degrada los resultados. Los objetos muy pequeños en escenas lejanas pueden perderse por el reescalado.
-- Licencia AGPL-3.0 heredada de Ultralytics: la sección 13 exige que, si el modelo o una versión modificada se ofrece a usuarios a través de una red, se les ofrezca el código fuente correspondiente del servicio. Esto condiciona seriamente el uso comercial en modalidad cerrada o SaaS sin liberar el código.
-- Los conjuntos de entrenamiento (IDD, LLVIP y KAIST) tienen sus propios términos de uso, no se redistribuyen aquí y emplear este modelo no concede derecho alguno sobre ellos. IDD procede de escenarios de conducción en India y LLVIP y KAIST incorporan captura multiespectral (visible/térmica) de peatones en la literatura pública; conviene verificar la composición modal real y el posible sesgo geográfico y de dominio heredado.
-- Riesgo de falsos positivos y falsos negativos: no aplica el concepto de alucinación generativa, pero sí el de detecciones espurias o ausentes en dominios distintos al de entrenamiento (por ejemplo, imagen térmica pura, nocturno extremo o condiciones meteorológicas adversas).
-- Adopción nula: 0 descargas y 0 likes en el momento de la consulta, sin comunidad que valide el artefacto. Verifique la integridad del archivo descargado contra el SHA-256 `dd63db0a7b4e5ef6b22687f54953742b6d5012c31b4b6f432656fc7c5f39921b`.
-- Tamaño de repositorio declarado de 0,0 GB: compruebe que el peso `final.onnx` está realmente alojado y es descargable antes de integrarlo en un pipeline.
-- Incoherencia en los metadatos de Hugging Face: las fechas de creación y actualización (26/09/2026) son futuras, lo que sugiere un error de registro.
-- Este modelo no ofrece texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; no es sustituible por un modelo de lenguaje para tareas conversacionales o de generación.
+- Restriccion de uso comercial: el autor indica explicitamente que los pesos solo deben usarse para investigacion y evaluacion no comercial, porque los datasets de entrenamiento incluyen terminos academicos (VisDrone2019-DET, CC BY-NC-SA 3.0) o de registro (IDD) y otros con terminos no resueltos. La licencia AGPL-3.0 no anula esas condiciones.
+- Obligacion AGPL-3.0: si el modelo o una version modificada se ofrece como servicio accesible por red, la seccion 13 exige ofrecer a los usuarios el codigo fuente correspondiente del servicio.
+- Sin NMS en el grafo: el consumidor debe implementar la supresion de no maximos; de lo contrario obtendra detecciones duplicadas.
+- Entrada fija en alto y ancho: no admite resoluciones distintas de 640x640 sin reexportacion; solo el eje de batch es dinamico.
+- Ausencia de metricas en la model card: no hay mAP, precision ni recall publicados en la ficha; cualquier evaluacion debe hacerse contra `METRICS.md` o mediante pruebas propias.
+- Riesgo de sesgo por dominio: el entrenamiento se concentra en escenas de carretera india, vigilancia fija y video aereo/termico; el rendimiento en otros dominios (interiores, escenas urbanas europeas, camaras con opticas distintas) no esta documentado.
+- Riesgo de falsos positivos y negativos no cuantificado: sin cifras publicadas, no es posible estimar la tasa de error en produccion.
+- Clases limitadas: solo cinco clases; no detecta senales, bicicletas estaticas, animales ni otras categorias fuera de persona, two_wheeler, coche, camion y carro.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de validacion externa.
+- Modelo de vision sin capacidades de lenguaje: no admite prompts, tool calling ni razonamiento; no debe evaluarse como un LLM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sreekar12/truewatch-yolo11s
-- Repositorio fuente TRUEWATCH (código de entrenamiento, exportación y servicio): https://github.com/0XSreekar/True-Watch-AI
-- Métricas medidas (referenciadas por la model card): https://github.com/0XSreekar/True-Watch-AI/blob/main/training/results/METRICS.md
-- Texto completo de la licencia AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.html
+- Repositorio fuente TRUEWATCH: https://github.com/0XSreekar/True-Watch-AI
+- Ficha de datasets: https://github.com/0XSreekar/True-Watch-AI/blob/main/docs/DATASET_CARD.md
+- Metricas publicadas: https://github.com/0XSreekar/True-Watch-AI/blob/main/training/results/METRICS.md
+- Texto de la licencia AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.html

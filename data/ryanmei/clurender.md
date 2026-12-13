@@ -2,93 +2,87 @@
 
 ## Resumen
 
-CluRender es un metodo de aprendizaje autosupervisado de representaciones de nubes de puntos 3D. Este repositorio de Hugging Face, publicado por RyanMei, contiene los codificadores DGCNN preentrenados con dicho metodo sobre ShapeNetCore v2, y no un modelo de lenguaje. El trabajo de referencia es "Unsupervised Point Cloud Representation Learning by Clustering and Neural Rendering" (IJCV 2024), de Mei, Saltori, Ricci, Sebe, Wu, Zhang y Poiesi.
+CluRender es un metodo de aprendizaje autosupervisado para nubes de puntos 3D que combina clustering y renderizado neuronal. Este repositorio de Hugging Face, publicado por RyanMei, contiene los encoders DGCNN preentrenados con dicho metodo sobre ShapeNetCore, tal como se describe en el articulo "Unsupervised Point Cloud Representation Learning by Clustering and Neural Rendering" (IJCV 2024). No se trata de un modelo de lenguaje, sino de un backbone de vision 3D orientado a extraccion de caracteristicas.
 
-La idea central es combinar agrupamiento (clustering) con renderizado neuronal: el codificador produce caracteristicas por punto que un decodificador proyecta a una imagen, y esa imagen se compara con vistas renderizadas del objeto. Existen dos variantes segun el objetivo de renderizado: una que reconstruye vistas RGB y otra que predice caracteristicas DINOv2 reducidas por PCA. El repositorio incluye dos checkpoints, `dgcnn-rgb-ep40` y `dgcnn-dino-ep100`, con sus correspondientes `backbone.pth` y `config.json`.
+El modelo resuelve el problema de aprender representaciones utiles de nubes de puntos sin etiquetas, un escenario habitual en vision 3D donde anotar datos es costoso. Para ello agrupa los puntos en clusters y entrena un decodificador que renderiza vistas 2D (RGB o caracteristicas DINOv2) a partir de las representaciones aprendidas, comparando la reconstruccion con las vistas reales mediante una perdida de Wasserstein segmentada.
 
-Es relevante para quien necesite un extractor de caracteristicas 3D congelado para tareas de clasificacion, segmentacion o recuperacion de formas, sin entrenamiento supervisado. El tamano del repositorio es de 0.0 GB segun los metadatos, y no se declara licencia ni pipeline.
+Es relevante para investigadores que necesiten un encoder 3D preentrenado listo para tareas downstream como clasificacion, segmentacion o deteccion sobre nubes de puntos, con pesos publicados en formato PyTorch y dos variantes de preentrenamiento. El repositorio no incluye pesos en safetensors ni GGUF, y no dispone de pipeline de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DGCNN (Dynamic Graph CNN) como codificador; decodificador point-transformer U-Net (variante RGB) o MLP por punto (variante DINOv2) |
-| Parametros totales | no disponible (el codificador usa `emb_dims=1024`, `k=20`) |
+| Arquitectura | DGCNN (Dynamic Graph CNN) como encoder, con decodificadores U-Net point-transformer o MLP por punto |
+| Parametros totales | no disponible (el encoder se instancia con `emb_dims=1024, k=20`) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de 1024 puntos por nube (`B x 3 x N`) |
+| Longitud de contexto | no aplica; entrada de 1024 puntos por nube, 4 vistas de 256 x 256 px en preentrenamiento |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no aplica (modelo de vision 3D) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`backbone.pth`, state dict) y `config.json` |
+| Formato de pesos | `.pth` (state dict de PyTorch) junto a `config.json` |
 
 ## Arquitectura y entrenamiento
 
-El codificador es una DGCNN que opera sobre 1024 puntos obtenidos por farthest point sampling y devuelve caracteristicas globales y por punto. El preentrenamiento combina clustering con renderizado neuronal: se forman 64 clusters y un decodificador genera una representacion intermedia que se proyecta a 4 vistas de 256 x 256 pixeles. La perdida es una sliced Wasserstein image loss con 128 proyecciones. En la variante RGB, los puntos se colorean mediante un decodificador point-transformer U-Net y se comparan con las vistas RGB. En la variante DINOv2, el decodificador predice un vector de 64 dimensiones por punto, que se proyecta sobre la rejilla de parches y se compara con caracteristicas de parche de DINOv2 ViT-B/14 reducidas a 64 dimensiones por PCA.
+El encoder es una DGCNN que procesa nubes de puntos de dimension B x 3 x N y devuelve caracteristicas globales y por punto. El preentrenamiento sigue el paradigma de CluRender: los puntos se agrupan en 64 clusters y un decodificador renderiza vistas 2D que se comparan con las vistas reales mediante una perdida de Wasserstein segmentada con 128 proyecciones. Se emplean 1024 puntos muestreados por farthest point sampling y 4 vistas de 256 x 256 pixeles.
 
-Los datos son mallas de ShapeNetCore v2, excluyendo los objetos de test de ShapeNetPart, renderizadas con `prepare_shapenet.py`. El autor advierte que estos renderizados difieren de los del paper, por lo que las puntuaciones no son directamente comparables con las publicadas. El entrenamiento usa AdamW con learning rate 0.001, decaimiento de 0.7 cada 20 epocas y batch size 32 sobre 4 GPUs. La variante RGB se planifico para 250 epocas pero los pesos liberados son de la epoca 40; la variante DINOv2 se libera en la epoca 100.
+Se publican dos variantes. En `dgcnn-rgb-ep100` el decodificador es una U-Net con point-transformer que colorea los puntos y se compara con vistas RGB. En `dgcnn-dino-ep100` el decodificador es un MLP por punto que predice un vector de 64 dimensiones, proyectado sobre la rejilla de parches y comparado con caracteristicas de parche de DINOv2 ViT-B/14 reducidas por PCA a 64 dimensiones. El entrenamiento uso AdamW con learning rate 0.001 decaido por 0.7 cada 20 epocas y batch de 32 sobre 4 GPUs; en la variante RGB, de la epoca 45 a 100 se uso 2 GPUs con el mismo batch total y desde la epoca 57 se redujeron iteraciones de Sinkhorn (1000) y proyecciones (64), ademas de activar TF32. Los datos son mallas de ShapeNetCore v2 excluyendo los objetos de test de ShapeNetPart, renderizadas con `prepare_shapenet.py`, distintas de las del articulo original.
 
 ## Capacidades
 
-- Extraccion de caracteristicas globales y por punto de nubes de puntos 3D (`global_features`, `point_features`).
-- Clasificacion de formas 3D mediante SVM lineal sobre caracteristicas congeladas.
-- Base para tareas downstream de segmentacion, deteccion o recuperacion de formas, segun los scripts del repositorio.
-- Aprendizaje autosupervisado: no requiere etiquetas durante el preentrenamiento.
-- Dos objetivos de renderizado distintos (RGB y caracteristicas DINOv2), lo que permite elegir el checkpoint segun la tarea.
-- No soporta tool calling, agentes, texto, vision 2D general, audio ni capacidades multilingues.
+- Extraccion de caracteristicas globales de nubes de puntos 3D para clasificacion.
+- Extraccion de caracteristicas por punto para segmentacion semantica o de partes.
+- Aprendizaje de representaciones sin etiquetas (autosupervisado), util como inicializacion para fine-tuning.
+- Dos objetivos de preentrenamiento: renderizado RGB y destilacion de caracteristicas DINOv2.
+- No soporta tool calling, agentes, texto, vision 2D ni audio.
+- No dispone de capacidades multilingues (no procesa lenguaje).
 
 ## Casos de uso
 
-- Clasificacion de formas 3D: se extraen caracteristicas globales congeladas de 1024 puntos y se entrena un SVM lineal (C = 0.1) sobre el split de entrenamiento de ModelNet40, replicando el protocolo `main_svm.py`.
-- Segmentacion semantica o de partes: las caracteristicas por punto del codificador sirven como entrada a cabezas ligeras entrenadas sobre ShapeNetPart o datasets propios.
-- Recuperacion de formas (shape retrieval): las caracteristicas globales permiten construir indices de similitud para buscar mallas similares en catalogos 3D.
-- Preentrenamiento como inicializacion: el `backbone.pth` se carga como `--pretrained` en los scripts downstream del repositorio para acelerar el ajuste fino en dominios con pocas etiquetas.
-- Investigacion en representacion 3D autosupervisada: la configuracion de clustering y renderizado permite reproducir y comparar los dos objetivos (RGB frente a DINOv2) sobre el mismo codificador.
-- Prototipado de pipelines de vision 3D: al ser un state dict de PyTorch, se integra en flujos existentes basados en DGCNN sin dependencias de servidores de inferencia.
+- Clasificacion de objetos 3D: usar las caracteristicas globales con un SVM lineal o una cabeza ligera, como en la evaluacion ModelNet40 del autor, para catalogar mallas o escaneos.
+- Segmentacion semantica de nubes de puntos: aprovechar las caracteristicas por punto como entrada a un decodificador de segmentacion tras fine-tuning.
+- Inicializacion de modelos 3D con pocas etiquetas: partir de los pesos preentrenados y ajustar con un conjunto reducido en dominios como robotica o inspeccion industrial.
+- Preprocesado en pipelines de vision 3D: generar embeddings de nubes de puntos para busqueda por similitud o clustering de activos 3D.
+- Investigacion en aprendizaje autosupervisado: reproducir o comparar el metodo CluRender frente a otros esquemas de preentrenamiento 3D.
+- Destilacion de caracteristicas 2D a 3D: emplear la variante DINOv2 como base para experimentos de transferencia entre modalidades.
 
 ## Benchmarks y rendimiento
 
-Resultados de ModelNet40 con SVM lineal (C = 0.1) sobre caracteristicas globales congeladas de 1024 puntos, segun la model card:
+| Variante | Clustering | Objetivo de renderizado | Decodificador | Epocas | ModelNet40 SVM (exactitud, %) |
+|---|---|---|---|---|---|
+| `dgcnn-rgb-ep100` | si | vistas RGB | U-Net point-transformer | 100 | 91.1 |
+| `dgcnn-dino-ep100` | si | mapas de caracteristicas DINOv2 | MLP por punto | 100 | 91.7 |
 
-| Checkpoint | Clustering | Objetivo de renderizado | Decodificador | Epocas | OA (%) | mAcc (%) |
-|---|---|---|---|---|---|---|
-| `dgcnn-rgb-ep40` | si | vistas RGB | point-transformer U-Net | 40 | 89.7 | 87.0 |
-| `dgcnn-dino-ep100` | si | mapas de caracteristicas DINOv2 | MLP por punto | 100 | 90.6 | 87.8 |
-
-No se han publicado en la informacion disponible resultados comparativos con otros metodos ni cifras del paper aplicables a estos pesos.
+La metrica corresponde a un SVM lineal (C = 0.002) sobre caracteristicas globales congeladas de 1024 puntos, estandarizadas con media y desviacion tipica del split de entrenamiento, ajustado sobre el split oficial de entrenamiento y evaluado sobre el de test. El autor advierte que las puntuaciones difieren de las del articulo porque las renderizaciones no son las mismas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el entrenamiento uso 4 GPUs con batch size 32, lo que sugiere un consumo moderado por muestra.
-- GPU recomendadas: no disponible; el codificador DGCNN con `emb_dims=1024` es ligero y cabe con holgura en GPUs de consumo, aunque no se documenta una cifra concreta.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano del codificador, pero no se confirma en la informacion disponible.
-- Opciones de despliegue: PyTorch nativo con `huggingface_hub.hf_hub_download`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Inferencia del encoder DGCNN: ligera en comparacion con modelos de lenguaje; cabe en GPU consumer (por ejemplo, RTX 3060 o superior) para lotes moderados de 1024 puntos.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; para entrenamiento con 4 vistas y batch 32 se usaron 4 GPUs en el preentrenamiento original.
+- Despliegue: al ser un state dict de PyTorch, se carga con `torch.load` y las clases del repositorio de GitHub; no hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI (no aplican a vision 3D).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CluRender (este repo) | no disponible (`emb_dims=1024`) | 1024 puntos, 4 vistas 256x256 en entrenamiento | ModelNet40 SVM OA 90.6 (DINOv2), 89.7 (RGB) | no disponible | Hugging Face, pesos PyTorch |
-| Point-MAE | no disponible | nubes de puntos | no disponible en esta busqueda | no disponible | no disponible |
-| Point-BERT | no disponible | nubes de puntos | no disponible en esta busqueda | no disponible | no disponible |
-| DGCNN supervisado | no disponible | 1024 puntos | no disponible en esta busqueda | no disponible | no disponible |
+| Modelo | Tipo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| CluRender (este repo) | DGCNN autosupervisado | no disponible | 1024 puntos | 91.1-91.7 % ModelNet40 SVM | no disponible | Pesos `.pth` en HF |
+| PointContrast | PointNet++/ResNet autosupervisado | no disponible | nubes de puntos | no disponible en esta ficha | no disponible | Pesos publicos |
+| Point-BERT | Transformer autosupervisado | no disponible | nubes de puntos | no disponible en esta ficha | no disponible | Pesos publicos |
 
-No se dispone de datos verificados de los modelos alternativos en la informacion proporcionada; la comparativa queda incompleta y no debe usarse para decisiones sin consultar las fuentes originales.
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa numerica rigurosa con alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes; cualquier uso conversacional es inaplicable.
-- Los renderizados usados difieren de los del paper, por lo que las puntuaciones no son directamente comparables con las publicadas en IJCV 2024.
-- La variante RGB se libera en la epoca 40 de un entrenamiento planificado a 250 epocas; puede estar infraentrenada.
-- Entrenado unicamente sobre ShapeNetCore v2 (objetos sinteticos de categorias acotadas); el rendimiento en escenas reales, LiDAR o nubes con ruido no esta documentado.
-- Licencia no declarada: no se puede asumir uso comercial sin contactar con el autor.
-- Riesgo de sesgo por el dataset: categorias y geometrias de ShapeNet no representan la distribucion de datos 3D reales.
-- Dependencia del codigo del repositorio `github.com/gfmei/clurender` para cargar el modelo (`models.dgcnn.DGCNN`); no hay pipeline de Hugging Face.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion comunitaria.
+- Modelo de vision 3D: no procesa texto ni imagenes 2D de forma nativa; no es un modelo generativo de lenguaje.
+- Las puntuaciones publicadas no coinciden con las del articulo por diferencias en las renderizaciones de ShapeNetCore.
+- La licencia no esta indicada, lo que impide confirmar el uso comercial; conviene contactar con el autor antes de usarlo en produccion.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de validacion por la comunidad ni mantenimiento.
+- El encoder debe cargarse con las clases del repositorio de GitHub; no hay integracion con `transformers` ni pipeline de Hugging Face.
+- Riesgo de sesgo hacia las categorias y geometrias de ShapeNetCore, con posible degradacion en escaneos reales o dominios distintos.
+- No hay informacion sobre cuantizacion ni formatos optimizados para despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RyanMei/clurender
-- Paper (IJCV 2024): https://doi.org/10.1007/s11263-024-02027-5
+- Repositorio en Hugging Face: https://huggingface.co/RyanMei/clurender
 - Codigo: https://github.com/gfmei/clurender
-- Dataset: ShapeNet/ShapeNetCore
+- Articulo (IJCV 2024): https://doi.org/10.1007/s11263-024-02027-5

@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Pine-1-Tenstorrent-Tensix",
   "created_at": "2026-12-12T07:28:20.000Z",
-  "updated_at": "2026-12-12T08:01:19.000Z",
+  "updated_at": "2026-12-12T10:06:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -24,8 +24,8 @@
     "qwen4",
     "pine-1",
     "image-text-to-text",
-    "base_model:Xylolabs/Pine-1",
-    "base_model:quantized:Xylolabs/Pine-1",
+    "base_model:Xylolabs/Pine-1-Preview",
+    "base_model:quantized:Xylolabs/Pine-1-Preview",
     "license:apache-2.0",
     "region:us"
   ],
@@ -37,7 +37,7 @@
   "storage_bytes": 145234025532,
   "storage_human": "145.2 GB",
   "context_length": null,
-  "base_model": "Xylolabs/Pine-1",
+  "base_model": "Xylolabs/Pine-1-Preview",
   "formats": [
     "safetensors"
   ],
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Xylolabs/Pine-1-Preview-Tenstorrent-Tensix",
+  "renamed_at": "2026-12-13T06:58:23.698Z",
   "benchmarks": [],
   "sources": []
 }

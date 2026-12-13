@@ -2,98 +2,98 @@
 
 ## Resumen
 
-Rootformer-Omni v25.3 (Arabic + Code, 27B) es un modelo de lenguaje bilingüe arabe-ingles especializado en traduccion y en ingenieria de software, desarrollado por el usuario enver. Se distribuye aqui como cuantizacion oficial Q4_K_M en formato GGUF (15,84 GiB) del modelo base BF16 `enver/rootformer-omni-v25-arabic-code-27b`, pensada para inferencia local en una sola GPU de 24 GB (RTX 3090/4090/5090) o en Apple Silicon con 32 GB o mas de memoria unificada. El modelo parte de una base Qwen3.8-27B (segun los tags y la model card) y anade capacidades de arabe clasico, traduccion arabe-ingles y resolucion de issues sobre repositorios reales.
+Rootformer-Omni v25.3 (Arabic + Code 27B) es un modelo de lenguaje bilingüe arabe-ingles con capacidades destacadas de generacion de codigo e ingenieria de software, desarrollado por el autor de Hugging Face `enver`. Esta ficha corresponde a la cuantizacion oficial `Q4_K_M` en formato GGUF del modelo base `enver/rootformer-omni-v25-arabic-code-27b`, pensada para ejecucion local en una unica GPU de 24 GB de VRAM o en Apple Silicon con 32 GB o mas de memoria unificada.
 
-El interes principal esta en su enfoque agentico para SWE-bench: el autor publica un agente propio, KhalilSWE v4.4.0, que combinado con el modelo alcanza 63/100 en un subconjunto SWE-bench Verified (66 Django + 34 SymPy), frente a 10/100 del modelo base con un bucle ReAct estandar. Tambien reporta resultados de traduccion en FLORES-200, NTREX-128 y un corpus de arabe clasico. El repositorio GGUF incluye ademas un proyector de vision opcional (mmproj-BF16.gguf, 888 MiB).
+El modelo parte de una base Qwen3.8-27B (segun los tags y la model card) y anade capas de especializacion en traduccion arabe-ingles (incluido arabe clasico), generacion de codigo y resolucion de tareas de software engineering de forma agentica. Su propuesta de valor es combinar un rendimiento solido en SWE-bench Verified con competencia en traduccion de arabe moderno estandar y arabe clasico, algo poco habitual en modelos de este tamano.
 
-La licencia es Apache 2.0 y el modelo declara soporte para Ollama, llama.cpp y LM Studio, lo que reduce la friccion de despliegue. Conviene tomar con cautela las cifras de benchmarks, ya que proceden del autor y se midieron sobre el modelo BF16 sin cuantizar, no sobre este GGUF.
+La cuantizacion `Q4_K_M` ocupa 15,84 GiB y conserva precision `q6_K` en tensores criticos (`attn_v`, `ffn_down`) y `f32` en normas y compuertas del SSM Gated DeltaNet, lo que segun el autor minimiza la perdida de calidad respecto al modelo BF16. Incluye ademas un proyector de vision opcional (`mmproj-BF16.gguf`, 888 MiB) para inferencia multimodal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con componentes SSM (Gated DeltaNet, segun la model card) sobre base Qwen3.8; vision projector opcional |
-| Parametros totales | 27.320.697.856 (27,3B) |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | 16.384 tokens (configuracion recomendada en llama-server; no se declara maximo oficial) |
+| Arquitectura | Transformer hibrido con SSM Gated DeltaNet (base Qwen3.8-27B) |
+| Parametros totales | 27.320.697.856 (27,3 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 16.384 tokens (valor usado en los ejemplos de la model card) |
 | Tipos de cuantizacion | Q4_K_M (GGUF); proyector de vision en BF16 |
 | Idiomas soportados | arabe (incluido arabe clasico), ingles, codigo |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp, Ollama, LM Studio); BF16 en el modelo base |
+| Formato de pesos | GGUF (safetensors para el modelo base BF16) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como un transformer hibrido que combina atencion con capas SSM del tipo Gated DeltaNet, partiendo de una base Qwen3.8-27B. El autor menciona tecnicas de "orthogonal merge" y un proceso de entrenamiento en etapas: una "Stage 25.2" centrada en codigo (LoRA de 4 bits) y una "Stage 25.3" que integra el modulo de arabe clasico y traduccion. No se detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+El modelo se presenta como un transformer hibrido que incorpora componentes de espacio de estados (SSM) del tipo Gated DeltaNet, segun la mencion explicita a "Gated DeltaNet SSM gates" en la descripcion de la cuantizacion. La model card referencia la base Qwen3.8-27B y describe tecnicas de fusion ortogonal ("orthogonal-merge") y un pipeline de entrenamiento por etapas (se menciona un "Stage 25.2" con LoRA de codigo en 4 bits como paso intermedio). No se detalla el numero total de tokens de entrenamiento ni la composicion exacta del dataset.
 
-El modelo se presenta como un modelo unificado bilingue que preserva capacidades de codigo mientras anade competencia en arabe clasico y traduccion arabe-ingles. La cuantizacion Q4_K_M mantiene precision q6_K en tensores criticos (attn_v, ffn_down) y f32 en normas y compuertas SSM, lo que segun el autor reduce la perdida de calidad respecto a una cuantizacion 4-bit convencional. No se especifica si hubo RLHF o DPO.
+El autor indica que las metricas de referencia se midieron sobre el modelo padre sin cuantizar (BF16 o FP8 online). El ajuste incluye un agente propio, KhalilSWE (version 4.4.0/4.5.3), que orquesta razonamiento multi-turno y modo de razonamiento "qata". La cuantizacion Q4_K_M aplica precision q6_K a tensores criticos y f32 a normas y compuertas SSM, y fue verificada localmente con `llama-cli` en traduccion de arabe clasico y generacion de tool-calls en Python.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en ingles y arabe.
-- Traduccion arabe-ingles, con enfasis en arabe clasico (generos multiples) y arabe moderno estandar.
-- Generacion de codigo y resolucion de issues en repositorios reales (Python, Django, SymPy en los benchmarks).
-- Razonamiento agentico multi-turno mediante el agente KhalilSWE (modos de razonamiento como "qata", hasta 20 turnos).
-- Soporte de tool calling / function calling (verificado con generacion de llamadas Python en llama-cli).
-- Capacidades de vision opcionales mediante el proyector mmproj-BF16 (multimodal en llama-mtmd-cli, LM Studio y Ollama).
-- Capacidad de gramatica arabe clasica (etiqueta classical-arabic-grammar).
+- Generacion de texto y razonamiento general en arabe e ingles.
+- Traduccion automatica arabe-ingles, con soporte especifico de arabe clasico y gramatica arabe clasica.
+- Generacion de codigo y resolucion de problemas de software engineering en repositorios reales.
+- Razonamiento agentico multi-paso mediante el agente KhalilSWE (hasta 20 turnos, modo de razonamiento adaptativo K=2).
+- Tool calling / function calling (se valida generacion de tool-calls en Python).
+- Capacidades multimodales de vision a traves del proyector `mmproj-BF16.gguf` (opcional).
+- Modo de razonamiento configurable ("reasoning-mode qata").
+- Soporte de conversacion multi-turno.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica arabe-ingles: el modelo rinde en FLORES-200 (BLEU 40,42 / chrF++ 64,52) y NTREX-128, por lo que es adecuado para pipelines de localizacion de contenido.
-- Traduccion de textos de arabe clasico: el corpus de 200 capitulos en 6 generos muestra BLEU 28,54 / chrF++ 53,97, util para digitalizacion y estudio de patrimonio textual.
-- Resolucion automatica de issues en repositorios: con KhalilSWE v4.4.0 alcanza 63/100 en SWE-100, lo que lo hace viable para triaje y parcheo asistido en CI/CD.
-- Asistente de codigo local en una sola GPU: la cuantizacion Q4_K_M (15,84 GiB) cabe en 24 GB de VRAM, permitiendo un copiloto de codigo sin enviar datos a la nube.
-- Atencion al cliente bilingue: soporta conversaciones multi-turno en arabe e ingles con 16k tokens de contexto, adecuado para soporte en mercados del Golfo y Oriente Proximo.
-- Agente de mantenimiento de repositorios: integrado en llama-server con API compatible con OpenAI, puede ejecutarse en pipelines internos con tool calling para leer issues, ejecutar tests y proponer parches.
-- Analisis de documentos con vision: con el proyector mmproj puede procesar capturas o diagramas junto a texto, por ejemplo para extraer informacion de documentacion escaneada.
+- Resolucion agentica de issues en repositorios Git: emparejado con KhalilSWE, el modelo recibe un repositorio y un issue, explora el codigo y genera parches; su 63% de resolucion en SWE-100 lo hace util para triaje y resolucion automatica de incidencias.
+- Traduccion de documentacion tecnica arabe-ingles: el modelo alcanza BLEU 40,42 en FLORES-200 y 34,09 en NTREX-128, adecuado para localizar manuales y documentacion de producto.
+- Procesamiento de textos de arabe clasico: con BLEU 28,54 en el corpus de 200 capitulos clasicos, sirve para digitalizar y traducir patrimonio textual y literatura historica.
+- Asistente de programacion local en estaciones de trabajo con una sola GPU de 24 GB: la cuantizacion Q4_K_M cabe en RTX 3090/4090/5090 y permite autocompletado, refactorizacion y explicacion de codigo sin enviar datos a la nube.
+- Generacion de tool-calls en pipelines de automatizacion: la capacidad de function calling en Python permite integrar el modelo como planificador en flujos de CI/CD o agentes de operaciones.
+- Atencion al cliente bilingue arabe-ingles: la ventana de 16.384 tokens y el soporte multi-turno permiten gestionar conversaciones con contexto amplio en ambos idiomas.
+- Analisis de imagenes con el proyector de vision: en LM Studio u Ollama se pueden procesar capturas, diagramas o documentacion escaneada junto con texto.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre el modelo BF16 sin cuantizar (no sobre este GGUF):
+Resultados publicados por el autor sobre el modelo padre sin cuantizar (BF16/FP8). Los valores del GGUF Q4_K_M no se reportan de forma separada.
 
-| Benchmark | Resultado | Referencia |
+| Benchmark | Rootformer-Omni v25.3 | Referencia |
 |---|---|---|
-| SWE-bench Verified 100 (Rootformer + KhalilSWE v4.4.0) | 63/100 (63,0%) | Base Qwen3.8-27B + ReAct: 10/100 |
+| SWE-100 resueltos (KhalilSWE v4.4.0) | 63/100 (63,0%) | Base Qwen3.8-27B + ReAct: 10/100 (10,0%) |
 | SWE-100 Unseen-76 | 48/76 (63,2%) | Base Qwen3.8-27B + ReAct: 6/76 |
-| Parches no vacios | 95/100 | — |
-| FLORES-200 MSA→En | BLEU 40,42 / chrF++ 64,52 | +1,86 / +1,67 vs Stage 25.2 |
-| NTREX-128 MSA→En | BLEU 34,09 / chrF++ 60,34 | +0,29 / +0,75 vs v17.12 |
-| Arabe clasico 200 capitulos | BLEU 28,54 / chrF++ 53,97 | +4,97 / +3,07 vs Stage 25.2 |
-
-No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible. Las cifras proceden del autor y no han sido replicadas de forma independiente.
+| SWE-100 parches no vacios | 95/100 | — |
+| FLORES-200 MSA→En (BLEU / chrF++) | 40,42 / 64,52 | Stage 25.2: +1,86 / +1,67 |
+| NTREX-128 MSA→En (BLEU / chrF++) | 34,09 / 60,34 | — |
+| Arabe clasico 200 capitulos (BLEU / chrF++) | 28,54 / 53,97 | Stage 25.2: +4,97 / +3,07 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 16-18 GB para el GGUF Q4_K_M (15,84 GiB de pesos mas overhead de contexto y KV cache); el proyector de vision anade 888 MiB.
-- GPU recomendadas: RTX 3090, RTX 4090, RTX 5090 (24 GB), A100 40/80 GB, H100 para el modelo BF16 completo (52,6 GB).
-- Cabe en GPU de consumo: si, en RTX 3090/4090/5090 con 24 GB; tambien en Apple Silicon con 32 GB o mas de memoria unificada.
-- Opciones de despliegue: Ollama (`ollama run hf.co/enver/...:Q4_K_M`), llama.cpp (`llama-server` con `--n-gpu-layers 99 --flash-attn on`), LM Studio; el modelo base BF16 requiere vLLM, SGLang o Transformers.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM para inferencia: aproximadamente 16 GB para el archivo Q4_K_M (15,84 GiB) mas overhead de contexto; con 16.384 tokens de contexto conviene disponer de 20-24 GB.
+- GPU recomendadas: RTX 3090, RTX 4090, RTX 5090 (24 GB de VRAM); el autor indica compatibilidad directa con estas.
+- Apple Silicon: requiere 32 GB o mas de memoria unificada.
+- Opciones de despliegue: Ollama, llama.cpp (`llama-server`), LM Studio; el modelo padre BF16 (52,6 GB) esta pensado para vLLM, SGLang y Transformers.
+- Vision: el proyector `mmproj-BF16.gguf` (888 MiB) se usa con `llama-mtmd-cli`, LM Studio u Ollama.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | SWE-bench | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | SWE-100 | Licencia | Formato |
 |---|---|---|---|---|---|
-| Rootformer-Omni v25.3 (este) | 27,3B | 16k (recomendado) | 63/100 (SWE-100, agente propio) | Apache 2.0 | GGUF + BF16 |
-| Base Qwen3.8-27B | 27B | no disponible | 10/100 (ReAct estandar) | no disponible | no disponible |
-| Standalone Stage 25.2 (Code LoRA 4-bit) | 27B | no disponible | 49/100 (v3.6) | no disponible | no disponible |
+| Rootformer-Omni v25.3 Q4_K_M | 27,3B | 16.384 | 63,0% | Apache 2.0 | GGUF |
+| Base Qwen3.8-27B + ReAct | 27B | no disponible | 10,0% | no disponible | no disponible |
+| Qwen4-35B-A3B (IQ3_XXS) | 35B (MoE, A3B) | no disponible | comparado por el autor en la model card, resultados no incluidos en la informacion disponible | no disponible | GGUF |
 
-No se dispone de datos de otros modelos comparables de la misma categoria (bilingues arabe-ingles con foco en codigo) en la informacion proporcionada.
+La model card menciona una comparacion directa con `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` en GPUs de 24 GB, pero los resultados de esa comparacion no se incluyen en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las cifras de benchmarks las publica el autor y se midieron sobre el modelo BF16 sin cuantizar; el rendimiento real de este GGUF Q4_K_M puede ser inferior.
-- El resultado de SWE-bench depende del agente KhalilSWE v4.4.0 y de su configuracion (K=2, T=20); no es comparable directamente con evaluaciones de un solo disparo.
-- El contexto recomendado es de 16.384 tokens; no se declara un maximo oficial y superarlo puede degradar la calidad.
-- El soporte de idiomas se limita a arabe e ingles (mas codigo); no se declaran capacidades en otras lenguas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en traduccion de arabe clasico y en generacion de parches de codigo.
-- No se documentan sesgos especificos ni evaluaciones de seguridad.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; verificar la procedencia de los datos de entrenamiento antes de un despliegue en produccion.
-- El repositorio tiene 490 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
+- Las metricas de referencia se midieron sobre el modelo padre sin cuantizar; el rendimiento real del Q4_K_M puede ser inferior, aunque el autor afirma que la perdida es minima.
+- Riesgo de alucinacion en generacion de codigo y traduccion, especialmente en dominios especializados o textos de arabe clasico poco representados.
+- Cobertura limitada a arabe, ingles y codigo; no se declaran otros idiomas.
+- El contexto documentado es de 16.384 tokens; no se especifica si el modelo soporta ventanas mayores.
+- El rendimiento agentico depende en gran medida del agente KhalilSWE y de su configuracion (numero de turnos, modo de razonamiento); los resultados no son directamente trasladables a otros orquestadores.
+- Licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las obligaciones de atribucion y las condiciones del modelo base.
+- El proyector de vision es opcional y su calidad no se documenta con benchmarks.
+- Modelo con pocas descargas (497) y sin likes en el momento de la ficha; ecosistema y validacion externa limitados.
 
 ## Enlaces
 
 - Hugging Face (GGUF): https://huggingface.co/enver/rootformer-omni-v25-arabic-code-27b-GGUF
 - Modelo base BF16: https://huggingface.co/enver/rootformer-omni-v25-arabic-code-27b
-- Repositorio GitHub (khalil_swe + tests): https://github.com/ihyatafsir/rootformer-code-v25
+- Repositorio GitHub: https://github.com/ihyatafsir/rootformer-code-v25
 - Demo interactiva: https://huggingface.co/spaces/enver/rootformer-code-v25-showcase

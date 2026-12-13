@@ -2,96 +2,111 @@
 
 ## Resumen
 
-Ministral-3-14B-Instruct-2512-Tensix-BFP4-MLP es una cuantización del modelo Ministral-3-14B-Instruct-2512-BF16 de Mistral AI, adaptada específicamente para su ejecución sobre aceleradores Tenstorrent Tensix (Wormhole y Blackhole). El desarrollo corre a cargo de Xylolabs, que publica los pesos en formato block floating point (bfloat4_b y bfloat8_b) junto con las herramientas de empaquetado y verificación necesarias para desplegarlos en hardware Tensix mediante tt-metal y TTNN.
+Ministral-3-14B-Instruct-2512-Tensix-BFP4-MLP es una exportación cuantizada del modelo Mistral Ministral-3-14B-Instruct-2512-BF16, preparada por Xylolabs para su ejecución sobre aceleradores Tenstorrent Tensix (Wormhole y Blackhole). No es un modelo entrenado desde cero, sino una conversión de pesos que aplica cuantización de bloque en punto flotante (block floating point, BFP) a las capas MLP y de atención, dejando el resto en bf16, con el objetivo de reducir el peso en memoria y acelerar la inferencia en hardware TT-NN.
 
-El modelo conserva la torre de texto del Ministral original (13.506 millones de parámetros), pero elimina la torre de visión y su proyector, por lo que se trata de un modelo exclusivamente de generación de texto. La cuantización se aplica de forma selectiva: en la variante BFP4 los módulos MLP usan bfloat4_b y la atención bfloat8_b, mientras que el resto de pesos permanece en bf16. Esto reduce el tamaño empaquetado a 10,576 GB, frente a los 15,609 GB de la variante BFP8.
+El modelo base es un transformer denso de aproximadamente 13.500 millones de parámetros, con licencia Apache 2.0 y capacidades multilingües declaradas para once idiomas, incluido el castellano. La exportación elimina la torre de visión y su proyector, por lo que el resultado es un modelo puramente de generación de texto. Se distribuye en dos variantes de cuantización: BFP4 (MLP en bfloat4_b, atención en bfloat8_b) y BFP8 (atención y MLP en bfloat8_b).
 
-La relevancia del modelo radica en que permite ejecutar un LLM de 14B en NPUs de Tenstorrent con una degradación de calidad controlada: la divergencia KL media respecto a BF16 es de 0,01849 en BFP4 y 0,00046 en BFP8, medidas sobre 12.104 posiciones de texto en inglés y coreano. Es un artefacto de despliegue para infraestructura Tensix, no un modelo nuevo.
+La relevancia de esta ficha radica en que es una de las pocas conversiones públicas orientadas específicamente al ecosistema Tenstorrent, con métricas de divergencia respecto al modelo BF16 (KL media) y cifras de rendimiento medidas sobre un chip Blackhole. Para equipos que despliegan inferencia en NPU Tensix, esta exportación evita tener que realizar la cuantización internamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Mistral), pesos en block floating point para Tensix |
-| Parametros totales | 13.506.073.600 (~13,5B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer denso (derivado de Mistral Ministral-3-14B-Instruct-2512) |
+| Parametros totales | 13.506.073.600 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | bfloat4_b (MLP), bfloat8_b (atencion y MLP segun variante), bf16 para el resto |
+| Tipos de cuantizacion | BFP4 (MLP bfloat4_b, atencion bfloat8_b, resto bf16) y BFP8 (atencion y MLP bfloat8_b, resto bf16) |
 | Idiomas soportados | en, fr, es, de, it, pt, nl, zh, ja, ko, ar |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (block floating point empaquetado para TTNN) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (empaquetado para TT-NN; incluye index y ficheros quant4.json) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Ministral-3-14B-Instruct-2512 de Mistral AI, un transformer decoder-only de aproximadamente 13,5 mil millones de parámetros. Xylolabs no reentrena el modelo: parte de los pesos BF16 publicados por Mistral y aplica una cuantización post-entrenamiento basada en block floating point, con un esquema de calibración tipo GPTQ (el repositorio de código se denomina tensix-bfp-gptq). La torre de visión y su proyector se excluyen del export, de modo que solo se conserva el stack de texto.
+El modelo base es un transformer denso de Mistral, del que esta exportación hereda la arquitectura completa salvo la torre de visión y su proyector, que se eliminan explícitamente. La conversión no reentrena pesos: aplica cuantización de bloque en punto flotante sobre las matrices de las capas MLP y de atención, manteniendo el resto de tensores en bf16. El repositorio incluye scripts de empaquetado (`pack_tensix.py`) y verificación (`verify_grid.py`) para adaptar los pesos al formato de tile de TT-NN.
 
-La cuantización es granular por módulo: en la carpeta text-bfp4 los pesos de MLP (ff1_3 y ff2) se almacenan en bfloat4_b, mientras que la atención (wqkv, wo) y la caché KV usan bfloat8_b; el resto de tensores permanece en bf16. En text-bfp8 tanto atención como MLP usan bfloat8_b. Los pesos se empaquetan en layout TILE y memoria DRAM de TTNN, y el repositorio incluye scripts (pack_tensix.py, verify_grid.py) para empaquetar y verificar el round-trip de los valores. El despliegue requiere tt-metal v0.81.1 y la opción --use_hf_rope en tt-transformers. No se dispone de información sobre el dataset de entrenamiento original ni sobre fases de RLHF o DPO en la información proporcionada.
+La validación de la cuantización se realizó midiendo la divergencia KL respecto al modelo BF16 sobre 12.104 posiciones de texto en inglés y coreano (WikiText-2 test y Wikipedia en coreano), tanto en texto plano como aplicando la plantilla de chat. La variante BFP8 presenta una KL media de 0,00046, mientras que BFP4 sube a 0,01849, con un límite de referencia fijado en 1,5 veces la KL de una cuantización Q4_K_M. Además, se comprobó que 32 tokens generados con decodificación greedy en dispositivo coinciden con transformers sobre los mismos pesos, y que las capas 0, 20 y 39 mantienen una PCC de al menos 0,99996.
+
+No se dispone de información sobre el dataset de entrenamiento original del modelo base, el número de tokens, ni si se aplicaron fases de RLHF o DPO. Tampoco se detalla ninguna innovación de decodificación especulativa en esta exportación; la model card indica decodificación trazada sin MTP.
 
 ## Capacidades
 
-- Generación de texto conversacional e instructiva en 11 idiomas (inglés, francés, español, alemán, italiano, portugués, neerlandés, chino, japonés, coreano y árabe).
-- Razonamiento y respuesta a instrucciones heredados del modelo base Ministral-3-14B-Instruct.
-- Generación de código y matemáticas (capacidades del modelo base, no verificadas de forma independiente en esta cuantización).
-- Ejecución en NPUs Tenstorrent Tensix (Wormhole, Blackhole) mediante TTNN y tt-metal.
-- Compatibilidad con transformers para inferencia en GPU convencional usando los pesos empaquetados.
-- No incluye visión: la torre visual y el proyector han sido eliminados del export.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada para esta cuantización concreta.
+- Generación de texto en once idiomas, incluido castellano, con soporte de plantilla de chat.
+- Razonamiento y respuesta a instrucciones heredados del modelo Instruct base.
+- Generación de código y matemáticas (capacidad del modelo base, no verificada de forma independiente en esta exportación).
+- Ejecución en aceleradores Tenstorrent Tensix mediante TT-NN y tt-transformers.
+- Compatibilidad con transformers para inferencia en GPU/CPU sobre los pesos cuantizados.
+- No incluye visión: la torre de visión y el proyector fueron eliminados.
+- No se documenta soporte explícito de tool calling ni de modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Despliegue en clústeres de NPUs Tenstorrent: el modelo está pensado para ejecutarse en Wormhole o Blackhole con tt-metal v0.81.1, aprovechando el formato bfloat4_b para reducir el espacio en DRAM y aumentar la densidad de modelos por tarjeta.
-- Inferencia de texto en producción con presupuesto de memoria ajustado: la variante BFP4 ocupa 10,576 GB empaquetados, lo que permite alojar el modelo en configuraciones de memoria más reducidas que la versión BF16.
-- Asistentes multilingües: al cubrir 11 idiomas, puede emplearse en atención al cliente o soporte interno en entornos europeos y asiáticos sin necesidad de modelos separados por idioma.
-- Generación de documentación técnica y resúmenes: el modelo hereda la capacidad instructiva de Ministral, adecuada para tareas de redacción y síntesis en pipelines internos.
-- Evaluación comparativa de cuantizaciones: los scripts de verificación y las métricas KL publicadas permiten a los equipos de infraestructura medir la degradación de BFP4 frente a BFP8 y BF16 antes de adoptar una variante.
-- Investigación en formatos block floating point: sirve como referencia práctica para estudiar el impacto de bfloat4_b y bfloat8_b en la calidad de un LLM de 14B.
-- Prototipado en hardware no-NVIDIA: equipos que trabajan con aceleradores Tenstorrent pueden validar flujos de inferencia sin depender de CUDA.
+- Despliegue en infraestructura Tenstorrent: el modelo está empaquetado para TT-NN y se ejecuta sobre Wormhole o Blackhole, lo que permite servir generación de texto en NPU sin conversión adicional.
+- Inferencia de bajo consumo en borde: la variante BFP8 consume 76,1 W en decodificación sobre un chip Blackhole, adecuada para entornos con restricciones energéticas.
+- Asistentes conversacionales multilingües: cubre castellano, inglés, francés, alemán, italiano, portugués, neerlandés, chino, japonés, coreano y árabe con una sola implementación.
+- Procesamiento por lotes de texto: con 2.937 tok/s de prefill en pp512 sobre Blackhole, es viable para tareas de resumen o clasificación sobre lotes moderados.
+- Evaluación comparativa de cuantización: las métricas KL publicadas permiten usar el modelo como referencia para estudiar el impacto de BFP4 frente a BFP8 en calidad.
+- Prototipado en investigación de hardware: los scripts de empaquetado y verificación facilitan experimentar con formatos de tile y precisión en TT-NN.
+- Generación de código en pipelines internos: el modelo base es Instruct y puede integrarse en flujos de autocompletado, aunque no se documenta tool calling en esta exportación.
 
 ## Benchmarks y rendimiento
 
-| Variante | Formato | Tamano empaquetado (GB) | KL media vs BF16 |
-|---|---|---|---|
-| text-BFP4 | MLP bfloat4_b; atencion bfloat8_b; resto bf16 | 10,576 | 0,01849 |
-| text-BFP8 | Atencion y MLP bfloat8_b; resto bf16 | 15,609 | 0,00046 |
+Rendimiento medido sobre un chip Blackhole de una placa p300c, batch 1, decodificación trazada sin MTP, relojes de fábrica, media de 3 ejecuciones con tensix-runner sobre TT-NN 0.83.0:
 
-La métrica KL se calcula sobre 12.104 posiciones de texto en inglés y coreano (WikiText-2 test y Wikipedia en coreano), en texto plano y con plantilla de chat, con un límite de KL media de 1,5 veces la referencia Q4_K_M. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | text-bfp8 |
+|---|---|
+| Prefill pp512 (tok/s) | 2.937 |
+| Primer token, prompt de 512 tokens (ms) | 174,3 |
+| Decode tg128 (tok/s) | 20,4 |
+| Decode a profundidad 4096 (tok/s) | 19,6 |
+| Potencia en decodificacion (W) | 76,1 |
+
+Calidad de cuantización respecto a BF16:
+
+| Carpeta | Formatos | Tamano empaquetado (GB) | KL media a BF16 |
+|---|---|---|---|
+| text-bfp4 | MLP bfloat4_b, atencion bfloat8_b, resto bf16 | 10,576 | 0,01849 |
+| text-bfp8 | Atencion y MLP bfloat8_b, resto bf16 | 15,609 | 0,00046 |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/DRAM estimada: 10,576 GB para la variante BFP4 y 15,609 GB para BFP8 (tamaños empaquetados). En GPU convencional con transformers se cargan en bfloat16, por lo que el requisito real de memoria es mayor.
-- Hardware objetivo: NPUs Tenstorrent Tensix Wormhole y Blackhole, con tt-metal v0.81.1.
-- GPU convencionales: no se especifican modelos recomendados; el repo indica device_map="auto" con dtype bfloat16, lo que en la práctica requiere GPUs de 24 GB o más para los pesos en bf16.
-- Cabe en GPU de consumo: no confirmado en la información disponible; la variante BFP4 empaquetada podría caber en GPUs de 16 GB, pero el flujo documentado para GPU usa bf16.
-- Opciones de despliegue: TTNN/tt-metal (objetivo principal), tt-transformers, transformers con AutoModelForCausalLM. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El repo incluye un test de rendimiento (simple_text_demo.py -k "performance and batch-1") pero no publica cifras.
+- VRAM estimada: no disponible de forma explícita; el peso empaquetado es de 10,576 GB (BFP4) y 15,609 GB (BFP8), por lo que se requiere al menos esa cantidad de memoria más overhead de activaciones.
+- Hardware objetivo: NPU Tenstorrent Wormhole y Blackhole; las cifras publicadas corresponden a un chip Blackhole de una placa p300c (TT-QuietBox 2).
+- GPU convencionales: no se documentan requisitos ni rendimiento en A100, H100 o RTX 4090; la carga vía transformers con `dtype="bfloat16"` es posible pero sin métricas publicadas.
+- Despliegue: TT-NN 0.83.0 con tt-transformers (requiere tt-metal v0.81.1 y `--use_hf_rope`), además de tensix-runner para las mediciones; también es cargable con transformers.
+- Latencia y throughput: primer token en 174,3 ms con prompt de 512 tokens; decodificación de 20,4 tok/s a batch 1 en Blackhole.
+- Consumo: 76,1 W en decodificación sobre el chip Blackhole medido.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Xylolabs Ministral-3-14B Tensix BFP4 (este) | ~13,5B | no disponible | Apache 2.0 | Hugging Face, 210 descargas | Cuantizado para Tensix, sin vision |
-| Xylolabs Ministral-3-14B Tensix BFP8 | ~13,5B | no disponible | Apache 2.0 | Hugging Face | Misma base, mayor precision (KL 0,00046), 15,6 GB |
-| mistralai/Ministral-3-14B-Instruct-2512-BF16 | ~13,5B | no disponible | Apache 2.0 | Hugging Face | Modelo base en bf16, incluye vision |
+| Xylolabs Ministral-3-14B Tensix BFP4 (este) | 13,5 B | no disponible | Apache 2.0 | Hugging Face | Cuantizado para Tenstorrent, sin visión |
+| Xylolabs Ministral-3-14B Tensix BFP8 | 13,5 B | no disponible | Apache 2.0 | Hugging Face | Mayor fidelidad (KL 0,00046) a costa de tamaño |
+| mistralai Ministral-3-14B-Instruct-2512-BF16 | 13,5 B | no disponible | Apache 2.0 | Hugging Face | Modelo base sin cuantizar, incluye visión |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmarks de tareas para establecer una comparación de rendimiento con alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- La cuantización BFP4 introduce una divergencia KL media de 0,01849 frente a BF16; en tareas sensibles a la precisión puede degradar la calidad respecto al modelo original.
-- El modelo no incluye capacidades de visión: la torre visual y el proyector fueron eliminados del export.
-- El despliegue óptimo requiere hardware Tenstorrent y la versión exacta de tt-metal (v0.81.1); no es un artefacto plug-and-play en CUDA.
-- Riesgo de alucinación inherente al modelo base; no se han publicado evaluaciones específicas de esta cuantización.
-- Sesgos conocidos del modelo base no documentados en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero la model card del modelo base añade la restricción de no usar el modelo de forma que infrinja derechos de terceros, incluidos derechos de propiedad intelectual.
-- El límite de calidad declarado (KL media ≤ 1,5 veces la referencia Q4_K_M) se midió solo sobre inglés y coreano; el comportamiento en los otros nueve idiomas no está verificado.
-- No se han publicado cifras de latencia ni throughput, lo que dificulta planificar capacidad en producción.
+- Es una exportación cuantizada: la variante BFP4 introduce una divergencia KL media de 0,01849 frente a BF16, lo que puede degradar respuestas en tareas sensibles a precisión.
+- No incluye torre de visión ni proyector; no sirve para tareas multimodales.
+- No se documenta longitud de contexto en la información disponible; conviene verificar la del modelo base antes de usarlo en conversaciones largas.
+- Los benchmarks de rendimiento se limitan a un chip Blackhole con batch 1; no hay datos para otros hardware ni para lotes mayores.
+- No se documenta soporte de tool calling ni de agentes multi-paso en esta exportación.
+- Riesgo de alucinación inherente al modelo base, no cuantificado en la información disponible.
+- Sesgos conocidos del modelo base no documentados en la model card.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse que las dependencias de Tenstorrent (tt-metal, TT-NN) tengan condiciones compatibles.
+- El repositorio tiene 157 descargas y 0 likes, con validación limitada por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Ministral-3-14B-Instruct-2512-Tensix-BFP4-MLP
+- Hugging Face: https://huggingface.co/Xylolabs/Ministral-3-14B-Instruct-2512-Tensix-BFP4-MLP
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-BF16
 - Repositorio de código tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner
 - Documentación de Tenstorrent: https://docs.tenstorrent.com
-- Repositorio tt-metal: https://github.com/tenstorrent/tt-metal
-- Benchmarks completos: BENCHMARKS.md en el repositorio del modelo
-- Licencia: https://huggingface.co/Xylolabs/Ministral-3-14B-Instruct-2512-Tenstorrent-Tensix/blob/main/LICENSE
+- tt-metal: https://github.com/tenstorrent/tt-metal
+- Benchmarks completos: https://huggingface.co/Xylolabs/Ministral-3-14B-Instruct-2512-Tensix-BFP4-MLP/blob/main/BENCHMARKS.md

@@ -40,31 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "manako/Detect-animals-detection · Hugging Face",
-      "url": "https://huggingface.co/manako/Detect-animals-detection",
-      "snippet": "Machine learning model. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "turbo.scoredata.me",
-      "url": "https://turbo.scoredata.me/manifest/9240451-1e719454fadcbe96b56540d71e6e1624c8929a1544f0a0cdc17bd0f806dcaf1f.yaml",
-      "snippet": "\"id\": \"manak0/Detect-non-violent-fallen-and-crouching-person-detection\", \"beta\": 1, \"track\": \"public\", \"weight\": 0.05, \"dataset\": { \"type\": \"synthetic_r2\", \"image_count\": 164, \"public_split_ref\": \"public_starter\", \"annotation_format\": \"sam3_json_v1\" }, \"metrics\": { \"pillars\": {"
-    },
-    {
-      "title": "Manako - World Models for Business.",
-      "url": "https://manako.ai/",
-      "snippet": "Manako is building World Models for Business. Using existing cameras, it identifies physical events on every site and starts the business actions that follow."
-    },
-    {
-      "title": "Top Free Face Detection APIs & Open-Source Models (2026) - Eden AI",
-      "url": "https://www.edenai.co/post/top-free-face-detection-tools-apis-and-open-source-models",
-      "snippet": "The best free face detection APIs and open-source models in 2026, compared on accuracy, scalability and use cases to find the right fit."
-    },
-    {
-      "title": "AI Video Anomaly Detection | Learns Normal from 16 Videos, No Labels",
-      "url": "https://www.youtube.com/watch?v=LEZ0JR1KbeE",
-      "snippet": "I built an AI video anomaly detection system that learns what normal looks like from 16 ordinary videos and flags people who do not fit, without a single labelled example of \"wrong\"."
-    }
-  ]
+  "sources": []
 }

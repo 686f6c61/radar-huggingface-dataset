@@ -1,0 +1,45 @@
+{
+  "schema": 2,
+  "id": "mradermacher/malaysian-llama-3-8b-65k-GGUF",
+  "slug": "mradermacher-malaysian-llama-3-8b-65k-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/malaysian-llama-3-8b-65k-GGUF",
+  "created_at": "2024-12-29T14:41:38.000Z",
+  "updated_at": "2026-12-13T06:18:18.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 25,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820220800,
+  "storage_human": "71.8 GB",
+  "context_length": 65536,
+  "base_model": "mesolitica/malaysian-llama-3-8b-65k",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

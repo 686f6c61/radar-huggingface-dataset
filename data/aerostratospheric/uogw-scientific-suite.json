@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Logowanie - Santander Bank Polska",
-      "url": "https://www.centrum24.pl/centrum24-web/crypt.QnfeJh6yvEsjhhiEcSxpyw/login",
-      "snippet": "Wystarczy, że gdy nasz asystent głosowy zapyta Cię, o czym chcesz porozmawiać, określisz krótko temat rozmowy, na …"
-    },
-    {
-      "title": "aerostratospheric/uogw-scientific-suite · Hugging Face",
-      "url": "https://huggingface.co/aerostratospheric/uogw-scientific-suite",
-      "snippet": "Instructions to use aerostratospheric/uogw-scientific-suite with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Santander Bank Polska - Logowanie",
-      "url": "https://centrum24.pl/",
-      "snippet": "Wystarczy, że gdy nasz asystent głosowy zapyta Cię, o czym chcesz porozmawiać, określisz krótko temat rozmowy, na …"
-    },
-    {
-      "title": "aerostratospheric/uogw · Datasets at Hugging Face",
-      "url": "https://huggingface.co/datasets/aerostratospheric/uogw",
-      "snippet": "UOGW is a versioned discovery and sampling layerfor open atmospheric observations: ground, marine, upper-air, stratospheric / space, satellite / model, and first-party"
-    },
-    {
-      "title": "Bankowość internetowa - Erste",
-      "url": "https://www.erste.pl/klient-indywidualny/bankowosc-internetowa/erste-internet",
-      "snippet": "Zarządzaj wygodnie swoim kontem z poziomu komputera lub urządzeń mobilnych. bankowość internetowa Erste to doskonała opcja …"
-    }
-  ]
+  "sources": []
 }

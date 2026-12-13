@@ -2,49 +2,47 @@
 
 ## Resumen
 
-`flipper-one-assistant-inkling-2-mini-i1-GGUF` es una cuantizacion en formato GGUF del modelo base `espressocheese/flipper-one-assistant-inkling-2-mini`, publicada por el usuario mradermacher, conocido en el ecosistema por generar versiones cuantizadas listas para su uso con llama.cpp y herramientas derivadas. El repositorio contiene unicamente los pesos cuantizados, no el modelo original ni documentacion adicional sobre el entrenamiento.
+flipper-one-assistant-inkling-2-mini-i1-GGUF es la publicacion de cuantizaciones GGUF del modelo espressocheese/flipper-one-assistant-inkling-2-mini, realizada por mradermacher. Se trata de un modelo orientado a asistentes conversacionales y tool calling, con 26.070.385.152 parametros (aproximadamente 26.000 millones) segun los pesos en safetensors del modelo base. La model card lo etiqueta como modelo de vision, aunque los archivos mmproj se distribuyen en el repositorio de cuantizaciones estaticas, no en este.
 
-El modelo base apunta a un asistente conversacional de tipo "mini", con un total de 22.657.976 parametros (aproximadamente 22,7 millones), lo que lo situa en la categoria de modelos muy pequenos, aptos para ejecucion en CPU o GPUs de gama baja. La cuantizacion se ha realizado con la metodologia i1 de mradermacher (importancia/imatrix ponderada), que busca preservar la calidad en cuantizaciones agresivas.
+El repositorio ofrece cuantizaciones ponderadas con imatrix (prefijo i1) en un rango muy amplio de tipos, desde IQ1_S hasta Q5_K_M, con tamanos que van de 8,7 GB a mas de 18 GB. Esto permite desplegar el modelo en hardware muy diverso, desde GPUs de consumo con poca VRAM hasta servidores con aceleradores profesionales. El modelo esta marcado como work-in-progress y raw-weights en los tags, lo que sugiere que los pesos pueden no estar completamente pulidos.
 
-La relevancia de esta ficha es limitada por la escasez de informacion publicada: no hay model card detallada, no se declaran idiomas, licencia ni pipeline. El interes practico reside en la disponibilidad de multiples niveles de cuantizacion (desde IQ1_S hasta Q6_K) para un modelo de ~22,7 M de parametros, lo que permite desplegarlo en entornos con recursos muy restringidos.
+La relevancia de esta ficha radica en que combina un modelo de gran tamano con tool calling y capacidades de vision, empaquetado en GGUF para inferencia local. La licencia cc-by-nc-4.0 restringe el uso comercial, un factor critico para cualquier evaluacion en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, sin confirmar) |
-| Parametros totales | 22.657.976 (~22,7 M) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base etiquetado como transformers; no se especifica transformer, MoE ni hibrida) |
+| Parametros totales | 26.070.385.152 (aprox. 26 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ3_M, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base no se especifica en este repo |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M; ademas de archivo imatrix |
+| Idiomas soportados | en (ingles) |
+| Licencia | cc-by-nc-4.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base en la documentacion proporcionada. El numero de parametros (22.657.976) sugiere un transformer de dimensiones reducidas, pero no se confirma ni el tipo de atencion, ni el numero de capas, ni la funcion de activacion. Tampoco se documenta el proceso de entrenamiento: no hay datos sobre numero de tokens, composicion del corpus, tecnicas de alineacion (RLHF, DPO, SFT) ni innovaciones tecnicas.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la informacion proporcionada. Los tags indican transformers, tool-calling, debian, raw-weights y work-in-progress, pero no se especifica si se trata de un transformer denso, un modelo MoE o una arquitectura hibrida. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-Lo unico verificable es el proceso de cuantizacion: los metadatos del README indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, con cuantizaciones ponderadas por importancia/imatrix. Esta tecnica asigna mayor precision a los tensores mas sensibles, lo que suele mejorar la calidad percibida en niveles bajos (IQ2, IQ3) frente a cuantizaciones uniformes.
+La innovacion tecnica documentada en este repositorio es el proceso de cuantizacion: mradermacher genera cuantizaciones ponderadas con imatrix (i1), que suelen ofrecer mejor calidad que las cuantizaciones estaticas equivalentes en tamano. El repositorio incluye el archivo imatrix (0,2 GB) para que otros puedan crear sus propias cuantizaciones. La model card menciona que se trata de un modelo de vision y que los archivos mmproj, si existen, estan en el repositorio de cuantizaciones estaticas.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el nombre "assistant" sugiere un uso orientado a dialogo, aunque no hay documentacion que lo confirme.
-- Razonamiento y matematicas: no disponible; no se han publicado evaluaciones.
-- Generacion de codigo: no disponible; sin datos de HumanEval ni similares.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional, orientada a asistencia (tags conversational y assistant).
+- Tool calling / function calling, segun el tag tool-calling.
+- Capacidades de vision, segun la nota de la model card que lo describe como vision model (los mmproj se distribuyen aparte).
+- Soporte multilingue limitado al ingles (language: en).
+- No se documentan capacidades de agentes multi-paso, modo thinking ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Prototipado rapido en local: al ocupar pocos cientos de MB en las cuantizaciones mas bajas, permite levantar un asistente conversacional basico en un portatil sin GPU para validar flujos de producto antes de invertir en modelos mayores.
-- Pruebas de integracion con llama.cpp y Ollama: sirve como banco de pruebas para pipelines de inferencia en entornos embebidos o con CPU, dado su reducido tamano.
-- Educacion y experimentacion: util para demostrar el efecto de distintas cuantizaciones (IQ1_S frente a Q6_K) sobre la calidad de salida en un modelo de ~22,7 M de parametros.
-- Generacion de texto de bajo coste en dispositivos con memoria limitada: escenarios donde el consumo energetico o la latencia de red son criticos y no se requiere alta calidad.
-- Filtrado o clasificacion ligera de texto: como modelo auxiliar para tareas simples de etiquetado o resumen corto en pipelines locales.
-- Investigacion sobre cuantizacion: comparar la metodologia i1 (imatrix) frente a cuantizaciones estandar en un modelo pequeno para estudiar la degradacion de calidad.
+- Asistente conversacional local: el modelo puede gestionar dialogos multi-turno en ingles; su tamano de 26 B permite respuestas de mayor calidad que modelos pequenos, aunque requiere hardware con VRAM suficiente o cuantizaciones agresivas.
+- Integracion en pipelines de tool calling: gracias al tag tool-calling, puede emplearse para invocar funciones externas en flujos de automatizacion, con la salvedad de que la calidad del tool calling no esta validada en benchmarks publicos.
+- Prototipado de asistentes con vision: si se descargan los mmproj del repositorio estatico, el modelo puede procesar imagenes junto con texto para tareas de descripcion o respuesta a preguntas visuales.
+- Despliegue en estaciones de trabajo con GPU de consumo: las cuantizaciones i1-Q4_K_S (16,2 GB) e i1-Q4_K_M (17,6 GB) permiten ejecutar el modelo en GPUs con 24 GB de VRAM, como la RTX 4090, mediante llama.cpp u Ollama.
+- Investigacion sobre cuantizacion: el archivo imatrix y la amplia gama de cuantizaciones permiten estudiar el impacto del nivel de cuantizacion en la calidad de un modelo de 26 B.
+- Entornos educativos y de evaluacion no comercial: la licencia cc-by-nc-4.0 permite su uso en docencia e investigacion, pero no en productos comerciales.
 
 ## Benchmarks y rendimiento
 
@@ -52,28 +50,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en Q4_K_M, un modelo de ~22,7 M de parametros ocupa del orden de 15-25 MB en disco; la VRAM necesaria para inferencia es marginal (menos de 1 GB en todos los casos).
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; tambien funciona en CPU.
-- Cabe en GPU de consumo: si, en cualquier GPU moderna (GTX 1050, RTX 3050, RTX 4090, etc.), e incluso en iGPU y en CPU pura.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. vLLM y TGI no estan orientados a este formato.
-- Latencia y throughput: no disponibles; por el tamano, se espera throughput alto en CPU y practicamente instantaneo en GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: desde unos 9 GB con i1-IQ1_M (9,1 GB) hasta mas de 18 GB con i1-Q5_K_M; las cuantizaciones recomendadas i1-Q4_K_S (16,2 GB) e i1-Q4_K_M (17,6 GB) requieren alrededor de 17-18 GB de VRAM.
+- GPU recomendadas: para cuantizaciones Q4, una RTX 4090 (24 GB) o una A100 de 40 GB; para cuantizaciones Q5, se recomienda A100 40 GB o H100.
+- Cabe en GPU de consumo: si, en GPUs con 24 GB de VRAM para cuantizaciones Q4; las cuantizaciones IQ1/IQ2 (8,7-10,8 GB) podrian caber en GPUs de 12-16 GB, con perdida notable de calidad.
+- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; el modelo base usa transformers. No se documenta soporte de vLLM ni TGI para esta version GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (asistentes de ~22,7 M de parametros) con datos verificables de rendimiento, contexto o licencia.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Informacion muy escasa: no hay model card detallada, ni licencia declarada, ni idiomas, ni pipeline; esto impide evaluar su idoneidad para produccion.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene contactar con el autor del modelo base antes de cualquier despliegue.
-- Riesgo de alucinacion: inherente a modelos de este tamano; la capacidad de mantener coherencia factica es limitada.
-- Contexto desconocido: sin datos sobre la ventana de contexto, no se pueden planificar conversaciones multi-turno largas.
-- Idiomas no declarados: no se garantiza un rendimiento aceptable en castellano ni en otros idiomas.
-- Cuantizaciones agresivas (IQ1_S, IQ2_XXS): pueden degradar notablemente la calidad; para uso real se recomienda Q4_K_M o superior.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria.
-- Modelo base de origen no verificado: `espressocheese/flipper-one-assistant-inkling-2-mini` no cuenta con documentacion publica en la informacion disponible.
+- Licencia cc-by-nc-4.0: prohibido el uso comercial sin autorizacion; cualquier despliegue en producto o servicio de pago requiere revisar los terminos.
+- Modelo marcado como work-in-progress y raw-weights: los pesos pueden no estar finalizados y el comportamiento puede cambiar.
+- Idiomas: solo se declara ingles; el rendimiento en castellano no esta garantizado.
+- Contexto: no se documenta la longitud de contexto, lo que impide planificar casos de uso con documentos largos.
+- Vision: los archivos mmproj no estan en este repositorio; hay que acudir al repositorio de cuantizaciones estaticas para usarla.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible, pero inherentes a modelos de este tipo.
+- Las cuantizaciones IQ1 e IQ2 estan etiquetadas por el propio autor como de baja calidad o "para desesperados"; no son adecuadas para produccion.
+- No hay benchmarks publicados que validen el tool calling ni la calidad conversacional.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/flipper-one-assistant-inkling-2-mini-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/flipper-one-assistant-inkling-2-mini-i1-GGUF
 - Modelo base: https://huggingface.co/espressocheese/flipper-one-assistant-inkling-2-mini
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/flipper-one-assistant-inkling-2-mini-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#flipper-one-assistant-inkling-2-mini-i1-GGUF
+- README de referencia para GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

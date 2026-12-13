@@ -2,102 +2,97 @@
 
 ## Resumen
 
-Hearth student DeBERTa es un modelo cross-encoder de clasificación de triple etiqueta entrenado para evaluar la elegibilidad de empleados respecto a provisiones de planes de beneficios. Desarrollado por el usuario wiliamvvvvv, parte de `microsoft/deberta-v3-base` y se ha afinado mediante destilación sobre 1080 notas de RR. HH. sintéticas repartidas en cuatro provisiones. El modelo recibe como entrada un par (texto de la provisión, nota de RR. HH.) y devuelve una de tres clases —`qualifies`, `does_not_qualify` o `insufficient_info`— junto con una puntuación de confianza; los casos por debajo de 0,75 se derivan a revisión humana.
+Hearth student model es un cross-encoder de clasificación de texto construido sobre `microsoft/deberta-v3-base` y publicado por el usuario wiliamvvvvv. Su tarea es concreta: recibe un par formado por una provisión de un plan de beneficios (por ejemplo, una cláusula de elegibilidad de un plan sanitario o de prestaciones de recursos humanos) y una nota de RR. HH. que describe el caso de un empleado, y devuelve una de tres etiquetas (`qualifies`, `does_not_qualify` o `insufficient_info`) junto con una puntuación de confianza. Los casos con confianza inferior a 0,75 se derivan a revisión humana.
 
-El modelo resuelve un problema acotado pero recurrente en RR. HH. y administración de beneficios: traducir lenguaje natural de notas internas a una decisión estructurada de elegibilidad. No es un LLM generativo, sino un clasificador encoder-only de 184 millones de parámetros (arquitectura DeBERTa-v2 según los tags, inicializado desde el checkpoint v3-base), lo que le permite operar en CPU con una latencia de aproximadamente 17 ms por caso. Esa combinación de tamaño contenido, licencia MIT y bajo coste de inferencia lo hace relevante para equipos que necesiten un componente determinista de triaje dentro de un pipeline más amplio, donde las reglas numéricas (edades, límites) se resuelven con código explícito y el modelo solo cubre la parte de interpretación semántica.
+El modelo es un estudiante destilado a partir de pseudoetiquetas generadas por `deepseek-chat` sobre 1.080 notas sintéticas de RR. HH. repartidas entre cuatro provisiones. Con 184,4 millones de parámetros y un repo de 2,2 GB en safetensors, está pensado para inferencia ligera (unos 13 ms por caso en CPU), lo que lo hace adecuado como componente de un pipeline de triaje previo a la decisión final.
 
-La relevancia actual del modelo es la de un ejemplo de destilación de un encoder grande a un estudiante compacto para una tarea de clasificación muy específica, con un diseño explícito de abstención (la clase `insufficient_info` y el umbral de confianza) que prioriza la precisión sobre la cobertura. No obstante, los datos de evaluación son limitados (conjunto de desafío de solo 17 ejemplos) y todo el entrenamiento es sintético, lo que condiciona su uso en producción sin validación adicional.
+Su relevancia es acotada pero clara: ilustra un patrón de destilación de un LLM grande hacia un cross-encoder pequeño y desplegable en CPU para una tarea de clasificación acotada, con reglas numéricas delegadas a código determinista. No es un modelo generativo ni un asistente general: es un clasificador de tres clases con umbral de abstención.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (DeBERTa-v2 según tags; inicializado desde microsoft/deberta-v3-base) |
+| Arquitectura | Transformer encoder (DeBERTa-v3), cross-encoder de clasificación |
 | Parametros totales | 184.424.451 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada de DeBERTa-v3-base, no confirmada en la model card) |
-| Tipos de cuantizacion | No disponible (pesos safetensors en fp32/fp16 según el repo) |
-| Idiomas soportados | No disponible (la model card no especifica idiomas; el entrenamiento es en inglés por la naturaleza de las notas de RR. HH.) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantización estándar de transformers, no documentada por el autor) |
+| Idiomas soportados | no disponible (los datos de entrenamiento son notas sintéticas en inglés, según la model card) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Tamano del repo | 0,7 GB |
-| Modelo base | microsoft/deberta-v3-base |
-| Tipo de tarea | Cross-encoder de clasificación (3 clases) |
-| Etiquetas de salida | qualifies, does_not_qualify, insufficient_info |
-| Umbral de revision humana | 0,75 de confianza |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder basado en la familia DeBERTa. Los tags de Hugging Face indican `deberta-v2` como arquitectura, mientras que el modelo base declarado es `microsoft/deberta-v3-base`; esta discrepancia es habitual porque DeBERTa-v3 reutiliza el código de DeBERTa-v2 con mejoras en el preentrenamiento. La tarea es de clasificación de secuencias por pares: el encoder procesa conjuntamente el texto de la provisión del plan y la nota de RR. HH., y la cabeza de clasificación produce una distribución sobre tres clases. Con 184 millones de parámetros, el modelo es lo bastante pequeño para inferencia en CPU.
+El modelo parte de `microsoft/deberta-v3-base`, un encoder transformer con atención desacoplada y embedding de posiciones relativas, y se adapta como cross-encoder: la provisión y la nota de RR. HH. se procesan conjuntamente y la cabeza de clasificación emite una de las tres etiquetas con su confianza. El autor no detalla la configuración exacta de la cabeza ni la longitud máxima de secuencia.
 
-El entrenamiento se realizó por destilación (según los tags y la model card) sobre 1080 notas de RR. HH. sintéticas distribuidas en cuatro provisiones. Las etiquetas de entrenamiento son de "construction", es decir, generadas de forma controlada para el experimento. Un aspecto de diseño destacable es que las reglas numéricas (edades, límites) no las aprende el modelo, sino que se delegan a código determinista; el clasificador solo interpreta la parte semántica. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset, ni si hubo RLHF/DPO (no aplica a un encoder de clasificación). Tampoco se documenta ninguna innovación de decodificación, al no ser un modelo generativo.
+El entrenamiento se basa en destilación de pseudoetiquetas: un profesor (`deepseek-chat`) etiqueta 1.080 notas sintéticas de RR. HH. repartidas entre cuatro provisiones, y el estudiante se ajusta sobre esas etiquetas. No se documenta el número de tokens de entrenamiento, la composición exacta del dataset, ni si hubo una fase de RLHF o DPO (no aplicable en un clasificador de este tipo). Toda la información de entrenamiento es sintética; las reglas numéricas (edades, límites) se gestionan mediante código determinista y no por el modelo, lo que es una decisión de diseño relevante para evitar que el clasificador tenga que memorizar aritmética.
 
 ## Capacidades
 
-- Clasificación de elegibilidad en tres clases (`qualifies`, `does_not_qualify`, `insufficient_info`) a partir de un par provisión + nota de RR. HH.
-- Salida con puntuación de confianza; los casos por debajo de 0,75 se derivan a revisión humana.
-- Abstención explícita mediante la clase `insufficient_info`, lo que permite diseñar un flujo de triaje con intervención humana.
-- Inferencia en CPU con latencia de aproximadamente 17 ms por caso.
-- No soporta tool calling ni function calling (es un clasificador, no un modelo generativo).
+- Clasificación de elegibilidad en tres clases: `qualifies`, `does_not_qualify` e `insufficient_info`.
+- Salida con puntuación de confianza y umbral de abstención fijado en 0,75 para derivar a revisión humana.
+- Procesamiento de pares texto-texto (provisión + nota) como cross-encoder, lo que permite modelar la interacción entre ambos textos.
+- Inferencia en CPU con latencia de aproximadamente 13 ms por caso.
+- No soporta tool calling ni function calling (no es un modelo generativo).
 - No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no documentadas; el entrenamiento es en inglés.
-- No tiene modo thinking, visión ni audio.
+- Capacidades multilingües: no disponibles; los datos de entrenamiento son notas sintéticas, presumiblemente en inglés.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Triaje de solicitudes de beneficios en RR. HH.: el modelo clasifica cada nota de empleado contra la provisión correspondiente y deriva a revisión humana los casos con confianza inferior a 0,75, reduciendo la carga manual sobre el equipo de beneficios.
-- Pre-filtrado en pipelines de administración de planes: integrado como primer paso antes de un motor de reglas determinista que resuelve edades y límites, el clasificador aporta la interpretación semántica de la nota y el motor aplica los cálculos numéricos.
-- Detección de información insuficiente: la clase `insufficient_info` permite identificar automáticamente notas que no contienen los datos necesarios y solicitar información adicional al empleado antes de continuar el proceso.
-- Enrutamiento a colas de revisión: los casos de baja confianza se pueden dirigir a revisores especializados según la provisión afectada, usando la etiqueta predicha como criterio de asignación.
-- Validación de consistencia documental: comparar la decisión del modelo con la decisión final del revisor humano para detectar discrepancias sistemáticas en las notas de RR. HH. y mejorar las plantillas de recogida de información.
-- Prototipado rápido en CPU: al ejecutarse en CPU con 17 ms por caso y licencia MIT, sirve para construir demos y pruebas de concepto de sistemas de elegibilidad sin infraestructura GPU.
-- Componente de un sistema de auditoría: registrar la etiqueta y la confianza de cada caso para trazar cómo se tomaron las decisiones y facilitar auditorías posteriores.
+- Triaje de solicitudes de prestaciones: el modelo clasifica cada caso como elegible, no elegible o insuficiente antes de que un analista lo revise, reduciendo el volumen de casos que llegan a revisión manual. Con un 64 % de casos auto-decididos a 87,0 % de precisión, es adecuado como primera capa de filtrado.
+- Enrutamiento a revisión humana: gracias al umbral de confianza de 0,75, los casos ambiguos se derivan automáticamente a un especialista, lo que encaja en flujos de trabajo con colas de revisión.
+- Preclasificación en portales de RR. HH.: integrado en un formulario interno, el modelo puede sugerir al empleado si su caso encaja en una provisión concreta antes de iniciar el trámite formal.
+- Control de calidad sobre decisiones previas: ejecutar el modelo sobre casos ya resueltos para detectar discrepancias entre la decisión humana y la clasificación automática, como señal de auditoría.
+- Extracción de señal en pipelines de datos: al ser un cross-encoder pequeño y rápido en CPU, puede aplicarse en lote sobre miles de notas para etiquetar y priorizar, sin coste de GPU.
+- Prototipado de asistentes de beneficios: servir como componente de clasificación dentro de un sistema mayor donde un LLM genera la respuesta final y este modelo decide la rama lógica.
+- Despliegue en entornos con recursos limitados: al caber en CPU y no requerir GPU, es viable en infraestructura modesta o en el borde, siempre que la tarea se limite a la clasificación de elegibilidad.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de evaluacion | Metrica | Resultado |
+| Conjunto de evaluación | Métrica | Resultado |
 |---|---|---|
-| Held-out wording | Accuracy | 0,778 |
-| Held-out wording | Macro-F1 | 0,752 |
-| Held-out wording (auto-decision, 32% de casos) | Accuracy | 0,897 |
-| Hand-written challenge set (n=17) | Accuracy | 0,706 |
-| CPU | Latencia por caso | ~17 ms |
+| Held-out wording | Accuracy | 0,703 |
+| Held-out wording | Macro-F1 | 0,689 |
+| Held-out wording (auto-decididos, 64 % de casos) | Accuracy | 0,870 |
+| Challenge set escrito a mano (n=17) | Accuracy | 0,706 |
+| Latencia en CPU | Por caso | ~13 ms |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo es un clasificador específico y no un LLM generativo.
+No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el modelo corre en CPU. En fp32, los 184 M de parámetros ocupan aproximadamente 0,7 GB de memoria.
-- GPU recomendadas: cualquiera con al menos 2 GB de memoria si se desea acelerar la inferencia (GTX 1650, RTX 3060, T4, A10, etc.); no necesita A100 ni H100.
-- Cabe en cualquier GPU de consumo actual e incluso en CPU de un portátil.
-- Opciones de despliegue: PyTorch nativo, Hugging Face Transformers, ONNX Runtime, TorchScript; no aplica vLLM, llama.cpp ni Ollama al no ser un modelo generativo.
-- Latencia y throughput: ~17 ms por caso en CPU según la model card; el throughput dependerá del número de núcleos y del batch size, pero no se documenta.
+- VRAM estimada: no requiere GPU; con 184 M de parámetros en fp32 ocupa aproximadamente 0,74 GB de pesos, y en fp16 unos 0,37 GB. El repo de 2,2 GB incluye probablemente artefactos adicionales del entrenamiento.
+- GPU recomendadas: no necesarias; cualquier GPU con al menos 1-2 GB de memoria libre puede ejecutarlo, pero el caso de uso declarado es CPU.
+- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU.
+- Opciones de despliegue: `transformers` con PyTorch en CPU, exportación a ONNX para inferencia optimizada, o servidores de inferencia ligeros. No se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos generativos).
+- Latencia: aproximadamente 13 ms por caso en CPU según el autor. El throughput no se documenta, pero a ese ritmo se sitúa en torno a decenas de casos por segundo por núcleo, dependiendo del hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hearth-student-deberta | 184 M | No disponible | Clasificacion de elegibilidad (3 clases) | MIT | Hugging Face |
-| microsoft/deberta-v3-base | ~184 M | 512 tokens (estandar del modelo base) | Masked LM / base para fine-tuning | MIT | Hugging Face |
-| Modelos de clasificacion de texto genericos (p. ej., bert-base) | ~110 M | 512 tokens | Clasificacion de texto | Apache 2.0 / MIT | Hugging Face |
+| hearth-student-deberta | 184,4 M | no disponible | Clasificación de elegibilidad (3 clases) | MIT | Hugging Face |
+| microsoft/deberta-v3-base | ~184 M | 512 tokens (estándar de DeBERTa-v3) | Modelo base, sin cabeza de clasificación específica | MIT | Hugging Face |
+| Cross-encoders tipo `cross-encoder/nli-deberta-v3-base` | ~184 M | 512 tokens (estándar) | NLI / clasificación genérica | MIT / Apache-2.0 según variante | Hugging Face |
 
-La comparativa con alternativas específicas de clasificación de elegibilidad no está disponible, ya que no se han identificado modelos públicos equivalentes en la información proporcionada.
+La comparación directa con alternativas solo es posible a nivel de arquitectura y tamaño, ya que no hay benchmarks comunes publicados. Frente al modelo base, la diferencia es la cabeza de clasificación y el ajuste sobre la tarea de elegibilidad; frente a cross-encoders NLI genéricos, la diferencia es el dominio y las etiquetas específicas.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento exclusivamente con datos sintéticos: la generalización a notas reales de RR. HH. no está validada y puede degradarse.
-- Conjunto de evaluación muy pequeño: el challenge set tiene solo 17 ejemplos, por lo que la accuracy de 0,706 tiene un intervalo de confianza amplio.
-- Solo se cubren cuatro provisiones; el modelo no está entrenado para provisiones fuera de ese conjunto.
-- Las reglas numéricas (edades, límites) no las maneja el modelo y deben implementarse en código determinista; usarlo solo no es suficiente para decidir elegibilidad.
-- Riesgo de alucinación en el sentido de clasificaciones erróneas con alta confianza; el umbral de 0,75 mitiga pero no elimina este riesgo.
-- Idiomas no documentados; el modelo está entrenado en inglés y no se garantiza su funcionamiento en castellano u otros idiomas.
-- Licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
-- No es un modelo generativo: no puede explicar sus decisiones ni generar justificaciones en lenguaje natural.
-- Sin métricas de calibración publicadas: la confianza de salida no está validada como probabilidad calibrada.
+- Entrenado exclusivamente con datos sintéticos: el rendimiento en notas reales de RR. HH. puede degradarse respecto a los números reportados.
+- El conjunto de evaluación principal es pequeño (held-out wording) y el challenge set tiene solo 17 ejemplos, lo que limita la significación estadística de las métricas.
+- La precisión en auto-decisiones es del 87,0 %, lo que implica un 13 % de errores entre los casos que el modelo decide sin revisión humana; el umbral de 0,75 no elimina el riesgo de falsos positivos y negativos.
+- Las reglas numéricas (edades, límites) no las maneja el modelo, sino código determinista; usarlo para esos cálculos produciría resultados no fiables.
+- Idiomas soportados no documentados; no se garantiza funcionamiento fuera del inglés.
+- Riesgo de alucinación bajo en la forma (es un clasificador, no genera texto), pero riesgo de clasificación errónea con confianza alta en casos fuera de distribución.
+- Sesgos: no documentados por el autor; al ser datos sintéticos, los sesgos del profesor (`deepseek-chat`) pueden haberse transferido al estudiante.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- No es un modelo generativo: no debe esperarse de él generación de texto, razonamiento ni diálogo.
+- El pipeline no está declarado en Hugging Face, lo que puede complicar la carga automática con `pipeline()`; es necesario cargarlo manualmente como modelo de clasificación de secuencias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wiliamvvvvv/hearth-student-deberta
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-base
-- Paper de DeBERTa-v3 (no enlazado en la model card, referencia de la familia): no disponible en la información proporcionada
-- Repositorio o demo: no disponible en la información proporcionada
+- Paper de DeBERTa-v3: https://arxiv.org/abs/2111.09543

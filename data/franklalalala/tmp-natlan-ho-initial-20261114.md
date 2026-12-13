@@ -2,90 +2,83 @@
 
 ## Resumen
 
-`Franklalalala/tmp-natlan-ho-initial-20261114` es un repositorio alojado en Hugging Face que, segun su propia model card, no contiene un modelo de aprendizaje automatico sino un archivo publico permanente de un dataset parcial. El autor declara que el repositorio conserva 40 de 79 lotes originales verificados de forma anonima en commits inmutables, e indica explicitamente que no es el dataset fuente completo. El repositorio ocupa 19,7 GB y no presenta pipeline, licencia ni idiomas declarados en los metadatos de Hugging Face.
+El repositorio `Franklalalala/tmp-natlan-ho-initial-20261114` no contiene un modelo de lenguaje. Se trata de un archivo de datos publicado en Hugging Face que, segun su model card, almacena un inventario congelado de 588 ficheros regulares originales que suman 129.111.455.440 bytes (unos 129,1 GB) descomprimidos, distribuidos en 79 lotes verificados. El autor lo describe como un "archivo publico permanente Natlan" con pines inmutables, manifiestos SHA256 y pruebas de descompresion por miembro.
 
-La model card describe un mecanismo de recuperacion basado en manifiestos SHA256 por lote, ficheros `payload.tar.zst`, listados `members.jsonl` y metadatos `PACKED.json`, acompanados de un descargador independiente (`relay_download.py`) y un script de restauracion (`restore_extract.py`). El autor senala que los lotes `batch-0039` y `batch-0041` a `batch-0078` no fueron aceptados, y que el archivo es explicitamente incompleto.
+El contenido esta orientado a la preservacion y recuperacion de un conjunto de datos de entrenamiento (se menciona una ruta `non-soc-nextham-0414-train/train`) mediante scripts de descarga y restauracion (`relay_download.py`, `restore_download_all.py`, `restore_extract.py`). No se documenta ninguna arquitectura de red neuronal, tokenizador ni pesos en formato safetensors o GGUF.
 
-Por tanto, esta ficha no puede documentar arquitectura, parametros, contexto ni capacidades de un modelo, porque el artefacto publicado no es un modelo de lenguaje. Se detallan a continuacion los datos verificables del repositorio y se marcan como "no disponible" todos los campos propios de una ficha de modelo que no figuran en la informacion proporcionada.
+Por tanto, esta ficha describe un artefacto de archivo, no un modelo evaluable. Cualquier uso como modelo de IA requeriria localizar y reconstruir los datos subyacentes, algo que la propia model card no garantiza (indica que faltan datos de Hopper y que el objetivo externo de un symlink no estaba disponible).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo) |
+| Arquitectura | no disponible (no es un modelo de IA; es un archivo de datos) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no aplica |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el contenido son lotes `payload.tar.zst` con manifiestos SHA256, `members.jsonl` y `PACKED.json`) |
-| Autor | Franklalalala |
-| Tamano del repositorio | 19,7 GB |
-| Fecha de creacion | 2026-11-14 |
-| Ultima actualizacion | 2026-11-19 |
-| Descargas | 0 |
-| Likes | 0 |
-| Pipeline declarado | no disponible |
-| Cobertura del archivo | 40 de 79 lotes (parcial, segun la model card) |
+| Formato de pesos | no disponible (el repo contiene JSON, scripts Python y datos comprimidos; no hay safetensors ni GGUF) |
+
+Datos adicionales del repositorio: tamano del repo 29,9 GB, 0 descargas, 0 likes, creado el 2026-11-14 y actualizado el 2026-11-19. Etiqueta unica: `region:us`.
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio no publica pesos, configuracion de modelo ni datos de entrenamiento. Lo que contiene, segun la model card, es un archivo de un dataset original organizado en lotes, cada uno con un manifiesto SHA256, un `payload.tar.zst`, un listado `members.jsonl` con el SHA256 y metadatos de cada fichero original, y un fichero `PACKED.json`. El autor afirma que las pruebas de descompresion completa de miembros estan vinculadas criptograficamente al payload y al listado de miembros exactos.
+No existe arquitectura de modelo que describir. El artefacto es un conjunto de metadatos de control de archivo: un indice de recuperacion (`ARCHIVE_INDEX.json`), instrucciones de restauracion (`RESTORE.md`), un fichero de pin (`ARCHIVE_CONTROL.pin.json`), un manifiesto de payloads SHA256 y scripts de descarga y extraccion verificada. La model card menciona 585 ficheros fuente desenlazados (125.018.860.692 bytes logicos) y tres originales que permanecen (4.092.594.748 bytes) por visibilidad de proceso incompleta.
 
-La model card indica ademas que se excluyen 141 ficheros mutables `lock.mdb`, que existe un enlace simbolico (`non-soc-nextham-0414-train/train`) cuyo destino externo faltaba originalmente y que ese hueco de recuperacion debe conservarse de forma explicita. Tambien menciona que el controlador original quedo retenido tras un `errno101` de red recurrente y que sus dos concesiones manuales de recuperacion de red ya se consumieron. No hay informacion sobre tokens de entrenamiento, composicion del dataset, RLHF, DPO ni innovaciones de inferencia.
+No hay informacion sobre tokens de entrenamiento, composicion del dataset, RLHF, DPO ni innovaciones de atencion. La unica "innovacion" tecnica documentada es el mecanismo de verificacion criptografica por lotes (SHA256 por fichero y por miembro extraido) y el uso de pines inmutables para garantizar reproducibilidad.
 
 ## Capacidades
 
-- No se describe ninguna capacidad de generacion de texto, razonamiento, codigo, matematicas, vision o audio.
-- No se declara soporte de tool calling ni de function calling.
-- No se declara soporte de agentes ni de razonamiento multi-paso.
-- No se declaran capacidades multilingues.
-- La unica funcionalidad documentada es la recuperacion verificable del archivo parcial: descarga mediante un script con SHA256 fijado, verificacion de miembros y extraccion con `restore_extract.py`.
-- El script de restauracion, segun la model card, rechaza un destino existente, restaura los enlaces en ultimo lugar y registra el subconjunto parcial exacto.
+- No genera texto, codigo ni realiza razonamiento: no es un modelo de lenguaje.
+- No soporta tool calling ni function calling en el sentido de un LLM.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues.
+- Capacidad real: servir como fuente de recuperacion verificable de un dataset archivado mediante los scripts incluidos.
+- Capacidad real: verificar integridad de ficheros mediante SHA256 antes y despues de la extraccion.
+- Capacidad real: reconstruir un arbol de directorios y enlaces a partir de metadatos de control.
 
 ## Casos de uso
 
-- Auditoria de integridad de un archivo de datos: un equipo puede descargar `relay_download.py`, verificar su SHA256 (`25e35ed9858136f65947a566326d86f3930c530584495752cd38d63c9178cf2e`) y comprobar los manifiestos por lote antes de cualquier extraccion.
-- Replicacion de una recuperacion parcial: usando `ARCHIVE_INDEX.json` y los pines inmutables por lote, un tercero puede reproducir exactamente el subconjunto de 40 lotes aceptados y documentar que los 39 restantes siguen ausentes.
-- Conservacion a largo plazo de material de investigacion: el repositorio funciona como archivo publico permanente de los lotes aceptados, con commits inmutables que permiten referenciarlos en publicaciones.
-- Verificacion de procedencia en pipelines de datos: los ficheros `members.jsonl` permiten comparar el SHA256 de cada fichero original con copias locales antes de integrarlas en un pipeline.
-- Formacion en practicas de archivado reproducible: el par `relay_download.py` y `restore_extract.py`, junto con `RESTORE.md`, sirve como ejemplo didactico de restauracion con verificacion criptografica y restauracion de enlaces en ultimo lugar.
-- Gestion de incidencias de red en recuperaciones largas: la model card documenta el fallo `errno101` y el agotamiento de las concesiones de recuperacion, lo que puede guiar el diseno de reintentos en descargas de varios GB.
+- Preservacion a largo plazo de datasets de entrenamiento: el repositorio actua como copia congelada con hashes, util para auditorias de reproducibilidad en investigacion.
+- Recuperacion tras perdida de datos: siguiendo `RESTORE.md` y los scripts, un equipo puede restaurar los 588 ficheros originales en un volumen nuevo y verificar su integridad byte a byte.
+- Auditoria de linaje de datos: los manifiestos SHA256 permiten demostrar que un dataset usado en un entrenamiento coincide con el archivado.
+- Cumplimiento normativo: la verificacion criptografica por miembro facilita documentar que datos se conservaron y cuales se excluyeron (por ejemplo, los 141 locks LMDB mutables).
+- Replicacion de experimentos: un investigador puede reconstruir el conjunto `non-soc-nextham-0414-train/train` (salvo el objetivo de symlink ausente) para repetir un entrenamiento.
+- Formacion en ingenieria de datos: el flujo de pin, descarga, verificacion y extraccion sirve como ejemplo practico de pipeline de restauracion reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable y la model card no incluye metricas de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible. No aplica: el artefacto no es un modelo evaluable con MMLU, HumanEval, GSM8K ni metricas similares.
 
 ## Requisitos de hardware
 
-- No aplica VRAM de inferencia: no hay pesos de modelo que cargar.
-- Almacenamiento: el repositorio ocupa 19,7 GB y la model card indica que la descarga debe hacerse a un volumen nuevo (`/new-volume/archive-control`), por lo que conviene reservar espacio adicional para la descompresion de los `payload.tar.zst`.
-- GPU recomendadas: no disponible (no hay inferencia).
-- Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI. El procedimiento documentado es `relay_download.py` seguido de `restore_extract.py`, con verificacion SHA256 previa.
-- Latencia y throughput: no disponibles.
+- Almacenamiento: el repo ocupa 29,9 GB comprimido; la restauracion completa requiere espacio para 129,1 GB descomprimidos mas el volumen de lotes intermedios.
+- VRAM: no aplica (no hay inferencia de modelo).
+- GPU: no aplica; el proceso es intensivo en disco y CPU (hashing SHA256 y descompresion).
+- CPU y RAM: se recomienda una maquina con CPU moderna y RAM suficiente para descomprimir ficheros individuales grandes; no se especifican minimos en la model card.
+- Despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI. El despliegue consiste en ejecutar `relay_download.py`, `restore_download_all.py` y `restore_extract.py` en Python 3.
+- Latencia y throughput: no disponibles; dependen del ancho de banda de red y de la velocidad de disco.
 
 ## Comparativa con modelos similares
 
-No disponible. El artefacto no es un modelo y la informacion proporcionada no incluye repositorios comparables de archivo o datasets con los que establecer una comparacion tecnica.
+No disponible. No existen modelos comparables porque el artefacto no es un modelo de IA. Como referencia de categoria, se podria comparar con otros repositorios de archivo de datasets en Hugging Face, pero la informacion proporcionada no incluye ninguno concreto con el que establecer una comparacion tecnica.
 
 ## Limitaciones y advertencias
 
-- El archivo es explicitamente parcial: solo 40 de 79 lotes estan aceptados; `batch-0039` y `batch-0041` a `batch-0078` no lo estan.
-- Los 141 ficheros mutables `lock.mdb` estan excluidos.
-- El enlace simbolico `non-soc-nextham-0414-train/train` apunta a un directorio externo que faltaba originalmente; su destino no queda archivado y el hueco se conserva de forma deliberada.
-- La model card declara que no se reclama ninguna publicacion del espacio fuente ni se realizan operaciones Bohr o borrados del repositorio.
-- No hay licencia declarada en los metadatos, por lo que el uso comercial y la redistribucion quedan sin marco explicito; conviene contactar con el autor antes de reutilizar el contenido.
-- No hay idiomas declarados y el contenido no es texto legible por humanos en formato de modelo, sino datos empaquetados.
-- Riesgo de integridad: la propia model card insiste en verificar el SHA256 del descargador y de cada lote antes de extraer; `restore_extract.py` rechaza destinos existentes para evitar sobrescrituras.
-- El controlador original quedo retenido tras un `errno101` de red recurrente y ya se consumieron sus dos concesiones manuales de recuperacion, lo que limita futuras recuperaciones automaticas segun la model card.
-- No se ha publicado informacion sobre sesgos, alucinacion o limites de contexto porque no hay modelo.
+- No es un modelo: no se puede cargar con `transformers`, `llama.cpp` ni ninguna libreria de inferencia.
+- Faltan datos: la model card indica que el objetivo del symlink externo para `non-soc-nextham-0414-train/train` no estaba disponible y que los datos de Hopper forman un archivo parcial cerrado intencionadamente.
+- No se garantiza una atribucion exacta de cuota de disco: la propia model card senala que cambios concurrentes en el sistema de ficheros impiden afirmarlo.
+- Licencia no especificada: sin licencia explicita, el uso comercial y la redistribucion son inciertos; hay que contactar con el autor.
+- Riesgo de integridad: aunque se verifican hashes, la restauracion depende de que los lotes descargados esten completos; el extractor rechaza destinos existentes y crea enlaces al final, lo que exige seguir `RESTORE.md` al pie de la letra.
+- Sin soporte ni mantenimiento documentado: 0 descargas y 0 likes; el autor pide mantener el repositorio publico y permanente, pero no ofrece garantias de soporte.
+- Contenido potencialmente sensible: al tratarse de datos de entrenamiento sin documentacion de procedencia ni filtrado, su uso en produccion requiere revision legal y etica previa.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Franklalalala/tmp-natlan-ho-initial-20261114
-- Descargador independiente (commit `ec05b2ecac4018b85b43ad40fffa2d982e40eee1`): https://huggingface.co/Franklalalala/tmp-natlan-ho-initial-20261114/resolve/ec05b2ecac4018b85b43ad40fffa2d982e40eee1/archive-control/relay_download.py
-- Indice del archivo: https://huggingface.co/Franklalalala/tmp-natlan-ho-initial-20261114/resolve/ec05b2ecac4018b85b43ad40fffa2d982e40eee1/archive-control/ARCHIVE_INDEX.json
-- Ficheros referenciados en la model card sin URL directa: `RESTORE.md`, `restore_extract.py`, `ARCHIVE_CONTROL.pin.json`, `pins/batch-NNNN.json`, `members.jsonl`, `PACKED.json`, `payload.tar.zst` (no disponible URL individual)
-- Papers, blogs, repos adicionales y demos: no disponibles en la informacion proporcionada
+- Indice de recuperacion: https://huggingface.co/Franklalalala/tmp-natlan-ho-initial-20261114/resolve/ced7c0fde8ef6fe126c4c2fa5afe007b13adc6a7/archive-control-final-1119/ARCHIVE_INDEX.json
+- Instrucciones de restauracion: https://huggingface.co/Franklalalala/tmp-natlan-ho-initial-20261114/resolve/ced7c0fde8ef6fe126c4c2fa5afe007b13adc6a7/archive-control-final-1119/RESTORE.md
+- Script de descarga: https://huggingface.co/Franklalalala/tmp-natlan-ho-initial-20261114/resolve/ced7c0fde8ef6fe126c4c2fa5afe007b13adc6a7/archive-control-final-1119/relay_download.py
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.

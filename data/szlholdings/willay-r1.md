@@ -2,100 +2,102 @@
 
 ## Resumen
 
-Willay r1 es un adaptador LoRA (PEFT) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct. Se trata de un ajuste fino de muy pequena escala orientado a lo que el autor denomina "governed-contract adapter": un adaptador entrenado para responder a formatos de contrato y doctrina internos de la organizacion, no un modelo de proposito general. El repositorio contiene tanto el adaptador como una version fusionada (repo class MERGED), con pesos en safetensors y una unica evaluacion registrada que puntua 0,25.
+Willay r1 es un adaptador PEFT (LoRA) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct. No se trata de un modelo entrenado desde cero, sino de un ajuste fino de bajo rango que modifica el comportamiento del modelo base de 0,5 mil millones de parametros de Alibaba. El repositorio contiene los pesos del adaptador en formato safetensors junto con artefactos de trazabilidad del entrenamiento (recibos de entrenamiento, argumentos, fusion y estado). La licencia declarada es Apache 2.0 y la libreria de referencia es peft.
 
-El interes tecnico del modelo es limitado pero ilustrativo: demuestra el flujo completo de adaptacion PEFT sobre un modelo de 0,5 mil millones de parametros, con recibos de entrenamiento auditables (80 filas, 160 pasos, 16 epocas, perdida final de 0,864, 153 segundos de ejecucion). Es un caso de estudio de trazabilidad de artefactos mas que un modelo competitivo.
+El modelo se presenta como un "adaptador de contrato gobernado" (governed-contract adapter) medido el 2026-09-08, entrenado sobre el dataset SZLHOLDINGS/szl-1-doctrine-sft segun el recibo de entrenamiento incluido. La model card incluye metricas internas del autor, como una evaluacion de contrato gobernado con puntuacion 0,25 y una bateria de pruebas con resultado 3/6, pero no aporta resultados de benchmarks estandar reconocidos por la comunidad. El nombre "Willay" proviene del quechua y significa "contar, anunciar, informar", segun la propia model card.
 
-La relevancia practica es escasa fuera del ecosistema del autor: el modelo base Qwen2.5-0.5B-Instruct es ya muy pequeno, el adaptador se entreno con un dataset minimo y la unica metrica publicada es un 0,25 en una evaluacion propia no estandarizada. No se debe esperar capacidad de razonamiento, codigo o matematicas comparable a modelos de mayor tamano.
+Por su tamano (494 millones de parametros totales) y su naturaleza de adaptador sobre un modelo pequeno, Willay r1 esta orientado a experimentacion, prototipado rapido y despliegue en entornos con recursos muy limitados, no a tareas de razonamiento complejo o generacion de codigo en produccion. Su relevancia actual es limitada: se trata de un ajuste nicho con documentacion interna profusa pero escasa validacion externa, y con un numero de descargas bajo (413 en el momento de la consulta).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), adaptador LoRA sobre Qwen2.5-0.5B-Instruct |
-| Parametros totales | 494.032.768 (pesos del modelo fusionado) |
+| Arquitectura | Transformer decoder-only (Qwen2) con adaptador LoRA (PEFT) |
+| Parametros totales | 494.032.768 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la model card (heredada del base Qwen2.5, 32.768 tokens segun especificacion de Qwen, no verificada aqui) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el base admite GGUF/AWQ via herramientas externas) |
-| Idiomas soportados | no disponible (la card no declara idiomas; el base Qwen2.5 es multilingue) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen2.5-0.5B-Instruct; no confirmada en la informacion proporcionada) |
+| Tipos de cuantizacion | no disponible (el repositorio publica safetensors del adaptador; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT y version fusionada) |
+| Formato de pesos | safetensors (adaptador PEFT); el repositorio ocupa 2,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA entrenado sobre Qwen2.5-0.5B-Instruct, un transformer decoder-only con atencion causal estandar, RoPE y normalizacion RMSNorm, de 0,5 mil millones de parametros. El repositorio incluye el adaptador en formato PEFT (`adapter-unsloth/`) y una version fusionada con el base, lo que explica el tamano de 2,0 GB del repo (adaptador + pesos fusionados + artefactos de evaluacion).
+Willay r1 no es un modelo autonomo: es un adaptador de bajo rango (LoRA) que se carga sobre Qwen/Qwen2.5-0.5B-Instruct, un transformer decoder-only de la familia Qwen2 con atencion causal estandar y 494 millones de parametros. El adaptador modifica un subconjunto de las matrices del modelo base mediante descomposiciones de rango bajo, lo que permite un ajuste ligero sin reentrenar todos los pesos. La model card indica que el repositorio es de clase MERGED y que existe un proceso de fusion documentado en merge_receipt.json, aunque no se detalla si los pesos publicados corresponden al adaptador puro o a una fusion con el modelo base.
 
-El entrenamiento, segun los recibos incluidos, uso el dataset SZLHOLDINGS/szl-1-doctrine-sft con solo 80 filas, 160 pasos, 16 epocas completas y una perdida final de 0,8638 en 152,9 segundos. Se realizo con Unsloth. No hay evidencia de RLHF, DPO ni de una fase de alineamiento adicional; el adaptador hereda el alineamiento del base. El numero de epocas (16 sobre 80 ejemplos) indica un ajuste muy agresivo sobre un conjunto minusculo, lo que favorece el sobreajuste al formato de doctrina y limita la generalizacion. No se documentan innovaciones tecnicas propias.
+En cuanto a los datos de entrenamiento, el recibo incluido referencia el dataset SZLHOLDINGS/szl-1-doctrine-sft, de contenido no descrito en la informacion disponible. No se especifica el numero de tokens, la composicion del corpus, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas destacables como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. La informacion sobre el entrenamiento se limita a artefactos de trazabilidad (training_receipt.json, training_args.json, merge_receipt.json, status.json) cuyo contenido no se reproduce en la model card.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del base Qwen2.5-0.5B-Instruct.
-- Respuesta a formatos de "contrato gobernado" y doctrina interna definidos por el autor (objetivo declarado del adaptador).
-- Soporte de chat multi-turno mediante la plantilla de Qwen2.5.
-- Capacidad multilingue limitada y no declarada en la card; el base Qwen2.5 cubre varios idiomas, pero el adaptador no documenta ninguno.
-- Tool calling y function calling: no documentado para este adaptador; el base Qwen2.5-Instruct lo soporta de forma basica.
-- Razonamiento multi-paso y uso como agente: no documentado y poco realista con 0,5B de parametros.
-- Vision, audio y modo thinking: no soportados.
+- Generacion de texto conversacional, heredada del modelo base Qwen2.5-0.5B-Instruct.
+- Razonamiento basico y respuesta a instrucciones de complejidad baja, limitado por el tamano del modelo (0,5 B).
+- Capacidad multilingue no confirmada: la model card no declara idiomas soportados, aunque el modelo base Qwen2.5 tiene cobertura multilingue conocida.
+- Soporte de tool calling / function calling: no documentado para este adaptador.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Modo de pensamiento (etiquetas think): no documentado.
+- Vision, audio u otras modalidades: no soportadas.
+- El autor describe el adaptador como orientado a "contrato gobernado" (governed contract), un comportamiento especifico no detallado en la informacion disponible.
 
 ## Casos de uso
 
-- Validacion de formato de contratos internos: el adaptador se puede usar para comprobar que una salida cumple el esquema de "contrato gobernado" definido por SZLHOLDINGS, aprovechando que fue entrenado especificamente sobre ese formato con el dataset szl-1-doctrine-sft.
-- Prototipado rapido de pipelines PEFT: sirve como ejemplo reproducible de adaptacion LoRA con Unsloth, con recibos de entrenamiento y fusion incluidos, para equipos que quieran replicar el flujo con sus propios datos.
-- Clasificacion y etiquetado de texto corto: con 0,5B de parametros y contexto amplio del base, es viable para tareas de extraccion de campos o normalizacion de respuestas en lotes, siempre con validacion posterior.
-- Asistente de FAQ de dominio cerrado: al estar sobreajustado a una doctrina concreta, puede responder preguntas frecuentes de ese dominio sin salirse del guion, con bajo coste de inferencia en CPU.
-- Filtrado previo en sistemas de dos etapas: usar el modelo como primera pasada barata para descartar o reescribir respuestas antes de enviarlas a un modelo mayor.
-- Experimentacion educativa: analisis de sobreajuste, efecto del numero de epocas y trazabilidad de artefactos en un caso con recibos completos y verificables.
+- Prototipado de asistentes conversacionales ligeros: el modelo puede gestionar dialogos de baja complejidad en entornos de desarrollo con recursos minimos, gracias a sus 494 millones de parametros y a su formato de adaptador PEFT facil de cargar con la libreria transformers.
+- Experimentacion con ajuste fino LoRA: sirve como ejemplo practico de adaptador publicado con artefactos de trazabilidad (recibos de entrenamiento y fusion), util para equipos que quieran replicar un pipeline de PEFT documentado.
+- Evaluacion de tecnicas de gobernanza de contratos: el autor publica una evaluacion especifica (governed_contract_eval) que puede interesar a quienes investiguen verificacion de comportamiento en modelos pequenos, aunque la puntuacion reportada es baja (0,25).
+- Despliegue en dispositivos de borde o CPU: al tratarse de un modelo de 0,5 B, es viable ejecutarlo en hardware modesto para tareas de clasificacion, extraccion o generacion de texto breve, siempre que se acepte su calidad limitada.
+- Educacion y demostraciones: adecuado para talleres o cursos sobre PEFT, safetensors y publicacion de modelos en Hugging Face, dado el volumen de metadatos y recibos incluidos en el repositorio.
+- Base para experimentos de fusion de adaptadores: el merge_receipt.json y la estructura del repositorio permiten estudiar como se documenta la fusion de un LoRA con su modelo base en un flujo reproducible.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son evaluaciones propias del autor, no comparables con benchmarks estandar:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card incluye unicamente metricas internas del autor:
 
-| Evaluacion | Resultado | Estado | Notas |
+| Receipt | Resultado | Estado | Modelo/carril |
 |---|---|---|---|
-| governed_contract_eval_2026-09-08 | 0,25 | LOCAL_MEASURED | Evaluacion propia del contrato gobernado |
-| mass-battery-willay_r1_v2_trained | 3/6 | MEASURED | Sobre el modelo v2-trained, no este checkpoint |
-| mass-battery-willay_v2_trained | 3/6 | MEASURED | Sobre willay-v2-trained |
+| governed_contract_eval_2026-09-08.json | 0,25 | LOCAL_MEASURED | no disponible |
+| mass-battery-willay_r1_v2_trained.json | 3/6 | MEASURED | SZLHOLDINGS/willay-r1-v2-trained |
+| mass-battery-willay_v2_trained.json | 3/6 | MEASURED | SZLHOLDINGS/willay-v2-trained |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks estandar en la informacion disponible.
+Estos valores no son comparables con benchmarks publicos de la comunidad y no permiten situar el modelo frente a alternativas conocidas.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en FP16: aproximadamente 1 GB para los pesos (0,5B) mas overhead de activaciones y cache KV; en la practica, 2-3 GB con contexto moderado.
-- Cuantizacion a 8 bits: alrededor de 0,6 GB de pesos; a 4 bits, unos 0,35 GB, aunque no se distribuyen pesos cuantizados en el repo.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas (RTX 3050, RTX 4060, GTX 1660); tambien A100/H100 para despliegues por lotes de gran volumen, aunque es sobredimensionado.
-- Cabe en CPU: si, con llama.cpp u Ollama tras convertir el modelo fusionado a GGUF; el adaptador PEFT requiere fusion previa.
-- Opciones de despliegue: transformers + PEFT, vLLM (con el modelo fusionado), llama.cpp/Ollama (tras conversion a GGUF), TGI (modelo fusionado).
-- Latencia y throughput: no disponibles; por tamano, se espera decenas a cientos de tokens por segundo en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: el modelo completo en fp16 requiere aproximadamente 1 GB; en cuantizacion de 8 bits, en torno a 0,5 GB; en 4 bits, alrededor de 0,3 GB. Estas cifras son estimaciones a partir del numero de parametros, no datos publicados por el autor.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior puede ejecutar el modelo con holgura. Tambien es viable en CPU para inferencia por lotes pequenos.
+- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 2 GB de VRAM, e incluso en placas integradas con suficiente memoria compartida.
+- Opciones de despliegue: transformers con peft para cargar el adaptador; llama.cpp u Ollama requeririan conversion a GGUF, no documentada en el repositorio; vLLM y TGI son compatibles con el modelo base, pero la integracion del adaptador PEFT debe verificarse.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Willay r1 (este) | 0,5B (adaptador sobre Qwen2.5-0.5B) | no disponible | apache-2.0 | Ajuste de dominio con dataset de 80 filas; evaluacion propia 0,25 |
-| Qwen2.5-0.5B-Instruct | 0,5B | 32.768 tokens | apache-2.0 | Base original, alineado por el equipo Qwen, soporte multilingue y tool calling basico |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens | apache-2.0 | Mayor capacidad general con coste de inferencia aun bajo |
-| SmolLM2-360M-Instruct | 0,36B | 8.192 tokens | apache-2.0 | Alternativa ultraligera para CPU y dispositivos edge |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Willay r1 (SZLHOLDINGS) | 494 M (adaptador sobre Qwen2.5-0.5B-Instruct) | no disponible | Apache 2.0 | Hugging Face, 413 descargas | Adaptador LoRA nicho con documentacion interna; sin benchmarks publicos |
+| Qwen2.5-0.5B-Instruct (Alibaba) | 494 M | 32 768 tokens (segun documentacion publica de Qwen2.5) | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base original, con evaluaciones publicas y soporte de la comunidad |
+| SmolLM2-360M-Instruct (Hugging Face) | 360 M | 8 192 tokens (segun documentacion publica) | Apache 2.0 | Hugging Face | Alternativa pequena con benchmarks publicados |
+| TinyLlama-1.1B-Chat (TinyLlama) | 1,1 B | 2 048 tokens (segun documentacion publica) | Apache 2.0 | Hugging Face | Modelo pequeno con comunidad activa y evaluaciones publicas |
 
-La comparacion relevante es contra el propio base: Willay r1 no supera a Qwen2.5-0.5B-Instruct en capacidad general y solo aporta valor si el formato de contrato gobernado es el objetivo.
+La comparativa se limita a parametros, contexto y licencia; no se dispone de datos de rendimiento de Willay r1 que permitan una comparacion cuantitativa con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Sobreajuste probable: 16 epocas sobre 80 ejemplos con perdida final de 0,864 sugiere memorizacion del formato y poca generalizacion.
-- Alucinacion: con 0,5B de parametros y un adaptador de dominio, la tasa de invencion de hechos es alta; requiere validacion en produccion.
-- Sesgos: no documentados; hereda los sesgos del base Qwen2.5 y los del dataset de doctrina, que no es publico en su composicion.
-- Idiomas: no declarados; el adaptador puede degradar el multilingueismo del base al haberse entrenado con un corpus no especificado.
-- Contexto: no se documenta la longitud efectiva tras el ajuste; asumir la del base sin garantia.
-- Licencia: apache-2.0 permite uso comercial, pero el usuario debe verificar las condiciones del modelo base Qwen2.5 y de los datos de doctrina del autor.
-- Evaluacion: el unico resultado (0,25) proviene de una prueba propia no estandarizada y no es comparable con benchmarks publicos.
-- Madurez: 473 descargas y 1 like; sin adopcion externa ni validacion independiente.
+- Alucinacion: con solo 494 millones de parametros, el riesgo de generar informacion falsa o incoherente es alto, especialmente en tareas de conocimiento factual.
+- Sesgos: no se documenta ninguna evaluacion de sesgos; el modelo hereda los sesgos del corpus de entrenamiento del modelo base y del dataset szl-1-doctrine-sft, cuyo contenido no se describe.
+- Limitaciones de contexto e idioma: no se confirma la longitud de contexto efectiva tras el ajuste ni los idiomas soportados; la model card no los declara.
+- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero el adaptador depende del modelo base Qwen2.5-0.5B-Instruct, cuya licencia tambien es Apache 2.0, por lo que no hay conflicto conocido.
+- Validacion insuficiente: los unicos resultados publicados son metricas internas del autor (0,25 en contrato gobernado y 3/6 en una bateria de pruebas), sin comparacion con benchmarks estandar ni replicacion externa.
+- Documentacion confusa: la model card incluye graficos, insignias y secciones generadas automaticamente con afirmaciones no verificables (por ejemplo, "MEASURED" o "no fabricated numbers") que no sustituyen una evaluacion independiente.
+- Uso en produccion: no recomendado para tareas criticas sin una evaluacion propia previa; el numero de descargas y la ausencia de adopcion comunitaria sugieren un modelo experimental.
+- Fecha de creacion futura: el repositorio figura creado el 2026-08-28, lo que puede indicar metadatos inconsistentes o un entorno de publicacion automatizado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/willay-r1
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
 - Organizacion en Hugging Face: https://huggingface.co/SZLHOLDINGS
 - Repositorio GitHub del autor: https://github.com/szl-holdings
-- Evaluacion de contrato gobernado: https://huggingface.co/SZLHOLDINGS/willay-r1/blob/main/evaluation/governed_contract_eval_2026-09-08.json
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Dataset de entrenamiento referenciado: https://huggingface.co/SZLHOLDINGS/szl-1-doctrine-sft
+- Dataset de benchmarks del autor: https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs
+- Recibo de evaluacion de contrato gobernado: https://huggingface.co/SZLHOLDINGS/willay-r1/blob/main/evaluation/governed_contract_eval_2026-09-08.json
 - Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/willay-r1/blob/main/adapter-unsloth/training_receipt.json
-- Dataset de doctrina: https://huggingface.co/datasets/SZLHOLDINGS/szl-1-doctrine-sft
-- Resultados mass-battery: https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs/blob/main/benchmark/mass-battery-willay_r1_v2_trained.json
+- Argumentos de entrenamiento: https://huggingface.co/SZLHOLDINGS/willay-r1/blob/main/training_args.json
+- Recibo de fusion: https://huggingface.co/SZLHOLDINGS/willay-r1/blob/main/merge_receipt.json

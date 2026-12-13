@@ -2,107 +2,90 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización en formato GGUF del modelo Qwen3.6-35B-A3B en su variante "Uncensored", publicada por el usuario burningfeet. Se trata de un derivado del modelo HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive, un ajuste sin alineación de seguridad sobre la arquitectura Qwen3.6 de Alibaba. El modelo es multimodal (pipeline image-text-to-text), con arquitectura de mezcla de expertos (MoE) y aproximadamente 34.660 millones de parámetros totales, de los cuales alrededor de 3.000 millones se activan por token según la nomenclatura A3B del nombre.
+El modelo `backup2026-09-24-Qwen3.6-35B-A3B-Uncensored-Genesis-Final-GGUF`, publicado por el usuario burningfeet, es una cuantización en formato GGUF de un modelo derivado de la familia Qwen 3.6 con arquitectura Mixture of Experts (MoE). Con 34.660.610.688 parámetros totales y una designación "A3B" que indica aproximadamente 3.000 millones de parámetros activos por token, se posiciona como un modelo multimodal de tipo image-text-to-text orientado a conversación sin restricciones de contenido (uncensored). Deriva del checkpoint `HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive`, un ajuste fino agresivo del modelo base Qwen.
 
-La relevancia de esta ficha radica en que combina tres características poco habituales en un único artefacto: capacidades de visión, ventana de contexto larga (según las referencias del blog consultado) y ausencia de filtros de rechazo, todo ello empaquetado en GGUF para inferencia local. El repositorio tiene un tamaño de 61,0 GB y las cuantizaciones se han generado con imatrix, lo que permite desplegarlo en hardware de consumo mediante cuantizaciones de baja precisión.
+La relevancia de esta ficha es limitada pero ilustrativa: se trata de un artefacto de cuantización de terceros, no de un modelo original. El repositorio tiene un tamaño de 83,4 GB, lo que sugiere múltiples niveles de cuantización GGUF empaquetados, e incluye la etiqueta `imatrix`, indicando que las cuantizaciones se generaron con matrices de importancia. El acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
-El acceso al repositorio está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargarlo. En el momento de redactar esta ficha el modelo acumula 0 descargas y 0 likes, y se publicó el 24 de septiembre de 2026. La licencia declarada es Apache-2.0, si bien conviene verificar la licencia del modelo base antes de un uso comercial.
+El modelo soporta inglés, chino y capacidades multilingües adicionales según sus etiquetas, con licencia Apache 2.0 declarada. No obstante, la información pública disponible es mínima: cero descargas y cero likes en el momento de la consulta, sin model card detallada, benchmarks publicados ni documentación técnica del proceso de ajuste o cuantización.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) y torre de visión; pipeline image-text-to-text |
-| Parámetros totales | 34.660.610.688 (≈34.660 millones) |
-| Parámetros activos | ≈3.000 millones por token (según la nomenclatura A3B del nombre; no confirmado en la información disponible) |
-| Longitud de contexto | no disponible (las referencias web mencionan contexto largo, sin cifra concreta) |
-| Tipos de cuantización | GGUF generado con imatrix; se mencionan variantes K_P, sin listado completo disponible. El repo ocupa 61,0 GB en total |
-| Idiomas soportados | inglés (en), chino (zh) y multilingüe |
-| Licencia | Apache-2.0 (declarada para el repo; verificar la del modelo base) |
-| Formato de pesos | GGUF (safetensors solo como referencia del recuento de parámetros del modelo original) |
+| Arquitectura | Mixture of Experts (MoE), transformer multimodal (image-text-to-text) |
+| Parámetros totales | 34.660.610.688 (~34,7 mil millones) |
+| Parámetros activos | ~3 mil millones (según designación "A3B") |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | GGUF (niveles específicos no disponibles; generado con imatrix) |
+| Idiomas soportados | inglés, chino, multilingüe |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repositorio de 83,4 GB, presumiblemente múltiples quants) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de partida es la de Qwen3.6, un transformer con capas de mezcla de expertos: el modelo declara 34.660 millones de parámetros totales y, por la nomenclatura A3B, activaría aproximadamente 3.000 millones por token. Esta configuración reduce el coste computacional por token respecto a un modelo denso del mismo tamaño, algo que se traduce en velocidades de decodificación más propias de un modelo de 3B que de uno de 35B cuando los expertos no activados pueden mantenerse en RAM o disco. Además, incorpora una torre de visión que habilita la entrada de imágenes junto con texto (image-text-to-text), lo que exige un fichero proyector multimodal (mmproj) adicional en los despliegues GGUF.
+La arquitectura subyacente es un transformer con capas Mixture of Experts, herencia directa de la familia Qwen 3.6. La designación "35B-A3B" indica 35 mil millones de parámetros totales con aproximadamente 3 mil millones activos por token, un patrón de enrutamiento disperso que reduce el coste computacional de inferencia manteniendo la capacidad del modelo. La etiqueta `image-text-to-text` confirma que el modelo base incorpora un codificador visual y procesa entradas multimodales, aunque no se dispone de detalles sobre la arquitectura exacta del proyector visión-lenguaje ni sobre la resolución de imagen soportada.
 
-Sobre el entrenamiento no se dispone de información: no se han publicado el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. Lo único documentado es el proceso de ajuste del modelo base por parte de HauhauCS, orientado a eliminar los rechazos, y la posterior cuantización con imatrix realizada por burningfeet para producir los ficheros GGUF. El repositorio de GitHub asociado al modelo base reporta "0/465 refusals", es decir, ninguna negativa ante un conjunto de 465 peticiones de evaluación, lo que confirma el efecto del ajuste sin alineación.
+Respecto al entrenamiento, no hay información disponible sobre el número de tokens, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste por preferencias. El sufijo "Uncensored" y "Aggressive" del modelo base sugiere un ajuste fino orientado a eliminar rechazos de contenido, presumiblemente mediante fine-tuning supervisado sobre datasets sin filtrado, pero no se documenta el proceso. La cuantización GGUF con `imatrix` indica que burningfeet aplicó matrices de importancia para preservar las activaciones más relevantes durante la compresión, una técnica estándar en llama.cpp para mejorar la calidad de cuantizaciones de baja precisión.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, chino y otros idiomas (etiqueta multilingual).
-- Razonamiento y preservación del "thinking" mejoradas respecto a versiones anteriores de Qwen, según la ficha de la librería de Ollama.
-- Generación y edición de código dentro de flujos agénticos, con soporte declarado para agentic coding.
-- Comprensión de imágenes: entrada image-text-to-text, útil para descripción, OCR y extracción de información de capturas o fotografías.
-- Procesamiento de contexto largo (las referencias web lo mencionan explícitamente, aunque sin cifra publicada).
-- Ausencia deliberada de filtros de rechazo: responde a peticiones que los modelos alineados rechazarían.
-- Conversación multiturno en formato chat (etiqueta conversational).
-- Compatibilidad declarada con endpoints (tag endpoints_compatible), lo que facilita su publicación como servicio HTTP.
-- No se documenta soporte explícito de tool calling ni de function calling en la información disponible.
+- Generación de texto conversacional multi-turno en inglés, chino y otros idiomas.
+- Procesamiento de imágenes y texto combinados (image-text-to-text), con capacidad de describir, analizar o razonar sobre contenido visual.
+- Razonamiento y respuesta a instrucciones sin las restricciones de contenido típicas de modelos alineados convencionalmente.
+- Capacidades multilingües declaradas, con cobertura principal de inglés y chino.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`), lo que sugiere despliegue en infraestructura de inferencia gestionada.
+- No se documenta soporte explícito de tool calling, function calling ni razonamiento agéntico multi-paso en la información disponible.
+- No se documenta modo de pensamiento (thinking mode) explícito, aunque la familia Qwen 3.6 suele incluirlo; no confirmado para este checkpoint.
 
 ## Casos de uso
 
-- Escritura creativa y de ficción sin restricciones temáticas: el ajuste uncensored permite trabajar con narrativa adulta, terror explícito o diálogos crudos sin que el modelo se niegue, algo que los modelos alineados bloquean sistemáticamente.
-- Análisis de documentos con imágenes: al aceptar entradas image-text-to-text, puede extraer datos de facturas, capturas de pantalla o formularios escaneados y devolverlos estructurados, integrándose en un pipeline de digitalización.
-- Asistente de código autoalojado: con 3.000 millones de parámetros activos por token, la generación es rápida incluso en GPUs modestas, lo que lo hace adecuado para autocompletado y revisión en entornos donde el código no puede salir de la red corporativa.
-- Investigación en seguridad y alineación: sirve como sujeto de pruebas para medir tasas de rechazo, estudiar jailbreaks y comparar el comportamiento de un modelo sin alinear frente a su equivalente oficial. El propio repo base reporta 0/465 rechazos, lo que lo convierte en una línea base útil.
-- Despliegue en hardware de consumo: con cuantizaciones de baja precisión en GGUF y descarga de expertos a RAM, se puede ejecutar en equipos sin GPU de gama alta, según las referencias que mencionan funcionamiento con 6 GB de VRAM.
-- Procesamiento de datos en entornos con soberanía de datos: al ejecutarse localmente, permite tratar textos e imágenes sensibles (sanitarios, legales, recursos humanos) sin enviarlos a APIs externas.
-- Atención al cliente en inglés y chino: el soporte multilingüe en/zh lo hace apto para mercados asiáticos y anglosajones con un único modelo, aunque se desconoce su rendimiento real en castellano.
-- Generación de contenido sintético para aumento de datos: puede producir diálogos, descripciones de imágenes y textos etiquetados para entrenar otros modelos, sin las restricciones temáticas de las alternativas alineadas.
+- Investigación sobre alineación y censura: el modelo permite estudiar cómo el ajuste fino "uncensored" altera las distribuciones de respuesta frente a un modelo alineado, comparando salidas sobre el mismo conjunto de prompts.
+- Generación creativa sin restricciones: escritura de ficción, guiones o narrativa que requiera temáticas que los modelos alineados rechazan, aprovechando la ausencia de filtros de contenido.
+- Análisis de imágenes en entornos de investigación: descripción y extracción de información de capturas, diagramas o fotografías, con la ventaja de un MoE que activa solo ~3B parámetros por token y reduce el coste de inferencia frente a un denso de 35B.
+- Despliegue local en hardware de consumo: las cuantizaciones GGUF permiten ejecutar el modelo en GPUs consumer con suficiente VRAM (ver sección de hardware), útil para prototipado offline sin dependencia de APIs.
+- Evaluación comparativa de cuantizaciones: dado que el repositorio empaqueta múltiples niveles GGUF generados con imatrix, sirve para medir la degradación de calidad entre cuantizaciones sobre tareas de visión y texto.
+- Experimentación multilingüe inglés-chino: para proyectos que requieran alternancia de idioma o traducción bidireccional, aunque la calidad fuera de esos dos idiomas no está documentada.
+- Base para fine-tuning posterior: al estar en GGUF no es directamente entrenable, pero el checkpoint base en safetensors del que deriva puede servir como punto de partida para ajustes específicos de dominio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El único dato cuantitativo reportado proviene del repositorio de GitHub del modelo base:
-
-| Métrica | Resultado | Fuente |
-|---|---|---|
-| Tasa de rechazo (evaluación propia) | 0 de 465 peticiones rechazadas | GitHub chenfei66/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive |
-| MMLU | no disponible | — |
-| HumanEval | no disponible | — |
-| GSM8K | no disponible | — |
+No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye model card con métricas de MMLU, HumanEval, GSM8K ni evaluaciones multimodales (MMMU, DocVQA, etc.), y el modelo base `HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive` no aporta datos verificables en la información proporcionada. Cualquier cifra de rendimiento atribuida a este checkpoint sería especulativa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para pesos en BF16/FP16: ≈69 GB (34.660 millones de parámetros a 16 bits). No cabe en ninguna GPU de consumo.
-- VRAM estimada en Q8_0: ≈37 GB. Requiere una A100 40 GB, una H100 o varias GPUs de consumo.
-- VRAM estimada en Q4_K_M: ≈20-21 GB. Cabe en una RTX 4090 (24 GB) o en una RTX 3090 (24 GB) con margen para contexto.
-- Cuantizaciones de muy baja precisión (Q2/IQ2 y variantes K_P citadas): ≈10-13 GB, lo que permite ejecución en GPUs de 12-16 GB combinando con descarga de expertos a RAM.
-- El blog consultado afirma que puede ejecutarse con 6 GB de VRAM; dado el tamaño del modelo, esto solo es viable con cuantización extrema y offloading parcial de expertos a CPU y RAM, con la consiguiente caída de velocidad.
-- Como referencia de velocidad, al activar unos 3.000 millones de parámetros por token el throughput de decodificación se aproxima al de un modelo denso de 3B, siempre que los expertos no activados queden en memoria.
-- Opciones de despliegue: llama.cpp y sus derivados, Ollama (existe una entrada qwen3.6:35b-a3b en su librería), LM Studio y llama-cpp-python. Para vLLM o TGI no hay confirmación de compatibilidad con estos ficheros GGUF ni con el proyector de visión.
-- Para usar la entrada de imágenes en llama.cpp es necesario descargar además el fichero mmproj correspondiente al proyector multimodal, si está incluido en el repositorio.
-- Latencia y throughput concretos: no disponibles.
+- VRAM estimada: para un modelo de ~34,7B parámetros, una cuantización Q4_K_M requiere aproximadamente 20-22 GB de VRAM; Q5_K_M en torno a 24-26 GB; Q8_0 cerca de 37 GB; FP16 superaría los 69 GB. Los tamaños exactos dependen de los niveles incluidos en el repositorio de 83,4 GB.
+- GPU recomendadas: A100 40GB o 80GB, H100 80GB para cuantizaciones altas o FP16; RTX 4090 (24 GB) para Q4/Q5; RTX 3090 (24 GB) para Q4.
+- GPU consumer: sí es viable en RTX 4090, RTX 3090 y, con cuantizaciones agresivas (Q3/Q4) y offloading parcial a RAM, en GPUs de 16 GB como RTX 4080 o 4060 Ti 16GB, a costa de latencia.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF como llama-cpp-python o text-generation-webui. La etiqueta `endpoints_compatible` sugiere también despliegue en plataformas de inferencia gestionada que acepten GGUF.
+- Latencia y throughput: no disponibles. Al ser MoE con ~3B activos, el throughput por token debería ser sustancialmente mayor que un denso de 35B, pero no hay mediciones publicadas para este checkpoint concreto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| burningfeet/backup2026-09-24-...Genesis-Final-GGUF (este) | 34.660 M totales, ≈3.000 M activos | no disponible | Apache-2.0 | GGUF (imatrix) | Cuantización del base; repo de 61,0 GB; 0 descargas |
-| HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive | 34.660 M totales, ≈3.000 M activos | no disponible | no disponible | safetensors (base) | Modelo base sin cuantizar; reporta 0/465 rechazos |
-| burningfeet/backup-2026-09-15-...Genesis-Hermes-Final-GGUF | no disponible | no disponible | no disponible | GGUF | Variante alternativa del mismo autor con ajuste Hermes; sin datos de rendimiento publicados |
-| Qwen3.6-35B-A3B (versión oficial, vía Ollama) | familia 35B-A3B | no disponible | no disponible | GGUF distribuido por Ollama | Versión alineada; la ficha de Ollama destaca mejoras en agentic coding y preservación del razonamiento |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Este modelo (Qwen3.6-35B-A3B Uncensored GGUF) | ~34,7B | ~3B | no disponible | Apache 2.0 | GGUF | Gated en HF |
+| Qwen3-30B-A3B (referencia de familia) | ~30B | ~3B | 128K (típico en Qwen3) | Apache 2.0 | safetensors, GGUF | Público |
+| Mixtral 8x7B | ~46,7B | ~12,9B | 32K | Apache 2.0 | safetensors, GGUF | Público |
+| DeepSeek-V2-Lite | ~15,7B | ~2,4B | 32K | MIT (código) / restrictiva (modelo) | safetensors | Público |
 
-No se dispone de datos de benchmark comparativos entre estas variantes, por lo que la comparación se limita a parámetros, formato, licencia y disponibilidad.
+La comparación es aproximada: no se dispone de datos de rendimiento del modelo evaluado, por lo que la tabla contrasta únicamente especificaciones estructurales. El modelo se distingue por su naturaleza multimodal y su ajuste uncensored, ausentes en las alternativas citadas.
 
 ## Limitaciones y advertencias
 
-- Modelo sin alineación de seguridad: no incorpora filtros de rechazo, por lo que puede generar contenido ilegal, dañino, sesgado o sexualmente explícito sin advertencia. No es apto para aplicaciones orientadas al público general sin una capa de moderación externa.
-- Riesgo elevado de alucinación: al tratarse de un ajuste libre sobre un modelo base, no hay evidencia de que se hayan aplicado técnicas de calibración o mitigación de alucinaciones. No se han publicado evaluaciones de fidelidad factual.
-- Sesgos conocidos: no disponibles. No se ha documentado ninguna auditoría de sesgo para este ajuste ni para su modelo base.
-- Cobertura de idiomas: las etiquetas solo garantizan inglés, chino y multilingüe genérico, sin confirmación de rendimiento en castellano. Es previsible un desempeño inferior en español que en inglés o chino.
-- Longitud de contexto sin confirmar: las referencias web mencionan contexto largo, pero no se publica la cifra exacta, lo que impide dimensionar correctamente el uso de RAG o el análisis de documentos extensos.
-- Acceso restringido: el repositorio es gated y exige aceptar condiciones en Hugging Face, lo que complica la automatización de descargas y la integración en CI/CD.
-- Licencia: aunque el repositorio declara Apache-2.0, es un derivado de un modelo base de terceros. Antes de un uso comercial hay que verificar la licencia del modelo HauhauCS y la de Qwen3.6 original, así como las obligaciones de atribución.
-- Cuantizaciones de muy baja precisión: las variantes pensadas para 6 GB de VRAM degradan notablemente la calidad, especialmente en razonamiento y en tareas multimodales.
-- Procedencia y trazabilidad: el repositorio es un backup con 0 descargas y 0 likes, publicado por un autor que mantiene múltiples copias de modelos similares (algunas marcadas explícitamente como "ERRONEOUS"). Conviene verificar la integridad de los ficheros antes de usarlos en producción.
-- Sin soporte ni mantenimiento garantizado: no hay documentación de versionado, changelog ni canal de soporte para esta cuantización concreta.
+- Ausencia total de model card técnica: no hay información sobre dataset de entrenamiento, proceso de alineación ni evaluación, lo que impide auditar sesgos o calidad.
+- Riesgo elevado de alucinación y de contenido dañino: el ajuste "uncensored" elimina los rechazos de seguridad, por lo que el modelo puede generar contenido ilegal, violento o sexual sin filtro; no apto para aplicaciones de cara al público sin moderación externa.
+- Sesgos desconocidos: al no documentarse la composición del dataset ni el proceso de ajuste, no es posible caracterizar sesgos de género, raza, religión o política.
+- Licencia Apache 2.0 declarada, pero la cadena de derivación (Qwen → HauhauCS → burningfeet) no está verificada; el uso comercial debería confirmarse con los términos del modelo base original.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que añade fricción para despliegues automatizados.
+- Contexto no documentado: se desconoce la ventana máxima real, lo que impide planificar casos de uso con documentos largos.
+- Idiomas: solo inglés y chino están declarados; el rendimiento en castellano no está evaluado y probablemente sea inferior.
+- Cuantización de terceros sin validación: no hay métricas que confirmen la fidelidad de los GGUF respecto al checkpoint original en safetensors.
+- Repositorio con cero descargas y cero likes: sin validación comunitaria, mayor riesgo de artefactos defectuosos o mal etiquetados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/burningfeet/backup2026-09-24-Qwen3.6-35B-A3B-Uncensored-Genesis-Final-GGUF
-- Modelo base: https://huggingface.co/HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive
-- Perfil del autor en Hugging Face: https://huggingface.co/burningfeet
-- Repositorio de GitHub del modelo base: https://github.com/chenfei66/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive
-- Ficha en la librería de Ollama: https://ollama.com/library/qwen3.6:35b-a3b
-- Artículo de análisis (CSDN, en chino): https://blog.csdn.net/weixin_41961749/article/details/161501525
-- Copia previa marcada como errónea por el propio autor: https://huggingface.co/burningfeet/backup-2026-09-12-ERRONEOUS-Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-Final-GGUF
+- [Modelo en Hugging Face](https://huggingface.co/burningfeet/backup2026-09-24-Qwen3.6-35B-A3B-Uncensored-Genesis-Final-GGUF)
+- [Modelo base: HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive](https://huggingface.co/HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive)
+- [llama.cpp (runtime GGUF)](https://github.com/ggml-org/llama.cpp)
+- [Ollama](https://ollama.com)
+- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.

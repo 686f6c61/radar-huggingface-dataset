@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "based-fox/read-the-room-halo",
+  "slug": "based-fox-read-the-room-halo",
+  "author": "based-fox",
+  "url": "https://huggingface.co/based-fox/read-the-room-halo",
+  "created_at": "2026-12-13T08:04:36.000Z",
+  "updated_at": "2026-12-13T08:04:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "moderation",
+    "halo",
+    "ministral",
+    "en",
+    "dataset:based-fox/read-the-room-halo",
+    "base_model:mistralai/Ministral-3-3B-Instruct-2512-BF16",
+    "base_model:adapter:mistralai/Ministral-3-3B-Instruct-2512-BF16",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 9448137,
+  "storage_human": "9 MB",
+  "context_length": null,
+  "base_model": "mistralai/Ministral-3-3B-Instruct-2512-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "抖音国际版去水印 - 吾爱破解 - 52pojie.cn",
+      "url": "https://www.52pojie.cn/thread-1237289-1-1.html",
+      "snippet": "Aug 3, 2020 · 抖音国际版去水印 吾爱破解 - 52pojie.cn » 网站 › 【 软件安全 】 › 『悬赏问答区』 › old_thread › 抖音国际版去水印"
+    }
+  ]
+}

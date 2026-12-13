@@ -2,92 +2,95 @@
 
 ## Resumen
 
-Llamk'aq sentra-r2 es un adaptador LoRA (PEFT) publicado por SZL Holdings sobre el modelo base Qwen3.5-0.8B. No se trata de un modelo completo, sino de un ajuste fino de bajo rango entrenado con QLoRA mediante la librería Unsloth, orientado a un dominio vertical propietario denominado "estate-vertical" dentro de la línea E de la familia Llamk'aq. El repositorio contiene únicamente los artefactos del adaptador (`adapter_model.safetensors` y `adapter_config.json`), no los pesos del modelo base.
+Llamk'aq sentra-r2 es un adaptador LoRA (PEFT) entrenado sobre el modelo base Qwen3.5-0.8B, publicado por SZL Holdings bajo licencia Apache 2.0. No se trata de un modelo completo, sino de un ajuste fino de bajo rango (rsLoRA de rango 8 y alpha 16) aplicado exclusivamente a las proyecciones de atención (q_proj, k_proj, v_proj, o_proj). Su propósito declarado es el de un "vertical de dominio" orientado a un kernel de política con superficie de solo atención y comportamiento fail-closed, entrenado sobre el dataset SZLHOLDINGS/szl-1-doctrine-sft.
 
-El entrenamiento se realizó con rsLoRA de rango 8 y alpha 16 aplicado a las proyecciones de atención (`q_proj`, `k_proj`, `v_proj`, `o_proj`), sobre el dataset `SZLHOLDINGS/szl-1-doctrine-sft` más turnos verticales gobernados. Según los recibos de entrenamiento incluidos en el repositorio, el proceso constó de 120 pasos sobre 59 filas, con una pérdida de entrenamiento medida de 1,7377 y semilla 20260721. El autor indica explícitamente que la finalización del entrenamiento no equivale a aprobación de despliegue y que el modelo no está desplegado.
+El entrenamiento se realizó con QLoRA mediante Unsloth, con una semilla fija (20260721), 59 filas de datos y 120 pasos, alcanzando una pérdida de entrenamiento medida de 1.7377. El repositorio incluye recibos de entrenamiento auditables (schema szl.training_receipt.v2) y una evaluación de humo que registra salidas medidas pero sin puntuaciones declaradas. El tamaño del repositorio es de 0.0 GB, coherente con un adaptador de rango bajo.
 
-La relevancia de esta ficha es más metodológica que de rendimiento: el modelo destaca por su énfasis en trazabilidad (recibos de entrenamiento con hashes SHA-256, auditoría de afirmaciones y etiquetas de estado), no por capacidades medidas. No se han publicado evaluaciones sustantivas, benchmarks ni datos de idiomas, y el propio autor reconoce que falta una evaluación de fondo antes de cualquier uso en producción.
+Es relevante ahora por su enfoque en trazabilidad y auditabilidad: cada valor de la model card está respaldado por un recibo con hash SHA-256, y el autor declara explícitamente que la finalización del entrenamiento no equivale a aprobación de despliegue. El modelo no está desplegado y su uso en producción está condicionado a revisión del propietario y a una evaluación sustantiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen3.5-0.8B; rsLoRA rango 8, alpha 16 en q_proj, k_proj, v_proj, o_proj |
-| Parametros totales | No disponible (el adaptador LoRA no declara recuento; el modelo base se etiqueta como 0.8B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base, no declarada en la ficha) |
-| Tipos de cuantizacion | No disponible (entrenado con QLoRA; no se documentan formatos de cuantización de inferencia) |
-| Idiomas soportados | No disponible |
+| Arquitectura | LoRA (rsLoRA) sobre transformer decoder-only Qwen3.5-0.8B; adaptadores solo en q_proj, k_proj, v_proj, o_proj |
+| Parametros totales | 0.8B (modelo base); parametros del adaptador no disponibles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base, no declarada en la card) |
+| Tipos de cuantizacion | no disponible (entrenamiento QLoRA; cuantizaciones de inferencia no declaradas) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT: `adapter_model.safetensors`, `adapter_config.json`) |
+| Formato de pesos | safetensors (adapter_model.safetensors, adapter_config.json) |
+| Rango LoRA | 8 (alpha 16) |
+| Dataset de entrenamiento | SZLHOLDINGS/szl-1-doctrine-sft (rev 903c5e9dd8c4c88b86cbeb8ea38ae36dfa42c7fb) |
+| Filas de entrenamiento | 59 |
+| Pasos de entrenamiento | 120 |
+| Pérdida de entrenamiento | 1.7377 (MEASURED) |
+| Semilla | 20260721 |
+| Librería | peft |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Qwen3.5-0.8B (revisión `2fc06364715b967f1860aea9cf38778875588b17`), un transformer decoder-only de la familia Qwen. El ajuste emplea QLoRA con rsLoRA (rank-stabilized LoRA) de rango 8 y alpha 16, inyectado exclusivamente en las cuatro proyecciones de atención. Esta elección restringe la superficie modificada al mecanismo de atención, lo que el autor describe como "policy kernel surface: attention-only, deny-by-default organ", una decisión de diseño orientada a minimizar el alcance del ajuste.
+El adaptador se construye sobre Qwen3.5-0.8B (revisión 2fc06364715b967f1860aea9cf38778875588b17), un transformer decoder-only de 0.8 mil millones de parámetros. El ajuste emplea rsLoRA con rango 8 y alpha 16, inyectado únicamente en las cuatro proyecciones de atención, lo que restringe la superficie de modificación del modelo base a los mecanismos de atención. Esta decisión se describe en la card como "superficie de kernel de política: solo atención, órgano deny-by-default", un diseño deliberadamente conservador para limitar el alcance del ajuste.
 
-El dataset de entrenamiento combina `SZLHOLDINGS/szl-1-doctrine-sft` (revisión `903c5e9dd8c4c88b86cbeb8ea38ae36dfa42c7fb`) con turnos verticales gobernados. Los recibos registran 59 filas, 120 pasos y una pérdida de 1,7377, con semilla 20260721. No se documentan número de tokens, composición detallada del dataset, ni fases de RLHF o DPO. La innovación técnica declarada no es algorítmica sino de gobernanza: recibos de entrenamiento versionados (`szl.training_receipt.v2`) con estado MEASURED y auditoría de afirmaciones verificable mediante hashes.
+El entrenamiento se realizó con QLoRA mediante Unsloth, con una semilla fija (20260721), 59 filas del dataset szl-1-doctrine-sft más turnos verticales gobernados, y 120 pasos, alcanzando una pérdida de entrenamiento medida de 1.7377. No se especifican el número total de tokens, la composición detallada del dataset ni si hubo RLHF o DPO. La innovación destacable no es arquitectónica sino de proceso: el repositorio incorpora recibos de entrenamiento versionados con hashes SHA-256 y una auditoría de afirmaciones que verifica el estado MEASURED contra los ficheros de recibo.
 
 ## Capacidades
 
-- Generación de texto conversacional, según la etiqueta `text-generation` y `conversational` del repositorio.
-- Ajuste orientado a un dominio vertical propietario ("estate-vertical"), cuyas capacidades concretas no se detallan.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles (el campo de idiomas no está declarado).
-- No se declaran capacidades especiales como modo thinking, visión o audio.
-- El modelo base Qwen3.5-0.8B podría aportar capacidades adicionales, pero la ficha no las atribuye al adaptador.
+- Generación de texto conversacional (pipeline text-generation), heredada del modelo base Qwen3.5-0.8B.
+- Ajuste orientado a un dominio vertical específico ("estate-vertical") con comportamiento fail-closed declarado.
+- Capacidad de razonamiento, código y matemáticas: no verificada en la información disponible para este adaptador.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Trazabilidad de entrenamiento: recibos auditables con pérdida medida y evaluación de humo.
 
 ## Casos de uso
 
-- Investigación sobre gobernanza de modelos: el repositorio sirve como ejemplo de trazabilidad de entrenamiento con recibos versionados y auditoría de afirmaciones, útil para equipos que diseñan pipelines de cumplimiento.
-- Prototipado de asistentes verticales: al ser un adaptador sobre un modelo de 0,8B, permite experimentar con ajuste de dominio en hardware modesto antes de escalar a modelos mayores.
-- Evaluación de técnicas PEFT: sirve para estudiar el efecto de rsLoRA de rango 8 restringido a proyecciones de atención en modelos pequeños.
-- Reproducción de experimentos: los recibos con semilla, revisión de dataset y pasos permiten replicar el entrenamiento en entornos controlados.
-- Docencia y formación: útil para ilustrar buenas prácticas de documentación de modelos (recibos, hashes, estados de despliegue) en cursos de IA aplicada.
-- Integración en pipelines de CI/CD de modelos: el esquema de recibos y la separación entre entrenamiento y aprobación de despliegue encajan en flujos de validación automatizada.
-- Advertencia: ninguno de estos casos debe llevarse a producción sin una evaluación sustantiva previa, dado que el autor no ha publicado métricas de calidad.
+- Evaluación de adaptadores de dominio restringido: el adaptador permite estudiar cómo un ajuste LoRA limitado a las proyecciones de atención altera el comportamiento de un modelo de 0.8B en un dominio vertical concreto, sin modificar el resto de pesos.
+- Investigación en alineación y políticas fail-closed: sirve como banco de pruebas para experimentar con respuestas que deniegan por defecto ante entradas fuera de política, gracias a su diseño de "órgano deny-by-default".
+- Reproducción de experimentos con trazabilidad: los recibos de entrenamiento (semilla, dataset, revisión del base, pérdida) permiten replicar el ajuste y auditar cada valor declarado en la card.
+- Prototipado ligero en entornos con recursos limitados: al ser un adaptador sobre un modelo de 0.8B, puede cargarse junto al base en GPUs de consumo para pruebas rápidas de concepto.
+- Docencia y formación en PEFT: el repositorio ilustra un flujo completo de QLoRA con Unsloth, rsLoRA y evaluación de humo, útil como ejemplo didáctico de buenas prácticas de documentación.
+- Integración en pipelines de evaluación comparativa: el adaptador puede emplearse como variante de referencia frente al modelo base para medir el efecto del ajuste en tareas del dominio estate.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye únicamente una evaluación de humo (`evaluations/smoke-eval-r1.json`) que registra salidas medidas sin puntuaciones declaradas. La pérdida de entrenamiento reportada es de 1,7377 sobre 59 filas y 120 pasos, un dato insuficiente para inferir calidad.
+No se han publicado resultados de benchmarks en la información disponible. La evaluación de humo (evaluations/smoke-eval-r1.json) registra salidas medidas pero no declara puntuaciones.
 
 ## Requisitos de hardware
 
-- Al ser un adaptador sobre un modelo base de 0,8B, la VRAM necesaria depende casi por completo del modelo base y de su cuantización, no del adaptador (que ocupa unos pocos megabytes).
-- Un modelo de 0,8B en precisión completa (FP16) requiere aproximadamente 1,6 GB de VRAM solo para pesos, más overhead de activaciones y KV cache.
-- Cabe holgadamente en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090, así como en GPUs de datacenter (A100, H100) sin problema.
-- Opciones de despliegue: transformers + peft (según el quickstart del autor), y potencialmente vLLM, llama.cpp u Ollama si se fusiona el adaptador con el base y se convierte a los formatos correspondientes; no se documentan procedimientos oficiales para estas rutas.
+- VRAM estimada para inferencia: no disponible de forma específica; al tratarse de un adaptador sobre un modelo de 0.8B, la carga combinada es reducida y cabe en GPUs de consumo, aunque no se declaran cifras.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- ¿Cabe en GPU de consumo? Sí, previsiblemente, al partir de un base de 0.8B, pero no se confirma con datos del autor.
+- Opciones de despliegue: transformers + peft (flujo documentado en la card); otras opciones como vLLM, llama.cpp, Ollama o TGI no están declaradas para este adaptador.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| SZLHOLDINGS/sentra-r2 (adaptador) | Base 0.8B | No disponible | Apache 2.0 | Adaptador LoRA vertical, sin benchmarks publicados |
-| Qwen3.5-0.8B (base) | 0.8B | No disponible | No disponible en esta ficha | Modelo base sin ajuste vertical |
-| Adaptadores LoRA genéricos de la comunidad | Variable | Heredado del base | Variable | Sin dominio vertical ni esquema de recibos comparable |
-
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas de la misma categoría.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| SZLHOLDINGS/sentra-r2 | 0.8B (base) + LoRA r8 | no disponible | Apache 2.0 | safetensors (adaptador) | Ajuste vertical con recibos auditables |
+| Qwen3.5-0.8B (base) | 0.8B | no disponible | no disponible en esta ficha | safetensors | Modelo base sin ajuste |
+| Alternativas de 0.8B comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos equivalentes en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- No se han publicado benchmarks ni evaluaciones sustantivas; el propio autor indica que el despliegue está bloqueado a la espera de una evaluación de fondo.
-- El modelo no está desplegado y el entrenamiento completado no constituye aprobación de despliegue.
-- El dataset de entrenamiento es muy reducido (59 filas, 120 pasos), lo que limita la generalización y aumenta el riesgo de sobreajuste.
-- Riesgo de alucinación no cuantificado; sin evaluación no puede descartarse.
-- Sesgos conocidos: no documentados.
-- Idiomas soportados: no declarados; no puede asumirse cobertura multilingüe del adaptador.
-- Longitud de contexto efectiva no declarada.
-- Aunque la licencia es Apache 2.0, el uso comercial debería condicionarse a una evaluación propia, dado que el autor no certifica calidad ni idoneidad.
-- La nomenclatura y estructura de la ficha (familia Llamk'aq, línea E, "estate-vertical") es propietaria y no está estandarizada, lo que dificulta la interoperabilidad y la comparación con otros modelos.
-- El modelo base declarado en el YAML (`unsloth/Qwen3.5-0.8B`) difiere del citado en los recibos (`Qwen/Qwen3.5-0.8B`); conviene verificar la revisión exacta antes de cargar el adaptador.
+- Sesgos conocidos: no documentados; al heredar el modelo base, puede reproducir sesgos de Qwen3.5-0.8B no evaluados en este adaptador.
+- Riesgo de alucinación: no evaluado; la evaluación de humo no declara puntuaciones y no hay evaluación sustantiva publicada.
+- Limitaciones de contexto o idioma: no declaradas; la card no especifica ventana de contexto ni idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor declara que el despliegue está condicionado a revisión del propietario y a una evaluación sustantiva.
+- Estado de despliegue: el modelo no está desplegado; la finalización del entrenamiento no equivale a aprobación de despliegue.
+- Volumen de entrenamiento muy reducido: 59 filas y 120 pasos limitan la generalización del ajuste.
+- Superficie de ajuste restringida: solo se modifican las proyecciones de atención, lo que puede limitar la adaptación en tareas que requieran cambios en las capas MLP.
+- Trazabilidad: los recibos están auditados como MEASURED, pero no se declara verificación del productor (producer_verified no reclamado).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SZLHOLDINGS/sentra-r2
-- Repositorio GitHub (wiring canónico): https://github.com/szl-holdings/sentra
+- Repositorio GitHub (receta/plano de control): https://github.com/szl-holdings/sentra
 - Registro de activos: https://github.com/szl-holdings/szl-asset-registry
-- Dataset de entrenamiento: https://huggingface.co/datasets/SZLHOLDINGS/szl-1-doctrine-sft
+- Dataset: https://huggingface.co/datasets/SZLHOLDINGS/szl-1-doctrine-sft
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-0.8B
 - Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/sentra-r2/blob/468db65b53094b25d4733042272928d1c3e3359f/adapter-unsloth/training_receipt.json
 - Evaluación de humo: https://huggingface.co/SZLHOLDINGS/sentra-r2/blob/468db65b53094b25d4733042272928d1c3e3359f/evaluations/smoke-eval-r1.json

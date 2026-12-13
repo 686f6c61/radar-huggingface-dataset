@@ -5,7 +5,7 @@
   "author": "OpenCausaLab",
   "url": "https://huggingface.co/OpenCausaLab/PAIRS",
   "created_at": "2026-12-10T04:47:47.000Z",
-  "updated_at": "2026-12-11T03:37:53.000Z",
+  "updated_at": "2026-12-12T08:23:27.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "pytorch",
+    "arxiv:2612.06903",
     "c-jepa",
     "le-wm",
     "jepa - world-models - test-time-adaptation - causal-inference - continuous-control - robotics",

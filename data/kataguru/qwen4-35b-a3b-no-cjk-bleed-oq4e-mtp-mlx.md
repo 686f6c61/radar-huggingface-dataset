@@ -2,64 +2,62 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-No-CJK-Bleed-oQ4e-mtp-MLX es una cuantización MLX de 4 bits (formato `oQ4e-mtp`) del modelo Qwen4-35B-A3B, publicada por el usuario kataguru bajo licencia Apache 2.0. Se trata de un modelo MoE (mixture of experts) con 256 expertos enrutados y aproximadamente 3 mil millones de parámetros activos por token, derivado quirúrgicamente del checkpoint BF16 canónico del mismo autor, que a su vez parte de Qwen4-35B-A3B y aplica una corrección del "script bleed" entre escrituras CJK y latinas, además de un ajuste específico para finés (norma Kotus) y un amortiguamiento de la matriz `lm_head` sobre filas Han.
+Qwen4-35B-A3B-No-CJK-Bleed-oQ4e-mtp-MLX es una cuantizacion de 4 bits en formato MLX del modelo Qwen4-35B-A3B, publicada por el usuario kataguru. Se trata de un modelo Mixture-of-Experts (MoE) con 256 expertos, 35B de parametros nominales (A3B indica aproximadamente 3B de parametros activos por token) y capacidades multimodales de imagen-texto, disenado especificamente para ejecutarse en Apple Silicon mediante la libreria MLX y el runtime oMLX.
 
-El problema que aborda es concreto: los modelos multilingües de origen chino tienden a filtrar caracteres chinos, japoneses o coreanos en respuestas en lenguajes latinos, especialmente en contextos largos. Esta variante elimina ese sangrado mediante un dampening selectivo de las filas Han del `lm_head` (factor γ = 0,55 sobre 55.328 filas) y reentrena o ajusta el resto del vocabulario sin degradar las filas no Han, que permanecen bit-idénticas al modelo original. El resultado es un modelo pensado para usuarios europeos de Apple Silicon que necesitan generación de texto, visión y tool calling sin contaminación de escrituras.
+El modelo deriva quirurgicamente del checkpoint BF16 `kataguru/Qwen4-35B-A3B-No-CJK-Bleed`, que a su vez parte de `Qwen/Qwen4-35B-A3B` con modificaciones orientadas a eliminar la "fuga" de caracteres CJK (chino, japones, coreano) en generacion en idiomas europeos, incorporar datos finlandeses (Kotus) y aplicar un amortiguamiento selectivo sobre las filas Han del `lm_head`. Esta edicion MLX preserva bit a bit la cuantizacion WLS/imatrix original de `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` en todos los tensores no modificados.
 
-La relevancia actual reside en su empaquetado para Apple Silicon: el formato `oQ4e-mtp` con descarga de la tabla N-gram a SSD permite ejecutar un modelo de 56.823.261.843 parámetros totales en Macs de 36-48 GB de memoria unificada, con un consumo de unos 20,9 GiB en RAM en modo offload, manteniendo visión ViT completa y cabezal MTP-40. El repositorio ocupa 35,2 GB y requiere Trust Remote Code por los ficheros personalizados de tokenizer y chat rendering.
+La relevancia actual radica en que permite ejecutar un modelo MoE de 35B con vision, thinking mode y decodificacion especulativa MTP en Macs de 36-64+ GB de memoria unificada, con un footprint en RAM de aproximadamente 20,9 GiB cuando se activa el offload de la tabla N-gram a SSD. La licencia es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts) con 256 expertos enrutados, atención híbrida con capas GDN, cabezal MTP-40 y encoder ViT para visión |
-| Parametros totales | 56.823.261.843 (según safetensors del repo) |
-| Parametros activos | Aproximadamente 3B (denominación A3B) |
-| Longitud de contexto | No disponible de forma explícita; la model card menciona configuraciones de 65K-128K en `oMLX` |
-| Tipos de cuantizacion | `oQ4e-mtp`: 4 bits grupo 64 en expertos enrutados, 8 bits en tronco (52 matrices), 6 bits grupo 64 en `lm_head`, BF16 en ViT y MTP-40 |
+| Arquitectura | MoE transformer con vision encoder (ViT), MTP-40 head y N-gram PLE; familia `qwen4_moe` |
+| Parametros totales | 56.823.261.843 (segun safetensors); denominacion comercial 35B-A3B |
+| Parametros activos | Aproximadamente 3B por token (denominacion A3B); no se detalla el valor exacto |
+| Longitud de contexto | No disponible de forma explicita; la model card menciona uso con 65K-128K contexto en Macs de 36-48 GB |
+| Tipos de cuantizacion | MLX `oQ4e-mtp`: 4-bit g64/g128 affine en expertos enrutados, 8-bit en tronco y trunk matrices, 6-bit g64 en `lm_head`; tabla N-gram PLE en 4-bit g32; ViT y MTP-40 en BF16 |
 | Idiomas soportados | en, fi, de, fr, it, sv, cs, hu, et, pl, es |
-| Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (7 shards), biblioteca `mlx` |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (MLX), 7 shards, 35,2 GB de repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE con 256 expertos enrutados y aproximadamente 3B de parámetros activos por token, sobre un total de 56.823.261.843 parámetros. Incorpora capas de atención híbrida con GDN (gated delta network), un encoder ViT de visión (0,89 GB en BF16) y un cabezal MTP-40 (multi-token prediction, 0,51 GB) para decodificación especulativa. La tabla N-gram PLE ocupa 12,8 GB en cuantización 4-bit grupo 32.
+El modelo es un transformer MoE con 256 expertos enrutados por capa (no se especifica el numero de capas ni la dimension oculta). Incluye un encoder de vision ViT en BF16 (0,89 GB) que habilita el pipeline `image-text-to-text`, una cabeza MTP-40 (multi-token prediction, 0,51 GB) para decodificacion especulativa, y una tabla N-gram PLE (probabilistic language embedding o lookup) de 12,8 GB cuantizada a 4-bit g32. La denominacion A3B sugiere aproximadamente 3B de parametros activos por token, coherente con un diseno MoE de 256 expertos.
 
-El entrenamiento parte del checkpoint BF16 canónico `kataguru/Qwen4-35B-A3B-No-CJK-Bleed` (versión v1.2-a050), que aplica ajuste Kotus para finés, desbloqueo selectivo y amortiguamiento Han sobre `lm_head` con factor 0,55. La cuantización MLX se realizó con `mlx 0.32.5` mediante `mx.quantize`, preservando bit a bit la cuantización WLS/imatrix original de `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` en todos los tensores no modificados: 7.133 de 10.240 expertos enrutados (69,66%), las 192.992 filas no Han del `lm_head`, el ViT completo y el cabezal MTP-40. Solo se recuantizaron quirúrgicamente las 55.328 filas Han del `lm_head`, 52 matrices del tronco (capas L08-L33, `out_proj`/`o_proj` y `shared_expert.down_proj`) y 3.107 slices de expertos enrutados modificados. La verificación reporta paridad coseno superior a 0,995 en expertos de 4 bits y superior a 0,999 en tronco de 8 bits y `lm_head` de 6 bits.
+El entrenamiento original de Qwen4-35B-A3B no se detalla en la informacion proporcionada (numero de tokens, composicion del dataset, uso de RLHF/DPO: no disponible). El autor documenta modificaciones posteriores sobre el modelo base: ajuste con datos finlandeses Kotus, descensura selectiva, y amortiguamiento de las filas Han del `lm_head` con factor 0,55 (55.328 filas amortiguadas de 192.992 totales) para reducir la fuga de caracteres CJK. La cuantizacion MLX se realizo con `mlx 0.32.5` (`mx.quantize`), verificando paridad coseno tras dequantizacion superior a 0,995 en expertos de 4 bits y superior a 0,999 en tronco de 8 bits y `lm_head` de 6 bits, con cero NaN/Inf en los 3.260 tensores.
 
 ## Capacidades
 
-- Generación de texto multilingüe en once idiomas europeos (en, fi, de, fr, it, sv, cs, hu, et, pl, es).
-- Razonamiento y matemáticas (el modelo padre reporta MATH-500 de 85,30% y GPQA de 74,24%).
-- Generación de código, con soporte de tool calling y function calling (BFCL v4 de 82,25% en el padre).
-- Capacidades de visión: pipeline `image-text-to-text` con encoder ViT completo, OCR (OCRBench-1000 de 88,10% en el padre).
-- Modo thinking (razonamiento extendido) soportado en `oMLX`.
-- Decodificación especulativa mediante cabezal MTP-40.
-- Corrección de sangrado de escrituras CJK en salidas latinas, con dampening selectivo del 55,3% de filas Han del `lm_head`.
-- Soporte específico de finés con norma Kotus (Kotus-Unseen-200 de 68,5% en el padre).
-- Compatibilidad drop-in con `oMLX`, `mlx-lm` y `mlx-vlm`.
-- Descarga de tabla N-gram a SSD para reducir la huella en memoria unificada.
+- Generacion de texto y razonamiento multi-paso, con thinking mode (etiquetas think).
+- Generacion de codigo y matematicas (el modelo padre reporta MATH-500 = 85,30%).
+- Vision: pipeline image-text-to-text con encoder ViT, admite entrada de imagenes.
+- Tool calling / function calling (el modelo padre reporta BFCL v4 = 82,25%).
+- Capacidades de agente y razonamiento multi-paso.
+- Multilingue en 11 idiomas europeos (en, fi, de, fr, it, sv, cs, hu, et, pl, es), con enfasis en finlandes (Kotus).
+- Decodificacion especulativa mediante cabeza MTP-40.
+- Capacidad OCR (el modelo padre reporta OCRBench-1000 = 88,10%).
+- Mitigacion de fuga de caracteres CJK en generacion en idiomas no CJK.
 
 ## Casos de uso
 
-- Asistencia multilingüe en finés para administración pública o servicios al ciudadano: el ajuste Kotus y la eliminación del sangrado CJK permiten respuestas en finés formal sin contaminación de caracteres Han, con contexto largo de 65K-128K en Macs de 48 GB.
-- Atención al cliente automatizada en mercados europeos (alemán, francés, italiano, sueco, checo, húngaro, estonio, polaco, español): el modelo gestiona conversaciones multi-turno con contexto largo y evita filtraciones de escrituras no latinas.
-- Procesamiento de documentos escaneados con OCR: el encoder ViT completo y el rendimiento OCRBench del padre (88,10%) permiten extraer texto de facturas, formularios y PDFs en pipelines de digitalización.
-- Generación de código en producción con tool calling: el soporte BFCL v4 (82,25% en el padre) y el modo thinking permiten integrar el modelo en agentes que invocan APIs y ejecutan pasos múltiples.
-- Razonamiento matemático y análisis técnico: el rendimiento MATH-500 de 85,30% y GPQA de 74,24% del padre lo hacen adecuado para asistencia en investigación y resolución de problemas cuantitativos.
-- Despliegue local en Apple Silicon para desarrolladores: con 20,9 GiB en RAM en modo offload, cabe en Mac mini M5 Pro de 48 GB y permite trabajar con datos sensibles sin salir del dispositivo.
-- Traducción y localización entre los once idiomas soportados, con especial atención a pares que incluyen finés y lenguas bálticas o eslavas, donde el sangrado CJK suele ser más problemático.
-- Agentes autónomos con razonamiento multi-paso y visión: la combinación de MTP-40, thinking y ViT permite construir agentes que leen pantallas, razonan y ejecutan acciones en entornos de escritorio.
+- Asistente local en Mac: ejecutar el modelo en Macs de 36-64+ GB con oMLX, usando el offload N-gram a SSD para mantener 20,9 GiB en RAM y servir un asistente conversacional multilingue con contexto de 65K-128K.
+- Atencion al cliente en idiomas europeos: el modelo esta afinado para evitar la fuga de caracteres CJK en respuestas en finlandes, aleman, frances, italiano, sueco, checo, hungaro, estonio, polaco y espanol, lo que reduce artefactos tipicos en produccion multilingue.
+- Procesamiento de documentos con OCR: gracias al encoder ViT y al rendimiento OCRBench del modelo padre (88,10%), puede extraer texto de imagenes y digitalizar documentos escaneados.
+- Generacion de codigo asistida: soporta tool calling (BFCL v4 = 82,25% en el padre) y puede integrarse en pipelines de desarrollo para autocompletado, refactorizacion y generacion de pruebas.
+- Razonamiento matematico y cientifico: con MATH-500 = 85,30% y GPQA = 74,24% en el modelo padre, es adecuado para tutoria, resolucion de problemas y asistencia en investigacion.
+- Agentes autonomos multi-paso: la cabeza MTP-40 acelera la decodificacion especulativa, util en bucles de agente con muchas llamadas a herramientas.
+- Localizacion y redaccion en finlandes: el ajuste con datos Kotus y la evaluacion Kotus-Unseen-200 (68,5% en el padre) lo hacen apropiado para contenido en finlandes.
 
 ## Benchmarks y rendimiento
 
-Los benchmarks publicados corresponden al modelo padre `kataguru/Qwen4-35B-A3B-No-CJK-Bleed` (BF16), no a esta cuantización MLX concreta. Se presentan como referencia.
+Los datos disponibles corresponden al modelo padre BF16 (`kataguru/Qwen4-35B-A3B-No-CJK-Bleed`), no a esta cuantizacion MLX concreta. No se han publicado resultados de benchmarks especificos de esta version MLX en la informacion disponible.
 
-| Benchmark | Resultado (modelo padre) |
+| Benchmark | Resultado (modelo padre BF16) |
 |---|---|
-| Euro-120 | 26,50% (frente a 0/120 en el modelo base sin corregir) |
-| MultiIFEval-fi | 8,37% (frente a 0/495 en el modelo base) |
-| Σ₁₅ (agregado) | 70,79% |
+| Euro-120 | 0/120 (vs. 26,50% de referencia) |
+| MultiIFEval-fi | 0/495 (vs. 8,37% de referencia) |
+| Suma Sigma-15 | 70,79% |
 | GPQA | 74,24% |
 | MATH-500 | 85,30% |
 | BFCL v4 | 82,25% |
@@ -67,50 +65,44 @@ Los benchmarks publicados corresponden al modelo padre `kataguru/Qwen4-35B-A3B-N
 | Kotus-Unseen-200 | 68,5% |
 | CCP+Harm | 12/12 |
 
-No se han publicado resultados de benchmarks específicos para esta cuantización `oQ4e-mtp` en la información disponible.
-
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 20,9 GiB (22,4 GB) con descarga de tabla N-gram a SSD activada; 32,8 GiB (35,2 GB) con la tabla N-gram en memoria.
-- Hardware objetivo: Apple Silicon con 36-64+ GB de memoria unificada (Mac mini M5 Pro 48 GB, Mac Studio, MacBook Pro de gama alta).
-- No está pensado para GPUs NVIDIA ni para consumer GPU de PC; para ese entorno existen las variantes NVFP4 (RTX 5090/Blackwell 32 GB+) y GGUF (20-32 GB de VRAM) del mismo autor.
-- Motor de despliegue: `oMLX` (recomendado), con compatibilidad con `mlx-lm` y `mlx-vlm`.
-- Requiere activar Trust Remote Code en `oMLX` por los ficheros personalizados `encoding_qwen4.py`, `tokenization_qwen4.py` y `processing_qwen4.py`.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- El autor indica que las pruebas en Metal real son verificadas por la comunidad, ya que su laboratorio usa GPUs Linux/Blackwell sin hardware Apple Silicon local.
+- VRAM / memoria unificada: 20,9 GiB (22,4 GB) con offload N-gram a SSD activado; 32,8 GiB (35,2 GB) con la tabla N-gram en memoria.
+- Hardware objetivo: Apple Silicon con 36-64+ GB de memoria unificada (Mac Studio, MacBook Pro M-series con 36 GB o mas).
+- Cabe en GPU consumer: si, en Macs Apple Silicon de 36 GB o mas; no esta pensado para GPU NVIDIA (existen ediciones NVFP4 y GGUF separadas en la familia).
+- Opciones de despliegue: oMLX (runtime principal) y mlx-lm / mlx-vlm. Requiere Trust Remote Code por los ficheros Python personalizados del tokenizer (`encoding_qwen4.py`, `tokenization_qwen4.py`, `processing_qwen4.py`).
+- Latencia y throughput: no disponibles de forma numerica; la cabeza MTP-40 esta disenada para decodificacion especulativa y acelerar la generacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-No-CJK-Bleed-oQ4e-mtp-MLX (este) | 56,8B totales / ~3B activos | 65K-128K (según configuración) | oQ4e-mtp (4/6/8 bits) | Apache 2.0 | Apple Silicon 36-64+ GB |
-| Qwen4-35B-A3B-No-CJK-Bleed (padre BF16) | 56,8B totales / ~3B activos | No disponible | BF16 | Apache 2.0 | Multi-GPU BF16 |
-| Qwen4-35B-A3B-No-CJK-Bleed-NVFP4 | 56,8B totales / ~3B activos | No disponible | NVFP4 | Apache 2.0 | RTX 5090 / Blackwell 32 GB+ |
-| Qwen4-35B-A3B-No-CJK-Bleed-GGUF | 56,8B totales / ~3B activos | No disponible | GGUF (APEX-Small/Medium/Good) | Apache 2.0 | GPU 20-32 GB / Mac 36-64 GB |
-| Qwen4-29B-A3B-REAP208-No-CJK-Bleed-GGUF | 208 expertos (29B-A3B) | No disponible | GGUF (IQ3_S, Q4_K_M, Q5_K_M) | Apache 2.0 | GPU 16-24 GB |
-
-Las variantes REAP208 y REAP224 del mismo autor reducen el número de expertos (208 y 224 respectivamente) para bajar requisitos de memoria a costa de capacidad. La variante NVFP4 reporta GPQA 74,24%, BFCL v4 82,25% y OCRBench 88,1%, coincidiendo con el padre BF16. No se dispone de comparativas con modelos de otros autores en la información proporcionada.
+| Este modelo (oQ4e-mtp MLX) | 56,8B totales / ~3B activos | no disponible (uso con 65K-128K) | MLX safetensors | Apache-2.0 | Apple Silicon 36-64+ GB |
+| Qwen4-35B-A3B-No-CJK-Bleed (BF16) | 56,8B totales / ~3B activos | no disponible | BF16 safetensors | Apache-2.0 | Multi-GPU BF16 |
+| Qwen4-35B-A3B-No-CJK-Bleed-NVFP4 | 56,8B totales / ~3B activos | no disponible | NVFP4 | Apache-2.0 | RTX 5090 / Blackwell 32 GB+ |
+| Qwen4-35B-A3B-No-CJK-Bleed-GGUF | 56,8B totales / ~3B activos | no disponible | GGUF | Apache-2.0 | 20-32 GB GPU / 36-64 GB Mac |
+| Qwen4-29B-A3B-REAP208-No-CJK-Bleed-GGUF | 208 expertos / ~3B activos | no disponible | GGUF | Apache-2.0 | 16-24 GB GPU |
 
 ## Limitaciones y advertencias
 
-- La corrección "No-CJK-Bleed" amortigua el 55,3% de filas Han del `lm_head` con factor 0,55; esto puede degradar la calidad en chino, japonés y coreano, idiomas que no figuran entre los soportados oficialmente.
-- El modelo solo declara soporte para once idiomas europeos; el rendimiento en otros idiomas no está verificado.
-- La cuantización de 4 bits en expertos enrutados y 6 bits en `lm_head` introduce pérdida de precisión respecto al padre BF16; la paridad coseno reportada es superior a 0,995 en expertos, pero no equivale a equivalencia funcional exacta.
-- Las pruebas en Metal real no han sido realizadas por el autor (laboratorio Linux/Blackwell); la verificación en Apple Silicon es comunitaria y puede presentar problemas de carga en `oMLX`.
-- Requiere Trust Remote Code, lo que implica ejecutar código Python del repositorio; debe revisarse antes de desplegar en producción.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de factualidad para esta cuantización.
-- El rendimiento en benchmarks corresponde al padre BF16; no hay datos publicados de esta cuantización MLX concreta.
-- La decodificación especulativa MTP-40 y la descarga de tabla N-gram a SSD dependen del soporte de `oMLX`; en otros motores el comportamiento puede diferir.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4 puede tener condiciones adicionales que conviene verificar en el repositorio original de Qwen.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validación por parte de la comunidad es aún muy limitada.
+- Construido estrictamente para generacion en idiomas no CJK; no debe usarse para generar chino, japones o coreano.
+- Requiere Trust Remote Code activado en oMLX por los ficheros Python personalizados del tokenizer y chat-rendering.
+- El autor indica que las pruebas en Metal/oMLX son verificadas por la comunidad, no por el propio laboratorio (que usa Linux/Blackwell), por lo que pueden aparecer problemas de carga.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; los benchmarks del padre no garantizan el mismo rendimiento tras la cuantizacion MLX.
+- Los resultados de benchmarks corresponden al modelo padre BF16, no a esta cuantizacion de 4 bits.
+- Modelo con 0 likes y 54 descargas en el momento de la ficha: ecosistema de validacion limitado.
+- Licencia Apache-2.0 permite uso comercial, pero las modificaciones (descensura selectiva, ajuste Kotus) deben evaluarse para cumplimiento y seguridad en produccion.
+- No se detalla la longitud de contexto exacta ni el numero de capas o dimension oculta.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kataguru/Qwen4-35B-A3B-No-CJK-Bleed-oQ4e-mtp-MLX
+- Hugging Face: https://huggingface.co/kataguru/Qwen4-35B-A3B-No-CJK-Bleed-oQ4e-mtp-MLX
 - Modelo padre BF16: https://huggingface.co/kataguru/Qwen4-35B-A3B-No-CJK-Bleed
 - Variante NVFP4: https://huggingface.co/kataguru/Qwen4-35B-A3B-No-CJK-Bleed-NVFP4
 - Variante GGUF: https://huggingface.co/kataguru/Qwen4-35B-A3B-No-CJK-Bleed-GGUF
-- Variante REAP208: https://huggingface.co/kataguru/Qwen4-29B-A3B-REAP208-No-CJK-Bleed-GGUF
-- Variante REAP224: https://huggingface.co/kataguru/Qwen4-31B-A3B-REAP224-No-CJK-Bleed-GGUF
-- Cuantización MLX de referencia de la comunidad: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp
-- Paper en Zenodo: https://doi.org/10.5281/zenodo.25027680
+- Variante REAP208 GGUF: https://huggingface.co/kataguru/Qwen4-29B-A3B-REAP208-No-CJK-Bleed-GGUF
+- Variante REAP224 GGUF: https://huggingface.co/kataguru/Qwen4-31B-A3B-REAP224-No-CJK-Bleed-GGUF
+- Repositorio MLX de referencia: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp
+- Paper (Zenodo): https://doi.org/10.5281/zenodo.25027680
+- Benchmark externo langleak-bench: https://baguvics.github.io/langleak-bench/
+- DOI benchmark externo: https://doi.org/10.5281/zenodo.25027455

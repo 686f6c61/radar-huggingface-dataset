@@ -46,32 +46,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "Cybersecurity Best Practices | Cybersecurity and Infrastructure ... - CISA",
-      "url": "https://www.cisa.gov/topics/cybersecurity-best-practices",
-      "snippet": "Sep 3, 2026 · Cybersecurity Best Practices CISA provides information on cybersecurity best practices to help individuals and …"
+      "task": null,
+      "dataset": "WikiText-103 (test)",
+      "metric": "token perplexity (ctx 1024",
+      "value": 28.55
     },
     {
-      "title": "Home Page | CISA",
-      "url": "https://www.cisa.gov/",
-      "snippet": "Sep 9, 2026 · October is just around the corner! Get ready for Cybersecurity Awareness Month with tools, tips, and other resources …"
-    },
-    {
-      "title": "Cybersecurity Awareness Month - CISA",
-      "url": "https://www.cisa.gov/cybersecurity-awareness-month",
-      "snippet": "Secure Your Organization This Cybersecurity Awareness Month, commit to having better cybersecurity in your organization to …"
-    },
-    {
-      "title": "Cybersecurity Alerts & Advisories - CISA",
-      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories",
-      "snippet": "Aug 11, 2026 · Cybersecurity Advisory: Provides detailed information on cyber threats, including threat actor tactics, techniques, and …"
-    },
-    {
-      "title": "About CISA | CISA",
-      "url": "https://www.cisa.gov/about",
-      "snippet": "About the CISA Logo “The blue outer ring and the inner red ring indicate CISA’s unity with DHS and a nod to our efforts to cut …"
+      "task": null,
+      "dataset": "LAMBADA (OpenAI)",
+      "metric": "last-word accuracy (%)",
+      "value": 9
     }
-  ]
+  ],
+  "sources": []
 }

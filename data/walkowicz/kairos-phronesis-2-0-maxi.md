@@ -2,107 +2,103 @@
 
 ## Resumen
 
-Kairos Phronesis 2.0 Maxi es un ajuste fino (finetune) del modelo base IFM/K2-Horizon-7B, publicado por el autor Walkowicz bajo licencia Apache-2.0. Se presenta como un motor de decisión multimodal y bilingüe (inglés y portugués de Brasil) calibrado, orientado a tareas donde el modelo debe elegir entre opciones, abstenerse activamente cuando no tiene información suficiente y mantener una calibración de confianza fiable. El modelo declara 9.000 millones de parámetros (8.999.178.240 según los pesos en safetensors) y una ventana de contexto de 512K tokens, heredada del modelo base.
+Kairos Phronesis 2.0 Maxi es un ajuste fino (finetune) del modelo base IFM/K2-Horizon-7B, desarrollado por Walkowicz. Se presenta como un motor de decisión multimodal bilingüe (inglés y portugués de Brasil) calibrado, orientado a tareas de decisión estructurada, abstención activa y razonamiento multi-paso. El modelo se distribuye principalmente en formato GGUF para su uso con llama.cpp y Ollama, y cuenta con 8.999.178.240 parámetros reales según los pesos en safetensors, aunque el autor lo etiqueta comercialmente como "9.00B".
 
-La propuesta diferencial no es tanto el rendimiento en generación de texto general como el entrenamiento específico para toma de decisiones: el autor indica un pipeline de SFT con alineación de cadena de pensamiento a logits (CoT-to-logit), seguido de una etapa de GRPO con RLVR (refuerzo con recompensa verificable) y un proceso de calibración. Incorpora además proyectores multimodales: audio mediante Whisper-large-v3-turbo (licencia MIT) y visión mediante SigLIP2-SO400M (licencia Apache-2.0).
+La propuesta diferencial del modelo no es el rendimiento en benchmarks generalistas, sino su especialización en "decisiones": incorpora un índice de decisión propio (Decision Index, DI) y un conjunto de evaluaciones denominadas DecisionBench y Gauntlet 2.0, además de técnicas de calibración y abstención activa. Según la model card, integra proyectores multimodales (audio con Whisper-large-v3-turbo y visión con SigLIP2-SO400M) sobre el modelo de texto, y declara una ventana de contexto de 512K tokens.
 
-El modelo se distribuye principalmente en formato GGUF para su uso con llama.cpp y Ollama, con cuantizaciones generadas mediante imatrix sobre GPU. Su relevancia actual radica en el nicho de sistemas de decisión con abstención activa y calibración medible, un área poco cubierta por los modelos generalistas, y en su soporte bilingüe EN/PT-BR con entrenamiento declarado sin filtración entre idiomas (zero-leakage).
+Es relevante ahora porque propone un enfoque poco habitual: alinear el razonamiento en cadena (chain-of-thought) con la distribución de logits mediante una técnica que el autor denomina CoT-to-logit alignment, combinada con GRPO y RLVR en una etapa de entrenamiento. Está publicado bajo licencia Apache 2.0, lo que facilita su adopción comercial, aunque la información pública disponible sobre metodología y datos de entrenamiento es limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (finetune de IFM/K2-Horizon-7B); proyectores multimodales SigLIP2-SO400M (vision) y Whisper-large-v3-turbo (audio) |
-| Parametros totales | 8.999.178.240 (9,00B) |
+| Arquitectura | Transformer decoder-only (derivada de IFM/K2-Horizon-7B), con proyectores multimodales de audio y visión |
+| Parametros totales | 8.999.178.240 (etiquetado comercial como 9.00B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 512K tokens |
-| Tipos de cuantizacion | GGUF (cuantizaciones generadas con GPU-imatrix); niveles concretos no disponibles |
-| Idiomas soportados | Ingles (en) y portugues de Brasil (pt / pt-br) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (repo de 59,2 GB); safetensors referenciados en los metadatos de parametros |
+| Longitud de contexto | 512K tokens (según model card) |
+| Tipos de cuantizacion | GGUF con cuantizaciones generadas mediante GPU-imatrix (niveles concretos no disponibles) |
+| Idiomas soportados | en, pt (portugués de Brasil) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repo de 59.2 GB); safetensors referenciados en metadatos de parámetros |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de IFM/K2-Horizon-7B, un transformer de 9,00B parámetros con contexto de 512K tokens. Sobre esa base, el autor aplica un ajuste fino orientado a decisión con tres componentes declarados: una etapa de SFT con alineación de cadena de pensamiento a logits (CoT-to-logit), que usa la etiqueta interna `think_fast` para estructurar el razonamiento antes de emitir la decisión; una etapa de GRPO con RLVR (Stage 3B), es decir, aprendizaje por refuerzo con recompensas verificables; y un proceso de calibración posterior orientado a que la confianza declarada por el modelo se corresponda con su acierto real (medido con ECE).
+El modelo parte de IFM/K2-Horizon-7B, un transformer decoder-only, y se ajusta mediante un pipeline que el autor describe en tres componentes: una alineación CoT-to-logit (etiquetas think) para alinear el razonamiento en cadena con la distribución de logits, una etapa de SFT y una etapa de refuerzo con GRPO y RLVR (Stage 3B). A esto se suma un proceso de calibración orientado a la abstención activa, es decir, a que el modelo reconozca cuándo no debe responder. La model card menciona además un reparto bilingüe equilibrado del 50,0% en inglés y 50,0% en portugués de Brasil, descrito como "zero-leakage".
 
-El entrenamiento bilingüe se declara como 50,0% inglés y 50,0% portugués de Brasil con "zero-leakage", lo que sugiere una separación controlada de los datos por idioma. La multimodalidad no se entrena de cero: se añaden proyectores sobre el modelo de lenguaje, usando Whisper-large-v3-turbo para audio y SigLIP2-SO400M para visión, ambos con licencias permisivas (MIT y Apache-2.0). No se especifican en la información disponible el número total de tokens de entrenamiento ni la composición detallada del dataset.
+La multimodalidad se implementa mediante proyectores adjuntos: Whisper-large-v3-turbo (licencia MIT) para audio y SigLIP2-SO400M (licencia Apache-2.0) para visión. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta de los datasets, ni los detalles del proceso de RLHF/DPO más allá de la mención a GRPO/RLVR. Las cuantizaciones GGUF se generaron con GPU-imatrix, un método habitual para preservar calidad en cuantizaciones agresivas.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y portugués de Brasil.
-- Toma de decisiones estructurada: selección entre opciones, clasificación y emisión de un índice de decisión.
-- Abstención activa (active abstention): el modelo puede declinar responder cuando la evidencia es insuficiente, en lugar de forzar una respuesta.
-- Calibración de confianza: salidas con probabilidad declarada alineada con la precisión observada (ECE reportado de 0,0663).
-- Razonamiento de cadena de pensamiento mediante etiquetas think, con alineación CoT-to-logit.
+- Generación de texto y razonamiento multi-paso, con soporte de etiquetas think para cadena de pensamiento.
+- Toma de decisiones estructurada y calibrada, con abstención activa cuando la confianza es baja.
 - Capacidades multimodales: entrada de audio (vía Whisper-large-v3-turbo) y de imagen (vía SigLIP2-SO400M).
-- Soporte de tool calling y function calling: los tags incluyen `endpoints_compatible`, lo que indica compatibilidad con endpoints de inferencia, aunque no se detalla el esquema exacto de herramientas.
-- Uso en agentes y razonamiento multi-paso: el entrenamiento con RLVR y la estructura de decisión apuntan a flujos de varios pasos, si bien no se documentan protocolos de agente específicos.
-- Capacidad de contexto largo: 512K tokens heredados del modelo base.
+- Bilingüe inglés y portugués de Brasil, con entrenamiento declarado al 50/50.
+- Compatibilidad con endpoints y despliegue en llama.cpp y Ollama (formato GGUF).
+- Alineación de razonamiento con logits (CoT-to-logit) para mejorar la coherencia entre el razonamiento interno y la salida final.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte explícito de agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Sistemas de triaje y enrutado de tickets: el modelo puede clasificar una consulta entrante entre categorías predefinidas y, gracias a la abstención activa, derivar a revisión humana los casos ambiguos en lugar de asignar una categoría errónea.
-- Moderación de contenido con umbral de confianza: la calibración permite fijar un umbral operativo (por ejemplo, confianza superior a 0,8) y escalar el resto, reduciendo falsos positivos en producción.
-- Asistencia a la decisión clínica o financiera de bajo riesgo: en escenarios donde el coste de una respuesta incorrecta es alto, la capacidad de abstenerse y declarar incertidumbre es más valiosa que una respuesta forzada.
-- Atención al cliente bilingüe EN/PT-BR: el entrenamiento equilibrado en ambos idiomas permite desplegar un único modelo para mercados de habla inglesa y brasileña sin duplicar infraestructura.
-- Procesamiento de reuniones y llamadas: con el proyector de audio Whisper-large-v3-turbo, el modelo puede transcribir y resumir entradas de voz, útil en actas automáticas o análisis de soporte telefónico.
-- Análisis de documentos con imagen: con SigLIP2-SO400M, puede procesar capturas, formularios escaneados o gráficos junto con texto para extraer decisiones o clasificaciones.
-- Evaluación automática de respuestas: dado su índice de decisión calibrado, sirve como juez o evaluador en pipelines de RLHF/RLVR donde se necesita una puntuación con incertidumbre asociada.
-- Despliegue en local con Ollama o llama.cpp: al distribuirse en GGUF, encaja en estaciones de trabajo sin GPU de datacenter para prototipado y pruebas de decisión.
+- Sistemas de decisión con abstención: el modelo está calibrado (ECE 0.0663 en el macro de 43 tareas) para indicar cuándo no tiene suficiente información, lo que lo hace adecuado en flujos donde una respuesta errónea es más costosa que no responder.
+- Triaje y clasificación multi-etiqueta: su entrenamiento en DecisionBench (43 tareas macro) sugiere uso en pipelines de enrutamiento y clasificación con esquemas estrictos (97,50% de cumplimiento de esquema en Gauntlet 2.0).
+- Asistentes bilingües EN/PT-BR: atención al cliente o soporte interno para mercados de habla inglesa y brasileña, aprovechando el reparto equilibrado de idiomas.
+- Procesamiento de audio con decisión posterior: transcripción y razonamiento sobre llamadas o notas de voz mediante el proyector Whisper, por ejemplo en verificación de incidencias.
+- Análisis de documentos con imagen: extracción y decisión sobre capturas, formularios o tickets usando el proyector SigLIP2.
+- Despliegue local con Ollama/llama.cpp: al distribuirse en GGUF, puede ejecutarse en estaciones de trabajo sin infraestructura de GPU dedicada, útil para prototipos y entornos con requisitos de privacidad.
+- Evaluación de políticas y reglas de negocio: su enfoque en "decisiones" con esquema estricto encaja en motores de reglas que requieren salidas estructuradas y verificables.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen exclusivamente de la model card del autor; no se han verificado de forma independiente.
+Los datos provienen exclusivamente de la model card del autor; no se han contrastado de forma independiente.
 
-| Benchmark | Resultado |
-|---|---|
-| 14-Task DI Public Probe | 73,27 (base: 44,46) |
-| 5-Task DI Public Probe | 68,47 |
-| Unseen DI Public Probe | 68,00 |
-| Hanno DecisionBench (23.900 casos) | 77,06% |
-| Hanno DecisionBench, macro 43 tareas | 71,86% (ECE 0,0663) |
-| Gauntlet 2.0 (80 casos) | 88,75% (71/80) |
-| Gauntlet 2.0, esquema | 97,50% |
-| Gauntlet 2.0, twins | 6/7 |
+| Benchmark | Resultado | Referencia indicada |
+|---|---|---|
+| 14-Task DI Public Probe | 73,27 | Base (IFM/K2-Horizon-7B): 44,46 |
+| 5-Task DI | 68,47 | — |
+| Unseen DI | 68,00 | — |
+| Hanno DecisionBench (23.900 casos) | 77,06% | — |
+| Hanno DecisionBench macro (43 tareas) | 71,86% | ECE 0,0663 |
+| Gauntlet 2.0 (80 casos) | 88,75% (71/80) | — |
+| Gauntlet 2.0 esquema | 97,50% | — |
 
-No se han publicado resultados en benchmarks estándar de propósito general (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks generalistas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: para un modelo de 9,00B en GGUF, una cuantización Q4_K_M ronda los 5,5-6 GB; Q5_K_M en torno a 6,5-7 GB; Q8_0 aproximadamente 9,5-10 GB; FP16 en torno a 18 GB.
-- GPU recomendadas: para FP16, una A100 40 GB o H100; para cuantizaciones Q4/Q5, una RTX 4090 (24 GB) o RTX 3090 (24 GB) sobran; también cabe en GPUs de 8-12 GB con cuantizaciones agresivas (Q3/Q4).
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090 con cuantizaciones Q4 o Q5.
-- Opciones de despliegue: llama.cpp, Ollama (el autor incluye el tag `ollama`), y endpoints compatibles (tag `endpoints_compatible`). No se documenta soporte explícito de vLLM o TGI en la información disponible.
-- Latencia y throughput: no disponibles. El contexto de 512K implica un coste elevado de memoria KV en secuencias largas, por lo que conviene limitar la ventana efectiva en producción salvo que se use atención optimizada.
+- VRAM estimada para inferencia: con 9.000 millones de parámetros, en FP16 se requieren aproximadamente 18 GB de VRAM; en cuantizaciones GGUF de 8 bits, alrededor de 9-10 GB; en 4 bits, alrededor de 5-6 GB (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas: A100 o H100 para FP16 y contexto largo; RTX 4090 (24 GB) para FP16 ajustado o cuantizaciones de 8 bits.
+- Cabe en GPU de consumo: sí, en cuantizaciones de 4-8 bits en tarjetas con 8 GB o más (RTX 3060/4060 en adelante), con contexto reducido.
+- Opciones de despliegue: llama.cpp y Ollama de forma nativa (formato GGUF); vLLM y TGI no están confirmados en la información disponible.
+- Latencia y throughput: no disponibles. El contexto de 512K tokens implicará un coste de memoria KV elevado y degradación de velocidad si se usa completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kairos Phronesis 2.0 Maxi | 9,00B | 512K | Decisión calibrada + abstención, multimodal | Apache-2.0 | GGUF |
-| IFM/K2-Horizon-7B (base) | 9,00B | 512K | Modelo generalista base | no disponible | no disponible |
-| Modelos generalistas de 7-9B (p. ej. Llama 3.1 8B, Qwen2.5 7B) | 7-9B | 128K-32K según modelo | Generación general | licencias variables | safetensors, GGUF |
+| Kairos Phronesis 2.0 Maxi | 9,00B | 512K | Decisión calibrada, multimodal, bilingüe EN/PT | Apache-2.0 | GGUF en HF |
+| IFM/K2-Horizon-7B (base) | 9,00B (según autor) | 512K | Modelo generalista base | no disponible | HF |
+| Modelos de 7-9B generalistas (p. ej., Llama 3.1 8B, Qwen2.5 7B) | 7-9B | 128K-32K | Propósito general | Licencias variables | Amplia |
 
-La comparación directa con modelos generalistas no es del todo justa: Kairos Phronesis está especializado en decisión y calibración, mientras que los generalistas rinden mejor en benchmarks de conocimiento y código. No se dispone de comparaciones publicadas con otros modelos de decisión en la información disponible.
+La comparación con modelos generalistas es limitada porque Kairos Phronesis 2.0 Maxi está especializado en decisiones y no publica resultados en benchmarks estándar. No se dispone de alternativas directamente comparables en el nicho de "decision engines" calibrados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al entrenarse con datos bilingües EN/PT-BR, puede presentar sesgos culturales de esos mercados.
-- Riesgo de alucinación: aunque el modelo incorpora abstención activa, no está garantizado que se abstenga en todos los casos de incertidumbre; la calibración reportada (ECE 0,0663) es una media y puede degradarse fuera de distribución.
-- Limitaciones de contexto o idioma: solo se declaran inglés y portugués de Brasil; no se garantiza un rendimiento aceptable en castellano ni en otros idiomas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero los proyectores multimodales tienen sus propias licencias (Whisper MIT, SigLIP2 Apache-2.0), que deben respetarse por separado.
-- Caveat de producción: los benchmarks provienen del autor y no han sido verificados de forma independiente; conviene reproducirlos en el dominio propio antes de desplegar.
-- Contexto de 512K: útil en teoría, pero el coste de memoria KV y la degradación de atención en ventanas muy largas hacen recomendable validar el comportamiento real con secuencias extensas.
-- Repo de 59,2 GB: el tamaño del repositorio sugiere múltiples cuantizaciones; conviene descargar solo el archivo GGUF necesario.
-- Fecha de creación del repo (2026-12-07): inusualmente futura respecto a la fecha actual; verificar la procedencia y el estado del modelo antes de usarlo en producción.
+- Los benchmarks son autoinformados por el autor y no se han verificado de forma independiente; deben tomarse con cautela.
+- El modelo solo declara soporte de inglés y portugués de Brasil; no se garantiza un rendimiento fiable en castellano u otros idiomas.
+- La ventana de 512K tokens es una declaración de la model card; el rendimiento real en contextos muy largos no está documentado y el coste de memoria KV puede ser prohibitivo.
+- Riesgo de alucinación inherente a los modelos de 9B; la calibración y la abstención activa mitigan pero no eliminan este riesgo.
+- Sesgos conocidos: no disponibles en la información proporcionada; al entrenarse con datos bilingües EN/PT-BR puede heredar sesgos de esas fuentes.
+- La licencia Apache-2.0 permite uso comercial, pero los componentes multimodales tienen licencias propias (Whisper MIT, SigLIP2 Apache-2.0) que conviene revisar por separado.
+- El pipeline de entrenamiento (CoT-to-logit, GRPO/RLVR) no está documentado en detalle, lo que dificulta la reproducibilidad.
+- El modelo base IFM/K2-Horizon-7B tiene poca información pública; conviene evaluar su procedencia y licencia antes de producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Walkowicz/kairos-phronesis-2.0-maxi
+- Hugging Face: https://huggingface.co/Walkowicz/kairos-phronesis-2.0-maxi
 - Modelo base: https://huggingface.co/IFM/K2-Horizon-7B
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
 - Whisper-large-v3-turbo: https://huggingface.co/openai/whisper-large-v3-turbo
 - SigLIP2-SO400M: https://huggingface.co/google/siglip2-so400m-patch14-384
-
-No se han encontrado en la información proporcionada papers, blogs del autor ni demos adicionales.
+- llama.cpp: https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com
+- No se han encontrado papers, blogs o demos adicionales en la información disponible.

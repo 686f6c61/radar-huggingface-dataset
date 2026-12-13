@@ -2,113 +2,113 @@
 
 ## Resumen
 
-ForceEdit 3D-PAB es una técnica de edición de vídeo multi-turno zero-shot y sin entrenamiento (training-free), publicada por el autor ming0531 como parte de la colección ForceEdit. No es un modelo de pesos nuevos, sino un método de inferencia que se aplica sobre backbones de difusión de vídeo existentes: Wan2.2-5B (a través de Lucy-Edit-Dev, 81 fotogramas) y LTX-2.5 22B (a través de EditAnything v2, 73 fotogramas). El repositorio no redistribuye pesos; el paquete `forceedit` orquesta sesiones de edición encadenadas sobre modelos base descargados por separado.
+ForceEdit 3D-PAB es una técnica de edición de vídeo multi-turno zero-shot y training-free publicada por ming0531 (Chia-Ming Lee y colaboradores) bajo licencia Apache 2.0. No se trata de un modelo con pesos propios: es un método de inferencia (3D Progressive Anchor Blending) que se aplica sobre backbones de difusión vídeo-a-vídeo existentes, concretamente Wan2.2-5B (variante `Lucy-Edit-Dev`, 81 fotogramas) y LTX-2.5 22B (variante `EditAnything v2`, 73 fotogramas). El repositorio de Hugging Face ocupa 0.0 GB porque no redistribuye pesos: los pesos oficiales de Revelio Video se descargan desde `chih-hao-lin/revelio-ltx2-editanything`.
 
-El problema que aborda es el colapso espacial y el parpadeo temporal que aparecen al encadenar decenas o cientos de ediciones sucesivas sobre un mismo vídeo: cada turno reintroduce ruido y desplaza los anclajes visuales. 3D-PAB (Progressive Anchor Blending) mantiene anclas 3D progresivas entre turnos, con un coeficiente `lambda_anchor` (por defecto 0,90) y dos modos de paso entre turnos: `pixel` (re-codificación) y `latent` (paso 3D-VAE cerrado en una sola sesión). El resultado reportado es estabilidad hasta 100 turnos con VRAM constante.
+El problema que resuelve es la degradación acumulada en cadenas de edición de vídeo de muchos turnos: colapso espacial y parpadeo temporal (flicker) cuando se encadenan decenas o cientos de ediciones sobre el mismo clip. 3D-PAB ancla progresivamente las representaciones latentes entre turnos para mantener la coherencia, y además es composable de forma ortogonal con Revelio Video, logrando aceleraciones de 1.78×–1.83× en el tiempo del DiT con un VRAM prácticamente constante.
 
-La relevancia actual es doble: por un lado, demuestra que se puede escalar la edición multi-turno sin reentrenar ni añadir LoRAs de vídeo; por otro, es composable de forma ortogonal con Revelio Video (sparse editing), logrando aceleraciones de 1,78×–1,83× en el tiempo del DiT con una calidad que, según la model card, supera a Revelio en solitario en PSNR a 100 turnos (27,63 frente a 8,40). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y un tamaño de 0,0 GB.
+Es relevante ahora porque permite edición de vídeo multi-turno de hasta 100 turnos sin reentrenar ni añadir LoRAs, sobre dos familias de modelos abiertas ampliamente usadas (Wan y LTX-Video), y porque su combinación con sparse editing (Revelio) reduce los tokens activos al 18.6 % manteniendo o mejorando la fidelidad respecto al método denso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Método de inferencia sobre backbones DiT de difusión de vídeo (rectified flow); no es un modelo con pesos propios |
-| Parametros totales | No disponible (depende del backbone: Wan2.2-5B o LTX-2.5 22B) |
+| Arquitectura | Método de inferencia (anchor blending) sobre backbones DiT de difusión vídeo (rectified flow); no es un modelo con arquitectura propia |
+| Parametros totales | Depende del backbone: 5B (Wan2.2 `Lucy-Edit-Dev`) o 22B (LTX-2.5 `EditAnything v2`) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible; ventana de vídeo de 81 fotogramas (Wan2.2-5B) y 73 fotogramas (LTX-2.5 22B) |
+| Longitud de contexto | 81 fotogramas (Wan2.2-5B) o 73 fotogramas (LTX-2.5 22B) por clip |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (el modelo opera sobre vídeo e instrucciones de texto; no se declaran idiomas) |
+| Idiomas soportados | No disponible (la edición es sobre vídeo; los prompts del ejemplo están en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible; el repo no redistribuye pesos (0,0 GB) y descarga los pesos base desde `chih-hao-lin/revelio-ltx2-editanything` |
-| Modelos base | Lightricks/LTX-2.5, decart-ai/Lucy-Edit-Dev |
-| Pipeline | video-to-video |
-| Modos de paso entre turnos | pixel (re-codificación) y latent (3D-VAE cerrado) |
-| Hiperparámetro principal | `lambda_anchor` = 0,90 (por defecto) |
+| Formato de pesos | No redistribuye pesos; consume pesos de los backbones (formato del backbone correspondiente) |
 
 ## Arquitectura y entrenamiento
 
-3D-PAB no entrena ningún parámetro. Es un esquema de muestreo que se inserta en el bucle de difusión de un backbone DiT de vídeo con rectified flow. En cada turno de edición, el método mezcla progresivamente anclas 3D derivadas de los turnos anteriores con la trayectoria de muestreo actual, de modo que la información espacial y temporal de las ediciones previas se preserva y no se degrada acumulativamente. El coeficiente `lambda_anchor` controla el peso de esas anclas. El paso entre turnos puede hacerse en espacio de píxeles (re-codificando el vídeo editado con el VAE) o en espacio latente (manteniendo una única sesión 3D-VAE cerrada, lo que evita la pérdida de re-codificación).
+ForceEdit 3D-PAB no entrena ningún parámetro: es un procedimiento de inferencia training-free que opera sobre el proceso de difusión de un backbone vídeo-a-vídeo basado en rectified flow (Wan2.2-5B y LTX-2.5 22B). La innovación central es el Progressive Anchor Blending (PAB) en 3D, que mezcla las representaciones del clip original (ancla) con las del clip editado de forma progresiva a lo largo de la cadena de turnos, con un coeficiente configurable `lambda_anchor` (0.90 en el ejemplo de la model card). Esto evita que el error se acumule turno tras turno y elimina el colapso espacial y el parpadeo temporal en cadenas largas.
 
-La innovación destacable es la composición ortogonal con Revelio Video, un método de edición dispersa (sparse editing) que activa solo una fracción de tokens. Al combinar Revelio con 3D-PAB se reduce el porcentaje de tokens activos al 18,6 % (13,3 % a 100 turnos) y el tiempo del DiT de 7,48 s a 4,20 s (1,78×), manteniendo la VRAM en 25,5 GiB (24,5 GiB a 100 turnos). No se especifican en la información disponible el número de tokens de entrenamiento ni la composición del dataset, porque no hay entrenamiento implicado.
+El método admite dos modos de paso de información entre turnos: `pixel` (re-codificación a píxeles, por defecto) y `latent` (paso 3D-VAE en sesión cerrada, marcado con asterisco en los benchmarks). Además es ortogonalmente composable con Revelio Video: la combinación `Revelio + 3D-PAB` aplica sparse editing (solo el 18.6 % de tokens activos) sobre el anclaje progresivo, reduciendo el tiempo del DiT de 7.48 s a 4.20 s (1.78×) y bajando el VRAM de 22.4 GiB a 25.5 GiB en el caso denso de referencia. No se documentan datos de entrenamiento, número de tokens ni etapas de RLHF/DPO porque el método no entrena.
 
 ## Capacidades
 
-- Edición de vídeo multi-turno zero-shot: aplicación de instrucciones de texto sucesivas sobre un clip manteniendo identidad y coherencia espacial.
-- Estabilidad a largo plazo: la model card reporta ausencia de colapso espacial y de parpadeo temporal hasta 100 turnos.
-- Composición con sparse editing: integración nativa con Revelio Video para acelerar la inferencia del DiT.
-- Dos modos de paso entre turnos: `pixel` (re-codificación) y `latent` (3D-VAE cerrado en una sola sesión).
-- Compatibilidad con dos backbones: Wan2.2-5B (81 fotogramas) y LTX-2.5 22B (73 fotogramas).
-- API de sesión encadenada: `ForceEditRevelioVideoSession` con `run_chain` para aplicar una lista de prompts de edición y `save_current` para exportar el resultado.
-- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni multilingüismo.
+- Edición de vídeo multi-turno zero-shot: cadenas de hasta 100 turnos sobre el mismo clip sin reentrenar.
+- Edición guiada por prompt de texto en inglés, manteniendo regiones no editadas (p. ej. "keeping the painter and studio unchanged").
+- Coherencia espacial y temporal sostenida: PSNR y SSIM altos a T10 y T100, con flicker reducido.
+- Composición con sparse editing vía Revelio Video para acelerar la inferencia del DiT.
+- Dos modos de paso entre turnos: re-codificación a píxeles (`pixel`) y latente (`latent`, 3D-VAE).
+- Compatibilidad nativa con los backbones Wan2.2-5B (`Lucy-Edit-Dev`) y LTX-2.5 22B (`EditAnything v2`).
+- API de sesión (`ForceEditRevelioVideoSession`) con `run_chain` para encadenar ediciones y `save_current` para exportar el clip resultante.
+- No se documentan capacidades de tool calling, agentes, audio ni thinking mode.
 
 ## Casos de uso
 
-- Postproducción de vídeo publicitario: aplicar cambios sucesivos de producto, color de fondo o vestuario sobre un mismo plano sin re-renderizar desde cero, aprovechando la estabilidad a 100 turnos para iterar con el cliente.
-- Edición de material de archivo para documentales: modificar elementos concretos (un cuadro, un cartel, una prenda) turno a turno manteniendo intactos el resto de píxeles y la iluminación original.
-- Prototipado rápido en estudios de animación: encadenar variaciones de una escena (estación del año, hora del día, estado del cielo) sobre el mismo clip base con VRAM constante en una sola GPU de 24 GiB.
-- Generación de variantes A/B para marketing: producir varias versiones de un mismo anuncio cambiando un único elemento por turno y comparar métricas de retención sin reentrenar nada.
-- Previsualización de VFX en pipelines de cine: insertar o sustituir elementos en un plano de referencia para validar dirección de arte antes del render final, con aceleración de 1,78× si se compone con Revelio.
-- Investigación en edición de vídeo: banco de pruebas para estudiar el colapso multi-turno y comparar métodos de anclaje (vanilla, 3D Emu Edit, Revelio, 3D-PAB) sobre los mismos backbones.
-- Automatización de contenido para redes: aplicar una cadena de ediciones predefinidas (cambiar fondo, añadir texto, variar paleta) sobre clips cortos en un servicio batch.
+- Postproducción de vídeo iterativa: un editor aplica decenas de cambios sucesivos (iluminación, vestuario, fondo) sobre el mismo plano sin que el clip se degrade, gracias al anclaje progresivo que mantiene PSNR en torno a 24 dB a T100 en LTX-2.5.
+- Prototipado rápido de variantes creativas: con `run_chain` se generan varias versiones de una misma escena (por ejemplo, cambiar el cuadro del pintor por un paisaje montañoso y luego por un bosque otoñal) conservando el resto del encuadre.
+- Edición de vídeo en producción con presupuesto de VRAM ajustado: sobre LTX-2.5 22B el método denso cabe en 22.4 GiB y la variante Revelio + 3D-PAB en 25.5 GiB, lo que permite desplegarlo en una única GPU de 24–32 GiB.
+- Aceleración de pipelines de edición existentes: al componerse con Revelio Video se obtiene 1.78× de speed-up en el DiT con solo el 18.6 % de tokens activos, útil para lotes grandes de clips.
+- Investigación en edición de vídeo multi-turno: sirve como baseline training-free reproducible para comparar estrategias de anclaje (pixel vs latent) y de sparse editing.
+- Demostraciones interactivas: la model card enlaza un Space de Hugging Face que permite probar la edición encadenada sin infraestructura propia.
+- Restauración y corrección de clips cortos: con 73–81 fotogramas por clip, encaja en corrección de planos publicitarios, clips de redes sociales o secuencias de animación.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card (Tabla 3), re-codificación en píxeles salvo donde se indica `latent`:
+Datos de la model card (Tabla 3, re-codificación a píxeles y latente):
 
-| Backbone | Método | Paso | T10 PSNR | T10 SSIM | T10 Flicker | T100 PSNR | T100 Flicker | VRAM pico |
+| Backbone | Metodo | Passing | T10 PSNR | T10 SSIM | T10 Flicker | T100 PSNR | T100 Flicker | Peak VRAM |
 |---|---|---|---:|---:|---:|---:|---:|---:|
-| Wan2.2-5B (81f) | Vanilla | Pixel | 18,14 | 0,532 | 4,52 | — | — | 33,7 GiB |
-| Wan2.2-5B (81f) | ForceEdit 3D-PAB | Pixel | 28,27 | 0,923 | 2,66 | — | — | 33,8 GiB |
-| LTX-2.5 22B (73f) | Vanilla | Pixel | 12,35 | 0,758 | 8,29 | 8,58 | 19,39 | 22,4 GiB |
-| LTX-2.5 22B (73f) | 3D Emu Edit | Pixel | 15,37 | 0,814 | 6,59 | 24,57 | 2,84 | 22,4 GiB |
-| LTX-2.5 22B (73f) | Revelio Video (oficial) | Pixel | 15,53 | 0,803 | 7,20 | 8,40 | 31,71 | 25,7 GiB |
-| LTX-2.5 22B (73f) | ForceEdit 3D-PAB | Pixel | 18,71 | 0,902 | 4,80 | 24,43 | 2,59 | 22,4 GiB |
-| LTX-2.5 22B (73f) | Revelio* Video | Latent* | 17,30 | 0,848 | 6,81 | 26,12 | 2,54 | 25,7 GiB |
-| LTX-2.5 22B (73f) | ForceEdit* 3D-PAB* | Latent* | 18,94 | 0,902 | 5,07 | 24,45 | 2,63 | 22,4 GiB |
+| Wan2.2-5B (`Lucy-Edit-Dev`, 81f) | Vanilla | Pixel | 18.14 | 0.532 | 4.52 | — | — | 33.7 GiB |
+| Wan2.2-5B | ForceEdit 3D-PAB | Pixel | 28.27 | 0.923 | 2.66 | — | — | 33.8 GiB |
+| LTX-2.5 22B (`EditAnything v2`, 73f) | Vanilla | Pixel | 12.35 | 0.758 | 8.29 | 8.58 | 19.39 | 22.4 GiB |
+| LTX-2.5 22B | 3D Emu Edit | Pixel | 15.37 | 0.814 | 6.59 | 24.57 | 2.84 | 22.4 GiB |
+| LTX-2.5 22B | Revelio Video (oficial) | Pixel | 15.53 | 0.803 | 7.20 | 8.40 | 31.71 | 25.7 GiB |
+| LTX-2.5 22B | ForceEdit 3D-PAB | Pixel | 18.71 | 0.902 | 4.80 | 24.43 | 2.59 | 22.4 GiB |
+| LTX-2.5 22B | Revelio* Video | Latent* | 17.30 | 0.848 | 6.81 | 26.12 | 2.54 | 25.7 GiB |
+| LTX-2.5 22B | ForceEdit* 3D-PAB* | Latent* | 18.94 | 0.902 | 5.07 | 24.45 | 2.63 | 22.4 GiB |
 
-Composición ortogonal Revelio + 3D-PAB (Tabla 30b, LTX-2.5 22B, 8 pasos, 73 fotogramas):
+Composición ortogonal con Revelio Video (Tabla 30b, LTX-2.5 22B, 8 pasos, 73f):
 
-| Método | Tiempo DiT (aceleración) | Tokens activos | VRAM | T10 PSNR | T10 LPIPS | T100 PSNR | T100 LPIPS / Flicker |
+| Metodo | Tiempo DiT (speed-up) | Tokens activos | VRAM | T10 PSNR | T10 LPIPS | T100 PSNR | T100 LPIPS / Flicker |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Dense 3D-PAB (ref.) | 7,48 s (1,00×) | 100,0 % | 22,4 GiB | 18,71 | 0,1041 | 24,43 | 0,0184 / 2,59 |
-| Revelio Video (oficial, pixel) | 4,21 s (1,77×) | 18,8 % | 25,7 GiB | 15,53 | 0,2044 | 8,40 | 0,3572 / 31,71 |
-| Revelio + 3D-PAB | 4,20 s (1,78×); 4,08 s (1,83×) a T100 | 18,6 %; 13,3 % a T100 | 25,5 GiB; 24,5 GiB a T100 | 17,81 | 0,1250 | 27,63 | 0,0140 / 2,39 |
+| Dense 3D-PAB (ref.) | 7.48 s (1.00×) | 100.0% | 22.4 GiB | 18.71 | 0.1041 | 24.43 | 0.0184 / 2.59 |
+| Revelio Video (oficial, pixel) | 4.21 s (1.77×) | 18.8% | 25.7 GiB | 15.53 | 0.2044 | 8.40 | 0.3572 / 31.71 |
+| Revelio + 3D-PAB | 4.20 s (1.78×), 4.08 s (1.83×) a T100 | 18.6% (13.3% a T100) | 25.5 GiB (24.5 GiB a T100) | 17.81 | 0.1250 | 27.63 | 0.0140 / 2.39 |
 
 ## Requisitos de hardware
 
-- VRAM pico reportada: 22,4 GiB con 3D-PAB denso sobre LTX-2.5 22B; 33,8 GiB sobre Wan2.2-5B; 25,5 GiB al componer con Revelio Video (24,5 GiB a 100 turnos).
-- GPU recomendadas: A100 40/80 GB, H100 80 GB para los backbones de mayor tamaño; una RTX 4090 (24 GB) queda al límite para LTX-2.5 22B con 3D-PAB denso (22,4 GiB) y no cabe para Wan2.2-5B (33,8 GiB).
-- Consumer GPU: solo viable con LTX-2.5 22B y cuantización o descarga parcial; no hay datos de cuantización publicados.
-- Opciones de despliegue: paquete Python `forceedit` (módulo `video_pab.py`) junto con la librería oficial `revelio`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un pipeline de difusión de vídeo).
-- Latencia: 4,20 s por paso de DiT con Revelio + 3D-PAB frente a 7,48 s en denso (8 pasos, 73 fotogramas, LTX-2.5 22B). No se publica throughput agregado ni latencia extremo a extremo del pipeline completo.
+- VRAM estimada: 22.4 GiB para el método denso sobre LTX-2.5 22B; 25.5 GiB para Revelio + 3D-PAB (24.5 GiB a T100); 33.7–33.8 GiB sobre Wan2.2-5B con clips de 81 fotogramas.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para el backbone de 22B; en consumer, una RTX 4090 de 24 GB queda justa para LTX-2.5 denso (22.4 GiB) y no cabe para Wan2.2-5B con 81 fotogramas (33.8 GiB).
+- Cabe en consumer GPU: sí para LTX-2.5 22B en RTX 4090 (24 GB) en modo denso; no para Wan2.2-5B a 81 fotogramas.
+- Opciones de despliegue: paquete `forceedit` (GitHub `ming053l/ForceEdit`) junto con `revelio` (`chih-hao-lin/revelio`); API de sesión `ForceEditRevelioVideoSession`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a difusión vídeo).
+- Latencia y throughput: 7.48 s por paso de DiT en denso (8 pasos, 73f); 4.20 s con Revelio + 3D-PAB (1.78×) y 4.08 s a T100 (1.83×).
 
 ## Comparativa con modelos similares
 
-| Modelo / método | Tipo | Parámetros | Ventana de vídeo | T100 PSNR (LTX-2.5) | Licencia | Disponibilidad |
-|---|---|---|---:|---:|---|---|
-| ForceEdit 3D-PAB | Método training-free sobre backbone | Depende del backbone (5B / 22B) | 73–81 fotogramas | 24,43 (denso); 27,63 (con Revelio) | Apache 2.0 | Repo de código + pesos base por separado |
-| Revelio Video | Sparse editing sobre LTX-2.5 | 22B (backbone) | 73 fotogramas | 8,40 (pixel); 26,12 (latent) | No disponible en la información | `chih-hao-lin/revelio-ltx2-editanything` |
-| 3D Emu Edit | Edición multi-turno sobre LTX-2.5 | 22B (backbone) | 73 fotogramas | 24,57 | No disponible en la información | No disponible |
-| Vanilla (sin anclaje) | Línea base | 22B (backbone) | 73 fotogramas | 8,58 | No aplica | No aplica |
+| Metodo | Backbone | Parametros | Contexto (fotogramas) | T10 PSNR | T100 PSNR | Licencia | Entrenamiento |
+|---|---|---|---:|---:|---:|---|---|
+| ForceEdit 3D-PAB | LTX-2.5 22B | 22B | 73 | 18.71 | 24.43 | Apache 2.0 | Training-free |
+| Revelio Video (oficial) | LTX-2.5 22B | 22B | 73 | 15.53 | 8.40 | No disponible | Sparse editing |
+| 3D Emu Edit | LTX-2.5 22B | 22B | 73 | 15.37 | 24.57 | No disponible | No disponible |
+| ForceEdit 3D-PAB | Wan2.2-5B (`Lucy-Edit-Dev`) | 5B | 81 | 28.27 | — | Apache 2.0 | Training-free |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos (0,0 GB): es una implementación de método, no un modelo autónomo. Requiere descargar los backbones LTX-2.5, Lucy-Edit-Dev y, opcionalmente, Revelio Video.
-- Los resultados de benchmarks provienen exclusivamente de la model card del autor; no hay validación independiente ni revisión por pares publicada en la información disponible.
-- Solo se han evaluado dos backbones concretos (Wan2.2-5B y LTX-2.5 22B); no hay evidencia de generalización a otros modelos de difusión de vídeo.
-- El modo `latent` requiere una única sesión 3D-VAE cerrada; el modo `pixel` reintroduce pérdida por re-codificación, lo que puede afectar a la fidelidad en cadenas muy largas.
-- Riesgo de alucinación visual: al ser un método de edición guiado por texto, puede modificar regiones no solicitadas si `lambda_anchor` es demasiado bajo; el valor por defecto (0,90) prioriza la preservación sobre la flexibilidad de edición.
-- No se declaran sesgos demográficos, culturales ni lingüísticos; los prompts de la model card están en inglés y no se especifican idiomas soportados.
-- Requisitos de VRAM elevados para uso en consumer GPU; no hay datos de cuantización publicados que permitan reducir la huella.
-- Licencia Apache 2.0 para el código del método, pero la licencia de los backbones (LTX-2.5, Lucy-Edit-Dev, Revelio) debe verificarse por separado antes de uso comercial.
-- Proyecto con 0 descargas y 0 likes en el momento de la consulta: madurez y soporte comunitario no verificables.
+- No es un modelo autónomo: requiere descargar y ejecutar los backbones Wan2.2-5B o LTX-2.5 22B, con sus propios requisitos de VRAM y licencias.
+- Los pesos de Revelio Video no se redistribuyen en este repositorio; se obtienen de `chih-hao-lin/revelio-ltx2-editanything` y quedan sujetos a su licencia.
+- Longitud de clip limitada a 73–81 fotogramas por edición; no se documenta soporte para vídeos más largos.
+- Los prompts de ejemplo están en inglés; no se declaran idiomas soportados ni evaluación multilingüe.
+- Riesgo de alucinación visual: como todo modelo de difusión, puede introducir cambios no solicitados en regiones que el prompt pide conservar.
+- El modo `latent` obtiene mejores métricas a T10 pero ligeramente peores a T100 frente al modo `pixel` en flicker (2.63 vs 2.59); la elección del modo afecta al resultado.
+- El rendimiento depende fuertemente del backbone y del número de pasos (los benchmarks usan 8 pasos); no se documentan resultados con otros valores.
+- La licencia Apache 2.0 cubre este repositorio, pero el uso comercial combinado con Revelio o con los backbones debe verificarse por separado.
+- No se han publicado datos sobre sesgos, robustez frente a prompts adversarios ni evaluación cualitativa independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ming0531/ForceEdit-Video-3D-PAB
+- Paper (arXiv 2612.16323): https://arxiv.org/abs/2612.16323
+- Project page: https://ming053l.github.io/ForceEdit/
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/ming0531/ForceEdit
 - Colección ForceEdit: https://huggingface.co/collections/ming0531/forceedit-6b1a75d1be8386b11617dc6f
-- Página del proyecto: https://ming053l.github.io/ForceEdit/
-- Código en GitHub (`forceedit/video_pab.py`): https://github.com/ming053l/ForceEdit
+- Código en GitHub: https://github.com/ming053l/ForceEdit
 - Pesos de Revelio Video: https://huggingface.co/chih-hao-lin/revelio-ltx2-editanything
-- Modelo base LTX-2.5: https://huggingface.co/Lightricks/LTX-2.5
-- Modelo base Lucy-Edit-Dev: https://huggingface.co/decart-ai/Lucy-Edit-Dev
+- Código de Revelio: https://github.com/chih-hao-lin/revelio
+- Backbone LTX-2.5: https://huggingface.co/Lightricks/LTX-2.5
+- Backbone Lucy-Edit-Dev: https://huggingface.co/decart-ai/Lucy-Edit-Dev

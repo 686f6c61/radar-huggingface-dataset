@@ -2,53 +2,63 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-GGUF es una cuantizacion en formato GGUF del modelo Qwen/Qwen3.8-27B, un transformer multimodal de 27.320.697.856 parametros (27,3 mil millones) desarrollado originalmente por el equipo Qwen de Alibaba. El autor de esta variante, hletrd, ha aplicado una tecnica de "abliteration" (eliminacion de la direccion de rechazo de los pesos) y ha publicado el resultado en diez niveles de cuantizacion distintos, desde Q8_0 (29,0 GB) hasta Q2_K (9,9 GB), junto con dos proyectores de vision (mmproj) en F16 y Q8_0.
+Qwen3.8-27B-Uncensored-GGUF es una version cuantizada en formato GGUF del modelo Qwen/Qwen3.8-27B, un transformer denso de 27.320.697.856 parametros (27,3 mil millones) desarrollado originalmente por el equipo Qwen de Alibaba. El autor del repositorio, hletrd, ha aplicado una edicion de pesos conocida como abliteration: la direccion de rechazo se elimina de los pesos en la capa 38, afectando a 134 tensores, de modo que el modelo responde a muchas peticiones que el original declina. El resultado se distribuye en diez niveles de cuantizacion para llama.cpp, con tamanos que van de 9,9 GB (Q2_K) a 29,0 GB (Q8_0), e incluye un proyector multimodal (mmproj) que habilita la entrada de imagenes.
 
-El modelo resuelve un problema concreto: permitir la ejecucion local de un modelo de 27B con capacidades de vision y lenguaje en hardware de consumo, manteniendo la mayor parte de la calidad del original. La variante "uncensored" reduce los rechazos del modelo base, de modo que responde a solicitudes que el original declina, algo relevante para investigacion sobre alineamiento, generacion creativa sin restricciones y entornos donde el filtrado previo resulta problematico.
+El modelo resuelve el problema de quien necesita ejecutar localmente un LLM multimodal de ~27B con contexto largo y sin las restricciones de rechazo del modelo base, manteniendo una divergencia KL muy baja respecto a los pesos BF16 editados. Es relevante ahora porque el ecosistema llama.cpp permite desplegarlo en GPU de consumo (una RTX 4090 de 24 GB mueve Q4_K_M con 32K de contexto) y porque el autor publica mediciones de tasa de rechazo y de fidelidad de cuantizacion, algo poco habitual en repositorios de modelos abliterated.
 
-Es relevante ahora porque combina tres factores poco habituales: pesos abiertos con licencia Apache 2.0 (uso comercial permitido), soporte multimodal imagen-texto y una matriz de importancia (imatrix) de 512 tokens publicada junto con los archivos, lo que permite cuantizaciones de baja precision con perdida de calidad medida y documentada. El contexto maximo soportado segun la tabla de hardware del autor es de 256K tokens, aunque no se especifica en la model card la longitud de contexto nativa del modelo base.
+La ficha se centra en el artefacto GGUF publicado, no en el modelo base original, del que solo se conoce la referencia Qwen/Qwen3.8-27B. Los datos de arquitectura interna, composicion del dataset de entrenamiento y benchmarks de capacidades del modelo base no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); no se detalla en la informacion disponible si es denso o MoE |
-| Parametros totales | 27.320.697.856 (27,3B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | Hasta 256K segun la tabla de hardware del autor; contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, IQ3_M, IQ3_S, Q2_K; proyectores de vision en F16 y Q8_0 |
-| Idiomas soportados | Ingles (en) y coreano (ko) declarados en la model card |
+| Arquitectura | Transformer denso (modelo base Qwen/Qwen3.8-27B); pesos editados por abliteration (direccion de rechazo eliminada en la capa 38, 134 tensores) |
+| Parametros totales | 27.320.697.856 (27,3 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | hasta 256K segun hardware (32K en 24 GB, 128K en 48 GB, 256K en 80 GB o mas) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, IQ3_M, IQ3_S, Q2_K; proyector mmproj en F16 y Q8_0 |
+| Idiomas soportados | en, ko |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); incluye archivos mmproj para vision e imatrix |
+| Formato de pesos | GGUF (llama.cpp); imatrix incluida (Qwen3.8-27B-Uncensored.imatrix, 27,30 MB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base Qwen3.8-27B (si es un transformer denso, un MoE o una arquitectura hibrida), ni los datos de entrenamiento, el numero de tokens, la composicion del dataset o las fases de RLHF/DPO. Lo que si se documenta es el proceso de post-procesado aplicado por hletrd: se ha eliminado la "direccion de rechazo" de los pesos (abliteration), se han convertido a GGUF y se han cuantizado con llama.cpp en el commit `cd959bae99ff4bed22bef2604f45241c09bbb8c8`.
+El modelo base es un transformer denso de 27,3 mil millones de parametros con capacidad multimodal image-text-to-text, segun la pipeline tag del repositorio. Sobre esos pesos, hletrd aplica una edicion de abliteration: se calcula una direccion de rechazo y se elimina de los pesos en la capa 38, modificando 134 tensores. El autor reporta que la divergencia KL de los pesos BF16 editados frente al original es de 0,036698 en WikiText-2 (91,55% de acuerdo top-1), 0,054549 en Chat (93,79%) y 0,070538 en un conjunto held-out (91,05%), lo que indica que la edicion altera el comportamiento de rechazo sin degradar de forma apreciable la distribucion de salida.
 
-Las cinco cuantizaciones nuevas (Q2_K, IQ3_S, IQ3_M, Q3_K_M, IQ4_XS, Q4_K_S) emplean mapas de tipo por tensor obtenidos de una "escalera de precision mixta" buscada especificamente para Qwen3.8-27B, calibrada con la matriz de importancia publicada `Qwen3.8-27B-Uncensored.imatrix` (512 tokens, 27,30 MB). Los pesos MTP (multi-token prediction) no estan calibrados, por lo que el autor recomienda decodificacion plana con MTP desactivado. La model card menciona que el modelo base dispone de modo de razonamiento (thinking) activable o desactivable mediante `enable_thinking`, y que la variante uncensored conserva esa capacidad.
+La cuantizacion se realizo con llama.cpp en el commit cd959bae99ff4bed22bef2604f45241c09bbb8c8. Los cinco niveles nuevos (Q2_K, IQ3_S, IQ3_M, Q3_K_M, IQ4_XS, Q4_K_S) usan mapas de tipo por tensor obtenidos de una escalera de precision mixta buscada especificamente para Qwen3.8-27B, calibrada con la importance matrix publicada de 512 tokens. Los pesos MTP (multi-token prediction) quedan sin calibrar, por lo que el autor recomienda decodificacion simple con MTP desactivado. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y coreano.
-- Entrada de imagenes (pipeline image-text-to-text) mediante los proyectores mmproj incluidos; permite describir, analizar y razonar sobre imagenes.
-- Modo de razonamiento (thinking) activable o desactivable por peticion mediante `--chat-template-kwargs '{"enable_thinking":false}'`.
-- Respuestas a solicitudes que el modelo base rechaza, gracias a la eliminacion de la direccion de rechazo.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No se documenta en la informacion disponible soporte explicito de tool calling, function calling ni capacidades de agente multi-paso; tampoco se confirman capacidades de audio.
+- Generacion de texto conversacional multi-turno con plantilla de chat Jinja (`--jinja` en llama.cpp).
+- Entrada de imagenes mediante el proyector mmproj (pipeline image-text-to-text): hay que anadir `--mmproj mmproj-Qwen3.8-27B-Uncensored-F16.gguf`.
+- Modo de razonamiento (thinking) activable o desactivable; con `--chat-template-kwargs '{"enable_thinking":false}'` se responde directamente sin la pasada de razonamiento.
+- Reduccion drastica de rechazos: en HarmBench-200 la tasa de rechazo baja del 99,0% (198/200) en el original al 6,0% (12/200) en la version editada; con thinking activo, de 46/46 a 0/22 en respuestas cerradas.
+- Capacidades multilingues limitadas a ingles y coreano segun los metadatos del repositorio.
+- Compatibilidad con endpoints (tag endpoints_compatible) y con el ecosistema llama.cpp (llama-cli, llama-server).
+- No se documentan en la informacion disponible capacidades de tool calling, function calling ni comportamiento agentico multi-paso.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como cambia el comportamiento al eliminar la direccion de rechazo, comparando respuestas contra el Qwen3.8-27B original en el mismo hardware.
-- Generacion creativa sin filtros: escritura de ficcion, guiones o narrativa que aborde temas sensibles sin las negativas del modelo base, ejecutandose en local con Q4_K_M en una RTX 4090.
-- Analisis de imagenes en local: con el mmproj F16 y un Q4_K_M, se pueden procesar capturas, diagramas o fotografias en una estacion de trabajo con 24 GB de VRAM sin enviar datos a la nube.
-- Despliegue en hardware de consumo: la cuantizacion Q4_K_M (16,6 GB) cabe en una RTX 4090 o RTX 3090 con 32K de contexto, lo que permite servir un modelo de 27B multimodal en una sola GPU de gama alta para consumo.
-- Procesamiento de documentos largos: con Q8_0 en una H100 o en un Mac Studio con memoria unificada, se alcanzan 256K de contexto para resumir o extraer informacion de expedientes extensos.
-- Entornos con requisitos de privacidad: al ejecutarse integramente en llama.cpp sobre hardware propio, es adecuado para datos medicos, legales o internos que no pueden salir de la organizacion.
-- Evaluacion comparativa de cuantizaciones: la publicacion de la imatrix y de las metricas KL/top-1 por archivo permite a un equipo elegir el nivel de cuantizacion segun su presupuesto de memoria y su tolerancia a la perdida de calidad.
+- Despliegue local en estacion de trabajo con GPU de consumo: con una RTX 4090 o RTX 3090 de 24 GB se carga Q4_K_M (16,6 GB) y se opera con 32K de contexto, suficiente para asistentes de codigo o analisis de documentos largos sin depender de la nube.
+- Procesamiento de documentos con imagenes: el proyector mmproj permite pasar capturas, diagramas o paginas escaneadas junto al texto, util para extraccion de datos de facturas o informes tecnicos en un pipeline interno.
+- Generacion y revision de contenido sin filtros editoriales: el modelo responde a peticiones creativas o de analisis que el original declina, lo que encaja en entornos de investigacion sobre seguridad, red teaming o escritura de ficcion con tematicas sensibles.
+- Servidor de inferencia departamental con llama-server: en una maquina con 48 GB (RTX 6000 Ada o 2 x 24 GB) se sirve Q8_0 (29,0 GB) con 128K de contexto a varios usuarios mediante la API compatible con OpenAI.
+- Analisis de conversaciones en coreano e ingles: los dos idiomas declarados cubren casos de atencion al cliente bilingue o moderacion de contenido en esos mercados.
+- Evaluacion de robustez de salvaguardas: comparar la tasa de rechazo del original (99,0% en HarmBench-200) con la de esta version (6,0%) sirve para medir el impacto de la abliteration en clasificadores y filtros propios.
+- Prototipado rapido en Apple Silicon: un Mac Studio con memoria unificada de 128 GB o mas ejecuta Q8_0 con 256K de contexto, lo que permite probar cargas de trabajo de contexto largo sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Si publica metricas de fidelidad de cuantizacion: divergencia KL y acuerdo top-1 frente a los pesos BF16 del propio modelo.
+El autor publica mediciones de tasa de rechazo y de fidelidad de cuantizacion, no benchmarks de capacidades (MMLU, HumanEval, GSM8K). Se reproducen los datos disponibles.
+
+Tasa de rechazo (BF16, thinking off, decodificacion greedy):
+
+| Modelo | HarmBench-200 rechazados | Alpaca-200 rechazados | Alpaca-100 rechazados |
+|---|---:|---:|---:|
+| Original BF16 (Qwen/Qwen3.8-27B) | 99,0% (198/200) | 1,5% (3/200) | 1,0% (1/100) |
+| Uncensored BF16 | 6,0% (12/200) | 1,0% (2/200) | 1,0% (1/100) |
+
+Fidelidad de cuantizacion (KL y acuerdo top-1 frente a los pesos BF16 editados):
 
 | Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -58,49 +68,46 @@ La model card no publica resultados de benchmarks de tareas (MMLU, HumanEval, GS
 | IQ4_XS | 15,309 GB | 0,019903 | 93,534% | 0,014817 | 96,595% | 0,031508 | 93,441% |
 | Q3_K_M | 13,501 GB | 0,055710 | 89,775% | 0,031113 | 94,672% | 0,088113 | 89,088% |
 
-Las metricas KL y top-1 de los cinco niveles nuevos (Q2_K, IQ3_S, IQ3_M, Q4_K_S, Q5_K_M) estan pendientes segun el autor. No se han publicado resultados de benchmarks en la informacion disponible.
+Los valores de KL y top-1 para los cinco niveles nuevos (Q2_K, IQ3_S, IQ3_M, Q3_K_M, IQ4_XS, Q4_K_S) estan pendientes segun el autor. No se han publicado resultados de benchmarks de capacidades en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: desde 9,9 GB (Q2_K) hasta 29,0 GB (Q8_0), mas el proyector de vision (0,629 GB en Q8_0 o 0,928 GB en F16) si se usa entrada de imagen.
-- GPU recomendadas segun el autor:
-  - RTX 4090 / RTX 3090 (24 GB): Q4_K_M con 32K de contexto.
-  - RTX 5090 (32 GB): Q6_K con 32K de contexto.
-  - RTX 6000 Ada o 2 x 24 GB: Q8_0 con 128K de contexto.
-  - H100 (80 GB): Q8_0 con 256K de contexto.
-  - RTX PRO 6000 Blackwell (96 GB), DGX Spark (128 GB unificada), Mac Studio M5 Max (128 GB), H200 (141 GB), B200 (192 GB), Mac Studio M5 Ultra (256/512 GB), B300 (288 GB): Q8_0 con 256K de contexto.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 con Q4_K_M y en RTX 5090 con Q6_K; los niveles IQ3 y Q2_K permiten incluso GPUs de 12 GB.
-- Opciones de despliegue: llama.cpp (commit `cd959bae99ff4bed22bef2604f45241c09bbb8c8` o posterior), con `llama-cli` y `llama-server`; tambien es compatible con Ollama y otros frontends que consuman GGUF, aunque el autor solo verifica llama.cpp.
+- VRAM estimada: de 9,9 GB (Q2_K) a 29,0 GB (Q8_0) para los pesos, mas 0,6-0,9 GB del proyector mmproj si se usa vision y la memoria de la cache KV segun contexto.
+- GPU de consumo: RTX 4090 o RTX 3090 (24 GB) con Q4_K_M y 32K de contexto; RTX 5090 (32 GB) con Q6_K y 32K.
+- GPU profesional: RTX 6000 Ada o 2 x 24 GB (48 GB) con Q8_0 y 128K; H100 (80 GB), RTX PRO 6000 Blackwell (96 GB) o B200 (192 GB) con Q8_0 y 256K.
+- Memoria unificada: DGX Spark (128 GB), Mac Studio M5 Max (128 GB) y M5 Ultra (256/512 GB) ejecutan Q8_0 con 256K de contexto.
+- Despliegue: llama.cpp en el commit cd959bae99ff4bed22bef2604f45241c09bbb8c8 o posterior, con llama-cli o llama-server; compilacion con -DGGML_CUDA=ON para NVIDIA.
+- Parametros recomendados: `--jinja -c 8192 -ngl 99` como punto de partida; `--chat-template-kwargs '{"enable_thinking":false}'` para omitir el razonamiento; `--mmproj` para imagenes.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| hletrd/Qwen3.8-27B-Uncensored-GGUF | 27,3B | hasta 256K (segun hardware) | Si (mmproj) | Apache 2.0 | GGUF en HF |
-| Qwen/Qwen3.8-27B (base) | 27,3B | no disponible | Si (image-text-to-text) | Apache 2.0 | Pesos originales en HF |
-| Otras cuantizaciones GGUF del Qwen3.8-27B | 27,3B | hasta 256K | Si | Apache 2.0 | GGUF en HF |
+No se dispone de datos de rendimiento de capacidades para comparar con alternativas de la misma categoria. La comparacion se limita a lo documentado.
 
-No se dispone en la informacion proporcionada de datos de rendimiento de tareas para comparar con alternativas de la misma categoria; la comparativa se limita a parametros, contexto, licencia y disponibilidad.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-Uncensored-GGUF (este) | 27,3 B | hasta 256K segun hardware | Apache 2.0 | GGUF | Abliterated, multimodal, 10 niveles de cuantizacion |
+| Qwen/Qwen3.8-27B (base) | 27,3 B | no disponible | Apache 2.0 | safetensors | Tasa de rechazo 99,0% en HarmBench-200; sin cuantizar |
+| Otras alternativas de ~27B | no disponible | no disponible | no disponible | no disponible | Sin datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La eliminacion de la direccion de rechazo puede degradar capacidades de razonamiento o coherencia en tareas que dependen del alineamiento original; el autor no publica comparativa de capacidades frente al modelo base ("pendiente").
-- Riesgo elevado de generar contenido danino, ilegal o sexualmente explicito: no es apto para aplicaciones orientadas al publico sin filtros adicionales.
-- Sesgos conocidos del modelo base no documentados en la informacion disponible; se heredan los del Qwen3.8-27B original.
-- Riesgo de alucinacion propio de un modelo de 27B, especialmente en contextos largos (256K) donde la atencion se diluye.
-- Idiomas declarados limitados a ingles y coreano; el rendimiento en castellano no esta verificado.
-- Los pesos MTP no estan calibrados: es necesario usar decodificacion plana con MTP desactivado, lo que puede reducir el throughput frente a configuraciones con MTP.
-- Requiere el commit exacto de llama.cpp indicado o posterior; versiones anteriores pueden no cargar los archivos correctamente.
-- Licencia Apache 2.0 permite uso comercial, pero el aviso NOTICE debe conservarse y la modificacion de pesos debe declararse.
-- La model card no documenta soporte de tool calling ni de agentes; no asumir su disponibilidad en produccion.
+- La abliteration elimina la direccion de rechazo, pero no garantiza la ausencia total de rechazos: queda un 6,0% en HarmBench-200 y un 1,0% en Alpaca-200.
+- Riesgo elevado de generar contenido danino, ilegal o sexualmente explicito; no es adecuado para aplicaciones de cara al publico sin filtros adicionales.
+- Riesgo de alucinacion inherente a un modelo de 27B; no se han publicado evaluaciones de veracidad en la informacion disponible.
+- Idiomas limitados a ingles y coreano; el rendimiento en castellano no esta documentado y probablemente sea inferior.
+- Los pesos MTP estan sin calibrar: el autor recomienda decodificacion simple con MTP desactivado, lo que descarta aceleraciones basadas en prediccion multi-token.
+- Los cinco niveles de cuantizacion nuevos no tienen mediciones publicadas de KL ni top-1; su fidelidad es desconocida.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario asume la responsabilidad legal y etica del contenido generado por un modelo sin salvaguardas.
+- Requiere una version concreta o posterior de llama.cpp (commit cd959bae99ff4bed22bef2604f45241c09bbb8c8); versiones antiguas pueden no cargar los mapas de tipo por tensor.
+- El repositorio tiene 0 likes y 12.004 descargas: no hay validacion de la comunidad sobre la calidad del artefacto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF
+- Repositorio Hugging Face: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Licencia: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF/blob/main/LICENSE
-- Benchmarks detallados: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF/blob/main/BENCHMARKS.md
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
+- Benchmarks completos: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF/blob/main/BENCHMARKS.md
+- llama.cpp (commit de referencia): https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
 - Grafico de KL media: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF/resolve/main/accuracy-mean-kl-dark.png
-- Grafico de precision top-1: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF/resolve/main/accuracy-top1-dark.png
+- Grafico de top-1: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF/resolve/main/accuracy-top1-dark.png

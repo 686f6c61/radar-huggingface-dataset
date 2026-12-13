@@ -2,102 +2,104 @@
 
 ## Resumen
 
-Yuanbao-Reranker-0.6B-GGUF es la versión cuantizada en formato GGUF del modelo Yuanbao-Reranker-0.6B, desarrollado originalmente por Tencent a partir de Qwen3-0.6B y afinado para búsqueda multilingüe y generación aumentada por recuperación (RAG). Este repositorio, publicado por el usuario ai-babai, empaqueta los pesos en Q8_0, Q4_K_M y F16 para su ejecución local con llama.cpp, llama-server, node-llama-cpp, QMD y Open WebUI. El pipeline declarado es text-ranking: el modelo no genera texto libre, sino que puntúa pares consulta-documento para reordenar resultados de un recuperador previo.
+Yuanbao-Reranker-0.6B-GGUF es la cuantización en formato GGUF del modelo de reranking Yuanbao-Reranker-0.6B, desarrollado originalmente por Yuanbao-Search (Tencent) y portado a llama.cpp por el usuario ai-babai. Se trata de un modelo de cross-encoder para reranking de documentos en pipelines de recuperación de información (RAG), construido mediante fine-tuning de Qwen3-0.6B sobre datos multilingües de búsqueda. Su función es reordenar los documentos devueltos por un retriever inicial según su relevancia respecto a una consulta, mejorando la precisión del contexto que finalmente recibe un LLM generador.
 
-El modelo resuelve la segunda etapa del pipeline de recuperación de información: tras una búsqueda inicial (BM25, embeddings, etc.), el reranker asigna una puntuación de relevancia a cada par y permite reordenar los candidatos. Con 595.778.560 parámetros (un transformer denso de ~0.6B), es lo bastante pequeño para ejecutarse en CPU o en GPU de consumo, y su soporte declarado de ruso, inglés, chino y otros idiomas lo hace útil para RAG multilingüe.
+El modelo cuenta con 595.778.560 parámetros (aproximadamente 0,6 mil millones) y está orientado a despliegue local: las cuantizaciones Q8_0 (0,64 GB) y Q4_K_M (0,40 GB) caben en memoria unificada de Apple Silicon o en GPU de consumo, y se sirven mediante `llama-server` con el flag `--reranking`. Soporta ruso, inglés, chino y otros idiomas, con especial énfasis en el rendimiento en ruso según los benchmarks publicados.
 
-Su relevancia actual radica en dos factores: la licencia Apache 2.0, que permite uso comercial sin restricciones adicionales, y la disponibilidad de GGUF probado en llama.cpp sobre Apple Silicon (Metal) y CPU, con resultados publicados sobre el benchmark ruso RuBQ. El autor reporta nDCG@10 de 0.848 en Q8_0 frente a 0.812 de Qwen3-Reranker-0.6B Q8_0 en el mismo conjunto piloto de 150 consultas.
+Su relevancia actual radica en que ofrece reranking de calidad competitiva (nDCG@10 de 0,848 en el piloto RuBQ) en un paquete de menos de 1 GB, sin necesidad de GPU dedicada, integrándose con herramientas como QMD, Open WebUI y node-llama-cpp.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3-0.6B) |
-| Parámetros totales | 595.778.560 |
-| Parámetros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | Cross-encoder basado en Qwen3-0.6B (transformer denso) |
+| Parametros totales | 595.778.560 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q8_0 (0.64 GB), Q4_K_M (0.40 GB), F16 (1.20 GB) |
+| Tipos de cuantizacion | Q8_0, Q4_K_M, F16 (en este repo); edicion ONNX con proyecciones ternarias y Q4 |
 | Idiomas soportados | ru, en, zh, multilingual |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Yuanbao-Reranker-0.6B de Yuanbao-Search, un fine-tuning de Qwen3-0.6B orientado a ranking de documentos. Se trata de un transformer denso de aproximadamente 0.6B parámetros que recibe un par consulta-documento y produce una puntuación de relevancia; no es un modelo generativo en este uso, sino un clasificador de ranking. El repositorio GGUF es una conversión de cuantización realizada por ai-babai, no un reentrenamiento: los pesos conservan el comportamiento del modelo original, con las diferencias introducidas por la pérdida de precisión de cada cuantización.
+El modelo es un cross-encoder derivado de Qwen3-0.6B, fine-tuneado por Tencent para tareas de búsqueda multilingüe y RAG. A diferencia de los bi-encoders, procesa conjuntamente consulta y documento para producir una puntuación de relevancia, lo que permite capturar interacciones semánticas más finas a costa de mayor coste computacional por par. La arquitectura subyacente es un transformer denso de aproximadamente 0,6 mil millones de parámetros.
 
-La información disponible no detalla el volumen de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO. El autor referencia el paper de Tencent (arXiv:2611.10405) como fuente del modelo original. La innovación práctica del repositorio es la integración con el ecosistema llama.cpp: soporte de `--reranking` en llama-server, endpoint `/v1/rerank` compatible con el formato de Cohere y Jina, y guías específicas para QMD y Open WebUI. El autor probó el build de llama.cpp en Apple Metal y CPU, y QMD sobre Metal.
+Los detalles concretos sobre el número de tokens de entrenamiento, la composición del dataset y si se empleó RLHF o DPO no están disponibles en la información proporcionada. El paper de Tencent (arXiv:2611.10405) es la referencia técnica del modelo base. La versión GGUF ha sido generada mediante conversión y cuantización con llama.cpp, y el autor documenta un build de llama.cpp probado para la conversión.
 
 ## Capacidades
 
-- Reordenación de documentos (reranking): puntúa pares consulta-documento y devuelve índices y scores ordenados de mayor a menor relevancia.
-- Recuperación de información multilingüe: ruso, inglés, chino y otros idiomas declarados como multilingües.
-- Integración en pipelines RAG: pensado para la segunda etapa de recuperación, tras un retriever inicial.
-- Servido vía API compatible: endpoint `/v1/rerank` en llama-server, con parámetros `model`, `query`, `documents` y `top_n`.
-- Ejecución local: funciona en CPU y en GPU vía Metal (Apple Silicon) con llama.cpp; también en node-llama-cpp.
-- Integración con herramientas: QMD 2.9.0 y Open WebUI 0.13.4 probados por el autor.
-- No soporta generación de texto, tool calling, agentes ni visión: es exclusivamente un modelo de ranking.
+- Reranking de documentos: asigna una puntuación de relevancia a cada par consulta-documento y devuelve los índices ordenados de mayor a menor puntuación.
+- Multilingüe: cubre ruso, inglés, chino y otros idiomas, con validación específica en ruso sobre RuBQ.
+- Integración con pipelines RAG: diseñado para reordenar los resultados de un retriever inicial antes de pasarlos a un LLM generador.
+- Servicio vía API compatible con `/v1/rerank`: se sirve con `llama-server --reranking` y acepta peticiones JSON con `query`, `documents` y `top_n`.
+- Compatibilidad con herramientas: probado en QMD 2.9.0 y Open WebUI 0.13.4; también soportado por node-llama-cpp.
+- Ejecución local en Apple Silicon (Metal) y CPU.
+- Tool calling / function calling: no disponible.
+- Capacidades de agente o razonamiento multi-paso: no disponible (el modelo está especializado exclusivamente en ranking).
+- Generación de texto: no disponible (no es un modelo generativo).
 
 ## Casos de uso
 
-- RAG sobre documentación técnica multilingüe: tras una búsqueda vectorial inicial, el modelo reordena los fragmentos recuperados por relevancia real a la consulta, mejorando la precisión del contexto que se pasa al LLM generador. Su tamaño de 0.6B permite ejecutarlo en la misma máquina que el generador sin competir por VRAM.
-- Atención al cliente con base de conocimiento en ruso: el ejemplo de la model card (consulta «Как отключить автопродление подписки?») muestra cómo distingue un pasaje sobre suscripciones (score 0.943) de uno sobre contraseñas (0.0005), lo que permite descartar documentos irrelevantes antes de la generación.
-- Búsqueda empresarial en Open WebUI: el autor documenta la integración con Open WebUI 0.13.4, de modo que el reranker se sitúa delante del modelo de chat para mejorar la calidad de las respuestas sobre documentos internos.
-- Indexación y búsqueda local con QMD: probado en QMD 2.9.0 sobre Metal, adecuado para bases de conocimiento personales o de equipo en Apple Silicon sin depender de servicios en la nube.
-- Filtrado de candidatos en pipelines de CI/CD de documentación: al ser Apache 2.0 y ejecutable en CPU, puede incorporarse a procesos automatizados que validen la relevancia de fragmentos de documentación antes de publicarlos o indexarlos.
-- Sistemas de recuperación en entornos con requisitos de privacidad: al ejecutarse íntegramente en local (llama-server, node-llama-cpp), los documentos no salen de la infraestructura propia, lo que encaja en sectores regulados.
-- Evaluación comparativa de retrievers: como reranker ligero, sirve para medir la calidad de distintas estrategias de recuperación inicial sin el coste de un modelo grande.
+- Reranking en pipelines RAG: tras la recuperación inicial por similitud vectorial o BM25, el modelo reordena los candidatos y coloca los pasajes más relevantes en las primeras posiciones, mejorando la calidad del contexto que recibe el LLM generador. Adecuado por su bajo coste (0,64 GB en Q8_0) y su integración directa con `llama-server`.
+- Atención al cliente con base de conocimiento: en un sistema de soporte que recupera artículos de ayuda, el reranker distingue entre pasajes temáticamente cercanos (por ejemplo, "cómo cancelar la suscripción" frente a "cómo cambiar la contraseña"), como demuestra el ejemplo de la model card con puntuaciones de 0,943 frente a 0,0005.
+- Búsqueda multilingüe en ruso, inglés y chino: útil en organizaciones con documentación en varios idiomas donde se necesita ordenar resultados por relevancia real respecto a la consulta del usuario.
+- Despliegue en estaciones de trabajo sin GPU: gracias a las cuantizaciones Q4_K_M y Q8_0, puede ejecutarse en CPU o en Apple Silicon, lo que permite montar un servicio de reranking local sin infraestructura de GPU dedicada.
+- Integración en Open WebUI: añadir una capa de reranking a las búsquedas documentales de una instancia de Open WebUI, aprovechando la guía específica publicada por el autor.
+- Filtrado de candidatos en sistemas de preguntas y respuestas sobre corpus técnicos: reducir el número de documentos que se envían al modelo generativo, ahorrando tokens de contexto y mejorando la precisión de las respuestas.
+- Evaluación y prototipado de sistemas de recuperación: usar el modelo como componente de referencia para medir la ganancia de un reranker frente a un retriever puro en un corpus propio.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el piloto RuBQ Horizon (150 consultas, 3.656 pares, split test, revisión `f2eac2f1f82445938af650c2a285a34dd77a16eb`). No están verificados de forma independiente (`verified: false`).
+Resultados declarados por el autor sobre el piloto RuBQ Horizon (150 consultas, 3.656 pares, split test, revisión f2eac2f1f82445938af650c2a285a34dd77a16eb). Los valores no están verificados de forma independiente (`verified: false`).
 
-| Modelo / cuantización | nDCG@10 | MRR@10 |
+| Cuantizacion | nDCG@10 | MRR@10 |
 |---|---|---|
-| Yuanbao-Reranker-0.6B Q8_0 | 0.8479845659664136 | 0.8407777777777777 |
-| Yuanbao-Reranker-0.6B Q4_K_M | 0.8487614236632546 | 0.8390740740740741 |
-| Yuanbao-Reranker-0.6B F16 | 0.8475904943681829 | 0.8407777777777777 |
+| Q8_0 | 0,8480 | 0,8408 |
+| Q4_K_M | 0,8488 | 0,8391 |
+| F16 | 0,8476 | 0,8408 |
 
-Datos adicionales reportados en la model card: en las 150 consultas rusas de RuBQ, Yuanbao Q8_0 colocó un pasaje relevante en primera posición en 113 casos, frente a 102 de Qwen3-Reranker-0.6B Q8_0; nDCG@10 de 0.848 frente a 0.812. En latencia, sobre Apple M4 Pro, la petición de ejemplo devolvió el pasaje correcto en primera posición con score 0.94275 y el incorrecto con 0.00046. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, lo cual es esperable al tratarse de un modelo de ranking y no de generación.
+Según la model card, en las 150 preguntas rusas de RuBQ el modelo Q8_0 colocó un pasaje relevante en primera posición en 113 casos, frente a 102 de Qwen3-Reranker-0.6B Q8_0, con nDCG@10 de 0,848 frente a 0,812. La cuantización Q4_K_M cambió el pasaje principal en 10 de las 150 preguntas respecto a Q8_0.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q8_0 ~0.64 GB de pesos; Q4_K_M ~0.40 GB; F16 ~1.20 GB. El consumo real añade overhead de contexto y del runtime.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM libre es suficiente; el autor validó Apple Silicon (Metal) en un M4 Pro. Para servidores, A100, H100 o RTX 4090 están sobredimensionadas para este modelo, pero funcionan.
-- GPU de consumo: cabe holgadamente en RTX 3060, RTX 4060, RTX 4090 y en Apple Silicon (M1 en adelante).
-- CPU: el autor documenta ejecución solo-CPU con flags específicos en la guía de Open WebUI; con 0.6B parámetros es viable en CPU moderna.
-- Opciones de despliegue: llama.cpp (`llama-server --reranking`), node-llama-cpp, QMD 2.9.0, Open WebUI 0.13.4. No se menciona soporte de vLLM ni TGI en la información disponible.
-- Latencia y throughput: no se publican cifras agregadas de throughput; solo el ejemplo puntual en M4 Pro. El tamaño reducido sugiere latencias de milisegundos por lote pequeño, pero no hay medición formal disponible.
+- VRAM estimada para inferencia: aproximadamente 0,64 GB para Q8_0, 0,40 GB para Q4_K_M y 1,20 GB para F16, más el overhead del runtime.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU y en Apple Silicon vía Metal. En GPU dedicada, cualquier tarjeta con al menos 2 GB de memoria libre es suficiente.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060 y superiores, por ejemplo) y en memoria unificada de Apple Silicon.
+- Opciones de despliegue: llama.cpp (`llama-server --reranking`), QMD, Open WebUI, node-llama-cpp. Existe además una edición ONNX para ONNX Runtime (grafo nativo de 352 MB).
+- Latencia y throughput: en Apple M4 Pro, una petición de reranking con dos documentos devolvió puntuaciones de 0,94275 y 0,00046; no se publican cifras de latencia o throughput agregados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | nDCG@10 (RuBQ piloto) | Licencia | Formato |
+| Modelo | Parametros | Contexto | nDCG@10 (RuBQ piloto) | Licencia | Formato |
 |---|---|---|---|---|---|
-| Yuanbao-Reranker-0.6B Q8_0 | 595.778.560 | no disponible | 0.848 | Apache 2.0 | GGUF |
-| Qwen3-Reranker-0.6B Q8_0 | ~0.6B | no disponible | 0.812 | no disponible en la información | GGUF |
-| Yuanbao-Reranker-0.6B F16 | 595.778.560 | no disponible | 0.8476 | Apache 2.0 | GGUF |
+| Yuanbao-Reranker-0.6B GGUF | 595.778.560 | no disponible | 0,848 (Q8_0) | apache-2.0 | GGUF |
+| Qwen3-Reranker-0.6B Q8_0 | ~0,6 mil millones | no disponible | 0,812 (según model card) | no disponible | GGUF |
+| Yuanbao-Reranker-0.6B (base, safetensors) | 595.778.560 | no disponible | no disponible en esta ficha | apache-2.0 | safetensors |
 
-La comparación con Qwen3-Reranker-0.6B procede de la propia model card del autor (mismo conjunto de 150 consultas RuBQ, misma cuantización Q8_0). No se dispone de datos de otros rerankers (BGE, Jina, Cohere) en la información proporcionada, por lo que no se incluyen.
+La comparación con Qwen3-Reranker-0.6B procede de la propia model card del autor y se limita al piloto RuBQ en ruso; no se dispone de datos comparativos en otros idiomas o benchmarks en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente de ranking: no genera texto, no soporta tool calling, agentes ni razonamiento multi-paso. Usarlo fuera de esa función produce resultados sin sentido.
-- Benchmarks no verificados: los resultados de RuBQ son un piloto de 150 consultas declarado por el autor con `verified: false`; no equivalen a una evaluación MTEB completa.
-- Dependencia del idioma: el rendimiento está validado principalmente en ruso (RuBQ); el soporte de inglés, chino y otros idiomas es declarado pero no cuantificado en la información disponible.
-- Diferencias por cuantización: Q4_K_M cambió el pasaje top en 10 de 150 consultas respecto a Q8_0, y no fue probado en QMD ni Open WebUI. Para producción se recomienda Q8_0.
-- Riesgo de sesgo y alucinación: no hay documentación sobre sesgos del modelo base ni sobre calibración de scores; los valores de relevancia no deben interpretarse como probabilidades calibradas.
-- Longitud de contexto no disponible: se desconoce el máximo de tokens por par consulta-documento, lo que limita el diseño de pipelines con documentos largos.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base (Yuanbao-Search/Yuanbao-Reranker-0.6B) y del paper de Tencent por si añaden restricciones adicionales.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de adopción comunitaria ni de mantenimiento a largo plazo por parte del autor de la cuantización.
+- Los resultados de benchmarks son un piloto de 150 consultas en ruso, no verificados de forma independiente; la generalización a otros dominios e idiomas no está demostrada.
+- El rendimiento en idiomas distintos del ruso no está cuantificado en la información disponible, pese a declararse soporte multilingüe.
+- La cuantización Q4_K_M alteró el pasaje principal en 10 de 150 preguntas respecto a Q8_0; para producción se recomienda Q8_0 como opción por defecto.
+- Q4_K_M no ha sido probado en QMD ni en Open WebUI según la model card.
+- Al ser un cross-encoder, el coste computacional crece linealmente con el número de pares consulta-documento; no es adecuado para ranking sobre corpus completos sin una etapa de recuperación previa.
+- No es un modelo generativo: no produce texto, solo puntuaciones de relevancia.
+- No se documentan sesgos específicos ni tasas de alucinación (no aplica al no generar texto), pero la puntuación de relevancia puede verse afectada por sesgos del corpus de entrenamiento del modelo base, no detallados.
+- Licencia apache-2.0, que permite uso comercial; conviene verificar las condiciones del modelo base Yuanbao-Search/Yuanbao-Reranker-0.6B por si añadiera restricciones adicionales.
+- La longitud máxima de contexto no está publicada; conviene validar el truncado de documentos largos antes de desplegar.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ai-babai/Yuanbao-Reranker-0.6B-GGUF
 - Modelo base: https://huggingface.co/Yuanbao-Search/Yuanbao-Reranker-0.6B
 - Paper de Tencent: https://arxiv.org/abs/2611.10405
+- Repositorio GitHub del port GGUF: https://github.com/ai-babai/yuanbao-reranker-gguf
 - Resultados RuBQ: https://huggingface.co/ai-babai/Yuanbao-Reranker-0.6B-GGUF/blob/v0.1.1/results/rubq-pilot.md
+- Edición ONNX: https://huggingface.co/ai-babai/Yuanbao-Reranker-0.6B-ONNX
 - Guía QMD: https://huggingface.co/ai-babai/Yuanbao-Reranker-0.6B-GGUF/blob/main/docs/qmd.md
 - Guía Open WebUI: https://huggingface.co/ai-babai/Yuanbao-Reranker-0.6B-GGUF/blob/main/docs/open-webui.md
-- Documentación de conversión: https://huggingface.co/ai-babai/Yuanbao-Reranker-0.6B-GGUF/blob/main/docs/conversion.md
-- Guía para agentes: https://huggingface.co/ai-babai/Yuanbao-Reranker-0.6B-GGUF/blob/main/AGENTS.md
-- Repositorio GitHub: https://github.com/ai-babai/yuanbao-reranker-gguf
+- Notas para agentes: https://huggingface.co/ai-babai/Yuanbao-Reranker-0.6B-GGUF/blob/main/AGENTS.md
 - Model card en ruso: https://huggingface.co/ai-babai/Yuanbao-Reranker-0.6B-GGUF/blob/main/README.ru.md

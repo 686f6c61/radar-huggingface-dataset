@@ -2,77 +2,81 @@
 
 ## Resumen
 
-GaterV3 Restore FP32 ONNX es una conversión a formato ONNX de un modelo de restauración de imagen de factor 1× (es decir, sin reescalado espacial), orientado a tareas de posprocesado dentro de un pipeline de restauración de imágenes. El modelo original procede de la publicación de Philip Hofmann (repositorio `Phhofm/models`, etiqueta `1xgaterv3_r_restore`), y esta versión concreta ha sido empaquetada por el usuario TalasCloud para su uso con ONNX Runtime en un sistema Windows con GPU AMD Radeon RX 580 2048SP (arquitectura Polaris, 8 GB) y CPU Intel Xeon E5-2696 v3 (Haswell, AVX2).
+GaterV3 Restore es un modelo de restauracion de imagen a escala 1× (sin reescalado) pensado como etapa de postprocesado dentro de un pipeline de imagen. Lo publica TalasCloud como exportacion ONNX en FP32 del modelo original de Philip Hofmann (release `1xgaterv3_r_restore`), conservando los pesos byte a byte con su precision original. El repositorio ocupa 0,1 GB y contiene un unico fichero `1xGaterV3Restore_fp32.onnx` de 86.388.840 bytes.
 
-La relevancia de esta publicación es fundamentalmente de despliegue: se trata de una conversión de pesos a FP32 en ONNX, presumiblemente para permitir la inferencia en hardware sin soporte CUDA (GPU AMD vía DirectML u otro proveedor de ejecución de ONNX Runtime), integrándose en una etapa de restauración de imagen de un pipeline multimedia propio del autor de la conversión. No se documentan en la información disponible la arquitectura interna, el número de parámetros, el conjunto de entrenamiento ni métricas de calidad.
+No es un modelo de lenguaje ni un modelo generativo multimodal: es una red de restauracion de imagen orientada a corregir artefactos, ruido o degradaciones sin cambiar la resolucion de entrada. Su relevancia practica esta en el objetivo declarado de ejecucion en hardware modesto (Windows, AMD Radeon RX 580 2048SP de 8 GB e Intel Xeon E5-2696 v3 con AVX2) mediante ONNX Runtime, lo que lo hace util para integrar un paso de restauracion en flujos locales de bajo coste.
 
-El repositorio es de tamaño reducido (0,1 GB) y no registra descargas ni valoraciones en el momento de la consulta. La licencia declarada es CC-BY-4.0, lo que permite uso comercial con atribución. No se dispone de información sobre idiomas, pipeline de Hugging Face ni benchmarks.
+La informacion publicada es muy escasa: no hay model card tecnica detallada, ni datos de entrenamiento, ni benchmarks, ni pipeline declarado en Hugging Face. Esta ficha refleja unicamente lo verificable en los metadatos y en el README del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de restauración de imagen 1×; arquitectura interna no documentada) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | FP32 (única precisión publicada en este repositorio) |
-| Idiomas soportados | no disponible (modelo de imagen, no lingüístico) |
+| Arquitectura | no disponible (modelo de restauracion de imagen; arquitectura interna no documentada en el repo) |
+| Parametros totales | no disponible (fichero ONNX de 86.388.840 bytes en FP32) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | FP32 (unica variante publicada en este repo) |
+| Idiomas soportados | no disponible (no aplica a texto; el README esta en ingles y ruso) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (FP32) |
+| Formato de pesos | ONNX (`1xGaterV3Restore_fp32.onnx`) |
+| Escala de procesado | 1× (sin upscaling) |
+| SHA-256 del fichero | `6653528b62fe763403e18fa33a21c28755b27006e15d6be4b2c2c56c7ca4d27b` |
+| Tamano del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo en la documentación proporcionada. Se trata de un modelo de restauración de imagen con factor de escala 1×, lo que implica que opera a la misma resolución de entrada y salida, centrándose en la corrección de artefactos, ruido o degradaciones en lugar de en el reescalado. El nombre "GaterV3" sugiere una tercera iteración de una familia de modelos del autor original (Philip Hofmann), pero no se detalla si emplea transformers, CNN, arquitecturas híbridas o mecanismos de atención.
+No se documenta la arquitectura interna del modelo en la informacion disponible. El autor solo indica que se trata de un modelo de restauracion a escala 1× para una etapa de postprocesado de imagen, distribuido como grafo ONNX en precision FP32 y con los pesos originales conservados sin modificacion respecto al release de origen de Philip Hofmann.
 
-Respecto al entrenamiento, no se documentan el número de tokens o imágenes, la composición del dataset, ni si se emplearon técnicas de ajuste fino, destilación o entrenamiento adversarial. La model card únicamente indica que los pesos originales se conservan byte a byte con su precisión original (FP32) durante la conversión a ONNX, y proporciona el hash SHA-256 del artefacto para verificación de integridad.
+Tampoco hay datos sobre el conjunto de entrenamiento, numero de imagenes, composicion del dataset, funciones de perdida ni si hubo etapas de ajuste fino. No se han publicado innovaciones tecnicas (atencion, bloques residuales, decodificacion especulativa u otras) en la model card.
 
 ## Capacidades
 
-- Restauración de imagen a escala 1×: corrección de degradaciones sin modificar la resolución espacial.
-- Posprocesado dentro de un pipeline de imagen: pensado para ejecutarse como etapa intermedia tras otras operaciones de tratamiento de imagen.
-- Inferencia en ONNX Runtime: compatible con ejecución en CPU (AVX2) y en GPU AMD vía proveedores de ejecución de ONNX Runtime.
-- Verificación de integridad mediante SHA-256 publicado.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes, multilingüismo, visión semántica, audio ni modo de razonamiento.
+- Restauracion de imagen a escala 1×: procesa una imagen y devuelve una imagen de la misma resolucion, sin reescalar.
+- Postprocesado de imagen: pensado para aplicarse como etapa final de un pipeline (correccion de artefactos y degradaciones).
+- Ejecucion via ONNX Runtime: el formato ONNX permite desplegarlo en CPU y GPU con distintos execution providers.
+- Orientado a hardware de gama baja: el autor lo valida para una Radeon RX 580 2048SP (Polaris, 8 GB) y un Xeon E5-2696 v3 (Haswell, AVX2) bajo Windows.
+- Integracion en pipelines multimedia: el README enlaza un runtime propio (`koboldcpp-media-pipeline`) donde se usa como etapa de restauracion.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Restauración de fotografías digitalizadas: el modelo puede aplicarse como etapa de limpieza sobre imágenes escaneadas para reducir artefactos de compresión o ruido, manteniendo la resolución original gracias a su factor 1×.
-- Posprocesado en pipelines de vídeo o imagen: al estar en ONNX, puede insertarse como nodo en un grafo de procesado multimedia ejecutado con ONNX Runtime, integrándose en flujos automatizados por lotes.
-- Despliegue en hardware sin CUDA: su formato ONNX permite ejecutarlo en equipos con GPU AMD (como la RX 580 indicada por el autor) o en CPU con AVX2, ampliando el alcance frente a implementaciones dependientes de CUDA.
-- Corrección de artefactos en imágenes comprimidas: útil en flujos de recompresión o transcodificación donde se busca mitigar el ruido introducido por codecs con pérdida.
-- Preprocesado para etapas posteriores de visión por computador: la restauración previa puede mejorar la calidad de entrada a modelos de detección o segmentación en pipelines de análisis de imagen.
-- Integración en aplicaciones de escritorio en Windows: el objetivo declarado del autor (Windows + RX 580 + Xeon) encaja con herramientas locales de restauración de imagen que no dependen de servicios en la nube.
+- Restauracion de fotos en local: aplicar el modelo como paso final tras un revelado o edicion para reducir artefactos sin alterar la resolucion original, ejecutandolo con ONNX Runtime en un equipo de sobremesa con GPU de gama media.
+- Limpieza de frames en pipelines de video: insertar el modelo como etapa de postprocesado frame a frame en un flujo multimedia (por ejemplo, el pipeline enlazado por el autor) para suavizar degradaciones antes de la codificacion final.
+- Preprocesado para OCR o vision artificial: restaurar imagenes de entrada antes de pasarlas a un modelo de deteccion o reconocimiento, manteniendo el mismo tamano y evitando reescalados que distorsionen las cajas.
+- Recuperacion de capturas y escaneos: mejorar imagenes de documentos o capturas de pantalla con ruido o compresion, en un paso 1× que no modifica las dimensiones del original.
+- Despliegue en hardware antiguo o de bajo presupuesto: usar el modelo en estaciones con GPU Polaris de 8 GB o CPU con AVX2, donde otros modelos de restauracion mas pesados no cabrian o serian demasiado lentos.
+- Etapa de postprocesado en herramientas de escritorio: integrar el ONNX en una aplicacion Windows que use ONNX Runtime como backend, aprovechando que el fichero pesa menos de 90 MB y se distribuye en un unico grafo.
+- Prototipado e investigacion: servir como referencia reproducible gracias al SHA-256 publicado y a los pesos FP32 sin alterar, util para comparar pipelines de restauracion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el repositorio ocupa 0,1 GB en FP32, por lo que la huella de pesos es del orden de decenas de megabytes y la VRAM necesaria para inferencia será moderada, dependiente de la resolución de imagen procesada.
-- GPU recomendadas: el autor indica como sistema objetivo una AMD Radeon RX 580 2048SP (Polaris, 8 GB); no se especifican otras GPU.
-- Compatibilidad con GPU de consumo: sí, según el autor, en una GPU de gama media de 2017 con 8 GB; también ejecutable en CPU con AVX2 (Xeon E5-2696 v3).
-- Opciones de despliegue: ONNX Runtime (proveedor de ejecución no especificado más allá del hardware objetivo); integración en el pipeline multimedia del autor (`koboldcpp-media-pipeline`, release v2026.11.17-r5).
+- VRAM estimada: no disponible de forma explicita; el fichero de pesos FP32 ocupa unos 86 MB, por lo que el consumo de memoria en inferencia sera bajo en comparacion con modelos de difusion o transformers grandes, pero no se publica una cifra concreta.
+- Hardware validado por el autor: AMD Radeon RX 580 2048SP (Polaris, 8 GB) e Intel Xeon E5-2696 v3 (Haswell, AVX2), sobre Windows.
+- GPU consumer: el modelo esta pensado para hardware de gama baja; cabe previsiblemente en GPUs consumer con varios GB de VRAM, aunque no se detalla el minimo.
+- Opciones de despliegue: ONNX Runtime (CPU y GPU); el autor lo integra en su runtime `koboldcpp-media-pipeline`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision ONNX).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de restauración de imagen 1× ni datos de rendimiento que permitan una comparación fundamentada.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se detallan arquitectura, parámetros, dataset de entrenamiento ni métricas de calidad, lo que dificulta evaluar su idoneidad frente a alternativas.
-- Modelo de factor 1×: no realiza superresolución; si se necesita aumentar resolución, este modelo no es la herramienta adecuada.
-- Sin evidencia de validación publicada: no hay benchmarks ni evaluaciones independientes en la información disponible.
-- Licencia CC-BY-4.0: permite uso comercial, pero exige atribución al autor original y a la conversión; conviene revisar los términos exactos y la cadena de atribución (Philip Hofmann / TalasCloud).
-- Riesgo de artefactos propios de modelos de restauración: posibles sobre-suavizado, pérdida de textura fina o generación de detalles inexistentes; sin evaluación publicada no puede cuantificarse.
-- Repositorio sin tracción: cero descargas y cero valoraciones en el momento de la consulta, lo que reduce la validación comunitaria.
-- Fecha de creación futura en los metadatos (2026-11-17): conviene verificar la coherencia temporal del repositorio antes de adoptarlo en producción.
-- Dependencia del proveedor de ejecución de ONNX Runtime: el rendimiento en GPU AMD puede variar según el backend (DirectML, ROCm, etc.), no especificado en la model card.
+- Documentacion muy escasa: no hay arquitectura, datos de entrenamiento, benchmarks ni pipeline declarado; evaluar su calidad requiere pruebas propias.
+- Escala fija 1×: no sirve para upscaling; si se necesita aumentar resolucion hay que combinarlo con otro modelo.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion; es obligatorio citar al autor y conservar el aviso de licencia.
+- Procedencia: es una exportacion ONNX de un modelo de terceros (Philip Hofmann); conviene verificar el SHA-256 publicado antes de usarlo en produccion.
+- Sin garantias de calidad ni de sesgos: al no publicarse metricas, no se puede afirmar su comportamiento en dominios concretos (fotografia, documentos, video comprimido).
+- Hardware de referencia antiguo: el rendimiento medido por el autor corresponde a una RX 580 y un Xeon Haswell; en otras plataformas el comportamiento puede diferir.
+- Sin soporte de texto ni de idiomas: no debe evaluarse como modelo linguistico.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/TalasCloud/GaterV3-Restore-FP32-ONNX
-- Publicación original de Philip Hofmann: https://github.com/Phhofm/models/releases/tag/1xgaterv3_r_restore
-- Pipeline multimedia del autor de la conversión: https://github.com/aktalascloud/koboldcpp-media-pipeline/releases/tag/v2026.11.17-r5
+- Hugging Face: https://huggingface.co/TalasCloud/GaterV3-Restore-FP32-ONNX
+- Release original de Philip Hofmann: https://github.com/Phhofm/models/releases/tag/1xgaterv3_r_restore
+- Runtime multimedia del autor: https://github.com/aktalascloud/koboldcpp-media-pipeline/releases/tag/v2026.11.17-r5

@@ -2,109 +2,84 @@
 
 ## Resumen
 
-Vivid824/sip-frozen-20260924 es un repositorio de adaptadores LoRA publicado con la librería PEFT por el usuario Vivid824 (identificado en la búsqueda web como Ishaan Panigrahi). No se trata de un modelo de lenguaje base, sino de un conjunto de checkpoints de adaptadores, estado de entrenamiento y artefactos de evidencia correspondientes al programa de investigación denominado "Frozen SIP" (septiembre de 2026). La model card no identifica el modelo base ni su revisión, y los pesos base no están incluidos en el repositorio.
+`Vivid824/sip-frozen-20260924` es un repositorio de artefactos de investigación publicado en Hugging Face, no un modelo base entrenado de forma convencional. Contiene adaptadores LoRA (formato PEFT) junto con checkpoints de estado de entrenamiento, salidas crudas y material de procedencia asociados a un programa experimental denominado "seed-42 SIP", con fecha de septiembre de 2026. El autor lo presenta explícitamente como material de reproducibilidad para tres líneas de trabajo: Matched-IP25, Augmented CleanReplay y un experimento controlado de codebook.
 
-El contenido se organiza en cuatro bloques: `preserved/worker1` y `preserved/worker80` (checkpoints completados de la ejecución inicial, estado de entrenamiento reanudable, salidas crudas y procedencia recuperada de los workers), `workers/` (trabajos posteriores completados, subidos directamente desde los workers), `source/` (implementación del experimento acotado) y `evidence/` (artefactos congelados de construcción, evaluación y análisis). Los tags sitúan el artefacto en investigación, reproducibilidad e "inoculation-prompting", y mencionan tres líneas concretas: Matched-IP25, Augmented CleanReplay y un experimento controlado de codebook. El tamaño del repositorio es de 6,9 GB y, en el momento de la consulta, acumulaba 0 descargas y 0 likes.
+El repositorio no incluye los pesos del modelo base: los adaptadores requieren la revisión exacta del modelo base especificada en su receta y configuración. El tamaño del repo (39,4 GB) sugiere que la mayor parte del contenido son estados de entrenamiento y artefactos de evaluación, no pesos de adaptadores puros. La model card advierte que la presencia de ficheros no implica éxito científico ni un programa completado.
 
-Su relevancia es metodológica, no de producto: el propio autor advierte que la presencia de archivos no establece un éxito científico ni un programa completado, que los adaptadores exigen exactamente el modelo base y la revisión indicados en su recipe, y que estos checkpoints de investigación no deben emplearse como asistentes en producción. Las salidas del modelo se describen explícitamente como datos de investigación que pueden contener consejos no deseados, dañinos, inválidos o poco fiables.
+Por su naturaleza, este repositorio es relevante para investigadores que quieran auditar o reproducir experimentos de "inoculation prompting" y recuperación de hechos arbitrarios, no para desarrolladores que busquen un modelo listo para producción. El autor prohíbe explícitamente su uso como asistente en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene adaptadores LoRA; la arquitectura del modelo base no se especifica en la model card) |
+| Arquitectura | no disponible (adaptadores LoRA sobre un modelo base no especificado en la información disponible) |
 | Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica que se aplican las restricciones de licencia y uso del modelo base, y que este repositorio no relicencia materiales de terceros) |
-| Formato de pesos | safetensors (adaptadores); estado de entrenamiento en serializacion de PyTorch |
-| Libreria | peft |
-| Modelo base requerido | no disponible (los pesos base no estan incluidos; se exige la revision exacta indicada en la recipe del adaptador) |
-| Tamano del repositorio | 6,9 GB |
-| Idiomas de la documentacion | ingles |
-| Etiquetas declaradas | peft, safetensors, research, lora, reproducibility, inoculation-prompting, region:us |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-25T00:43:16.000Z |
-| Ultima actualizacion | 2026-09-25T01:10:42.000Z |
+| Licencia | no disponible (el autor indica que no se relicencia material de terceros y que se debe seguir la licencia del modelo base) |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA) y serialización PyTorch para estados de entrenamiento |
 
 ## Arquitectura y entrenamiento
 
-El artefacto publicado no define una arquitectura propia: son adaptadores de bajo rango (LoRA) sobre un modelo base no incluido, gestionados mediante la librería PEFT. La model card deja claro que cada adaptador requiere el modelo base y la revisión exactos especificados en su recipe y en su configuración de adaptador, y que no se relicencia ningún material de terceros. El repositorio sí incluye el código fuente del experimento acotado (`source/`) y el estado de entrenamiento reanudable de los checkpoints de la ejecución inicial, serializado con PyTorch; el autor advierte que ese tipo de serialización solo debe cargarse desde fuentes de confianza.
+La información disponible no describe la arquitectura del modelo base ni sus datos de entrenamiento. Lo que sí se documenta es la estructura del programa experimental: tres conjuntos de artefactos (Matched-IP25, Augmented CleanReplay y un experimento de codebook controlado), organizados en directorios `preserved/`, `workers/`, `source/` y `evidence/`. Los checkpoints `preserved/worker1` y `preserved/worker80` corresponden a ejecuciones iniciales completadas, con estado de entrenamiento reanudable, salidas crudas y procedencia recuperada de los workers.
 
-La información sobre datos de entrenamiento es deliberadamente incompleta en la model card: no se indica el número de tokens, la composición del dataset ni si hubo RLHF o DPO. Sí se documenta el diseño experimental y sus cautelas metodológicas: existen tres líneas (Matched-IP25, Augmented CleanReplay y un experimento de codebook controlado); los nuevos análisis de una sola semilla son independientes de los resultados históricos de tres semillas del paper; los intervalos bootstrap se refieren a peticiones en held-out condicionadas a checkpoints ya entrenados, no a la variación entre semillas de entrenamiento; todos los checkpoints de replay predeterminados, incluidos los resultados desfavorables, deben entrar en la comparación final; y la afirmación sobre el codebook se limita a recuperación de hechos arbitrarios ante formulaciones no vistas, no a adquisición de capacidades generales. La procedencia se gestiona con recibos de preservación que identifican commits inmutables del Hub y hashes SHA256 por archivo y de objeto Git, otorgados únicamente a trabajos completados.
+El aspecto técnico destacable es el énfasis en la trazabilidad: solo los trabajos completados reciben "recibos de preservación verificados" que identifican commits inmutables del Hub y hashes SHA256/Git por fichero. El autor aclara que los análisis de una sola semilla son distintos de los resultados históricos de tres semillas del paper, y que los intervalos bootstrap se refieren a peticiones de validación condicionadas a checkpoints entrenados, no a variación entre semillas. La afirmación sobre el codebook se limita a recuperación de hechos arbitrarios con formulaciones no vistas, no a adquisición de capacidad general.
 
 ## Capacidades
 
-- No se documentan capacidades funcionales del modelo base ni del adaptador en la model card. La información disponible no permite enumerar tareas soportadas (generación, razonamiento, código, matemáticas o visión).
-- El único rendimiento declarado es específico del experimento de codebook: recuperación de hechos arbitrarios ante formulaciones no vistas. El autor subraya que esto no equivale a adquisición de capacidades generales.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo de pensamiento, visión, audio): no disponible.
-- Capacidad verificable: los adaptadores son reanudables y auditables, ya que el repositorio incluye estado de entrenamiento, código fuente, evidencia congelada y recibos de preservación con hashes.
+- No se documentan capacidades funcionales del modelo en la información disponible.
+- El repositorio contiene adaptadores LoRA entrenados para experimentos de inoculation prompting y recuperación de hechos arbitrarios (codebook).
+- Incluye artefactos de evaluación congelados y análisis de resultados, útiles para auditoría metodológica.
+- Los checkpoints preservan estado de entrenamiento reanudable (serialización PyTorch).
+- No hay evidencia de soporte de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- El soporte multilingüe es no disponible.
 
 ## Casos de uso
 
-- Reproducción de experimentos de investigación: el repositorio incluye `source/` con la implementación acotada, `evidence/` con artefactos de construcción, evaluación y análisis, y estado de entrenamiento reanudable, lo que permite volver a ejecutar y verificar las condiciones del programa SIP con semilla 42.
-- Auditoría de procedencia de artefactos: los recibos de preservación asocian cada trabajo completado a commits inmutables del Hub y a hashes SHA256 y de objeto Git, de modo que un revisor externo puede comprobar la integridad de cada archivo sin depender de la confianza en el autor.
-- Estudio comparado de checkpoints de replay: la model card exige incluir en la comparación final todos los checkpoints de replay predeterminados, incluidos los desfavorables, lo que hace del repositorio un material adecuado para análisis de sesgo de publicación y de selección de resultados.
-- Investigación en "inoculation prompting": el tag declarado sitúa el artefacto en esta línea de trabajo; los adaptadores permiten a un grupo de investigación reproducir las condiciones Matched-IP25 y Augmented CleanReplay sobre el mismo modelo base especificado en cada recipe.
-- Evaluación de retención de hechos arbitrarios: el experimento de codebook está diseñado para medir recuperación de hechos arbitrarios ante formulaciones no vistas, un escenario útil para estudiar memorización frente a generalización en adaptadores LoRA.
-- Reutilización de infraestructura de entrenamiento distribuido: la estructura `preserved/` y `workers/` documenta cómo se recuperaron salidas crudas y estado reanudable desde distintos workers, un patrón aprovechable para diseñar pipelines propios de entrenamiento tolerante a fallos.
-- Análisis estadístico con intervalos bootstrap: los análisis documentados condicionan los intervalos a checkpoints entrenados y no a la variación entre semillas, lo que sirve como caso práctico para discutir la interpretación correcta de este tipo de intervalos en publicaciones de una sola semilla.
+- Reproducción de experimentos de inoculation prompting: el repositorio incluye el código fuente del experimento (`source/`) y los artefactos de evaluación congelados (`evidence/`), lo que permite a un investigador replicar el pipeline completo sobre el modelo base indicado en cada receta.
+- Auditoría de procedencia de resultados: los recibos de preservación con hashes SHA256 y commits inmutables permiten verificar que los checkpoints y salidas evaluadas no han sido alterados, un requisito habitual en revisiones por pares.
+- Estudio de recuperación de hechos arbitrarios: el experimento de codebook está diseñado para medir recuperación de hechos con formulaciones no vistas, útil para investigar memorización frente a generalización en adaptadores LoRA.
+- Análisis de variabilidad entre semillas: los artefactos separan los análisis de una semilla de los resultados históricos de tres semillas, lo que facilita estudiar la estabilidad de los hallazgos.
+- Reanudación de entrenamientos interrumpidos: los estados de entrenamiento serializados permiten continuar trabajos desde checkpoints intermedios en infraestructura propia.
+- Formación metodológica: el repositorio sirve como ejemplo de buenas prácticas de preservación de artefactos científicos (recibos, hashes, separación de código y evidencia) para grupos que quieran adoptar flujos similares.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card de `Vivid824/sip-frozen-20260924` no incluye tablas de MMLU, HumanEval, GSM8K ni de ninguna otra métrica estándar, y tampoco se han encontrado resultados en la búsqueda web realizada. Cualquier cifra de rendimiento asociada a este repositorio requeriría ejecutar los adaptadores sobre el modelo base exacto indicado en cada recipe, dato que no se proporciona en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona intervalos bootstrap y comparaciones entre checkpoints de replay, pero no incluye cifras concretas en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible en la información proporcionada. Al tratarse de adaptadores LoRA sin pesos base, el requisito depende por completo del modelo base, que no se identifica. La memoria necesaria es, en cualquier caso, la del modelo base más una sobrecarga pequeña y proporcional al rango de los adaptadores.
-- Estimación condicional (no confirmada por el repositorio): si el modelo base fuera de la familia de 7-8 mil millones de parámetros, la inferencia en fp16 requeriría del orden de 16 GB de VRAM y una cuantización de 4 bits permitiría operar en torno a 5-6 GB. Son rangos orientativos, no datos publicados para este artefacto.
-- GPU recomendadas: no disponible. Como referencia general para ese rango hipotético de tamaño, cabrían en RTX 4090 (24 GB), RTX 3090 (24 GB) y RTX 4080 (16 GB) con cuantización; para tamaños mayores serían necesarias A100 (40/80 GB), H100 (80 GB) o configuraciones multi-GPU.
-- Viabilidad en GPU de consumo: no se puede determinar sin conocer el modelo base.
-- Opciones de despliegue: los adaptadores son compatibles con el ecosistema PEFT (transformers + peft + accelerate). El soporte de LoRA en vLLM o TGI permitiría servirlos sobre el modelo base correspondiente; llama.cpp y Ollama requerirían convertir el modelo base a GGUF y aplicar el adaptador en ese formato. Estas vías son genéricas del formato, no están verificadas para este repositorio concreto.
-- Consideración de seguridad operativa: el estado de entrenamiento usa serialización de PyTorch. La propia model card advierte que solo debe cargarse desde fuentes de confianza, por lo que no es adecuado deserializarlo en entornos no aislados.
-- Latencia y throughput: no disponible.
-- Almacenamiento: el repositorio ocupa 6,9 GB, pero ese tamaño incluye estado de entrenamiento y artefactos de evidencia, no únicamente adaptadores; debe preverse espacio adicional para los pesos base.
+- VRAM estimada para inferencia: no disponible, al depender del modelo base no especificado.
+- GPU recomendadas: no disponible por la misma razón.
+- Viabilidad en GPU de consumo: no determinable sin conocer el modelo base.
+- Opciones de despliegue: los adaptadores son compatibles con el ecosistema PEFT; el despliegue requeriría cargar el modelo base correspondiente con librerías como Transformers o vLLM, pero no se documenta ninguna configuración probada.
+- Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio ocupa 39,4 GB, por lo que conviene planificar espacio en disco además de la VRAM del modelo base.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la información disponible modelos comparables concretos. Este repositorio no es un modelo desplegable, sino un conjunto de artefactos de reproducibilidad, por lo que la comparación directa con modelos base o con adaptadores publicados de propósito general no es metodológicamente equivalente. La tabla siguiente recoge únicamente categorías genéricas, con los campos que no pueden determinarse marcados como no disponibles.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Vivid824/sip-frozen-20260924 | Adaptadores LoRA de investigación | no disponible | no disponible | no disponible | Hugging Face, 0 descargas |
+| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Criterio | Vivid824/sip-frozen-20260924 | Adaptador LoRA de investigacion tipico | Modelo base instruct tipico |
-|---|---|---|---|
-| Naturaleza del artefacto | Adaptadores LoRA + estado de entrenamiento + evidencia | Adaptadores LoRA | Pesos completos |
-| Parametros | no disponible | Depende del base y del rango | no disponible |
-| Longitud de contexto | no disponible | Heredada del base | no disponible |
-| Rendimiento en benchmarks | No publicado | Habitualmente limitado al caso de uso | Publicado por el desarrollador |
-| Licencia | No disponible; se rige por la del modelo base | Variable | Variable |
-| Disponibilidad | Publico en Hugging Face, 0 descargas | Variable | Amplia |
-| Uso en produccion | Desaconsejado explicitamente por el autor | Variable | Habitual |
+No se dispone de información sobre modelos comparables de la misma categoría (artefactos de reproducibilidad con adaptadores LoRA para experimentos de inoculation prompting) en el material proporcionado.
 
 ## Limitaciones y advertencias
 
-- La model card advierte de forma explicita que estos checkpoints de investigacion no deben utilizarse como asistentes en produccion.
-- El autor declara que las salidas del modelo son datos de investigacion y pueden contener consejos no deseados, daninos, invalidos o poco fiables. El riesgo de alucinacion no esta cuantificado.
-- Sesgos conocidos: no disponible. No se documenta ninguna evaluacion de sesgo ni de toxicidad.
-- La presencia de archivos en el repositorio no establece un exito cientifico ni un programa completado, segun la propia model card.
-- Los adaptadores solo funcionan con el modelo base y la revision exactos indicados en su recipe y configuracion, datos que no se publican en la model card.
-- El repositorio no incluye los pesos base ni los relicencia; se aplican las restricciones de licencia y uso del modelo original. La licencia de este repositorio figura como no disponible.
-- El estado de entrenamiento esta serializado con PyTorch y solo debe cargarse desde fuentes de confianza, por el riesgo asociado a la deserializacion de ficheros de ese tipo.
-- Las nuevas analisis de una sola semilla no equivalen a los resultados historicos de tres semillas del paper; los intervalos bootstrap se refieren a peticiones en held-out condicionadas a checkpoints ya entrenados y no a la variacion entre semillas.
-- La afirmacion del codebook se limita a la recuperacion de hechos arbitrarios ante formulaciones no vistas y no debe interpretarse como adquisicion de capacidades generales.
-- No hay informacion sobre idiomas soportados, longitud de contexto, tipos de cuantizacion ni requisitos de hardware.
-- Con 0 descargas y 0 likes, no existe validacion independiente por parte de la comunidad en el momento de la consulta.
-- El intervalo entre creacion (2026-09-25T00:43:16Z) y ultima actualizacion (2026-09-25T01:10:42Z) es de menos de media hora, lo que indica un repositorio en fase muy temprana.
+- El autor advierte explícitamente de que estos checkpoints no deben usarse como asistentes en producción.
+- Las salidas son datos de investigación y pueden contener consejos dañinos, inválidos o poco fiables.
+- No se incluyen los pesos del modelo base; sin la revisión exacta especificada en cada receta, los adaptadores no son utilizables.
+- La licencia no está declarada y el repositorio no relicencia material de terceros; el uso comercial queda sujeto a la licencia del modelo base, que no se identifica.
+- Los estados de entrenamiento usan serialización PyTorch y solo deben cargarse desde fuentes de confianza por el riesgo de ejecución de código.
+- Los análisis de una sola semilla no equivalen a los resultados históricos de tres semillas; los intervalos bootstrap no capturan variación entre semillas.
+- La afirmación sobre el codebook se limita a recuperación de hechos arbitrarios con formulaciones no vistas y no debe interpretarse como adquisición de capacidad general.
+- La presencia de ficheros no establece éxito científico ni un programa completado, según el propio autor.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Vivid824/sip-frozen-20260924
-- Perfil del autor en Hugging Face: https://huggingface.co/Vivid824
-- Calendario de lanzamientos de modelos de IA (referencia general, sin relacion directa con este repositorio): https://www.scriptbyai.com/ai-model-release-calendar/
-- Seguimiento de lanzamientos de IA, septiembre de 2026 (referencia general): https://aireleasetracker.com/latest
-- Open AI, investigacion y despliegue (referencia general): https://openai.com/
-- Articulo sobre sujetos de video generado con aspecto congelado (resultado de busqueda no relacionado con el modelo): https://invideo.io/faq/why-do-ai-video-models-produce-frozen-statue-like/
-
-Nota: la busqueda web realizada no ha devuelto papers, blogs, repositorios de codigo ni demos asociados especificamente a `Vivid824/sip-frozen-20260924`. No se dispone de enlaces adicionales relevantes.
+- Repositorio en Hugging Face: https://huggingface.co/Vivid824/sip-frozen-20260924
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

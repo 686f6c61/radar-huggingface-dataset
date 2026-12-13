@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Home page - Apotheek ANDRE DUMONT",
-      "url": "https://www.apotheekandredumont.be/",
-      "snippet": "Zowel online als in onze apotheek geniet je ook van een ruim aanbod aan verzorgingsproducten, sportvoeding, homeopathie en …"
-    },
-    {
-      "title": "bdatm-project/qwen-task1-zigzag-lora · Hugging Face",
-      "url": "https://huggingface.co/bdatm-project/qwen-task1-zigzag-lora",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Apotheek André Dumont - Apotheken in Genk André Dumontlaan …",
-      "url": "https://firmania.be/genk/apotheek-andr%C3%A9-dumont-186481",
-      "snippet": "Jun 5, 2026 · Vind de contactgegevens van bedrijven uit Apotheek André Dumont in André Dumontlaan 50, 3600, Genk Genk, …"
-    },
-    {
-      "title": "bdatm-project/qwen-task3-standard-lora · Hugging Face",
-      "url": "https://huggingface.co/bdatm-project/qwen-task3-standard-lora",
-      "snippet": "Instructions to use bdatm-project/qwen-task3-standard-lora with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Apotheek André Dumont BV - Apotheek (Genk) - Progenda",
-      "url": "https://progenda.be/calendars/andre-dumont-bv-apotheek-apotheek-genk?locale=nl",
-      "snippet": "Ontvang de lijst met uw afspraken rechtstreeks per e-mail. Klik hieronder en volg de instructies."
-    }
-  ]
+  "sources": []
 }

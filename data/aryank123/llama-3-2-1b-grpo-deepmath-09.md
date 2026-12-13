@@ -2,101 +2,99 @@
 
 ## Resumen
 
-Llama-3.2-1B-GRPO-DeepMath-09 es un ajuste fino del modelo AryanK123/Llama-3.2-1B-Instruct_SFT_Math-220kv00.04, que a su vez deriva de Llama 3.2 1B Instruct de Meta. Lo desarrolla el usuario AryanK123 y se publica en Hugging Face como un experimento de entrenamiento, no como un modelo de produccion respaldado por un laboratorio. El objetivo declarado es mejorar el razonamiento matematico mediante aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization), el algoritmo introducido en el articulo DeepSeekMath (arXiv:2402.03300).
+Llama-3.2-1B-GRPO-DeepMath-09 es un ajuste fino del modelo AryanK123/Llama-3.2-1B-Instruct_SFT_Math-220kv00.04, que a su vez deriva del Llama 3.2 1B Instruct de Meta. El autor, AryanK123, lo ha entrenado aplicando Group Relative Policy Optimization (GRPO), el algoritmo de aprendizaje por refuerzo introducido en DeepSeekMath para potenciar el razonamiento matematico en modelos de lenguaje abiertos. El objetivo declarado es mejorar la capacidad de resolver problemas matematicos sobre la base de un SFT previo especializado en esa misma materia.
 
-La relevancia del modelo es metodologica mas que de rendimiento: demuestra el flujo completo SFT + GRPO sobre un modelo denso de 1.240 millones de parametros, un tamano que cabe en cualquier GPU de consumo e incluso en CPU. Esto lo convierte en un banco de pruebas asequible para reproducir recetas de RL aplicadas a matematicas, en la linea de los modelos distillados de la familia DeepSeek-R1.
+Se trata de un modelo pequeno, de aproximadamente 1.240 millones de parametros, con arquitectura transformer decoder-only densa y una ventana de contexto de 128.000 tokens heredada de la familia Llama 3.2. Su relevancia es fundamentalmente experimental: demuestra el flujo completo de entrenamiento con TRL (SFT seguido de GRPO) sobre un modelo de bolsillo, lo que permite reproducir tecnicas de RL para razonamiento en hardware de consumo.
 
-La ficha del autor no incluye informacion sobre dataset de entrenamiento, hiperparametros, licencia, idiomas ni resultados de evaluacion. El repositorio ocupa 0,1 GB, un tamano inferior al esperado para pesos en bf16 de un modelo de 1B (~2,5 GB), lo que sugiere que puede contener solo una parte de los pesos o un formato comprimido, extremo que no se puede verificar con los datos disponibles.
+No obstante, la informacion publicada es muy escasa. No hay resultados de benchmarks, no se detalla el dataset de entrenamiento ni los hiperparametros de GRPO, y la licencia aparece como "license" sin especificar. Debe tratarse como un artefacto de investigacion, no como un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, decodificador solo, con Grouped-Query Attention (heredada del modelo base Llama 3.2 1B; no declarada en la ficha) |
-| Parametros totales | 1,24 mil millones (heredado del modelo base Llama 3.2 1B; no declarado en la ficha) |
-| Longitud de contexto | 131.072 tokens (heredado del modelo base Llama 3.2 1B; no declarado en la ficha) |
-| Tipos de cuantizacion | no disponible (el repositorio no publica pesos GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | no disponible (el modelo base Llama 3.2 1B declara 8 idiomas oficiales: ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes) |
-| Licencia | no disponible (la model card incluye un marcador de posicion «licence: license» sin texto legal; el modelo base esta sujeto a la Llama 3.2 Community License) |
-| Formato de pesos | safetensors (etiqueta del repositorio); sin confirmar si el repositorio contiene todos los pesos |
-| Tamano del repositorio | 0,1 GB |
-| Framework de entrenamiento | TRL 1.13.0 sobre Transformers 5.17.0, PyTorch 2.13.0, Datasets 5.0.1, Tokenizers 0.23.2 |
-| Metodo de ajuste | GRPO (aprendizaje por refuerzo) sobre un modelo previamente ajustado con SFT |
+| Arquitectura | Transformer decoder-only denso (Llama 3.2) |
+| Parametros totales | 1.240 millones (aproximado, segun arquitectura Llama 3.2 1B) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 128.000 tokens (heredado de Llama 3.2 1B) |
+| Tipos de cuantizacion | no disponible en la model card; compatible con cuantizacion estandar de transformers (por ejemplo, 8 bits y 4 bits) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible (la model card indica "license" sin concretar) |
+| Formato de pesos | safetensors |
+| Libreria | transformers |
+| Tamano del repositorio | 0,5 GB |
+| Metodo de entrenamiento | GRPO (TRL 1.13.0) |
 | Modelo base | AryanK123/Llama-3.2-1B-Instruct_SFT_Math-220kv00.04 |
+| Fecha de creacion | 19 de septiembre de 2026 |
+| Ultima actualizacion | 1 de octubre de 2026 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del transformer denso de Llama 3.2 1B: 16 capas, dimension oculta de 2.048, 32 cabezas de atencion y 8 cabezas de clave/valor (GQA), con un vocabulario de 128.256 tokens. Estas cifras provienen de la configuracion publica de Meta para Llama 3.2 1B y no aparecen en la model card del autor, por lo que no se pueden confirmar para este ajuste concreto. El proceso consta de dos etapas: primero un ajuste supervisado (el nombre del modelo base sugiere un SFT sobre aproximadamente 220.000 muestras matematicas, inferencia basada en el nombre, no confirmada) y despues un entrenamiento con GRPO.
+La arquitectura es la de Llama 3.2 1B Instruct: un transformer decoder-only denso con atencion por cabezas agrupadas (GQA), normalizacion RMSNorm pre-norm y activacion SwiGLU. El modelo parte de un checkpoint ya sometido a un ajuste supervisado (SFT) sobre datos matematicos, identificado en el nombre del repositorio como "SFT_Math-220kv00.04", lo que sugiere un volumen de aproximadamente 220.000 ejemplos de entrenamiento, aunque la model card no lo confirma.
 
-GRPO es un algoritmo de optimizacion de politica que elimina la necesidad de un modelo critico o de valor separado: para cada pregunta genera un grupo de respuestas candidatas, calcula las recompensas y normaliza las ventajas dentro del grupo, de modo que cada respuesta se evalua respecto a la media del propio grupo. Esto reduce el coste de memoria frente a PPO y es especialmente adecuado para tareas con recompensa verificable, como matematicas, donde la respuesta final se puede comprobar de forma automatica. La model card no especifica el dataset de RL utilizado (el sufijo «DeepMath-09» apunta a una ejecucion sobre un corpus tipo DeepMath, dato no confirmado), ni los hiperparametros de entrenamiento, ni si se aplicaron fases adicionales de DPO o filtrado de datos.
+Sobre esa base se aplica GRPO, un algoritmo de RL sin critico que estima la ventaja de cada respuesta comparandola con la media de un grupo de muestras generadas para el mismo prompt. Esto reduce el coste de memoria frente a PPO al eliminar el modelo critico. La model card no especifica la funcion de recompensa utilizada (verificacion de respuesta final, formato, etc.), el numero de pasos de entrenamiento, el tamano de grupo ni la composicion del dataset de RL. Las versiones de framework declaradas son TRL 1.13.0, Transformers 5.17.0, PyTorch 2.13.0, Datasets 5.0.1 y Tokenizers 0.23.2.
 
 ## Capacidades
 
-- Generacion de texto conversacional: conserva la interfaz de chat del modelo Instruct original (roles `user`/`assistant`), como muestra el ejemplo de `pipeline` de la model card.
-- Razonamiento matematico paso a paso: es la capacidad objetivo del entrenamiento con GRPO, orientada a problemas de tipo competicion y aritmetica multi-paso.
-- Seguimiento de instrucciones: heredado del ajuste Instruct de Llama 3.2 1B, aunque no se verifica si el paso de RL lo preserva intacto.
-- Generacion de codigo: capacidades limitadas por el tamano de 1B; no se declara ningun ajuste especifico en programacion.
-- Tool calling / function calling: Llama 3.2 1B Instruct soporta llamadas a herramientas en su formato nativo, pero la model card no documenta si este ajuste conserva esa capacidad ni si se entreno con plantillas de herramientas.
-- Agentes y razonamiento multi-paso: sin soporte declarado; el GRPO favorece cadenas de razonamiento largas, no necesariamente orquestacion de agentes.
-- Multilingue: no declarado. El modelo base cubre 8 idiomas oficiales, pero el ajuste matematico se realizo presumiblemente en ingles.
-- Capacidades especiales: no dispone de modo «thinking» explicito, vision, audio ni decodificacion especulativa propia.
+- Generacion de texto en ingles, con especializacion declarada en razonamiento matematico tras el entrenamiento con GRPO.
+- Resolucion de problemas matematicos de tipo escolar y de competicion, presumiblemente con cadenas de razonamiento paso a paso, aunque no se documenta el formato exacto.
+- Conversacion multi-turno basica, heredada del modelo Instruct original.
+- Capacidad de contexto largo (hasta 128.000 tokens segun la arquitectura base), aunque no hay evidencia de que el ajuste fino preserve este comportamiento.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no documentadas especificamente; el RL con GRPO puede favorecer cadenas de razonamiento, pero no hay evaluacion publicada.
+- Capacidades multilingues: no disponibles.
+- Vision y audio: no soportados (el modelo base Llama 3.2 1B es solo texto).
+- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Tutoria de matematicas a nivel de secundaria y primeros cursos universitarios: el modelo puede generar soluciones paso a paso a problemas de algebra y aritmetica, con la ventaja de que un modelo de 1B se puede desplegar localmente sin coste por token.
-- Generacion de datos sinteticos para entrenamiento: producir trazas de razonamiento matematico que despues se filtran por correccion de la respuesta final y se usan para ajustar modelos mayores, un flujo habitual en la destilacion de razonamiento.
-- Verificacion de soluciones en pipelines de evaluacion: dado un problema y una respuesta candidata, comprobar si el resultado final es correcto, como componente barato dentro de un sistema mayor.
-- Investigacion en aprendizaje por refuerzo: sirve como referencia reproducible para estudiar el efecto de GRPO frente a SFT puro en modelos pequenos, comparando curvas de recompensa y tasas de acierto.
-- Despliegue en el borde o en local: con cuantizacion de 4 bits ocuparia menos de 1 GB, lo que permite ejecutarlo en portatiles, mini-PC o dispositivos con GPU integrada para aplicaciones educativas sin conexion.
-- Clasificacion y enrutado de consultas matematicas: usar el modelo como filtro previo que decide si una consulta requiere un modelo de razonamiento mayor, reduciendo el coste de inferencia en produccion.
-- Prototipado rapido de asistentes educativos: validar prompts, plantillas de chat y formatos de respuesta antes de invertir en un modelo de mayor tamano.
+- Experimentacion academica con GRPO: el modelo sirve como referencia reproducible para estudiar como el RL afecta al razonamiento de un modelo de 1B de parametros, comparando el checkpoint SFT con el resultado tras GRPO.
+- Prototipado de tutoria matematica: puede integrarse en un cuaderno o demo para generar soluciones paso a paso de problemas aritmeticos y algebraicos basicos, con la ventaja de ejecutarse en una unica GPU de consumo.
+- Generacion de datos sinteticos de matematicas: util para producir pares pregunta-respuesta que alimenten pipelines de destilacion o de evaluacion de modelos mayores, dado su bajo coste de inferencia.
+- Pruebas de pipelines de RLHF/RLVR: sirve para validar infraestructura de TRL y verificadores de recompensa antes de escalar a modelos de mayor tamano.
+- Educacion e investigacion en entornos con recursos limitados: al caber en GPUs de 8-16 GB, permite a estudiantes ejecutar tecnicas de RL para razonamiento sin acceso a clusters.
+- Evaluacion de robustez de modelos pequenos: util como caso de estudio de las limitaciones de los modelos de 1B tras RL, por ejemplo en la degradacion del lenguaje general frente a la mejora en matematicas.
+- Base para nuevos ajustes: punto de partida para SFT adicional o para RL con otras funciones de recompensa, gracias a su licencia y formato estandar de transformers.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluaciones de GSM8K, MATH, MMLU, HumanEval ni de ningun otro conjunto, y la busqueda web no devolvio ningun resultado relacionado con este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia (estimaciones calculadas a partir de un modelo denso de 1,24 mil millones de parametros; no medidas sobre este checkpoint):
-  - bf16 / fp16: aproximadamente 2,5 GB de pesos.
-  - int8: aproximadamente 1,3 GB.
-  - 4 bits (si se convierte a GGUF o AWQ): aproximadamente 0,8-1,0 GB.
-- Cache KV: con la configuracion heredada (16 capas, 8 cabezas KV, dimension de cabeza 64), la cache ocupa unos 32 KB por token en fp16, es decir, unos 4 GB si se agota la ventana de 131.072 tokens. En contextos de 8.000 tokens el consumo baja a unos 256 MB.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM es suficiente en bf16 o int8. Una RTX 3060, RTX 4060, RTX 4090, A100 o H100 lo ejecutan sin problema. En CPU funciona con llama.cpp si se dispone de pesos GGUF.
-- Viabilidad en GPU de consumo: si, en practicamente todas las GPU dedicadas de los ultimos ocho anos, y tambien en Apple Silicon mediante Metal.
-- Opciones de despliegue: transformers (via `pipeline`, como documenta el autor), vLLM y TGI para servicio con batching, llama.cpp y Ollama previa conversion a GGUF (no se publican pesos GGUF en el repositorio), y TensorRT-LLM si se compila el motor.
-- Latencia y throughput: no disponibles. No hay mediciones publicadas para este checkpoint. El tamano reducido hace esperable un throughput alto en GPU moderna, pero no se aporta ninguna cifra verificable.
+- VRAM estimada para inferencia: aproximadamente 2,5 GB en FP16 (1.240 millones de parametros), unos 1,3 GB en cuantizacion de 8 bits y unos 0,8-1 GB en 4 bits, mas el espacio de cache KV segun la longitud de contexto.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16; RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema. Para contextos muy largos conviene una GPU con mas memoria (A100 40 GB o superior) por el coste de la cache KV.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas con 8 GB o mas, e incluso en algunas integradas con cuantizacion agresiva.
+- Opciones de despliegue: transformers (pipeline de generacion), vLLM, TGI, llama.cpp y Ollama (previa conversion a GGUF), dado que la arquitectura es Llama 3.2 estandar.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; en una RTX 4090 se puede esperar un throughput alto por el reducido tamano del modelo, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos comparativos corresponden a sus fichas publicas; no hay benchmarks del modelo evaluado que permitan comparar calidad.
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Llama-3.2-1B-GRPO-DeepMath-09 | 1,24 B | 128.000 | Matematicas (GRPO) | no disponible | Hugging Face |
+| Llama 3.2 1B Instruct | 1,24 B | 128.000 | Generalista | Llama 3.2 Community License | Hugging Face, ampliamente usado |
+| Qwen2.5-Math-1.5B | 1,5 B | 4.096 | Matematicas | Apache 2.0 | Hugging Face |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1,5 B | 32.768 | Razonamiento matematico | MIT | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| AryanK123/Llama-3.2-1B-GRPO-DeepMath-09 | 1,24 mil millones (heredado) | 131.072 tokens (heredado) | no disponible | RL con GRPO sobre matematicas |
-| meta-llama/Llama-3.2-1B-Instruct | 1,24 mil millones | 131.072 tokens | Llama 3.2 Community License | Instrucciones generales, tool calling |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,54 mil millones | 32.768 tokens | Apache-2.0 | Instrucciones generales, multilingue |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B | 1,78 mil millones | 32.768 tokens nativos (hasta 131.072 con YaRN) | MIT | Razonamiento matematico destilado |
-| google/gemma-2-2b-it | 2,61 mil millones | 8.192 tokens | Gemma Terms of Use | Instrucciones generales |
-
-Frente a estas alternativas, la principal desventaja del modelo evaluado es la ausencia de licencia explicita, de pesos cuantizados y de cualquier evaluacion publicada; su principal ventaja potencial es haber sido entrenado con RL sobre matematicas en lugar de solo con SFT, aunque ese beneficio no esta cuantificado.
+La comparativa es orientativa: no hay datos de rendimiento publicados para el modelo de AryanK123, por lo que no puede establecerse una jerarquia de calidad frente a las alternativas. Qwen2.5-Math-1.5B y DeepSeek-R1-Distill-Qwen-1.5B cuentan con evaluaciones publicas y licencias permisivas, lo que los hace mas adecuados para produccion.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card. Al derivar de Llama 3.2 1B Instruct, hereda los sesgos de su corpus de preentrenamiento, que la ficha del autor no analiza.
-- Riesgo de alucinacion: elevado en un modelo de 1B, especialmente en problemas matematicos con muchos pasos, donde un error aritmetico intermedio invalida el resultado final sin que el modelo lo detecte.
-- Limitaciones de contexto e idioma: aunque el modelo base soporta 131.072 tokens, el ajuste se realizo presumiblemente sobre problemas cortos, por lo que el rendimiento en contextos largos no esta verificado. La cobertura multilingue del ajuste es desconocida.
-- Restricciones de licencia: la model card usa el marcador «licence: license» sin texto legal y no aparece un fichero de licencia en los datos proporcionados. No se puede asumir uso comercial libre. Ademas, al derivar de Llama 3.2, es probable que se apliquen los terminos de la Llama 3.2 Community License, que exige mantener el aviso de atribucion y renombrar los modelos derivados con el prefijo «Llama».
-- Reproducibilidad: las versiones declaradas (TRL 1.13.0, Transformers 5.17.0, PyTorch 2.13.0, Datasets 5.0.1, Tokenizers 0.23.2) no se corresponden con versiones publicadas de esas librerias, lo que impide reproducir el entrenamiento con las herramientas actuales.
-- Integridad del repositorio: 0,1 GB es un tamano bajo para los pesos en bf16 de un modelo de 1.240 millones de parametros (unos 2,5 GB). Conviene verificar la lista de ficheros antes de integrarlo en cualquier pipeline, ya que podria faltar el modelo completo.
-- Madurez: 0 descargas y 0 «likes» en el momento de la consulta, sin documentacion de hiperparametros ni de datos. No es un artefacto recomendable para produccion sin una validacion previa exhaustiva.
-- Datos de fechas: la ficha indica fecha de creacion 2026-09-19, posterior a la fecha de redaccion de este analisis, lo que refuerza la cautela sobre la trazabilidad del repositorio.
+- Ausencia total de evaluacion: no hay benchmarks, ni comparacion con el checkpoint base, por lo que se desconoce si GRPO ha mejorado o degradado el rendimiento.
+- Licencia no especificada: la model card indica "license" sin concretar, lo que impide determinar si el uso comercial esta permitido. Ademas, al derivar de Llama 3.2, hereda las restricciones de la Llama 3.2 Community License.
+- Riesgo de alucinacion elevado: los modelos de 1B de parametros tienden a inventar pasos intermedios y resultados en matematicas, y el ajuste con RL puede reforzar formatos plausibles sin garantizar correccion.
+- Degradacion potencial del lenguaje general: el entrenamiento intensivo en matematicas sobre un modelo pequeno puede reducir la calidad en tareas generales y multilingues.
+- Contexto largo no verificado: aunque la arquitectura soporta 128.000 tokens, no hay evidencia de que el ajuste fino preserve el rendimiento en contextos extensos.
+- Idiomas no documentados: probablemente el modelo esta sesgado hacia el ingles, dado el origen de los datos, pero no se confirma.
+- Datos de entrenamiento opacos: se desconoce la composicion del dataset de SFT y de RL, lo que impide auditar sesgos o contaminacion de benchmarks.
+- Sin soporte comunitario: cero descargas y cero likes en el momento de la consulta, sin issues ni discusiones que permitan contrastar experiencias.
+- No apto para produccion: por la falta de documentacion, evaluacion y licencia clara, debe considerarse exclusivamente un artefacto de investigacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AryanK123/Llama-3.2-1B-GRPO-DeepMath-09
-- Modelo base del ajuste: https://huggingface.co/AryanK123/Llama-3.2-1B-Instruct_SFT_Math-220kv00.04
-- Articulo de GRPO (DeepSeekMath): https://huggingface.co/papers/2402.03300
+- Modelo base (SFT): https://huggingface.co/AryanK123/Llama-3.2-1B-Instruct_SFT_Math-220kv00.04
+- Paper de GRPO (DeepSeekMath): https://huggingface.co/papers/2402.03300
+- arXiv de DeepSeekMath: https://arxiv.org/abs/2402.03300
 - Repositorio de TRL: https://github.com/huggingface/trl
-- Modelo original de Meta: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
-- Busqueda web: no se encontro ningun enlace relevante sobre este modelo. Los resultados devueltos correspondian a paginas de soporte de YouTube sin relacion con el contenido de esta ficha.
+- Modelo original Llama 3.2 1B Instruct: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct

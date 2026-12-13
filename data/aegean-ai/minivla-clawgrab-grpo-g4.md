@@ -2,78 +2,93 @@
 
 ## Resumen
 
-MiniVLA-clawgrab-grpo-g4 es un modelo de visión-lenguaje-acción (VLA) de escala muy reducida publicado por aegean-ai. Se trata de un ajuste fino mediante GRPO (Group Relative Policy Optimization) con G = 4 sobre una política previamente entrenada por clonación de comportamiento (behavioral cloning), optimizada contra una recompensa dispersa de entrega (sparse delivery reward) durante 400.000 pasos de entorno. El modelo parte de la familia MiniVLA, orientada a control robótico en entornos simulados con observaciones visuales y comandos en lenguaje natural.
+MiniVLA clawgrab grpo g4 es un modelo de vision-lenguaje-accion (VLA) de escala minima desarrollado por aegean-ai, afinado mediante GRPO (Group Relative Policy Optimization) sobre una politica de clonacion de comportamiento previa. El modelo parte del checkpoint aegean-ai/minivla-clawgrab-bc@v1 y se entrena contra una recompensa dispersa de entrega ("sparse delivery reward") durante 400.000 pasos de entorno, con un tamano de grupo G = 4. El recuento real de parametros registrado en safetensors es de 915.853, es decir, menos de un millon de parametros, lo que lo situa en la categoria de modelos de investigacion y prototipado mas que en la de asistentes generalistas.
 
-El dato más llamativo es su tamaño: 915.853 parámetros totales según los tensores safetensors del repositorio, lo que lo sitúa tres órdenes de magnitud por debajo de los VLA habituales (que rondan los cientos de millones a miles de millones de parámetros). Esto lo convierte en un candidato para experimentación rápida, ablaciones de algoritmos de RL y despliegue en hardware muy limitado, aunque también acota drásticamente su capacidad de generalización.
+Su relevancia actual es metodologica: demuestra el uso de aprendizaje por refuerzo (RL) con GRPO aplicado a un VLA de juguete en un entorno de manipulacion tipo "clawgrab", documentando la evolucion de la tasa de entrega desde 0,66 en modo greedy en el paso 0 hasta 0,874 en el paso 404.326. No es un modelo de proposito general: no hay informacion publicada sobre idiomas, tokenizador de texto ni pipeline estandar de Hugging Face.
 
-La relevancia actual del modelo es fundamentalmente metodológica: documenta un pipeline de refinamiento por RL sobre una política de imitación en una tarea concreta de manipulación ("clawgrab"), y sirve como referencia reproducible para estudiar cómo GRPO se comporta en dominios de control continuo con recompensas dispersas. No obstante, la información pública disponible es mínima: la model card solo aporta una tabla con una métrica denominada "history" descrita como "list of 9 values", sin detallar su significado.
+La ficha se basa unicamente en la model card y en los metadatos del repositorio. Cualquier dato no presente en esa informacion se marca como "no disponible".
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (VLA; detalles de la red no publicados) |
-| Parámetros totales | 915.853 |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | VLA (vision-lenguaje-accion); detalles internos no disponibles |
+| Parametros totales | 915.853 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en safetensors; cuantización no documentada) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna más allá de identificarlo como un modelo MiniVLA, es decir, un modelo que mapea observaciones visuales y posiblemente instrucciones de lenguaje a acciones de control. Por el nombre y el contexto ("clawgrab", "delivery reward", "environment steps") se infiere un escenario de manipulación robótica con agarre y entrega de objetos, pero no se especifican el codificador visual, el tronco del transformer ni la cabeza de acciones.
+La model card no describe la arquitectura interna del modelo. Por el nombre y el contexto (VLA, recompensa de entrega, entorno con 128 entornos paralelos) se trata de una politica que mapea observaciones (presumiblemente visuales y de estado) a acciones motoras en un entorno de manipulacion. El checkpoint publicado es el resultado de un afinado por RL, no el modelo base.
 
-El entrenamiento consta de dos fases según la documentación: una primera política de clonación de comportamiento (behavioral cloning) y un posterior ajuste fino con GRPO (Group Relative Policy Optimization) con tamaño de grupo G = 4, optimizando una recompensa dispersa de entrega durante 400.000 pasos de entorno. No se detallan el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO adicional ni innovaciones técnicas como decodificación especulativa o atención lineal. La única métrica reportada es una entrada "history" con 9 valores cuyo significado no se explicita.
+El entrenamiento usa GRPO con los siguientes hiperparametros: grupo G = 4, clip 0,2, 4 epocas por actualizacion, minibatch 1024, learning rate 1e-05, temperatura 0,5, KL maximo 0,01, 128 entornos en paralelo, semilla 7 y 400.000 pasos maximos. El punto de partida es la politica de clonacion de comportamiento aegean-ai/minivla-clawgrab-bc@v1. La recompensa es dispersa (solo se otorga al completar la entrega), lo que hace que el RL sea el mecanismo principal para mejorar la politica mas alla del comportamiento imitado. La evaluacion se realiza cada 8 unidades de entrenamiento y el historial registra las metricas rollout_delivery, greedy_delivery, all_delivered_share y all_failed_share.
 
 ## Capacidades
 
-- Control visomotor en entornos simulados: el modelo genera acciones a partir de observaciones, orientado a la tarea de agarre y entrega ("clawgrab").
-- Aprendizaje por refuerzo sobre política de imitación: incorpora el efecto del ajuste con GRPO frente a la política base de behavioral cloning.
-- Razonamiento multi-paso implícito en la ejecución de la tarea (secuencia de agarre, transporte y entrega), aunque no se documenta explícitamente.
+- Control de un entorno de manipulacion tipo clawgrab: el modelo genera acciones para completar tareas de entrega ("delivery") en el simulador asociado.
+- Aprendizaje por refuerzo con recompensa dispersa: la politica ha sido optimizada para maximizar la tasa de entrega, no solo para imitar demostraciones.
+- Modo de evaluacion greedy y por rollout: el historial distingue el rendimiento de la politica determinista (greedy_delivery) y el de las rollouts estocasticas (rollout_delivery).
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes conversacionales: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión general, audio): no documentadas; la visión se limita presumiblemente a la observación del entorno de la tarea.
+- Soporte de agentes y razonamiento multi-paso en lenguaje natural: no disponible; el modelo opera en un bucle de entorno, no como agente conversacional.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación en RL para control robótico: reproducir el pipeline de GRPO con G = 4 sobre una política de imitación y analizar la curva de recompensa en la tarea de entrega, usando el modelo como línea base de bajo coste computacional.
-- Ablaciones de recompensas dispersas: comparar el efecto de distintas formulaciones de recompensa de entrega sobre una política MiniVLA, gracias a que el modelo es entrenable en una sola GPU de consumo.
-- Prototipado rápido en simulación: validar pipelines de evaluación (rollouts, métricas de éxito de agarre y entrega) antes de escalar a modelos VLA mayores.
-- Docencia y divulgación: ilustrar de forma tangible el ciclo imitación → RL en un modelo de menos de un millón de parámetros, apto para demostraciones en aula o notebooks.
-- Pruebas de integración con entornos de simulación robótica: conectar el modelo a un simulador para verificar interfaces de observación-acción y medir latencia de inferencia.
-- Estudio de limitaciones de escala: analizar hasta qué punto un VLA de 915.853 parámetros puede resolver tareas de manipulación, como referencia negativa frente a modelos de mayor tamaño.
+- Investigacion en RL para VLA: reproducir el pipeline GRPO sobre el checkpoint BC y comparar curvas de aprendizaje con la configuracion documentada (G = 4, lr 1e-05, KL 0,01). Es adecuado porque el historial de entrenamiento es publico y verificable.
+- Docencia y divulgacion: ilustrar como una recompensa dispersa mejora una politica de imitacion; el modelo sirve como ejemplo de juguete con menos de un millon de parametros.
+- Baseline para experimentos de RL: usar minivla-clawgrab-grpo-g4 como referencia frente a variantes con distinto G, temperatura o clip en el mismo entorno clawgrab.
+- Pruebas de infraestructura de entrenamiento: validar pipelines con 128 entornos paralelos y minibatch 1024 sin requerir GPUs de gran capacidad, dado el reducido tamano del modelo.
+- Analisis de estabilidad del entrenamiento: estudiar la varianza entre rollout_delivery y greedy_delivery a lo largo de 400.000 pasos (por ejemplo, la caida de rollout_delivery en el paso 156.777 frente a la subida de greedy_delivery).
+- Prototipado de entornos de simulacion: integrar el modelo en un simulador de manipulacion para comprobar el comportamiento de una politica entrenada con recompensa de entrega antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye una tabla con la métrica "history" descrita como "list of 9 values", sin nombre de métrica, escala ni comparación con otros modelos; por tanto, no es posible presentar cifras verificables de rendimiento.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card unicamente reporta el historial de entrenamiento del entorno clawgrab:
+
+| steps | seconds | rollout_delivery | greedy_delivery | all_delivered_share | all_failed_share |
+|---|---|---|---|---|---|
+| 0 | 0 | n/a | 0,66 | n/a | n/a |
+| 52.284 | 22,9 | 0,703 | 0,776 | 0,422 | 0,0508 |
+| 104.504 | 46,7 | 0,812 | 0,796 | 0,465 | 0,0391 |
+| 156.777 | 72,1 | 0,734 | 0,806 | 0,465 | 0,0547 |
+| 209.649 | 97,3 | 0,766 | 0,824 | 0,457 | 0,043 |
+| 261.006 | 122 | 0,703 | 0,828 | 0,539 | 0,043 |
+| 313.552 | 147 | 0,781 | 0,86 | 0,512 | 0,0195 |
+| 365.502 | 173 | 0,828 | 0,872 | 0,504 | 0,0156 |
+| 404.326 | 192 | 0,883 | 0,874 | 0,484 | 0,026 |
+
+El mejor valor de greedy_delivery registrado es 0,874 en el paso 404.326 (frente a 0,66 en el paso 0), y el mejor rollout_delivery es 0,883 en el mismo paso. all_failed_share baja de 0,0508 a 0,0156-0,026 en la fase final.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (≈3,7 MB de pesos) y del orden de megabytes en fp16; el cuello de botella será el codificador visual y el entorno de simulación, no el modelo.
-- GPU recomendadas: cualquier GPU con soporte CUDA, incluida una GTX 1650 o una iGPU moderna; también es viable en CPU para inferencia aislada.
-- Cabe en GPU de consumo: sí, con enorme margen; incluso en Raspberry Pi o dispositivos embebidos con suficiente memoria para el stack de inferencia.
-- Opciones de despliegue: PyTorch nativo con safetensors; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI (orientados a LLM, no a VLA). Para robótica, lo habitual sería integrarlo en un bucle de simulación propio.
-- Latencia y throughput estimados: no disponibles; dependerán del simulador y del codificador visual, no del tamaño del modelo.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 dado el recuento de 915.853 parametros; en la practica el cuello de botella sera el simulador, no el modelo.
+- GPU recomendadas: cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es suficiente para inferencia; para entrenamiento con 128 entornos paralelos se recomienda una GPU con al menos 16-24 GB y CPU con suficiente paralelismo.
+- Cabe en GPU consumer: si, con amplio margen.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un VLA con safetensors, el despliegue previsible es mediante PyTorch y el codigo del entorno de entrenamiento del autor.
+- Latencia y throughput: no disponibles. El historial indica 192 segundos para 404.326 pasos de entorno en el hardware del autor, pero no se especifica la configuracion.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos VLA (como OpenVLA, RT-2 o MiniVLA base), y las diferencias de escala y tarea impiden una comparación rigurosa sin datos publicados.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (VLA de menos de un millon de parametros entrenados con GRPO sobre recompensa dispersa) ni se dispone de datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- Model card extremadamente escasa: no se documentan arquitectura, datos de entrenamiento, métricas de éxito ni protocolo de evaluación, lo que impide validar su rendimiento.
-- Escala muy reducida (915.853 parámetros): capacidad de generalización limitada y alta probabilidad de sobreajuste a la tarea y al entorno concretos de entrenamiento.
-- Recompensa dispersa: el aprendizaje con recompensas de entrega puede producir políticas frágiles ante variaciones del entorno no vistas durante el entrenamiento.
-- Riesgo de alucinación o acciones erráticas fuera de la distribución de entrenamiento; en robótica esto se traduce en fallos de agarre o colisiones.
-- Idiomas y cobertura lingüística no documentados; no se puede asumir soporte multilingüe.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; conviene verificar la procedencia de los datos de entrenamiento antes de un uso en producción.
-- Sin descargas ni likes en el momento de la consulta: no hay evidencia de validación por parte de la comunidad.
-- No apto para producción sin una evaluación exhaustiva propia en el entorno objetivo.
+- Modelo de investigacion de escala minima (915.853 parametros): no es adecuado para tareas generales de lenguaje, codigo o vision fuera del entorno clawgrab.
+- Entrenado para un unico entorno y una unica recompensa (entrega); la transferencia a otras tareas o simuladores no esta documentada.
+- La recompensa dispersa puede producir politicas que exploten atajos del simulador; no se documentan analisis de robustez.
+- No hay informacion sobre sesgos, datos de entrenamiento, composicion del dataset ni evaluacion de alucinacion.
+- Idiomas soportados no disponibles; no debe asumirse soporte multilingue.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; conviene citar el repositorio original.
+- El checkpoint depende del entorno y del codigo de entrenamiento del autor; sin ellos, la reproducibilidad es limitada.
+- Los datos de fecha del repositorio (creado y actualizado en 2026) deben tratarse con cautela.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aegean-ai/minivla-clawgrab-grpo-g4
-- Paper, blog, repositorio o demo: no disponibles en la información proporcionada.
+- Checkpoint de partida (BC): https://huggingface.co/aegean-ai/minivla-clawgrab-bc
+- Pagina del autor sobre GRPO para VLA: https://aegean.ai/aiml-common/lectures/vla/grpo-vla

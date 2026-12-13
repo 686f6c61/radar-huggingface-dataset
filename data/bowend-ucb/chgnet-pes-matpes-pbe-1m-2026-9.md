@@ -2,104 +2,100 @@
 
 ## Resumen
 
-CHGNet-PES-MatPES-PBE-1M-2026.9 es un potencial interatomico universal (machine learning interatomic potential, MLIP) basado en una red neuronal de grafos CHGNet, desarrollado por el usuario BowenD-UCB y publicado en Hugging Face Hub para el backend de PyTorch Geometric (PyG) de la libreria MatGL. No es un modelo de lenguaje: su funcion es predecir la energia, las fuerzas, el tensor de tensiones y los momentos magneticos de estructuras cristalinas a partir de sus posiciones atomicas, sustituyendo a la DFT en tareas de simulacion atomistica.
+CHGNet-PES-MatPES-PBE-1M-2026.9 es un potencial interatómico de aprendizaje automático (MLIP) de tipo universal, construido sobre la arquitectura CHGNet y entrenado desde cero para el backend PyTorch Geometric de la librería MatGL. Lo desarrolla BowenD-UCB y está pensado para predecir energías, fuerzas, tensiones y momentos magnéticos de estructuras cristalinas con una fidelidad cercana a la del funcional PBE de la teoría del funcional de la densidad, pero a una fracción del coste computacional.
 
-El modelo es una version compacta del CHGNet estandar: 1.083.842 parametros (aproximadamente 1 M) frente a los 2,7 M del baseline, con `num_blocks=4`, `dim=128` y `conv_hidden_dims=[64]`. Fue entrenado desde cero con autograd continuo de tres cuerpos sobre el conjunto MatPES PBE 2024.11 (434.712 estructuras) y, segun la model card, supera al baseline de 2,7 M en error de energia, fuerza y momento magnetico sobre el split de test oficial, con un coste de parametros aproximadamente 2,5 veces menor.
+El modelo es deliberadamente compacto: 1.083.842 parámetros (~1M), dimensión de embedding 128, cuatro bloques de interacción y un único tamaño oculto de convolución de 64. Emplea un cutoff radial de 6,0 Å y un cutoff de tres cuerpos de 3,0 Å, con cálculo de tres cuerpos continuo mediante autograd. Se entrena sobre MatPES PBE 2025.2, un conjunto de superficies de energía potencial derivado de Materials Project con 391.374 estructuras de entrenamiento.
 
-Su relevancia es practica: permite realizar relajaciones estructurales y dinamica molecular sobre cientos de miles de estructuras con un modelo de ~4 MB en fp32, lo que reduce drasticamente los requisitos de memoria y hace viable el cribado de alto rendimiento en hardware modesto. El repositorio figura con 0 descargas y 0 likes en el momento de la consulta y no declara licencia.
+Su relevancia actual reside en dos factores. Por un lado, incorpora la corrección de invariancia periódica del line-graph de supercelda (PR #839), que garantiza que las predicciones no cambien según la representación de la celda o sus autoimágenes. Por otro, demuestra que un MLIP de un millón de parámetros puede alcanzar errores de fuerza en torno a 110 meV/Å en test, lo que lo hace viable para cribado de materiales y relajaciones estructurales a gran escala en CPU y GPU de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CHGNet (`matgl.models.CHGNet`), red neuronal de grafos con autograd continuo de tres cuerpos |
-| Parametros totales | 1.083.842 (~1 M) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica; usa cutoff radial de 6,0 A y cutoff de tres cuerpos de 3,0 A |
+| Arquitectura | CHGNet (red neuronal de grafos con convoluciones de tres cuerpos), backend PyTorch Geometric |
+| Parametros totales | 1.083.842 (~1M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de estructura atomica, no de texto); cutoff radial 6,0 A, cutoff tres cuerpos 3,0 A |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
+| Idiomas soportados | no aplica (modelo de materiales, no linguistico) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (carga mediante `matgl.load_model()` con backend PyG) |
-
-Otros hiperparametros declarados: dimension de embedding 128, 4 bloques de interaccion, dimensiones ocultas de convolucion [64], backend PyTorch Geometric.
+| Formato de pesos | no disponible (repo de 0,0 GB; se carga via `matgl.load_model` desde el Hub) |
 
 ## Arquitectura y entrenamiento
 
-CHGNet es una red neuronal de grafos para cristales que combina un encoder de grafo atomico con bloques de interaccion y una cabeza de autograd continuo de tres cuerpos, lo que permite obtener fuerzas y tensiones como derivadas de la energia predicha. Esta variante concreta reduce la capacidad respecto al CHGNet de referencia (dim=128, 4 bloques, hidden=64) y se ejecuta sobre el backend PyG de MatGL, no sobre el backend DGL original. El cutoff radial es de 6,0 A y el cutoff de tres cuerpos de 3,0 A.
+CHGNet es una red neuronal de grafos que representa cada estructura cristalina como un grafo atomico con aristas radiales y angulares. En esta configuracion concreta, el modelo usa una dimension de embedding de 128, cuatro bloques de interaccion y una unica capa convolucional oculta de 64 dimensiones. El calculo de tres cuerpos se realiza de forma continua mediante diferenciacion automatica (autograd), lo que evita discretizaciones y permite gradientes suaves respecto a las posiciones atomicas. El cutoff radial de 6,0 A define el vecindario de cada atomo, mientras que el cutoff de tres cuerpos de 3,0 A limita el coste del termino angular.
 
-El entrenamiento se realizo desde cero sobre el dataset MatPES PBE 2024.11 (`MatPES-20240214-PBE`, 434.712 estructuras), el potencial de energia potencial fundacional descrito en arXiv:2503.04070. La particion es 90/5/5 con `random_state=42`, identica a la del baseline CHGNet-2.7M: 391.240 estructuras de entrenamiento, 21.735 de validacion y 21.737 de test. La model card aclara que la particion proviene del conjunto completo MatPES 2024.11 y no del fichero deduplicado posterior `MatPES-PBE-2025.2-train.json`. No se documentan en la informacion disponible fases de RLHF, DPO ni ajuste por preferencias, algo que no aplica a un MLIP.
+El entrenamiento parte de cero (no es un fine-tuning) sobre MatPES PBE 2025.2, el conjunto de superficies de energia potencial publicado por Materials Project y descrito en el paper arXiv:2503.04070. Los splits oficiales son 391.374 estructuras de entrenamiento, 21.743 de validacion y 21.660 de test. La funcion de perdida supervisa energia, fuerzas, tensiones y momentos magneticos, ya que las metricas reportadas incluyen las cuatro magnitudes. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un modelo de potencial interatomico.
+
+La innovacion tecnica destacada de esta release es la correccion de invariancia periodica del line-graph de supercelda (PR #839). En la practica, esto asegura que la energia y las fuerzas predichas para una misma estructura fisica sean identicas independientemente de si se representa como celda primitiva, celda convencional o supercelda, y de como se construyan las autoimagenes periodicas. Esta propiedad es critica para simulaciones de dinamica molecular y relajaciones estructurales, donde artefactos de borde pueden propagarse.
 
 ## Capacidades
 
-- Prediccion de energia total y energia por atomo de estructuras cristalinas (MAE de 25,53 meV/atomo en el test split oficial).
-- Prediccion de fuerzas atomicas (MAE de 116,30 meV/A), lo que habilita relajacion estructural y dinamica molecular.
-- Prediccion del tensor de tensiones (MAE de 0,6131 GPa), util para propiedades elasticas y ecuacion de estado.
-- Prediccion de momentos magneticos por atomo (MAE de 0,0680 μ_B).
-- Calculo de derivadas de la energia mediante autograd continuo de tres cuerpos, sin necesidad de calculos de diferencias finitas.
-- Integracion con ASE a traves de `matgl.ext.ase.PESCalculator`, lo que da acceso a optimizadores, termostatos y rutinas de dinamica molecular de ASE.
-- Uso como potencial fundacional para cribado de alto rendimiento sobre bases de datos de estructuras del Materials Project.
-- No soporta tool calling, function calling, razonamiento multi-paso ni generacion de texto: no es un modelo de lenguaje.
+- Prediccion de energia potencial de estructuras cristalinas con error de validacion de 25,60 meV/atom y de test de 26,72 meV/atom.
+- Prediccion de fuerzas atomicas con MAE de 111,00 meV/Å en validacion y 110,53 meV/Å en test.
+- Prediccion de tensor de tensiones con MAE de 0,6060 GPa en validacion y 0,6010 GPa en test.
+- Prediccion de momentos magneticos por atomo con MAE de 0,0840 μ_B en validacion y 0,0877 μ_B en test.
+- Invariancia estricta frente a representaciones de supercelda y autoimagenes periodicas gracias a la correccion #839.
+- Integracion con pymatgen para construir estructuras y con ASE mediante `PESCalculator` para calculos de energia y fuerzas.
+- Capacidad de actuar como potencial universal para relajacion estructural, calculo de ecuaciones de estado y dinamica molecular.
+- Soporte de calculo de tres cuerpos continuo mediante autograd, sin discretizacion angular.
+- No dispone de tool calling, function calling, capacidades de agente ni procesamiento de lenguaje natural: es un modelo numerico de fisica de materiales.
 
 ## Casos de uso
 
-- Relajacion estructural de cristales: cargando el modelo con `PESCalculator` y un optimizador de ASE se pueden obtener geometrias de equilibrio y energias de formacion de estructuras candidatas, con un coste por estructura muy inferior al de DFT.
-- Dinamica molecular a escala de cientos de miles de atomos: al tener solo 1,08 M de parametros, la huella de memoria por paso es minima y el cuello de botella pasa a ser el grafo de vecinos, lo que permite simulaciones NVT/NPT de celdas grandes en una sola GPU.
-- Cribado de alto rendimiento de materiales: filtrado previo de bibliotecas tipo Materials Project para descartar fases inestables o con fuerzas residuales altas antes de lanzar calculos DFT costosos.
-- Calculo de propiedades elasticas y ecuacion de estado: la prediccion de tensiones permite obtener constantes elasticas y modulos de bulk mediante deformaciones controladas de la celda.
-- Estudio de ordenamiento magnetico: la prediccion de momentos magneticos por atomo permite explorar configuraciones ferro, antiferro y ferrimagneticas y su efecto sobre la estabilidad energetica.
-- Generacion de datos de entrenamiento: el modelo puede usarse para etiquetar grandes volumenes de estructuras con energias y fuerzas, alimentando el entrenamiento de potenciales mas expresivos o el ajuste fino de modelos mayores.
-- Estimacion de propiedades de transporte y difusion: mediante dinamica molecular a temperatura finita se pueden calcular coeficientes de difusion de iones en solidos conductores, siempre que el sistema quede dentro de la distribucion de entrenamiento PBE.
-- Despliegue en hardware limitado o en CPU: al ocupar unos 4 MB en fp32, es viable ejecutarlo en portatiles o nodos sin GPU para validaciones puntuales y flujos de trabajo didacticos con MatGL y pymatgen.
+- Cribado de materiales a gran escala: dado un catalogo de miles de estructuras candidatas, el modelo calcula energia y fuerzas en milisegundos por estructura, permitiendo descartar fases inestables antes de recurrir a DFT. Su error de 26,72 meV/atom en test es suficiente para ranking grueso.
+- Relajacion estructural previa a DFT: se usa como preoptimizador de geometrias con `PESCalculator` de ASE; las estructuras relajadas con CHGNet sirven como punto de partida para calculos PBE mas caros, reduciendo el numero de pasos de optimizacion DFT.
+- Dinamica molecular de baja escala: con 1M de parametros y cutoff de 6,0 A, permite simulaciones de decenas de picosegundos en sistemas de cientos a miles de atomos en una sola GPU, algo inviable con AIMD.
+- Calculo de ecuaciones de estado y propiedades elasticas: las tensiones predichas con MAE de 0,60 GPa permiten estimar modulos volumetricos y constantes elasticas de forma aproximada para familias de materiales.
+- Estimacion de momentos magneticos: la prediccion de magmom con MAE de 0,0877 μ_B permite clasificar materiales magneticos y ordenar candidatos antes de calculos de espin polarizado.
+- Generacion de datos de entrenamiento sinteticos: el modelo puede etiquetar grandes volumentes de configuraciones (energia, fuerza, tension) para entrenar modelos mas pequenos o destilados, o para aumentar datasets existentes.
+- Validacion de pipelines de MLIP: al ser un modelo compacto y con invariancia periodica corregida, es util como caso de prueba en CI para verificar que un pipeline de MatGL produce resultados consistentes entre representaciones de celda.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el split de test oficial de MatPES PBE (21.737 estructuras):
+Resultados reportados en la model card sobre MatPES 2025.2 (funcional PBE):
 
-| Metrica | CHGNet-1M (este modelo) | CHGNet-2.7M baseline (autograd corregido) |
-|---|---|---|
-| MAE de energia | 25,53 meV/atomo | 28,09 meV/atomo |
-| MAE de fuerza | 116,30 meV/A | 117,36 meV/A |
-| MAE de tension | 0,6131 GPa | 0,6066 GPa |
-| MAE de momento magnetico | 0,0680 μ_B | 0,0706 μ_B |
+| Split | Estructuras | Energy MAE (meV/atom) | Force MAE (meV/Å) | Stress MAE (GPa) | Magmom MAE (μ_B) |
+|---|---:|---:|---:|---:|---:|
+| Train | 391.374 | 22,58 | 86,75 | 0,4852 | 0,0805 |
+| Validation | 21.743 | 25,60 | 111,00 | 0,6060 | 0,0840 |
+| Test | 21.660 | 26,72 | 110,53 | 0,6010 | 0,0877 |
 
-No se han publicado en la informacion disponible otros benchmarks (MMLU, HumanEval, GSM8K u otros) por tratarse de un potencial interatomico y no de un modelo de lenguaje.
+No se han publicado en la informacion disponible comparaciones con otros MLIP (MACE, CHGNet original, M3GNet, Orb, SevenNet) ni resultados en benchmarks externos como el Materials Project test set completo o el benchmark de Matbench.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo ocupa aproximadamente 4,3 MB en fp32 y 2,2 MB en fp16, de modo que el consumo real lo determina el tamano del lote de grafos y el numero de atomos por estructura, no los pesos. Cualquier GPU con 4 GB o mas es suficiente (estimacion a partir del recuento de parametros; el autor no publica cifras de VRAM).
-- GPU recomendadas: no hay recomendaciones oficiales. Por tamano, cualquier GPU CUDA moderna (RTX 3060 en adelante, A100, H100) es sobradamente suficiente; el rendimiento escala con el paralelismo de grafos, no con la memoria.
-- Cabe en GPU consumer: si, en cualquier GPU consumer con soporte CUDA. Tambien es viable la inferencia en CPU para estructuras individuales o lotes pequenos.
-- Opciones de despliegue: MatGL con backend PyG (`matgl.set_backend("PyG")`), integracion con ASE mediante `matgl.ext.ase.PESCalculator` y con pymatgen para la construccion de estructuras. Herramientas de servido de LLM como vLLM, TGI, Ollama o llama.cpp no aplican.
-- Latencia y throughput: no disponible. No se publican medidas de tiempo por estructura ni de estructura/segundo.
+- VRAM estimada para inferencia: inferior a 1 GB para el modelo en si (1,08M de parametros en float32 ocupan ~4,3 MB); el consumo real lo domina el grafo atomico y el tamano del sistema simulado, no los pesos.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM es suficiente para sistemas de miles de atomos; RTX 3060/4060, RTX 4090, A100 y H100 son validas. Para sistemas muy grandes (decenas de miles de atomos) conviene A100/H100 por memoria y ancho de banda.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna con 8 GB o mas, e incluso en CPU para estructuras pequenas y medianas.
+- Opciones de despliegue: libreria MatGL con backend PyG (`matgl.set_backend("PyG")` y `matgl.load_model`), integracion con ASE mediante `matgl.ext.ase.PESCalculator`. No se documentan opciones de despliegue via vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Por el tamano del modelo y los cutoffs, se espera un coste dominado por la construccion del grafo de vecinos y el numero de atomos, no por el forward pass.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | MAE energia (meV/atomo) | MAE fuerza (meV/A) | MAE tension (GPa) | MAE magmom (μ_B) | Licencia |
-|---|---|---|---|---|---|---|
-| CHGNet-1M (este modelo) | 1.083.842 | 25,53 | 116,30 | 0,6131 | 0,0680 | no disponible |
-| CHGNet-2.7M baseline (MatPES PBE) | ~2,7 M | 28,09 | 117,36 | 0,6066 | 0,0706 | no disponible |
-| M3GNet universal | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-| MACE-MP-0 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la informacion proporcionada de resultados comparativos con otros potenciales interatomicos universales. Como referencia cualitativa de categoria, los candidatos habituales serian CHGNet original (MatGL/Materialyze), M3GNet, MACE-MP-0 y Orb, pero no se han publicado en esta ficha sus metricas sobre MatPES 2025.2 ni una comparacion directa, por lo que la comparativa cuantitativa se marca como no disponible.
 
-Los datos del baseline CHGNet-2.7M proceden de la propia model card. Para M3GNet y MACE-MP-0 no se dispone de cifras comparables en la informacion proporcionada; se incluyen por pertenecer a la misma categoria de potenciales interatomicos universales para materiales. El repositorio no registra descargas ni validaciones independientes que permitan contrastar el rendimiento declarado.
+| Modelo | Parametros | Dataset de entrenamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| CHGNet-PES-MatPES-PBE-1M-2026.9 | ~1,08M | MatPES PBE 2025.2 | no disponible | Hugging Face (MatGL) |
+| CHGNet original | no disponible | MPtrj | no disponible | MatGL / GitHub |
+| M3GNet | no disponible | MPF | no disponible | MatGL / GitHub |
+| MACE-MP-0 | no disponible | Materials Project | no disponible | GitHub / HF |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no soporta conversacion, tool calling ni razonamiento multi-paso.
-- Entrenado exclusivamente con el funcional PBE, sin correcciones de dispersion ni van der Waals, por lo que su comportamiento en sistemas moleculares, fisisorcion y apilamientos debiles no esta validado.
-- El MAE de energia de 25,53 meV/atomo puede ser insuficiente para discriminar polimorfos muy proximos en energia o para estudiar defectos con diferencias energeticas del orden de meV.
-- El MAE de tension (0,6131 GPa) es peor que el del baseline de 2,7 M, de modo que las propiedades elasticas derivadas heredan ese margen de error.
-- Riesgo de extrapolacion: el modelo solo cubre los elementos y tipos de estructura presentes en MatPES PBE 2024.11; fuera de esa distribucion (superficies, liquidos, clusters, altas presiones) la precision no esta garantizada.
-- La licencia no esta declarada, lo que impide confirmar si el uso comercial esta permitido; conviene contactar con el autor antes de integrarlo en produccion.
-- El repositorio aparece con 0,0 GB de tamano y 0 descargas en el momento de la consulta, por lo que no se puede confirmar que los pesos esten efectivamente publicados y accesibles.
-- No hay evaluacion independiente ni reproduccion externa de los resultados declarados; todas las metricas provienen del propio autor.
-- Requiere la libreria MatGL y el backend PyG; no es compatible con el backend DGL sin conversion.
-- Las fechas de creacion y actualizacion del repositorio (2026-09-21) corresponden al registro publicado y no deben interpretarse como un ciclo de mantenimiento confirmado.
+- Sesgos conocidos: al entrenarse exclusivamente sobre MatPES PBE 2025.2, el modelo hereda la cobertura quimica y estructural de ese dataset; es probable un rendimiento degradado en composiciones o fases poco representadas (p. ej. sistemas moleculares, superficies con adsorbatos exoticos o materiales fuera del dominio de Materials Project).
+- Riesgo de extrapolacion: como todo MLIP, puede producir energias y fuerzas fisicamente implausibles en configuraciones muy alejadas de la distribucion de entrenamiento; no debe usarse sin validacion DFT en sistemas nuevos.
+- Error de fuerzas: un MAE de ~110 meV/Å en test es adecuado para cribado y preoptimizacion, pero puede ser insuficiente para frecuencias vibracionales de alta precision o barreras de reaccion finas.
+- Limitaciones de contexto: no aplica ventana de contexto linguistica; la limitacion practica es el cutoff de 6,0 A, que puede ser corto para interacciones de largo alcance (van der Waals, electrostaticas) no capturadas explicitamente.
+- Licencia: no disponible en la informacion proporcionada; antes de uso comercial es imprescindible verificar los terminos en el repositorio de Hugging Face.
+- Formato de pesos y cuantizacion: no documentados; la carga se realiza a traves de la API de MatGL, lo que limita el control sobre precision numerica y despliegue fuera de ese ecosistema.
+- Dependencia de backend: requiere PyTorch Geometric y la version de MatGL que incluya la correccion #839; versiones anteriores pueden reproducir la no invariancia de supercelda.
+- Madurez: el repositorio muestra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso comunitario ni validacion independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BowenD-UCB/CHGNet-PES-MatPES-PBE-1M-2026.9
-- Repositorio de MatGL: https://github.com/materialyzeai/matgl
+- Paper MatPES (arXiv:2503.04070): https://doi.org/10.48550/arXiv.2503.04070
 - Dataset MatPES: https://huggingface.co/datasets/materialyze/matpes
-- Paper del dataset MatPES: https://doi.org/10.48550/arXiv.2503.04070 (arXiv:2503.04070)
-- La busqueda web realizada no devolvio resultados relevantes sobre el modelo ni sobre el dataset MatPES; los resultados obtenidos correspondian a paginas no relacionadas con el ambito de los potenciales interatomicos.
+- Repositorio MatGL: https://github.com/materialyzeai/matgl

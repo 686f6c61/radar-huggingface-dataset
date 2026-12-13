@@ -2,102 +2,78 @@
 
 ## Resumen
 
-Shaikhy models es una exportacion ONNX cuantizada a INT8 del modelo de voz `obadx/muaalem-model-v3_2`, publicada por el usuario `ahmady36` y utilizada por la aplicacion Shaikhy (shaikhy.com) para ofrecer retroalimentacion sobre recitacion del Coran y reglas de tajweed. No se trata de un modelo entrenado desde cero, sino de una conversion del modelo base a un formato optimizado para inferencia: un unico archivo `muaalem_tajweed_int8_fastattn.onnx` de 876.441.104 bytes (aproximadamente 0,9 GB de repositorio).
+Shaikhy models es una exportación a ONNX con cuantización INT8 del modelo obadx/muaalem-model-v3_2, un sistema de reconocimiento de voz especializado en recitación coránica y evaluación de reglas de tajweed. El modelo original es obra del desarrollador obadx y este artefacto lo publica ahmady36 para su uso en producción dentro de la plataforma Shaikhy (shaikhy.com), donde se emplea para dar retroalimentación sobre la recitación del Corán. El repositorio contiene un único fichero de pesos de 876 MB (1,5 GB de tamaño total del repo), lo que sugiere una arquitectura de reconocimiento de voz de tamaño medio.
 
-El interes de esta publicacion es practico: el modelo base se distribuye en su formato original y este export reduce el peso y acelera la inferencia mediante cuantizacion INT8 y ONNX Runtime, lo que permite ejecutar la deteccion de errores de recitacion en entornos con recursos limitados (CPU, movil o navegador). El autor indica que los archivos son inmutables: cada nueva version se publica con un nombre de archivo distinto y los enlaces de descarga fijan el commit concreto, lo que facilita la reproducibilidad en produccion.
+La relevancia de esta ficha es acotada: no se trata de un modelo de lenguaje generalista ni de un modelo fundacional, sino de un artefacto de despliegue derivado de un modelo de voz para un dominio muy especifico (recitación coránica con tajweed). No se dispone de información sobre arquitectura interna, número de parámetros, contexto ni datos de entrenamiento más allá de lo que indica la model card del export. La licencia MIT del modelo base se mantiene en esta exportación.
 
-La licencia es MIT, heredada del modelo base, y el repositorio no registra descargas ni likes en el momento de la consulta. No se documentan en la informacion disponible ni la arquitectura exacta del modelo base, ni el volumen de datos de entrenamiento, ni resultados de benchmarks, por lo que buena parte de las especificaciones quedan marcadas como no disponibles.
+La información publicada es muy escasa: la model card solo documenta el fichero ONNX, su hash SHA-256 y la atribución al modelo base. Cualquier dato técnico adicional (arquitectura, parámetros, entrenamiento, benchmarks) debe considerarse no disponible en esta ficha y requeriría consultar la model card del modelo base obadx/muaalem-model-v3_2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle. Modelo de reconocimiento de voz exportado a ONNX; el sufijo `fastattn` del archivo sugiere un mecanismo de atencion optimizado, sin confirmacion por parte del autor |
-| Parametros totales | No disponible. Estimacion a partir del tamano del archivo INT8 (876.441.104 bytes, en torno a 1 byte por parametro): del orden de 870 millones. Cifra no confirmada por el autor |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de audio, no de texto; procesa fragmentos de audio) |
-| Tipos de cuantizacion | INT8 (unico archivo publicado: `muaalem_tajweed_int8_fastattn.onnx`) |
-| Idiomas soportados | Arabe (recitacion coranica). No se documentan otros idiomas |
+| Arquitectura | no disponible (modelo base de reconocimiento de voz; arquitectura interna no documentada en la informacion disponible) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 (exportacion ONNX cuantizada) |
+| Idiomas soportados | no disponible (dominio: recitacion coranica en arabe) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (un unico archivo, cuantizado a INT8) |
-
-Datos adicionales del archivo publicado:
-
-| Campo | Valor |
-|---|---|
-| Nombre | `muaalem_tajweed_int8_fastattn.onnx` |
-| Tamano | 876.441.104 bytes |
-| SHA-256 | `2106429568d55dc05bf2cda7a97cf1dbcb13bf85a0d258d2cbf4d397e220226a` |
-| Politica de versionado | Archivos inmutables; nuevas versiones con nuevo nombre y enlaces fijados a un commit |
+| Formato de pesos | ONNX (fichero `muaalem_tajweed_int8_fastattn.onnx`, 876.441.104 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no describe la arquitectura interna del modelo base `obadx/muaalem-model-v3_2`. Por los tags del repositorio (`speech`, `quran`, `tajweed`) y por el uso declarado, se trata de un modelo de reconocimiento de voz orientado a arabe coranico, con salida capaz de alimentar diagnostico de tajweed (etiquetado de reglas y deteccion de errores de recitacion). El nombre del archivo, `fastattn`, apunta a alguna forma de atencion eficiente, pero no hay documentacion que lo confirme en la informacion disponible.
+No se dispone de información sobre la arquitectura interna del modelo base obadx/muaalem-model-v3_2 en la documentación proporcionada. El artefacto publicado es una exportación a ONNX con cuantización INT8, según indican los tags del repositorio (`onnx`, `int8`, `speech`, `quran`, `tajweed`). El nombre del fichero (`muaalem_tajweed_int8_fastattn.onnx`) sugiere el uso de atención optimizada ("fastattn"), pero no se detalla en qué consiste ni qué variante de transformer u otra arquitectura subyace.
 
-El unico proceso tecnico documentado en esta publicacion es la cuantizacion: conversion a ONNX y reduccion de precision a INT8 (`base_model_relation: quantized`). No se detallan el numero de tokens o horas de audio de entrenamiento, la composicion del dataset, ni si hubo etapas de ajuste fino con RLHF, DPO u otra tecnica de alineacion. Tampoco se especifica la herramienta de exportacion ni si se aplicaron optimizaciones adicionales de grafo mas alla de la propia cuantizacion.
+Tampoco hay información sobre datos de entrenamiento, número de tokens o horas de audio, composición del dataset, ni sobre si se aplicaron técnicas de ajuste fino supervisado o preferencias. El modelo está orientado al dominio de la recitación coránica y la evaluación de tajweed, según la model card, pero no se documentan detalles del pipeline de entrenamiento.
 
 ## Capacidades
 
-- Reconocimiento de voz (ASR) especializado en recitacion del Coran en arabe.
-- Analisis de tajweed: el nombre del modelo y su uso declarado indican deteccion y etiquetado de reglas de recitacion.
-- Retroalimentacion sobre errores de recitacion, orientada a estudiantes y aplicaciones educativas.
-- Procesamiento de audio como entrada; no es un modelo de texto ni multimodal en el sentido de imagen o video.
-- Inferencia optimizada: cuantizacion INT8 y formato ONNX, apto para ejecucion en CPU y en entornos con recursos limitados.
-- No hay evidencia de soporte de tool calling ni de function calling.
-- No hay evidencia de capacidades de agente ni de razonamiento multi-paso.
-- No hay evidencia de modo de razonamiento explicito (thinking mode).
-- Cobertura multilingue: no disponible; los tags solo mencionan arabe coranico.
-- Capacidades de vision o audio general (transcripcion de habla no coranica): no disponibles.
+- Reconocimiento de voz orientado a recitación coránica.
+- Evaluación de reglas de tajweed (retroalimentación sobre la recitación), según indica la model card.
+- Ejecución mediante runtime ONNX con pesos cuantizados a INT8.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta capacidad de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingüe más allá del dominio coránico en árabe.
+- No se documentan modos especiales (thinking, visión, audio de entrada general).
 
 ## Casos de uso
 
-- Correccion de recitacion en tiempo real: integrado en una aplicacion movil o web mediante ONNX Runtime, el modelo analiza el audio del recitante y devuelve avisos sobre errores de pronunciacion y reglas de tajweed. Es el caso de uso principal declarado por el autor.
-- Plataformas educativas de memorizacion (hifz): escuelas y madrasas pueden incorporar el modelo para que el alumnado practique sin supervision directa del profesor, con retroalimentacion automatica sobre cada versiculo.
-- Evaluacion en examenes de recitacion: uso como apoyo objetivo en pruebas de ijazah o certificaciones, generando un informe de errores por regla que el examinador revisa despues.
-- Autoevaluacion domestica: al ejecutarse en CPU con un archivo de menos de 1 GB, el modelo puede desplegarse en un portatil o en el navegador, sin necesidad de GPU ni de conexion permanente al servidor.
-- Investigacion en ASR de arabe clasico: el modelo sirve como base para estudiar fenomenos foneticos del arabe coranico y para comparar con sistemas ASR genericos.
-- Anotacion de corpus de audio coranico: preetiquetado automatico de grabaciones para construir datasets de tajweed, reduciendo el trabajo manual de anotadores.
-- Herramientas de accesibilidad y practica guiada: integracion en aplicaciones de audio interactivo que marcan en pantalla el punto exacto del error y la regla incumplida, util para personas que aprenden sin profesor presencial.
+- Retroalimentación de recitación coránica: el modelo se integra en la plataforma Shaikhy para evaluar la recitación del usuario y señalar errores de tajweed, tal como indica la model card.
+- Aplicaciones educativas de aprendizaje del Corán: un sistema podría usar el modelo para detectar desviaciones en la pronunciación y generar correcciones guiadas para estudiantes.
+- Despliegue en servidores con runtime ONNX: al ser un artefacto ONNX INT8, puede servirse con ONNX Runtime en infraestructura CPU o GPU sin necesidad de frameworks de deep learning completos.
+- Aplicaciones móviles o de borde: el tamaño del fichero (876 MB) y la cuantización INT8 permiten plantear despliegues en entornos con recursos limitados, aunque la viabilidad depende del runtime y del hardware concreto.
+- Verificación automatizada de recitaciones en plataformas de contenido religioso: el modelo podría emplearse para preclasificar o marcar recitaciones que requieran revisión humana.
+- Integración en pipelines de evaluación de calidad de audio coránico: combinado con un frontend de captura de audio, el modelo puede alimentar métricas de tajweed para revisión por parte de profesores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de error de reconocimiento (WER, PER), exactitud de deteccion de tajweed, latencia ni throughput, ni comparaciones con el modelo base sin cuantizar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia, los pesos INT8 ocupan alrededor de 0,82 GiB, por lo que el uso de memoria del modelo es previsiblemente inferior a 1 GB, mas el espacio de activaciones y el bucle de audio, no documentado.
-- GPU recomendadas: no disponibles. Dado el tamano, cualquier GPU con al menos 2 GB de memoria deberia ser suficiente; no hay datos que confirmen configuraciones concretas.
-- GPU de consumo: si, en principio cabe en tarjetas de gama media y baja, e incluso en iGPU recientes, dado que el archivo pesa menos de 1 GB en INT8. No hay mediciones publicadas.
-- CPU: plausible como objetivo principal, ya que la cuantizacion INT8 en ONNX esta disenada para inferencia en CPU. No se documentan requisitos minimos de nucleos ni de RAM.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), ONNX Runtime Web para navegador, ONNX Runtime Mobile para Android e iOS. No hay evidencia de soporte en vLLM, llama.cpp, Ollama o TGI, que son herramientas orientadas a modelos de lenguaje y no a este tipo de modelo de voz.
+- VRAM estimada para inferencia: no disponible; el fichero de pesos ocupa 876 MB, por lo que el consumo de memoria será al menos de ese orden, pero no se documenta el pico real.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño del fichero sugiere que podría caber en GPUs de consumo con suficiente memoria, pero no hay datos oficiales.
+- Opciones de despliegue: ONNX Runtime (dado el formato del artefacto); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
-- Dispositivos de borde: el tamano del archivo y el formato INT8 hacen viable el despliegue en movil y en navegador, aunque sin cifras de rendimiento publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
-|---|---|---|---|---|---|
-| `ahmady36/shaikhy-models` (este) | Del orden de 870 M (estimado, no confirmado) | No aplica (audio) | Reconocimiento de recitacion y tajweed | MIT | ONNX INT8 |
-| `obadx/muaalem-model-v3_2` (base) | No disponible | No aplica (audio) | Reconocimiento de recitacion y tajweed | MIT | No disponible en la informacion proporcionada |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se identifican en la informacion proporcionada otros modelos especializados en deteccion de tajweed comparables. Los sistemas ASR genericos (por ejemplo, la familia Whisper) no son equivalentes funcionalmente: transcriben habla, pero no estan disenados para diagnosticar reglas de recitacion coranica, por lo que una comparacion directa de metricas no seria valida.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (reconocimiento de voz para recitación coránica con tajweed) con datos verificables de parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles. Al estar especializado en recitacion coranica, es previsible un rendimiento inferior fuera de ese dominio (habla coloquial, otros dialectos arabes u otros idiomas), aunque no hay datos que lo cuantifiquen.
-- Riesgo de alucinacion: en modelos de voz el riesgo equivalente son transcripciones o etiquetas incorrectas, especialmente con ruido de fondo, solapamiento de voces o grabaciones de baja calidad. No hay tasas de error publicadas.
-- Limitaciones de contexto: no se documenta la duracion maxima de audio que el modelo procesa por inferencia, ni como se segmentan recitaciones largas.
-- Limitaciones de idioma: el repositorio solo documenta arabe coranico; no hay soporte declarado para otros idiomas.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, modificacion y redistribucion siempre que se conserve el aviso de copyright y la atribucion. El autor mantiene la atribucion a `obadx` como creador del modelo original.
-- Caveat de atribucion: la calidad y el comportamiento del modelo dependen del trabajo original de `obadx`; esta publicacion solo anade la cuantizacion. Cualquier problema de precision debe evaluarse contra el modelo base sin cuantizar.
-- Caveat de versionado: los archivos son inmutables y las nuevas versiones se publican con otro nombre; es recomendable fijar el SHA-256 o el commit para evitar cambios silenciosos en produccion.
-- Caveat de adopcion: el repositorio no registra descargas ni likes, y no hay benchmarks ni evaluaciones independientes publicadas, por lo que la validacion corre por cuenta de quien lo integre.
-- Uso sensible: la evaluacion de recitacion coranica tiene connotaciones religiosas y educativas; conviene presentar la salida como apoyo y no como veredicto definitivo sin revision humana.
+- Dominio muy restringido: el modelo está especializado en recitación coránica y tajweed; no debe esperarse un comportamiento generalista de ASR ni de generación de texto.
+- Información técnica incompleta: no se documentan arquitectura, parámetros, contexto, idiomas ni datos de entrenamiento, lo que dificulta evaluar su idoneidad fuera del caso de uso previsto.
+- Riesgo de alucinación o de falsos positivos/negativos en la detección de errores de tajweed: no se documentan métricas de precisión ni de error.
+- Sesgos: no se documentan sesgos conocidos; al estar entrenado para un dominio religioso concreto, su comportamiento fuera de ese dominio es incierto.
+- Licencia MIT: permite uso comercial, pero se recomienda revisar la licencia del modelo base obadx/muaalem-model-v3_2 y mantener la atribución exigida.
+- Inmutabilidad de ficheros: la model card indica que los ficheros son inmutables y que las nuevas versiones se publican con nuevos nombres, por lo que conviene fijar el commit en los enlaces de descarga.
+- Uso en producción: sin benchmarks ni documentación de latencia, cualquier despliegue productivo requiere una evaluación propia previa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ahmady36/shaikhy-models
+- Repositorio Hugging Face: https://huggingface.co/ahmady36/shaikhy-models
 - Modelo base: https://huggingface.co/obadx/muaalem-model-v3_2
-- Aplicacion Shaikhy: https://shaikhy.com
-- Paper, blog o repositorio de codigo: no disponibles en la informacion proporcionada.
+- Plataforma Shaikhy: https://shaikhy.com

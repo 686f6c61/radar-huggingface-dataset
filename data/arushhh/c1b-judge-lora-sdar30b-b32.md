@@ -2,88 +2,78 @@
 
 ## Resumen
 
-El modelo `Arushhh/c1b-judge-lora-sdar30b-b32` no es un modelo de lenguaje completo, sino un conjunto de adaptadores LoRA de tipo "juez" (judge) publicados por el usuario Arushhh. Están entrenados sobre el modelo base `JetLM/SDAR-30B-A3B-Chat-b32` (revision `c351bbc`, block 32) y su funcion es evaluar las propuestas generadas por un modelo "drafter" mas pequeno, en concreto `JetLM/SDAR-1.7B-Chat-b32` (revision `2c83c05`). Se enmarcan en una arquitectura de difusion por bloques (block-diffusion) combinada con mezcla de expertos (MoE), segun indican las etiquetas y la nomenclatura del modelo base.
+`Arushhh/c1b-judge-lora-sdar30b-b32` es un conjunto de adaptadores LoRA publicados por el usuario Arushhh para el modelo base `JetLM/SDAR-30B-A3B-Chat-b32`, un modelo de difusión por bloques (block-diffusion) con arquitectura MoE. Los adaptadores no son un modelo generativo independiente: actúan como un "juez" (judge) que evalúa o puntúa las salidas de un modelo "drafter" más pequeño, en concreto `JetLM/SDAR-1.7B-Chat-b32`. El repositorio contiene múltiples checkpoints intermedios de una misma ejecución de entrenamiento, cada uno con su estado del optimizador, lo que permite reanudar el entrenamiento.
 
-La relevancia de esta publicacion es acotada pero tecnica: forma parte de la primera fase (wave A) de un pipeline que entrena un juez sobre un corpus de 1.000 millones de tokens. Los checkpoints se distribuyen con el estado completo del entrenamiento, lo que permite reanudarlo o inspeccionarlo, algo poco habitual en adaptadores LoRA publicos. En el momento de la consulta el repositorio acumula 0 descargas y 0 likes, y la tabla de checkpoints verificados de la model card aparece vacia.
+El entrenamiento se realizó sobre un corpus de aproximadamente 1.000 millones de tokens (de ahí "1B-token corpus"), con checkpoints que van desde los 0,50M hasta más de 113M de tokens procesados. Los adaptadores LoRA tienen rango 32 y alpha 64, aplicados a las proyecciones q, k, v, o en las 48 capas del modelo base, además de un flag de draft. Según la model card, el adaptador está "flag-gated" y debe cargarse con `draftalign.adapter.load_adapter`, sin fusionarse nunca con los pesos base.
 
-Se trata, por tanto, de un artefacto de investigacion para pipelines de decodificacion especulativa con verificacion por juez, y no de un modelo listo para producto. La informacion publica es muy escasa: no se documentan benchmarks, idiomas, longitud de contexto ni cuantizaciones.
+La relevancia de esta ficha es limitada pero específica: se trata de un artefacto de investigación en fase temprana (phase-1), con cero descargas y un único "like" en el momento de la consulta, orientado a experimentos de alineación de drafters mediante un juez LoRA sobre un modelo de difusión MoE. No es un modelo listo para producción ni un asistente conversacional general.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre un modelo base de difusion por bloques (block-diffusion) con mezcla de expertos (MoE); LoRA r=32, alpha=64 aplicada a las proyecciones q, k, v y o en las 48 capas, mas un flag de drafter |
-| Parametros totales | No disponible para el adaptador; el modelo base se denomina SDAR-30B-A3B, lo que sugiere del orden de 30.000 millones de parametros totales |
-| Parametros activos | No disponible de forma confirmada; la nomenclatura A3B del modelo base sugiere aproximadamente 3.000 millones de parametros activos |
+| Arquitectura | LoRA sobre modelo base de difusión por bloques (block-diffusion) con MoE; adaptadores en proyecciones q, k, v, o de 48 capas |
+| Parametros totales | No disponible (el adaptador LoRA no declara recuento; el modelo base es 30B-A3B según su nombre) |
+| Parametros activos | No disponible (el modelo base sugiere ~3B activos por el sufijo A3B) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible para el adaptador (se distribuye en precision de entrenamiento); no se documentan cuantizaciones del modelo base |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | apache-2.0 para el adaptador; licencia del modelo base no disponible en la informacion proporcionada |
-| Formato de pesos | safetensors (`adapter.safetensors`) mas `adapter_config.json`; cada checkpoint incluye ademas `trainer_state.pt` y `trainer_state.json` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`adapter.safetensors`), más `adapter_config.json`, `trainer_state.pt` y `trainer_state.json` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `JetLM/SDAR-30B-A3B-Chat-b32`, un modelo base cuya nomenclatura apunta a una arquitectura de difusion por bloques con MoE de aproximadamente 30.000 millones de parametros totales y unos 3.000 millones activos. El juez se entrena con LoRA de rango 32 y alpha 64 sobre las proyecciones q, k, v y o de las 48 capas del modelo, mas un flag adicional relacionado con el drafter. Segun la model card, el adaptador esta "flag-gated": debe cargarse mediante `draftalign.adapter.load_adapter` y no debe fusionarse nunca con los pesos base (referencia AGENTS.md 9(e)).
+El artefacto es un adaptador LoRA de rango 32 y alpha 64 aplicado sobre las proyecciones de atención q, k, v y o en las 48 capas del modelo base `JetLM/SDAR-30B-A3B-Chat-b32` (commit `c351bbc`, bloque 32), más un flag de draft. El modelo base es un modelo de difusión por bloques con mezcla de expertos, según indican las etiquetas y el nombre. El adaptador se entrena con el script `code/corpus1b/train_c1b.py` del repositorio GitHub `NoviceCoderInfinity/diffusion-moe-general-expert` (rama `phase1-datacorpus`).
 
-El entrenamiento se realizo con el script `code/corpus1b/train_c1b.py` del repositorio `github.com/NoviceCoderInfinity/diffusion-moe-general-expert`, en la rama `phase1-datacorpus`. El corpus son 1.000 millones de tokens procedentes del dataset publico `Arushhh/c1b-judge-corpus-waveA`. Cada carpeta `<run>/<checkpoint>/` contiene el estado de AdamW y el contador de tokens vistos, lo que permite reanudar el entrenamiento con `--resume` o `--continue-from`; el nombre `tok_<12 digitos>` codifica el numero de tokens de corpus procesados. La model card incluye una tabla de checkpoints verificados que aparece vacia en la informacion disponible. No se documentan metodos de alineacion adicional (RLHF, DPO) ni detalles de la composicion del corpus.
+El corpus de entrenamiento es el dataset público `Arushhh/c1b-judge-corpus-waveA`. Los checkpoints publicados cubren desde 0,50M hasta más de 113M de tokens vistos (el listado de la model card se corta en `main_128m/roll_00011066`, 113,02M de tokens, step 11066). Cada carpeta incluye estado de AdamW y contador de tokens, lo que permite reanudar con `--resume` / `--continue-from`. No se documentan datos sobre composición del corpus, número total de tokens efectivamente entrenados ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Evaluacion de propuestas de un drafter: el adaptador actua como juez sobre las candidaturas generadas por `JetLM/SDAR-1.7B-Chat-b32`, integrado en un pipeline de decodificacion especulativa.
-- Clasificacion o puntuacion de calidad de bloques generados, en el contexto de un esquema de difusion por bloques.
-- Reanudacion y continuacion del entrenamiento: los checkpoints preservan el estado del optimizador y el recuento de tokens.
-- Trazabilidad del entrenamiento: el nombre de checkpoint (`tok_<12 digitos>`) permite saber exactamente cuantos tokens de corpus ha visto el adaptador.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni multilinguesmas alla del comportamiento heredado del modelo base.
-- No se documenta ningun modo especial (thinking, audio, vision) en la informacion disponible.
+- Evaluación (judge) de salidas de un drafter: el adaptador está diseñado para puntuar o validar las generaciones del modelo `JetLM/SDAR-1.7B-Chat-b32`.
+- Carga condicionada por flag: debe cargarse con `draftalign.adapter.load_adapter` y no fusionarse con los pesos base.
+- Reanudación de entrenamiento: los checkpoints incluyen estado del optimizador y contador de tokens.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo para este adaptador.
+- No se documenta modo "thinking" ni etiquetas think.
 
 ## Casos de uso
 
-- Verificacion en decodificacion especulativa: el adaptador se carga sobre el modelo base de 30B para validar o descartar los bloques propuestos por el drafter de 1.7B, reduciendo el coste de generar con el modelo grande cuando las propuestas son correctas.
-- Investigacion en decodificacion por difusion de bloques: sirve como modulo juez reproducible para experimentos que comparen estrategias de verificacion dentro de este paradigma.
-- Reentrenamiento y ablaciones: al incluir `trainer_state.pt`, `trainer_state.json` y `config.json` por ejecucion, es util para reproducir una curva de entrenamiento o continuar desde un checkpoint concreto con `--resume`.
-- Filtrado de datos asistido por juez: el mismo esquema juez/drafter puede emplearse para puntuar y filtrar candidatos en la construccion de datasets, usando el modelo base como referencia de calidad.
-- Evaluacion comparativa de drafters: al estar el drafter fijado a `SDAR-1.7B-Chat-b32` revision `2c83c05`, el adaptador permite medir cuantas propuestas acepta un drafter dado bajo un juez constante.
-- Base para un juez de recompensa en RL: el adaptador puede servir de punto de partida para experimentos de puntuacion de trayectorias, aunque no se documenta ningun entrenamiento de este tipo en la informacion disponible.
-- Reproduccion de la fase 1 del pipeline: junto al dataset `c1b-judge-corpus-waveA` y al script de entrenamiento, permite reejecutar la wave A sobre el corpus de 1.000 millones de tokens.
+- Investigación en alineación de drafters: usar el juez LoRA para puntuar las salidas del drafter de 1.7B y estudiar cómo varía la calidad a lo largo de los checkpoints intermedios.
+- Reanudación de experimentos: cargar un checkpoint concreto (`main/final`, `main_128m/roll_00011066`, etc.) y continuar el entrenamiento con `--resume` o `--continue-from` para reproducir curvas de entrenamiento.
+- Análisis de curvas de entrenamiento: comparar métricas entre checkpoints de 0,50M y 113M de tokens para estudiar la dinámica de convergencia del juez.
+- Evaluación de modelos de difusión MoE: emplear el juez como componente de un pipeline de evaluación automática de modelos block-diffusion.
+- Reproducibilidad de experimentos: el repositorio incluye configuración completa (`config.json`) y estado del entrenador, lo que facilita replicar la ejecución.
+- Estudio de adaptadores flag-gated: investigar el comportamiento de LoRAs que no deben fusionarse y que dependen de un flag de draft en el modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una tabla de checkpoints con columnas de tokens, step y verificacion en el Hub, pero la tabla aparece vacia. No hay datos de MMLU, HumanEval, GSM8K, tasas de aceptacion del drafter ni ninguna otra metrica.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador en si es un fichero LoRA (r=32 sobre 48 capas) y ocupa del orden de decenas de megabytes; la carga real de memoria la determina el modelo base.
-- Inferencia del modelo base de aproximadamente 30B: se necesitan del orden de 60 GB de VRAM en bf16/fp16, unos 30 GB en int8 y unos 16-20 GB en cuantizacion de 4 bits, segun las estimaciones habituales para ese tamano. Son estimaciones derivadas del numero de parametros, no datos publicados por el autor.
-- GPU recomendadas: A100 80 GB o H100 80 GB para bf16 sin cuantizar; para cuantizaciones de 4 bits podria caber en una RTX 4090 (24 GB) o similar, aunque esto depende de la implementacion y del soporte de la arquitectura MoE/difusion por bloques, no confirmado.
-- No se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con ninguna otra herramienta de despliegue. La model card indica explicitamente que debe cargarse con `draftalign.adapter.load_adapter` y no fusionarse, lo que sugiere un runtime propio ligado al repositorio `diffusion-moe-general-expert`.
-- No se publican datos de latencia ni de throughput.
+- VRAM estimada para inferencia: no disponible para el adaptador; depende del modelo base de 30B-A3B, que en cuantización de 4 bits requeriría del orden de 15-20 GB, pero este dato no está confirmado en la información proporcionada.
+- GPU recomendadas: no disponible.
+- ¿Cabe en GPU consumer? No disponible; el modelo base de 30B probablemente requiere GPUs de gama alta o cuantización agresiva, pero no se documenta.
+- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI; la carga debe hacerse mediante `draftalign.adapter.load_adapter`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de jueces LoRA para decodificacion por difusion de bloques, ni datos de rendimiento que permitan una comparacion cuantitativa.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Arushhh/c1b-judge-lora-sdar30b-b32 | Adaptador LoRA sobre base ~30B/A3B | No disponible | apache-2.0 | Publico en Hugging Face, 0 descargas |
-| JetLM/SDAR-30B-A3B-Chat-b32 | ~30B totales / ~3B activos (estimado por nomenclatura) | No disponible | No disponible | Modelo base, requiere el adaptador para la funcion de juez |
-| JetLM/SDAR-1.7B-Chat-b32 | ~1,7B | No disponible | No disponible | Drafter sobre el que actua el juez |
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (jueces LoRA sobre modelos de difusión MoE).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles. No se documenta la composicion del corpus de 1.000 millones de tokens ni su procedencia.
-- Riesgo de alucinacion: no evaluado. Al ser un adaptador juez y no un generador autonomo, el riesgo se refiere principalmente a falsos positivos o falsos negativos al aceptar propuestas del drafter, y no hay metricas publicadas al respecto.
-- Limitaciones de contexto e idioma: no se especifica longitud de contexto ni idiomas soportados.
-- Restricciones de licencia: el adaptador se publica bajo apache-2.0, pero la licencia del modelo base no se indica en la informacion disponible; conviene verificarla antes de cualquier uso comercial, porque el adaptador carece de utilidad sin el modelo base.
-- Requisito de carga no estandar: el adaptador esta "flag-gated" y debe cargarse con `draftalign.adapter.load_adapter`; fusionarlo con los pesos base no es un uso valido segun la propia model card.
-- Dependencia de revisiones concretas: el comportamiento esta fijado a `SDAR-30B-A3B-Chat-b32 @ c351bbc` (block 32) y al drafter `SDAR-1.7B-Chat-b32 @ 2c83c05`; otras revisiones pueden invalidar el adaptador.
-- Madurez: 0 descargas, 0 likes, tabla de checkpoints vacia y creado y actualizado el mismo dia (2026-09-28). Es un artefacto de investigacion sin validacion externa conocida.
-- Sin benchmarks: no hay ninguna metrica publicada que permita estimar su calidad como juez.
+- Artefacto de investigación en fase temprana (phase-1), con cero descargas y un único "like"; no apto para producción sin validación adicional.
+- El adaptador está flag-gated y no debe fusionarse con los pesos base; fusionarlo puede producir comportamiento incorrecto.
+- Depende de una versión concreta del modelo base (`c351bbc`) y del drafter (`2c83c05`); cambios de versión pueden romper la compatibilidad.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas del adaptador.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base puede tener sus propias condiciones que deben verificarse por separado.
+- El listado de checkpoints de la model card está truncado en la información proporcionada; pueden existir checkpoints adicionales no listados.
+- No se documentan requisitos de hardware ni proceso de despliegue en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Arushhh/c1b-judge-lora-sdar30b-b32
+- Hugging Face: https://huggingface.co/Arushhh/c1b-judge-lora-sdar30b-b32
 - Modelo base: https://huggingface.co/JetLM/SDAR-30B-A3B-Chat-b32
 - Drafter: https://huggingface.co/JetLM/SDAR-1.7B-Chat-b32
-- Dataset del corpus de entrenamiento: https://huggingface.co/datasets/Arushhh/c1b-judge-corpus-waveA
-- Repositorio de entrenamiento: https://github.com/NoviceCoderInfinity/diffusion-moe-general-expert (rama `phase1-datacorpus`, script `code/corpus1b/train_c1b.py`)
-- No se han encontrado resultados relevantes en la busqueda web: los resultados devueltos corresponden a personas y contenidos ajenos al modelo (Peter Jenkins, J.John) y no guardan relacion con el artefacto descrito.
+- Corpus de entrenamiento: https://huggingface.co/datasets/Arushhh/c1b-judge-corpus-waveA
+- Repositorio de entrenamiento: https://github.com/NoviceCoderInfinity/diffusion-moe-general-expert

@@ -2,96 +2,99 @@
 
 ## Resumen
 
-HisaabSaathi es un modelo de etiquetado semantico derivado de Qwen2.5-0.5B-Instruct, desarrollado por Acxelin Labs para su aplicacion homonima, un libro de cuentas por voz offline dirigido a trabajadores con salario diario en India. La tarea del modelo es acotada y concreta: recibe una frase hablada junto con los numeros que contiene y determina la funcion de cada cifra (horas, piezas, tarifa, salario, cantidad recibida, anticipo, gasto u otro). La aritmetica no la realiza el modelo, sino la propia aplicacion, lo que reduce el riesgo de errores de calculo en produccion.
+HisaabSaathi-model es un modelo de lenguaje especializado y cuantizado, desarrollado por Acxelin Labs, que se distribuye como artefacto LiteRT-LM para ejecución en dispositivo (on-device) en Android. Parte del modelo base Qwen/Qwen3-0.6B (Apache-2.0), sobre el que se aplicó un ajuste fino con LoRA en seis idiomas (hindi, odia, telugu, kannada, tamil e inglés) y cuyos pesos se fusionaron y convirtieron a 8 bits. El modelo forma parte de HisaabSaathi, una aplicación de libreta de cuentas por voz offline dirigida a trabajadores con salario diario en India.
 
-El modelo parte de la arquitectura transformer decoder-only de Qwen2.5-0.5B-Instruct (aproximadamente 500 millones de parametros) y se ha ajustado mediante LoRA sobre la tarea de etiquetado en hindi, oriya, telugu, kannada, tamil e ingles. Los pesos se han fusionado, convertido a 8 bits con litert-torch y empaquetado como bundle `.task` de MediaPipe LLM Inference para ejecucion en CPU en dispositivos Android.
+El modelo no realiza aritmética: la aplicación calcula todas las operaciones por sí misma. El modelo cumple dos tareas acotadas. Primero, dado un enunciado del trabajador y los números que contiene, etiqueta cada número según su rol (horas, piezas, tarifa, salario, recibido, adelanto, gasto u otro). Segundo, para enunciados que las reglas de la aplicación no logran interpretar, determina si se trata de una pregunta sobre los registros del trabajador y a qué periodo se refiere; la aplicación responde con sus propios totales.
 
-Su relevancia radica en el enfoque de despliegue: un modelo de menos de 600 MB que corre integramente en el dispositivo, sin conexion, para una poblacion con conectividad limitada. La licencia Apache-2.0, heredada del modelo base, facilita su reutilizacion y auditoria.
+Su relevancia radica en el despliegue local: el artefacto principal ocupa 616.873.984 bytes y se ejecuta en CPU mediante Google LiteRT-LM, sin conexión a red. El repositorio incluye además un modelo de reconocimiento de voz para inglés (NVIDIA Parakeet TDT-CTC 110M en ONNX int8 para sherpa-onnx).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5), ajuste LoRA fusionado |
-| Parametros totales | ~0,5 mil millones (heredados de Qwen2.5-0.5B-Instruct) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base; no se documenta en la model card) |
-| Tipos de cuantizacion | 8 bits (LiteRT, litert-torch); unico artefacto publicado |
-| Idiomas soportados | hindi (hi), oriya (or), telugu (te), kannada (kn), tamil (ta), ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.task` (MediaPipe LLM Inference, LiteRT 8-bit); no se publican safetensors ni GGUF |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3-0.6B), ajuste fino con LoRA |
+| Parametros totales | 0,6 mil millones (modelo base Qwen3-0.6B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8 bits (LiteRT-LM, conversion con litert-torch); ONNX int8 para el modelo de voz |
+| Idiomas soportados | Hindi (hi), odia (or), telugu (te), kannada (kn), tamil (ta), ingles (en) |
+| Licencia | Apache-2.0 (modelo de comprension); CC-BY-4.0 (modelo de voz en ingles) |
+| Formato de pesos | LiteRT-LM (.litertlm) y ONNX (int8) para el modelo de voz |
 
 ## Arquitectura y entrenamiento
 
-El modelo conserva la arquitectura transformer decoder-only de Qwen2.5-0.5B-Instruct. Sobre esa base se aplico un ajuste LoRA especifico para la tarea de etiquetado de numeros en frases habladas, en seis idiomas. Tras el entrenamiento, los pesos LoRA se fusionaron con los del modelo base y el conjunto resultante se convirtio a 8 bits mediante litert-torch, empaquetandose como bundle de MediaPipe LLM Inference para Android. El tokenizador y la plantilla de chat se toman sin modificaciones del bundle LiteRT oficial de Qwen2.5-0.5B-Instruct publicado por Google.
+El modelo se construye sobre Qwen3-0.6B, un transformer decoder-only de aproximadamente 600 millones de parámetros. El ajuste fino se realizó con LoRA sobre las dos tareas descritas (etiquetado de números y detección de preguntas con su periodo) en los seis idiomas indicados. Posteriormente se fusionaron los pesos y se convirtieron a 8 bits en formato LiteRT-LM mediante litert-torch. La plantilla de chat es la de Qwen3, con el modo de razonamiento desactivado y sin turno de sistema.
 
-No se documentan en la model card el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO adicionales. La unica innovacion tecnica destacable es el pipeline de conversion a LiteRT 8-bit con empaquetado MediaPipe, orientado a inferencia en CPU en dispositivos moviles. El artefacto publicado tiene 513.718.731 bytes y un sha256 verificable.
+La selección del modelo base se justificó con una comparación empírica frente a Gemma 3 1B y Qwen2.5-0.5B, fine-tuneados de la misma forma y sobre datos idénticos. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset, más allá de que cubre las dos tareas en los seis idiomas. Tampoco se documenta el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Etiquetado semantico de numeros en frases habladas: clasifica cada cifra como horas, piezas, tarifa, salario, recibido, anticipo, gasto u otro.
-- Generacion de texto condicionada a la tarea de etiquetado, no conversacion general.
-- Cobertura multilingue en hindi, oriya, telugu, kannada, tamil e ingles.
-- Inferencia completamente offline en dispositivo Android mediante MediaPipe LLM Inference sobre CPU.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
-- No se documenta capacidad de razonamiento matematico: la aritmetica la realiza la aplicacion anfitriona.
+- Etiquetado semántico de números en enunciados: clasifica cada cifra como horas, piezas, tarifa, salario, recibido, adelanto, gasto u otro.
+- Detección de preguntas sobre registros: identifica si un enunciado no comprendido por las reglas es una consulta sobre los registros del trabajador y determina el periodo al que se refiere.
+- Generación de texto restringida a las dos tareas anteriores; no está diseñado como modelo de propósito general.
+- Multilingüe en hindi, odia, telugu, kannada, tamil e inglés.
+- Ejecución en dispositivo (on-device) en CPU mediante LiteRT-LM en Android, sin conexión.
+- Modo de razonamiento desactivado en la plantilla de chat (sin etiquetas think).
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en el modelo de comprensión.
 
 ## Casos de uso
 
-- Libro de cuentas por voz para trabajadores con salario diario: la aplicacion captura una frase como "trabaje ocho horas a cincuenta rupias" y el modelo etiqueta "ocho" como horas y "cincuenta" como tarifa, dejando el calculo del total a la app. Es el caso de uso original y el unico documentado por el autor.
-- Registro de gastos e ingresos en campo: el modelo distingue entre "recibido", "anticipo" y "gasto" en frases coloquiales, lo que permite construir un libro de cuentas estructurado sin conexion.
-- Digitalizacion de notas de voz en zonas con conectividad intermitente: al ejecutarse en CPU en el dispositivo, no requiere red ni servidores, lo que lo hace adecuado para entornos rurales.
-- Aplicaciones de microcontabilidad para cooperativas y ONG: el etiquetado multilingue permite procesar registros en cinco idiomas indios y en ingles con un unico modelo de 600 MB.
-- Asistencia a la transcripcion estructurada: combinado con un motor de reconocimiento de voz local, el modelo convierte transcripciones en campos estructurados para su exportacion a hojas de calculo o bases de datos.
-- Prototipado de asistentes de voz de dominio restringido: sirve como referencia de pipeline completo (fine-tuning LoRA, cuantizacion LiteRT, empaquetado MediaPipe) para equipos que quieran replicar el flujo en otras tareas de etiquetado.
+- Libreta de cuentas por voz para trabajadores con salario diario: la aplicación captura el enunciado hablado, el modelo etiqueta cada número y la app realiza la aritmética y actualiza el registro.
+- Registro de jornadas laborales: a partir de frases como las horas trabajadas y la tarifa, el modelo asigna roles a las cifras y la aplicación calcula el salario correspondiente.
+- Control de adelantos y gastos: el modelo distingue si una cifra corresponde a un adelanto recibido o a un gasto, permitiendo a la app mantener el saldo actualizado.
+- Consultas en lenguaje natural sobre el historial: para enunciados que las reglas no interpretan, el modelo detecta que se trata de una pregunta y su periodo, y la app responde con sus totales.
+- Uso en entornos sin conectividad: al ejecutarse en CPU con LiteRT-LM en Android, es adecuado para zonas rurales o con red intermitente donde no se puede depender de servicios en la nube.
+- Transcripción de voz en inglés: el modelo Parakeet incluido en el repositorio permite el reconocimiento de voz en inglés vía sherpa-onnx, complementando la entrada por voz.
+- Privacidad de datos financieros: al procesar todo localmente, los registros de ingresos y gastos del trabajador no salen del dispositivo.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados por el autor son sobre frases de test reservadas, construidas a partir de las mismas plantillas que los datos de entrenamiento:
+Datos publicados en la model card, sobre frases no vistas en entrenamiento:
 
-| Evaluacion | Resultado |
-|---|---|
-| Etiquetado exacto antes de la conversion a 8 bits | 133 de 140 (95 %) |
-| Etiquetado exacto tras conversion a 8 bits | 37 de 40 |
-| Modelo base sin ajuste fino | 7 % |
+| Modelo | Frases etiquetadas correctamente | Preguntas detectadas (de 147, con las reglas de la app) | Tiempo por respuesta (PC) |
+|---|---|---|---|
+| Qwen3-0.6B (fine-tune) | 140 / 140 | 118 | 1,0 s |
+| Gemma 3 1B (fine-tune) | 127 / 140 | 100 | 1,3 s |
+| Qwen2.5-0.5B (fine-tune) | 127 / 140 | 54 (solo las reglas) | 0,8 s |
 
-El propio autor advierte que, al provenir las frases de test de las mismas plantillas que el entrenamiento, el rendimiento sobre habla real sera inferior. No se publican resultados en MMLU, HumanEval, GSM8K ni otros benchmarks estandar.
+- Tras la conversión a 8 bits: 138 de 140 etiquetadas correctamente, aproximadamente 1,1 s por respuesta en PC.
+- Salida real del reconocedor de voz: 100 de 168 entradas habladas completamente correctas con las reglas de la app, frente a 95 solo con las reglas.
+- Ningún modelo confundió una frase ordinaria con una pregunta.
+
+No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo esta disenado para inferencia en CPU en dispositivos Android.
-- Tamano del artefacto: 513.718.731 bytes (aproximadamente 0,5 GB) en formato `.task` de 8 bits.
-- GPU recomendadas: no aplica; el runtime documentado es MediaPipe LLM Inference sobre CPU.
-- Compatibilidad con GPU de consumo: no documentada; el modelo no se distribuye en formatos para llama.cpp, vLLM ni Ollama.
-- Opciones de despliegue: MediaPipe LLM Inference (Android). No se publican pesos en safetensors, GGUF ni otros formatos que permitan usar vLLM, TGI, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: el artefacto de 8 bits ocupa 616.873.984 bytes (unos 0,62 GB), por lo que la inferencia requiere del orden de 1 GB de memoria o menos en CPU.
+- GPU recomendadas: no aplica; el runtime objetivo es CPU en Android mediante LiteRT-LM.
+- Cabe en cualquier dispositivo Android moderno con memoria suficiente para el artefacto; no requiere GPU de consumo dedicada.
+- Opciones de despliegue: Google LiteRT-LM (Android) para el modelo de comprensión; sherpa-onnx para el modelo de voz ONNX int8.
+- Latencia: aproximadamente 1,0 s por respuesta en PC con el modelo sin cuantizar y 1,1 s tras la conversión a 8 bits; no se documenta throughput en dispositivo móvil.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Etiquetado correcto (held-out) | Licencia | Formato |
 |---|---|---|---|---|---|
-| HisaabSaathi (este modelo) | ~0,5 mil millones | no disponible | hi, or, te, kn, ta, en | Apache-2.0 | `.task` LiteRT 8-bit |
-| Qwen2.5-0.5B-Instruct (base) | ~0,5 mil millones | no disponible | multilingue (incluye en, hi y otros) | Apache-2.0 | safetensors, GGUF, LiteRT |
-| Qwen2.5-1.5B-Instruct | ~1,5 mil millones | no disponible | multilingue | Apache-2.0 | safetensors, GGUF |
-| Gemma 2B | ~2 mil millones | no disponible | multilingue | terminos de Gemma | safetensors, GGUF |
+| HisaabSaathi (Qwen3-0.6B fine-tune) | 0,6 B | No disponible | 140/140 (138/140 en 8 bits) | Apache-2.0 | LiteRT-LM 8 bits |
+| Gemma 3 1B (fine-tune) | 1 B | No disponible | 127/140 | No disponible en la informacion | No disponible |
+| Qwen2.5-0.5B (fine-tune) | 0,5 B | No disponible | 127/140 | No disponible en la informacion | No disponible |
 
-La comparacion relevante es con el modelo base: HisaabSaathi es un ajuste especializado que sacrifica generalidad por una tarea concreta, a cambio de un artefacto mas pequeno y listo para movil. Frente a Qwen2.5-1.5B o Gemma 2B, ofrece menor huella pero tambien menor capacidad general; su ventaja esta en el empaquetado para Android y en el ajuste de dominio.
+La comparación se limita a la tarea específica de etiquetado y detección de preguntas; no hay datos de benchmarks generales para contrastar.
 
 ## Limitaciones y advertencias
 
-- El rendimiento del 95 % (o 37/40 tras cuantizacion) se midio sobre frases generadas con las mismas plantillas que el entrenamiento; el autor reconoce que el habla real obtendra resultados inferiores.
-- El modelo solo etiqueta numeros; no realiza aritmetica ni razonamiento general. Usarlo fuera de esa tarea producira resultados poco fiables.
-- No se documentan sesgos especificos, pero al entrenarse sobre frases de trabajadores con salario diario en India puede presentar sesgos de dominio y de registro linguistico.
-- Riesgo de alucinacion en entradas fuera de distribucion (frases largas, numeros ambiguos, ruido de transcripcion de voz).
-- El unico artefacto publicado es un bundle `.task` de 8 bits para MediaPipe; no hay pesos en safetensors ni GGUF, lo que limita la inspeccion, el reentrenamiento y el despliegue en otros runtimes.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo se distribuye tal cual.
-- La fecha de creacion del repositorio (2026-11-17) y el numero de descargas (0) indican que no hay validacion externa ni comunidad establecida.
-- No se documenta la longitud de contexto efectiva del bundle empaquetado, lo que impide planificar entradas largas con garantias.
+- Modelo altamente especializado: solo cubre dos tareas acotadas y no debe emplearse como modelo de texto de propósito general.
+- No realiza aritmética; depende de que la aplicación calcule los totales, lo que exige integrar correctamente ambas partes.
+- Idiomas limitados a hindi, odia, telugu, kannada, tamil e inglés; no se documenta cobertura de otras lenguas de India.
+- No se documentan sesgos conocidos ni tasas de alucinación específicas; al tratarse de un modelo pequeño, la fiabilidad fuera de la distribución de entrenamiento no está garantizada.
+- Longitud de contexto no disponible; no se recomienda su uso con entradas largas.
+- Licencia Apache-2.0 permite uso comercial del modelo de comprensión; el modelo de voz conserva CC-BY-4.0, cuyas condiciones deben respetarse por separado.
+- El artefacto está empaquetado para LiteRT-LM en Android; su uso en otros runtimes requeriría conversión adicional no documentada.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, por lo que la validación por parte de la comunidad es mínima.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AcxelinLabs/hisaabsaathi-model
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Bundle LiteRT oficial de Qwen2.5-0.5B-Instruct (referenciado en la model card): no disponible como enlace directo en la informacion proporcionada
-- Repositorio o demo de HisaabSaathi: no disponible en la informacion proporcionada
-- Paper o blog tecnico: no disponible en la informacion proporcionada
+- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Repositorio del modelo de voz NVIDIA Parakeet TDT-CTC 110M: no disponible en la información proporcionada
+- Paper o blog de Acxelin Labs: no disponible en la información proporcionada

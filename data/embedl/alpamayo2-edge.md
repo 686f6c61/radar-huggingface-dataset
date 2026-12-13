@@ -2,100 +2,85 @@
 
 ## Resumen
 
-Alpamayo 2 Edge (versión de Embedl) es una compilación optimizada del modelo visión-lenguaje-acción (VLA) de NVIDIA para conducción autónoma, adaptada para ejecutarse en tiempo real sobre NVIDIA Jetson AGX Thor mediante TensorRT Edge-LLM. Embedl parte de los pesos originales `nvidia/Alpamayo2-Edge` (commit `b92b6aa3`) y aplica cuantización mixta (NVFP4 calibrada para conducción en el modelo de lenguaje, MXFP8 en el codificador visual y en el experto de acción) junto con optimizaciones de caché y decodificación especulativa propias.
+Alpamayo2-Edge es un modelo vision-language-action (VLA) orientado a conduccion autonoma, publicado por embedl como una optimizacion del modelo base nvidia/Alpamayo2-Edge. Embedl es una compania especializada en compresion y despliegue eficiente de modelos, y en esta version aplica tecnicas de cuantizacion (NVFP4 y MXFP8) junto con el runtime TensorRT-EdgeLLM para ejecutar el modelo en dispositivos embebidos como la plataforma NVIDIA Jetson Thor. El objetivo es llevar un VLA de conduccion autonoma a hardware de borde con requisitos de potencia y latencia compatibles con un vehiculo.
 
-El resultado son 91,9 ms de latencia mediana por decisión (10,9 Hz), frente a 489,3 ms con TensorRT Edge-LLM en FP16 y 603,7 ms con la implementación PyTorch BF16 de NVIDIA en el mismo dispositivo. Además de ser 6,6 veces más rápido, reduce el consumo energético por decisión a 12,45 J (frente a 51,87 J de la referencia PyTorch) y mejora ligeramente el error de trayectoria (minADE₆ de 0,464 m frente a 0,508 m). El modelo ocupa 2,37 GiB en disco y el contenedor de ejecución 1,07 GiB.
+El modelo hereda la tarea del base: procesar entradas visuales (camaras) y producir acciones de conduccion, combinando percepcion y planificacion en un unico modelo. La contribucion de embedl es el pipeline de optimizacion y el empaquetado para despliegue en Jetson, no un reentrenamiento desde cero; la model card lo etiqueta como finetune del base.
 
-Es relevante porque demuestra que un VLA de conducción autónoma puede ejecutarse dentro de los márgenes de tiempo real de un bucle de control vehicular (100 ms) en hardware embebido de a bordo, sin depender de una GPU de centro de datos. La distribución no se hace como pesos sueltos en Hugging Face, sino como imágenes de contenedor desde el sitio de Embedl, bajo su licencia propietaria Embedl Software Licence 2.1.
+Es relevante porque los VLA de conduccion suelen requerir GPUs de datacenter para inferencia en tiempo real, y esta variante demuestra un camino hacia el despliegue en el vehiculo con formatos de cuantizacion de baja precision (4 y 8 bits) sobre TensorRT-EdgeLLM. El acceso esta restringido (gated) y la licencia es propietaria (embedl-software-2.1), lo que limita su uso a quienes acepten las condiciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) derivada de nvidia/Alpamayo2-Edge; incluye modelo de lenguaje, codificador visual (ViT) y experto de acción |
+| Arquitectura | Vision-language-action (VLA); detalles internos no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (modelo de lenguaje, calibrada para conducción) con `lm_head` en FP16; MXFP8 (codificador visual ViT y experto de acción) |
+| Tipos de cuantizacion | NVFP4, MXFP8 |
 | Idiomas soportados | no disponible |
-| Licencia | Embedl Software Licence 2.1 (los pesos originales de NVIDIA mantienen su propia licencia) |
-| Formato de pesos | No se distribuyen pesos sueltos; se entrega como imágenes de contenedor con runtime TensorRT Edge-LLM 0.10.1 |
+| Licencia | embedl-software-2.1 (propietaria, acceso gated) |
+| Formato de pesos | no disponible (optimizado para TensorRT-EdgeLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un VLA de NVIDIA para conducción autónoma que combina percepción visual (codificador ViT sobre fotogramas de cámara), razonamiento en lenguaje y generación de trayectorias mediante un experto de acción. La ficha de Embedl no detalla el número de parámetros, la composición del dataset de entrenamiento ni si hubo etapas de RLHF o DPO; esa información correspondería a la model card de `nvidia/Alpamayo2-Edge`, no incluida aquí.
+La informacion disponible no detalla la arquitectura interna del modelo base nvidia/Alpamayo2-Edge ni de esta variante. Por los tags (vision-language-action, autonomous-driving) se trata de un modelo que combina un encoder visual con un backbone de lenguaje y una cabeza de acciones, pero no se especifican el tipo de transformer, el numero de parametros ni la composicion del dataset de entrenamiento.
 
-La aportación técnica de esta versión es la optimización para inferencia embebida: cuantización NVFP4 del modelo de lenguaje calibrada específicamente con datos de conducción, MXFP8 para ViT y experto de acción, `lm_head` en FP16 para preservar la precisión de la salida, cachés optimizadas y decodificación especulativa. Todo ello sobre TensorRT Edge-LLM 0.10.1. La evaluación se realiza sobre clips de PhysicalAI-AV (180 decisiones por clip, una cada 0,1 s) y la precisión se mide con minADE₆ a 5 s sobre 378 clips de validación retenidos con 2 semillas.
+Lo que si documenta la model card es el proceso de optimizacion de embedl: cuantizacion a NVFP4 y MXFP8 y compilacion para TensorRT-EdgeLLM, orientada a la GPU integrada de NVIDIA Jetson Thor. No hay informacion sobre si hubo RLHF, DPO u otras etapas de alineamiento, ni sobre el volumen de tokens de entrenamiento.
 
 ## Capacidades
 
-- Percepción visual a partir de fotogramas de cámara y generación de trayectorias de conducción (salida de acción, no solo texto).
-- Razonamiento visión-lenguaje-acción integrado: el modelo recibe imágenes y produce una decisión de trayectoria completa en una sola llamada.
-- Generación de múltiples trayectorias candidatas (la métrica minADE₆ selecciona la mejor de 6 muestras).
-- Inferencia en tiempo real en hardware embebido: 10,9 decisiones por segundo en Jetson AGX Thor.
-- No se documentan en la información disponible capacidades de tool calling, agentes multi-paso, modo thinking ni soporte multilingüe explícito.
+- Percepcion visual y generacion de acciones de conduccion (vision-language-action).
+- Procesamiento de escenas de trafico a partir de entradas de camara, segun la tarea declarada del modelo base.
+- Inferencia en hardware de borde (Jetson Thor) mediante TensorRT-EdgeLLM.
+- Ejecucion con pesos cuantizados en NVFP4 y MXFP8.
+- Soporte de tool calling: no disponible.
+- Capacidades de agente multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo thinking, vision adicional o audio: no disponible.
 
 ## Casos de uso
 
-- Conducción autónoma en vehículos de producción: el modelo genera trayectorias a 10,9 Hz con 91,9 ms de latencia mediana, dentro del margen típico de un bucle de control de 100 ms, lo que permite integración directa en la planificación del vehículo.
-- Sistemas ADAS de gama alta con cómputo de a bordo limitado: al ocupar 2,37 GiB y consumir 12,45 J por decisión, es viable en plataformas embebidas con presupuesto energético restringido, sin GPU de centro de datos.
-- Validación y prototipado en banco de pruebas: Embedl ofrece ejecución gratuita en un Jetson AGX Thor real vía navegador, útil para evaluar el modelo antes de adquirir hardware.
-- Investigación en VLA para robótica y conducción: la arquitectura visión-lenguaje-acción y las 6 trayectorias muestreadas permiten estudiar calibración y selección de trayectorias con minADE₆ como métrica.
-- Flotas y despliegue en vehículo conectado: el contenedor de runtime de 1,07 GiB facilita la distribución y actualización OTA del modelo junto con su runtime TensorRT Edge-LLM.
-- Análisis de eficiencia energética en autonomía: la reducción de 51,87 J a 12,45 J por decisión permite estimar el impacto del cómputo de percepción y planificación en el consumo del vehículo eléctrico.
+- Conduccion autonoma embebida: el modelo se ejecutaria en la unidad de computo del vehiculo (Jetson Thor) para traducir imagenes de camara en acciones de conduccion, aprovechando la cuantizacion para cumplir los limites de potencia y latencia del entorno automotriz.
+- Prototipado de ADAS en banco de pruebas: integracion en plataformas de desarrollo con Jetson Thor para validar politicas de conduccion antes de pasar a hardware de produccion.
+- Investigacion en VLA para robotica: el pipeline de cuantizacion de embedl sirve como referencia para llevar otros modelos vision-language-action a dispositivos de borde.
+- Evaluacion de cuantizacion en tareas de percepcion: comparar el comportamiento del modelo en NVFP4 frente a MXFP8 para medir la perdida de calidad en la prediccion de acciones.
+- Despliegue en flotas con computo limitado: escenarios donde no es viable una GPU de datacenter y se necesita inferencia local con consumo reducido.
+- Benchmarking de runtimes de borde: usar el modelo como carga de trabajo para medir throughput y latencia de TensorRT-EdgeLLM en Jetson Thor.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en Jetson AGX Thor según la model card de Embedl:
-
-| Metrica | Embedl NVFP4 / MXFP8 | TensorRT Edge-LLM FP16 | NVIDIA PyTorch BF16 |
-|---|---:|---:|---:|
-| Latencia por decisión, mediana | 91,9 ms | 489,3 ms | 603,7 ms |
-| Latencia por decisión, p90 | 140,3 ms | no disponible | 840,6 ms |
-| Decisiones por segundo | 10,9 Hz | no disponible | 1,7 Hz |
-| Energía por decisión | 12,45 J | 62,02 J | 51,87 J |
-| Potencia media durante decisión | 117,6 W | no disponible | 74,5 W |
-| Potencia pico durante decisión | 150,2 W | no disponible | 137,9 W |
-| Tamaño del modelo | 2,37 GiB | no disponible | 4,95 GiB |
-| Tamaño del contenedor de runtime | 1,07 GiB | no disponible | 11,35 GiB |
-| minADE₆ a 5 s (menor es mejor) | 0,464 m | no disponible | 0,508 m |
-
-Potencia de la placa en reposo: 30,0 W. La precisión de la versión Embedl se mide en el dispositivo; la BF16 de NVIDIA, en una H200 con su propio código, sobre los mismos eventos y semillas. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NVIDIA Jetson AGX Thor, plataforma para la que está optimizado y validado el modelo.
-- VRAM/modelo en disco: 2,37 GiB de pesos; contenedor de runtime de 1,07 GiB.
-- Consumo: 117,6 W de media y 150,2 W de pico durante la decisión; 30,0 W en reposo.
-- No se documenta compatibilidad con GPUs de consumo (RTX 4090, etc.) ni con A100/H100; la referencia BF16 de NVIDIA se midió en una H200 solo como comparación.
-- Despliegue: imágenes de contenedor con TensorRT Edge-LLM 0.10.1 distribuidas por Embedl; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Throughput: 10,9 decisiones por segundo (mediana); latencia p90 de 140,3 ms.
+- VRAM estimada: no disponible; depende del tamano del modelo base, que no se especifica.
+- GPU objetivo: NVIDIA Jetson Thor (GPU integrada), segun la model card.
+- Compatibilidad con GPUs de datacenter (A100, H100) o consumer (RTX 4090): no disponible.
+- Runtime de despliegue: TensorRT-EdgeLLM; otros runtimes (vLLM, llama.cpp, Ollama, TGI) no estan indicados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en Thor | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| embedl/Alpamayo2-Edge | no disponible | no disponible | 91,9 ms mediana, 10,9 Hz, minADE₆ 0,464 m | Embedl Software Licence 2.1 | Contenedores vía embedl.com |
-| nvidia/Alpamayo2-Edge (PyTorch BF16) | no disponible | no disponible | 603,7 ms mediana, 1,7 Hz, minADE₆ 0,508 m | Licencia de NVIDIA (no detallada aquí) | Pesos en Hugging Face |
-| nvidia/Alpamayo2-Edge en TensorRT Edge-LLM FP16 | no disponible | no disponible | 489,3 ms mediana | Licencia de NVIDIA (no detallada aquí) | Runtime TensorRT Edge-LLM |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| embedl/Alpamayo2-Edge | no disponible | no disponible | embedl-software-2.1 | Gated en Hugging Face |
+| nvidia/Alpamayo2-Edge (base) | no disponible | no disponible | no disponible | Hugging Face |
+| Otros VLA de conduccion | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre otros modelos VLA de conducción comparables en la documentación proporcionada.
+No se dispone de datos de rendimiento ni de especificaciones suficientes para una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- La licencia Embedl Software Licence 2.1 es propietaria; es necesario revisar sus términos antes de cualquier uso comercial. Los pesos originales de NVIDIA mantienen su propia licencia, independiente de la de Embedl.
-- El modelo está optimizado y validado exclusivamente para Jetson AGX Thor con TensorRT Edge-LLM; no hay garantías de funcionamiento en otras plataformas.
-- Los pesos no se distribuyen en formatos estándar (safetensors, GGUF) sino como imágenes de contenedor, lo que limita la inspección, la modificación y la portabilidad del modelo.
-- La cuantización NVFP4 calibrada para conducción puede degradar el comportamiento fuera del dominio de datos de calibración; la evaluación se limita a clips de PhysicalAI-AV.
-- No se documentan sesgos conocidos, tasas de alucinación ni cobertura idiomática; al ser un modelo de acción, el riesgo principal es la generación de trayectorias inseguras, no la alucinación textual.
-- La métrica de precisión (minADE₆) se midió con la versión Embedl en dispositivo y la BF16 de NVIDIA en H200, por lo que la comparación de precisión no es estrictamente equivalente en hardware.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta; es un artefacto reciente sin adopción comunitaria documentada.
+- Acceso restringido: requiere aceptar las condiciones en Hugging Face antes de descargar.
+- Licencia propietaria embedl-software-2.1: el uso comercial esta sujeto a los terminos de embedl; no es una licencia open source.
+- Sin datos publicados de parametros, contexto ni benchmarks: dificil evaluar su calidad frente al modelo base.
+- La cuantizacion a NVFP4/MXFP8 puede introducir degradacion en la precision de las acciones predichas; no se documenta el impacto.
+- Modelo especifico de conduccion autonoma: no es un modelo de proposito general y su uso fuera de ese dominio no esta validado.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
+- Sin informacion sobre idiomas soportados ni sobre el dataset de entrenamiento, lo que impide evaluar cobertura geografica o de condiciones de conduccion.
+- Dependencia de TensorRT-EdgeLLM y Jetson Thor: el despliegue en otras plataformas no esta garantizado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/embedl/Alpamayo2-Edge
+- Hugging Face: https://huggingface.co/embedl/Alpamayo2-Edge
 - Modelo base: https://huggingface.co/nvidia/Alpamayo2-Edge
-- Página del modelo en Embedl: https://embedl.com/nvidia/alpamayo2-edge
-- Demo en vivo en Jetson AGX Thor: https://embedl.com/nvidia/alpamayo2-edge/thor?tab=run
-- Licencia Embedl Software Licence 2.1: https://embedl.com/legal/software-licence/v2.1
-- Código de NVIDIA: https://github.com/NVlabs/alpamayo2-edge

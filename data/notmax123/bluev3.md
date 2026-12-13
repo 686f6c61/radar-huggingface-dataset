@@ -2,107 +2,118 @@
 
 ## Resumen
 
-BlueV3 es un modelo de síntesis de voz (text-to-speech) zero-shot y multilingüe desarrollado por el usuario notmax123. Se distribuye como pesos de PyTorch bajo licencia MIT y forma parte de un ecosistema más amplio que incluye un códec de audio independiente (`notmax123/blue-codec`), un paquete de runtime ONNX (`notmax123/BlueV3-onnx`) y el repositorio de código BlueTTS. El modelo genera audio a 44,1 kHz a partir de texto y una muestra de referencia de voz, lo que permite clonar la identidad vocal sin necesidad de entrenamiento específico por hablante.
+BlueV3 es un modelo de síntesis de voz (text-to-speech) multilingüe y zero-shot desarrollado por el usuario notmax123, publicado en Hugging Face bajo licencia MIT. Se trata de un sistema completo de TTS que convierte texto en latentes acústicos mediante flow-matching con classifier-free guidance, y que reconstruye la forma de onda a 44,1 kHz mediante un autoencoder de audio independiente. La identidad de la voz se transfiere a partir de un clip de referencia, lo que permite clonación de voz zero-shot sin reentrenamiento. El modelo cubre siete idiomas: hebreo, inglés, alemán, español, italiano, ruso y yiddish.
 
-La arquitectura se basa en flow matching texto-a-latente con classifier-free guidance, complementada por un predictor de duración y un autoencoder de audio que actúa como códec. La versión `v3.0.0` (checkpoint `701500`) parte de un modelo entrenado hasta 700k iteraciones y aplica 1.500 iteraciones adicionales de FlowTTS-GRPO, una técnica de optimización por refuerzo descrita en el artículo arXiv 2606.23190. El punto de operación recomendado es de 8 pasos de integración Euler con CFG 4.0.
+La versión v3.0.1 (checkpoint `702000`) incorpora un ajuste fino mediante FlowTTS-GRPO, una técnica de aprendizaje por refuerzo descrita en el paper arXiv 2606.23190, con 1.500 iteraciones iniciales más 500 adicionales orientadas a mejorar la distribución de pausas hacia un ritmo de lectura natural. Según la model card, esto reduce la tasa de error de fonemas en hebreo del 1,85 % al 1,53 % y mejora ligeramente la similitud de hablante tanto en hebreo como en inglés.
 
-El modelo declara soporte para hebreo, inglés, alemán, español e italiano, con etiquetas de idioma activadas. Su relevancia actual radica en que ofrece clonación de voz zero-shot multilingüe a frecuencia de muestreo completa (44,1 kHz) con una licencia permisiva MIT, algo poco habitual en modelos TTS de calidad comparable, aunque su ecosistema y comunidad son todavía muy reducidos (0 descargas y 1 like en el momento de la consulta).
+El modelo resulta relevante para desarrolladores que necesitan un sistema TTS ligero (repo de 0,6 GB), multilingüe y con clonación de voz, con despliegue tanto en PyTorch como en runtime ONNX. Incluye 15 voces preexportadas a partir de hablantes de LibriTTS-R (CC BY 4.0) y un front-end G2P para los siete idiomas.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Flow matching texto-a-latente con classifier-free guidance, predictor de duración y autoencoder de audio (códec) |
+| Arquitectura | Flow-matching text-to-latent con classifier-free guidance, duration predictor y autoencoder de audio (codec) |
 | Parámetros totales | no disponible |
 | Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | Hebreo, inglés, alemán, español, italiano |
-| Licencia | MIT (el decodificador del códec es un derivado de OpenRAIL-M) |
-| Formato de pesos | PyTorch (`.pt`); bundle ONNX disponible en repositorio separado |
-| Frecuencia de muestreo de audio | 44,1 kHz |
-| Versión | v3.0.0 (checkpoint `701500`) |
+| Tipos de cuantización | no disponible (pesos en PyTorch `.pt`; bundle ONNX disponible) |
+| Idiomas soportados | Hebreo, inglés, alemán, español, italiano, ruso, yiddish |
+| Licencia | MIT (el decodificador del codec es derivado de OpenRAIL-M) |
+| Formato de pesos | PyTorch (`.pt`); bundle ONNX en `notmax123/BlueV3-onnx`; codec en `safetensors` |
+| Frecuencia de muestreo | 44,1 kHz |
 | Punto de operación | 8 pasos Euler, CFG 4.0, speed 1.0, etiquetas de idioma activadas |
-| Tamaño del repositorio | 1,2 GB |
+| Voces incluidas | 15 (maya, noa, lily, adam, daniel, tamar, shira, yael, emma, sara, david, jonathan, ethan, michael, ariel) |
+| Tamaño del repo | 0,6 GB |
 
 ## Arquitectura y entrenamiento
 
-BlueV3 es un sistema TTS compuesto por tres módulos diferenciados. El primero es un modelo texto-a-latente que integra un codificador de texto, un campo vectorial (vector field) para el proceso de flow matching y un codificador de referencia que extrae la identidad vocal de un clip de audio. El segundo es un predictor de duración que determina la longitud de cada segmento fonético. El tercero es un autoencoder de audio, distribuido por separado en `notmax123/blue-codec` (carpeta `bluev3_codec/`, EMA 380k), que convierte los latentes en forma de onda a 44,1 kHz.
+BlueV3 se compone de tres módulos principales: un codificador de texto más un campo vectorial entrenado con flow-matching (con pesos EMA y tokens incondicionales para classifier-free guidance), un predictor de duración que determina la longitud de cada fonema y un autoencoder de audio (codec) que reconstruye la señal a 44,1 kHz desde el espacio latente. La identidad de la voz se extrae de un clip de referencia mediante un codificador de referencia, lo que habilita la clonación zero-shot. El checkpoint principal corresponde al paso 702.000 con pesos EMA.
 
-El entrenamiento combina un preentrenamiento supervisado del modelo texto-a-latente hasta 700k iteraciones (con pesos EMA) y una fase posterior de 1.500 iteraciones de FlowTTS-GRPO, una variante de optimización por refuerzo basada en preferencias descrita en arXiv 2606.23190. El modelo utiliza classifier-free guidance durante la inferencia, con un valor de CFG de 4.0 en el punto de operación recomendado. La generación se realiza mediante integración de Euler en 8 pasos. El repositorio incluye 15 voces JSON exportadas de hablantes de LibriTTS-R (CC BY 4.0), lo que permite usar identidades vocales predefinidas además de la clonación zero-shot desde una referencia arbitraria.
+El entrenamiento combina un modelo base text-to-latent (EMA en el paso 700k) con 1.500 iteraciones de FlowTTS-GRPO y 500 iteraciones adicionales con una recompensa específica de pausas, según se describe en el paper arXiv 2606.23190. Los datos de entrenamiento no se detallan en la información disponible (número de horas de audio, composición del corpus, proporción por idioma). Las voces exportadas provienen de hablantes de LibriTTS-R bajo CC BY 4.0. La versión v3.0.1 introduce además un modelo de duración recalibrado para hebreo y un campo `speed_scale` por voz e idioma que ajusta la velocidad solicitada a un ritmo de lectura natural.
 
 ## Capacidades
 
-- Síntesis de voz multilingüe en hebreo, inglés, alemán, español e italiano, con etiquetas de idioma conmutables.
-- Clonación de voz zero-shot: la identidad vocal se extrae de un clip de referencia sin reentrenamiento.
-- Generación de audio a 44,1 kHz, frecuencia de muestreo completa frente a los 16-24 kHz habituales en modelos TTS comparables.
-- Control de velocidad del habla mediante el parámetro `speed` (valor por defecto 1.0).
-- Control de la fuerza del classifier-free guidance (CFG 4.0 en el punto de operación recomendado).
-- Predicción explícita de duración, lo que permite ajustar la cadencia de la locución.
-- Exportación a ONNX para despliegue en runtimes sin PyTorch.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
+- Síntesis de voz multilingüe en siete idiomas (hebreo, inglés, alemán, español, italiano, ruso, yiddish) con etiquetas de idioma explícitas.
+- Clonación de voz zero-shot a partir de un clip de referencia, sin reentrenamiento.
+- Generación a 44,1 kHz, con calidad de audio orientada a uso profesional.
+- Control de velocidad de habla calibrado por voz e idioma mediante `speed_scale`.
+- Modelado de pausas mejorado mediante RL (recompensa de pausas hacia ritmo de lectura).
+- Predictor de duración independiente que permite control fino del ritmo.
+- Front-ends G2P incluidos para los siete idiomas en el bundle ONNX.
+- Despliegue en PyTorch nativo y en runtime ONNX.
+- No dispone de tool calling, razonamiento multi-paso ni capacidades de visión o audio de entrada más allá del clip de referencia.
 
 ## Casos de uso
 
-- **Clonación de voz para doblaje multilingüe**: el modelo puede generar la misma identidad vocal en hebreo, inglés, alemán, español e italiano a partir de un único clip de referencia, lo que resulta adecuado para localizar contenido audiovisual manteniendo la voz del actor original.
-- **Locución automatizada de artículos y documentación**: la generación a 44,1 kHz y el control de velocidad permiten producir audiolibros o versiones en audio de documentación técnica con calidad suficiente para publicación.
-- **Asistentes de voz en hebreo**: dado el escaso ecosistema TTS para hebreo, el modelo cubre un nicho concreto con una tasa de error fonético declarada del 1,53 %, adecuada para interfaces conversacionales y sistemas de lectura en voz alta.
-- **Prototipado de interfaces de voz**: la licencia MIT y la disponibilidad de un bundle ONNX facilitan la integración en prototipos y productos comerciales sin las restricciones de licencias no comerciales habituales en TTS.
-- **Generación de voces sintéticas para videojuegos y contenido interactivo**: la clonación zero-shot permite asignar identidades vocales distintas a personajes sin entrenar modelos por personaje, usando los 15 JSON de voces incluidas o referencias propias.
-- **Sistemas de accesibilidad**: conversión de texto a voz de alta fidelidad para lectores de pantalla y aplicaciones de accesibilidad, con control de velocidad para adaptarse a las preferencias del usuario.
-- **Investigación en TTS y flow matching**: el modelo publica sus checkpoints, configuración y estadísticas de latentes, lo que permite reproducir el pipeline y experimentar con la técnica FlowTTS-GRPO.
+- Doblaje y localización de contenido audiovisual: el modelo permite generar voces en siete idiomas manteniendo una identidad de hablante consistente a partir de un clip de referencia, lo que facilita adaptar un mismo locutor a versiones en español, inglés o alemán.
+- Audiolibros y narración: gracias al modelado de pausas con RL y al predictor de duración calibrado, el ritmo se aproxima al de lectura natural, adecuado para narraciones largas en hebreo e inglés principalmente.
+- Asistentes de voz y atención al cliente: la clonación zero-shot permite desplegar una voz corporativa concreta sin entrenamiento adicional, integrándose en pipelines de diálogo mediante el runtime ONNX.
+- Accesibilidad: generación de voz de alta fidelidad (44,1 kHz) para lectores de pantalla y aplicaciones de síntesis para personas con discapacidad visual, con soporte multilingüe.
+- Creación de contenido para redes y pódcast: producción rápida de locuciones con voces preexportadas (15 disponibles) y control de velocidad por idioma.
+- Investigación en TTS: el modelo sirve como base reproducible (licencia MIT, pesos abiertos, codec separado) para experimentar con flow-matching, GRPO y clonación zero-shot en entornos académicos.
+- Prototipado web: la demo en bluetts.com y el bundle ONNX permiten probar la síntesis en navegador sin infraestructura GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre un conjunto de test no visto (200 frases en hebreo y 100 en inglés, voces no vistas), con 8 pasos y CFG 4. La columna "antes de RL" corresponde al checkpoint de 700k y la columna "esta versión" al checkpoint `701500`.
+Resultados publicados en la model card sobre un conjunto de test no visto (200 frases en hebreo + 100 en inglés, voces no vistas, 8 pasos, CFG 4):
 
-| Métrica | Antes de RL (700k) | Esta versión (v3.0.0) |
+| Métrica | Antes del RL (700k) | v3.0.1 |
 |---|---|---|
-| Tasa de error fonético en hebreo | 1,85 % | 1,53 % |
-| Similitud de hablante en hebreo | 0,650 | 0,660 |
-| DNSMOS OVRL en hebreo | 3,39 | 3,41 |
-| Tasa de error de palabra en inglés | 1,82 % | 1,88 % (sin cambio significativo) |
-| Similitud de hablante en inglés | 0,660 | 0,671 |
-| DNSMOS OVRL en inglés | 3,34 | 3,35 (sin cambio significativo) |
+| Tasa de error de fonemas (hebreo) | 1,85 % | 1,53 % |
+| Similitud de hablante (hebreo) | 0,650 | 0,660 |
+| DNSMOS OVRL (hebreo) | 3,39 | 3,41 |
+| Tasa de error de palabras (inglés) | 1,82 % | 1,88 % |
+| Similitud de hablante (inglés) | 0,660 | 0,671 |
+| DNSMOS OVRL (inglés) | 3,34 | 3,35 |
 
-El autor indica que las mejoras marcadas como significativas son aquellas cuyo intervalo de confianza pareado del 95 % excluye el cero. No se han publicado resultados de benchmarks para alemán, español ni italiano en la información disponible.
+Comprobación por idioma (13 voces x 4 frases por idioma):
+
+| Idioma | Similitud de hablante | UTMOS |
+|---|---|---|
+| Hebreo | 0,496 | 3,54 |
+| Inglés | 0,734 | 4,42 |
+| Alemán | 0,441 | 3,91 |
+| Español | 0,454 | 3,76 |
+| Italiano | 0,432 | 3,78 |
+| Ruso | 0,402 | 3,74 |
+| Yiddish | 0,278 | 3,85 |
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible. El repositorio ocupa 1,2 GB, pero no se especifica el consumo de memoria en inferencia ni el tamaño en parámetros del modelo.
-- **GPU recomendadas**: no disponible. No se documentan requisitos mínimos ni GPU de referencia.
-- **Compatibilidad con GPU de consumo**: no confirmada. El tamaño del repositorio (1,2 GB) sugiere que podría caber en GPU de consumo con 8-16 GB de VRAM, pero este dato no está verificado en la información proporcionada.
-- **Opciones de despliegue**: PyTorch nativo (pesos `.pt`) y ONNX Runtime mediante el bundle `notmax123/BlueV3-onnx`. El código de referencia está en el repositorio BlueTTS de GitHub. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que son herramientas orientadas a modelos de lenguaje y no a TTS.
-- **Latencia y throughput**: no disponibles. Solo se especifica el número de pasos de integración (8 Euler), lo que da una indicación cualitativa del coste computacional, pero sin cifras de latencia.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repo completo ocupa 0,6 GB, por lo que el modelo es ligero y cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; se espera funcionamiento en RTX 3060/4060 y superiores. Para producción de alta concurrencia, A100 o H100 no son necesarias dado el tamaño del modelo.
+- Cabe en GPU de consumo: sí, con alta probabilidad, dado el tamaño del checkpoint principal y del codec.
+- Opciones de despliegue: PyTorch nativo (librería `pytorch`), runtime ONNX (`notmax123/BlueV3-onnx`) y el código de referencia BlueTTS en GitHub. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a TTS).
+- Latencia y throughput: no disponibles; el punto de operación es de 8 pasos Euler con CFG 4.0, lo que sugiere una inferencia relativamente rápida, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos TTS en la información proporcionada, por lo que la comparación se limita a características declaradas.
-
-| Modelo | Idiomas | Frecuencia de muestreo | Clonación zero-shot | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Frecuencia | Licencia | Clonación zero-shot |
 |---|---|---|---|---|---|
-| BlueV3 | Hebreo, inglés, alemán, español, italiano | 44,1 kHz | Sí | MIT | Hugging Face, 0 descargas |
-| XTTS-v2 (Coqui) | Multilingüe (16 idiomas) | 24 kHz | Sí | Coqui Public Model License (no comercial) | Hugging Face, amplia adopción |
-| Bark (Suno) | Multilingüe | 24 kHz | Parcial (prompts de voz) | MIT | Hugging Face, amplia adopción |
-| VITS / Piper | Depende del checkpoint | 22,05 kHz típicamente | No (entrenamiento por hablante) | MIT / otras según checkpoint | Amplia, ecosistema consolidado |
+| BlueV3 | Flow-matching TTS | 7 | 44,1 kHz | MIT | Sí |
+| XTTS-v2 (Coqui) | TTS autoregresivo | 17 | 24 kHz | Coqui Public Model License | Sí |
+| Bark (Suno) | TTS generativo | Multilingüe | 24 kHz | MIT | Parcial |
+| Piper | TTS ligero | Muchos | 22,05 kHz | MIT/GPL según voz | No |
 
-Los datos de XTTS-v2, Bark y Piper corresponden a conocimiento general de estos modelos y no a la información proporcionada en esta ficha; se incluyen como referencia de categoría. No se dispone de comparaciones directas de calidad objetiva entre BlueV3 y estos modelos.
+Los datos de XTTS-v2, Bark y Piper se incluyen como referencia de categoría; no se dispone de comparaciones directas de benchmarks entre BlueV3 y estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Comunidad y validación externa mínimas**: 0 descargas y 1 like en Hugging Face en el momento de la consulta, sin evaluaciones independientes publicadas. Los benchmarks son únicamente los declarados por el autor.
-- **Cobertura de idiomas desigual**: solo se publican métricas para hebreo e inglés. No hay datos de calidad para alemán, español ni italiano, pese a estar declarados como soportados.
-- **Compatibilidad de checkpoints**: los checkpoints, estadísticas y voces de versiones anteriores no son compatibles con el códec actual (`bluev3_codec/`, EMA 380k). Cualquier actualización requiere descargar también el códec correspondiente.
-- **Licencia del códec**: aunque el modelo principal es MIT, el decodificador del códec es un derivado de OpenRAIL-M, lo que introduce restricciones adicionales de uso que deben revisarse en `notmax123/blue-codec` antes de un despliegue comercial.
-- **Riesgo de uso indebido en clonación de voz**: la clonación zero-shot permite imitar voces sin consentimiento. No se documentan mecanismos de marca de agua, detección de voz sintética ni salvaguardas técnicas en la información disponible.
-- **Sesgos**: no se documenta ninguna evaluación de sesgos por género, acento o variedad dialectal. Las voces incluidas provienen de LibriTTS-R, un corpus de audiolibros en inglés, lo que puede sesgar las identidades vocales hacia ese dominio.
-- **Riesgo de alucinación acústica**: no se documentan tasas de artefactos, omisiones o pronunciaciones erróneas más allá de las métricas de error fonético y de palabra sobre los conjuntos de test declarados.
-- **Documentación incompleta**: faltan datos de parámetros, contexto, cuantización, requisitos de hardware y latencia, lo que dificulta la planificación de un despliegue en producción.
+- La similitud de hablante es notablemente baja en yiddish (0,278) y ruso (0,402), lo que indica degradación de la identidad de voz cuando el hablante de referencia no habla el idioma objetivo.
+- El rendimiento en hebreo es inferior al de inglés en similitud de hablante (0,496 frente a 0,734) y naturalidad percibida.
+- No se documentan sesgos de género, acento o demográficos; la ausencia de esta información es en sí una limitación para despliegues sensibles.
+- Riesgo de alucinación acústica y artefactos en textos fuera de dominio o con fonética atípica, dado que no se publican métricas de robustez fuera de los conjuntos de test descritos.
+- El decodificador del codec es un derivado de OpenRAIL-M, lo que impone restricciones adicionales de uso más allá de la licencia MIT del modelo principal; conviene revisar `notmax123/blue-codec` antes de uso comercial.
+- Las voces preexportadas provienen de LibriTTS-R (CC BY 4.0), lo que exige atribución si se redistribuyen.
+- Los checkpoints, estadísticas y voces de versiones anteriores no son compatibles con el codec actual.
+- El campo `speed_scale` requiere BlueTTS `main` desde 2026-11-15; versiones anteriores ignoran la calibración de velocidad.
+- No hay información sobre el corpus de entrenamiento, lo que dificulta evaluar cobertura lingüística y posibles sesgos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/notmax123/BlueV3
-- Códec de audio: https://huggingface.co/notmax123/blue-codec
+- Codec de audio: https://huggingface.co/notmax123/blue-codec
 - Bundle ONNX: https://huggingface.co/notmax123/BlueV3-onnx
-- Repositorio de código BlueTTS: https://github.com/maxmelichov/BlueTTS
-- Artículo FlowTTS-GRPO: arXiv 2606.23190 (referenciado en la model card; no se proporciona URL directa)
+- Código BlueTTS: https://github.com/maxmelichov/BlueTTS
+- Demo en navegador: https://bluetts.com
+- Paper FlowTTS-GRPO: arXiv 2606.23190

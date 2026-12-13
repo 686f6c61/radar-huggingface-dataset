@@ -2,88 +2,96 @@
 
 ## Resumen
 
-KAM-Apex 8B (también denominado "Başbuğ Kam") es una adaptación en formato GGUF publicada por el desarrollador turco Bahattin Yunus Çetin (@bahattinyunus) sobre una base declarada de Qwen3 8B. El autor lo presenta como un "núcleo cognitivo de defensa" orientado a sistemas autónomos en el borde (drones, estaciones de guerra electrónica y plataformas C2), con un enfoque explícito en el idioma turco y en despliegues air-gapped sin dependencia de la nube. La model card combina una descripción de modelo de lenguaje con una arquitectura de sistema (Active Inference, Control Barrier Functions, eBPF, JIT en C++20) que en la práctica corresponde al stack software del repositorio `kam`, no al grafo de cómputo de los pesos publicados.
+KAM-Apex 8B es un modelo de generación de texto publicado por el desarrollador independiente Bahattin Yunus Çetin (usuario `bahattinyunus` en Hugging Face) bajo licencia Apache 2.0. Según su model card, se trata de un ajuste del modelo Qwen3 8B orientado a comandos cognitivos en turco, con un perfil híbrido de razonamiento (modo "pensante" y "no pensante") y distribuido en formato GGUF para su uso con Ollama. El autor lo presenta como el núcleo de un sistema mayor denominado KAM Sovereign OS v4.0, que combina agente autónomo, telemetría eBPF, reparación en caliente mediante JIT de C++20 y módulos de defensa táctica.
 
-El artefacto disponible en Hugging Face es un único fichero GGUF de 5,20 GB, pensado para ejecutarse con Ollama mediante `ollama run hf.co/bahattinyunus/kam-apex-8b-gguf`. No se publican pesos en safetensors, ni ficha de entrenamiento, ni datos de evaluación reproducibles más allá de una puntuación interna ("%100,0 / 100" en `evaluate_kam.py`, 23/23 tests) que el autor no documenta ni enlaza. La licencia declarada es Apache 2.0 y los idiomas soportados según los metadatos son turco e inglés.
+El modelo se distribuye como un único repositorio GGUF de aproximadamente 5,20 GB y está etiquetado para los idiomas turco e inglés. La model card mezcla la descripción del modelo con la de un stack de software completo (interfaz web, escritorio PyQt6, motor de plugins, radar EW, criptografía post-cuántica, etc.), por lo que buena parte de las capacidades atribuidas corresponden al sistema que lo rodea y no al modelo en sí. No se aportan detalles sobre el proceso de entrenamiento, el dataset utilizado ni resultados de benchmarks.
 
-Su relevancia actual es limitada pero ilustrativa: ejemplifica una tendencia de adaptaciones comunitarias de Qwen3 con cuantización agresiva y empaquetado para edge, aunque la distancia entre las afirmaciones de la model card y la evidencia verificable es muy grande. Cualquier evaluación seria debe tratar las capacidades declaradas (guerra electrónica, DRFM, planificación C2) como no verificadas.
+La relevancia del modelo es limitada en el momento de redactar esta ficha: el repositorio registra 0 descargas y 0 likes, el tamaño del repo aparece como 0.0 GB en los metadatos de Hugging Face pese a que la model card indica 5,20 GB, y no hay evidencia pública de evaluación independiente. Debe tratarse como un artefacto experimental de un autor individual, no como un modelo validado para producción.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (base declarada: Qwen3 8B); la model card menciona componentes híbridos SSM/LTC/MoE que no se corresponden con el GGUF publicado |
-| Parámetros totales | 8B (según denominación y base declarada; no verificado en los ficheros) |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer (derivado de Qwen3 8B, según la model card); el autor menciona además componentes híbridos de "liquid neural networks" y BitNet b1.58 en el ecosistema, sin detallar su integración en este checkpoint |
+| Parámetros totales | 8B (indicado en el nombre; no se especifica el número exacto) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (nivel de cuantización concreto no especificado); se menciona BitNet b1.58 y Hessian imatrix en la model card, sin ficheros asociados |
+| Tipos de cuantización | GGUF (nivel de cuantización concreto no especificado) |
 | Idiomas soportados | Turco (tr), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (5,20 GB); no se publican safetensors |
+| Formato de pesos | GGUF (para Ollama) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura de ocho capas ("8-Pillar Convergence") que mezcla componentes de sistema operativo (eBPF, `memfd_create`, JIT con Clang `-O3`), teoría de control (Lyapunov, Control Barrier Functions), inferencia activa de Friston y una supuesta capa neuronal "tri-híbrida" con Conv1D, atención de ventana deslizante y un solver Runge-Kutta de cuarto orden sobre Liquid Time-Constant Networks, más un MoE de ocho expertos con selección Top-2. Esta descripción no es coherente con un GGUF de 5,20 GB derivado de Qwen3 8B: un MoE con esa configuración y un LTC integrado requerirían un grafo y unos tensores que no aparecen en el artefacto publicado, y no se aporta ningún fichero de configuración, código de entrenamiento enlazado ni traza de conversión a GGUF.
+La model card describe el modelo como un derivado de Qwen3 8B con capacidad "híbrida de pensar/no pensar", lo que sugiere la presencia de un modo de razonamiento extendido con etiquetas think, característico de la familia Qwen3. No se proporciona información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni los hiperparámetros del ajuste. Tampoco se detalla si el ajuste fue un fine-tuning completo, LoRA u otra técnica.
 
-No se publican datos sobre el corpus de entrenamiento (número de tokens, composición, proporción tr/en), ni sobre fases de alineación (SFT, RLHF, DPO). Las referencias a "BitNet b1.58", "imatrix" y "decodificación especulativa con `kam:1.5b` como draft" son afirmaciones sin artefactos verificables: no hay ficheros ternarios ni un modelo draft enlazado en este repositorio. En consecuencia, la arquitectura real del fichero GGUF debe asumirse como la de la base Qwen3 8B con posibles ajustes finos no documentados.
+El resto de la descripción arquitectónica de la model card se refiere al sistema KAM Sovereign OS y no al modelo: se citan "redes neuronales líquidas", "BitNet b1.58", "inferencia activa de Friston (F → 0)", ganchos eBPF con latencias inferiores a 12 μs y parcheo en caliente mediante JIT de C++20 en 41,2 ms. Son afirmaciones sobre el runtime y los componentes auxiliares, sin datos verificables sobre cómo afectan al checkpoint GGUF publicado. No hay información sobre innovaciones técnicas propias del modelo (atención lineal, decodificación especulativa, etc.).
 
 ## Capacidades
 
-- Generación de texto en turco e inglés, heredada de la base Qwen3 8B (no verificada en este artefacto).
-- Razonamiento y matemáticas: la model card menciona un modo "híbrido pensante/no pensante" propio de Qwen3, sin ejemplos ni evaluaciones publicadas.
-- Generación de código: se anuncia soporte de C++20 y eBPF en el contexto del stack KAM; no hay benchmarks que lo respalden.
-- Tool calling / function calling: no documentado de forma explícita; la base Qwen3 lo soporta, pero no se confirma que se conserve tras el ajuste.
-- Orquestación de agentes y planificación multi-paso: la model card describe descomposición de intención en un DAG de tareas (`TASK-101-EW-SEAD`, etc.) como capacidad del sistema, no del modelo aislado.
-- Capacidades declaradas específicas de dominio (PDW, DRFM, C2, inferencia activa): no verificables con el artefacto publicado.
-- Multilingüismo: limitado a turco e inglés según metadatos.
+- Generación de texto en turco e inglés, según los idiomas declarados.
+- Modo de razonamiento híbrido (pensante/no pensante) heredado de Qwen3, según la model card.
+- Soporte declarado de agente autónomo de 6 pasos con ReAct + CodeAct y más de 40 herramientas (Win32, PowerShell, Python, web, ficheros), implementado en el sistema KAM, no necesariamente en el modelo.
+- Análisis visual multimodal: atribuido al sistema KAM; no se confirma que el checkpoint GGUF incluya torre de visión.
+- Llamada a herramientas y function calling: no disponible de forma explícita en la información proporcionada.
+- Capacidades multilingües: limitadas a turco e inglés según los metadatos.
+- Perfiles de persona dinámicos (`sovereign`, `engineer`, `secops`, `minimal`): funcionalidad del sistema KAM.
+- Memoria episódica de largo plazo, motor BM25/TF-IDF y sesiones persistentes: componentes del sistema, no del modelo.
 
 ## Casos de uso
 
-- Asistente conversacional en turco para dominios técnicos: el modelo puede emplearse como generador de texto en turco en aplicaciones de soporte o documentación, aprovechando la base Qwen3 y el ajuste declarado; requiere evaluación propia porque no hay métricas publicadas.
-- Prototipado de agentes locales air-gapped: al distribuirse como GGUF, puede desplegarse en entornos sin conectividad mediante Ollama o llama.cpp, lo que encaja con escenarios de laboratorio o simulación offline.
-- Generación y revisión de código en pipelines internos: si el ajuste conserva las capacidades de Qwen3, podría usarse para autocompletado y revisión de C++ o scripts de sistema; conviene validar con HumanEval o un conjunto propio antes de integrarlo en CI/CD.
-- Experimentación académica sobre inferencia activa y control: el repositorio `kam` puede servir como banco de pruebas para explorar la integración de LLM con bucles de Free Energy Principle, aunque el modelo en sí no implementa esos mecanismos.
-- Educación y demostraciones de cuantización GGUF: útil como ejemplo práctico de empaquetado de un modelo de 8B en 5,20 GB para ejecución en hardware de consumo.
-- Evaluación crítica de model cards: caso de estudio sobre la brecha entre afirmaciones y artefactos publicados en adaptaciones comunitarias.
+- Asistente conversacional en turco para atención al cliente: el modelo puede mantener diálogos multi-turno en turco, aunque se desconoce la longitud de contexto efectiva y no hay evaluación pública de calidad en esta tarea.
+- Generación de texto y resúmenes bilingües turco-inglés: adecuado para tareas de redacción y traducción informal, con la cautela de que no hay benchmarks que respalden su calidad frente a Qwen3 base.
+- Prototipos de agentes locales con Ollama: al distribuirse en GGUF y ejecutarse con `ollama run`, permite experimentar con flujos ReAct/CodeAct en entornos aislados (air-gapped) sin enviar datos a la nube.
+- Experimentación en ciberseguridad y defensa: el autor lo orienta a orquestación C2 y EW, pero estas capacidades residen en el stack KAM, no en el modelo; su uso realista sería como núcleo de lenguaje en un laboratorio de pruebas.
+- Despliegue en edge o entornos con recursos moderados: un GGUF de 8B en cuantización habitual cabe en GPUs de consumo, lo que facilita pruebas locales.
+- Investigación sobre modos de razonamiento híbridos: útil para estudiar el comportamiento de las etiquetas think en un ajuste derivado de Qwen3, siempre con validación propia.
+- Base para fine-tuning posterior en turco: al ser Apache 2.0, permite adaptaciones comerciales, aunque la falta de documentación sobre el ajuste original añade riesgo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única cifra aportada por el autor ("%100,0 / 100" en `evaluate_kam.py`, 23/23 tests) corresponde a una suite interna no enlazada ni reproducible, y no debe interpretarse como rendimiento del modelo en tareas estándar (MMLU, HumanEval, GSM8K, etc.).
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en torno a 6-8 GB para el fichero GGUF de 5,20 GB con contexto moderado; el nivel exacto de cuantización no se especifica, por lo que la estimación es aproximada.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para contextos largos; A100/H100 solo si se requiere serving concurrente.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más, asumiendo cuantización Q4-Q5; con 6 GB puede requerir offload parcial a CPU.
-- Opciones de despliegue: Ollama (`ollama run hf.co/bahattinyunus/kam-apex-8b-gguf`), llama.cpp, y potencialmente vLLM o TGI si se convierte a safetensors (no publicado).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: un modelo de 8B en GGUF requiere aproximadamente 5-6 GB en cuantización Q4, 8-9 GB en Q8 y en torno a 16 GB en FP16. El repositorio indica 5,20 GB, coherente con una cuantización de 4-5 bits.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para inferencia local; A100/H100 solo si se sirve a múltiples usuarios.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 8 GB o más en cuantización Q4.
+- Opciones de despliegue: Ollama (`ollama run hf.co/bahattinyunus/kam-apex-8b-gguf`), llama.cpp y cualquier runtime compatible con GGUF. vLLM y TGI requerirían pesos en safetensors, no publicados.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| KAM-Apex 8B | 8B (declarado) | no disponible | Apache 2.0 | GGUF | Adaptación comunitaria; sin benchmarks ni ficha de entrenamiento |
-| Qwen3 8B | 8B | 32 768 tokens (ampliable) | Apache 2.0 | safetensors, GGUF | Base oficial; benchmarks publicados por Alibaba |
-| Llama 3.1 8B | 8B | 131 072 tokens | Llama 3.1 Community | safetensors, GGUF | Alternativa generalista con contexto largo |
-| Mistral 7B v0.3 | 7B | 32 768 tokens | Apache 2.0 | safetensors, GGUF | Referencia europea con licencia permisiva |
+| KAM-Apex 8B | 8B | no disponible | Apache 2.0 | GGUF en HF, 0 descargas | Ajuste no documentado de Qwen3 8B |
+| Qwen3 8B | 8B | 32K (según documentación pública de Qwen) | Apache 2.0 | Pesos completos y GGUF oficiales | Modelo base; benchmarks públicos y soporte amplio |
+| Llama 3.1 8B | 8B | 128K | Llama 3.1 Community License | Pesos oficiales y GGUF | Alternativa consolidada, licencia con restricciones |
+| Mistral 7B | 7B | 32K | Apache 2.0 | Pesos oficiales y GGUF | Referencia ligera con amplia comunidad |
 
-La comparación relevante es con Qwen3 8B: KAM-Apex no aporta métricas que justifiquen preferirlo frente a la base oficial, y carece de la documentación de entrenamiento que sí publica Alibaba.
+La comparación cuantitativa de rendimiento no está disponible para KAM-Apex 8B; los datos de contexto y benchmarks de los modelos alternativos provienen de su documentación pública y no de la información proporcionada para este modelo.
 
 ## Limitaciones y advertencias
 
-- Discrepancia grave entre la model card y el artefacto: se describen MoE, SSM líquido, BitNet b1.58 y eBPF que no están presentes en un GGUF de 5,20 GB derivado de Qwen3 8B.
-- Ausencia total de datos de entrenamiento, evaluación reproducible e hiperparámetros; la puntuación interna del 100 % no es verificable.
-- Riesgo elevado de alucinación en dominios especializados (guerra electrónica, C2, DRFM) donde el modelo no tiene evidencia de entrenamiento específico.
-- Sesgos potenciales derivados del corpus de Qwen3 y del ajuste comunitario no documentado; no se han realizado evaluaciones de sesgo.
-- Cobertura lingüística limitada a turco e inglés; el rendimiento en castellano no está evaluado y probablemente sea inferior al de la base.
-- Uso comercial permitido por Apache 2.0, pero sin garantías del autor; la responsabilidad legal recae en el integrador.
-- No apto para producción en sistemas críticos o de defensa sin una validación independiente exhaustiva; las afirmaciones de "self-healing" y "air-gapped" describen el stack del repositorio, no el modelo.
-- Contexto máximo no documentado: planificar despliegues con contexto conservador hasta verificar el valor real en el GGUF.
+- Ausencia total de benchmarks y de documentación sobre el proceso de entrenamiento: no hay evidencia de que el ajuste mejore a Qwen3 8B base.
+- La model card mezcla el modelo con un stack de software (KAM Sovereign OS) y atribuye al conjunto capacidades (visión, agente, eBPF, EW, criptografía PQC) que no pueden verificarse en el checkpoint GGUF.
+- Riesgo elevado de alucinación en dominios técnicos y de defensa, dado que el modelo puede reproducir afirmaciones grandilocuentes del sistema que lo acompaña.
+- Idiomas limitados a turco e inglés; no se garantiza un rendimiento aceptable en castellano.
+- Longitud de contexto desconocida; no apto para tareas que requieran ventanas largas sin validación previa.
+- Repositorio con 0 descargas, 0 likes y discrepancia entre el tamaño declarado (5,20 GB) y el metadato del repo (0.0 GB): indica falta de validación por la comunidad.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene auditar el contenido del GGUF antes de integrarlo.
+- El uso en contextos de ciberseguridad o defensa descrito por el autor no está respaldado por evaluación independiente y podría inducir a error en entornos reales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bahattinyunus/kam-apex-8b-gguf
-- Perfil del autor: https://huggingface.co/bahattinyunus
-- Repositorio GitHub del proyecto: https://github.com/bahattinyunus/kam
-- Perfil GitHub del autor: https://github.com/bahattinyunus
-- Modelo relacionado (kam-r1-gguf): https://huggingface.co/bahattinyunus/kam-r1-gguf
+- Repositorio GitHub del proyecto KAM: https://github.com/bahattinyunus/kam
+- Perfil del autor en GitHub: https://github.com/bahattinyunus
+- Repositorios relacionados citados en la model card:
+  - https://huggingface.co/bahattinyunus/kam-7b-gguf
+  - https://huggingface.co/bahattinyunus/kam-r1-gguf
+  - https://huggingface.co/bahattinyunus/kam-coder-7b-gguf
+  - https://huggingface.co/bahattinyunus/kam-r1-nano-1.5b-gguf
+  - https://huggingface.co/bahattinyunus/kam-coder-nano-1.5b-gguf
+  - https://huggingface.co/bahattinyunus/kam-1.5b-edge-gguf
+  - https://huggingface.co/bahattinyunus/kam-edge-moe-b158

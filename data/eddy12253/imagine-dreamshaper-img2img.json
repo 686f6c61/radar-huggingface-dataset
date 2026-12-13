@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "imagepipeline/DreamShaper · Hugging Face",
-      "url": "https://huggingface.co/imagepipeline/DreamShaper",
-      "snippet": "DreamShaper This checkpoint model is uploaded on imagepipeline.io Model details - Version 8 focuses on improving what V7 started. Might be harder to do photorealism compared to realism focused models, as it might be hard to do anime compared to anime focused models, but it can do both pretty well if you&#x27;re skilled enough. Check the examples! Version 7 improves lora support, NSFW and realism ..."
-    },
-    {
-      "title": "Image-to-Image SD1 - Free Online AI Image Generator - Dezgo",
-      "url": "https://dezgo.com/app/image2image",
-      "snippet": "Max: 512x512px (auto-resized) Drag and drop files here or click Model The AI used to generate the image."
-    },
-    {
-      "title": "DreamShaper - 8 | Stable Diffusion 1.x Checkpoint | Civitai",
-      "url": "https://civitai.com/models/4384/dreamshaper",
-      "snippet": "The purpose of DreamShaper has always been to make \"a better Stable Diffusion\", a model capable of doing everything on its own, to weave dreams. With SDXL (and, of course, DreamShaper XL 😉) just released, I think the \" swiss knife \" type of model is closer then ever."
-    },
-    {
-      "title": "100% Free AI Image Generator Online | Unlimited & No Sign-up",
-      "url": "https://ezmaker.ai/ai-image-generator/",
-      "snippet": "Easily Design images with free AI image generator in seconds from text for websites, ads, social media, blog covers, product visuals, and more."
-    },
-    {
-      "title": "Free AI Image Generator - Bing Image Creator",
-      "url": "https://www.bing.com/images/create/ai-image-generator",
-      "snippet": "Create stunning images with Bing Image Creator, the best free AI image generator. Turn text into AI art, photos, and visuals instantly, all for free."
-    }
-  ]
+  "sources": []
 }

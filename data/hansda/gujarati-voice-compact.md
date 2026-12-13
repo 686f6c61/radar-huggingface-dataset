@@ -2,85 +2,90 @@
 
 ## Resumen
 
-Gujarati Voice · compact browser TTS es un modelo de síntesis de voz (text-to-speech) de una sola voz para gujarati, adaptado de la arquitectura Tiny Voca y publicado por el autor Hansda. El modelo genera audio a 24 kHz y está diseñado específicamente para inferencia en navegador, con un peso cuantizado de apenas 826.255 bytes (unos 0,83 MB) en formato INT6. Se distribuye bajo licencia Apache 2.0 y el repositorio tiene un tamaño de 0,0 GB, lo que refleja su orientación a despliegues ligeros en cliente.
+Gujarati Voice Compact es un modelo de síntesis de voz (text-to-speech) de una sola voz para gujarati, adaptado del proyecto Tiny Voca y publicado por el autor Hansda. El modelo genera audio a 24 kHz y está diseñado específicamente para inferencia en navegador: el artefacto cuantizado en INT6 ocupa 826.255 bytes, incluyendo el grafo comprimido, los pesos empaquetados y el desempaquetador. Se distribuye bajo licencia Apache 2.0.
 
-La relevancia del modelo reside en su enfoque de compresión extrema: combina un grafo comprimido, pesos empaquetados y un desempaquetador en un único artefacto que se ejecuta junto a un runtime y un frontend de idioma compartidos que se descargan por separado. El modelo se entrenó sobre un corpus sintético de 20 horas en gujarati generado por Maya 2 Native con la voz Jahnavi, y utiliza un fonemizador recurrente entrenado con etiquetas de pronunciación de eSpeak NG.
+El modelo se entrena sobre un corpus sintético de 20 horas generado por Maya 2 Native con la voz Jahnavi, publicado como dataset Gujarati Maya2 Jahnavi 20h. La arquitectura sigue el diseño compacto aceptado previamente para bengalí, incorporando un residuo de forma de onda aprendido. El tokenizador se entrenó sobre las transcripciones de entrenamiento y el fonemizador recurrente se entrenó con etiquetas de pronunciación de eSpeak NG.
 
-No se dispone de información sobre el número de parámetros, la longitud de contexto ni la arquitectura interna detallada más allá de la referencia a Tiny Voca y a la "arquitectura compacta bengalí aceptada con su residuo de forma de onda aprendido". El modelo no registra descargas ni likes en el momento de la consulta y fue creado el 19 de noviembre de 2026.
+Su relevancia radica en su tamaño extremadamente reducido, que permite ejecutar TTS de gujarati directamente en el navegador sin infraestructura de servidor. No obstante, la calidad reportada es limitada: el MOS predicho de validación es 2,287 y el de test 2,323, con un CER de test del 5,23%.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptación de Tiny Voca (arquitectura compacta bengalí con residuo de forma de onda aprendido); detalles internos no disponibles |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | Adaptación de Tiny Voca con arquitectura compacta (residuo de forma de onda aprendido); fonemizador recurrente |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | INT6 (con tensores sensibles seleccionados a 8 bits); fuente FP32 incluida |
+| Tipos de cuantizacion | INT6 calibrado (tensores sensibles seleccionados a 8 bits); fuente FP32 incluida |
 | Idiomas soportados | gujarati (gu) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Artefacto de navegador comprimido (grafo comprimido + pesos empaquetados + desempaquetador); fuente FP32 incluida; no se especifican safetensors ni GGUF |
+| Formato de pesos | no disponible (artefacto de navegador empaquetado; fuente FP32 incluida) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Tiny Voca, una arquitectura de TTS compacta, y adopta la "arquitectura compacta bengalí aceptada con su residuo de forma de onda aprendido". Genera audio a 24 kHz con una sola voz. La cuantización INT6 utiliza valores calibrados de 6 bits, manteniendo ciertos tensores sensibles a 8 bits para preservar calidad. El artefacto de navegador incluye el grafo comprimido, los pesos empaquetados y el desempaquetador; el runtime compartido y el frontend de idioma se descargan por separado. Se incluye la fuente FP32 de la variante con mejor puntuación para permitir entrenamiento adicional.
+El modelo parte de Tiny Voca y reutiliza la arquitectura compacta aceptada para bengalí, a la que se añade un residuo de forma de onda aprendido. La inferencia en navegador emplea el fonemizador aprendido y el léxico incluidos en el paquete. El tokenizador se entrenó sobre las transcripciones del split de entrenamiento del dataset, y el fonemizador recurrente se entrenó con etiquetas de pronunciación de eSpeak NG.
 
-El entrenamiento se realizó sobre el corpus sintético Hansda/gujarati-maya2-jahnavi-20h, de 20 horas, generado por Maya 2 Native con la voz Jahnavi incorporada. El tokenizador se entrenó con las transcripciones de entrenamiento del dataset, y el fonemizador recurrente se entrenó usando etiquetas de pronunciación de eSpeak NG. La inferencia en navegador emplea el fonemizador aprendido y el léxico incluidos. No se especifican el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo RLHF o DPO.
+Los datos de entrenamiento proceden del corpus sintético Gujarati Maya2 Jahnavi 20h, de 20 horas, generado por Maya 2 Native con la voz Jahnavi. El modelo se distribuye en una variante INT6 con cuantización calibrada de 6 bits y tensores sensibles seleccionados mantenidos a 8 bits; el artefacto de navegador incluye el grafo comprimido, los pesos empaquetados y el desempaquetador. Se incluye también la fuente FP32 de la variante con mejor puntuación para permitir entrenamiento adicional. No se detalla en la información disponible si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) de una sola voz en gujarati a 24 kHz.
-- Inferencia en navegador mediante un artefacto compacto con runtime y frontend de idioma compartidos.
-- Fonemización aprendida con léxico incluido para la conversión de texto a fonemas.
-- Cuantización INT6 con tensores sensibles a 8 bits para reducir el tamaño del modelo.
-- Fuente FP32 incluida para reentrenamiento o ajuste fino.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo de pensamiento.
+- Síntesis de voz de una sola voz en gujarati a 24 kHz.
+- Inferencia en navegador mediante runtime compartido y frontend de idioma descargados por separado.
+- Fonemización integrada mediante fonemizador aprendido y léxico incluidos.
+- Cuantización INT6 con desempaquetado en el propio artefacto.
+- Fuente FP32 disponible para reentrenamiento o ajuste fino.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Lectura por voz en aplicaciones web: el modelo puede integrarse en el navegador para leer contenido en gujarati sin enviar texto a un servidor, gracias a su artefacto de menos de 1 MB y al runtime compartido.
-- Accesibilidad para usuarios con discapacidad visual: permite convertir texto de páginas web o aplicaciones en audio en gujarati directamente en el cliente, reduciendo la dependencia de servicios externos.
-- Aprendizaje de idiomas: puede utilizarse para generar pronunciaciones de texto gujarati en herramientas educativas, apoyándose en el fonemizador entrenado con etiquetas de eSpeak NG.
-- Asistentes de voz embebidos: adecuado para interfaces de voz ligeras en dispositivos con recursos limitados, dado el reducido tamaño del modelo cuantizado.
-- Prototipado rápido de TTS en gujarati: la fuente FP32 incluida permite a investigadores ajustar o reentrenar el modelo sobre nuevos datos sin partir de cero.
-- Aplicaciones de lectura de noticias o documentos: el modelo puede narrar artículos o documentos en gujarati en el navegador, con una latencia potencialmente baja al ejecutarse localmente.
-- Pruebas de concepto de TTS multilingüe: sirve como referencia de arquitectura compacta para adaptar voces a otros idiomas siguiendo el mismo enfoque de cuantización y empaquetado.
+- Lectura de contenido web en gujarati: el modelo puede integrarse en el navegador para leer artículos o interfaces en voz alta, aprovechando su tamaño de 826.255 bytes en INT6 y su runtime de cliente.
+- Accesibilidad para usuarios con discapacidad visual: permite añadir narración en gujarati a aplicaciones web sin depender de servicios TTS en la nube.
+- Aplicaciones educativas de idiomas: útil para reproducir pronunciación de texto gujarati en ejercicios interactivos, con la ventaja de ejecutarse localmente.
+- Asistentes de voz embebidos en páginas web: al descargarse el frontend de idioma por separado, puede servir respuestas habladas en gujarati en chatbots o formularios.
+- Prototipado de interfaces de voz: la fuente FP32 incluida permite ajustar el modelo a dominios concretos antes de volver a cuantizar.
+- Generación de avisos o notificaciones habladas: para paneles de información o sistemas de alerta que requieran salida de voz en gujarati con latencia de cliente.
+- Investigación en TTS de bajos recursos: el modelo y el dataset sintético asociado sirven como base reproducible para experimentos de compresión y cuantización.
 
 ## Benchmarks y rendimiento
 
-| Cuantización | Bytes del modelo en navegador | MOS previsto en validación | MOS previsto en test | CER en test |
-|---|---:|---:|---:|---:|
-| INT6 | 826.255 | 2,287 | 2,323 | 5,23 % |
+| Metrica | Valor |
+|---|---|
+| Cuantizacion | INT6 |
+| Bytes del modelo en navegador | 826.255 |
+| MOS predicho (validacion) | 2,287 |
+| MOS predicho (test) | 2,323 |
+| CER de test | 5,23% |
 
-Notas de la model card: UTMOSv2 se evaluó con 24 clips reservados y semillas 17, 29 y 43 por split. El CER independiente por ASR se basa en 72 clips reservados cuando están disponibles; cada variante incluye un archivo `test/cer.json` que identifica el reconocedor. Las puntuaciones incluyen el error del reconocedor y usan el split de test específico del idioma.
+El MOS se calcula con UTMOSv2 sobre 24 clips reservados y semillas 17, 29 y 43 por split. El CER se basa en ASR independiente sobre 72 clips reservados cuando están disponibles; el reconocedor utilizado se identifica en el fichero `test/cer.json` de cada variante. Las puntuaciones incluyen el error del reconocedor y usan el split de test específico del idioma.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el artefacto de navegador INT6 ocupa 826.255 bytes, por lo que la inferencia se plantea en cliente y no en GPU dedicada.
-- GPU recomendadas: no aplica para el modo navegador; para la fuente FP32 no se especifican requisitos.
-- ¿Cabe en GPU de consumo? El artefacto INT6 está diseñado para ejecutarse en navegador, lo que implica que cabe en dispositivos de consumo, pero no se detallan requisitos de memoria.
-- Opciones de despliegue: inferencia en navegador con el runtime y frontend de idioma compartidos; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible; el artefacto INT6 de 826.255 bytes está pensado para ejecución en navegador, no para GPU dedicada.
+- GPU recomendadas: no aplica para el flujo de navegador; la fuente FP32 puede requerir hardware para entrenamiento o ajuste fino, pero no se especifican requisitos.
+- Cabe en GPU de consumo: sí, el artefacto de inferencia es de menos de 1 MB, por lo que no requiere GPU dedicada.
+- Opciones de despliegue: runtime de navegador incluido en el paquete; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. No se han publicado datos de comparación con otras alternativas de TTS compacto para gujarati.
+No se dispone de datos de otros modelos TTS compactos de gujarati en la información proporcionada para establecer una comparación rigurosa de parámetros, contexto, rendimiento, licencia y disponibilidad. No disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado únicamente con datos sintéticos generados por Maya 2 Native, lo que puede limitar la naturalidad y diversidad de voces respecto a datos humanos.
-- Solo soporta gujarati (gu); no se documentan otros idiomas.
-- La calidad medida es moderada: MOS previsto de 2,323 en test y CER del 5,23 %, con la advertencia de que las puntuaciones incluyen el error del reconocedor ASR.
-- El modelo tiene una sola voz (Jahnavi), sin control de estilo, emoción ni velocidad documentado.
-- No se especifican sesgos conocidos ni riesgos de alucinación, pero al ser un modelo de TTS sintético puede presentar artefactos de pronunciación en textos fuera del dominio de entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero se debe consultar la atribución y licencia del dataset de origen para el texto fuente.
-- El repositorio no registra descargas ni likes, y el tamaño es de 0,0 GB, lo que puede indicar que los artefactos no están disponibles o que el modelo es muy reciente.
-- No se dispone de información sobre el número de parámetros ni la longitud de contexto, lo que dificulta evaluar su escalabilidad.
+- Calidad de voz limitada: MOS predicho de 2,287 en validación y 2,323 en test, valores bajos en una escala típica de 1 a 5.
+- CER de test del 5,23%, que incluye el error del reconocedor ASR empleado.
+- Entrenado exclusivamente sobre un corpus sintético de 20 horas generado por Maya 2 Native; puede heredar artefactos de la fuente sintética.
+- Una sola voz (Jahnavi) y un solo idioma (gujarati); no hay soporte multilingüe.
+- El paquete de navegador no incluye el runtime compartido ni el frontend de idioma, que se descargan por separado.
+- No se documentan sesgos específicos, pero al ser un modelo de voz sintética conviene evaluar su comportamiento en dominios no representados en el corpus.
+- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la atribución y licencia del dataset de entrenamiento en su model card.
+- No se dispone de información sobre latencia, throughput ni robustez ante texto fuera de dominio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Hansda/gujarati-voice-compact
+- Modelo en Hugging Face: https://huggingface.co/Hansda/gujarati-voice-compact
+- Demo en navegador: https://tts.hansda.in/?lang=gu
 - Dataset de entrenamiento: https://huggingface.co/datasets/Hansda/gujarati-maya2-jahnavi-20h
 - Commit del dataset: https://huggingface.co/datasets/Hansda/gujarati-maya2-jahnavi-20h/commit/433f3159a88016e287f67ce1ffb2efa8f084af16
 - Maya 2 Native: https://huggingface.co/maya-research/maya2-native
-- Tiny Voca (arquitectura base): https://github.com/n4ze3m/tiny-voca
+- Tiny Voca: https://github.com/n4ze3m/tiny-voca

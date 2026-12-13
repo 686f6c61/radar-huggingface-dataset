@@ -2,81 +2,101 @@
 
 ## Resumen
 
-ADAM (AI Development and Automation Manager) es una aplicación de escritorio local diseñada para orquestar herramientas de IA de código abierto, centrada en la seguridad y el control humano. Desarrollada por SyntheticMDProductions, se publica como un repositorio en Hugging Face con un tamaño de 0,4 GB, aunque no es un modelo de aprendizaje automático en sí, sino un hub que integra flujos de trabajo para preparación de datasets, entrenamiento de modelos DDPM y ajuste fino de LoRA SDXL. Su relevancia radica en abordar la complejidad de gestionar múltiples herramientas de IA locales, ofreciendo agentes de planificación, aprobación y monitoreo que reducen el riesgo de errores costosos durante el entrenamiento.
+ADAM (AI Development and Automation Manager) es una aplicación de escritorio para Windows, construida con PySide6, que actúa como centro de mando local para experimentos de IA. No es un modelo de lenguaje con pesos publicados: el repositorio contiene el código fuente de la aplicación y sus adaptadores, mientras que los pesos de los modelos, los datasets personales y los proyectos de entrenamiento externos los aporta el usuario. Su función es orquestar el ciclo completo de un experimento: describir una idea, preparar y revisar un dataset, aprobar un plan de entrenamiento, generar muestras y consultar el historial para decidir el siguiente paso.
 
-La aplicación incorpora cuatro agentes especializados (EVE, ORION, ATLAS y NOVA) que dividen el ciclo de vida del entrenamiento en responsabilidades explicables, desde la revisión de datasets hasta el análisis de resultados. También incluye un recopilador de imágenes reales mediante navegador visible, generación de vídeos showcase a partir de modelos entrenados, y un modo de chat con búsqueda web opcional que se apoya en Ollama para respuestas conversacionales. Todo ello opera bajo estrictos controles de aprobación y sin eludir restricciones de sitios web.
+La aplicación integra espacios de trabajo para gestión de datasets y subtitulado, entrenamiento LoRA (incluido un espacio dedicado a vídeo con Wan 2.1 T2V 1.3B), seguimiento de trabajos con aprobación y reanudación, generación reproducible de imágenes, comparación de experimentos y un reproductor para modelos de mundo condicionados por acciones. Además incorpora arquitecturas experimentales propias —PixelRow, INRFlow y autómatas celulares neuronales— que el autor marca explícitamente como exploratorias y sin pretensiones de calidad de benchmark.
 
-En cuanto a arquitectura, ADAM no define una red neuronal propia, sino que actúa como un orquestador que se conecta a herramientas externas (entrenadores DDPM, LoRA, Ollama) mediante adaptadores reales. La información disponible no especifica parámetros, contexto ni licencia, por lo que estos datos se indican como no disponibles.
+La relevancia del proyecto es de herramienta, no de modelo: cubre la capa de automatización y trazabilidad que suele quedar fuera de los repositorios de pesos, con 322 tests distribuidos en 33 módulos en la release del 1 de octubre de 2026. Está publicado bajo licencia MIT y su tamaño de repositorio es de 0,4 GB, correspondiente a código, documentación y recursos, no a pesos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Aplicacion de escritorio (hub de orquestacion) sin arquitectura de red neuronal propia |
-| Parametros totales | No disponible (no aplica; el repo contiene codigo y configuracion, no pesos de modelo) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (depende del modelo de planificacion externo, p. ej. Ollama) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles (la interfaz parece estar en ingles, pero no se especifica) |
-| Licencia | No disponible |
-| Formato de pesos | No aplica (el repositorio contiene codigo fuente, configuraciones y posiblemente scripts, no pesos de modelo) |
+| Arquitectura | Aplicación de escritorio (Python 3.10+, PySide6) con adaptadores a entrenadores y generadores externos; arquitecturas experimentales integradas: PixelRow (generación fila a fila), INRFlow (flow de coordenadas a RGB sin compresor de imagen preentrenado), autómatas celulares neuronales y Oasis (modelo de mundo condicionado por acciones) |
+| Parametros totales | no disponible (el repositorio no distribuye pesos de modelo) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | MIT |
+| Formato de pesos | no disponible; el repositorio contiene código fuente (ZIP `ADAM-source-2026-10-01.zip`), documentación y recursos gráficos |
 
 ## Arquitectura y entrenamiento
 
-ADAM no es un modelo entrenado, sino una aplicacion de software que integra multiples herramientas de IA locales. Su "arquitectura" se compone de un nucleo de orquestacion con un registro de herramientas (registry), un sistema de agentes (EVE, ORION, ATLAS, NOVA) y adaptadores reales para conectarse a entrenadores externos como DDPM o SDXL LoRA. No se mencionan datos de entrenamiento, tokens ni procesos de RLHF/DPO, ya que el propio ADAM no aprende de datos; en su lugar, coordina el entrenamiento de otros modelos.
+ADAM no entrena un modelo propio de forma nativa: es una capa de orquestación que conecta proyectos de entrenamiento locales mediante adaptadores. Los adaptadores declarados cubren DDPM, Flow Matching regular, LoRA sobre SDXL y LoRA de vídeo sobre Wan 2.1 T2V 1.3B, este último a través de un entorno LoRAVideoTrainer/Musubi. La aplicación no copia ni modifica los proyectos externos: solo almacena la ruta, escanea puntos de entrada probables y ejecuta los trabajos con aprobación previa del usuario. Los adaptadores conectados de Dataset Collector, entrenador DDPM y Local SDXL LoRA Trainer usan implementaciones reales y, según la model card, nunca recurren a entrenamiento simulado.
 
-La innovacion principal reside en su enfoque de seguridad: las acciones de entrenamiento estan bloqueadas por compuertas de aprobacion que requieren que el usuario confirme explicitamente dataset, nombre del modelo, configuracion de ejecucion y ubicacion de salida. Los agentes no modifican silenciosamente los ajustes solicitados, y el monitor ATLAS puede pausar el arbol de procesos del entrenador ante condiciones criticas (pérdida no finita, temperatura de GPU sostenida, espacio en disco bajo, estancamientos o excesos de tiempo). Ademas, la planificacion se ejecuta fuera del hilo de la interfaz, y las respuestas conversacionales de Ollama se transmiten en streaming al chat.
+Las arquitecturas propias incluidas son experimentales. PixelRow genera imágenes de arriba abajo, una fila cada vez; INRFlow aprende un flow de coordenadas a RGB sin depender de un compresor de imagen preentrenado; los autómatas celulares neuronales aprenden el crecimiento de una imagen a partir de una semilla viva; y Oasis es un modelo de mundo condicionado por acciones con flujos latentes temporales y de píxeles temporales. La model card no publica número de tokens de entrenamiento, composición del dataset ni detalles de RLHF o DPO, y declara explícitamente que las animaciones de la guía explican mecanismos, no inferencia ni calidad de modelo.
 
 ## Capacidades
 
-- Orquestacion de entrenamiento de modelos DDPM y LoRA SDXL con planificacion previa y compuertas de aprobacion.
-- Recoleccion de imagenes reales mediante navegador Chrome visible, con deteccion de consentimiento/CAPTCHA y pausa automatica para intervencion humana.
-- Generacion de videos showcase MP4 a partir de modelos DDPM y Flow Matching completados, con control de parametros (imagenes por modelo, duracion, pasos, aspecto, semilla, resolucion 720p/1080p).
-- Chat conversacional local via Ollama, con opcion de busqueda web en Bing (titulos y fragmentos) sin API key, y lectura de hasta tres paginas publicas cuando el usuario lo solicita explicitamente.
-- Agentes especializados: EVE revisa datasets, ORION valida configuraciones de entrenamiento, ATLAS monitoriza en tiempo real y NOVA analiza la salud tecnica de las previsualizaciones.
-- Persistencia de historial de trabajos con informes de ORION, ATLAS y NOVA almacenados en registros duraderos.
-- Deteccion automatica de carpetas de programas existentes (solo almacena rutas, no modifica proyectos externos).
-- Configuracion flexible mediante `config/settings.json` para umbrales de ATLAS y otros parametros.
+- Planificación de flujos de trabajo validados a partir de una descripción en lenguaje natural, con aprobación humana antes de ejecutar.
+- Chat local opcional mediante Ollama, usado también para planificación asistida por modelo.
+- Gestión de datasets: navegación, subtitulado, decisiones de conservar o rechazar, propuestas EVE, exclusiones recuperables y revisión de checkpoints.
+- Entrenamiento LoRA para imagen (DDPM, Flow Matching, SDXL) y para vídeo (Wan 2.1 T2V 1.3B), con preparación de clips, sugerencias de referencia de personaje y borradores de subtítulos revisados.
+- Programación y control de trabajos: aprobación, progreso, previsualizaciones en vivo, pausa, cancelación, reintento y registros persistentes.
+- Generación reproducible de imágenes en lotes con ajustes guardados e historial, además de vídeos showcase DDPM/Flow en MP4.
+- Seguimiento de experimentos y comparación de ejecuciones con sugerencias de experimentos de seguimiento.
+- Reproductor Oasis para inferencia jugable de modelos de mundo compatibles.
+- Sistema de plugins de modelo y herramientas declaradas, con carpetas de herramientas conectables.
+- Acceso remoto opcional con token de autenticación para navegar datasets, editar subtítulos y enviar trabajo desde otros dispositivos.
+- Telemetría de hardware y comprobación de dependencias en el lanzador.
+- No se documentan capacidades de tool calling genérico, agentes multi-paso sobre APIs externas ni soporte multilingüe del propio software.
 
 ## Casos de uso
 
-- Entrenamiento local de modelos DDPM para generacion de imagenes: ADAM permite planificar y ejecutar entrenamientos completos con supervisión humana, validando que el dataset exista y que los parametros sean explicitos antes de comenzar.
-- Ajuste fino de LoRA SDXL para estilos artisticos personalizados: el flujo integrado gestiona el dataset, la configuracion de entrenamiento y el seguimiento del progreso, reduciendo errores comunes como sobreajuste o configuraciones incompatibles.
-- Preparacion de datasets con captura web controlada: el recopilador de imagenes descarga desde Bing Images, elimina duplicados y genera captions automaticamente, util para construir colecciones de referencia para entrenamiento.
-- Creacion de videos showcase para presentar resultados de modelos: a partir de modelos DDPM o Flow Matching ya entrenados, se generan MP4 con transiciones y parametros configurables, ideal para demos de proyectos o portfolios.
-- Automatizacion de flujos de trabajo con supervisión humana en entornos de investigacion: los agentes ORION y ATLAS actuan como verificadores y monitores, permitiendo a equipos pequenos delegar tareas repetitivas sin perder control sobre decisiones criticas.
-- Integracion con asistentes locales via Ollama para documentacion y consultas: el chat puede resumir paginas web o buscar informacion actualizada, manteniendo la privacidad al no depender de APIs externas.
+- Puesta a punto de LoRA de imagen en local: el usuario conecta su entrenador SDXL o DDPM, ADAM prepara el dataset, revisa subtítulos y lanza el entrenamiento con aprobación explícita, manteniendo el historial de recetas para reproducir configuraciones que funcionaron.
+- Entrenamiento de LoRA de vídeo con Wan 2.1 T2V 1.3B: el espacio de trabajo dedicado prepara clips, sugiere referencias de personaje y genera borradores de subtítulos antes de entrenar, lo que reduce el trabajo manual en datasets de vídeo.
+- Curaduría de datasets a escala media: las decisiones de conservar o rechazar, las exclusiones recuperables y la revisión de checkpoints permiten auditar qué ejemplos entraron en cada versión del dataset sin perder trazabilidad.
+- Comparación de experimentos: tras varias ejecuciones, el módulo de Model Intelligence reúne evidencia de entrenamiento y generación, compara ejecuciones y propone el siguiente experimento, útil para equipos pequeños que no tienen un sistema de tracking dedicado.
+- Automatización de generación de imágenes por lotes: lotes reproducibles con ajustes guardados e historial permiten repetir una misma configuración para evaluar cambios de checkpoint o de dataset de forma controlada.
+- Exploración de arquitecturas generativas alternativas: PixelRow, INRFlow y los autómatas celulares neuronales sirven para experimentar con paradigmas de generación distintos del difusión estándar en un entorno con previsualización e historial.
+- Revisión remota de datasets: con el acceso remoto habilitado y un token, un colaborador puede navegar el dataset, editar subtítulos y enviar trabajo desde otro dispositivo, lo que facilita la revisión distribuida.
+- Investigación sobre modelos de mundo: el reproductor Oasis permite inferencia interactiva con modelos de mundo condicionados por acciones, útil para prototipar entornos simulados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. ADAM no es un modelo de IA, por lo que no existen metricas como MMLU, HumanEval o GSM8K asociadas a el. El rendimiento dependera de las herramientas externas que orqueste (p. ej., el modelo de Ollama utilizado para planificacion o el entrenador DDPM concreto).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que las arquitecturas experimentales son para exploración local y que esta release no hace afirmaciones de calidad de benchmark. El único dato de validación es de ingeniería: 322 tests superados en 33 módulos en la release del 1 de octubre de 2026.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos minimos en la documentacion proporcionada.
-- Para entrenamiento de DDPM o LoRA SDXL, se requiere una GPU con suficiente VRAM (tipicamente 8-24 GB segun el modelo y la resolucion), aunque ADAM no impone una GPU concreta.
-- Para el modo chat con Ollama, se necesita una GPU o CPU compatible con el modelo de Ollama seleccionado (p. ej., Qwen3 mencionado como ejemplo).
-- El monitor ATLAS vigila la temperatura de GPU y el espacio en disco, por lo que se recomienda hardware con sensores accesibles y suficiente almacenamiento.
-- Opciones de despliegue: aplicacion de escritorio local (probablemente Windows, dado el ejemplo de rutas `D:\AI\DDPM`), con integracion via adaptadores a herramientas externas. No se mencionan despliegues en servidor o contenedores.
+- VRAM estimada para inferencia: no disponible; depende enteramente de los modelos y entrenadores externos conectados (por ejemplo, SDXL LoRA o Wan 2.1 T2V 1.3B).
+- GPU recomendadas: no disponible en la model card; se indica únicamente que debe elegirse una build de PyTorch compatible con CUDA según el hardware para entrenamiento en GPU.
+- GPU de consumo: no se especifica compatibilidad; la viabilidad depende del entrenador externo y del modelo conectado.
+- Sistema operativo: Windows, con Python 3.10 o superior.
+- Opciones de despliegue: ejecución local con `python main.py` o `Launch ADAM.bat`; Ollama es opcional para chat local y planificación asistida; Chrome es necesario para el recolector de imágenes visible y FFmpeg para recolección y división de vídeo.
+- Latencia y throughput: no disponibles.
+- Almacenamiento: estado local en `data/`, `logs/` y `config/settings.json`; los proyectos de entrenamiento externos conservan sus propias dependencias y pesos.
 
 ## Comparativa con modelos similares
 
-No disponible. ADAM no es un modelo de IA comparable con otros modelos de lenguaje o generacion de imagenes. En el ambito de herramientas de orquestacion de IA locales, no se dispone de informacion sobre alternativas directas en la documentacion proporcionada.
+| Herramienta | Tipo | Pesos incluidos | Contexto | Licencia | Observaciones |
+|---|---|---|---|---|---|
+| ADAM | Aplicación de escritorio de orquestación | No | no aplica | MIT | Enfocada en flujos locales de dataset, LoRA y experimentos, con arquitecturas experimentales propias |
+| Kohya_ss / sd-scripts | Suite de scripts de entrenamiento | No | no aplica | MIT | Referencia en entrenamiento LoRA de difusión; sin capa de gestión de experimentos ni reproductor de modelos de mundo |
+| ComfyUI | Interfaz de grafos de generación | No | no aplica | GPL-3.0 | Muy orientada a pipelines de inferencia; no cubre aprobación de trabajos ni curaduría de datasets |
+| Axolotl | Framework de fine-tuning | No | no aplica | Apache-2.0 | Centrado en fine-tuning de LLM; no aborda vídeo LoRA ni generación de imágenes |
+
+No se dispone de datos de rendimiento comparables entre estas herramientas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera contenido por si mismo, sino que coordina herramientas externas. Su utilidad depende de la calidad y disponibilidad de los adaptadores y modelos conectados.
-- Licencia no especificada: no se indica si el codigo puede usarse comercialmente, modificarse o redistribuirse. Se recomienda contactar al autor antes de usarlo en produccion.
-- Dependencia de herramientas externas: requiere tener instalados los entrenadores (DDPM, Flow Matching, SDXL LoRA) y Ollama para funciones conversacionales. Sin ellos, muchas funciones quedan inoperativas.
-- Riesgo de sesgos en la recoleccion de imagenes: el recopilador web puede introducir sesgos de las fuentes de Bing Images, y las captions generadas automaticamente pueden contener errores.
-- Alucinaciones en el chat: el modo conversacional depende de Ollama, que puede generar respuestas incorrectas o inventadas. ADAM intenta mitigarlo citando enlaces y marcando incertidumbre, pero no lo elimina.
-- Limitaciones de seguridad: aunque ADAM no elude CAPTCHAs ni restricciones web, la lectura de paginas externas puede exponer contenido no deseado. El usuario debe supervisar las acciones del navegador.
-- Sin soporte para LoRA en el flujo de videos showcase: los modelos LoRA se excluyen deliberadamente de la generacion de videos, lo que limita ciertos casos de uso.
-- Interfaz y documentacion en ingles: no se confirma soporte multilingue, lo que puede dificultar su uso para hablantes no angloparlantes.
+- El repositorio no contiene pesos de modelo: no puede evaluarse como modelo de lenguaje ni compararse en MMLU, HumanEval o GSM8K.
+- Las arquitecturas PixelRow, INRFlow, autómatas celulares neuronales y Oasis son experimentales y el autor no reclama calidad de benchmark.
+- Las herramientas de preparación de datasets, subtitulado y previsualización marcadas como demo no deben tratarse como producción.
+- El acceso remoto está deshabilitado por defecto y solo debe activarse en dispositivos de confianza; un token comprometido permite navegar datasets, editar subtítulos y enviar trabajo, y la opción de controles remotos de trabajos permite además confirmar, detener y reintentar ejecuciones.
+- Dependencia de proyectos externos: la aplicación no instala automáticamente las dependencias de los entrenadores conectados; cada herramienta debe configurarse por separado.
+- Requiere Windows y Python 3.10+; no se documenta soporte para Linux o macOS.
+- Riesgo de alucinación en las propuestas de planificación asistida por modelo (Ollama) y en las sugerencias de experimentos: requieren validación humana, que es precisamente el paso de aprobación que impone el flujo.
+- No se documentan sesgos, cobertura idiomática ni comportamiento multilingüe del software.
+- La licencia MIT permite uso comercial del código, pero los modelos y datasets conectados por el usuario quedan sujetos a sus propias licencias.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SyntheticMDProductions/AI_Development_Automation_Manager
-- Perfil del autor: https://huggingface.co/SyntheticMDProductions (inferido del ID del repositorio)
-
-No se proporcionan otros enlaces (papers, blogs, demos) en la informacion disponible.
+- Guía interactiva (Space): https://huggingface.co/spaces/SyntheticMDProductions/ADAM-Field-Guide
+- Guía HTML descargable: https://huggingface.co/SyntheticMDProductions/AI_Development_Automation_Manager/resolve/main/docs/field-guide/adam-field-guide.html?download=true
+- Código fuente en ZIP: https://huggingface.co/SyntheticMDProductions/AI_Development_Automation_Manager/resolve/main/ADAM-source-2026-10-01.zip?download=true
+- Notas de release: docs/releases/2026-10-01.md
+- Documentación de integración de Oasis: docs/oasis_integration.md
+- Documentación de integración de INRFlow: docs/inrflow_integration.md
+- Paper referenciado en los tags: arXiv:2412.03791

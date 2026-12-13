@@ -2,89 +2,90 @@
 
 ## Resumen
 
-Llamk'aq counsel-r2 es un adaptador LoRA (PEFT) entrenado sobre el modelo base Qwen3.5-0.8B, publicado por SZL Holdings dentro de su familia de modelos verticales denominada Llamk'aq (línea E). No se trata de un modelo completo, sino de un conjunto de pesos de adaptación de rango bajo que modifican el comportamiento del modelo base para una tarea concreta: el llamado "carril Counsel" o lane de asesoramiento, en el que las respuestas deben llevar fuentes o ser rechazadas de forma explícita (política que el autor denomina fail-closed). El adaptador se entrenó con QLoRA y rsLoRA de rango 8 sobre las proyecciones de atención (q_proj, k_proj, v_proj, o_proj), con un total de 120 pasos y 59 filas del dataset SZLHOLDINGS/szl-1-doctrine-sft.
+counsel-r2 es un adaptador LoRA (PEFT) publicado por SZL Holdings sobre el modelo base Qwen3.5-0.8B, dentro de la familia que el autor denomina "Llamk'aq · line E" y con la etiqueta vertical "counsel". No se trata de un modelo entrenado desde cero, sino de un ajuste fino de bajo rango sobre un transformer de 0,8 mil millones de parametros, orientado a generacion de texto conversacional en un dominio vertical de asesoria o consejo ("counsel lane").
 
-El modelo es relevante como ejemplo de adaptación vertical hiperespecializada de un modelo pequeño (0,8B parámetros) mediante LoRA: en lugar de desplegar un modelo grande generalista, el autor persigue un comportamiento acotado y auditable con trazabilidad de recibos de entrenamiento (loss medida de 1,7202, revisiones fijadas del modelo base y del dataset, hashes sha256). La model card insiste explícitamente en que la finalización del entrenamiento no equivale a aprobación de despliegue y que el modelo no está desplegado.
+La relevancia del artefacto no esta en su tamano ni en sus capacidades generales, sino en la metodologia de publicacion: el autor adjunta recibos de entrenamiento verificables (esquema `szl.training_receipt.v2`, estado MEASURED) con valores concretos como 59 filas de dataset, 120 pasos y una perdida de entrenamiento de 1,7202, ademas de un smoke eval sin puntuaciones declaradas. La model card explicita que el entrenamiento no equivale a aprobacion de despliegue y que el modelo no esta desplegado.
 
-La información pública disponible es escasa: no se declaran idiomas soportados, no hay resultados de benchmarks con puntuaciones y el repositorio ocupa 0,0 GB, coherente con un adaptador pequeño. La licencia declarada es Apache 2.0.
+El adaptador usa rsLoRA con rango 8 y alpha 16 sobre las proyecciones de atencion (q_proj, k_proj, v_proj, o_proj), con un corte de comportamiento declarado como "fail-closed": las afirmaciones deben llevar fuentes o ser rechazadas. La licencia declarada es Apache 2.0 y el repositorio no contiene pesos completos, solo los artefactos del adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rsLoRA) sobre transformer decoder-only Qwen3.5-0.8B; adaptador PEFT |
-| Parametros totales | no disponible (adaptador LoRA de rango 8; el modelo base declara 0,8B) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (Qwen3.5-0.8B) con adaptador LoRA rsLoRA |
+| Parametros totales | 0,8B en el modelo base; el adaptador LoRA anade un subconjunto no cuantificado en la informacion |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (entrenamiento QLoRA; no se documentan cuantizaciones de inferencia) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite las cuantizaciones propias de Qwen3.5-0.8B, no documentadas aqui) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors + adapter_config.json); PEFT |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (`adapter_model.safetensors`, `adapter_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.5-0.8B (revisión fijada 2fc06364715b967f1860aea9cf38778875588b17) mediante rsLoRA de rango 8 y alpha 16, únicamente sobre las proyecciones de atención q_proj, k_proj, v_proj y o_proj. El entrenamiento se realizó con QLoRA y la herramienta Unsloth, con semilla 20260721, sobre el dataset SZLHOLDINGS/szl-1-doctrine-sft (revisión 903c5e9dd8c4c88b86cbeb8ea38ae36dfa42c7fb) más turnos verticales gobernados. El recibo de entrenamiento (szl.training_receipt.v2) registra 59 filas, 120 pasos y una pérdida de entrenamiento medida de 1,7202.
+El adaptador se aplica sobre Qwen3.5-0.8B (revision `2fc06364715b967f1860aea9cf38778875588b17`) mediante PEFT con la variante rsLoRA, rango 8 y alpha 16, restringida a las proyecciones de atencion q_proj, k_proj, v_proj y o_proj. El entrenamiento se realizo con Unsloth (QLoRA segun la card), semilla 20260721, sobre el dataset `SZLHOLDINGS/szl-1-doctrine-sft` (revision `903c5e9dd8c4c88b86cbeb8ea38ae36dfa42c7fb`) combinado con turnos verticales gobernados. El recibo registra 59 filas, 120 pasos y una perdida de entrenamiento de 1,7202.
 
-La innovación declarada no es arquitectónica sino de gobernanza: el autor publica recibos de entrenamiento con hashes verificables, una evaluación de humo (smoke eval) que registra salidas medidas sin reclamar puntuaciones, y una política de "carril" en la que las afirmaciones deben llevar fuente o ser rechazadas. No se documentan detalles sobre el volumen total de tokens, la composición del dataset ni si hubo RLHF o DPO.
+El autor documenta un "corte" de comportamiento para el carril Counsel: atencion unicamente, con afirmaciones que deben llevar fuentes o ser rechazadas (fail-closed). No se especifica el numero de tokens de entrenamiento, la composicion detallada del dataset ni si hubo fases de RLHF o DPO. El smoke eval (`evaluations/smoke-eval-r1.json`) registra salidas medidas pero no declara puntuaciones.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline text-generation) heredada del modelo base Qwen3.5-0.8B.
-- Comportamiento de asesoramiento con política fail-closed: las afirmaciones deben citar fuente o rechazarse, según la definición del carril Counsel.
-- Adaptación vertical específica para dominios gobernados mediante el dataset de doctrina del autor.
-- Soporte de tool calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- Generacion de texto conversacional en un dominio vertical de asesoria ("counsel").
+- Comportamiento fail-closed declarado: el modelo debe rechazar afirmaciones sin fuente en lugar de responder sin respaldo.
+- Ajuste especifico sobre turnos verticales gobernados del dataset doctrinal del autor.
+- Capacidades generales heredadas de Qwen3.5-0.8B (no documentadas en esta ficha).
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia documental con citación obligatoria: el adaptador está entrenado para que las respuestas incluyan fuente o se rechacen, lo que encaja en flujos donde una afirmación sin respaldo es peor que una abstención.
-- Filtrado y rechazo de consultas fuera de alcance: la política fail-closed permite usar el modelo como primera capa de triaje que deriva a revisión humana cuando no puede fundamentar la respuesta.
-- Prototipado rápido de verticales de asesoramiento: al ser un adaptador LoRA de rango 8 sobre un base de 0,8B, se puede cargar junto al base con transformers + peft en entornos de experimentación con recursos limitados.
-- Evaluación de pipelines de gobernanza de IA: los recibos de entrenamiento y la smoke eval permiten auditar la trazabilidad del proceso (revisiones, hashes, loss medida) como parte de un estudio de reproducibilidad.
-- Investigación sobre adaptación vertical de modelos pequeños: sirve como caso de estudio de cómo un LoRA de atención exclusiva modifica el comportamiento de un modelo de 0,8B con 59 filas y 120 pasos.
-- Integración en sistemas de control con verificación humana: dado que el autor declara que el despliegue está condicionado a revisión del propietario y a una evaluación sustantiva, el modelo se usaría en entornos internos con supervisión, no en producción abierta.
+- Asesoria conversacional con trazabilidad: el corte fail-closed del carril Counsel permite usar el adaptador en flujos donde cada afirmacion debe ir acompanada de una fuente o ser rechazada, adecuado para prototipos de asistencia documental.
+- Clasificacion y filtrado de respuestas sin respaldo: el adaptador puede emplearse como capa de rechazo en pipelines de generacion aumentada por recuperacion, descartando salidas que no citan evidencia.
+- Prototipado rapido en hardware modesto: al ser un adaptador sobre un base de 0,8B, permite experimentar con ajuste de dominio en una unica GPU de consumo sin reentrenar el modelo completo.
+- Investigacion sobre metodologia de publicacion: los recibos de entrenamiento verificables (esquema v2, estado MEASURED) sirven como referencia para reproducir flujos de auditoria de modelos.
+- Evaluacion de tecnicas PEFT: el uso de rsLoRA rango 8 sobre proyecciones de atencion es un caso concreto para comparar variantes de bajo rango en modelos pequenos.
+- Base para ajustes verticales posteriores: el adaptador puede servir como punto de partida para nuevos carriles verticales dentro de la misma familia, reutilizando el dataset doctrinal del autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye una evaluación de humo (evaluations/smoke-eval-r1.json) que registra salidas medidas sin reclamar puntuaciones, y un único valor de pérdida de entrenamiento medida de 1,7202 sobre 59 filas y 120 pasos.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye un smoke eval (`evaluations/smoke-eval-r1.json`) que registra salidas medidas pero no declara puntuaciones, y el autor indica explicitamente que el despliegue esta condicionado a una evaluacion sustantiva pendiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma específica; al tratarse de un adaptador sobre un base de 0,8B, la carga conjunta del base y del adaptador es ligera y cabe en GPU de consumo, aunque el autor no publica cifras.
-- GPU recomendadas: no disponible en la información proporcionada.
-- ¿Cabe en GPU de consumo? Sí, previsiblemente, por el tamaño del modelo base (0,8B), aunque no se documenta una configuración concreta.
-- Opciones de despliegue: carga mediante transformers + peft (documentado en la quickstart de la model card); otras opciones como vLLM, llama.cpp, Ollama o TGI no se mencionan.
+- VRAM estimada para inferencia: no disponible de forma especifica; un modelo base de 0,8B en precision de 16 bits requiere aproximadamente 1,6 GB solo para pesos, mas overhead de activaciones y cache KV.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, el base es apto para GPU de consumo.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano del base de 0,8B, aunque no se documenta en la card.
+- Opciones de despliegue: transformers + peft (flujo documentado en el quickstart de la card). Otras opciones (vLLM, llama.cpp, Ollama, TGI) no estan documentadas para este adaptador.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Llamk'aq counsel-r2 | Adaptador LoRA sobre 0,8B | no disponible | Adaptador PEFT vertical | Apache 2.0 | Política fail-closed, recibos de entrenamiento auditables |
-| Qwen3.5-0.8B (base) | 0,8B | no disponible | Modelo completo | según el autor del base | Modelo generalista sobre el que se aplica el adaptador |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de información sobre modelos equivalentes de la misma categoría |
+| SZLHOLDINGS/counsel-r2 | 0,8B (base) + LoRA | no disponible | apache-2.0 | safetensors (adaptador) | Ajuste vertical fail-closed con recibos verificables |
+| Qwen3.5-0.8B (base) | 0,8B | no disponible | no disponible en esta ficha | safetensors | Modelo generalista sin ajuste de dominio |
+| Otros adaptadores LoRA sobre modelos de menos de 1B | variable | variable | variable | safetensors | No se dispone de comparaciones publicadas con este adaptador |
+
+No se dispone de datos de rendimiento comparativo entre counsel-r2 y alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no está desplegado: el autor declara explícitamente que el despliegue está condicionado a revisión del propietario y a una evaluación sustantiva.
-- El entrenamiento se realizó con solo 59 filas y 120 pasos, lo que limita la cobertura y generalización del adaptador.
-- No se han publicado benchmarks con puntuaciones; la única evaluación es una smoke eval sin métricas de calidad.
-- No se declaran idiomas soportados, por lo que el comportamiento multilingüe es desconocido.
-- No se documenta la longitud de contexto efectiva del adaptador ni del base en esta ficha.
-- Riesgo de alucinación: aunque la política fail-closed busca mitigarlo, no hay evidencia publicada de su eficacia medida.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3.5-0.8B por separado.
-- La model card advierte que un enlace de tarjeta es metadatos de descubrimiento y no atestación del productor (producer_verified no reclamado).
+- El autor declara explicitamente que el modelo no esta desplegado y que el entrenamiento no constituye aprobacion de despliegue; el uso en produccion requiere revision del propietario y una evaluacion sustantiva.
+- El dataset de entrenamiento es muy reducido (59 filas, 120 pasos), lo que limita la generalizacion del ajuste de dominio.
+- No se documentan sesgos conocidos, pero al derivar de Qwen3.5-0.8B hereda los sesgos del modelo base y del corpus doctrinal del autor.
+- Riesgo de alucinacion: el corte fail-closed es una intencion de diseno declarada, no una garantia verificada; no hay evaluacion sustantiva publicada que lo confirme.
+- No se especifican idiomas soportados ni longitud de contexto, lo que impide garantizar cobertura multilingue o conversaciones de contexto largo.
+- La licencia Apache 2.0 se declara en el YAML, pero no se detallan restricciones adicionales de uso comercial del dataset doctrinal subyacente.
+- El repositorio tiene 0,0 GB de tamano reportado y no incluye pesos completos del modelo base; es necesario descargar el base por separado.
+- La card incluye etiquetas de razonamiento y convenciones de nomenclatura propias del autor que no implican validacion externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SZLHOLDINGS/counsel-r2
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-0.8B
 - Dataset: https://huggingface.co/datasets/SZLHOLDINGS/szl-1-doctrine-sft
+- Repositorio de codigo: https://github.com/szl-holdings/counsel
+- Registro de activos: https://github.com/szl-holdings/szl-asset-registry
 - Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/counsel-r2/blob/62271091e1eaf576864e9c6d4840de7472ab0f71/adapter-unsloth/training_receipt.json
 - Smoke eval: https://huggingface.co/SZLHOLDINGS/counsel-r2/blob/62271091e1eaf576864e9c6d4840de7472ab0f71/evaluations/smoke-eval-r1.json
-- Recibo Unsloth: https://huggingface.co/SZLHOLDINGS/counsel-r2/blob/62271091e1eaf576864e9c6d4840de7472ab0f71/training_receipt.unsloth.json
-- Repositorio GitHub: https://github.com/szl-holdings/counsel
-- Registro de activos: https://github.com/szl-holdings/szl-asset-registry

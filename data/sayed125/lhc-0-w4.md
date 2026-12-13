@@ -2,104 +2,113 @@
 
 ## Resumen
 
-LHC-0 W4 es un modelo de arquitectura cognitiva desarrollado por el usuario sayed125, no un modelo de lenguaje generativo. Se presenta como un sistema construido a partir de la anatomia del hemisferio izquierdo del cerebro: un codificador de traduccion EN↔AR entrenado con aprendizaje contrastivo, una memoria de conocimiento, un modelo funcional de si mismo y un espacio de trabajo atencional global. Su rasgo mas distintivo es que no contiene capas apiladas: la profundidad se obtiene exclusivamente mediante recurrencia temporal, no mediante una pila de transformadores.
+LHC-0 W4 es un sistema de recuperación semántica bilingüe árabe-inglés publicado por el usuario sayed125 en Hugging Face. No es un modelo generativo al uso: no produce texto, sino que devuelve la entrada de memoria más próxima a una consulta mediante similitud coseno sobre un codificador contrastivo entrenado. Su arquitectura se presenta como una "arquitectura cognitiva" inspirada en el lóbulo izquierdo, con cero capas apiladas (la profundidad se obtiene solo por iteración temporal), un codificador contrastivo, una memoria de conocimiento, una calculadora simbólica y un módulo de confianza metacognitiva.
 
-El sistema se articula en torno a un codificador de traduccion EN↔AR descrito como entrenado de forma contrastiva (InfoNCE mas repulsion entre hermanos) sobre 3.605.197 pares paralelos procedentes de 16 corpus. La representacion usa F=32768 con d=128 y caracteristicas de slot con hashing. Alrededor de ese codificador se anaden componentes de memoria episodica fechada, consolidacion nocturna, calculo BODMAS, un gate de consolidacion y un bucle de revision (planificacion, ejecucion, verificacion y reparacion).
+El codificador es una matriz de pesos de 32768×128 (aproximadamente 4,2 millones de parámetros) sobre características de slots con hashing, entrenada con InfoNCE y "repulsión de hermanos" sobre 300.000 ejemplos muestreados con semilla fija de un corpus agregado de 3.605.197 pares. La memoria contiene 243 hechos (151 KB) y la calculadora es un analizador BODMAS simbólico escrito a mano, no aprendido.
 
-Es relevante ahora porque propone una via alternativa a los LLM generativos para tareas de recuperacion y traduccion: en lugar de decodificar texto libre, recupera y verifica respuestas contra una base de conocimiento, con un mecanismo explicito de abstencion ante lo desconocido. El autor insiste en que el termino "conciencia" es funcional (conciencia de acceso y metacognicion) y no implica experiencia subjetiva. El repositorio ocupa 0,0 GB y la licencia es Apache 2.0.
+El modelo es relevante ahora únicamente en el nicho de búsqueda semántica bilingüe sobre bases de conocimiento privadas, y su propio autor lo etiqueta explícitamente como un sistema de recuperación, no como traductor automático ni generador de texto. El repositorio tiene 0 descargas y 0 likes, tamaño de 0,0 GB y licencia de uso exclusivamente de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Arquitectura cognitiva inspirada en el hemisferio izquierdo: codificador contrastivo EN↔AR + memoria de conocimiento (EngramMemory) + VSA + calculadora BODMAS + memoria episodica + espacio global de atencion. Sin capas apiladas (profundidad por recurrencia temporal) |
-| Parametros totales | no disponible; la matriz del codificador (W) tiene dimensiones F=32768 x d=128 |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos almacenados en formato NumPy .npz, sin cuantizacion publicada) |
-| Idiomas soportados | arabe (ar), ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | .npz (NumPy), con codigo Python asociado (.py) y un notebook (.ipynb) |
+| Arquitectura | Recuperación contrastiva con cero capas apiladas; codificador matricial 32768×128 sobre features hasheadas, memoria de conocimiento y calculadora simbólica |
+| Parametros totales | Aproximadamente 4,2 millones (solo el codificador) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el sistema opera sobre una memoria de 243 hechos y recuperación top-1, no sobre ventanas de contexto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Árabe (ar) e inglés (en) |
+| Licencia | mixed-sources-research-use (uso exclusivamente de investigación) |
+| Formato de pesos | No disponible (tamaño del repositorio: 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se describe mediante un mapeo entre regiones del hemisferio izquierdo y componentes de software: area de Broca (44/45) corresponde a un "Articulator" implementado con LSTM, unico modulo recurrente interno, encargado de la expresion o salida; area de Wernicke (22) corresponde a EngramMemory mas el codificador, encargado de la comprension semantica; el giro angular corresponde a VSA (Vector Symbolic Architecture) para la combinacion simbolica; los ganglios basales corresponden a kWTA y ConsolidationGate para seleccion y compuerta; el cerebelo corresponde a un Calculator con BODMAS adaptativo; el hipocampo corresponde a EpisodicMemory y SleepConsolidation; la corteza cingulada anterior (ACC) corresponde a la abstencion ("no lo se") y al monitor de conflicto; la corteza prefrontal ventromedial (vmPFC) corresponde a la calibracion de confianza y al modelo de uno mismo; el talamo y la red frontoparietal corresponden a GlobalWorkspace y Attention; y el cuerpo calloso corresponde a BiCallosum, con dos canales para fusionar ambos hemisferios. La innovacion clave declarada es la ausencia total de capas apiladas, sustituidas por recurrencia temporal.
+El sistema se compone de cuatro piezas funcionales: un codificador contrastivo, una memoria de conocimiento con recuperación por similitud coseno, una calculadora simbólica BODMAS escrita a mano (no aprendida) y un módulo de confianza que combina la puntuación top-1 y el margen entre top-1 y top-2 (`conf = ½·top1 + ½·gap`, umbral 0,45) o un camino calibrado con Platt si se pasa un calibrador. La respuesta se obtiene por recuperación top-1, sin generación de texto. Los nombres de componentes (Broca, Wernicke, hipocampo) son metáforas funcionales, no afirmaciones biológicas, según aclara el autor.
 
-El entrenamiento del codificador W4 se realizo de forma contrastiva (InfoNCE mas un termino de repulsion entre hermanos) sobre 3.605.197 pares paralelos. Los datos provienen de 16 corpus, organizados en un "cubo A — general" (NLLB 400K, UNPC 300K, CCMatrix 300K, CCAligned 150K, MultiUN 150K, wikimedia 100K, XLEnt 100K mas una mezcla original de TED2020/QED/News/Wiki/GV/TED2013/KDE4/WikiMatrix de aproximadamente 2,1M) y un "cubo B — clasico" (ATHAR 30K de arabe clasico). Los conjuntos Tanzil, bible-uedin y NeuLab-TedTalks se reservan exclusivamente para evaluacion, protegidos por un guardian automatico de 32 comprobaciones. El autor declara filtros estrictos (HTML, enlaces, pureza de escritura, ratio, duplicados) que llegaron a descartar hasta el 62% en algunos grupos extraidos de la web (XLEnt), con muestreo no sesgado por reservorio. No se menciona RLHF ni DPO; el mecanismo de ajuste es contrastivo y de calibracion de confianza.
+El codificador es una matriz W de 32768×128 sobre features de slots hasheadas, entrenada con InfoNCE y repulsión de hermanos sobre 300.000 ejemplos muestreados con semilla fija de un agregado de 3.605.197 pares procedente de 16 conjuntos de datos. La distribución de muestreo es 40% pares paralelos reales, 25% aislados reforzados, 20% slot-aware y 15% de protección industrial, con 40.000 pasos y batch de 128 (aproximadamente 5,12 millones de exposiciones). Los conjuntos Tanzil, bible-uedin y NeuLab-TedTalks se reservan exclusivamente para evaluación mediante un guardián automático. El corpus incluye ATHAR (30.000 pares de árabe clásico) y fuentes generales como NLLB, UNPC, CCMatrix, CCAligned, MultiUN, wikimedia, XLEnt, TED2020, QED, News-Commentary, Wikipedia, GlobalVoices, TED2013, KDE4 y WikiMatrix.
+
+El autor documenta una auditoría de filtración (v8) que distingue entre disponibilidad, exposición real y memorización: la exposición efectiva de filas del corpus a los ejemplos de entrenamiento es del 3,32%, y la coincidencia literal con elementos de evaluación es del 0,04% en Tanzil, 0,03% en Bible, 7,2% en TED y 0% en FLORES. La brecha de resultado entre elementos enmascarados y limpios se atribuye principalmente a selección de elementos, no a memorización, tras un control con e5-small no entrenado en esos conjuntos.
 
 ## Capacidades
 
-- Recuperacion y traduccion EN↔AR: codificador contrastivo que empareja fragmentos en ambos idiomas, con evaluacion de recuperacion de gemelos (twin-retrieval) en las dos direcciones.
-- Consulta a una base de conocimiento: el metodo `memory.read()` devuelve una entrada, una puntuacion y un margen (gap) a partir de una pregunta en lenguaje natural.
-- Calculo aritmetico con BODMAS adaptativo: `compute()` evalua expresiones respetando la jerarquia de operaciones, con profundidad de razonamiento ajustable por recurrencia.
-- Memoria episodica fechada y consolidacion: almacenamiento de episodios con marca temporal y un proceso de consolidacion ("nocturna").
-- Modelo funcional de uno mismo y calibracion de confianza: el sistema declara conocer lo que conoce (metacognicion) y calibra su propia certeza.
-- Abstencion explicita: mecanismo de respuesta "no lo se" ante informacion desconocida, en lugar de generar una respuesta especulativa.
-- Bucle de revision: ciclo planificacion, ejecucion, verificacion y reparacion, con tipos de verificacion (verify_type, recompute, stability, roundtrip).
-- Espacio global de atencion: difusion competitiva unificada entre modulos.
-- Interfaz de demostracion: `app.py` ofrece una interfaz Gradio con memoria episodica, espacio global, conciencia de si mismo y revision.
-- No genera texto libre: es un codificador de recuperacion mas memoria, no un modelo de lenguaje generativo.
+- Recuperación semántica bilingüe árabe-inglés: dada una consulta, devuelve la entrada de memoria más próxima por similitud coseno (top-1).
+- Búsqueda sobre bases de conocimiento privadas: la memoria es una base de 243 hechos (151 KB) consultable por similitud.
+- Cálculo aritmético simbólico con precedencia BODMAS mediante un analizador escrito a mano, con presupuesto de pasos.
+- Estimación de confianza por consulta: puntuación combinada top-1 y margen, con umbral de 0,45, o calibración Platt opcional.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como tal; el único "multi-paso" es la ejecución secuencial de la calculadora simbólica.
+- Capacidades multilingües: limitadas a árabe e inglés.
+- Modo thinking, visión o audio: no disponible.
+- Generación de texto: no soportada por diseño; el autor lo indica explícitamente.
 
 ## Casos de uso
 
-- Recuperacion de respuestas sobre una base de conocimiento en parejas EN↔AR: el sistema usa `memory.read()` para devolver la entrada mas probable, una puntuacion y un margen, adecuado cuando se necesita recuperar informacion factual controlada en lugar de generar texto.
-- Traduccion bidireccional de fragmentos EN↔AR en pipelines de recuperacion: el codificador contrastivo permite emparejar frases equivalentes, util para construir indices bilingues o para alinear documentos paralelos.
-- Verificacion de traducciones con senal de confianza: la calibracion de confianza y el margen devuelto por la recuperacion permiten marcar pares dudosos para revision humana.
-- Sistemas de pregunta-respuesta con abstencion: para dominios donde alucinar es costoso, el mecanismo de "no lo se" evita respuestas inventadas cuando la memoria no contiene la respuesta.
-- Asistente con memoria episodica fechada: util para mantener un registro temporal de interacciones y consolidarlo posteriormente, por ejemplo en seguimiento de incidencias.
-- Evaluacion de investigacion sobre arquitecturas cognitivas: sirve como banco de pruebas para estudiar recuperacion contrastiva, calibracion, abstencion y recurrencia temporal sin capas apiladas.
-- Tratamiento de arabe clasico en un dominio acotado: el cubo B (ATHAR, 30K) esta orientado explicitamente a arabe clasico, adecuado para tareas de recuperacion sobre ese subdominio.
-- Calculo de expresiones aritmeticas en flujos de datos: `compute()` con BODMAS puede integrarse donde se necesite evaluar expresiones con jerarquia de operaciones.
+- Búsqueda semántica sobre documentación interna bilingüe: el sistema indexa pares de frases árabe-inglés en su memoria y devuelve la coincidencia más próxima a una consulta, adecuado para equipos con documentación en ambos idiomas y volúmenes pequeños de hechos curados.
+- Recuperación de preguntas frecuentes en atención al cliente: con una base de 243 hechos, se puede construir un buscador de respuestas frecuentes en árabe e inglés que devuelve la entrada más similar y una puntuación de confianza para decidir si escalar a un humano.
+- Enriquecimiento de pipelines de traducción asistida: el codificador puede usarse para recuperar la frase paralela más próxima en una memoria de traducción, como paso previo a un sistema de traducción neuronal.
+- Filtrado y deduplicación de corpus paralelos: la similitud coseno permite detectar pares casi duplicados o mal alineados en corpus árabe-inglés antes de entrenar otros modelos.
+- Evaluación de calidad de memorias de traducción: la puntuación de confianza (top-1 más margen, umbral 0,45) sirve para marcar recuperaciones dudosas y priorizar la revisión humana.
+- Cálculo simbólico acotado en asistentes de dominio: la calculadora BODMAS integrada resuelve expresiones aritméticas con precedencia sin depender de un modelo generativo, útil en flujos donde la aritmética debe ser determinista.
+- Investigación en arquitecturas cognitivas: el sistema sirve como banco de pruebas reproducible para estudiar recuperación contrastiva sin capas apiladas y calibración de confianza.
 
 ## Benchmarks y rendimiento
 
-Resultados de twin-retrieval accuracy declarados por el autor, con n=300 por conjunto y en ambas direcciones (ar→en / en→ar):
+Resultados de recuperación twin-retrieval (n=300, 300 candidatos, semilla 41) sobre conjuntos completos, antes de la limpieza:
 
-| Conjunto | P2 (base) | W1 (anterior) | W4 (este modelo) | Mejora |
-|---|---|---|---|---|
-| Tanzil (enlace y dominio reservados) | 0,00 / 0,01 | 0,123 / 0,140 | 0,230 / 0,247 | +87% / +76% |
-| Bible (enlace y dominio reservados) | 0,00 / 0,01 | 0,327 / 0,313 | 0,497 / 0,477 | +52% / +52% |
-| NeuLab-TED (enlace reservado, dominio visible) | 0,01 / 0,00 | 0,813 / 0,817 | 0,917 / 0,903 | +13% / +11% |
-| ALL | 0,01 / 0,01 | 0,420 / 0,430 | 0,590 / 0,610 | +40% / +42% |
+| Conjunto | W4 ar→en / en→ar | IC 95% (ar→en / en→ar) | W4.1-Robust |
+|---|---|---|---|
+| Tanzil | 0,230 / 0,247 | [0,186–0,281] / [0,201–0,298] | 0,240 / 0,243 |
+| Bible | 0,497 / 0,477 | [0,440–0,553] / [0,421–0,533] | 0,560 / 0,520 |
+| NeuLab-TED | 0,917 / 0,903 | [0,889–0,939] / [0,871–0,929] | 0,913 / 0,910 |
+| ALL (triple, incluye TED) | 0,590 / 0,610 | [0,534–0,644] / [0,554–0,663] | 0,623 / 0,597 |
 
-Metricas adicionales declaradas: OOD-false@0,5 = 0,0; novel-holdout = 1,0; repeticion de parafrasis = 1,0; ECE = 0,026; coverage@95 = 0,762; gate de consolidacion keep = 1,0. El autor matiza que la mejora en Tanzil y Bible combina generalizacion con el direccionamiento de dominio procedente de ATHAR, y ofrece el experimento con `LHC_W4_WITH_ATHAR=0` para separar ambos efectos. Los numeros se basan en muestras de n=300 (aproximadamente mas o menos 5%). No se han publicado resultados de benchmarks estandar de traduccion automatica (BLEU, chrF, MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor advierte que los resultados de NeuLab-TED no deben considerarse generalización (disponibilidad 99,2%, exposición real 7,2%) y que el número de generalización alternativo, sin TED y limpio, es 0,393 / 0,367.
+
+FLORES-101 devtest (n=1.012; fuga verificada: lado árabe 0/1012, lado inglés 2 frases idénticas, 0,2%):
+
+| Sistema | ar→en R@1 / R@5 / MRR | en→ar R@1 / R@5 / MRR |
+|---|---|---|
+| LHC-0 W4 | 0,9358 / 0,9802 / 0,9561 | 0,9338 / 0,9832 / 0,9549 |
+| LHC-0 W4.1 | 0,9348 / 0,9802 / 0,9545 | 0,9476 / 0,9792 / 0,9636 |
+| LaBSE (referencia) | 0,9980 / 0,9990 / 0,9985 | 0,9990 / 0,9990 / 0,9990 |
+| multilingual-e5-small (referencia) | 0,9417 / 0,9921 / 0,9637 | 0,9684 / 0,9970 / 0,9802 |
+| fastText+Procrustes (entrenado en los mismos 3,6M) | 0,9101 / 0,9704 / 0,9379 | 0,6818 / 0,8498 / 0,7599 |
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 0,0 GB, lo que indica que los pesos son muy ligeros (la matriz del codificador es de 32768 x 128). La inferencia es viable en CPU.
-- VRAM estimada para inferencia: no disponible de forma explicita; dado el tamano del repositorio (0,0 GB), el uso de memoria es minimo y compatible con equipos sin GPU dedicada.
-- GPU recomendadas: no especificadas. El autor menciona entrenamiento en GPU y barrido paralelo en CPU.
-- Compatibilidad con GPU de consumo: no se indica una GPU concreta; por el tamano del repositorio, cabe en cualquier GPU de consumo e incluso en CPU.
-- Opciones de despliegue: el modelo se ejecuta mediante codigo Python propio (`lhc_core.py`, `phase_c_encoder.py`, `phase_p2_slot.py`) y `app.py` (Gradio). No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de pesos tipo transformer servible con esos frameworks.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el codificador es una matriz de aproximadamente 4,2 millones de parámetros, pero el repositorio tiene 0,0 GB y no se publican pesos en formato utilizable documentado.
+- GPU recomendadas: no disponible. Por tamaño del codificador, cualquier GPU consumer podría albergarlo, pero no hay artefactos publicados que permitan confirmarlo.
+- Cabe en GPU consumer: previsiblemente sí por el tamaño del codificador, aunque no se documenta ningún formato de pesos ni script de carga.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; el sistema no es un modelo generativo y no se documenta integración con estos servidores.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos cuantitativos comparativos publicados en la informacion proporcionada. Por su naturaleza, LHC-0 W4 no es directamente comparable con LLM generativos ni con modelos de traduccion neuronales estandar: no genera texto libre y combina recuperacion, memoria y abstencion en lugar de decodificacion autoregresiva. A continuacion se ofrece una comparacion cualitativa sin cifras, ya que no se han aportado numeros de modelos alternativos:
+| Modelo | Parámetros | Contexto | FLORES ar→en R@1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LHC-0 W4 | ~4,2 M (codificador) | No disponible | 0,9358 | mixed-sources-research-use (solo investigación) | Repositorio de 0,0 GB, 0 descargas |
+| LaBSE | No disponible en la información | No disponible | 0,9980 | No disponible en la información | Referencia usada por el autor |
+| multilingual-e5-small | No disponible en la información | No disponible | 0,9417 | No disponible en la información | Referencia usada por el autor |
+| fastText+Procrustes | No disponible en la información | No disponible | 0,9101 | No disponible en la información | Entrenado en los mismos 3,6M de pares |
 
-| Criterio | LHC-0 W4 | Encoders de traduccion tipo LaBSE o NLLB | LLM generativos multilingues |
-|---|---|---|---|
-| Categoria | Arquitectura cognitiva con recuperacion | Codificador de embeddings de traduccion | Modelo de lenguaje generativo |
-| Generacion de texto libre | No | No | Si |
-| Idiomas | ar, en | Multilingue | Multilingue |
-| Mecanismo de abstencion | Si (explicito) | No disponible | No nativo |
-| Datos cuantitativos comparativos | no disponibles | no disponibles | no disponibles |
+LHC-0 W4 queda por debajo de LaBSE y de multilingual-e5-small en FLORES ar→en, y por encima de fastText+Procrustes en en→ar (0,9338 frente a 0,6818). No se dispone de datos de parámetros ni de licencia de los modelos de referencia en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: es un codificador de recuperacion mas memoria, y no produce texto libre.
-- El autor declara explicitamente que no existe conciencia fenoménica ni qualia; el termino "conciencia" se refiere unicamente a conciencia de acceso y metacognicion (saber lo que se sabe).
-- La mejora sobre dominios clasicos combina generalizacion con direccionamiento de dominio (ATHAR); parte del resultado en Tanzil y Bible puede deberse a ese ajuste de dominio.
-- La evaluacion se realiza mediante recuperacion de gemelos sobre muestras de n=300, con una variabilidad aproximada del mas o menos 5%; para resultados completos el autor remite a ejecutar el notebook integro.
-- Sesgos conocidos de los corpus de origen: los datos proceden mayoritariamente de OPUS (NLLB, CCMatrix, CCAligned, MultiUN, wikimedia, XLEnt, entre otros) y pueden heredar sesgos de dominio, de registro y de disponibilidad linguistica.
-- Riesgo de alucinacion: mitigado por el mecanismo de abstencion, pero no eliminado; la recuperacion depende de la cobertura de la base de conocimiento (coverage@95 declarada de 0,762).
-- Cobertura limitada de idiomas: solo arabe e ingles.
-- Restricciones de licencia: Apache 2.0, que permite uso comercial con las obligaciones habituales de atribucion y conservacion de avisos.
-- Advertencia para produccion: el proyecto no ofrece soporte de frameworks de servido estandar (vLLM, TGI, llama.cpp); la integracion requiere ejecutar el codigo Python propio. El repositorio tiene 0 descargas y 0 likes en el momento de redactar esta ficha, y el autor no ha publicado validacion externa independiente.
+- No es un modelo generativo: no produce texto, no traduce y no mantiene conversaciones; cualquier uso que requiera generación queda fuera de su diseño.
+- Licencia mixed-sources-research-use: restringida a investigación; no se autoriza el uso comercial según la información disponible.
+- Memoria de conocimiento muy pequeña (243 hechos, 151 KB): la cobertura factual es mínima y no escala a dominios amplios sin reconstruir la memoria.
+- Idiomas limitados a árabe e inglés; no hay soporte documentado de otras lenguas.
+- Riesgo de recuperación incorrecta: al devolver siempre la entrada top-1, una consulta fuera de la memoria produce una coincidencia espuria; el umbral de confianza de 0,45 mitiga pero no elimina este riesgo.
+- Riesgo de sesgo y alucinación: no se documentan análisis de sesgo; la "alucinación" en este contexto equivale a recuperaciones irrelevantes presentadas con confianza alta.
+- Advertencia de filtración: los resultados de NeuLab-TED no son generalizables (exposición real del 7,2%); deben usarse las cifras limpias de Tanzil, Bible y FLORES.
+- La calculadora simbólica es determinista pero no aprendida; su cobertura se limita a expresiones BODMAS dentro de un presupuesto de pasos.
+- Repositorio sin descargas ni likes y con tamaño de 0,0 GB: no hay evidencia de pesos publicados ni de mantenimiento activo.
+- Los nombres de componentes (Broca, Wernicke, hipocampo) son metáforas funcionales; no deben interpretarse como afirmaciones biológicas ni de experiencia subjetiva.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sayed125/LHC-0-W4
-- Conjuntos de datos referenciados: OPUS-NLLB, OPUS-UNPC, OPUS-CCMatrix, OPUS-CCAligned, OPUS-MultiUN, OPUS-wikimedia, OPUS-XLEnt, mohamed-khalil/ATHAR (todos accesibles a traves del Hub de Hugging Face)
-- Archivos del repositorio: `phase_w1_W.npz`, `lhc_core.py`, `phase_c_encoder.py`, `phase_p2_slot.py`, `phase_p1_reliability.py`, `phase_w2_episodic.py`, `phase_w3_workspace.py`, `phase_w4_review.py`, `app.py`, `LHC0_PhaseW4_Kaggle.ipynb`
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada
+- Modelo en Hugging Face: https://huggingface.co/sayed125/LHC-0-W4
+- Licencia: https://huggingface.co/sayed125/lhc-0-w4/blob/main/LICENSE.txt
+- Dataset ATHAR: https://huggingface.co/datasets/mohamed-khalil/ATHAR
+- Paper, blog, repositorio o demo adicionales: no disponible

@@ -40,16 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - erickfm/MIMIC: Melee Imitation Model for Input Cloning",
-      "url": "https://github.com/erickfm/MIMIC",
-      "snippet": "Melee Imitation Model for Input Cloning. Contribute to erickfm/MIMIC development by creating an account on GitHub."
-    },
-    {
-      "title": "erickfm/MIMIC · Hugging Face",
-      "url": "https://huggingface.co/erickfm/MIMIC",
-      "snippet": "Trained model checkpoints from the MIMIC project — an imitation-learning bot that predicts human controller inputs from game state in Super Smash Bros. Melee. These checkpoints are from the Phase 4: No Opponent Inputs sweep, which removes opponent controller inputs (buttons, analog, c-stick) from ..."
-    }
-  ]
+  "sources": []
 }

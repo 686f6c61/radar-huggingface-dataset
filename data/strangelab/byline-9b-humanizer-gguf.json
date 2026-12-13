@@ -64,6 +64,97 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 20 writing prompts including 6 long documents. Number presence does not test meaning.",
+      "metric": "Q4_K_M weights (GB)",
+      "value": 5.68
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 20 writing prompts including 6 long documents. Number presence does not test meaning.",
+      "metric": "Q8_0 weights (GB)",
+      "value": 9.53
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 20 writing prompts including 6 long documents. Number presence does not test meaning.",
+      "metric": "Q4 required strings preserved on six long texts (count out of 35)",
+      "value": 35
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 20 writing prompts including 6 long documents. Number presence does not test meaning.",
+      "metric": "Denominator for q4 required strings preserved on six long texts",
+      "value": 35
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 20 writing prompts including 6 long documents. Number presence does not test meaning.",
+      "metric": "Q8 required strings preserved on six long texts (count out of 35)",
+      "value": 35
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 20 writing prompts including 6 long documents. Number presence does not test meaning.",
+      "metric": "Denominator for q8 required strings preserved on six long texts",
+      "value": 35
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 20 writing prompts including 6 long documents. Number presence does not test meaning.",
+      "metric": "Q4 outputs with no missing source numbers (count out of 20)",
+      "value": 19
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 20 writing prompts including 6 long documents. Number presence does not test meaning.",
+      "metric": "Denominator for q4 outputs with no missing source numbers",
+      "value": 20
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 20 writing prompts including 6 long documents. Number presence does not test meaning.",
+      "metric": "Q8 outputs with no missing source numbers (count out of 20)",
+      "value": 18
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 20 writing prompts including 6 long documents. Number presence does not test meaning.",
+      "metric": "Denominator for q8 outputs with no missing source numbers",
+      "value": 20
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Writing Tools 6.1 Rewrite provider, Ollama 0.40.22, Q4 on M4 Mac. Six short inputs twice. Completion measures returned text only.",
+      "metric": "Preset calls returning text within 25 seconds (count out of 12)",
+      "value": 12
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Writing Tools 6.1 Rewrite provider, Ollama 0.40.22, Q4 on M4 Mac. Six short inputs twice. Completion measures returned text only.",
+      "metric": "Total preset calls (count)",
+      "value": 12
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Writing Tools 6.1 Rewrite provider, Ollama 0.40.22, Q4 on M4 Mac. Six short inputs twice. Completion measures returned text only.",
+      "metric": "Median elapsed time per preset call, including first loads (s)",
+      "value": 4
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Writing Tools 6.1 Rewrite provider, Ollama 0.40.22, Q4 on M4 Mac. Six short inputs twice. Completion measures returned text only.",
+      "metric": "Default calls returning text within 25 seconds (count out of one attempted)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Writing Tools 6.1 Rewrite provider, Ollama 0.40.22, Q4 on M4 Mac. Six short inputs twice. Completion measures returned text only.",
+      "metric": "Total default calls before stopping after first timeout (count)",
+      "value": 1
+    }
+  ],
   "sources": []
 }

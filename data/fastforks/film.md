@@ -2,125 +2,118 @@
 
 ## Resumen
 
-FILM (Frame Interpolation for Large Motion) es un modelo de interpolación de fotogramas de vídeo presentado por Reda et al. en ECCV 2022. Esta ficha corresponde al paquete `fastforks/film`, que no aloja pesos propios: es una model card que documenta la integración del modelo original en la librería `fastforks`, descargando los pesos publicados por los autores y verificándolos mediante SHA-256. El modelo genera el fotograma intermedio entre dos imágenes RGB consecutivas, resolviendo el problema de la interpolación temporal en vídeo con movimientos grandes entre fotogramas.
+FILM (Frame Interpolation for Large Motion) es una red neuronal convolucional disenada especificamente para la interpolacion de fotogramas en video, es decir, la generacion del fotograma intermedio entre dos imagenes consecutivas. El modelo fue publicado originalmente por Reda et al. en ECCV 2022 y esta implementacion concreta, alojada en el repositorio `fastforks/film`, actua como model card de referencia para los pesos oficiales de los autores, que se descargan desde enlaces externos y se verifican mediante SHA-256. No contiene pesos propios: es una ficha que documenta variantes, licencias y protocolos de evaluacion.
 
-La arquitectura es una red neuronal convolucional con una pirámide de imágenes de 7 niveles, un extractor de características convolucional compartido entre niveles, una pirámide de flujo residual bidireccional y un decodificador tipo U-Net. El modelo se entrenó para predecir el fotograma central (timestep 0.5) sobre el dataset Vimeo-90K, con tripletas específicas para interpolación. Es relevante para pipelines de vídeo que necesitan aumentar la tasa de fotogramas, generar cámara lenta o estabilizar secuencias sin recurrir a interpolación lineal.
+La relevancia de esta ficha radica en que estandariza el acceso a los pesos `film_net` con los pesos Style (la variante por defecto publicada), portados desde el codigo original de Google Research a traves del port de `dajes/frame-interpolation-pytorch`. El modelo resuelve el problema del movimiento grande entre fotogramas, un escenario donde los metodos clasicos de interpolacion fallan por la gran disparidad entre las dos imagenes de entrada.
 
-La integración en `fastforks` ofrece dos backends (`portable` y `kernels` con CUDA propio), soporte de `torch.compile` y métricas de rendimiento y precisión publicadas sobre DAVIS 2017. La licencia del código es Apache-2.0 y los pesos de los autores también se declaran Apache-2.0 con uso comercial permitido.
+Arquitectonicamente es una red de interpolacion multi-escala con piramide de imagenes de 7 niveles, un extractor de caracteristicas convolucional compartido entre niveles y un decodificador tipo U-Net. Esta pensada para inferencia en GPU con soporte de CUDA, PyTorch y backends optimizados (`portable`, `kernels`, TensorRT), y esta liberada bajo licencia Apache-2.0, lo que permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN con piramide de imagenes de 7 niveles, extractor de caracteristicas compartido, piramide de flujo residual bidireccional y decodificador tipo U-Net |
+| Arquitectura | CNN multi-escala con piramide de imagenes de 7 niveles, extractor de caracteristicas compartido, piramide de flujo residual bidireccional y decodificador tipo U-Net |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | fp32 y fp16 (fp16 es el valor por defecto en GPU); no se documentan cuantizaciones de enteros |
-| Idiomas soportados | no disponible (modelo sin entrada de texto) |
-| Licencia | Apache-2.0 (codigo y pesos declarados) |
-| Formato de pesos | `.pt` (PyTorch, `film-net-style-fp32.pt`); no se distribuyen pesos en el repo de Hugging Face |
-| Tarea | interpolacion de fotogramas (image-to-image) |
-| Entrada | dos imagenes RGB consecutivas, cualquier H x W >= 64, con padding a multiplo de 64 |
-| Salida | fotograma intermedio RGB en [0, 1] a resolucion de entrada, en el `timestep` indicado (0.5 por defecto) |
-| Backends | `portable` y `kernels` (kernels CUDA propios, `cudnn_hacc`) |
-| Variantes | `film@1` (unica) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | fp32 (por defecto), fp16 (soportado en GPU y TensorRT) |
+| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Licencia | Apache-2.0 (codigo y pesos) |
+| Formato de pesos | `.pt` (PyTorch, `film_net_fp32.pt`) |
 
 ## Arquitectura y entrenamiento
 
-FILM emplea una piramide de imagenes de 7 niveles sobre los dos fotogramas de entrada. Un unico sub-arbol convolucional extrae caracteristicas en todos los niveles, de modo que los niveles gruesos se benefician de muestras de entrenamiento finas. Sobre esa base se construye una piramide de flujo residual en ambas direcciones con un predictor compartido por los niveles gruesos; las imagenes y caracteristicas de ambos fotogramas se deforman (`warp`) al instante objetivo en los 5 niveles mas finos, y un decodificador tipo U-Net reconstruye el fotograma intermedio. El modelo se entrena para el fotograma central; otros `timestep` funcionan segun lo permita la implementacion original.
+FILM construye una piramide de imagenes de 7 niveles a partir de los dos fotogramas de entrada. Un unico sub-arbol convolucional extrae caracteristicas compartidas por todos los niveles, de modo que los niveles gruesos se benefician de muestras de entrenamiento finas. Sobre esa base, se calcula una piramide de flujo residual en ambas direcciones con un predictor compartido entre los niveles gruesos, y las imagenes y caracteristicas de ambos fotogramas se deforman (warp) al instante temporal objetivo en los 5 niveles mas finos. Un decodificador tipo U-Net reconstruye el fotograma intermedio.
 
-El entrenamiento utiliza el dataset Vimeo-90K en su configuracion de tripletas para interpolacion de fotogramas (segun el README de `google-research/frame-interpolation`, configuracion `film_net-Style.gin`). No se documentan en la informacion disponible detalles sobre numero de tokens, composicion exacta del dataset ni fases de RLHF o DPO, que no aplican a esta tarea. La innovacion principal es el diseno para movimiento grande: la combinacion de piramide multinivel, caracteristicas compartidas y flujo residual bidireccional permite interpolar entre fotogramas con desplazamientos amplios, algo que los metodos de flujo optico clasico suelen fallar.
+El entrenamiento se realizo sobre el dataset Vimeo-90K, en su configuracion de septuplets/triplets para interpolacion de fotogramas, segun la configuracion `film_net-Style.gin` del repositorio original de Google Research. El modelo esta entrenado especificamente para predecir el fotograma central (timestep 0.5); otros instantes temporales se soportan en la medida en que el codigo upstream lo permita. La implementacion `fastforks` anade kernels optimizados para el backend `kernels`, ademas de un backend `portable` compatible con PyTorch estandar, y verifica la paridad numerica con el codigo original (diferencia maxima de 5e-05 en CPU float32).
 
 ## Capacidades
 
-- Interpolacion de fotogramas entre dos imagenes RGB consecutivas, con `timestep` configurable (0.5 por defecto; 0 devuelve el primer fotograma, 1 el segundo).
-- Manejo de movimiento grande entre fotogramas gracias a la piramide de 7 niveles y al flujo residual bidireccional.
-- Entrada de resolucion arbitraria con H y W >= 64, con padding interno a multiplo de 64; probado hasta 1988x2880 en fp16 sobre una RTX 5060 Ti de 16 GB.
-- Ejecucion en CPU en float32 y en GPU en float16, con paridad verificada frente al codigo original (max |diff| <= 5e-05 en CPU fp32; mean |diff| <= 0.001 y p99 <= 0.005 en GPU fp16).
-- Backend `kernels` con kernels CUDA propios para acelerar la inferencia.
-- Compatibilidad con `torch.compile` (332 ms frente a 417 ms en portable a 1080x1920).
-- No soporta tool calling, agentes, texto, vision general, audio ni modo de razonamiento; es exclusivamente un modelo de interpolacion de imagen a imagen.
+- Interpolacion de fotogramas de video: genera el fotograma intermedio entre dos imagenes RGB consecutivas en un `timestep` configurable (0.5 por defecto, 0 = primer fotograma, 1 = segundo).
+- Manejo de movimiento grande entre fotogramas gracias a la piramide multi-escala y al flujo residual bidireccional.
+- Entrada de imagenes RGB de cualquier resolucion H x W >= 64, con padding automatico a multiplos de 64.
+- Salida en RGB normalizado en el rango [0, 1].
+- Soporte de precision fp16 y fp32, con backend `portable`, backend `kernels` y compilacion con TensorRT.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de vision.
+- No dispone de modo thinking, vision de alto nivel, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Aumento de tasa de fotogramas en postproduccion: insertar fotogramas intermedios entre pares consecutivos para pasar de 24 a 48 o 60 fps, usando `timestep` para generar varios fotogramas por intervalo y manteniendo la resolucion original.
-- Camara lenta de material grabado: interpolar entre fotogramas existentes para reproducir a velocidad reducida sin artefactos de duplicacion, aprovechando la robustez ante movimiento grande.
-- Estabilizacion y suavizado temporal: generar fotogramas intermedios en secuencias con movimiento de camara para reducir el judder antes de un reescalado o montaje.
-- Restauracion de archivos con tasa de fotogramas baja: reconstruir la continuidad temporal de metraje antiguo o de bajo fps interpolando entre fotogramas disponibles.
-- Pipelines de vision por computador: aumentar la densidad temporal de datasets de video para tareas de deteccion, seguimiento o segmentacion, ejecutando el modelo por lotes sobre pares de fotogramas.
-- Generacion de video a partir de pares de imagenes clave: usar el modelo como interpolador entre keyframes generados por otros modelos para producir secuencias continuas, con control del `timestep` para distribuir los fotogramas intermedios.
-- Prototipado e investigacion en interpolacion: comparar resultados frente al codigo original con paridad documentada, usando el backend `portable` en CPU o GPU y el backend `kernels` para medir aceleraciones.
+- **Conversion de framerate en postproduccion**: el modelo puede duplicar la tasa de fotogramas de un video (por ejemplo, de 30 a 60 fps) interpolando el fotograma intermedio entre cada par consecutivo, con calidad medida de 27.63 dB PSNR en DAVIS 2017 480p.
+- **Camaras lentas (slow motion)**: generar fotogramas intermedios para reproducir secuencias a velocidades reducidas sin artefactos de congelado, aprovechando la capacidad de manejar movimiento grande entre fotogramas.
+- **Restauracion de video con baja tasa de captura**: interpolar fotogramas perdidos en grabaciones antiguas o de baja cadencia, usando el `timestep` configurable para reconstruir el instante deseado.
+- **Pipeline de vision por computador**: aumentar la densidad temporal de datasets de video para tareas de seguimiento, deteccion o segmentacion, donde mas fotogramas mejoran la robustez del entrenamiento.
+- **Sintesis de video generativo**: usar el modelo como componente de interpolacion en pipelines de generacion de video por difusion, suavizando transiciones entre fotogramas clave.
+- **Prototipado en GPU de consumo**: con 2.4 GiB de memoria pico en 1080x1920 y 328 ms por interpolacion en una RTX 5060 Ti 16 GB, es viable para experimentacion local sin infraestructura de datacenter.
+- **Despliegue en produccion con TensorRT**: la compilacion a TensorRT reduce el tiempo de inferencia a 189 ms por fotograma en 1080x1920, adecuado para pipelines de procesamiento por lotes.
 
 ## Benchmarks y rendimiento
 
-Precision sobre DAVIS 2017 trainval 480p (JPEG), tripletas de fotogramas 0/2 y 20/22 de cada uno de los 90 videos, fotograma 1/21 a `timestep` 0.5, PSNR y SSIM (Gaussiano 11x11, sigma 1.5) sobre salida redondeada a uint8:
+### Precision en datasets publicos
 
-| Variante | Dataset | Original fp32 | Original fp16 | Portable | Kernels |
-|---|---|---|---|---|---|
-| `film` | DAVIS 2017 480p, 180 tripletas, PSNR / SSIM | 27.63 / 0.8105 | 27.46 / 0.8092 | 27.63 / 0.8105 | 27.63 / 0.8104 |
+| Variante | Dataset | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels | TensorRT |
+|---|---|---|---|---|---|---|---|
+| `film` | DAVIS 2017 480p, 180 triplets, PSNR / SSIM | 27.63 / 0.8105 | 27.46 / 0.8092 | 27.63 / 0.8105 | 27.63 / 0.8105 | 27.63 / 0.8104 | no disponible |
+| `film` | DAVIS 2017, 90 triplets a 1080p, PSNR | no disponible | no disponible | 28.71 | no disponible | no disponible | 28.71 |
 
-Rendimiento de interpolacion sintetica a 1080x1920 sobre RTX 5060 Ti 16 GB (sm_120):
+### Velocidad y memoria (interpolacion sintetica 1080x1920)
 
-| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleracion kernels vs original | Memoria pico portable (MiB alloc/reserved) | Memoria pico kernels (MiB alloc/reserved) |
-|---|---|---|---|---|---|---|
-| `film` | 464 | 417 | 333 | 1.4x | 2856 / 3080 | 2856 / 3060 |
+| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleracion kernels vs original | Memoria pico original (MiB) | Portable (MiB) | Kernels (MiB) |
+|---|---|---|---|---|---|---|---|
+| `film` | 464 | 412 | 328 | 1.4x | 2953 / 3556 | 2397 / 2702 | 2397 / 2942 |
 
-Arranque y primera llamada:
+### Arranque y primera llamada
 
-| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
+| Modelo | Carga original (s) | Portable (s) | Kernels (s) | Primera llamada original (s) | Portable (s) | Kernels (s) |
 |---|---|---|---|---|---|---|
 | `film` | 0.29 | 0.43 | 0.65 | 0.95 | 0.42 | 0.33 |
 
-`torch.compile` y TensorRT a 1080x1920:
+### torch.compile y TensorRT (1080x1920)
 
-| Modelo | Portable (ms) | Compile (ms) | TensorRT fp16 | Kernels (ms) | Preparacion compile (s) | Memoria pico portable (alloc/reserved, MiB) | Memoria pico compile (alloc/reserved, MiB) |
-|---|---|---|---|---|---|---|---|
-| `film` | 417 | 332 | planificado para 0.2.1 | 333 | 41.1 | 2856 / 3080 | 2666 / 3192 |
-
-No se han publicado resultados de benchmarks adicionales (por ejemplo, frente a otros modelos de interpolacion) en la informacion disponible.
+| Modelo | Portable | Compile | TensorRT | Kernels | Compilacion (s) | ONNX + engine (s) |
+|---|---|---|---|---|---|---|
+| `film` | 412 ms | 332 ms | 189 ms | 328 ms | 41.1 | 203 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: en fp16 a 1080x1920, unos 2856 MiB asignados y 3080 MiB reservados por el allocator de PyTorch; a 1988x2880, 13.0 GiB pico asignados y 15.3 GiB reservados.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA y al menos 4 GB de VRAM para 1080p; para resoluciones cercanas a 4K se necesitan 16 GB o mas (probado en RTX 5060 Ti 16 GB).
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas para 1080p; en 4 GB puede requerir reducir resolucion o usar `portable` en fp16.
-- Opciones de despliegue: libreria `fastforks` (`pip install fastforks`), con backends `portable` y `kernels`; soporte de `torch.compile`; TensorRT fp16 planificado para la version 0.2.1. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: 333 ms por par de fotogramas a 1080x1920 con backend `kernels` (417 ms en `portable`, 332 ms con `torch.compile`); la primera llamada tarda 0.33 s en `kernels` y 0.42 s en `portable`, con carga de pesos de 0.43 a 0.65 s.
+- **VRAM estimada**: 2.4 GiB de memoria pico asignada en 1080x1920 con backend `portable` o `kernels`; 2.95 GiB con el codigo original. Para resoluciones mayores, la memoria escala: 13.0 GiB pico asignados en 1988x2880 con fp16.
+- **GPU recomendadas**: RTX 5060 Ti 16 GB (hardware de referencia de los benchmarks), asi como cualquier GPU NVIDIA con soporte CUDA y sm_120 o superior. Para resoluciones 4K, se recomienda al menos 16 GB de VRAM.
+- **GPU de consumo**: si, cabe holgadamente en GPUs de consumo con 8 GB o mas para resoluciones 1080p; para 4K se necesita una GPU de 16 GB o superior.
+- **Opciones de despliegue**: PyTorch con backend `portable`, backend `kernels` (kernels optimizados en `fastforks/kernels`), compilacion con `torch.compile` y TensorRT. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- **Latencia**: 328 ms por interpolacion 1080x1920 con backend `kernels`; 189 ms con TensorRT. Primera llamada en 0.33 s con `kernels`, 0.42 s con `portable`.
+- **Throughput**: no disponible de forma explicita, pero derivable de la latencia (aproximadamente 3 fotogramas por segundo en 1080x1920 con `kernels`, 5.3 con TensorRT).
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de benchmarks ni especificaciones de modelos alternativos de interpolacion de fotogramas (por ejemplo, RIFE, IFNet o Super SloMo) que permitan una comparacion rigurosa. La unica comparacion documentada es frente al codigo original de `dajes/frame-interpolation-pytorch` en su commit `33bf477ea2c6`, con paridad de precision y aceleraciones de hasta 1.4x con el backend `kernels`.
-
-| Modelo | Parametros | Contexto | Precision DAVIS 2017 (PSNR/SSIM) | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Licencia | Uso comercial | Notas |
 |---|---|---|---|---|---|
-| `fastforks/film` | no disponible | no aplica | 27.63 / 0.8105 | Apache-2.0 | Hugging Face (model card) y GitHub |
-| Codigo original (`dajes/frame-interpolation-pytorch`) | no disponible | no aplica | 27.63 / 0.8105 | Apache-2.0 | GitHub |
-| Alternativas (RIFE, IFNet, Super SloMo) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| FILM (esta ficha) | no disponible | 2 imagenes RGB, H x W >= 64 | Apache-2.0 | si | Movimiento grande, piramide de 7 niveles |
+| RIFE | no disponible | 2 imagenes RGB | MIT (segun version) | si | Mas rapido, menor calidad en movimiento grande |
+| DAIN | no disponible | 2 imagenes RGB + profundidad | research-only en algunas versiones | limitado | Requiere mapa de profundidad |
+| Super SloMo | no disponible | 2 imagenes RGB | research-only | limitado | Enfocado a slow motion |
+
+No se han publicado en la informacion disponible resultados comparativos directos con RIFE, DAIN o Super SloMo; la comparativa se limita a caracteristicas generales conocidas de la categoria.
 
 ## Limitaciones y advertencias
 
-- El repositorio de Hugging Face no contiene pesos: solo la model card. La descarga de pesos se realiza desde los enlaces de los autores y se verifica contra el SHA-256 documentado; sin esa verificacion no hay garantia de integridad.
-- El modelo esta entrenado para el fotograma central (`timestep` 0.5); otros valores de `timestep` funcionan solo en la medida en que lo permita la implementacion original, sin garantias de calidad equivalentes.
-- Puede producir artefactos en oclusiones, objetos que aparecen o desaparecen, cambios bruscos de iluminacion, movimiento no rigido complejo y texturas de alta frecuencia; la interpolacion es una sintesis, no una captura real.
-- Resolucion minima de 64x64 y padding a multiplo de 64; resoluciones muy altas disparan el consumo de memoria (13 GiB asignados a 1988x2880 en fp16).
-- No procesa texto, audio ni otras modalidades; no dispone de tool calling, agentes ni razonamiento multi-paso.
-- No se documentan sesgos especificos ni evaluaciones de robustez fuera de DAVIS 2017; el rendimiento en dominios distintos al de entrenamiento (Vimeo-90K) no esta medido en la informacion disponible.
-- La licencia se declara Apache-2.0 tanto para el codigo como para los pesos, con uso comercial permitido segun la tabla de variantes, pero la model card advierte que el paquete original es de uso de investigacion y recomienda revisar las cadenas de licencia antes de cualquier otro uso.
-- El backend TensorRT fp16 esta planificado para la version 0.2.1 y no esta disponible en la version documentada; el backend `kernels` requiere compilacion CUDA y esta probado en sm_120.
-- El modelo se marca como de nivel "experimental" y la libreria `fastforks` no tiene descargas ni likes registrados en Hugging Face, por lo que la madurez de la integracion es limitada.
+- **Alucinacion visual**: como todo modelo generativo de interpolacion, puede inventar contenido inexistente en oclusiones o movimientos complejos, especialmente con objetos que aparecen o desaparecen entre fotogramas.
+- **Entrenado para el fotograma central**: el modelo esta optimizado para `timestep` 0.5; otros instantes temporales dependen de lo que permita el codigo upstream y pueden degradar la calidad.
+- **Resolucion minima**: requiere H x W >= 64; las imagenes se rellenan (padding) a multiplos de 64, lo que puede introducir artefactos en los bordes si no se recortan despues.
+- **Sin capacidades de lenguaje**: no procesa texto, no soporta tool calling ni agentes; no debe usarse para tareas de NLP.
+- **Licencia**: Apache-2.0 permite uso comercial, pero la model card advierte que el paquete original es de uso de investigacion y recomienda revisar las cadenas de licencia antes de cualquier otro uso.
+- **Pesos no alojados**: el repositorio no contiene pesos; la descarga depende de enlaces externos a GitHub Releases, con verificacion SHA-256 obligatoria.
+- **Dependencia de CUDA**: el backend `kernels` requiere GPU NVIDIA compatible; el backend `portable` es la alternativa para CPU o GPUs no soportadas, con mayor latencia.
+- **Sesgos**: no se documentan sesgos especificos, pero al entrenarse con Vimeo-90K puede tener peor rendimiento en dominios visuales alejados de ese dataset (animacion, imagenes medicas, vision nocturna).
 
 ## Enlaces
 
 - Model card en Hugging Face: https://huggingface.co/fastforks/film
-- Repositorio de la libreria fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Codigo original (dajes/frame-interpolation-pytorch): https://github.com/dajes/frame-interpolation-pytorch
-- Commit de referencia del codigo original: https://github.com/dajes/frame-interpolation-pytorch/tree/33bf477ea2c6
-- Licencia del codigo original: https://github.com/dajes/frame-interpolation-pytorch/blob/33bf477ea2c65a2ed1b5f2280ee1f02be06910e8/LICENSE
-- Release v1.0.2 con los pesos: https://github.com/dajes/frame-interpolation-pytorch/releases/tag/v1.0.2
-- Pesos `film-net-style-fp32.pt`: https://github.com/dajes/frame-interpolation-pytorch/releases/download/v1.0.2/film_net_fp32.pt
+- Codigo de fastforks: https://github.com/kleinicke/fastforks
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
+- Codigo original portado (dajes): https://github.com/dajes/frame-interpolation-pytorch
+- Commit de referencia del port: https://github.com/dajes/frame-interpolation-pytorch/tree/33bf477ea2c6
+- Pesos oficiales (release v1.0.2): https://github.com/dajes/frame-interpolation-pytorch/releases/tag/v1.0.2
 - Repositorio original de Google Research: https://github.com/google-research/frame-interpolation
-- README de Google Research (datasets): https://github.com/google-research/frame-interpolation/blob/69f8708f08e62c2edf46a27616a4bfcf083e2076/README.md
-- Documentacion de benchmarks de fastforks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Fichero `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/interpolation/models/film/card.toml
+- Documentacion de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Fichero de variantes y hashes: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/interpolation/models/film/card.toml
+- Paper original (Reda et al., ECCV 2022): no disponible en la informacion proporcionada.

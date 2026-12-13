@@ -1,76 +1,80 @@
 # Tohirju/sl-niobium
 
 ## Resumen
+sl-niobium es un modelo de lenguaje publicado por el usuario Tohirju en Hugging Face bajo acceso restringido (gated). Los metadatos del repositorio lo etiquetan con la arquitectura `qwen3_5_text`, lo que indica que se trata de un derivado o ajuste sobre la familia Qwen 3.5 en su variante exclusivamente de texto, con un total de 8.953.803.264 parametros almacenados en pesos safetensors. El tamano del repositorio, 17,9 GB, es coherente con un modelo de aproximadamente 9.000 millones de parametros en precision de 16 bits.
 
-El modelo `Tohirju/sl-niobium` es un checkpoint de aproximadamente 8,95 mil millones de parámetros publicado en Hugging Face por el usuario Tohirju. El repositorio está marcado con el tag `qwen3_5_text`, lo que sugiere una posible relación con la familia Qwen3.5 de texto, aunque no se dispone de confirmación oficial. El acceso es restringido (gated), por lo que es necesario aceptar condiciones adicionales en la plataforma para poder descargarlo.
+El modelo no dispone de pipeline declarado, idiomas documentados ni resultados de benchmarks publicados en la informacion disponible. La licencia figura como "other", lo que obliga a revisar los terminos especificos del repositorio antes de cualquier uso, y el acceso requiere aceptar condiciones en la plataforma. Su relevancia actual es limitada desde el punto de vista de la evaluacion tecnica: sin model card sustantiva ni datos de entrenamiento, solo puede caracterizarse por sus metadatos estructurales.
 
-La información pública disponible es extremadamente limitada: no se especifican arquitectura, licencia concreta (solo `other`), idiomas soportados, ni detalles de entrenamiento. El modelo fue creado el 16 de agosto de 2026 (fecha que podría ser errónea o corresponder a un lanzamiento muy reciente) y no registra descargas ni valoraciones en el momento de la consulta. Debido a la ausencia de documentación y a la falta de resultados de evaluación, cualquier uso en producción requiere una validación exhaustiva previa.
+Esta ficha se limita, por tanto, a describir lo que los metadatos permiten afirmar con rigor y marca explicitamente como no disponible todo aquello que el autor no ha publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el tag `qwen3_5_text` sugiere posible base Qwen3.5, sin confirmar) |
-| Parametros totales | 8.953.803.264 (~8,95 B) |
-| Parametros activos | no disponible (no se indica si es MoE) |
+| Arquitectura | qwen3_5_text (transformer decoder-only, variante de texto de Qwen 3.5; detalles no disponibles) |
+| Parametros totales | 8.953.803.264 (aprox. 8,95 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo contiene pesos en safetensors) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors) |
 | Idiomas soportados | no disponible |
-| Licencia | other (se requiere aceptar condiciones de acceso en Hugging Face) |
+| Licencia | other (terminos no detallados en la informacion disponible) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+La etiqueta de arquitectura `qwen3_5_text` sugiere una base Qwen 3.5 en configuracion solo texto, es decir, un transformer decoder-only sin torre de vision. El numero de parametros, 8,95 mil millones, encaja con la clase de tamano intermedia habitual en esta familia, pero no se ha publicado informacion sobre numero de capas, dimension oculta, cabezas de atencion, tipo de atencion (completa, lineal o hibrida), vocabulario ni uso de mezcla de expertos.
 
-No se ha publicado información sobre la arquitectura interna, el proceso de entrenamiento, el volumen de tokens utilizados ni las técnicas de alineación (RLHF, DPO, etc.). El tag `qwen3_5_text` podría indicar que se trata de un modelo derivado de la arquitectura Qwen3.5 orientada a texto, pero no existe confirmación oficial ni documentación técnica asociada al repositorio.
+Tampoco hay datos sobre el corpus de entrenamiento: no se indica el volumen de tokens, la composicion del dataset, la mezcla de idiomas ni si se aplicaron fases de ajuste supervisado, RLHF o DPO. Se desconoce si el modelo es un ajuste fino (fine-tune), un destilado o un entrenamiento desde cero, y no se documenta ninguna innovacion tecnica adicional como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
 
 ## Capacidades
-
-No se dispone de datos verificados sobre las capacidades del modelo. A partir del tag `qwen3_5_text` se podría inferir que está diseñado para tareas de procesamiento de lenguaje natural, pero sin información oficial no es posible confirmar:
-
-- Generación de texto, razonamiento, código o matemáticas
-- Soporte de tool calling o function calling
-- Capacidades de agente o razonamiento multi-paso
-- Soporte multilingüe
-- Modos especiales (thinking, visión, audio, etc.)
+- Generacion de texto autoregresiva: capacidad deducible de la arquitectura, sin evaluacion publicada.
+- Razonamiento y conocimiento general: no verificado; no hay benchmarks ni ejemplos en la model card.
+- Generacion de codigo y matematicas: no verificado.
+- Tool calling / function calling: no disponible; no se documenta soporte de plantillas de herramientas.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible; no se declaran idiomas en los metadatos.
+- Capacidades especiales (modo thinking, vision, audio): no disponible; la variante es explicitamente de texto.
 
 ## Casos de uso
-
-Dado que no hay información pública sobre el rendimiento, las capacidades o la licencia de uso, no es posible recomendar casos de uso concretos con garantías. Cualquier aplicación en producción debería comenzar por:
-
-- Evaluar el modelo en tareas específicas del dominio objetivo
-- Verificar la licencia y las restricciones de uso comercial
-- Comprobar el comportamiento en cuanto a sesgos y alucinaciones
-- Validar la calidad de las respuestas frente a alternativas establecidas
-
-Sin estos pasos, no se puede asegurar la idoneidad para ningún escenario práctico.
+- Evaluacion interna de modelos derivados de Qwen 3.5: el modelo puede servir para comparar, en un entorno controlado, como se comporta un ajuste de ~9.000 millones de parametros frente a la base original, siempre que se obtenga acceso al repositorio.
+- Prototipado de asistentes conversacionales en local: con 8,95 mil millones de parametros y pesos safetensors, es viable cargarlo en una GPU de 24 GB en cuantizacion de 8 bits o 4 bits para experimentar con generacion de texto multi-turno, aunque la calidad real debe medirse empiricamente.
+- Investigacion sobre fine-tuning: su tamano permite ajustes con LoRA en una sola GPU de gama alta, lo que lo hace util como banco de pruebas para experimentos de adaptacion de dominio.
+- Generacion de texto en pipelines internos sin requisitos estrictos de latencia: al no haber datos de throughput, solo es recomendable en flujos por lotes donde la velocidad no sea critica.
+- Base para destilacion o generacion de datos sinteticos: un modelo de este tamano puede emplearse para producir corpus sinteticos en tareas acotadas, previa validacion de la calidad de sus salidas.
+- Estudio de licencias y gobernanza de modelos: el caso resulta util para analizar como se comporta un repositorio con licencia "other" y acceso gated en flujos de aprovisionamiento automatizado, ya que obliga a gestionar aceptacion de terminos antes de la descarga.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-No se dispone de datos oficiales sobre requisitos de hardware, latencia o throughput. Como referencia orientativa para un modelo de ~8,95 B parámetros en precisión FP16:
-
-- VRAM estimada para inferencia: alrededor de 18-20 GB solo para los pesos (sin contar activaciones y KV cache). Con cuantización a 8 bits se podría reducir a ~9-10 GB, y a 4 bits a ~5-6 GB, pero no se ha confirmado la disponibilidad de estas versiones.
-- GPU recomendadas: una NVIDIA RTX 4090 (24 GB) podría cargar el modelo en FP16 con margen limitado; para mayor comodidad se recomienda una A100 40 GB o H100.
-- En consumer GPU: posible con cuantización, si estuviera disponible.
-- Opciones de despliegue: no se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama o TGI. Dado el formato safetensors, es probable que sea convertible, pero no está verificado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en FP16/BF16: aproximadamente 18 GB solo para pesos, mas cache KV y activaciones; en la practica requiere 24 GB o mas.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 9-10 GB de pesos, con margen adicional para contexto.
+- VRAM estimada en cuantizacion de 4 bits: en torno a 5-6 GB de pesos, aunque no se publican pesos GGUF en el repositorio.
+- GPU recomendadas: A100 40/80 GB, H100 o L40S para servicio en precision completa; RTX 4090 (24 GB) para FP16 ajustado o 8 bits; RTX 3090 y RTX 4080 como minimo practico en cuantizacion.
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB en 8 bits y en tarjetas de 12-16 GB si se generan cuantizaciones de 4 bits a partir de los safetensors.
+- Opciones de despliegue: vLLM o TGI para servir en precision reducida, transformers como via directa, y llama.cpp u Ollama solo si se convierten los pesos a GGUF (no incluidos en el repositorio).
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado documentación que permita comparar este modelo con alternativas de la misma categoría (por ejemplo, Qwen3-8B, Llama-3.1-8B o Mistral-7B). La falta de datos de evaluación impide establecer comparaciones objetivas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| sl-niobium (Tohirju) | 8,95 B | no disponible | other | Gated en Hugging Face |
+| Qwen 3.5 (variante de texto equivalente) | no disponible en la informacion | no disponible | no disponible | no disponible |
+| Llama 3.1 8B | 8,03 B | 128.000 tokens | licencia comunitaria Llama 3.1 | Publico |
+| Mistral 7B v0.3 | 7,25 B | 32.000 tokens | Apache 2.0 | Publico |
+
+La comparacion con Llama 3.1 8B y Mistral 7B se ofrece solo como referencia de clase de tamano; no implica equivalencia de rendimiento, ya que sl-niobium no publica evaluaciones. No se dispone de datos verificables sobre la variante base de Qwen 3.5 en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Acceso restringido: el modelo requiere aceptar condiciones en Hugging Face; no se puede utilizar sin pasar ese proceso.
-- Licencia ambigua: la licencia `other` no especifica términos de uso comercial, redistribución o modificación. Es imprescindible contactar con el autor antes de cualquier uso.
-- Información ausente: no hay documentación sobre arquitectura, entrenamiento, sesgos o limitaciones lingüísticas.
-- Riesgo de alucinación y sesgos: al no conocer los datos de entrenamiento ni el proceso de alineación, no se puede descartar la presencia de sesgos dañinos o respuestas incorrectas.
-- Fecha de creación anómala: la fecha 2026-08-16 es posterior a la fecha actual de conocimiento; podría tratarse de un error o de un modelo muy reciente, lo que añade incertidumbre sobre su estabilidad.
-- Sin comunidad ni validación: cero descargas y cero likes implican que no hay evidencia externa de calidad o fiabilidad.
+- Ausencia total de model card sustantiva: no hay informacion sobre datos de entrenamiento, sesgos, alineacion ni evaluaciones, lo que impide estimar su comportamiento en produccion.
+- Riesgo de alucinacion desconocido: sin benchmarks ni pruebas de factualidad, no puede recomendarse para tareas que exijan precision.
+- Idiomas no declarados: no es posible confirmar soporte de castellano ni de otras lenguas.
+- Contexto no documentado: planificar aplicaciones con ventanas largas es arriesgado sin conocer la longitud maxima efectiva.
+- Licencia "other": los terminos pueden restringir el uso comercial, la redistribucion o el uso como base para otros modelos; es obligatorio leerlos antes de desplegar.
+- Acceso gated: requiere aceptar condiciones en Hugging Face, lo que complica la automatizacion de descargas y la integracion en CI/CD.
+- Sin cuantizaciones publicadas: habra que generarlas internamente y validar su degradacion.
+- Cero descargas y cero likes en el momento de la consulta: no existe evidencia de uso comunitario ni de validacion externa.
+- Procedencia poco documentada: conviene verificar la identidad del autor y la trazabilidad de los pesos antes de usarlos en entornos sensibles.
 
 ## Enlaces
-
-- [Página del modelo en Hugging Face](https://huggingface.co/Tohirju/sl-niobium)
+- Repositorio en Hugging Face: https://huggingface.co/Tohirju/sl-niobium

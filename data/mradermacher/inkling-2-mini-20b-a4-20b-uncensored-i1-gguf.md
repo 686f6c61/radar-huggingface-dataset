@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Inkling-2-Mini-20B-A4.20B-Uncensored-i1-GGUF es una cuantización en formato GGUF realizada por mradermacher sobre el modelo base Nitral-AI/Inkling-2-Mini-20B-A4.20B-Uncensored. El modelo original es un transformer de tipo mixture-of-experts (MoE) con aproximadamente 19.950 millones de parametros totales y unos 4.200 millones de parametros activos por token, segun indica el propio nombre del modelo. Incorpora capacidades de vision y ha sido sometido a un proceso de poda de expertos (expert pruning) mediante la tecnica REAP, segun las etiquetas de la model card.
+Inkling-2-Mini-20B-A4.20B-Uncensored-i1-GGUF es una cuantizacion GGUF del modelo Nitral-AI/Inkling-2-Mini-20B-A4.20B-Uncensored, publicada por mradermacher. Se trata de un modelo de arquitectura mixture-of-experts (MoE) con 19.953.319.680 parametros totales (aproximadamente 20B), del cual se activan unos 4.200 millones por token segun indica el propio nombre del modelo (A4.20B). El modelo base ha sido sometido a un proceso de expert pruning mediante la tecnica REAP (expert pruning) y dispone de capacidad de vision.
 
-Este repositorio concreto no contiene los pesos originales en safetensors, sino cuantizaciones GGUF generadas con el metodo i1 (imatrix) de mradermacher, pensadas para su uso con llama.cpp y herramientas compatibles. La licencia declarada es Apache 2.0 y el unico idioma oficialmente soportado es el ingles.
+La relevancia de esta publicacion radica en que ofrece el modelo base en formato GGUF con cuantizaciones de tipo i1 (imatrix), lo que permite ejecutarlo en hardware de consumo mediante llama.cpp y derivados. El repositorio incluye un amplio abanico de cuantizaciones desde IQ1_S (6,7 GB) hasta niveles de mayor precision, ademas de un fichero imatrix para generar cuantizaciones propias. El modelo esta orientado a conversacion y solo declara soporte para ingles.
 
-El modelo es relevante para desarrolladores que quieran ejecutar un MoE de ~20B con capacidades multimodales en hardware mas modesto gracias a la cuantizacion, y para quienes busquen una variante "uncensored" (sin el alineamiento restrictivo habitual) del modelo original. No se dispone de informacion publica sobre datos de entrenamiento, benchmarks ni detalles de arquitectura mas alla de lo indicado en las etiquetas.
+La licencia es Apache 2.0, lo que facilita su uso comercial. La variante "Uncensored" del nombre indica que el modelo base ha sido ajustado para reducir los rechazos y el filtrado de contenido, un aspecto que conviene tener en cuenta en despliegues en produccion. El modelo se distribuye bajo la libreria transformers y esta etiquetado como compatible con endpoints.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE) con poda de expertos (REAP); soporte de vision |
-| Parametros totales | 19.953.319.680 (~20B) |
-| Parametros activos | ~4.200 millones (segun nombre del modelo) |
+| Arquitectura | Mixture-of-experts (MoE) con expert pruning (REAP); soporte de vision |
+| Parametros totales | 19.953.319.680 (aproximadamente 20B) |
+| Parametros activos | aproximadamente 4.200 millones (A4.20B, segun el nombre del modelo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K, i1-IQ3_M (publicadas); la model card lista ademas Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, Q4_1, IQ3_XS, IQ3_S (muchas de ellas en el repo estatico) |
+| Tipos de cuantizacion | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M y superiores |
 | Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones imatrix i1); el modelo base en safetensors |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo mixture-of-experts con aproximadamente 20B de parametros totales y unos 4.2B activos por token, lo que permite un coste de inferencia por token mucho menor que un modelo denso del mismo tamano. Segun las etiquetas de la model card, se ha aplicado poda de expertos mediante REAP (Router-weighted Expert Activation Pruning), una tecnica que elimina expertos poco utilizados para reducir el tamano del modelo manteniendo el rendimiento. Tambien se indica soporte de vision, aunque no se detalla la arquitectura del codificador visual.
+El modelo base es una arquitectura mixture-of-experts con aproximadamente 20B parametros totales y unos 4.200 millones activos por token. Incorpora capacidad de vision, tal como indican las etiquetas del repositorio (vision) y la referencia a ficheros mmproj en el repositorio estatico. El modelo base ha sido sometido a un proceso de poda de expertos mediante REAP (expert pruning), una tecnica que elimina expertos redundantes de la capa MoE para reducir el tamano total manteniendo el rendimiento.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF/DPO o post-entrenamiento mas alla del calificativo "uncensored" que sugiere la ausencia de alineamiento restrictivo. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. El prefijo "loop" en la etiqueta inkling2_loop sugiere algun tipo de mecanismo recurrente o de bucle, pero no se aporta detalle.
+Las cuantizaciones de este repositorio son de tipo i1, generadas con ficheros imatrix (importance matrix), lo que mejora la calidad respecto a cuantizaciones estaticas de tamano equivalente. El repositorio incluye el propio fichero imatrix para que el usuario pueda generar sus propias cuantizaciones. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento y respuesta a instrucciones (modelo de tipo chat, etiqueta conversational).
-- Capacidades de vision (procesamiento de imagenes), segun la etiqueta vision y la mencion a archivos mmproj.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Multilingue: limitado a ingles segun la model card.
-- Variante "uncensored": menor rechazo a contenido sensible, sin garantia de calidad en esos dominios.
-- Modo thinking: no disponible.
+- Generacion de texto y conversacion multi-turno (etiqueta conversational).
+- Procesamiento de vision: el modelo base incluye capacidad multimodal, con ficheros mmproj en el repositorio estatico.
+- Razonamiento y generacion de codigo: capacidades propias de un modelo de lenguaje de 20B, aunque no se detallan en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
+- Variante "Uncensored": el modelo base ha sido ajustado para reducir rechazos y filtrado de contenido.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
 
 ## Casos de uso
 
-- Despliegue local en GGUF: gracias a las cuantizaciones i1-IQ3_M (~10 GB) e i1-Q2_K (~8.5 GB), el modelo puede ejecutarse con llama.cpp en equipos con 12-16 GB de VRAM o RAM, algo inviable con los pesos originales en precision completa.
-- Prototipado de asistentes conversacionales en ingles: el modelo esta orientado a conversacion y puede integrarse en interfaces de chat mediante llama.cpp o servidores compatibles con la API de OpenAI.
-- Experimentacion con modelos MoE podados: util para investigadores que quieran estudiar el efecto de la poda REAP comparando el modelo original con esta variante.
-- Tareas de vision-lenguaje en local: si se descargan los archivos mmproj del repositorio estatico, puede emplearse para describir imagenes o responder preguntas sobre ellas en entornos sin conexion.
-- Generacion de contenido sin filtros restrictivos: para casos donde el alineamiento estandar resulta limitado (escritura creativa, roleplay), asumiendo los riesgos de la variante uncensored.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece varias cuantizaciones para medir el impacto de la compresion en calidad, util en pipelines de seleccion de modelo.
-- Fine-tuning ligero o LoRA sobre el modelo base: el repositorio apunta al modelo original en safetensors para quien necesite entrenar.
+- Despliegue local en hardware de consumo: gracias a las cuantizaciones i1 desde 6,7 GB (IQ1_S) hasta 15 GB o mas, el modelo puede ejecutarse en GPUs consumer mediante llama.cpp u Ollama, lo que permite prototipar aplicaciones de chat sin infraestructura cloud.
+- Generacion de texto conversacional en ingles: el modelo esta orientado a conversacion y puede emplearse en asistentes de chat multi-turno donde se requiera un modelo de aproximadamente 20B con activacion MoE reducida.
+- Procesamiento de imagenes y texto: al disponer de capacidad de vision, puede emplearse en tareas de descripcion de imagenes o respuesta a preguntas sobre imagenes, cargando los ficheros mmproj del repositorio estatico.
+- Experimentacion con modelos sin filtrado: la variante Uncensored resulta adecuada para investigacion sobre comportamiento de modelos y estudios de alineacion, donde se necesita un modelo con menos rechazos.
+- Generacion de cuantizaciones propias: el repositorio incluye el fichero imatrix, lo que permite a desarrolladores crear cuantizaciones a medida con llama.cpp para ajustar el equilibrio entre tamano y calidad.
+- Evaluacion comparativa de tecnicas de poda: al estar construido sobre un modelo con expert pruning (REAP), sirve para estudiar el impacto de la poda de expertos en la calidad de las cuantizaciones.
+- Integracion en pipelines de inferencia local: la compatibilidad con endpoints y el formato GGUF facilitan su uso en servidores de inferencia basados en llama.cpp.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +54,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~8.5 GB para i1-Q2_K y ~10 GB para i1-IQ3_M (mas overhead de contexto y, si se usa vision, del mmproj).
-- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100 (40/80 GB) o H100 para despliegues de mayor throughput; tambien valido en GPUs de 12-16 GB con cuantizaciones bajas.
-- Cabe en GPU consumer: si, en tarjetas de 12 GB o mas con cuantizaciones i1-Q2_K o i1-IQ3_M; en 8 GB seria muy ajustado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con la API de OpenAI (endpoints_compatible). vLLM y TGI no soportan GGUF de forma nativa general.
-- Latencia y throughput: no disponibles; al ser un MoE con ~4.2B parametros activos, el throughput por token deberia ser superior al de un denso de 20B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: depende de la cuantizacion. IQ1_S ocupa 6,7 GB; IQ2_M, 8,4 GB; IQ3_M, 10,0 GB; IQ4_XS, 11,2 GB; Q4_K_M, 13,5 GB; Q5_K_M, 15 GB o mas.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU consumer: las cuantizaciones de menor tamano (IQ1_S a IQ3_M, entre 6,7 y 10 GB) caben en GPUs con 8-12 GB de VRAM; las de mayor tamano (Q4_K_M en adelante) requieren 16 GB o mas.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, entre otros) al tratarse de formato GGUF; el modelo base es compatible con transformers.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-20B-A4.20B-Uncensored (este) | ~20B totales / ~4.2B activos | no disponible | Apache 2.0 | GGUF | MoE podado con vision, solo ingles |
-| Modelo base (Nitral-AI/Inkling-2-Mini-20B-A4.20B-Uncensored) | ~20B totales / ~4.2B activos | no disponible | Apache 2.0 | safetensors | Mismo modelo sin cuantizar |
-| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles de forma oficial; el rendimiento en castellano no esta garantizado.
-- La variante "uncensored" puede generar contenido sensible, ofensivo o inapropiado; requiere moderacion adicional en produccion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fiabilidad.
-- La cuantizacion a 2-3 bits (i1-Q2_K, i1-IQ3_M) degrada la calidad respecto a los pesos originales; para produccion conviene usar cuantizaciones mayores del repositorio estatico.
-- No hay informacion sobre la longitud de contexto, lo que impide planificar casos de uso con ventanas largas.
-- El proceso de poda REAP puede haber eliminado capacidades especializadas; no se documenta el impacto.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base y de los datos de entrenamiento antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
+- El modelo solo declara soporte para ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- La variante "Uncensored" reduce el filtrado de contenido, lo que implica un mayor riesgo de generar contenido inapropiado, ofensivo o danino; requiere moderacion adicional en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se dispone de datos especificos de evaluacion.
+- Las cuantizaciones de menor tamano (IQ1_S, IQ1_M, Q2_K_S) presentan calidad reducida, segun advierte el propio autor en la model card.
+- No se dispone de informacion sobre la longitud de contexto del modelo.
+- No se dispone de informacion sobre sesgos conocidos del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original (Nitral-AI/Inkling-2-Mini-20B-A4.20B-Uncensored).
+- El repositorio tiene 239,5 GB de tamano total debido al gran numero de cuantizaciones; conviene descargar solo el fichero necesario.
 
 ## Enlaces
 
-- Repositorio Hugging Face (este modelo): https://huggingface.co/mradermacher/Inkling-2-Mini-20B-A4.20B-Uncensored-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Inkling-2-Mini-20B-A4.20B-Uncensored-i1-GGUF
 - Modelo base: https://huggingface.co/Nitral-AI/Inkling-2-Mini-20B-A4.20B-Uncensored
-- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Inkling-2-Mini-20B-A4.20B-Uncensored-GGUF
-- Pagina de descargas de mradermacher: https://hf.tst.eu/model#Inkling-2-Mini-20B-A4.20B-Uncensored-i1-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Inkling-2-Mini-20B-A4.20B-Uncensored-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Inkling-2-Mini-20B-A4.20B-Uncensored-i1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

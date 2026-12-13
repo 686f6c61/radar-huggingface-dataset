@@ -2,110 +2,99 @@
 
 ## Resumen
 
-Embryo-340M-cmf es un modelo de lenguaje de 340 millones de parametros (170 millones activos por token) desarrollado por infosave, construido desde cero sobre 37.500 millones de tokens sin pesos de terceros. Utiliza una arquitectura propia denominada CMF (Constant Memory Format), con attention tipo "o1-attention" y enrutamiento por resonancia (resonance-routing), y se distribuye en un formato de fichero propio (.cmf) que se ejecuta mediante el runtime cortiq. Su proposito es actuar como nucleo de comandos de un agente: llamada a herramientas en formato OpenAI, recuperacion de tarjetas de referencia y delegacion de la aritmetica exacta al motor.
+Embryo-340M-cmf es un modelo de lenguaje de 340 millones de parámetros (170 millones activos por token) desarrollado por infosave bajo una arquitectura y un formato de fichero propios, denominados respectivamente CMF y cortiq. Se entrenó desde cero sobre 38.000 millones de tokens, sin pesos heredados de otros modelos, y está diseñado específicamente como núcleo de comandos de un agente: llama a herramientas en formato OpenAI, recupera tarjetas de referencia y delega la aritmética exacta en el motor de ejecución.
 
-La caracteristica diferencial es que su estado de memoria no crece con el contexto: 20,1 MB de estado por secuencia a cualquier longitud, con un crecimiento total de solo 6 MB al pasar de 512 a 131.072 tokens. Esto permite mantener velocidades de decodificacion de 195-227 tok/s en un MacBook Air M4 sin ventilador. Incluye un router que separa las peticiones con herramientas de las del nucleo congelado, de modo que las tareas de instrucciones y agente no degradan el rendimiento base.
+Su rasgo diferencial es el consumo de memoria constante: 20,1 MB de estado por secuencia con independencia de la longitud del contexto, de modo que el proceso completo crece solo 6 MB al pasar de 512 a 131.072 tokens. Esto permite decodificación sostenida de 195–227 tok/s en un MacBook Air M4 sin ventilador, un escenario en el que modelos transformer convencionales de tamaño similar degradan su rendimiento al crecer la ventana.
 
-Se trata de una version "test alpha" temprana: es solida en formatos, llamadas a herramientas y seguimiento de tarjetas, pero debil en conocimiento factual y razonamiento largo. Su licencia Apache 2.0 y su reducido tamano la hacen adecuada para experimentacion con agentes y function calling en entornos con recursos limitados.
+La versión publicada es un test alpha: destaca en formato, llamadas a herramientas y seguimiento de instrucciones estructuradas, pero es débil en conocimiento factual y razonamiento largo. Se distribuye con licencia Apache 2.0 en cuatro variantes de cuantización propietaria (q8_2f y f16, con y sin la tarea de herramientas), y requiere el runtime cortiq para su ejecución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CMF (Constant Memory Format) con o1-attention y resonance-routing; router de tareas sobre nucleo congelado |
-| Parametros totales | 340 M |
-| Parametros activos | 170 M por token |
-| Longitud de contexto | 512 a 131.072 tokens (estado constante de 20,1 MB por secuencia) |
-| Tipos de cuantizacion | q8_2f (8 bits, formato propio) y f16 |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Propietaria CMF (cortiq), con attention tipo o1-attention, resonance-routing y task-router; detalles internos no disponibles |
+| Parametros totales | 340 millones |
+| Parametros activos | 170 millones por token |
+| Longitud de contexto | Hasta 131.072 tokens (memoria de estado constante de 20,1 MB por secuencia) |
+| Tipos de cuantizacion | q8_2f (cuantización propietaria de 8 bits con formato de 2 ficheros) y f16 |
+| Idiomas soportados | Inglés y ruso (el ruso con respuestas más cortas y menos fiables) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | .cmf (formato propio, ejecutado con cortiq 0.9.39 o superior) |
+| Formato de pesos | CMF (formato propietario de cortiq); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura propia de infosave construida sobre las tecnologias de Oleg Kirichenko: arquitectura, formato de fichero, router, runtime y entrenador. El nucleo usa attention denominada "o1-attention" y un mecanismo de enrutamiento por resonancia (resonance-routing) que mantiene un estado de memoria constante independientemente de la longitud del contexto. Sobre el nucleo congelado se entrena una tarea de herramientas separada, accesible mediante un router que lee el turno de sistema y la peticion del usuario: las peticiones de herramientas se dirigen a la tarea especializada y el resto al nucleo, de forma que las instrucciones, las tareas de agente y la perplejidad se mantienen identicas a las del nucleo.
+El modelo emplea una arquitectura propia definida por Oleg Kirichenko, ejecutada sobre el runtime cortiq y almacenada en el formato de fichero CMF. La model card menciona componentes como o1-attention, resonance-routing y un task-router que lee el turno de sistema y la petición para derivar las solicitudes con herramientas a una tarea especializada entrenada sobre el núcleo congelado. El resultado es que las instrucciones, las tareas de agente y la perplejidad del núcleo se mantienen idénticas a las del modelo base cuando no hay herramientas implicadas, y en CPU la latencia del primer token no se ve penalizada por el router.
 
-El entrenamiento se realizo desde cero sobre 37.500 millones de tokens, sin pesos de terceros. No se especifica en la informacion disponible la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion principal es la separacion entre calculo y decision: las herramientas `calc` y `table` se ejecutan dentro del runtime cortiq con numeros exactos (racionales), y el modelo solo indica que calcular. Ademas, la herramienta `lookup` recupera tarjetas de referencia que el modelo rellena y ejecuta con `terminal`, respondiendo `NONE` cuando ninguna tarjeta encaja en lugar de inventar un comando.
+El entrenamiento partió de cero sobre 38.000 millones de tokens, sin inicialización a partir de pesos de terceros. La model card no detalla la composición del dataset ni si hubo fases de RLHF o DPO; sí indica que las capacidades de function calling se adquirieron mediante un entrenamiento específico de herramientas (BFCL v4 pasó del 25,7 % al 37,8 % tras esa fase). El modelo incorpora un bloque de razonamiento previo a la respuesta, con etiquetas think, que el servidor devuelve por separado en el campo `reasoning_content`.
 
 ## Capacidades
 
-- Generacion de texto en ingles, con modo de razonamiento breve mediante etiquetas think que el servidor devuelve por separado como `reasoning_content`.
-- Llamada a funciones y herramientas en formato OpenAI, con devolucion de `tool_calls` estructurados.
-- Respuesta en texto plano cuando ninguna herramienta encaja, en lugar de forzar una llamada.
-- Recuperacion de tarjetas de referencia (`lookup`) y ejecucion de comandos (`terminal`) a partir de plantillas.
-- Delegacion de aritmetica exacta al motor (`calc` y `table`: count, sum, min, max, mean, get, argmax, argmin, diff, entre otras).
-- Enrutamiento automatico entre tarea de herramientas y nucleo general mediante el router integrado.
-- Capacidades multilingues limitadas al ingles.
-- No se documentan capacidades de vision ni audio.
+- Generación de texto en inglés y ruso, con calidad notablemente superior en inglés.
+- Function calling en formato OpenAI: emite llamadas dentro de etiquetas `<tool_call>` con nombre y argumentos en JSON.
+- Decisión de no llamar a herramienta: responde en texto plano cuando ninguna herramienta encaja, con una tasa del 73,8 % de acierto en esas peticiones (2,1 % antes del entrenamiento de herramientas).
+- Uso de tarjetas de referencia mediante `lookup`: recupera una tarjeta, rellena su plantilla y ejecuta el comando con `terminal`; devuelve `NONE` cuando ninguna tarjeta es aplicable.
+- Delegación de cálculo exacto: las operaciones `calc` y `table` se ejecutan en el motor cortiq y el modelo solo especifica qué computar.
+- Razonamiento breve en un bloque think en el idioma de la pregunta; en ruso razona en ruso en las 250 preguntas de MGSM evaluadas.
+- Seguimiento de instrucciones estructuradas (IFEval prompt-level strict: 24,8 % en inglés, 23,8 % en ruso).
+- Capacidad de agente multi-paso limitada: fuerte en formatos y encadenamiento de comandos, débil en razonamiento largo.
 
 ## Casos de uso
 
-- Agentes de automatizacion de tareas: el modelo actua como nucleo de comandos que decide que herramienta invocar y con que argumentos, delegando la ejecucion al runtime; adecuado por su entrenamiento especifico en function calling y su bajo coste computacional.
-- Asistentes de linea de comandos: mediante `lookup` y `terminal`, el modelo recupera una tarjeta de referencia, rellena su plantilla y ejecuta el comando, lo que permite construir interfaces de shell en lenguaje natural.
-- Calculo exacto en pipelines: con `calc` y `table` ejecutandose en el motor con racionales exactos, el modelo sirve para tareas donde la aritmetica debe ser precisa (contabilidad, agregaciones, estadisticas descriptivas) sin riesgo de errores de calculo del propio modelo.
-- Despliegue en dispositivos sin GPU: con 20,1 MB de estado por secuencia y velocidades de 195-227 tok/s en un MacBook Air M4 sin ventilador, es viable para asistentes locales en portatiles y equipos de bajos recursos.
-- Procesamiento de documentos largos con memoria acotada: al no crecer el estado con el contexto hasta 131.072 tokens, puede emplearse en tareas de extraccion o clasificacion sobre entradas extensas con un consumo de memoria predecible.
-- Prototipado de sistemas de tool calling: su API compatible con OpenAI y su router permiten integrarlo en frameworks de agentes existentes para validar flujos de llamadas a herramientas antes de escalar a modelos mayores.
-- Experimentacion en investigacion de arquitecturas: al ser un modelo desde cero con formato y runtime propios, sirve para estudiar attention de memoria constante y enrutamiento de tareas sobre nucleos congelados.
+- Automatización de agentes de escritorio: el modelo actúa como núcleo de comandos que traduce peticiones en lenguaje natural a llamadas de herramientas del sistema (volumen, ficheros, terminal) con formato JSON validable, lo que simplifica el parseo en el orquestador.
+- Ejecución de operaciones aritméticas en asistentes financieros o de inventario: al delegar `calc` y `table` en el motor cortiq, los resultados son exactos y no dependen de la precisión numérica del modelo, lo que evita errores de redondeo en producción.
+- Enrutamiento de peticiones en pipelines de agentes: el task-router integrado permite separar solicitudes con herramientas de conversación general sin coste adicional de latencia en CPU, útil en pasarelas que deben decidir si invocar un plugin.
+- Despliegue en dispositivos de borde y portátiles sin GPU: con 20,1 MB de estado por secuencia y 195–227 tok/s en un M4 sin ventilador, encaja en asistentes locales que deben mantener conversaciones largas sin crecimiento de memoria.
+- Servicio de chat compatible con OpenAI: el servidor de cortiq expone `/v1/chat/completions` con soporte de `tool_calls`, lo que permite sustituir el backend en aplicaciones existentes sin cambiar el cliente.
+- Generación de comandos de terminal a partir de tarjetas de referencia: en herramientas de administración de sistemas, el modelo recupera la tarjeta adecuada, rellena los parámetros y ejecuta el comando, con rechazo explícito cuando no hay tarjeta válida.
+- Prototipado de investigación en arquitecturas con memoria constante: sirve como banco de pruebas para estudiar attention lineal y enrutamiento de tareas en modelos pequeños con contexto largo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| BFCL v4 (tools q8_2f) | 35,2 % sobre 1.298 llamadas |
-| BFCL v4 (tools f16) | 35,1 % |
-| BFCL v4 (alpha q8_2f) | 33,0 % |
-| BFCL v4 (alpha f16) | 33,7 % |
-| BFCL v4 antes del entrenamiento de herramientas | 25,7 % |
-| Respuesta en texto plano cuando ninguna herramienta encaja | 43,3 % (2,1 % antes del entrenamiento) |
-| IFEval prompt-level strict | 25,3 % (8,0 % antes) |
-| Preguntas sobre salida de comandos respondidas exactamente | 39 de 40 |
-| Perplejidad (4.096 tokens de texto tecnico en ingles) | 21,94 (todos los ficheros) |
-
-Rendimiento por fichero (MacBook Air 15", Apple M4, 24 GB, sin ventilador; mediana de tres ejecuciones):
-
-| Fichero | Tamano | BFCL v4 | GPU M4 (tok/s) | CPU M4 (tok/s) |
+| Metrica | embryo-340m-alpha-tools-q8_2f | embryo-340m-alpha-tools-f16 | embryo-340m-alpha-q8_2f | embryo-340m-alpha-f16 |
 |---|---|---|---|---|
-| embryo-340m-alpha-tools-q8_2f.cmf | 672 MB | 35,2 | 323 | 225 |
-| embryo-340m-alpha-tools-f16.cmf | 1.322 MB | 35,1 | 245 | 174 |
-| embryo-340m-alpha-q8_2f.cmf | 348 MB | 33,0 | 324 | 192 |
-| embryo-340m-alpha-f16.cmf | 685 MB | 33,7 | 234 | 137 |
+| BFCL v4 | 37,7 | 37,8 | 33,1 | 34,4 |
+| Decodificación en GPU M4 (tok/s) | 323 | 245 | 324 | 234 |
+| Decodificación en CPU M4 (tok/s) | 225 | 174 | 192 | 137 |
+| Perplejidad (4.096 tokens de texto técnico en inglés) | 22,95 | 22,89 | 22,95 | 22,89 |
+| Tamano del fichero | 672 MB | 1.322 MB | 348 MB | 685 MB |
+
+Otras métricas reportadas en la model card: IFEval prompt-level strict del 24,8 % en inglés (8,0 % antes del entrenamiento) y 23,8 % en ruso sobre los mismos 541 prompts; BFCL v4 sobre 1.298 llamadas; 39 de 40 preguntas sobre salida de comandos respondidas de forma exacta; 250 de 250 preguntas de MGSM en ruso razonadas en ruso.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero q8_2f de herramientas ocupa 672 MB y el f16 1.322 MB; el estado por secuencia es de 20,1 MB independientemente de la longitud del contexto.
-- Cabe en cualquier GPU de consumo: los ficheros mas grandes (1.322 MB) se ejecutan sin problema en tarjetas con 4 GB o mas; tambien funciona en CPU.
-- GPU recomendadas: no se especifican modelos concretos; el autor reporta mediciones en Apple M4 (24 GB) con aceleracion GPU mediante `CMF_EMBRYO_RESIDENT=1`.
-- Despliegue: runtime cortiq (version 0.9.39 o superior para los ficheros `tools`, 0.9.27 para los `alpha`), instalable con `cargo install cortiq-cli --features gpu` o mediante binario de GitHub releases. Servidor con API compatible con OpenAI mediante `cortiq serve`.
-- Latencia y throughput: 323 tok/s en GPU M4 y 225 tok/s en CPU M4 con el fichero tools q8_2f; 245/174 tok/s con f16; en CPU, una peticion que responde el nucleo obtiene el primer token con la misma rapidez con o sin router.
-- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; el unico runtime soportado es cortiq.
+- VRAM estimada: el fichero q8_2f con herramientas ocupa 672 MB y el f16 con herramientas 1.322 MB; la variante alpha q8_2f baja a 348 MB. El estado por secuencia es de 20,1 MB con independencia del contexto.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria libre para la variante f16 con herramientas; el autor reporta 245–324 tok/s en una GPU Apple M4 integrada.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060 en adelante) e incluso en iGPU Apple M4 con 24 GB de memoria unificada.
+- Opciones de despliegue: exclusivamente el runtime cortiq (CLI `cortiq run` y servidor `cortiq serve` con API compatible con OpenAI); no hay soporte de vLLM, llama.cpp, Ollama ni TGI al no publicarse pesos en safetensors ni GGUF.
+- Latencia y throughput: 195–227 tok/s en decodificación sobre MacBook Air M4 sin ventilador con contexto de 512 a 131.072 tokens; el proceso completo crece solo 6 MB en ese rango. La variable `CMF_EMBRYO_RESIDENT=1` activa el modo residente en GPU y `CMF_GPU=0` fuerza CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. Como referencia de categoria, el modelo se situa en el segmento de modelos pequenos (sub-500M) orientados a function calling y despliegue en dispositivos, pero no se han publicado comparaciones directas con alternativas como Qwen2.5-0.5B, SmolLM2-360M o Functionary-Small en la documentacion disponible.
+| Modelo | Parametros | Contexto | Function calling | Licencia | Formato |
+|---|---|---|---|---|---|
+| Embryo-340M-cmf | 340 M (170 M activos) | 131.072 | BFCL v4 37,8 % | Apache 2.0 | CMF (cortiq) |
+| Qwen2.5-0.5B-Instruct | 500 M | 32.768 | Soporte nativo | Apache 2.0 | safetensors, GGUF |
+| SmolLM2-360M-Instruct | 360 M | 8.192 | Limitado | Apache 2.0 | safetensors, GGUF |
+| Functionary-small | 7 B | 8.192 | Especializado | MIT | safetensors, GGUF |
 
-| Modelo | Parametros | Contexto | Licencia | Runtime |
-|---|---|---|---|---|
-| Embryo-340M-cmf | 340 M (170 M activos) | 131.072 tokens | Apache 2.0 | cortiq |
-| Alternativas de la categoria | no disponible | no disponible | no disponible | no disponible |
+La comparación con modelos de la misma categoría es aproximada: no se han publicado resultados de BFCL v4 para Qwen2.5-0.5B-Instruct ni SmolLM2-360M-Instruct en la información disponible, por lo que no es posible establecer una comparación numérica directa. La ventaja principal de Embryo-340M es su contexto de 131.072 tokens con memoria constante y su formato de despliegue ligero; su desventaja es la dependencia exclusiva del runtime cortiq y la ausencia de ecosistema de herramientas estándar.
 
 ## Limitaciones y advertencias
 
-- Version "test alpha": el propio autor la describe como una version temprana y en aprendizaje; es debil en conocimiento factual y razonamiento largo.
-- El chat libre es su punto mas flojo; esta entrenado principalmente para tareas de agente y llamada a herramientas.
-- Solo soporta ingles; no hay capacidades multilingues documentadas.
-- Riesgo de alucinacion en conocimiento factual; el modelo mitiga la invencion de comandos respondiendo `NONE` cuando ninguna tarjeta encaja, pero no se documentan garantias en otros dominios.
-- IFEval prompt-level strict de solo 25,3 %, lo que indica un seguimiento de instrucciones limitado.
-- BFCL v4 de 35,2 %, adecuado para su tamano pero lejos de modelos mayores; no apto para flujos de agentes que requieran alta precision en llamadas complejas.
-- Dependencia total del runtime cortiq y del formato .cmf: no es compatible con ecosistemas estandar como transformers, vLLM o llama.cpp, lo que limita su integracion en produccion.
-- No se documentan sesgos conocidos en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero al ser una version alpha no se recomienda para produccion sin validacion exhaustiva.
+- Test alpha: el propio autor lo describe como una versión temprana; es fuerte en formatos y llamadas a herramientas, pero débil en conocimiento factual y razonamiento largo.
+- Riesgo de alucinación en conocimiento factual: el modelo se entrenó para responder `NONE` cuando no tiene una tarjeta adecuada, pero fuera de ese flujo puede inventar contenido.
+- Calidad en ruso inferior al inglés: las respuestas en ruso son más cortas y menos fiables, aunque el razonamiento interno se produzca en ruso.
+- Dependencia total del runtime cortiq: no se distribuyen pesos en formatos estándar (safetensors, GGUF), lo que impide usar vLLM, llama.cpp, Ollama o TGI y limita la portabilidad.
+- Licencia Apache 2.0 permite uso comercial, pero el formato CMF y el runtime cortiq son tecnologías propietarias de Oleg Kirichenko; conviene revisar los términos del runtime antes de un despliegue en producción.
+- Contexto largo soportado por la arquitectura, pero la calidad de recuperación en ventanas muy extensas no se ha evaluado en la información disponible.
+- Sin datos publicados sobre sesgos demográficos, toxicidad o robustez frente a prompt injection.
+- El chat libre es el punto más débil del modelo; no está pensado como asistente conversacional general.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/infosave/Embryo-340M-cmf
-- Space de pruebas y chat: https://huggingface.co/spaces/infosave/embryo-340m
+- Demo en Spaces: https://huggingface.co/spaces/infosave/embryo-340m
 - Fichero q8_2f con herramientas: https://huggingface.co/infosave/Embryo-340M-cmf/resolve/main/embryo-340m-alpha-tools-q8_2f.cmf
 - Fichero f16 con herramientas: https://huggingface.co/infosave/Embryo-340M-cmf/resolve/main/embryo-340m-alpha-tools-f16.cmf
-- Fichero q8_2f del nucleo: https://huggingface.co/infosave/Embryo-340M-cmf/resolve/main/embryo-340m-alpha-q8_2f.cmf
-- Fichero f16 del nucleo: https://huggingface.co/infosave/Embryo-340M-cmf/resolve/main/embryo-340m-alpha-f16.cmf
+- Fichero q8_2f sin herramientas: https://huggingface.co/infosave/Embryo-340M-cmf/resolve/main/embryo-340m-alpha-q8_2f.cmf
+- Fichero f16 sin herramientas: https://huggingface.co/infosave/Embryo-340M-cmf/resolve/main/embryo-340m-alpha-f16.cmf

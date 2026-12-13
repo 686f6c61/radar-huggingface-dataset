@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "yoon-gu/hf-lang-101-ko-bert-small-wiki-nsmc",
+  "slug": "yoon-gu-hf-lang-101-ko-bert-small-wiki-nsmc",
+  "author": "yoon-gu",
+  "url": "https://huggingface.co/yoon-gu/hf-lang-101-ko-bert-small-wiki-nsmc",
+  "created_at": "2026-12-13T11:40:08.000Z",
+  "updated_at": "2026-12-13T11:40:18.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "fill-mask",
+  "library": "transformers",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "fill-mask",
+    "masked-lm",
+    "education",
+    "ko",
+    "license:cc-by-sa-4.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 11483136,
+  "parameters_human": "11.5M",
+  "storage_bytes": 45941024,
+  "storage_human": "46 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

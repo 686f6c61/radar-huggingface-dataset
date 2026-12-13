@@ -2,111 +2,122 @@
 
 ## Resumen
 
-Qwen3.8-27B-opencode-MLX-adapter es un adaptador LoRA en formato mlx-lm para el modelo base Qwen/Qwen3.8-27B, publicado por NetProjects (Internet Projects Ltd). El adaptador es una conversion del LoRA original de harness-hub/Qwen3.8-27B-opencode-adapted, entrenado con aprendizaje por refuerzo (AsyncGRPO en TRL) para convertir al modelo en el motor del agente de programacion OpenCode en tareas de ingenieria de software y terminal.
+Qwen3.8-27B-opencode-MLX-adapter es un adaptador LoRA en formato mlx-lm publicado por NetProjects (Internet Projects Ltd) para el modelo Qwen3.8-27B de Alibaba Cloud. No es un modelo completo, sino la conversión al ecosistema MLX del LoRA que harness-hub entrenó por refuerzo (AsyncGRPO en TRL) para convertir a Qwen3.8-27B en el motor del agente de programación OpenCode. El adaptador tiene rango 32, escala 2.0 (alpha 64) y se aplica sobre las proyecciones q, k, v y o de las 16 capas de atención completa y sobre gate, up y down de las 64 capas del transformer.
 
-El adaptador tiene rango 32, escala 2.0 (alpha 64) y se aplica sobre las proyecciones q, k, v y o de las 16 capas de atencion completa, y sobre gate, up y down de las 64 capas. Los pesos se conservan en float32 original y se transponen al layout de mlx-lm. El repositorio ocupa 638 MB, por lo que se distribuye como adaptador que se monta sobre cualquier build MLX del modelo base, permitiendo alternar entre el modelo base y el adaptador sin duplicar pesos.
+El interés practico del artefacto es doble. Por un lado, permite ejecutar el comportamiento de agente de OpenCode sobre Apple Silicon sin necesidad de fusionar pesos: se carga un build MLX de Qwen3.8-27B y se activa o desactiva el adaptador según convenga. Por otro, el autor reporta mejoras sustanciales sobre el modelo base en tareas de ingeniería de software y terminal, medidas con el pensamiento desactivado, lo que reduce el coste en tokens de forma notable.
 
-La relevancia del artefacto es doble: por un lado, traslada a Apple Silicon un adaptador especializado en agentes de codigo con mejoras publicadas de 35,3% a 51,0% en SWE-bench Pro (hard 51) y de 46,4% a 52,4% en Terminal-Bench 2.1; por otro, demuestra un flujo de conversion reproducible y verificado (256 modulos LoRA con actualizacion identica a `2.0 · B @ A` del fichero original). Esta pensado para desarrolladores que quieran ejecutar el agente OpenCode en local sobre hardware Apple con un unico modelo base y conmutar el adaptador segun la tarea.
+El repositorio pesa 638 MB y contiene únicamente los pesos del LoRA en float32 transpuestos al layout de mlx-lm, junto con la plantilla de chat. Requiere mlx-lm 0.32.2 o superior y un build MLX del modelo base, como mlx-community/Qwen3.8-27B-4bit. La licencia es Apache-2.0, heredada de Qwen3.8-27B y del adaptador original de harness-hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador) sobre transformer Qwen3.8-27B; rango 32, escala 2.0 (alpha 64) |
-| Parametros totales | no disponible (adaptador de 638 MB; el modelo base Qwen3.8-27B no detalla parametros en la informacion disponible) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (depende del modelo base Qwen3.8-27B) |
-| Tipos de cuantizacion | adaptador en float32; builds merged disponibles en 4-bit, 6-bit, 8-bit y bf16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer Qwen3.8-27B; formato mlx-lm |
+| Parametros totales | No disponible (el adaptador pesa 638 MB en float32; el modelo base Qwen3.8-27B tiene 27B según su denominación) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen3.8-27B) |
+| Tipos de cuantizacion | El adaptador se distribuye en float32; los builds fusionados del autor ofrecen 3, 4, 6 y 8 bits más bf16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | adaptador mlx-lm (layout MLX, pesos float32); builds merged en formato MLX |
+| Formato de pesos | Safetensors en layout mlx-lm (adaptador); los builds fusionados están en formato MLX |
+| Rango del LoRA | 32 |
+| Escala / alpha | 2.0 / 64 |
+| Modulos adaptados | q, k, v, o de las 16 capas de atención completa; gate, up, down de las 64 capas |
+| Tamano del repositorio | 0.7 GB |
+| Libreria | mlx (mlx-lm >= 0.32.2) |
+| Modelo base | harness-hub/Qwen3.8-27B-opencode-adapted (revision b4171c0) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 con escala 2.0 (alpha 64) que se inserta en las proyecciones q, k, v y o de las 16 capas de atencion completa del modelo base y en gate, up y down de las 64 capas. Los pesos se conservan en float32 original y se transponen al layout de mlx-lm; la verificacion en mlx-lm 0.32.2 sobre mlx-community/Qwen3.8-27B-4bit confirma la creacion de exactamente 256 modulos LoRA y que la actualizacion de cada modulo coincide con `2.0 · B @ A` del fichero original de harness-hub.
+El adaptador es un LoRA de rango 32 con escala 2.0 aplicado sobre un transformer Qwen3.8-27B. Los módulos objetivo son las proyecciones de atención q, k, v y o de las 16 capas con atención completa, y las proyecciones gate, up y down de las 64 capas del modelo. En total se generan 256 módulos LoRA. NetProjects verificó que, al cargarlo en mlx-lm, la actualización de cada módulo equivale exactamente a 2.0 · B @ A del fichero original de harness-hub, es decir, es una conversión fiel de layout y no un reentrenamiento.
 
-El entrenamiento del LoRA original lo realizo harness-hub mediante aprendizaje por refuerzo con AsyncGRPO en TRL, orientado a tareas de ingenieria de software y terminal dentro del agente OpenCode. El adaptador publicado por NetProjects no reentrena: solo convierte el LoRA a formato mlx-lm y valida su equivalencia numerica. La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si hubo etapas adicionales de RLHF o DPO mas alla del AsyncGRPO citado.
+El entrenamiento del LoRA original corrió a cargo de harness-hub mediante aprendizaje por refuerzo con AsyncGRPO en TRL, con el objetivo de especializar el modelo como motor del agente OpenCode en tareas de ingeniería de software y de terminal. No se detallan en la información disponible el volumen de tokens, la composición del dataset ni si hubo fases adicionales de SFT o DPO; la model card remite a la ficha del adaptador original para el método y los datos completos. La innovación destacable no está en la arquitectura, sino en el efecto del entrenamiento: con el pensamiento desactivado, el modelo adaptado iguala al base con pensamiento a máximo esfuerzo generando aproximadamente una sexta parte de los tokens.
 
 ## Capacidades
 
-- Generacion de codigo y resolucion de tareas de ingenieria de software en el contexto del agente OpenCode.
-- Ejecucion de tareas de terminal y linea de comandos (Terminal-Bench 2.1).
-- Tool calling y function calling: la verificacion del autor confirma que base 4-bit + adaptador produce una llamada a herramienta bien formada.
-- Razonamiento multi-paso orientado a agentes, con modo thinking desactivable mediante `enable_thinking: false` en la plantilla de chat.
-- Capacidad multimodal image-text-to-text heredada del pipeline declarado en el repositorio.
-- Conmutacion entre modelo base y adaptador sobre un unico build MLX, sin duplicar pesos.
-- Capacidades multilingues: no disponible.
+- Generación de texto conversacional multi-turno sobre el modelo base Qwen3.8-27B.
+- Especialización en tareas de agente de programación: edición de código, resolución de issues y operaciones en terminal.
+- Soporte de tool calling y function calling; el autor verificó que el modelo con el adaptador produce tool calls bien formadas con el pensamiento desactivado.
+- Razonamiento multi-paso orientado a agentes, con modo de pensamiento configurable mediante la plantilla de chat (enable_thinking).
+- Procesamiento de imagen y texto según el pipeline declarado image-text-to-text, heredado del modelo base.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Compatibilidad con el agente OpenCode mediante mlx_lm.server.
+- Conmutación del adaptador sin cambiar de modelo base, lo que permite alternar entre comportamiento general y comportamiento de agente.
 
 ## Casos de uso
 
-- Agente de codigo en local sobre Apple Silicon: montar el adaptador sobre mlx-community/Qwen3.8-27B-4bit y servirlo con `mlx_lm.server` para que OpenCode lo use como backend, manteniendo el flujo de trabajo en la maquina del desarrollador.
-- Resolucion de issues y parches en repositorios: el adaptador esta entrenado especificamente para SWE-bench Pro, por lo que es adecuado para tareas de localizacion de fallos, edicion de ficheros y generacion de parches dentro de un pipeline de agente.
-- Automatizacion de tareas de terminal: uso en scripts de administracion, refactorizacion masiva o generacion de one-liners de shell, aprovechando la mejora medida en Terminal-Bench 2.1.
-- Integracion en pipelines de CI/CD: servir el modelo con `mlx_lm.server` y consumirlo desde herramientas de revision automatica o generacion de tests, con thinking desactivado para reducir el consumo de tokens.
-- Prototipado de agentes con tool calling: validar flujos de function calling y multi-step reasoning antes de desplegar en produccion, gracias a la verificacion de llamadas a herramienta bien formadas.
-- Evaluacion comparativa de adaptadores: usar el mismo modelo base y alternar entre el adaptador opencode y el base para medir el efecto del entrenamiento por refuerzo en tareas concretas.
-- Despliegue con requisitos de memoria ajustados: emplear el build merged de 4-bit (16,3 GB) o 6-bit (23,1 GB) en equipos con memoria unificada limitada, aceptando la perdida de fidelidad documentada.
+- Agente de programación en local sobre macOS: cargando el adaptador sobre mlx-community/Qwen3.8-27B-4bit y sirviéndolo con mlx_lm.server, se obtiene un agente compatible con OpenCode que resuelve tareas de edición y terminal sin salir del portátil.
+- Resolución automática de issues en repositorios: el adaptador está entrenado específicamente para SWE-bench Pro, de modo que encaja en flujos que reciben un issue y un árbol de código y deben producir un parche.
+- Automatización de operaciones en terminal: para tareas de Terminal-Bench, el modelo adaptado genera comandos y secuencias de shell con mayor tasa de éxito que el base, útil en scripts de mantenimiento y diagnóstico.
+- Asistente de CI/CD con tool calling: integrado en un servidor mlx_lm, puede invocar herramientas de build, test y despliegue dentro de un pipeline, con la ventaja de que el modo sin pensamiento reduce el coste por invocación.
+- Prototipado de agentes en Apple Silicon: investigadores que quieran evaluar políticas de agente sin GPU dedicada pueden alternar el adaptador on/off sobre el mismo base para comparar comportamientos.
+- Atención al cliente técnica: con contexto multi-turno y capacidad de invocar herramientas de consulta, puede gestionar conversaciones de soporte que requieran leer documentación o ejecutar comprobaciones.
+- Evaluación comparativa de LoRA: al ser una conversión verificada del adaptador de harness-hub, sirve como referencia para medir el efecto del RL sobre un mismo modelo base en formato MLX.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por harness-hub para el adaptador original, bajo OpenCode con thinking desactivado:
+Resultados publicados por harness-hub para el adaptador original, medidos bajo OpenCode con el pensamiento desactivado:
 
-| Benchmark | Modelo base | Base + adaptador |
+| Benchmark | Modelo base | Con adaptador |
 |---|---|---|
-| SWE-bench Pro (hard 51) | 35,3% | 51,0% |
-| Terminal-Bench 2.1 | 46,4% | 52,4% |
+| SWE-bench Pro (hard 51) | 35.3% | 51.0% |
+| Terminal-Bench 2.1 | 46.4% | 52.4% |
 
-Fidelidad de los builds merged respecto a bf16:
+Calidad de los builds fusionados publicados por NetProjects, comparados con bf16:
 
-| Build | Tamano | Mismo siguiente token que bf16 | KL vs bf16 |
+| Build | Tamano | Mismo siguiente token que bf16 | KL frente a bf16 |
 |---|---|---|---|
-| MLX-6bit (recomendado) | 23,1 GB | 98,7% | 0,0014 |
-| MLX-8bit | 30,0 GB | 99,2% | 0,0004 |
-| MLX-4bit | 16,3 GB | 96,7% | 0,0203 |
-| MLX-bf16 | 55,6 GB | referencia | referencia |
+| MLX-6bit (recomendado) | 23.1 GB | 98.7% | 0.0014 |
+| MLX-8bit | 30.0 GB | 99.2% | 0.0004 |
+| MLX-4bit | 16.3 GB | 96.7% | 0.0203 |
+| MLX-3bit | 13.8 GB | 93.4% | 0.0812 |
+| MLX-bf16 | 55.6 GB | referencia | referencia |
 
-No se han publicado resultados de benchmarks del adaptador en formato MLX mas alla de la verificacion cualitativa (3/3 tareas cortas de codigo superadas y llamada a herramienta bien formada).
+Verificación funcional del adaptador: cargado sobre mlx-community/Qwen3.8-27B-4bit en un MacBook Pro M5 Max (128 GB) con mlx 0.32.4 y mlx-lm 0.32.2, produjo una tool call bien formada y superó 3 de 3 tareas cortas de programación.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: el adaptador solo ocupa 638 MB, pero requiere cargar el modelo base. Con el build 4-bit el consumo ronda los 16,3 GB; con 6-bit, 23,1 GB; con 8-bit, 30,0 GB; con bf16, 55,6 GB.
-- GPU recomendadas: Apple Silicon con memoria unificada suficiente. La verificacion se realizo en un MacBook Pro M5 Max de 128 GB con mlx 0.32.4 y mlx-lm 0.32.2.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente; el build 4-bit (16,3 GB) es el mas accesible. No hay datos de despliegue en GPU NVIDIA en la informacion disponible.
-- Opciones de despliegue: mlx-lm (version >= 0.32.2) mediante `mlx_lm.generate`, API Python `load`/`generate` y `mlx_lm.server` para servir el modelo a OpenCode.
-- Latencia y throughput: no disponible. La model card solo indica que con thinking desactivado el modelo genera aproximadamente una sexta parte de los tokens del base con thinking al maximo esfuerzo, manteniendo resultados equivalentes.
+- El adaptador por sí solo ocupa 638 MB, pero requiere cargar un build MLX completo de Qwen3.8-27B.
+- VRAM o memoria unificada estimada según el build del base: unos 16.3 GB en 4 bits, 23.1 GB en 6 bits, 30.0 GB en 8 bits y 55.6 GB en bf16, más el espacio del adaptador y del contexto.
+- En Apple Silicon, encaja en equipos con memoria unificada de 24 GB o más en 4 bits; 32 GB o más para 6 bits; 48 GB o más para 8 bits. El autor lo validó en un M5 Max de 128 GB.
+- GPU dedicadas: no se documentan requisitos para CUDA, ya que el formato es MLX y está pensado para Apple Silicon. Para NVIDIA habría que recurrir al adaptador original de harness-hub en formato PEFT.
+- Despliegue: mlx-lm (generate, API de Python o mlx_lm.server). No aplica llama.cpp, Ollama, vLLM ni TGI para este artefacto concreto.
+- Latencia y throughput: no disponibles en la información proporcionada. El autor indica que los builds fusionados son ligeramente más rápidos que la combinación base más adaptador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-opencode-MLX-adapter (este) | adaptador sobre Qwen3.8-27B | no disponible | SWE-bench Pro 51,0%; Terminal-Bench 2.1 52,4% | Apache-2.0 | Hugging Face, formato MLX |
-| Qwen/Qwen3.8-27B (base) | no disponible | no disponible | SWE-bench Pro 35,3%; Terminal-Bench 2.1 46,4% | Apache-2.0 | Hugging Face |
-| harness-hub/Qwen3.8-27B-opencode-adapted (LoRA original) | adaptador sobre Qwen3.8-27B | no disponible | mismos resultados publicados | Apache-2.0 | Hugging Face |
-| netprojects/Qwen3.8-27B-opencode-MLX-6bit (merged) | modelo fusionado | no disponible | 98,7% mismo siguiente token que bf16 | Apache-2.0 | Hugging Face |
+| Qwen3.8-27B-opencode-MLX-adapter (este) | LoRA sobre 27B | No disponible | Agente de código y terminal | Apache-2.0 | MLX |
+| harness-hub/Qwen3.8-27B-opencode-adapted | LoRA sobre 27B | No disponible | Agente de código y terminal | Apache-2.0 | PEFT |
+| netprojects/Qwen3.8-27B-opencode-adapted-MLX-6bit | 27B fusionado | No disponible | Agente de código y terminal | Apache-2.0 | MLX |
+| Qwen/Qwen3.8-27B (base) | 27B | No disponible | Propósito general | Apache-2.0 | Safetensors |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+La diferencia principal frente al adaptador original de harness-hub es el formato: este está transpuesto al layout de mlx-lm y verificado módulo a módulo. Frente a los builds fusionados del mismo autor, la ventaja es la flexibilidad de activar y desactivar el LoRA sobre un único base; la desventaja es un ligero coste de rendimiento y la necesidad de gestionar dos artefactos.
 
 ## Limitaciones y advertencias
 
-- El adaptador no es un modelo autonomo: requiere cargar el modelo base Qwen/Qwen3.8-27B en formato MLX, lo que implica el coste de memoria del base completo.
-- Los resultados de SWE-bench Pro y Terminal-Bench 2.1 corresponden al adaptador original de harness-hub; la model card no publica una reevaluacion independiente del adaptador convertido a MLX.
-- El rendimiento esta optimizado para el agente OpenCode y tareas de codigo/terminal; fuera de ese dominio no hay garantias de mejora frente al base.
-- Thinking desactivado es la configuracion recomendada por el autor; activarlo puede cambiar el comportamiento y el consumo de tokens.
-- Los builds merged cuantizados introducen perdida de fidelidad medible (KL 0,0203 en 4-bit frente a 0,0014 en 6-bit), relevante en tareas sensibles a la precision.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
-- Idiomas soportados: no disponible.
-- Licencia Apache-2.0 permite uso comercial, pero el autor declara no estar afiliado a Hugging Face, harness-hub ni Alibaba; conviene revisar el NOTICE y los terminos del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion por terceros.
+- No es un modelo autónomo: sin un build MLX de Qwen3.8-27B no se puede ejecutar.
+- Solo funciona en el ecosistema MLX (Apple Silicon); no es portable a CUDA sin reconvertir al formato PEFT original.
+- El adaptador está especializado en tareas de agente de programación; su uso como modelo conversacional general puede degradar el comportamiento respecto al base.
+- Los benchmarks reportados provienen del autor del adaptador original (harness-hub) y se midieron bajo OpenCode con el pensamiento desactivado; no hay evaluación independiente en la información disponible.
+- El modo de pensamiento debe permanecer desactivado para reproducir los resultados publicados; activarlo cambia el perfil de latencia y tokens.
+- Riesgo de alucinación inherente al modelo base, especialmente en la generación de parches de código y comandos de terminal que deben validarse antes de ejecutarse en producción.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Limitaciones de idioma: no disponibles; la ficha del adaptador no documenta cobertura lingüística.
+- La licencia Apache-2.0 permite uso comercial, pero el aviso NOTICE obliga a mantener la atribución a harness-hub y al equipo de Qwen (Alibaba Cloud).
+- NetProjects declara no estar afiliado a Hugging Face, harness-hub ni Alibaba; el soporte del artefacto depende del publicador.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/netprojects/Qwen3.8-27B-opencode-MLX-adapter
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Adaptador original: https://huggingface.co/harness-hub/Qwen3.8-27B-opencode-adapted
-- Build merged 6-bit (recomendado): https://huggingface.co/netprojects/Qwen3.8-27B-opencode-MLX-6bit
-- Build merged 8-bit: https://huggingface.co/netprojects/Qwen3.8-27B-opencode-MLX-8bit
-- Build merged 4-bit: https://huggingface.co/netprojects/Qwen3.8-27B-opencode-MLX-4bit
-- Build merged bf16: https://huggingface.co/netprojects/Qwen3.8-27B-opencode-MLX-bf16
-- OpenCode: https://opencode.ai
-- Perfil de NetProjects en Hugging Face: https://huggingface.co/netprojects
-- Sitio de NetProjects: https://netprojects.com
+- Repositorio del adaptador: https://huggingface.co/netprojects/Qwen3.8-27B-opencode-MLX-adapter
+- Adaptador original de harness-hub: https://huggingface.co/harness-hub/Qwen3.8-27B-opencode-adapted
+- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- Build fusionado 6 bits (recomendado): https://huggingface.co/netprojects/Qwen3.8-27B-opencode-adapted-MLX-6bit
+- Build fusionado 8 bits: https://huggingface.co/netprojects/Qwen3.8-27B-opencode-adapted-MLX-8bit
+- Build fusionado 4 bits: https://huggingface.co/netprojects/Qwen3.8-27B-opencode-adapted-MLX-4bit
+- Build fusionado 3 bits: https://huggingface.co/netprojects/Qwen3.8-27B-opencode-adapted-MLX-3bit
+- Build fusionado bf16: https://huggingface.co/netprojects/Qwen3.8-27B-opencode-adapted-MLX-bf16
+- Agente OpenCode: https://opencode.ai
+- Perfil del publicador en Hugging Face: https://huggingface.co/netprojects
+- Sitio web del publicador: https://netprojects.com

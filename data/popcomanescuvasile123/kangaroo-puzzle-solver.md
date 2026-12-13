@@ -2,115 +2,114 @@
 
 ## Resumen
 
-KangarooPy (publicado en Hugging Face como `Popcomanescuvasile123/kangaroo-puzzle-solver`) no es un modelo de inteligencia artificial, sino una herramienta de criptoanalisis: un solver del problema del logaritmo discreto en curva eliptica (ECDLP) sobre la curva secp256k1, implementado en Python puro y basado en el metodo de Pollard's Kangaroo (tambien llamado metodo lambda). El autor lo presenta como utilidad para resolver exclusivamente "puzzle-uri publice sanctionate", es decir, retos publicos de Bitcoin en los que el creador ha publicado de forma deliberada la clave publica y el intervalo que contiene la clave privada. No hay, por tanto, pesos, tokenizador, arquitectura transformer ni proceso de entrenamiento asociados.
+KangarooPy es un solver de ECDLP (problema del logaritmo discreto sobre curvas elípticas) implementado en Python puro que aplica el algoritmo de Pollard's Kangaroo (también conocido como método lambda) sobre la curva secp256k1. El modelo, publicado por el usuario Popcomanescuvasile123 en Hugging Face, no es un modelo de lenguaje ni una red neuronal: es una herramienta de criptoanálisis empaquetada como repositorio, orientada a resolver puzzles públicos de Bitcoin en los que el creador ha publicado deliberadamente el intervalo y la clave pública.
 
-El problema que aborda es concreto: dada una clave publica `P = k·G` sobre secp256k1 y un intervalo conocido `[a, b)` de anchura `W = b − a`, recuperar `k` mediante la busqueda de colision entre dos "manadas" (tame y wild). Su interes practico esta en el terreno de la investigacion criptografica, la docencia y la validacion de soluciones publicadas de retos, no en el procesamiento de lenguaje natural ni en tareas generativas. La implementacion es deliberadamente didactica y portable: Python puro, multiproceso y con dependencia opcional de `gmpy2`.
+La relevancia de la pieza es acotada y muy específica. No sirve para generación de texto, razonamiento, código, visión ni ninguna tarea de IA. Su utilidad práctica se limita a la resolución de retos criptográficos sancionados, como las Bitcoin Puzzle Transactions, donde el rango de búsqueda y la clave pública son datos públicos por diseño. El autor insiste en la model card en que el solver no puede descubrir claves privadas de monederos ajenos a partir de una dirección, algo que califica de matemáticamente imposible y de robo.
 
-La relevancia actual del artefacto es limitada y muy acotada. El repositorio acumula 0 descargas y 1 "like" en el momento de la consulta, no declara licencia, no declara idiomas y la fecha de creacion registrada (2026-10-04) es posterior a la fecha de actualizacion, un dato anomalo que conviene tratar con cautela. Ademas, el propio autor reconoce en su documentacion que el rendimiento en Python puro sobre CPU hace inviables los intervalos grandes: a partir de 2^84 bits de anchura se requieren implementaciones en CUDA.
+El repositorio incluye un núcleo criptográfico con verificación contra cuatro vectores reales on-chain (puzzles #85, #105, #110 y #115), un autotest end-to-end y una interfaz de línea de comandos con subcomandos `verify`, `selftest`, `solve`, `puzzles` y `fetchpub`. No se dispone de información sobre arquitectura de modelo, parámetros, contexto ni licencia, por lo que los apartados propios de una ficha de modelo de IA se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica. No es una red neuronal: es un solver de ECDLP sobre secp256k1 basado en el metodo Pollard's Kangaroo (lambda), con dos manadas (tame/wild), puntos distinguidos y saltos de distribucion geometrica |
-| Parametros totales | No disponible (no existen pesos; el artefacto es codigo fuente, `kangaroo_solver.py`) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica. El parametro relevante es la anchura del intervalo de busqueda `W = b − a`, expresada en bits |
+| Arquitectura | No aplica (herramienta de criptoanálisis, no red neuronal); algoritmo Pollard's Kangaroo sobre secp256k1 en Python puro |
+| Parametros totales | No disponible (no es un modelo de parámetros) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica |
 | Tipos de cuantizacion | No aplica (no hay pesos que cuantizar) |
-| Idiomas soportados | No disponible. La model card esta redactada en rumano; la interfaz CLI no documenta idiomas |
-| Licencia | No disponible (la model card no especifica licencia) |
-| Formato de pesos | No aplica. El artefacto se distribuye como codigo Python ejecutable (`kangaroo_solver.py`), no como safetensors/GGUF |
+| Idiomas soportados | No disponible (la documentación está en rumano; la CLI usa identificadores en inglés) |
+| Licencia | No disponible |
+| Formato de pesos | No aplica (código Python, no pesos) |
 
 ## Arquitectura y entrenamiento
 
-No existe entrenamiento. El artefacto implementa un algoritmo determinista de busqueda criptografica. El metodo sigue el pseudocodigo de JeanLucPons/Kangaroo: se generan dos manadas de "canguros", una tame que parte de `d·G` con `d ∈ [a, b)` y otra wild que parte de `P + d·G` con `d ∈ [−W/2, W/2)`. Cada canguro realiza saltos cuya longitud se elige de forma determinista a partir de la coordenada `x` del punto actual, empleando un conjunto de 256 saltos con distribucion geometrica y media aproximada de `√W/2`. Cuando un canguro cae en un punto distinguido (definido como `x % 2^dp == 0`), su posicion se comparte entre procesos. La colision entre una trayectoria tame y una wild permite recuperar el candidato `k ∈ {±(d_t − d_w), ±(d_t + d_w)}`, que se filtra contra el intervalo y se verifica comprobando `k·G == pubkey`.
+No hay arquitectura de red neuronal ni proceso de entrenamiento. El núcleo implementa el algoritmo de Pollard's Kangaroo siguiendo el pseudocódigo de JeanLucPons/Kangaroo. Utiliza dos manadas: una tame que recorre `d·G` con `d ∈ [a, b)` y una wild que recorre `P + d·G` con `d ∈ [−W/2, W/2)`, donde `W` es la anchura del intervalo. Cada manada ejecuta 256 saltos con distribución geométrica y media aproximada de `√W/2`, elegidos de forma determinista a partir de la coordenada `x`.
 
-Las optimizaciones tecnicas declaradas son tres: la inversion modular por lotes mediante el truco de Montgomery, que reduce a una sola inversion por paso de manada; el uso de multiprocessing con un proceso por nucleo; y el soporte opcional de `gmpy2` para acelerar la aritmetica de enteros grandes. El coste teorico de la busqueda es de aproximadamente `2,1·√W` pasos. No se documenta el numero de lineas de codigo, ni dependencias en version, ni cobertura de tests mas alla de los comandos `verify` y `selftest` descritos en la model card.
+Los puntos distinguidos (`x % 2^dp == 0`) se comparten entre procesos, y la inversión modular se realiza por lotes mediante el truco de Montgomery, con una sola inversión por paso de manada. Cuando se produce una colisión entre tame y wild, se calculan los candidatos `k ∈ {±(d_t−d_w), ±(d_t+d_w)}`, se filtra por intervalo y se verifica con `k·G == pubkey`. El paralelismo se apoya en multiprocessing (un proceso por núcleo) y opcionalmente en gmpy2 para acelerar la aritmética modular.
 
 ## Capacidades
 
-- Resolucion de ECDLP sobre secp256k1: recupera la clave privada `k` a partir de una clave publica conocida y un intervalo acotado `[a, b)`.
-- Modo `verify`: valida el nucleo criptografico y el parseo de claves publicas contra cuatro vectores reales de la cadena (puzzles #85, #105, #110 y #115).
-- Modo `selftest`: genera una `k` sintetica dentro de un intervalo, deriva su clave publica y comprueba que el solver la recupera exactamente (probado a 32, 36 y 40 bits).
-- Modo `solve` con parametros `--puzzle`, `--pubkey`, `--bits`, `--a`, `--b` y `--threads`.
-- Modo `puzzles`: lista el catalogo de retos conocidos incorporado en la herramienta.
-- Paralelizacion por multiprocessing, con un proceso por nucleo.
-- Aceleracion opcional mediante `gmpy2`.
-- Capacidades que NO posee: generacion de texto, razonamiento, codigo, matematicas generales, vision, audio, tool calling, function calling, comportamiento agentico ni capacidades multilingues. No es un modelo de aprendizaje automatico.
+- Resolución de ECDLP sobre secp256k1 para intervalos con clave pública conocida y rango publicado.
+- Verificación de soluciones contra claves públicas on-chain (puzzles #85, #105, #110 y #115 reproducidos correctamente).
+- Autotest end-to-end con claves sintéticas de 32, 36 y 40 bits, recuperadas exactamente.
+- Subcomando `puzzles` para listar retos conocidos.
+- Subcomando `fetchpub` para consultar el estado de un puzzle y obtener su clave pública a partir de una dirección.
+- Cálculo de candidatos a clave privada mediante colisión tame/wild y filtrado por intervalo.
+- Ejecución multiproceso con un proceso por núcleo.
+- No dispone de tool calling, razonamiento multi-paso, capacidades multilingües, visión, audio ni modo thinking, al no ser un modelo de IA.
 
 ## Casos de uso
 
-- Investigacion sobre ECDLP en secp256k1: permite medir empiricamente la constante de proporcionalidad del metodo lambda frente al valor teorico `2,1·√W` en intervalos pequenos (hasta 2^40 bits), util para validar modelos de coste.
-- Validacion de soluciones publicadas de retos: el comando `verify` reproduce las claves publicas on-chain de los puzzles #85, #105, #110 y #115, lo que sirve para comprobar la correccion del nucleo secp256k1 y del parseo de claves.
-- Docencia y divulgacion criptografica: el modo `selftest` con `--bits 40` recupera una clave en unos 8 segundos con 2,6 millones de pasos, un escenario reproducible en un portatil para explicar puntos distinguidos, colisiones y el truco de Montgomery en el aula.
-- Verificacion de correspondencia clave publica / clave privada: dado un par conocido y un intervalo, la herramienta confirma si la clave privada esta efectivamente en ese rango, algo util en auditorias de esquemas con espacio de claves reducido (por ejemplo, claves generadas con entropia insuficiente).
-- Pruebas de referencia (benchmarking) para desarrolladores que escriben sus propios solvers: la tasa declarada de aproximadamente 315.000 pasos por segundo en 2 nucleos sirve como linea base para comparar implementaciones en C, Rust o CUDA.
-- Retos CTF y ejercicios de criptografia aplicada: cualquier reto que publique una clave publica y un intervalo acotado de hasta 2^52 bits (unos 11 minutos por nucleo) es resoluble de forma practica.
-- Analisis de viabilidad de ataques: la tabla de tiempos estimados por anchura de intervalo permite argumentar por que un espacio de claves de 2^256 bits es inabordable con este metodo.
+- Resolución de puzzles públicos de Bitcoin: con el intervalo y la clave pública publicados por el creador, el solver ejecuta la búsqueda y verifica el resultado con `k·G == pubkey`. Adecuado para retos de hasta 40-48 bits en CPU.
+- Verificación de soluciones conocidas: el subcomando `verify` reproduce las claves públicas de puzzles ya resueltos (#85, #105, #110, #115) y confirma que el núcleo secp256k1 y el parseo de claves funcionan contra datos reales.
+- Validación de implementaciones propias: el autotest con claves sintéticas de 32, 36 y 40 bits permite comprobar de extremo a extremo que una variante o modificación del algoritmo recupera la clave exacta.
+- Docencia y estudio de criptografía de curvas elípticas: el código ilustra el algoritmo de Pollard's Kangaroo, los puntos distinguidos, el truco de Montgomery y la verificación de colisiones en un caso concreto y reproducible.
+- Análisis de viabilidad de retos: la tabla de tiempos estimados por anchura de intervalo (de 2^36 en segundos a 2^84 o más en años) permite decidir si un objetivo es abordable en CPU o requiere GPU.
+- Monitorización de nuevos retos comunitarios: el flujo `fetchpub` seguido de `solve` permite comprobar el estado de un puzzle y lanzar la búsqueda cuando aparece un objetivo de 40-70 bits con premio.
+- Pruebas de estrés de infraestructura CPU: el solver sirve como carga de trabajo intensiva en aritmética modular para medir rendimiento de máquinas y contenedores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de modelos de lenguaje (no aplica: no es un modelo de IA). La model card si incluye mediciones de rendimiento criptografico en un entorno "sandbox cpu-basic" con 2 nucleos:
+Los datos publicados en la model card son medidas del propio autor en un sandbox `cpu-basic` con 2 núcleos:
 
 | Prueba | Resultado |
 |---|---|
 | `verify` con 4 vectores reales (#85, #105, #110, #115) | PASS |
-| `selftest` a 32 bits | PASS, clave recuperada exactamente |
-| `selftest` a 36 bits | PASS, clave recuperada exactamente |
-| `selftest` a 40 bits | PASS en 8 s, 2,6 millones de pasos (teoria: 2,1·√W ≈ 1,5 millones) |
-| Velocidad medida | ~315.000 pasos/s con 2 nucleos |
+| `selftest` 32 bits | PASS, clave recuperada exactamente |
+| `selftest` 36 bits | PASS, clave recuperada exactamente |
+| `selftest` 40 bits | PASS en 8 s, 2,6 M pasos (teoría: 2,1·√W ≈ 1,5 M) |
+| Velocidad | ~315 000 pasos/s en 2 núcleos |
 
-Tiempos estimados por anchura de intervalo declarados por el autor, por nucleo:
+Estimaciones de tiempo por núcleo según la anchura del intervalo `W`:
 
-| Anchura del intervalo (W) | Tiempo estimado |
+| Anchura W | Tiempo estimado por núcleo |
 |---|---|
-| 2^36 | Segundos |
+| 2^36 | segundos |
 | 2^40 | ~10 s |
 | 2^44 | ~1 min |
 | 2^48 | ~3 min |
 | 2^52 | ~11 min |
-| 2^60 | ~3 h |
-| 2^84 o superior (por ejemplo, puzzle #85) | Anos; requiere CUDA (RCKangaroo o JeanLucPons/Kangaroo) |
+| 2^60 | ~3 horas |
+| 2^84 o más | años, requiere CUDA (RCKangaroo) |
+
+No se han publicado resultados de benchmarks frente a otros modelos de IA en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia: no aplica; no hay modelo que ejecutar, sino un script Python.
-- CPU: el autor reporta mediciones con 2 nucleos (entorno "cpu-basic"). Al usar multiprocessing, el rendimiento escala con el numero de nucleos, aunque no se documenta la curva de escalado.
-- Memoria RAM: no disponible.
-- GPU: no se requiere GPU para los intervalos pequenos (hasta 2^52 bits). Para 2^84 bits o mas el propio autor indica que es necesario recurrir a implementaciones CUDA, en concreto RCKangaroo o JeanLucPons/Kangaroo.
-- GPU recomendadas: no disponible en la informacion proporcionada. La model card no especifica modelos de GPU ni VRAM.
-- Viabilidad en GPU de consumo: no disponible. Solo se afirma que las implementaciones CUDA alternativas son necesarias para intervalos grandes.
-- Opciones de despliegue: ejecucion directa como script (`python kangaroo_solver.py <comando>`). No hay soporte documentado para vLLM, llama.cpp, Ollama, TGI ni ningun servidor de inferencia, ya que no se trata de un modelo de pesos.
-- Latencia y throughput: ~315.000 pasos/s con 2 nucleos; `selftest` de 40 bits completo en 8 s con 2,6 millones de pasos.
+- VRAM estimada: no aplica; la herramienta se ejecuta en CPU.
+- GPU recomendadas: no aplica para esta implementación en Python puro; para intervalos de 2^84 o más el autor remite a RCKangaroo con CUDA.
+- Cabe en cualquier CPU consumer: el autor reporta ejecución en un sandbox con 2 núcleos.
+- Opciones de despliegue: ejecución directa con Python (`python kangaroo_solver.py`), con gmpy2 opcional para acelerar la aritmética modular y multiprocessing para escalar por núcleo.
+- Latencia y throughput: ~315 000 pasos/s en 2 núcleos; el tiempo total escala con `√W` y con el número de núcleos disponibles.
 
 ## Comparativa con modelos similares
 
-No se trata de un modelo de IA, por lo que la comparacion se establece con otras implementaciones del mismo algoritmo de resolucion de ECDLP. La informacion disponible sobre las alternativas es limitada; los datos no confirmados se marcan como no disponibles.
-
-| Herramienta | Lenguaje / aceleracion | Intervalos factibles | Licencia | Disponibilidad |
+| Herramienta | Tipo | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| KangarooPy (`kangaroo-puzzle-solver`) | Python puro, CPU, multiprocessing, `gmpy2` opcional | Hasta 2^52 bits en minutos; 2^60 en horas; inviable desde 2^84 | No disponible | Hugging Face, 0 descargas, 1 like |
-| JeanLucPons/Kangaroo | C++ con soporte CUDA (segun la model card) | Intervalos grandes (la model card lo cita como alternativa para 2^84+) | No disponible | Repositorio publico en GitHub (citado como referencia del pseudocodigo) |
-| RCKangaroo | CUDA (segun la model card) | Intervalos grandes | No disponible | Repositorio publico en GitHub (citado en la model card) |
-| Implementaciones propias de Pollard's rho | Variable | Menor eficiencia que lambda en intervalos acotados | No disponible | No disponible |
+| KangarooPy (este repositorio) | Python puro, CPU | Pollard's Kangaroo sobre secp256k1 | No disponible | Hugging Face |
+| JeanLucPons/Kangaroo | C++ con soporte GPU | Pollard's Kangaroo sobre secp256k1 | No disponible en la información | Repositorio público citado en la model card |
+| RCKangaroo | CUDA | Pollard's Kangaroo sobre secp256k1 | No disponible en la información | Repositorio público citado en la model card |
+| keyhunt | CPU/GPU | Búsqueda de claves para BTC y Ethereum | No disponible en la información | Repositorio público citado en la model card |
+
+La comparación con modelos de IA no aplica: no es un modelo de lenguaje ni una red neuronal, por lo que no procede contrastar parámetros, contexto o benchmarks con alternativas de esa categoría.
 
 ## Limitaciones y advertencias
 
-- Naturaleza del artefacto: no es un modelo de lenguaje ni una red neuronal. Cualquier expectativa de generacion de texto, razonamiento o tool calling es incorrecta.
-- Licencia ausente: la model card no declara licencia alguna, lo que impide determinar si el uso comercial esta permitido. Antes de reutilizar el codigo hay que contactar con el autor.
-- Riesgo legal y etico: la herramienta resuelve ECDLP sobre secp256k1. Aunque el autor afirma que solo funciona con clave publica e intervalo conocidos y autorizados, la posesion y el uso de software de recuperacion de claves privadas puede estar sujeto a restricciones legales segun la jurisdiccion. El propio autor subraya que descubrir la clave privada de un monedero ajeno a partir de su direccion es matematicamente imposible (2^256 posibilidades) y constituye robo.
-- Alcance criptografico: la busqueda requiere que la clave publica sea conocida. Las direcciones de las que solo se conoce el hash160 (sin pubkey revelada on-chain) no son abordables con kangaroo.
-- Escalabilidad: en Python puro sobre CPU, los intervalos de 2^84 bits o superiores son inviables (anos de computo). Los puzzles grandes no resueltos (#120 y posteriores) quedan fuera de alcance.
-- Madurez del proyecto: 0 descargas y 1 like, sin historial de mantenimiento, sin issues ni tests mas alla de `verify` y `selftest`. No hay garantia de soporte.
-- Anomalia en los metadatos: la fecha de creacion registrada (2026-10-04) es posterior a la de actualizacion (2026-10-04T22:34:25 frente a 22:34:23), un detalle que sugiere metadatos poco fiables.
-- Rendimiento declarado no verificado de forma independiente: los 315.000 pasos/s y los tiempos por anchura de intervalo proceden exclusivamente de la model card del autor y no se han contrastado con una reproduccion externa.
-- Ausencia de auditoria de seguridad: no se documenta revision del codigo por terceros. La validacion se limita a vectores on-chain y a pruebas sinteticas.
+- No es un modelo de IA: no genera texto, no razona, no escribe código ni procesa imágenes; cualquier uso en ese sentido es inviable.
+- Solo resuelve intervalos con clave pública conocida y rango publicado o autorizado; el autor afirma que descubrir claves privadas a partir de una dirección es matemáticamente imposible y constituye robo.
+- Las direcciones que no son múltiplo de 5 no tienen clave pública asociada y no son resolubles con este método.
+- La complejidad crece como `√W`: los objetivos oficiales pendientes (#140 a #160) requieren del orden de 1,6·10^21 operaciones y son inviables en un portátil; el autor los sitúa en el terreno de granjas de GPU en pool.
+- El rendimiento en Python puro es muy inferior al de implementaciones en C++ o CUDA; para intervalos de 2^84 o más el propio autor remite a RCKangaroo.
+- La licencia no está disponible, por lo que no puede confirmarse el uso comercial ni la redistribución.
+- La documentación está en rumano, lo que puede dificultar su adopción por parte de lectores no familiarizados con el idioma.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, sin señales de validación por parte de la comunidad más allá de las pruebas del propio autor.
+- No se dispone de información sobre sesgos, alucinaciones ni limitaciones de contexto o idioma propias de modelos de lenguaje, porque no aplican a esta herramienta.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Popcomanescuvasile123/kangaroo-puzzle-solver
-- JeanLucPons/Kangaroo (referenciado en la model card como origen del pseudocodigo y alternativa CUDA): https://github.com/JeanLucPons/Kangaroo
-- RCKangaroo (referenciado en la model card como alternativa CUDA): https://github.com/RetiredC/RCKangaroo
-- Paper o documentacion tecnica del metodo Pollard's Kangaroo: no disponible en la informacion proporcionada
-- Demo o espacio interactivo: no disponible
-- Blog del autor: no disponible
+- Repositorio en Hugging Face: https://huggingface.co/Popcomanescuvasile123/kangaroo-puzzle-solver
+- Hilo de Bitcointalk 5517607 (RCKangaroo): https://bitcointalk.org/index.php?topic=5517607
+- Hilo de Bitcointalk 5244940 (JeanLucPons Kangaroo): https://bitcointalk.org/index.php?topic=5244940
+- Hilo de Bitcointalk 5322040 (keyhunt): https://bitcointalk.org/index.php?topic=5322040
+- Repositorio JeanLucPons/Kangaroo: https://github.com/JeanLucPons/Kangaroo
+- Bitcoin Puzzle Transactions: no disponible en la información proporcionada

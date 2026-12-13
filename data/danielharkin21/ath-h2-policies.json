@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "danielharkin21 (daniel harkin) - Hugging Face",
-      "url": "https://huggingface.co/danielharkin21",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 8 hours ago ... published a model 1 day ago ... published a bucket 2 days ago"
-    },
-    {
-      "title": "danielharkin21 (daniel harkin) - Hugging Face",
-      "url": "https://huggingface.co/danielharkin21/models",
-      "snippet": "User profile of daniel harkin on Hugging Face"
-    },
-    {
-      "title": "Grok - GPT",
-      "url": "https://grok.com/",
-      "snippet": "Grok is an AI assistant built by SpaceXAI. Chat, create images, write code, and get real-time answers from the web and X."
-    },
-    {
-      "title": "Which AI Platforms Allow Adult Content? Policy Tracker (2026)",
-      "url": "https://aihaven.com/ai-adult-content-policy-tracker/",
-      "snippet": "A source-verified tracker of adult/NSFW content policies across major AI chatbots, companion apps, image and video generators, voice AI, and app stores. Updated as policies change."
-    },
-    {
-      "title": "LLM Updates (September 2026) - AI Model Releases & Provider Activity",
-      "url": "https://lmmarketcap.com/llm-updates",
-      "snippet": "Track AI model releases, recently added endpoints, and provider update cadence across GPT, Claude, Gemini, DeepSeek, Llama, and 350+ models."
-    }
-  ]
+  "sources": []
 }

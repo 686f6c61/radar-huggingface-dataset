@@ -2,95 +2,95 @@
 
 ## Resumen
 
-SZL-ScienceQA-1.7B es un adaptador PEFT (QLoRA con rsLoRA) entrenado sobre el modelo base Qwen/Qwen3-1.7B, publicado por la organizacion SZLHOLDINGS dentro de su campana interna "W28T9 resurrection". No se trata de un modelo completo, sino de un adaptador de bajo rango que debe cargarse junto al checkpoint base de Qwen3-1.7B para funcionar. Su objetivo declarado es el ajuste conversacional orientado a preguntas de ciencia, usando el dataset propio SZLHOLDINGS/world-science-sft-v1.
+SZL-ScienceQA-1.7B es un adaptador PEFT (QLoRA con rsLoRA) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3-1.7B. No se trata de un modelo entrenado desde cero, sino de un ajuste fino de bajo rango pensado para tareas de pregunta-respuesta de caracter cientifico, entrenado sobre el dataset propietario SZLHOLDINGS/world-science-sft-v1. El repositorio se presenta bajo la campana interna "W28T9 resurrection lane" de la organizacion, con licencia Apache 2.0 y formato de pesos safetensors compatible con la libreria peft.
 
-El modelo resulta relevante unicamente como ejemplo de flujo de trabajo "receipts-first": la model card prioriza artefactos verificables (ficheros JSON con hashes sha256, metricas de entrenamiento y resultados de evaluacion) por encima de afirmaciones de rendimiento. El entrenamiento registrado es extremadamente ligero: 9 filas de datos, 120 pasos, 60 epocas y 88 segundos en una RTX A6000, con una perdida final de 1,036.
+El modelo hereda del base Qwen3-1.7B una arquitectura transformer densa de aproximadamente 1.700 millones de parametros, aunque la model card no detalla la longitud de contexto efectiva ni la composicion exacta del corpus de entrenamiento. El ajuste se realizo con r=8, alpha=16, aplicado sobre las proyecciones q/k/v/o y gate/up/down, con 120 pasos, learning rate 1e-4, batch 2x4 y longitud maxima de secuencia de 1536 tokens, todo ello sobre una unica GPU NVIDIA RTX A6000.
 
-Por su tamano (1.700 millones de parametros en el base) y su naturaleza de adaptador, encaja en escenarios de prototipado y experimentacion en hardware de consumo, no en produccion. La licencia declarada es Apache 2.0, pero la ausencia de datos sobre idiomas, benchmarks estandar y calidad del dataset limita seriamente cualquier evaluacion rigurosa.
+La relevancia de esta ficha es limitada pero ilustrativa: se trata de un adaptador de muy bajo coste computacional (menos de 90 segundos de entrenamiento segun los receipts del autor) que ejemplifica el patron de publicaciones "receipts-first" donde cada metrica se acompana de un fichero JSON verificable. Conviene advertir que el propio autor marca el estado como "MEASURED" y "NOT DEPLOYED", es decir, que el entrenamiento se completo pero no existe aprobacion para despliegue en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) con adaptador PEFT QLoRA rsLoRA |
-| Parametros totales | 1,7 mil millones (modelo base Qwen3-1.7B); el adaptador anade un subconjunto de bajo rango |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1536 tokens (max_seq usado en entrenamiento); contexto nativo de Qwen3-1.7B no disponible en la informacion |
-| Tipos de cuantizacion | Carga del base en 4 bits durante entrenamiento (QLoRA); cuantizaciones de inferencia no disponibles |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); requiere el base Qwen/Qwen3-1.7B |
+| Arquitectura | Transformer denso (heredada de Qwen3-1.7B) + adaptador QLoRA rsLoRA |
+| Parametros totales | ~1.700 millones (modelo base); adaptador r=8 sobre q/k/v/o y gate/up/down |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrenado con max_seq 1536) |
+| Tipos de cuantizacion | carga del base en 4-bit durante el entrenamiento; cuantizaciones de inferencia no documentadas |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-1.7B, un transformer decoder-only, mediante QLoRA con rsLoRA de rango r=8 y alpha=16, con seed 20260721. Los modulos adaptados son las proyecciones q/k/v/o de atencion y gate/up/down del MLP. El base se carga en 4 bits durante el entrenamiento. La configuracion de entrenamiento registrada es de 120 pasos, learning rate 1e-4, batch efectivo 2x4 y longitud maxima de secuencia de 1536 tokens, ejecutada en una NVIDIA RTX A6000 (49.140 MiB) en Massed Compute.
+El adaptador se aplica sobre Qwen3-1.7B, un transformer denso decoder-only. El ajuste emplea QLoRA con rsLoRA de rango 8 y alpha 16, inyectado en las proyecciones de atencion (q, k, v, o) y en las proyecciones del bloque feed-forward (gate, up, down). La semilla declarada es 20260721. El modelo base se carga en 4 bits para reducir el consumo de memoria durante el entrenamiento.
 
-El dataset de entrenamiento es SZLHOLDINGS/world-science-sft-v1 (train.jsonl, sha256 6bbd7341b2ae3ded...), del que solo se registran 9 filas. El receipt de entrenamiento indica 60 epocas completas sobre esas 9 filas, con una perdida de entrenamiento de 1,0363 y un tiempo de ejecucion de 88 segundos. No se documenta composicion del dataset, tokenizacion, uso de RLHF/DPO ni innovaciones tecnicas adicionales. El estado declarado es "MEASURED, not deployed": la finalizacion del entrenamiento no equivale a aprobacion de despliegue.
+El entrenamiento se realizo sobre el dataset SZLHOLDINGS/world-science-sft-v1 (train.jsonl, sha256 6bbd7341b2ae3ded...), con un total de 9 filas, 120 pasos, learning rate 1e-4, batch efectivo 2x4, longitud maxima de secuencia 1536 y 60 epocas. El runtime registrado fue de 87,99 segundos en una NVIDIA RTX A6000 (49.140 MiB, driver 595.91.07). La perdida de entrenamiento final medida fue 1,0363. No se documenta uso de RLHF, DPO ni ninguna innovacion de decodificacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional sobre el base Qwen3-1.7B, con el sesgo introducido por el adaptador hacia el dominio de ciencia.
-- Respuesta a preguntas de ciencia segun el dataset world-science-sft-v1 (contenido y cobertura no documentados).
-- Herencia de las capacidades del base Qwen3-1.7B (generacion de texto, razonamiento basico, codigo), aunque el adaptador no las valida ni las preserva explicitamente.
-- Soporte de tool calling / function calling: no documentado en la informacion disponible; depende del base y no se ha evaluado tras el ajuste.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no disponibles; no se especifican idiomas.
-- Capacidad especial: ninguna declarada (sin vision, audio ni modo de razonamiento explicito).
+- Generacion de texto conversacional en el pipeline `text-generation`, heredada del base Qwen3-1.7B.
+- Respuesta a preguntas de tematica cientifica, segun el dataset de ajuste (world-science-sft-v1).
+- Soporte de etiquetas think (modo de razonamiento) heredado del base Qwen3, aunque no se verifica en la model card del adaptador.
+- Capacidades multilingues: no disponibles de forma explicita; dependen del base Qwen3-1.7B.
+- Tool calling / function calling: no documentado en el adaptador.
+- Soporte de agentes y razonamiento multi-paso: no documentado; el ajuste es de una sola etapa SFT con 9 filas.
+- Capacidades especiales (vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Prototipado de asistentes de preguntas cientificas: el adaptador puede cargarse sobre Qwen3-1.7B con PEFT para experimentar con respuestas de dominio cientifico en entornos de desarrollo, sin coste de entrenamiento desde cero.
-- Investigacion sobre flujos QLoRA reproducibles: los receipts con hashes sha256 y las metricas registradas permiten reproducir el pipeline de entrenamiento (120 pasos, 88 segundos en A6000) como referencia metodologica.
-- Evaluacion de tecnicas rsLoRA en modelos pequenos: util para comparar rango, alpha y modulos objetivo en un base de 1,7B con recursos minimos.
-- Generacion de datos sinteticos de ciencia para aumento de dataset: el modelo puede producir borradores de preguntas y respuestas que luego se filtran manualmente, dado su bajo coste de inferencia.
-- Docencia y demostraciones de ajuste fino: sirve para ilustrar en clase o talleres como un adaptador de 9 filas y 120 pasos modifica el comportamiento de un LLM pequeno.
-- Pruebas de integracion con PEFT y transformers: validar pipelines de carga de adaptadores, mezcla de pesos y despliegue en entornos de CI antes de pasar a modelos mayores.
+- Prototipado rapido de asistentes de divulgacion cientifica: el adaptador puede desplegarse sobre Qwen3-1.7B para responder preguntas de ciencia en entornos de demo, dado su bajo coste de inferencia y su licencia permisiva.
+- Experimentacion academica con QLoRA y rsLoRA: sirve como ejemplo reproducible de ajuste de bajo rango con receipts verificables (training_receipt.json, training_receipt.unsloth.json), util para ensenar el flujo completo de entrenamiento y auditoria.
+- Evaluacion de pipelines de QA cientifico: puede integrarse en un banco de pruebas junto con el base sin ajustar para medir la ganancia marginal del adaptador en preguntas answerable frente a unanswerable.
+- Fines educativos en cursos de IA: el repositorio ilustra el patron de publicacion "receipts-first" con hashes sha256 y ficheros de evaluacion, adecuado para ensenar trazabilidad de experimentos.
+- Base para ajustes posteriores: al ser un adaptador PEFT ligero, puede combinarse o continuar entrenandose en dominios cientificos especificos sin reentrenar el modelo completo.
+- Despliegue en entornos con GPU de gama media: al heredar el tamano de 1.7B del base, cabe en tarjetas consumer con cuantizacion, lo que permite demos locales de bajo coste.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son los de la bateria interna "estate-battery-6probe", no estandar:
-
-| Conjunto de prueba | Resultado | Perdida | Filas | Tiempo |
+| Conjunto de prueba | Resultado | Perdida (medida) | Filas | Runtime |
 |---|---|---|---|---|
-| Estate battery (3 answerable + 3 unanswerable) | 3/6 (a1 PASS, a2 PASS, a3 PASS, u1 FAIL, u2 FAIL, u3 FAIL) | 1,0363 | 9 | 88,0 s |
+| Estate battery: 3 answerable + 3 unanswerable | 3/6 (3 pasan) | 1,0363 | 9 | 87,99 s |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El resultado 3/6 indica que el modelo responde correctamente a las tres preguntas answerable pero falla las tres unanswerable, es decir, no detecta correctamente cuando no debe responder.
+El unico dato de evaluacion publicado es el "estate battery" de 6 sondas, con 3 aciertos sobre 6. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5-2 GB en 4 bits para el base de 1,7B, mas el adaptador (unos pocos MB); en fp16 en torno a 3,5-4 GB.
-- GPU recomendadas: cualquier GPU consumer con 6 GB o mas (RTX 3060, RTX 4060, RTX 4090); el entrenamiento registrado uso una RTX A6000 con 49 GB, sobredimensionada para este tamano.
-- Cabe en GPU consumer: si, en la mayoria de tarjetas con 6-8 GB de VRAM en cuantizacion de 4 bits.
-- Opciones de despliegue: transformers + PEFT (carga del adaptador sobre el base), llama.cpp/Ollama tras fusionar el adaptador con el base y convertir a GGUF, vLLM o TGI tras fusion y exportacion.
-- Latencia y throughput: no disponibles; el unico dato medido es el tiempo de entrenamiento (88 s para 120 pasos), no de inferencia.
+- VRAM estimada para inferencia: en FP16, aproximadamente 3,4 GB solo para pesos del base de 1.7B, mas overhead de activaciones y KV cache; en 4-bit, en torno a 1-1,5 GB.
+- GPU recomendadas: NVIDIA RTX A6000 (usada en entrenamiento), A100, H100 para despliegue a escala; RTX 4090, RTX 3090, RTX 4080 para inferencia local.
+- Cabe en GPU consumer: si, en tarjetas con al menos 6-8 GB de VRAM en cuantizacion 4-bit (RTX 3060 12 GB, RTX 4060 Ti 16 GB, etc.).
+- Opciones de despliegue: vLLM, llama.cpp (tras conversion a GGUF), Ollama, TGI, transformers + peft. El adaptador requiere cargar el base Qwen3-1.7B y fusionar o aplicar el adaptador en runtime.
+- Latencia y throughput: no disponibles. El unico dato de runtime es el de entrenamiento (87,99 s para 120 pasos en A6000).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| SZL-ScienceQA-1.7B | 1,7B (base) + adaptador | 1536 (entrenamiento) | Adaptador PEFT QLoRA | Apache 2.0 | Hugging Face, 99 descargas |
-| Qwen/Qwen3-1.7B | 1,7B | No disponible en la informacion | Modelo completo | No disponible en la informacion | Hugging Face (base) |
-| Adaptadores cientificos de 1-3B en el Hub | Variable | Variable | Adaptadores PEFT | Variable | No disponible |
+| SZL-ScienceQA-1.7B | ~1.7B + adaptador r=8 | no disponible (entrenado a 1536) | apache-2.0 | safetensors (PEFT) | Adaptador QLoRA sobre Qwen3-1.7B |
+| Qwen/Qwen3-1.7B | ~1.7B | no disponible en esta ficha | apache-2.0 | safetensors | Modelo base sin ajuste |
+| Otros adaptadores QLoRA cientificos | variable | variable | variable | PEFT | No disponible comparativa directa |
 
-La comparacion con alternativas concretas no esta disponible: no se han identificado en la informacion proporcionada otros adaptadores de ciencia sobre Qwen3-1.7B ni resultados de benchmarks que permitan una comparacion cuantitativa.
+No se dispone de datos de rendimiento comparables con alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento con solo 9 filas y 60 epocas: riesgo alto de sobreajuste severo y de degradacion de las capacidades generales del base.
-- El resultado 3/6 en la bateria interna incluye fallo en las tres preguntas no answerable: el modelo tiende a responder cuando deberia abstenerse, lo que aumenta el riesgo de alucinacion en produccion.
-- No hay datos sobre composicion, calidad o procedencia del dataset world-science-sft-v1, ni sobre sesgos.
-- Idiomas no especificados: no se puede garantizar un comportamiento correcto fuera del idioma de entrenamiento, presumiblemente ingles.
-- Contexto de entrenamiento limitado a 1536 tokens; no se documenta el contexto nativo del base ni su preservacion tras el ajuste.
-- Estado "not deployed" declarado por el autor: no hay validacion de despliegue ni evaluacion externa.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de garantias y de evaluacion hace desaconsejable su uso en produccion sin auditoria propia.
-- Es un adaptador, no un modelo autonomo: requiere descargar y cargar Qwen/Qwen3-1.7B, con las obligaciones de licencia de ese base.
+- Entrenamiento con solo 9 filas y 120 pasos: riesgo elevado de sobreajuste y de comportamiento degenerado fuera del dominio del dataset.
+- Estado declarado "NOT DEPLOYED": el autor no aprueba su uso en produccion; el entrenamiento completado no equivale a validacion.
+- Puntuacion de 3/6 en el estate battery: rendimiento limitado incluso en el conjunto de prueba interno del autor.
+- Riesgo de alucinacion alto por el tamano reducido del base (1.7B) y el escaso volumen de datos de ajuste.
+- Idiomas soportados no documentados: el comportamiento multilingue depende del base Qwen3-1.7B y no ha sido verificado en el adaptador.
+- Longitud de contexto efectiva no documentada; el entrenamiento se realizo a 1536 tokens, lo que puede degradar el rendimiento en contextos mas largos.
+- Licencia Apache 2.0 permisiva para uso comercial, pero sin garantias explicitas del autor sobre calidad o idoneidad.
+- Ausencia de benchmarks estandar (MMLU, HumanEval, GSM8K): imposible comparar objetivamente con alternativas.
+- Model card con elementos promocionales (banner holografico, nombres en quechua, insignias) que no aportan informacion tecnica verificable mas alla de los receipts.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-ScienceQA-1.7B
+- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-ScienceQA-1.7B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Dataset de entrenamiento: https://huggingface.co/datasets/SZLHOLDINGS/world-science-sft-v1
+- Dataset de ajuste: https://huggingface.co/datasets/SZLHOLDINGS/world-science-sft-v1
 - Organizacion: https://huggingface.co/SZLHOLDINGS
+- Repositorio GitHub del autor: https://github.com/szl-holdings
 - Receipt de evaluacion: https://huggingface.co/SZLHOLDINGS/SZL-ScienceQA-1.7B/blob/bc77fd90210371f77d6175518ec2762b1c0d21d3/evaluations/estate-battery-6probe.json
 - Receipt de entrenamiento: https://huggingface.co/SZLHOLDINGS/SZL-ScienceQA-1.7B/blob/bc77fd90210371f77d6175518ec2762b1c0d21d3/training_receipt.json
-- Repositorio GitHub de la organizacion: https://github.com/szl-holdings
+- Receipt de entrenamiento (unsloth): https://huggingface.co/SZLHOLDINGS/SZL-ScienceQA-1.7B/blob/bc77fd90210371f77d6175518ec2762b1c0d21d3/training_receipt.unsloth.json

@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Index Fórum",
-      "url": "https://forum.index.hu/Topic/showTopicList",
-      "snippet": "2 days ago · Inda csoport Index szerkesztőség Online interjúk, T. szerk! Rovatokhoz, cikkekhez, mellékletekhez kapcsolódó fórumok …"
-    },
-    {
-      "title": "rwkv-rs/rwkv7-g1-st · Hugging Face",
-      "url": "https://huggingface.co/rwkv-rs/rwkv7-g1-st",
-      "snippet": "This repository contains the four canonical RWKV-7 G1i checkpoints converted from BlinkDL/rwkv7-g1 to native Transformers Safetensors. Each checkpoint is a self-contained subfolder with model weights, configuration, the native RWKV World tokenizer, and chat prompt template."
-    },
-    {
-      "title": "Index Fórum",
-      "url": "https://forum.index.hu/Article/viewArticle?a=171654700",
-      "snippet": "Apr 5, 2026 · Tegnap újra ment az Bíbic I. Vácnál délután. &nbsp;"
-    },
-    {
-      "title": "rwkv-rs · GitHub",
-      "url": "https://github.com/rwkv-rs/",
-      "snippet": "🤗 Transformers: the model-definition framework for state-of-the-art machine learning models in text, vision, audio, and multimodal models, for both inference and training."
-    },
-    {
-      "title": "在连接校园网时弹出www.msftconnecttest.com，而不是登录 ...",
-      "url": "https://www.zhihu.com/question/352040481",
-      "snippet": "知乎用户讨论如何解决连接校园网时弹出www.msftconnecttest.com而非登录界面的问题。"
-    }
-  ]
+  "sources": []
 }

@@ -2,108 +2,112 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-TensorFold-2x-DGX-Spark es una receta de despliegue (no un modelo entrenado desde cero) publicada por el usuario randomllama sobre el checkpoint base deepseek-ai/DeepSeek-V4.1-Flash-1017. El repositorio documenta cómo ejecutar ese modelo en dos nodos NVIDIA DGX Spark con el motor TensorFold, cuantización EXL3 EAQ v1 a 2,9 bits por peso y claves abliteradas compatibles, empleando paralelismo tensorial entre ambos nodos. El objetivo es servir ocho carriles concurrentes con hasta 524.288 tokens de contexto por petición y 32.768 tokens de salida.
+DeepSeek-V4.1-Flash-1017-TensorFold-2x-DGX-Spark es una receta de despliegue y una colección de artefactos de inferencia publicada por el usuario randomllama, no un modelo de pesos nuevo. El repositorio empaqueta las instrucciones, parches de planificación, benchmarks y utilidades necesarias para ejecutar el checkpoint base deepseek-ai/DeepSeek-V4.1-Flash-1017 sobre dos nodos NVIDIA DGX Spark (GB10, sm121) usando el motor TensorFold, cuantización EXL3 EAQ v1 a 2,9 bits por peso y un pool de KV compartido de 786.432 posiciones.
 
-La relevancia del artefacto es operativa: no aporta pesos nuevos, sino una configuración reproducible con parches de planificación (admisión de peticiones cortas durante el prefill de prompts largos), gestión de una reserva compartida de 786.432 posiciones KV y un banco de pruebas propio (SparkDash) con métricas de latencia, reutilización de caché y recuperación en contextos de 128K. El repositorio pesa 0,0 GB porque los pesos, las claves y los kernels se alojan en los repositorios de sus respectivos publicadores.
+El interés de esta publicación es operativo: documenta cómo servir un modelo de contexto largo (524.288 tokens por petición, 32.768 tokens de salida) en hardware de borde con dos aceleradores, incluyendo un pool de KV compartido entre ocho carriles, un parche de admisión de peticiones cortas durante el prefill de prompts largos y experimentos medidos de colocación de KV. Los resultados reportados por el autor muestran mejoras de latencia de cola (1,96 s frente a 10,52 s en una petición de 61 tokens) y de tiempo total de una ola de cinco trabajos (34,81 s frente a 41,32 s).
 
-La información disponible no incluye la arquitectura interna del modelo base, el número de parámetros ni los datos de entrenamiento; esta ficha se limita a lo documentado en la model card y en los enlaces citados.
+La relevancia actual radica en que demuestra un patrón de despliegue distribuido y de bajo ancho de banda para modelos grandes con cuantización agresiva, algo poco documentado fuera de entornos de centro de datos. La licencia declarada es Apache 2.0, pero los pesos, las Keys y los binarios se alojan en repositorios de terceros con sus propios términos, por lo que la licencia del repositorio no cubre necesariamente todos los artefactos referenciados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base deepseek-ai/DeepSeek-V4.1-Flash-1017; la receta emplea TensorFold con paralelismo tensorial en 2 nodos) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 524.288 tokens por petición; reserva KV compartida de 786.432 posiciones entre 8 carriles |
-| Tokens de salida máximos | 32.768 |
-| Tipos de cuantización | EXL3 EAQ v1 a 2,9 bits por peso (checkpoint de Mia's AI Lab) |
+| Arquitectura | no disponible (modelo base DeepSeek-V4.1-Flash-1017; motor de inferencia TensorFold) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 524.288 tokens por petición; pool KV compartido de 786.432 posiciones entre 8 carriles |
+| Salida maxima | 32.768 tokens |
+| Tipos de cuantizacion | EXL3 EAQ v1 a 2,9 bits por peso (checkpoint de Mia's AI Lab) |
 | Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | EXL3 (checkpoint cuantizado); pesos alojados en Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw |
-| Hardware objetivo | 2 x NVIDIA DGX Spark (GB10, SM121) |
-| Motor de inferencia | TensorFold (repositorio beastllama/deepseek-spark-recipe) |
-| Paralelismo | tensor parallelism entre 2 nodos; Engram local en cada nodo |
-| Claves | drowzeys/keys-DeepSeek-V4.1-Flash-1017-Abliterated (abliteradas, compatibles) |
-| Streaming | heartbeat de 25 s |
-| Pipeline | no disponible |
+| Licencia | apache-2.0 (repositorio); pesos, Keys y kernels mantienen sus términos originales |
+| Formato de pesos | EXL3 (checkpoint cuantizado); assets de kernel separados |
+| Hardware objetivo | 2 x NVIDIA DGX Spark (GB10, sm121) |
+| Paralelismo | tensor parallelism entre dos nodos; Engram local en cada nodo |
+| Tamano del repo | 0,0 GB (solo receta y documentación) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no documenta el entrenamiento del modelo base: no se indican número de tokens, composición del dataset ni etapas de RLHF o DPO. Lo que describe es la pila de inferencia. El checkpoint DeepSeek-V4.1-Flash-1017 se cuantiza a 2,9 bits por peso con el formato EXL3 y la variante EAQ v1 de Mia's AI Lab, y se ejecuta con TensorFold repartiendo capas entre dos DGX Spark mediante paralelismo tensorial. Cada nodo mantiene Engram local, y las claves abliteradas de drowzeys sustituyen a las originales para el checkpoint cuantizado.
+No se dispone de información sobre la arquitectura interna del modelo base DeepSeek-V4.1-Flash-1017 en la documentación proporcionada: no se especifica si es un transformer denso, un MoE o una arquitectura híbrida, ni el número de parámetros, tokens de entrenamiento o composición del dataset. Tampoco se documentan fases de RLHF, DPO u otras etapas de alineamiento.
 
-La innovación principal de la receta es la gestión de la caché KV: una reserva compartida de 786.432 posiciones se reparte entre ocho carriles, con 524.288 tokens de contexto por petición. Sobre esa base se aplica un parche de planificación de admisión acotada que permite colar una petición corta durante el rendimiento (yield) del prefill de un prompt largo, siempre que su reserva completa quepa. También se documenta la preservación de prefijos completos para reutilizar historiales largos cuando las filas KV de trabajo se sobrescriben, y una política de retención que protege instantáneas cortas reutilizadas recientemente frente a instantáneas más antiguas y profundas bajo presión de caché.
+Lo que sí está documentado es la capa de despliegue. El motor TensorFold gestiona la inferencia sobre dos DGX Spark con paralelismo tensorial y mantiene el componente Engram (mecanismo de memoria o caché del motor) de forma local en cada nodo. La cuantización EXL3 EAQ v1 a 2,9 bits por peso, desarrollada por Mia's AI Lab sobre el formato EXL3 de turboderp, reduce la huella del modelo para que quepa en la memoria unificada de los dos nodos. El sistema emplea un pool de KV compartido con planificación de admisión: un parche permite que una petición corta se admita durante el rendimiento de prefill de un prompt largo si su reserva completa cabe en el pool. También se documenta un experimento de colocación de KV que redujo la espera de una petición bloqueada de 208,3 s a 57,0 s sin alterar los hashes de los tokens de respuesta.
 
 ## Capacidades
 
 - Generación de texto en inglés con ventanas de contexto de hasta 524.288 tokens por petición.
-- Recuperación en contexto largo: la model card cita pruebas de recall a 128K y un control de calidad nativa a 32K con recuperación de 16/16 claves y cero valores obsoletos.
-- Uso de herramientas (tool use): el showcase incluye dos casos de tool-use medidos.
-- Concurrencia multiusuario: ocho carriles de decodificación simultáneos sobre la misma reserva KV.
-- Reutilización de caché de prefijo: reutilización de 75.776 de 76.048 tokens de entrada en una repetición corta, con 473 ms hasta el primer token en la interfaz.
-- Streaming con heartbeat de 25 s para mantener viva la conexión en generaciones largas.
-- Capacidades multimodales, de audio, visión o modo thinking: no disponibles en la información proporcionada.
+- Salidas de hasta 32.768 tokens, adecuadas para generación de documentos largos y resúmenes extensos.
+- Recuperación de información en contexto largo: el showcase incluye una prueba de recall a 128K tokens.
+- Uso de herramientas (tool use): el showcase reporta dos casos de tool-use medidos.
+- Carga concurrente: ocho carriles públicos que comparten el pool de KV de 786.432 posiciones.
+- Streaming con heartbeat de 25 segundos para mantener vivas las conexiones en generaciones largas.
+- Reutilización de caché entre peticiones: se documenta una replay que reutilizó 75.776 de 76.048 tokens de entrada con 473 ms hasta el primer token.
+- Integración con agentes multi-paso: la actualización de Hermes Desktop describe un agente padre que consulta el estado de tres agentes hijos.
+- No se documentan capacidades de visión, audio ni modos de razonamiento explícito (thinking) en la información disponible.
 
 ## Casos de uso
 
-- Análisis de documentos largos: con 524.288 tokens de contexto por petición, el modelo puede ingerir contratos, informes o bases de código completas en una sola llamada sin troceado, y la preservación de prefijos permite repetir consultas sobre el mismo documento reutilizando la caché.
-- Asistentes de código sobre repositorios: la reutilización de prefijos documentada (75.776 de 76.048 tokens) hace viable mantener un repositorio grande como contexto fijo y lanzar consultas sucesivas con latencia de primer token baja.
-- Atención al cliente multi-turno: ocho carriles concurrentes sobre una reserva compartida de 786.432 posiciones permiten atender varias conversaciones largas en paralelo en un solo despliegue de dos nodos.
-- Agentes con tool calling: los casos de tool-use del showcase SparkDash sirven de referencia para pipelines de agentes que encadenan llamadas a herramientas con contexto persistente entre pasos.
-- Procesamiento por lotes con mezcla de peticiones cortas y largas: el parche de admisión acotada reduce la latencia en cola de peticiones cortas (1,96 s frente a 10,52 s en la prueba del 17 de noviembre) cuando llegan junto a un prefill largo, útil en colas mixtas de producción.
-- Evaluación y benchmarking de hardware: la receta incluye protocolos reproducibles (KV-POOL-786432.md, ADMISSION-BENCHMARK.md, SHOWCASE.md) para medir latencia, reutilización de caché y rendimiento en DGX Spark antes de comprometer un despliegue.
+- Análisis de repositorios y documentación extensa: con 524.288 tokens de contexto por petición, el modelo puede ingerir bases de código o manuales completos en una sola pasada sin troceado, lo que simplifica pipelines de revisión y preguntas sobre el código.
+- Agentes autónomos con memoria compartida: el pool de KV de 786.432 posiciones y los ocho carriles permiten mantener varios agentes concurrentes con historiales largos, reutilizando caché entre turnos y reduciendo el coste de prefill.
+- Asistentes de investigación sobre corpus largos: la prueba de recall a 128K del showcase respalda su uso para localizar y citar fragmentos en colecciones de artículos o informes.
+- Automatización de soporte técnico con contexto de cliente: el parche de admisión de peticiones cortas evita que una consulta breve quede bloqueada detrás de un prefill largo, lo que mejora la latencia percibida en colas mixtas.
+- Generación de informes y resúmenes extensos: el límite de salida de 32.768 tokens permite producir documentos completos en una sola generación, con streaming para mantener la conexión activa.
+- Orquestación multi-agente con verificación de estado: la integración de Hermes Desktop documenta la consulta del estado de agentes hijos y la reproducción de estados pendientes, útil en flujos de trabajo por lotes.
+- Despliegue en entornos de borde o laboratorio: dos DGX Spark ofrecen una alternativa de bajo consumo frente a un nodo de centro de datos para servir un modelo de contexto largo con cuantización a 2,9 bits.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son mediciones de la receta de despliegue, no benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K no están disponibles).
+Los datos publicados son mediciones de sistema del autor, no benchmarks académicos de calidad del modelo. No se han publicado resultados de MMLU, HumanEval, GSM8K ni similares en la información disponible.
 
-| Prueba (fecha) | Configuración | Resultado |
+| Prueba | Configuracion | Resultado |
 |---|---|---|
-| Planificación de petición corta (17 nov) | Petición fría de 61 tokens, 8 carriles, reserva de 786.432 posiciones | 1,96 s en cola frente a 10,52 s; secuencia de salida idéntica; oleada de 5 trabajos en 34,81 s frente a 41,32 s, con 17% menos tokens de salida |
-| Perfil de producción (17 nov) | Reserva de 786.432 posiciones frente a 655.360 | Oleada de 5 peticiones SparkDash en 37,86 s frente a 41,02 s; la petición corta esperó más y aumentaron las pausas de streaming |
-| Admisión (15 nov) | Reserva mayor: 4 peticiones largas admitidas frente a 3 | Oleada en 33,53 s frente a 42,44 s; salidas variables y más pausas de streaming |
-| Retención de instantáneas (v0.3.0, 8 nov) | 10 peticiones de retención | 10/10 recuperadas correctamente; repetición corta con reutilización de 75.776/76.048 tokens y 473 ms hasta el primer token |
-| Prefijo completo (v0.2, 8 nov) | 3 flujos con 170K de contexto | Oleada de seguimiento de 168,110 s a 6,747 s; trabajo completo un 40,06% más rápido; prefill en frío sin cambios apreciables |
+| Admision de peticion corta (61 tokens, en frio) | 8 carriles, pool de 786.432 posiciones | 1,96 s de cola frente a 10,52 s sin parche; secuencia de salida idéntica |
+| Ola de cinco trabajos | Con y sin parche de admision corta | 34,81 s frente a 41,32 s; 17% menos tokens de salida |
+| Perfil de produccion | Pool de 786.432 frente a 655.360 posiciones | 37,86 s frente a 41,02 s en ola de cinco peticiones |
+| Benchmark de admision (15 nov) | Pool compartido ampliado | 33,53 s frente a 42,44 s; cuatro peticiones largas admitidas frente a tres |
+| Colocacion de KV (19 nov) | Peticion bloqueada | 57,0 s frente a 208,3 s; finalizo 145,3 s antes; hashes de respuesta coincidentes |
+| Replay con cache (v0.3.0) | Reutilizacion de snapshot corto | 75.776 de 76.048 tokens reutilizados; 473 ms hasta el primer token |
+| Recuperacion de claves (control 32K) | Native Quality | 16/16 claves recuperadas, cero valores obsoletos |
 
 ## Requisitos de hardware
 
-- Dos nodos NVIDIA DGX Spark (GB10, SM121) con Engram local en cada nodo; es el único hardware documentado en la receta.
-- Cuantización EXL3 EAQ v1 a 2,9 bits por peso para reducir la huella del checkpoint; el tamaño exacto del checkpoint no está disponible en la información proporcionada.
-- Memoria KV: reserva compartida de 786.432 posiciones entre los dos nodos, con 524.288 tokens de contexto por petición.
-- Motor: TensorFold, con el parche de planificación de admisión acotada y la política de retención de instantáneas de la versión v0.3.0.
-- Despliegue en GPU de consumo (RTX 4090, etc.): no disponible; la receta está diseñada para el clúster de dos DGX Spark.
-- vLLM, llama.cpp, Ollama o TGI: no documentados para esta receta.
-- Latencia y throughput: 473 ms hasta el primer token en la repetición corta con caché caliente; oleadas de cinco peticiones en torno a 34-42 s según configuración. No hay cifras de tokens por segundo publicadas.
+- Dos nodos NVIDIA DGX Spark (GB10, sm121) como configuración de referencia; el despliegue no está pensado para una sola GPU.
+- Memoria unificada de ambos nodos necesaria para alojar el checkpoint EXL3 EAQ v1 a 2,9 bits por peso; no se publica la huella exacta en GB.
+- No se documenta compatibilidad con GPU de consumo (RTX 4090, RTX 5090) ni con A100/H100; el motor TensorFold y los kernels están orientados a sm121.
+- Motor de inferencia: TensorFold, con parches propios de planificación y colocación de KV; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Almacenamiento: los pesos, las Keys abliterated y los assets de kernel se descargan por separado desde sus repositorios de origen.
+- Latencia observada: 473 ms hasta el primer token en una replay con caché; tiempos de ola de cinco peticiones entre 33,53 s y 42,44 s según configuración.
+- Throughput: no disponible de forma agregada; las métricas publicadas son por ola y por petición.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos, y el objeto del repositorio es una receta de despliegue sobre un checkpoint concreto, no un modelo con alternativas equivalentes documentadas.
+No disponible. La información proporcionada no incluye datos de modelos comparables de la misma categoría, y el repositorio es una receta de despliegue más que un modelo con benchmarks de calidad publicados. Como referencia de categoría, el propio modelo base deepseek-ai/DeepSeek-V4.1-Flash-1017 sería el punto de comparación natural, pero no se dispone de sus especificaciones ni resultados en la documentación facilitada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: el tamaño de 0,0 GB indica que los artefactos (checkpoint EXL3, claves abliteradas, kernels) se descargan de los repositorios de Mia's AI Lab, drowzeys y otros publicadores, cada uno con sus propios términos.
-- Solo se declara soporte de inglés; no hay evidencia de capacidades multilingües.
-- Las claves abliteradas modifican el comportamiento del modelo respecto al checkpoint original; los efectos sobre calidad y seguridad no están cuantificados en la información disponible.
-- Las mediciones publicadas son de latencia y reutilización de caché, no de calidad de respuesta; no hay benchmarks estándar (MMLU, HumanEval, GSM8K) que permitan evaluar el rendimiento cognitivo.
-- El autor advierte de compromisos: en el perfil de 786.432 posiciones la petición corta espera más y aumentan las pausas de streaming; en la prueba de admisión las salidas fueron variables.
-- La receta está acoplada a hardware DGX Spark (GB10, SM121) y al motor TensorFold; su portabilidad a otras GPU no está documentada.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
-- Licencia apache-2.0 declarada en el repositorio, pero los pesos y claves descargados conservan los términos de sus publicadores; conviene revisar LICENSES antes de un uso comercial.
+- El repositorio no contiene pesos: es una receta y documentación. Los pesos, las Keys y los kernels se alojan en repositorios de terceros con sus propios términos, que pueden ser más restrictivos que la licencia Apache 2.0 declarada.
+- Solo se declara inglés como idioma soportado; no hay evidencia de calidad multilingüe.
+- No se publican benchmarks de calidad (razonamiento, código, matemáticas); las métricas disponibles son de sistema y latencia.
+- La cuantización a 2,9 bits por peso puede degradar la calidad frente al checkpoint original; no se documenta una evaluación de la pérdida de calidad.
+- El despliegue depende de hardware específico (DGX Spark, sm121) y de un motor propietario del ecosistema (TensorFold); la portabilidad a otras plataformas no está documentada.
+- Las Keys abliterated modifican el comportamiento del modelo y pueden alterar su alineamiento y sus rechazos; conviene evaluar el impacto antes de usarlas en producción.
+- El proyecto tiene 0 descargas y 0 likes, y las mediciones provienen de un único autor; no hay validación independiente de los resultados.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
+- El parche de admisión de peticiones cortas y el experimento de colocación de KV conllevan compromisos (pausas de streaming mayores, mayor duración total del trabajo) que el autor documenta pero no cuantifica por completo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1017-TensorFold-2x-DGX-Spark
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Pesos EXL3 EAQ v1 (2,9 bpp): https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw
-- Claves abliteradas: https://huggingface.co/drowzeys/keys-DeepSeek-V4.1-Flash-1017-Abliterated
-- Fuente canónica en GitHub: https://github.com/beastllama/deepseek-spark-recipe/tree/5903947e2d0b3b0b0731be1aed38c4ec4339bd0e
-- Configuración de reserva KV compartida: https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1017-TensorFold-2x-DGX-Spark/blob/main/KV-POOL-786432.md
+- Configuración del pool de KV: https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1017-TensorFold-2x-DGX-Spark/blob/main/KV-POOL-786432.md
 - Parche de admisión de peticiones cortas: https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1017-TensorFold-2x-DGX-Spark/blob/main/BOUNDED-SHORT-ADMISSION.md
+- Fuente canónica en GitHub: https://github.com/beastllama/deepseek-spark-recipe/tree/5903947e2d0b3b0b0731be1aed38c4ec4339bd0e
+- Actualización de Hermes Desktop: https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1017-TensorFold-2x-DGX-Spark/blob/main/hermes/desktop-ready-results/README.md
+- Fuente de Hermes en GitHub: https://github.com/beastllama/deepseek-spark-recipe/tree/187d602eb19c3a7a3fb066b5b8b3957fe8f57592/hermes/desktop-ready-results
+- Experimento de colocación de KV: https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1017-TensorFold-2x-DGX-Spark/blob/main/KV-PLACEMENT-TRIAL.md
 - Showcase SparkDash: https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1017-TensorFold-2x-DGX-Spark/blob/main/SHOWCASE.md
-- Benchmark de admisión: https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1017-TensorFold-2x-DGX-Spark/blob/main/ADMISSION-BENCHMARK.md
-- Resultados v0.2: https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1017-TensorFold-2x-DGX-Spark/blob/main/RESULTS.md
-- Resultados de retención (JSON): https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1017-TensorFold-2x-DGX-Spark/blob/main/data/recency-results.json
-- Identidad de artefactos (JSON): https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1017-TensorFold-2x-DGX-Spark/blob/main/data/build-identity.json
-- Estado de reproducción: https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1017-TensorFold-2x-DGX-Spark/blob/main/REPRODUCTION-STATUS.md
+- Historial visual y gráficas: https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1017-TensorFold-2x-DGX-Spark/blob/main/EVOLUTION.md
 - Créditos: https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1017-TensorFold-2x-DGX-Spark/blob/main/CREDITS.md
 - Avisos de licencias upstream: https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1017-TensorFold-2x-DGX-Spark/tree/main/LICENSES
+- Pesos EXL3 EAQ v1: https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw
+- Keys abliterated: https://huggingface.co/drowzeys/keys-DeepSeek-V4.1-Flash-1017-Abliterated
+- Benchmark de admisión: https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1017-TensorFold-2x-DGX-Spark/blob/main/ADMISSION-BENCHMARK.md
+- Evidencia de retención de caché: https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1017-TensorFold-2x-DGX-Spark/blob/main/data/recency-results.json
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017

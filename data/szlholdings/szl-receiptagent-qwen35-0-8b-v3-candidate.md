@@ -2,100 +2,103 @@
 
 ## Resumen
 
-Chimpu qwen35-0.8b-v3-candidate (identificador de repositorio `SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate`) es un adaptador PEFT entrenado por SZL Holdings sobre el modelo base `unsloth/Qwen3.5-0.8B`. El nombre interno "Chimpu" proviene del quechua (marca o signo de hilo de lana coloreado) y se usa únicamente como nombre de presentación; el identificador del repositorio no ha cambiado. Se trata de un adaptador, no de un modelo completo: los pesos publicados en el repositorio son deltas LoRA que requieren cargar el modelo base para su uso.
+Chimpu qwen35-0.8b-v3-candidate es un adaptador PEFT (LoRA) desarrollado por SZLHOLDINGS sobre el modelo base unsloth/Qwen3.5-0.8B, un transformer denso de aproximadamente 0,8 mil millones de parametros. El adaptador esta orientado a tareas de extraccion y procesamiento de recibos (receipt agent), dentro de la linea B de la familia Chimpu del autor. Se publica bajo licencia Apache 2.0 y con la libreria PEFT, lo que implica que no es un modelo autonomo sino un conjunto de pesos de adaptacion que requiere cargar el modelo base para su uso.
 
-El propósito declarado es servir como "ReceiptAgent v3 candidate", es decir, un agente especializado en el procesamiento de recibos y documentos financieros dentro de la línea B de la familia Chimpu. El modelo base Qwen3.5-0.8B es un transformer decoder-only de 0,8 mil millones de parámetros, lo que sitúa al adaptador en la gama de modelos pequeños orientados a despliegue en hardware modesto y a tareas de extracción de información estructurada.
+El modelo se presenta como un candidato de version 3 con un estado declarado como "MEASURED" basado en un conjunto de recibos de evaluacion (eval battery), aunque el propio autor divulga que el informe de entrenamiento lleva la marca NOT-QUALIFIED para la prueba de humo (smoke test). Es relevante para desarrolladores interesados en agentes especializados de dominio muy acotado (documentos financieros, tickets, recibos) que quieran partir de un modelo pequeno y desplegable en hardware modesto.
 
-La relevancia de esta ficha es limitada pero informativa: el autor publica de forma explícita un marcador "smoke bar NOT-QUALIFIED" en el informe de entrenamiento y no reclama que el adaptador haya superado la prueba de humo. Los resultados medidos disponibles (3/6 en la batería de evaluación) indican un rendimiento parcial en las pruebas internas. El repositorio ocupa 22 GB, un tamaño desproporcionado para un adaptador LoRA típico, lo que sugiere la inclusión de artefactos adicionales (checkpoints, logs o pesos intermedios).
+La informacion publica disponible es limitada: no se documentan idiomas soportados, composicion del dataset de entrenamiento, numero de tokens, ni resultados de benchmarks estandar. La model card esta dominada por elementos de presentacion (banners, badges, leaderboards de la organizacion) y por enlaces a ficheros de recibos de evaluacion, sin una descripcion tecnica detallada del proceso de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT (LoRA) sobre transformer decoder-only Qwen3.5-0.8B |
-| Parametros totales | 0,8 mil millones (modelo base); parámetros del adaptador no disponibles |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer denso (modelo base Qwen3.5-0.8B); adaptador PEFT/LoRA |
+| Parametros totales | Aproximadamente 0,8 mil millones (modelo base); parametros del adaptador no disponibles |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantización depende del modelo base) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es el transformer decoder-only de Qwen3.5-0.8B, sobre el que se aplica un adaptador LoRA (Low-Rank Adaptation) mediante la librería PEFT. El adaptador modifica un subconjunto de las matrices de pesos del modelo base con matrices de bajo rango, lo que permite un ajuste eficiente en memoria y un almacenamiento reducido en comparación con el fine-tuning completo. No se dispone de información sobre el rango del adaptador, las capas objetivo ni los hiperparámetros de entrenamiento.
+El modelo es un adaptador PEFT de tipo LoRA (por la libreria declarada y los tags `peft` y `adapter`) montado sobre unsloth/Qwen3.5-0.8B, un transformer denso de la familia Qwen 3.5 en su variante mas pequena. No se especifica en la model card el rango del adaptador, las capas objetivo, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El autor menciona curriculos de SFT (por ejemplo, SZLHOLDINGS/szl-1-doctrine-sft y SZLHOLDINGS/verticals-sft-v1) asociados a algunas de las ejecuciones de evaluacion, lo que sugiere un entrenamiento por etapas de ajuste supervisado, pero sin detalle tecnico publico.
 
-En cuanto a los datos de entrenamiento, la model card menciona un "curriculum" asociado a los conjuntos `SZLHOLDINGS/szl-1-doctrine-sft` y `SZLHOLDINGS/verticals-sft-v1`, pero no se detalla la composición, el número de tokens ni si se emplearon técnicas de RLHF o DPO. El informe de entrenamiento (`training_report.json`) está marcado como `MEASURED_SMOKE_COMPLETED_NOT_QUALIFIED`, lo que indica que el entrenamiento se completó a nivel de prueba de humo pero no alcanzó el umbral de calidad declarado por el autor. No se documentan innovaciones técnicas destacables (decodificación especulativa, atención lineal, etc.) en la información disponible.
+La model card incluye recibos de evaluacion (`eval_battery.json`, `eval_battery_lane5_final.json`, `eval_battery_steward_root.json`) que reportan una puntuacion de 3/6 en la bateria de evaluacion, asi como un `training_report.json` con estado MEASURED_SMOKE_COMPLETED_NOT_QUALIFIED. El autor declara explicitamente que no se reclama una superacion de la prueba de humo. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, heredadas del modelo base Qwen3.5-0.8B.
-- Procesamiento de recibos y documentos financieros: el rol declarado es "ReceiptAgent", orientado a la extracción y el razonamiento sobre documentos de gastos.
-- Soporte de tool calling / function calling: no confirmado en la información disponible; depende de las capacidades del modelo base.
-- Razonamiento multi-paso y uso como agente: el nombre "ReceiptAgent" sugiere un uso agéntico, pero no se documentan capacidades específicas de planificación.
-- Capacidades multilingües: no disponibles; la model card no declara idiomas soportados.
-- Modo de razonamiento (thinking): no disponible.
-- Visión o audio: no disponible; el pipeline declarado es text-generation.
+- Generacion de texto y conversacion multi-turno (pipeline text-generation, tag conversational).
+- Extraccion de informacion estructurada orientada a recibos y documentos financieros, segun el nombre del repositorio (receipt agent).
+- Ajuste de dominio mediante adaptador LoRA sobre un modelo base pequeno, lo que permite especializacion sin reentrenar el modelo completo.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: no disponible en la informacion.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion.
 
 ## Casos de uso
 
-- Extracción de datos de recibos: el adaptador se usaría para convertir texto OCR de recibos en campos estructurados (fecha, comercio, importe, impuestos). Es adecuado por su especialización declarada, aunque el rendimiento medido (3/6) aconseja validación previa.
-- Clasificación de gastos: asignar categorías contables a partir de la descripción de un recibo, aprovechando el ajuste sobre datos de "verticales" financieras.
-- Asistente de conciliación contable: generar borradores de asientos o resúmenes de gastos a partir de lotes de recibos, con revisión humana obligatoria.
-- Preprocesamiento en pipelines de OCR: como etapa intermedia que normaliza y estructura texto extraído antes de enviarlo a un sistema mayor.
-- Prototipado rápido en local: al ser un adaptador sobre un modelo de 0,8B, permite experimentar en una GPU de consumo con cuantización del modelo base.
-- Investigación sobre fine-tuning eficiente: útil como ejemplo de adaptador LoRA con informes de evaluación publicados, para estudiar prácticas de documentación de entrenamiento.
+- Extraccion de campos de recibos y tickets: el adaptador puede emplearse para convertir texto OCR de recibos en campos estructurados (fecha, importe, comercio, impuestos), aprovechando el ajuste de dominio sobre el modelo base de 0,8B.
+- Clasificacion de documentos financieros: dado su tamano reducido, es adecuado para clasificar lotes de documentos en pipelines de ingestion con requisitos de latencia bajos.
+- Procesamiento por lotes en entornos con recursos limitados: al ser un adaptador sobre un modelo de 0,8B, puede ejecutarse en GPU de consumo o incluso en CPU con cuantizacion, lo que facilita el despliegue en edge o en servidores modestos.
+- Prototipado rapido de agentes de dominio: sirve como punto de partida para experimentar con flujos de agente de recibos antes de escalar a modelos mayores.
+- Validacion de pipelines de evaluacion: los recibos de evaluacion incluidos permiten reproducir la bateria de pruebas del autor y comparar con futuras versiones del adaptador.
+- Filtrado y preprocesado en sistemas de contabilidad: puede usarse como primer paso para normalizar y enrutar documentos antes de un modelo mayor, reduciendo coste computacional.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Estado | Notas |
-|---|---|---|---|
-| eval_battery.json | 3/6 | MEASURED | Batería interna del autor |
-| eval_battery_lane5_final.json | 3/6 | MEASURED | Curriculum `szl-1-doctrine-sft` |
-| eval_battery_steward_root.json | 3/6 | MEASURED | Curriculum `verticals-sft-v1` |
-| estate-battery | 3/6 | MEASURED | Dataset `frontier-54-runs` |
-| mass-battery (lane5_final) | 3/6 | MEASURED | Dataset `frontier-54-runs` |
-| training_report | - | MEASURED_SMOKE_COMPLETED_NOT_QUALIFIED | Prueba de humo no superada |
+Los unicos datos publicados son los recibos de evaluacion del propio autor, que reportan una puntuacion de 3/6 en la bateria de evaluacion interna. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las puntuaciones de 3/6 corresponden a baterías internas del autor y no son comparables con métricas públicas.
+| Evaluacion | Resultado | Estado |
+|---|---|---|
+| eval_battery.json | 3/6 | MEASURED |
+| eval_battery_lane5_final.json | 3/6 | MEASURED |
+| eval_battery_steward_root.json | 3/6 | MEASURED |
+| estate-battery (dataset frontier-54-runs) | 3/6 | MEASURED |
+| training_report.json | - | MEASURED_SMOKE_COMPLETED_NOT_QUALIFIED |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 0,8B en fp16 requiere aproximadamente 1,6 GB de pesos; en cuantización de 4 bits, alrededor de 0,5 GB. El adaptador añade una sobrecarga mínima (parámetros del adaptador no disponibles).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para el modelo base en fp16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes.
-- Cabe en GPU de consumo: sí, en la mayoría de GPU consumer modernas (GTX 1660 en adelante, con cuantización).
-- Opciones de despliegue: llama.cpp, Ollama y vLLM pueden servir el modelo base; el adaptador PEFT requiere cargarlo junto al base mediante la librería `peft` (por ejemplo, con `PeftModel.from_pretrained`). TGI no está confirmado para adaptadores PEFT en esta configuración.
-- Latencia y throughput: no disponibles. Para un modelo de 0,8B se espera una latencia baja en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: al tratarse de un adaptador sobre un modelo base de 0,8B, la inferencia en fp16 requiere aproximadamente 1,6-2 GB de VRAM; en cuantizacion de 8 bits, en torno a 1 GB; en 4 bits, por debajo de 1 GB (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son sobradamente suficientes.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: vLLM, llama.cpp, Ollama y TGI son viables una vez fusionado el adaptador con el modelo base; el adaptador PEFT puede cargarse con la libreria `peft` y `transformers`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| SZL ReceiptAgent qwen35-0.8b-v3 (este) | 0,8B (base) | No disponible | Apache 2.0 | Hugging Face | Adaptador PEFT; 3/6 en batería interna |
-| Qwen3.5-0.8B (base) | 0,8B | No disponible | No disponible | Hugging Face (unsloth) | Modelo base sin ajuste |
-| Otros adaptadores ReceiptAgent de SZL | No disponible | No disponible | Apache 2.0 | Hugging Face (org SZLHOLDINGS) | Variantes de la misma familia |
+No se dispone de datos de rendimiento comparables publicados por el autor. La comparacion se limita a caracteristicas estructurales.
 
-No se dispone de información suficiente para comparar con alternativas de la misma categoría (modelos especializados en extracción de recibos) en términos de rendimiento o contexto.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Chimpu qwen35-0.8b-v3-candidate (este modelo) | ~0,8B (base) + adaptador | No disponible | Apache 2.0 | Hugging Face (PEFT) |
+| unsloth/Qwen3.5-0.8B (modelo base) | ~0,8B | No disponible | No disponible | Hugging Face |
+| Qwen2.5-0.5B / 1.5B (referencia de la familia) | 0,5B / 1,5B | 32K (tipico en la familia) | Apache 2.0 | Hugging Face |
+
+Los datos de la familia Qwen2.5 se incluyen solo como referencia estructural; no se dispone de comparaciones de rendimiento verificadas con este adaptador.
 
 ## Limitaciones y advertencias
 
-- El informe de entrenamiento está marcado explícitamente como `MEASURED_SMOKE_COMPLETED_NOT_QUALIFIED`: el autor no reclama que el adaptador haya superado la prueba de humo.
-- Rendimiento medido de 3/6 en las baterías internas, lo que indica una calidad parcial; no se recomienda su uso en producción sin una evaluación propia.
-- No se documentan sesgos conocidos, pero al derivar de un modelo base pequeño es probable que herede sesgos de sus datos de preentrenamiento.
-- Riesgo de alucinación: inherente a los modelos generativos de 0,8B, especialmente en tareas de extracción numérica donde la precisión es crítica.
-- Idiomas soportados no declarados; no se garantiza un rendimiento multilingüe.
-- Longitud de contexto no disponible; no se puede planificar su uso con documentos largos.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de garantías de calidad hace necesario un proceso de validación.
-- El tamaño del repositorio (22 GB) es anómalo para un adaptador LoRA; conviene revisar los artefactos incluidos antes de descargarlo.
-- El nombre "Chimpu" es solo de presentación y no implica un cambio en el identificador del repositorio.
+- El autor declara explicitamente que el informe de entrenamiento lleva la marca NOT-QUALIFIED para la prueba de humo; no se reclama que el modelo supere dicha prueba.
+- La puntuacion de 3/6 en la bateria de evaluacion interna es baja y no equivale a una validacion en benchmarks estandar.
+- No se documentan sesgos conocidos, pero al derivar de un modelo base pequeno y de un ajuste de dominio acotado, es probable que presente sesgos inheritos al modelo base y al dataset de ajuste.
+- Riesgo de alucinacion: elevado en tareas fuera del dominio de recibos, dado el tamano reducido del modelo base.
+- Limitaciones de contexto e idioma: no documentadas; se desconoce la ventana de contexto efectiva y los idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben verificarse las condiciones del modelo base unsloth/Qwen3.5-0.8B, cuya licencia no se detalla en la informacion disponible.
+- El repositorio ocupa 22 GB, lo que sugiere la presencia de artefactos adicionales (recibos, imagenes, posiblemente pesos del modelo base); conviene revisar el contenido antes de descargarlo completo.
+- Es un adaptador, no un modelo autonomo: requiere cargar el modelo base para funcionar.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-0.8B
-- Organización SZLHOLDINGS: https://huggingface.co/SZLHOLDINGS
-- GitHub de SZL Holdings: https://github.com/szl-holdings
-- Dataset de benchmarks `frontier-54-runs`: https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs
-- Informe de evaluación `eval_battery.json`: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate/blob/main/receipts/eval_battery.json
-- Informe de entrenamiento `training_report.json`: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate/blob/main/training_report.json
-- Informe `training_report.salad-smoke-NOT-QUALIFIED.json`: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate/blob/main/training_report.salad-smoke-NOT-QUALIFIED.json
+- Organizacion: https://huggingface.co/SZLHOLDINGS
+- GitHub: https://github.com/szl-holdings
+- Recibo de evaluacion: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate/blob/main/receipts/eval_battery.json
+- Recibo de evaluacion (lane 5): https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate/blob/main/receipts/eval_battery_lane5_final.json
+- Recibo de evaluacion (steward root): https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate/blob/main/receipts/eval_battery_steward_root.json
+- Auditoria de carga del adaptador: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate/blob/main/receipts/adapter_load_audit.json
+- Informe de entrenamiento: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate/blob/main/training_report.json
+- Informe de entrenamiento (smoke NOT-QUALIFIED): https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate/blob/main/training_report.salad-smoke-NOT-QUALIFIED.json
+- Dataset de evaluacion: https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs

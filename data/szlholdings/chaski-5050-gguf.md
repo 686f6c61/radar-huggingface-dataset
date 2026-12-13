@@ -1,72 +1,81 @@
 # SZLHOLDINGS/chaski-5050-GGUF
 
 ## Resumen
-chaski-5050-GGUF es un artefacto de cuantización en formato GGUF (Q4_K_M) derivado del adaptador de origen SZLHOLDINGS/chaski-5050, publicado por SZLHOLDINGS. El modelo cuenta con 752.393.024 parámetros totales y está orientado a generación de texto conversacional, empaquetado para ejecutarse directamente en llama.cpp y en cualquier runtime compatible con GGUF (LM Studio, Ollama, text-generation-webui, mlc-llm). La cuantización se produjo el 2 de diciembre de 2026 en el clúster Massed A6000 dentro de la "estate acceleration campaign 1".
 
-La relevancia de esta ficha radica en que se trata de un artefacto de despliegue, no de un modelo entrenado desde cero: la model card es explícita al señalar que no se ha publicado ninguna evaluación por cuantización ("no per-quant eval receipt") y que las afirmaciones de calidad deben validarse contra el adaptador de origen antes de usarlo en producción. La licencia Apache 2.0 se hereda del banner original.
+chaski-5050-GGUF es la versión cuantizada en formato GGUF (Q4_K_M, 4 bits) del modelo base SZLHOLDINGS/chaski-5050, publicada por el mismo autor, SZLHOLDINGS. Se trata de un artefacto de inferencia pensado para ejecutarse directamente en llama.cpp y en cualquier runtime compatible con GGUF (LM Studio, Ollama, text-generation-webui, mlc-llm), sin necesidad de infraestructura de GPU de datacenter. La cuantización se produjo el 2 de diciembre de 2026 en un clúster de GPUs A6000, dentro de lo que el autor denomina "estate acceleration campaign 1".
 
-El repositorio ocupa 0,5 GB y acumula 556 descargas, sin likes. La información pública disponible es escasa: no se documentan idiomas soportados, composición del dataset de entrenamiento ni resultados de benchmarks, por lo que esta ficha marca esos campos como "no disponible" de forma explícita.
+El modelo base cuenta con 752.393.024 parámetros totales (aproximadamente 752 millones), lo que lo sitúa en la categoría de modelos pequeños, aptos para hardware de consumo. El repositorio ocupa 0,5 GB, coherente con una cuantización de 4 bits de un modelo de ese tamaño. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+
+La relevancia de esta ficha es limitada pero concreta: se trata de un artefacto de cuantización, no de un modelo con documentación técnica propia. La model card no aporta datos sobre arquitectura, datos de entrenamiento, contexto nativo ni capacidades específicas; se limita a documentar la procedencia de la cuantización y a advertir explícitamente de que no se ha publicado ninguna evaluación del artefacto cuantizado. Cualquier afirmación sobre su calidad debe verificarse empíricamente antes de desplegarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de lenguaje para generación de texto; arquitectura base no documentada en la model card) |
+| Arquitectura | no disponible (modelo base: transformer, presumiblemente; no confirmado en la informacion) |
 | Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8192 tokens (valor usado en el ejemplo de arranque de llama.cpp de la model card) |
-| Tipos de cuantizacion | Q4_K_M (4-bit K-quant medium); el repo contiene el artefacto GGUF en esta cuantización |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (el ejemplo de arranque usa `-c 8192`, pero no se confirma como contexto nativo) |
+| Tipos de cuantizacion | Q4_K_M (4 bits, K-quant medium); el repo contiene unicamente esta variante |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (artefacto cuantizado); el adaptador de origen SZLHOLDINGS/chaski-5050 se distribuye por separado |
+| Formato de pesos | GGUF (artefacto cuantizado); el modelo base se distribuye por separado en SZLHOLDINGS/chaski-5050 |
 
 ## Arquitectura y entrenamiento
-La model card no describe la arquitectura interna del modelo de origen (transformer, MoE, SSM u otra), ni el número de tokens de entrenamiento, ni la composición del dataset, ni si hubo fases de RLHF o DPO. El artefacto publicado es una cuantización Q4_K_M del adaptador SZLHOLDINGS/chaski-5050, generada el 2 de diciembre de 2026 en el clúster Massed A6000 dentro de la "estate acceleration campaign 1". Q4_K_M es un esquema de cuantización de 4 bits con escala K-quant de tipo medium, que la propia card describe como el punto estándar de equilibrio entre calidad y tamaño, con una reducción de tamaño de aproximadamente 4x frente a fp16 a cambio de un margen pequeño de precisión.
 
-No se documenta ninguna innovación técnica adicional (decodificación especulativa, atención lineal, modos de razonamiento, etc.). La card incluye un bloque de "receipts and provenance" que enlaza a un ledger de wave-logs y a un directorio de receipts del estate, pero no aporta detalles sobre el proceso de entrenamiento del modelo base.
+No se dispone de informacion sobre la arquitectura del modelo base en la documentacion proporcionada. El unico dato estructural confirmado es el recuento de parametros (752.393.024) y el hecho de que el artefacto es una cuantizacion Q4_K_M del modelo SZLHOLDINGS/chaski-5050. La model card no describe si el modelo base es un transformer denso, un MoE, un modelo hibrido ni ningun otro tipo de arquitectura, ni tampoco detalla el corpus de entrenamiento, el numero de tokens, la composicion del dataset o si se aplicaron tecnicas de alineacion como RLHF o DPO.
+
+Lo unico documentado con rigor es el proceso de cuantizacion: Q4_K_M, el punto de equilibrio estandar entre calidad y tamano, que segun el autor reduce el tamano aproximadamente 4 veces respecto a fp16 a cambio de una perdida pequena de precision. La cuantizacion se ejecuto en un cluster de GPUs A6000 el 2 de diciembre de 2026. El autor advierte explicitamente de que no se ha publicado ningun "receipt" de evaluacion por cuantizacion, es decir, ninguna medicion del impacto de la cuantizacion sobre las metricas del modelo base.
 
 ## Capacidades
-- Generación de texto conversacional: el pipeline declarado es text-generation y la card etiqueta el artefacto como "conversational".
-- Ejecución en llama.cpp y runtimes compatibles con GGUF (LM Studio, Ollama, text-generation-webui, mlc-llm).
-- Servido mediante API compatible con OpenAI a través de `llama-server` en el puerto 8080, lo que permite integrarlo con clientes OpenAI-compatible.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible (no se listan idiomas).
-- Capacidades especiales (visión, audio, thinking mode): no disponible.
+
+- Generacion de texto conversacional: la etiqueta `conversational` del repositorio sugiere un uso orientado a dialogo, aunque no se detallan capacidades concretas.
+- Compatibilidad con runtimes GGUF: funciona en llama.cpp, LM Studio, Ollama, text-generation-webui y mlc-llm.
+- Servidor compatible con OpenAI: el ejemplo de la model card arranca `llama-server` y expone un endpoint `/v1` compatible con clientes OpenAI.
+- Tool calling / function calling: no disponible (no se menciona).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no se menciona).
+- Capacidades multilingues: no disponible (no se declaran idiomas).
+- Capacidades especiales (vision, audio, modo thinking): no disponible (no se menciona ninguna).
 
 ## Casos de uso
-- Despliegue local en estaciones de trabajo: al ocupar 0,5 GB en Q4_K_M y ejecutarse en llama.cpp, el modelo puede levantarse con `llama-server -m ./chaski-5050-GGUF-Q4_K_M.gguf -c 8192` en equipos de consumo sin necesidad de GPU de datacenter, lo que lo hace adecuado para prototipado rápido en local.
-- Integración con clientes OpenAI-compatible: al exponer un endpoint `/v1` compatible con OpenAI, puede conectarse a herramientas que ya hablan ese protocolo (por ejemplo, frameworks de orquestación o interfaces de chat) sin adaptadores adicionales.
-- Chat conversacional de contexto medio: con 8192 tokens de ventana configurados en el ejemplo de arranque, sirve para conversaciones multi-turno de extensión moderada en aplicaciones de asistente.
-- Evaluación comparativa de cuantizaciones: el artefacto es útil como referencia para medir la degradación de Q4_K_M frente al adaptador de origen en las propias puertas de calidad del equipo, tal como recomienda la propia card.
-- Pruebas de integración en pipelines de CI: al ser un GGUF pequeño, puede incorporarse a tests automatizados que verifiquen el comportamiento de runtimes GGUF (Ollama, LM Studio) sin coste elevado de infraestructura.
-- Despliegue en entornos con recursos limitados: la reducción de tamaño de aproximadamente 4x frente a fp16 permite servirlo en dispositivos con poca VRAM o incluso en CPU, siempre que el caso de uso no sea crítico en precisión.
+
+- Prototipado local de asistentes conversacionales: con 752 millones de parametros y un artefacto de 0,5 GB en Q4_K_M, el modelo se puede cargar en un portatil con llama.cpp u Ollama para iterar sobre prompts y flujos de dialogo sin coste de API ni dependencia de la nube.
+- Pruebas de integracion con clientes compatibles con OpenAI: al exponer `llama-server` un endpoint `/v1`, sirve como sustituto local de una API de OpenAI en tests de integracion de aplicaciones que usan el SDK oficial, sin consumir cuotas.
+- Despliegue en entornos con recursos muy limitados: por su tamano, es candidato para dispositivos de borde o contenedores pequenos donde un modelo de 7B o superior no cabe, siempre que la calidad se valide contra las puertas de aceptacion propias.
+- Generacion de texto de bajo coste en pipelines por lotes: tareas de clasificacion, resumen corto o reescritura donde el volumen es alto y la precision critica es baja, ejecutadas en CPU o en una GPU de consumo.
+- Base para experimentos de cuantizacion: util como referencia practica para comparar el comportamiento de Q4_K_M frente al adaptador de origen en tareas concretas, tal y como recomienda el propio autor.
+- Evaluacion comparativa interna: sirve como linea base de modelos pequenos en pruebas A/B de calidad frente a alternativas de tamano similar antes de comprometer un despliegue mayor.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no existe un "per-quant eval receipt" para este artefacto y que debe evaluarse contra el adaptador de origen antes de hacer afirmaciones de calidad en despliegue.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no existe ningun "receipt" de evaluacion por cuantizacion para este artefacto y recomienda evaluar la version cuantizada contra el adaptador de origen antes de emitir cualquier afirmacion sobre calidad de despliegue.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el repositorio ocupa 0,5 GB en Q4_K_M; con 752 millones de parámetros, la inferencia en esta cuantización cabe holgadamente en GPUs de consumo. No se publican cifras oficiales de VRAM pico.
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, cualquier GPU consumer moderna (por ejemplo, RTX 3060 en adelante) debería poder alojarlo; el clúster de cuantización fue Massed A6000, pero eso se refiere al proceso de cuantización, no a un requisito de inferencia.
-- Cabe en GPU de consumo: sí, por el tamaño del artefacto (0,5 GB) y el número de parámetros.
-- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, Ollama, text-generation-webui, mlc-llm, y cualquier cliente OpenAI-compatible contra el endpoint `/v1`.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada para inferencia: el artefacto Q4_K_M ocupa aproximadamente 0,5 GB en disco; en inferencia, con overhead de contexto y buffers, se puede estimar en torno a 1-2 GB de VRAM para contextos moderados, aunque esta cifra no esta confirmada por el autor.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; el modelo base se cuantizo en un cluster de A6000, pero el artefacto esta pensado para hardware mucho menor.
+- GPU de consumo: si, cabe holgadamente en cualquier GPU de consumo moderna (RTX 3060, RTX 4060, RTX 4090) e incluso en iGPU con suficiente memoria compartida.
+- CPU: viable en inferencia solo-CPU con llama.cpp, dado el reducido numero de parametros.
+- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, Ollama, text-generation-webui, mlc-llm; el endpoint `/v1` es compatible con clientes OpenAI.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría ni datos de rendimiento que permitan una comparación rigurosa.
+
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni comparaciones con otros modelos, y no se dispone de benchmarks publicados de este artefacto que permitan una comparacion rigurosa con alternativas de tamano similar. Cualquier comparativa seria especulativa.
 
 ## Limitaciones y advertencias
-- No se ha publicado ninguna evaluación por cuantización de este artefacto; la propia card advierte de que hay que evaluarlo contra el adaptador de origen antes de usarlo en producción.
-- Q4_K_M sacrifica un margen pequeño de precisión frente a fp16; para casos críticos en exactitud, la card recomienda usar el adaptador de origen en lugar de esta cuantización.
-- No se documentan sesgos conocidos, pero tampoco se documenta el dataset de entrenamiento, por lo que no es posible evaluar sesgos de forma informada.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingüe.
-- Longitud de contexto: el valor de 8192 aparece en el ejemplo de arranque de llama.cpp, no como especificación formal del modelo; conviene verificar el contexto nativo del adaptador de origen.
-- Licencia Apache 2.0: permite uso comercial, pero se hereda del banner original y no se acompaña de documentación adicional sobre restricciones.
-- La model card contiene referencias a un "estate" y a un "Vibe CTO seat" que añaden contexto organizativo pero no datos técnicos verificables sobre el modelo.
+
+- Perdida de precision por cuantizacion: Q4_K_M sacrifica un margen de precision a cambio de reducir el tamano aproximadamente 4 veces respecto a fp16; el autor recomienda usar el adaptador de origen si el caso de uso es critico para la exactitud.
+- Ausencia de evaluacion publicada: no hay mediciones del artefacto cuantizado; cualquier afirmacion de calidad debe validarse con las puertas de evaluacion propias.
+- Documentacion tecnica incompleta: se desconoce la arquitectura, el contexto nativo, los idiomas soportados y los datos de entrenamiento del modelo base.
+- Riesgo de alucinacion: no cuantificado; en un modelo de 752 millones de parametros el riesgo de alucinacion suele ser elevado, pero no hay datos que lo confirmen para este modelo concreto.
+- Sesgos conocidos: no documentados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales en la informacion disponible.
+- Gobernanza: el autor declara que el activo esta "provenance-governed" bajo una doctrina de "measured truth"; conviene revisar el ledger de receipts enlazado antes de confiar en cualquier afirmacion de capacidades.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/chaski-5050-GGUF
-- Adaptador de origen: https://huggingface.co/SZLHOLDINGS/chaski-5050
+
+- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/chaski-5050-GGUF
+- Modelo base (adaptador de origen): https://huggingface.co/SZLHOLDINGS/chaski-5050
 - Ledger de receipts (wave-logs mesh): https://huggingface.co/datasets/SZLHOLDINGS/wave-logs
-- Directorio de receipts del estate: https://huggingface.co/SZLHOLDINGS/salad-flagship54-v1/tree/main/receipts
+- Home de receipts del estate: https://huggingface.co/SZLHOLDINGS/salad-flagship54-v1/tree/main/receipts

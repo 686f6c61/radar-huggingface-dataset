@@ -2,85 +2,97 @@
 
 ## Resumen
 
-El modelo `kraken-ppocrv6-small` es un reconocedor de texto (OCR) de línea de imagen, tanto manuscrito como impreso, desarrollado por Benjamin Kiessling en ALMAnaCH (Inria Paris) y distribuido a través de la organización comunitaria Small Models for GLAM. Se trata de la variante **small** de una familia de tres tamaños (tiny, small y medium) basada en la arquitectura PP-OCRv6 de PaddlePaddle, adaptada específicamente para el reconocimiento de textos históricos y patrimoniales. El modelo está pensado para funcionar dentro del ecosistema de la librería Kraken, que facilita la segmentación y transcripción de documentos.
+kraken-ppocrv6-small es un modelo de reconocimiento de texto (OCR/HTR) de líneas de texto, desarrollado originalmente por Benjamin Kiessling (ALMAnaCH, Inria Paris) y distribuido en Hugging Face como espejo del lanzamiento canónico en Zenodo. Forma parte de la familia PP-OCRv6 de kraken, compuesta por las variantes `tiny`, `small` y `medium`, y está pensado para reconocer tanto texto manuscrito como impreso en documentos históricos y contemporáneos.
 
-Con aproximadamente 3,24 millones de parámetros, este modelo ofrece un equilibrio entre precisión y eficiencia, siendo capaz de procesar líneas de texto en 44 lenguas y 10 escrituras distintas (árabe, armenio, cirílico, etíope, georgiano, griego, hebreo, latino, malayalam y siríaco). Su diseño ligero permite una inferencia rápida incluso en CPU, lo que lo hace especialmente útil para instituciones culturales (bibliotecas, archivos, museos) que necesitan digitalizar grandes volúmenes de material sin depender de hardware especializado. A diferencia de los modelos basados en visión y lenguaje (VLM), no presenta alucinaciones y ofrece un rendimiento consistente en una amplia gama de materiales, desde manuscritos medievales hasta documentos nacidos digitales.
+La variante `small` cuenta con aproximadamente 3,24 millones de parámetros, lo que la sitúa como una opción de compromiso entre precisión y velocidad de inferencia. Cubre 44 idiomas repartidos en 10 sistemas de escritura (árabe, armenio, cirílico, etíope, georgiano, griego, hebreo, latino, malayalam y siríaco), lo que la hace especialmente útil para proyectos de digitalización de patrimonio documental en archivos y bibliotecas (GLAM).
+
+Su relevancia actual radica en que ofrece una alternativa determinista y de alto rendimiento a los reconocedores basados en modelos de lenguaje y visión (VLM), evitando el riesgo de alucinación y con un throughput muy superior. Es un modelo base diseñado para funcionar razonablemente bien de serie y para ser ajustado con facilidad (fine-tuning) sobre colecciones concretas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PP-OCRv6 (CTC-based line recognizer con backbone convolucional ligero y neck no recurrente) |
-| Parametros totales | ~3,24 millones |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (reconocimiento de linea de imagen, sin contexto de tokens) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors, sin cuantizacion oficial publicada) |
-| Idiomas soportados | ara, cat, ces, chu, cos, dan, deu, dum, eng, fas, fin, fra, frm, gez, gle, grc, heb, hun, ita, kat, lat, lav, lit, mal, mul, nld, nor, oci, ota, pcd, pol, por, ron, rus, slk, slv, spa, srp, swe, syr, ukr, urd, xcl, yid (44 lenguas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (archivo `small.safetensors`) |
+| Arquitectura | CTC-based line recognizer con backbone convolucional ligero y neck de modelado de secuencia no recurrente (PP-OCRv6 adaptado por kraken) |
+| Parametros totales | ~3,24 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (reconocimiento por línea de imagen; altura de línea fijada a 128 px, anchura sin límite) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | 44 idiomas: ara, cat, ces, chu, cos, dan, deu, dum, eng, fas, fin, fra, frm, gez, gle, grc, heb, hun, ita, kat, lat, lav, lit, mal, mul, nld, nor, oci, ota, pcd, pol, por, ron, rus, slk, slv, spa, srp, swe, syr, ukr, urd, xcl, yid |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`small.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura PP-OCRv6 original de PaddlePaddle, un reconocedor de líneas de texto basado en CTC (Connectionist Temporal Classification). Consiste en un backbone convolucional ligero que extrae características visuales de la imagen de la línea, seguido de un cuello de secuencia no recurrente que modela dependencias temporales y produce una distribución de probabilidad sobre el alfabeto de salida. La adaptación para el reconocimiento de textos históricos incluye tres cambios principales: la altura de la línea de entrada se incrementa a 128 píxeles (frente a los 32 típicos de PaddleOCR), se elimina el límite superior de ancho de línea y presupuesto de etiquetas CTC, y el optimizador se reemplaza por Adam+Muon, una combinación que mejora la convergencia en tareas de OCR.
+PP-OCRv6 es un reconocedor de líneas basado en CTC, con un backbone convolucional ligero y un cuello de modelado de secuencia no recurrente; no emplea atención ni decodificación autorregresiva. La arquitectura original de PaddlePaddle fue adaptada para ATR histórico por kraken con tres cambios principales: aumento de la altura de línea a 128 px, eliminación del límite de anchura de línea y del presupuesto de etiquetas CTC, y sustitución del optimizador por Adam+Muon.
 
-El entrenamiento se realizó desde cero con un corpus muy diverso que combina imágenes de líneas de documentos históricos, contemporáneos y nacidos digitales, tanto manuscritos como impresos. Los datos provienen de conjuntos públicos y privados (estos últimos no redistribuibles), cubriendo 44 lenguas y 10 escrituras. Además, algunas lenguas con escasez de datos reales (marcadas con † en la documentación) se aumentaron con datos sintéticos generados mediante la herramienta pangoline, que simula texto impreso moderno. El texto se normalizó a Unicode NFD y se estandarizaron los espacios en blanco durante el entrenamiento y la evaluación. No se aplicaron técnicas de RLHF ni DPO; el entrenamiento es supervisado directamente sobre las transcripciones de referencia.
+El modelo se entrenó desde cero con datos de línea que incluyen baseline y polígono delimitador, procedentes de un corpus muy diverso con documentos históricos, contemporáneos y born-digital, tanto manuscritos como impresos. La mezcla combina conjuntos públicos (varios fondos de Riksarkivet: Göteborgs poliskammare, Svea hovrätt, Krigshovrättens domböcker, Bergskollegium, Frihetstidens utskottshandlingar, Carl Fredrik Pahlmans resejournaler, Trolldomskommissionen, Göta hovrätt, Bergmästaren i Nora, Älvsborgs lösen y Jönköpings rådhusrätt) y conjuntos privados no redistribuibles. Determinados idiomas, marcados con daga en la model card, se aumentaron con datos sintéticos generados con la herramienta pangoline. El texto se normalizó a Unicode NFD y se normalizaron los espacios en entrenamiento y evaluación.
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito e impreso en líneas de imagen, con soporte para 44 lenguas y 10 escrituras (árabe, armenio, cirílico, etíope, georgiano, griego, hebreo, latino, malayalam y siríaco).
-- Generación de transcripciones de texto plano a partir de imágenes de líneas, sin necesidad de modelos de lenguaje adicionales.
-- Alta velocidad de inferencia gracias a su arquitectura ligera (~3,24 M parámetros), lo que permite procesar grandes volúmenes de documentos en CPU.
-- Ausencia de alucinaciones: al ser un modelo puramente visual basado en CTC, no genera texto que no esté presente en la imagen, a diferencia de los VLM.
-- Capacidad de fine-tuning sobre dominios específicos o colecciones particulares, gracias a su diseño base y a la integración con la librería Kraken.
-- Soporte multilingüe y multi-script en un solo modelo, sin necesidad de cargar pesos separados por idioma.
-- No incluye capacidades de tool calling, agentes ni razonamiento multi-paso; es un modelo de OCR puro.
+- Reconocimiento de texto manuscrito (HTR) e impreso (OCR) sobre imágenes de líneas de texto.
+- Cobertura multilingüe de 44 idiomas en 10 sistemas de escritura, incluyendo lenguas históricas como latín, griego antiguo, siríaco, ge'ez, armenio clásico, francés medio, alto alemán medio y turco otomano.
+- Salida determinista sin decodificación generativa, lo que reduce el riesgo de alucinación frente a reconocedores basados en VLM.
+- Integración con el pipeline de kraken mediante segmentación (`segment -bl`) y reconocimiento (`ocr -m`).
+- Capacidad de fine-tuning sobre colecciones específicas gracias a su tamaño reducido y a su condición de modelo base.
+- Alto throughput de inferencia en comparación con modelos VLM de reconocimiento.
 
 ## Casos de uso
 
-- Digitalización de archivos históricos: instituciones como bibliotecas nacionales o archivos municipales pueden transcribir automáticamente manuscritos antiguos (por ejemplo, actas notariales del siglo XVII) con una tasa de error de carácter (CER) del 5,43 % en el conjunto de prueba, reduciendo drásticamente el tiempo de catalogación manual.
-- Transcripción de colecciones de manuscritos medievales: el modelo maneja escrituras latinas y griegas, y puede aplicarse a fondos como los monasterios de Stavronikita (colecciones digitalizadas en Zenodo) para generar ediciones digitales consultables.
-- OCR para bibliotecas digitales patrimoniales: proyectos GLAM (Galleries, Libraries, Archives, Museums) pueden integrar el modelo en sus pipelines de digitalización para procesar libros impresos antiguos, periódicos históricos y documentos nacidos digitales, manteniendo una alta fidelidad sin alucinaciones.
-- Procesamiento de documentos multilingües: organizaciones que gestionan fondos en lenguas minoritarias (p. ej., georgiano, etíope o siríaco) pueden utilizar el modelo como punto de partida y ajustarlo con datos propios para mejorar la precisión en esos idiomas.
-- Investigación académica en humanidades digitales: los investigadores pueden transcribir corpus de cartas, diarios o crónicas en múltiples idiomas (latín, alemán, francés, etc.) con un solo modelo, facilitando el análisis textual posterior.
-- Automatización de flujos de preservación digital: el modelo se integra fácilmente en scripts de línea de comandos mediante Kraken, permitiendo procesar lotes de imágenes de forma desatendida, con salida en formato de texto plano para su almacenamiento en repositorios.
+- Digitalización masiva de fondos de archivo histórico: el modelo procesa líneas segmentadas de documentos de los siglos XVI a XX en latín, sueco, alemán, francés y neerlandés, lo que permite generar transcripciones de colecciones completas con un coste computacional muy bajo.
+- Reconocimiento de prensa histórica y documentos born-digital: al combinar material impreso contemporáneo con históricos en el entrenamiento, sirve para pipelines mixtos de digitalización de hemerotecas.
+- Procesamiento de documentos multilingües en bibliotecas: cubre manuscritos en árabe, hebreo, griego, siríaco, georgiano, armenio y cirílico, útil para catalogación de colecciones orientales.
+- Base para fine-tuning en proyectos GLAM: su pequeño tamaño (~3,24 M de parámetros) permite ajustarlo con recursos modestos sobre colecciones locales con convenciones de transcripción propias.
+- Extracción de texto en pipelines de investigación en humanidades digitales: al ser determinista y no generativo, los resultados son reproducibles y auditables, lo que facilita su uso en estudios lingüísticos y filológicos.
+- Despliegue en entornos con recursos limitados: puede ejecutarse en CPU o en GPU de gama baja dentro de flujos de kraken, adecuado para instituciones sin infraestructura de GPU dedicada.
+- Reconocimiento de documentos con abreviaturas y glifos históricos: aunque con la advertencia de que la expansión de abreviaturas puede ser inconsistente, resulta útil como primera pasada en transcripción asistida.
 
 ## Benchmarks y rendimiento
 
-El autor reporta las siguientes métricas sobre el conjunto de prueba, que incluye una mezcla de materiales históricos y contemporáneos:
+Resultados publicados en la model card sobre el conjunto de test:
 
 | Metrica | Valor |
 |---|---|
-| CER (general) | 5,43 % |
-| WER (general) | 20,22 % |
-| CER (macro, promedio por lengua) | 6,93 % |
-| WER (macro, promedio por lengua) | 25,33 % |
+| CER | 5,43 |
+| WER | 20,22 |
+| CER macro | 6,93 |
+| WER macro | 25,33 |
 
-Estos valores indican que el modelo ofrece una precisión notablemente alta en caracteres, mientras que la tasa de error por palabra es mayor, lo que es habitual en OCR de manuscritos con ortografía variable. No se proporcionan comparaciones directas con modelos similares en la documentación disponible.
+No se han publicado en la información disponible resultados desglosados por idioma ni comparaciones numéricas con modelos alternativos.
 
 ## Requisitos de hardware
 
-- Al tratarse de un modelo de solo ~3,24 millones de parámetros, la inferencia es viable en CPU con un uso de memoria muy reducido. No se indican cifras exactas de VRAM, pero es de esperar que quepa en cualquier GPU con al menos 1 GB de memoria.
-- Puede ejecutarse en GPUs de consumo como la NVIDIA GTX 1050 Ti o superiores, así como en hardware integrado de bajo consumo.
-- La librería Kraken (versión >= 7.1.0) es la plataforma recomendada de despliegue. Ofrece una interfaz de línea de comandos (`kraken`) y una API Python para integración en pipelines personalizados.
-- No se han publicado datos de latencia o throughput específicos para este modelo. Dado su tamaño, se espera un rendimiento muy superior al de modelos VLM de OCR.
-- Para el fine-tuning, se recomienda disponer de una GPU con al menos 8 GB de VRAM si se utilizan lotes grandes, aunque el ajuste con lotes pequeños puede realizarse en CPU con tiempos de entrenamiento razonables.
+- VRAM estimada para inferencia: inferior a 1 GB por el tamaño del modelo (~3,24 M de parámetros); no se han publicado cifras oficiales.
+- GPU recomendadas: cualquier GPU moderna sirve; el modelo es lo bastante pequeño para ejecutarse en CPU con throughput razonable. GPU de gama alta (A100, H100) solo aportan ventaja en procesamiento por lotes a gran escala.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en sistemas integrados.
+- Opciones de despliegue: kraken (>= 7.1.0) como librería principal; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a esta arquitectura CTC.
+- Latencia y throughput: no disponibles en la información proporcionada; la model card afirma que ofrece un throughput muy superior al de reconocedores basados en VLM.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos de OCR en la información proporcionada. El modelo pertenece a una familia de tres variantes (tiny, small y medium) donde el medium ofrece la mayor precisión a costa de una inferencia más lenta y un mayor consumo de memoria, mientras que el tiny prioriza la velocidad. No se han publicado métricas comparativas de las variantes en esta documentación.
+| Modelo | Parametros | Idiomas | Licencia | Notas |
+|---|---|---|---|---|
+| kraken-ppocrv6-small | ~3,24 M | 44 | Apache 2.0 | Variante intermedia de la familia PP-OCRv6 de kraken |
+| kraken-ppocrv6-tiny | no disponible | 44 (misma familia) | Apache 2.0 | Menor precisión, mayor velocidad y menor huella de memoria |
+| kraken-ppocrv6-medium | no disponible | 44 (misma familia) | Apache 2.0 | Mayor precisión en el conjunto de test, menor velocidad |
+| Reconocedores basados en VLM | cientos de millones a miles de millones | variable | variable | Mayor riesgo de alucinación y menor throughput según la model card |
+
+No se dispone de datos numéricos comparativos entre variantes ni con modelos de otros proyectos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgo por desequilibrio lingüístico: el corpus de entrenamiento está muy inclinado hacia lenguas de altos recursos (inglés, francés, alemán, latín, neerlandés, francés medio), por lo que las lenguas con pocos datos reales (p. ej., armenio clásico, geʽez) presentan tasas de error notablemente mayores y requerirán fine-tuning para un uso práctico.
-- Convenciones de transcripción inconsistentes: los conjuntos de datos provienen de proyectos con criterios de transcripción diferentes (por ejemplo, CATMuS y TRIDIS), lo que puede provocar expansiones de abreviaturas o resoluciones de glifos impredecibles.
-- Datos sintéticos limitados: las lenguas que solo aparecen como datos sintéticos (armenio clásico, geʽez) y, en menor medida, las que comparten el alfabeto latino (irlandés, letón, lituano, rumano, serbio, esloveno) pueden tener una precisión real inferior a la esperada.
-- Riesgo de errores en escrituras poco representadas: a pesar del soporte multi-script, la calidad en scripts como el siríaco o el malayalam puede ser insuficiente sin ajuste adicional.
-- No es un modelo de propósito general: carece de capacidades de razonamiento, generación de texto libre o tool calling; está estrictamente limitado a la transcripción de líneas de imagen.
-- La licencia Apache-2.0 permite uso comercial y modificación sin restricciones, pero se recomienda verificar los términos de los conjuntos de datos privados utilizados en el entrenamiento, ya que no son redistribuibles.
+- El corpus de entrenamiento está muy sesgado hacia unos pocos idiomas de altos recursos (inglés, francés, alemán, latín, neerlandés, francés medio); los idiomas con poco material real presentan tasas de error notablemente superiores y requerirán fine-tuning para uso práctico.
+- Los idiomas cubiertos solo con datos sintéticos (armenio clásico, ge'ez) y, en menor medida, los que comparten escritura latina (irlandés, letón, lituano, rumano, serbio, esloveno) probablemente tengan precisión limitada en datos reales, ya que pangoline solo aproxima texto impreso moderno.
+- No se normalizaron las convenciones de transcripción de las fuentes, por lo que la salida puede ser inconsistente, especialmente en manuscritos europeos de escritura latina que mezclan CATMuS y TRIDIS.
+- El modelo puede resolver abreviaturas o expandir glifos de forma impredecible.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones de los conjuntos de datos de entrenamiento, algunos de ellos privados y no redistribuibles.
+- Al ser un reconocedor CTC determinista, no genera texto libre, pero puede producir errores sistemáticos en escrituras o tipografías poco representadas.
+- No se han publicado datos de sesgo demográfico ni evaluaciones específicas por dominio más allá de las métricas globales.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/small-models-for-glam/kraken-ppocrv6-small
-- DOI de la versión canónica en Zenodo: https://doi.org/10.5281/zenodo.21788405
-- Documentación de Kraken: https://kraken.re
-- Organización Small Models for GLAM: https://huggingface.co/small-models-for-glam
+- Modelo en Hugging Face: https://huggingface.co/small-models-for-glam/kraken-ppocrv6-small
+- Lanzamiento canónico en Zenodo: https://doi.org/10.5281/zenodo.21788405
+- Variantes relacionadas en Zenodo: https://doi.org/10.5281/zenodo.21788403 y https://doi.org/10.5281/zenodo.21788410
+- Documentación de kraken: https://kraken.re
+- Perfil del autor: https://orcid.org/0000-0001-9543-7827
+- Conjunto EPARCHOS (griego antiguo): https://zenodo.org/records/4095301

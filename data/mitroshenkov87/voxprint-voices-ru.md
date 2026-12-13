@@ -2,93 +2,93 @@
 
 ## Resumen
 
-Voxprint voices ru es una colección de seis adaptadores LoRA para síntesis de voz (text-to-speech) en ruso, publicados por el usuario Mitroshenkov87 sobre el modelo base Qwen/Qwen3-TTS-12Hz-1.7B-Base. No es un modelo de lenguaje ni un modelo completo entrenado desde cero: es un conjunto de voces concretas empaquetadas para la aplicación Voxprint, una herramienta de construcción de audiolibros, de modo que cada adaptador añade una voz rusa fija al modelo base de 1.700 millones de parámetros.
+VoxPrint open Russian voices es una colección de adaptadores LoRA para el modelo de síntesis de voz Qwen3-TTS-12Hz-1.7B-Base, publicada por el usuario Mitroshenkov87. Cada adaptador clona la voz de un lector concreto de LibriVox a partir de una grabación de dominio público, lo que permite generar audio con timbre y cadencia similares a los del lector original en ruso. La colección está pensada como complemento del proyecto VOXPrint AI Audiobook Builder, una aplicación de código abierto para construir audiolibros.
 
-Cada una de las seis voces (`levi`, `natan`, `shimon`, `miriam`, `rivka` y `noa`) se entrenó únicamente a partir de una lectura en solitario de dominio público procedente de LibriVox, lo que resuelve un problema habitual en clonación de voz: la falta de voces con procedencia legal clara. Al liberarse bajo CC0-1.0, los adaptadores pueden usarse sin restricciones, incluido uso comercial, algo poco frecuente en el ecosistema de TTS con clonación de voz.
+El repositorio ocupa 1,0 GB e incluye seis voces activas (tres masculinas y tres femeninas) más seis voces retiradas que se conservan por compatibilidad con versiones antiguas de la aplicación. Cada voz se distribuye como un paquete ZIP descargable por la app, con su propia model card y sumas SHA-256 en un fichero `SHA256SUMS.txt`. Los pesos se publican en formato safetensors y la licencia es CC0-1.0, lo que permite uso comercial sin restricciones.
 
-El interés actual del repositorio es más práctico que investigador: aporta voces rusas listas para usar en un pipeline de audiolibros, con paquetes descargables e integración directa en la aplicación. El repositorio es pequeño (0,7 GB), no tiene descargas ni valoraciones registradas y no incluye resultados de benchmarks.
+La relevancia de esta ficha es doble: por un lado, documenta un caso práctico de ajuste fino mediante LoRA sobre un modelo TTS de 1,7B parámetros; por otro, ilustra las implicaciones legales y éticas de clonar voces a partir de grabaciones de dominio público, un terreno con matices que conviene conocer antes de desplegar el modelo en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA sobre el modelo de síntesis de voz Qwen3-TTS-12Hz-1.7B-Base |
-| Parametros totales | 1.700 millones en el modelo base; tamaño de cada adaptador LoRA no disponible (repositorio completo de 0,7 GB) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible; en TTS el condicionamiento se hace sobre audio de referencia, no sobre una ventana de tokens de texto |
+| Arquitectura | Adaptadores LoRA sobre Qwen3-TTS-12Hz-1.7B-Base (modelo TTS base de Qwen) |
+| Parametros totales | 1,7B en el modelo base; el tamaño de los adaptadores LoRA no se detalla |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ruso (ru) |
+| Idiomas soportados | Ruso (ru) |
 | Licencia | CC0-1.0 |
-| Formato de pesos | safetensors (adaptadores LoRA), distribuidos además como paquetes `.zip` con `SHA256SUMS.txt` |
+| Formato de pesos | safetensors (adaptadores LoRA); paquetes ZIP por voz para la app |
 
 ## Arquitectura y entrenamiento
 
-La base es Qwen3-TTS-12Hz-1.7B-Base, un modelo de text-to-speech de 1.700 millones de parámetros cuyo nombre sugiere una representación de audio a 12 Hz, aunque la model card no detalla la arquitectura interna ni el tokenizador de audio. Sobre ese modelo se han entrenado seis adaptadores LoRA independientes, uno por voz, mediante ajuste fino supervisado sobre grabaciones individuales. No se especifican hiperparámetros, número de pasos, duración total de audio empleada ni si hubo etapas de RLHF o DPO; el autor solo indica que cada voz se entrenó exclusivamente a partir de una lectura en solitario de LibriVox.
+El modelo base es Qwen3-TTS-12Hz-1.7B-Base, un sistema de text-to-speech de Qwen con una frecuencia de tokenización de audio de 12 Hz y 1,7 mil millones de parámetros. Sobre él se han entrenado adaptadores LoRA, un mecanismo de ajuste fino de bajo rango que congela los pesos originales e inyecta matrices de rango reducido en determinadas capas, reduciendo drásticamente el coste de entrenamiento y el tamaño del artefacto resultante.
 
-Las seis fuentes son: cuentos de Chéjov (lector Виталий, colección Multilingual Short Works Collection 037) para `levi`; «Детство» de Tolstói, versión 2 (Victor Seremet) para `natan`; «Ангелочек» de Andréyev (lector Create, Christmas Short Works Collection 2009) para `shimon`; «Портреты русских поэтов» de Ehrenburg (Maya S) para `miriam`; «Горе от ума» de Griboyédov (Irina Grinberg) para `rivka`; y «Избранные» de Sholem Aleichem (Hanna Ponomarenko) para `noa`. Tres voces son masculinas y tres femeninas. La innovación destacable no es técnica sino de procedencia y licencia: audio de dominio público y liberación del resultado bajo CC0-1.0.
+Según la model card, cada voz se entrenó exclusivamente a partir de una lectura en solitario de LibriVox de dominio público. No se especifican el número de tokens de audio, la composición exacta del dataset, la duración de las grabaciones ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detalla la configuración de entrenamiento (rango del LoRA, capas objetivo, hiperparámetros). Las voces conservan el ritmo natural del lector original, con velocidades declaradas entre aproximadamente 738 y 856 caracteres por minuto.
 
 ## Capacidades
 
-- Síntesis de voz en ruso a partir de texto, con seis voces fijas preentrenadas (tres masculinas y tres femeninas).
-- Clonación de voz mediante adaptadores LoRA: cada voz reproduce el timbre derivado de su grabación de origen, no una voz sintética genérica.
-- Narración de audiolibros, que es el caso de uso para el que se empaquetaron las voces dentro de la aplicación Voxprint.
-- Integración en la aplicación Voxprint mediante el menú *Voices → catalog* o el comando `voxprint voices download <id>`.
-- Distribución verificable: cada paquete incluye su model card y un archivo `SHA256SUMS.txt` con los hashes SHA-256.
-- Uso comercial permitido por la licencia CC0-1.0 de los adaptadores.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión, audio de entrada para transcripción ni otras capacidades multimodales.
+- Síntesis de voz en ruso con clonación de timbre y cadencia de lectores concretos de LibriVox.
+- Seis voces activas: tres masculinas (Seremet, Chulsky, Tovarisch) y tres femeninas (Ponomarenko, Solokha, Xenium).
+- Ritmos de lectura diferenciados: voces de ritmo medio (unas 738-758 caracteres/minuto) y voces de ritmo vivo (unas 852-856 caracteres/minuto).
+- Integración directa con la aplicación VOXPrint AI Audiobook Builder mediante paquetes ZIP descargables.
+- Verificación de integridad de los paquetes mediante sumas SHA-256.
+- Compatibilidad con versiones antiguas de la app a través de seis voces retiradas (Levi, Natan, Shimon, Miriam, Rivka, Noa).
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento; se trata de un modelo estrictamente TTS.
 
 ## Casos de uso
 
-- Producción de audiolibros en ruso: el flujo natural es alimentar el texto de una obra al modelo base con uno de los adaptadores y obtener narración continua; la propia existencia de Voxprint como herramienta de audiolibros confirma que este es el escenario principal.
-- Audiolibros de dominio público con cadena de derechos limpia: al derivar de lecturas de LibriVox y publicarse bajo CC0-1.0, se pueden comercializar las obras resultantes sin negociar derechos de voz, algo que con otras voces clonadas no siempre es posible.
-- Contenido educativo y cursos en ruso: seis voces distintas permiten asignar narradores diferentes a módulos, secciones o personajes, manteniendo coherencia tímbrica dentro de cada bloque.
-- Accesibilidad y lectura asistida: conversión de documentos, apuntes o artículos a audio para personas con dificultades de lectura o para consumo en movilidad.
-- Locución para vídeo y pódcast en ruso: generación de pistas de voz para piezas cortas donde no se necesita un actor de doblaje, con la ventaja de que el uso comercial está permitido.
-- Prototipado de productos de voz: evaluación de una voz rusa concreta antes de invertir en una grabación profesional, usando el adaptador como referencia de timbre y prosodia.
-- Investigación sobre adaptación eficiente: al ser LoRA sobre un backbone de 1,7B, sirve como material para estudiar el ajuste de parámetros eficiente aplicado a TTS y comparar cuánta identidad de voz se conserva con pocos parámetros entrenables.
+- Producción de audiolibros en ruso: la app VOXPrint descarga el paquete de la voz elegida y sintetiza el texto capítulo a capítulo; la variedad de timbres y ritmos permite asignar voces distintas a narradores o personajes.
+- Narración de cuentos infantiles y literatura clásica rusa: las voces se entrenaron con lecturas de Tolstói, Chéjov, Pushkin, Turguénev o Afanásiev, por lo que su prosodia encaja con ese registro literario.
+- Generación de contenido educativo en ruso: lecciones, cursos o materiales de aprendizaje con una voz consistente y natural para audios de larga duración.
+- Doblaje y locución de bajo coste: al ser CC0-1.0, se puede usar comercialmente para locuciones publicitarias, vídeos corporativos o pódcast sin pagar derechos de licencia.
+- Prototipado de asistentes de voz en ruso: el modelo sirve para validar interfaces conversacionales antes de invertir en una voz comercial.
+- Investigación en clonación de voz y TTS de bajo rango: los adaptadores LoRA son un caso de estudio útil para comparar técnicas de ajuste fino sobre modelos TTS de 1,7B parámetros.
+- Archivado y accesibilidad: conversión de textos rusos a audio para personas con discapacidad visual o para consumo en movilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas objetivas (MOS, similitud de hablante, WER de inteligibilidad), ni comparaciones con otras voces rusas, ni datos de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el modelo base en precisión completa (FP16/BF16): en torno a 3,4 GB solo para pesos, con aproximadamente 4-5 GB de VRAM para inferencia. Son estimaciones a partir del tamaño declarado de 1,7B parámetros, no cifras publicadas por el autor.
-- VRAM estimada con cuantización de 8 bits: aproximadamente 1,7 GB de pesos y 2,5 GB de VRAM total; con 4 bits, alrededor de 0,9 GB de pesos y 1,5-2 GB de VRAM. Los formatos de cuantización concretos soportados no están disponibles.
-- Adaptadores LoRA: al ser adaptadores, su huella adicional es pequeña comparada con el backbone; el repositorio completo ocupa 0,7 GB.
-- GPU recomendadas: el tamaño de 1,7B permite ejecución en GPU de consumo como RTX 3060, RTX 4060, RTX 4070 o superiores. Para lotes grandes o generación de audiolibros extensos, una RTX 4090 o una GPU de centro de datos (A100, H100) reduce el tiempo total, aunque no es imprescindible.
-- Caben en GPU de consumo: sí, previsiblemente en cualquier GPU con 6 GB o más de VRAM en FP16, y en menos si se cuantiza.
-- Opciones de despliegue: la vía documentada es la aplicación Voxprint y su comando `voxprint voices download <id>`. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI, ni si existen pesos en formato GGUF.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; como referencia, un modelo TTS de 1,7B parámetros en precisión completa requiere del orden de 3-4 GB solo para los pesos, más memoria para el códec de audio y el estado de decodificación. Los adaptadores LoRA añaden una sobrecarga pequeña.
+- GPU recomendadas: no especificadas por el autor. Por tamaño del modelo base, cabría esperar funcionamiento en GPUs de consumo con 8 GB o más de VRAM, pero no hay confirmación oficial.
+- ¿Cabe en GPU de consumo? Probablemente sí para el modelo base de 1,7B, pero no se documenta en la model card.
+- Opciones de despliegue: la vía prevista es la aplicación VOXPrint AI Audiobook Builder, que descarga los paquetes ZIP. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Voxprint voices ru | LoRA de clonación de voz sobre Qwen3-TTS-12Hz-1.7B | 1,7B en el base, adaptadores no cuantificados | ruso | CC0-1.0 | Seis voces fijas, procedencia LibriVox, uso comercial sin restricciones |
-| Qwen3-TTS-12Hz-1.7B-Base | TTS base | 1,7B | no disponible en esta búsqueda | no disponible en esta búsqueda | Modelo subyacente sin las voces rusas añadidas |
-| XTTS-v2 (Coqui) | TTS con clonación zero-shot | no disponible en esta búsqueda | multilingüe | licencia específica de Coqui, con restricciones de uso comercial | Referencia habitual de clonación zero-shot; conviene verificar condiciones antes de uso comercial |
+| VoxPrint open Russian voices | 1,7B (base) + LoRA | no disponible | Ruso | CC0-1.0 | Hugging Face, 0 descargas |
+| Qwen3-TTS-12Hz-1.7B-Base | 1,7B | no disponible | Multilingüe (según modelo base) | según Qwen | Hugging Face |
+| XTTS-v2 (Coqui) | ~467M | no disponible | Multilingüe | Coqui Public Model License (no comercial) | Hugging Face |
+| VITS / MMS-TTS (Meta) | variable | no disponible | Multilingüe | CC-BY-NC o similar | Hugging Face |
 
-Los datos de los modelos alternativos proceden de conocimiento general y no se han verificado en la búsqueda realizada; deben comprobarse en sus repositorios oficiales antes de tomar decisiones. No hay datos de rendimiento comparado para Voxprint voices ru.
+La comparativa con XTTS-v2 y MMS-TTS es orientativa: son alternativas de TTS multilingüe con clonación de voz, pero no se dispone de datos de rendimiento comparables en la información proporcionada. La ventaja principal de VoxPrint es su licencia CC0-1.0, que permite uso comercial sin restricciones, frente a licencias no comerciales habituales en otros modelos TTS.
 
 ## Limitaciones y advertencias
 
-- Solo ruso: la tarjeta declara exclusivamente `ru`; no se documenta soporte multilingüe.
-- Seis voces cerradas: el conjunto ofrece seis identidades fijas, no clonación arbitraria de cualquier voz que aporte el usuario.
-- Entrenamiento con una única grabación por voz: la expresividad, el rango emocional y la variedad prosódica quedan limitados a lo presente en esa lectura, normalmente una lectura neutra en solitario.
-- Calidad dependiente de la fuente: las grabaciones de LibriVox son de dominio público, pero su calidad de captura y nivel de ruido son variables y pueden reflejarse en la salida.
-- Sin benchmarks publicados: no hay MOS, similitud de hablante ni medidas de inteligibilidad que permitan estimar la calidad con datos.
-- Riesgo de alucinación acústica: como en cualquier TTS, el modelo puede producir pronunciaciones incorrectas, omisiones o artefactos en palabras poco frecuentes, nombres propios o texto con números y abreviaturas.
-- Licencia de los adaptadores frente a la del modelo base: los LoRA se publican como CC0-1.0, pero la licencia de Qwen3-TTS-12Hz-1.7B-Base es independiente y debe consultarse antes de redistribuir o desplegar el conjunto completo.
-- Nombres de las voces: la propia model card aclara que los nombres son propios de Voxprint y no implican el respaldo de los lectores originales de LibriVox.
-- Validación comunitaria nula: cero descargas y cero valoraciones en el momento de la consulta, sin evidencia de uso en producción por terceros.
-- Fechas del repositorio: la creación y la última actualización aparecen en octubre de 2026 con apenas siete segundos de diferencia, sin historial de revisiones visible.
+- Solo soporta ruso; no se documentan otros idiomas.
+- El modelo base Qwen3-TTS-12Hz-1.7B-Base no se describe en detalle en la model card: se desconocen contexto, cuantizaciones y requisitos exactos.
+- Las voces clonan el timbre de lectores reales de LibriVox. Aunque las grabaciones son de dominio público, el uso de la identidad vocal de una persona puede tener implicaciones legales y éticas en algunas jurisdicciones; la model card aclara que el nombre de la voz no implica el respaldo del lector.
+- Riesgo de alucinación o artefactos en la síntesis: no se documentan métricas de calidad (MOS, WER) ni pruebas de robustez ante textos largos, números, siglas o puntuación compleja.
+- No se detalla el proceso de entrenamiento (datos, hiperparámetros, evaluación), lo que dificulta reproducir o auditar los resultados.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni retroalimentación de la comunidad.
+- Las voces retiradas se mantienen solo por compatibilidad; no se recomienda su uso en nuevos desarrollos.
+- No se especifican restricciones adicionales de licencia más allá de CC0-1.0, pero conviene verificar la licencia del modelo base Qwen3-TTS antes de un despliegue comercial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Mitroshenkov87/voxprint-voices-ru
-- Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base
-- Repositorio de la aplicación Voxprint: https://github.com/Mitroshenkov87/voxprint-audiobook-builder
-- LibriVox (origen de las grabaciones de dominio público): https://librivox.org
-- Colecciones citadas en la model card: Multilingual Short Works Collection 037, Christmas Short Works Collection 2009
-- La búsqueda web realizada no devolvió enlaces relevantes sobre este modelo; los resultados obtenidos correspondían a páginas no relacionadas.
+- Repositorio de la aplicación VOXPrint AI Audiobook Builder: https://github.com/Mitroshenkov87/voxprint-audiobook-builder
+- Modelo base Qwen3-TTS-12Hz-1.7B-Base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base
+- Grabación de origen de la voz Seremet (Tolstói, «Детство»): https://librivox.org/childhood-2-by-leo-tolstoy/
+- Grabación de origen de la voz Chulsky (Leskov, relatos navideños): https://librivox.org/yuletide-stories-by-nikolai-leskov/
+- Grabación de origen de la voz Tovarisch (Turguénev, «Записки охотника»): https://librivox.org/zapiski-ohotnika-by-ivan-turgenev/
+- Grabación de origen de la voz Ponomarenko (Afanásiev, cuentos rusos): https://librivox.org/russian-fairy-tales-3-by-alexander-nikolayevich-afanasyev/
+- Grabación de origen de la voz Solokha (Danilevski, «Степные сказки»): https://librivox.org/stepnyia-skazki-by-grigory-danilevsky/
+- Grabación de origen de la voz Xenium (Pushkin, «Повести Белкина»): https://librivox.org/belkin-tales-by-alexander-pushkin/

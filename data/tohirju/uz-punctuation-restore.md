@@ -2,45 +2,50 @@
 
 ## Resumen
 
-Tohirju/uz-punctuation-restore es un modelo de restauración de puntuación basado en fine-tuning de XLM-RoBERTa-base, publicado por el usuario Tohirju en Hugging Face. El modelo está diseñado para la tarea de token classification, específicamente para añadir signos de puntuación (coma, punto, signos de interrogación, etc.) a texto sin puntuar, lo que resulta especialmente útil como post-procesado de salidas de reconocimiento automático del habla (ASR).
+uz-punctuation-restore es un modelo de clasificación de tokens (token-classification) especializado en la restauración de puntuación para texto en tayiko (código ISO `tg`). Lo desarrolla el usuario Tohirju y se distribuye bajo licencia Apache 2.0 a través de Hugging Face, con acceso restringido que requiere aceptar condiciones en la plataforma. Su función concreta es insertar signos de puntuación en transcripciones generadas por sistemas de reconocimiento automático de voz (ASR), que habitualmente producen texto sin mayúsculas ni puntuación.
 
-Aunque el identificador del repositorio contiene el prefijo «uz» (que sugiere uzbeko), las etiquetas y el campo de idioma indican que está dirigido al idioma tajiko (código `tg`). El modelo se distribuye en formato ONNX cuantizado, lo que permite una inferencia eficiente en CPU y entornos de producción ligeros. El acceso al repositorio está restringido (gated), por lo que es necesario aceptar las condiciones de uso en Hugging Face antes de poder descargarlo.
+El modelo parte de FacebookAI/xlm-roberta-base, un transformer encoder de tipo RoBERTa multilingüe con 278 millones de parámetros y arquitectura de atención completa, sobre el que se ha realizado un ajuste fino para la tarea de etiquetado secuencial. La innovación práctica no está en la arquitectura, sino en el pipeline de despliegue: se distribuye en formato ONNX y se ejecuta con onnxruntime, lo que permite inferencia portable en CPU y GPU sin depender de frameworks de deep learning completos.
+
+Es relevante para equipos que construyen pipelines de ASR en lenguas de Asia Central poco representadas en los modelos comerciales. El tayiko cuenta con recursos limitados y pocos modelos especializados, de modo que una herramienta dedicada de postprocesado de puntuación cubre un hueco concreto en la cadena de transcripción a texto legible. El repositorio ocupa 1,4 GB, coherente con pesos en precisión completa o media más las exportaciones ONNX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa-base (Transformer encoder) con cabeza de token classification |
-| Parametros totales | no disponible (base: 278 millones aprox. para XLM-RoBERTa-base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (512 tokens para XLM-RoBERTa-base) |
-| Tipos de cuantizacion | ONNX cuantizado (int8) |
-| Idiomas soportados | Tajiko (`tg`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (modelo base en safetensors, pero el repo se distribuye en ONNX) |
+| Arquitectura | Transformer encoder (XLM-RoBERTa base), ajustado para token classification |
+| Parametros totales | 278 millones (heredados de xlm-roberta-base; no confirmado en la model card) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | 512 tokens (límite estándar de XLM-RoBERTa; no confirmado en la model card) |
+| Tipos de cuantizacion | No disponible (el repo incluye exportación ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Tayiko (`tg`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (librería onnxruntime); pesos originales del modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en XLM-RoBERTa-base, un transformer encoder multilingue de Facebook AI entrenado en 100 idiomas con 2.5 TB de datos filtrados. Para esta tarea especifica, se realiza un fine-tuning sobre la cabeza de token classification, donde cada token del texto de entrada se clasifica con la etiqueta de puntuación que debe precederlo o seguirlo (por ejemplo, coma, punto, signo de interrogación, etc.). No se ha publicado informacion detallada sobre el dataset de entrenamiento, el numero de epocas o el proceso de ajuste (si se usó RLHF o DPO, no se menciona). El repositorio indica que el modelo se exporta a ONNX con cuantizacion, lo que sugiere un paso de optimizacion para despliegue en produccion con menor consumo de recursos.
+La arquitectura subyacente es XLM-RoBERTa base: un transformer encoder de 12 capas, 768 dimensiones ocultas, 12 cabezas de atención y 278 millones de parámetros, preentrenado de forma multilingüe sobre corpus en un centenar de idiomas. Sobre esta base se añade una cabeza de clasificación de tokens que asigna a cada token una etiqueta de puntuación (por ejemplo, coma, punto, signo de interrogación o ausencia de signo), resolviendo la tarea como etiquetado secuencial BIO o similar.
+
+No se dispone de información publicada sobre el volumen de datos de entrenamiento, la composición del corpus tayiko utilizado en el ajuste fino, ni sobre si se aplicaron técnicas de alineación como RLHF o DPO, algo poco habitual en tareas de etiquetado. Tampoco se documentan innovaciones técnicas más allá de la exportación a ONNX para inferencia con onnxruntime, que es el aspecto diferencial del artefacto distribuido.
 
 ## Capacidades
 
-- Restauracion de puntuacion en texto plano en idioma tajiko.
-- Clasificacion de tokens para asignar signos de puntuacion (coma, punto, interrogacion, etc.) a nivel de token.
-- Post-procesado de salidas de ASR para generar texto legible y bien puntuado.
-- Inferencia eficiente gracias al formato ONNX cuantizado.
-- Integrable en pipelines de procesamiento de lenguaje natural (NLP) mediante librerias de ONNX Runtime.
-
-No se menciona soporte para tool calling, agentes, vision, audio ni otras capacidades mas alla de la restauracion de puntuacion.
+- Restauración de puntuación en texto tayiko: inserta comas, puntos, signos de interrogación y exclamación en secuencias sin puntuar.
+- Postprocesado de salidas ASR: pensado explícitamente para transcripciones automáticas (tag `asr-postprocessing`).
+- Clasificación de tokens a nivel de token, no generación de texto libre.
+- Ejecución mediante onnxruntime, con compatibilidad con entornos CPU y GPU sin PyTorch.
+- Capacidad multilingüe limitada: aunque el modelo base es multilingüe, el ajuste fino está orientado al tayiko.
+- No se documenta soporte de tool calling, function calling, razonamiento multi-paso ni modo thinking.
+- No se documentan capacidades de visión ni audio; el modelo opera únicamente sobre texto.
 
 ## Casos de uso
 
-- Post-procesado de transcripciones ASR en tajiko: el modelo toma la salida bruta del reconocedor de voz y anade puntuacion para mejorar la legibilidad de subtitulos o actas.
-- Normalizacion de texto para corpus de NLP: textos sin puntuacion (por ejemplo, de redes sociales o mensajes) pueden ser limpiados para entrenar otros modelos.
-- Generacion de subtitulos para videos en tajiko: se puede integrar en un pipeline que recibe audio y genera subtitulos puntuados.
-- Asistencia a traductores automaticos: el texto de entrada sin puntuacion se puede pre-procesar para mejorar la calidad de la traduccion.
-- Preparacion de datos para sintesis de voz (TTS): un texto bien puntuado mejora la prosodia del audio generado.
-- Mejora de la busqueda de texto: al puntuar documentos indexados, se facilita la segmentacion en frases y la recuperacion de informacion.
+- Postprocesado de transcripciones ASR en tayiko: tras un sistema de reconocimiento de voz, el modelo recibe la secuencia de tokens sin puntuar y devuelve la misma secuencia con signos insertados, mejorando la legibilidad de subtítulos y actas.
+- Generación de subtítulos para vídeo y audio: integrado al final de un pipeline ASR, permite producir ficheros de subtítulos con puntuación correcta para plataformas de difusión en tayiko.
+- Archivo y digitalización de entrevistas orales: transcripciones de historia oral o entrevistas periodísticas en tayiko se vuelven más fáciles de revisar y citar cuando llevan puntuación restaurada.
+- Preprocesado para traducción automática: un texto puntuado se segmenta mejor en frases, lo que mejora la calidad de sistemas de traducción tayiko a otras lenguas.
+- Atención al cliente basada en voz: en centros de contacto que operan en tayiko, la transcripción puntuada facilita el análisis posterior y la búsqueda en registros de llamadas.
+- Investigación lingüística de corpus: permite normalizar corpus orales transcritos y aplicarles análisis sintáctico o métricas de legibilidad que requieren límites de frase.
+- Despliegue en entornos sin GPU: al distribuirse en ONNX y ejecutarse con onnxruntime, puede correr en servidores modestos o en el borde de la red dentro de un pipeline de transcripción.
 
 ## Benchmarks y rendimiento
 
@@ -48,37 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamano del repo: 1,4 GB en formato ONNX cuantizado.
-- VRAM estimada para inferencia: no disponible, pero al ser un modelo de ~125M de parametros en ONNX int8, puede ejecutarse en CPU con uso de RAM moderado (aprox. 500-700 MB) y en GPUs de gama baja (VRAM minima de 2 GB).
-- GPU recomendadas: cualquier GPU con soporte CUDA, como GTX 1050 Ti o superior; tambien funciona en CPU sin problema.
-- Cabe en consumer GPU: si, en practicamente todas las GPUs modernas.
-- Opciones de despliegue: ONNX Runtime, puede usarse con librerias como `onnxruntime`, `transformers` (cargando el modelo ONNX) o servicios como Triton Inference Server.
-- Latencia y throughput: no disponibles, pero al ser cuantizado int8, la inferencia es rapida en CPU (tipicamente menos de 100 ms por frase corta en CPU moderna).
+- VRAM estimada para inferencia: alrededor de 1,1 GB en fp32 para los 278 millones de parámetros; en torno a 550 MB si se aplica cuantización a int8, aunque el repositorio no documenta variantes cuantizadas.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria; una NVIDIA T4, L4 o RTX 3060 es más que suficiente. Para lotes grandes, A100 o H100 aportan margen pero no son necesarias.
+- Cabe en GPU de consumo: sí, en cualquier tarjeta con 2 GB o más (GTX 1650, RTX 3050 en adelante).
+- Opciones de despliegue: onnxruntime (vía principal, indicada por la librería del repo), y potencialmente servidores compatibles con ONNX como Triton Inference Server u ONNX Runtime Server. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para un encoder de clasificación.
+- Latencia y throughput estimados: no disponibles. Para un encoder de este tamaño en CPU moderna se espera un procesado de secuencias de 512 tokens en decenas de milisegundos, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Idioma | Formato | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tohirju/uz-punctuation-restore | ~124M | tajiko (tg) | ONNX cuantizado | Apache-2.0 | Gated |
-| Tohirju/tajik-punctuation-restore | ~124M | tajiko (tg) | no disponible | no disponible | no disponible |
-| felflare/bert-restore-punctuation | ~110M | ingles | PyTorch | MIT | Abierto |
+| Tohirju/uz-punctuation-restore | 278 M (base XLM-R) | 512 tokens (estándar del base) | Restauración de puntuación en tayiko | Apache 2.0 | Hugging Face, acceso restringido |
+| FacebookAI/xlm-roberta-base | 278 M | 512 tokens | Representaciones multilingües; requiere ajuste fino para puntuación | MIT | Hugging Face, abierto |
+| Modelos de restauración de puntuación multilingües (familia oliverguhr/fullstop-punctuation-multilang-large) | ~560 M (XLM-R large) | 512 tokens | Restauración de puntuación multilingüe | MIT (según variante) | Hugging Face, abierto |
 
-No se dispone de datos de rendimiento comparativo. La comparacion se limita a la disponibilidad y formato.
+La comparación directa con alternativas específicas para tayiko no está disponible, dado que el ecosistema de modelos para esta lengua es muy reducido.
 
 ## Limitaciones y advertencias
 
-- El modelo esta pensado para tajiko; no se garantiza que funcione correctamente en otros idiomas.
-- Acceso restringido (gated) en Hugging Face: es necesario aceptar las condiciones de uso antes de descargar.
-- No se han publicado benchmarks ni evaluaciones independientes, por lo que el rendimiento real es desconocido.
-- Riesgo de alucinacion de puntuacion: el modelo puede insertar signos incorrectos en textos ambiguos o con errores tipograficos.
-- La cuantizacion ONNX puede introducir perdidas de precision en comparacion con el modelo original en float32.
-- No se ofrece informacion sobre el dataset de entrenamiento, lo que dificulta evaluar sesgos o cobertura de vocabulario.
-- La fecha de creacion (2026-08-23) es inusual y puede indicar que el repositorio es reciente o que la informacion es incorrecta.
+- Acceso restringido: el repositorio es gated y exige aceptar condiciones en Hugging Face antes de la descarga, lo que complica la automatización en CI/CD.
+- Ámbito lingüístico estrecho: aunque el modelo base es multilingüe, el ajuste está orientado al tayiko; su uso en otras lenguas de Asia Central (uzbeko, persa) no está validado y el identificador del modelo puede inducir a confusión.
+- Riesgo de alucinación estructural: al ser un clasificador de tokens, puede insertar puntuación incorrecta en secuencias ambiguas o con ruido de ASR, alterando el sentido de una frase.
+- Límite de contexto de 512 tokens: textos más largos deben dividirse en fragmentos, con posible pérdida de coherencia en los límites.
+- Sin datos publicados de evaluación: no hay métricas de precisión, recall ni F1 que permitan estimar su calidad frente a alternativas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones adicionales del acceso restringido y las obligaciones de atribución del modelo base.
+- Repositorio de 1,4 GB: el tamaño incluye varias exportaciones y puede ser excesivo para despliegues con almacenamiento limitado.
+- Sin mantenimiento documentado ni comunidad: cero descargas y cero likes en el momento de la consulta, lo que implica ausencia de validación por terceros.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/Tohirju/uz-punctuation-restore
-- Modelo similar del mismo autor: https://huggingface.co/Tohirju/tajik-punctuation-restore
-- Tema de GitHub sobre restauracion de puntuacion: https://github.com/topics/punctuation-restoration
-- Ejemplo de otro modelo de restauracion de puntuacion: https://huggingface.co/felflare/bert-restore-punctuation
-- Paper sobre restauracion de puntuacion en uzbeko (relacionado): https://dl.acm.org/doi/10.1145/3726122.3726139
+- Modelo en Hugging Face: https://huggingface.co/Tohirju/uz-punctuation-restore
+- Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base

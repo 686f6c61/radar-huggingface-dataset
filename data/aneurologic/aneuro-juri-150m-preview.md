@@ -2,57 +2,57 @@
 
 ## Resumen
 
-Aneuro Juri 150M (preview) es un modelo de decisión desarrollado por Aneurologic. No genera texto: recibe un contexto y una o varias preguntas (de tipo sí/no o de elección entre opciones) y devuelve probabilidades calibradas en un único forward pass. Está construido sobre el cross-encoder `cross-encoder/ettin-reranker-150m-v1`, de arquitectura ModernBERT, con 149.609.473 parámetros, y se distribuye bajo licencia Apache-2.0, lo que permite uso comercial y no comercial.
+Aneuro Juri 150M (preview) es un modelo de decisión desarrollado por Aneurologic, un proyecto que publica su primer modelo abierto. No es un modelo generativo: recibe un contexto y una o varias preguntas cerradas (sí/no o elección entre opciones) y devuelve probabilidades calibradas en un único forward pass. Está afinado a partir de `cross-encoder/ettin-reranker-150m-v1`, un encoder ModernBERT de 150M parámetros, y se distribuye bajo licencia Apache-2.0, lo que permite uso comercial sin restricciones adicionales.
 
-El modelo se presenta explícitamente como una preview y su primer lanzamiento público. El autor reconoce que no lidera ningún leaderboard: obtiene un índice de 20,70 en la suite pública Decision Index 0.3, por debajo de comparadores como Crivo-150M (34,39) o Amber-68M (37,87). Su interés radica en el formato de salida (probabilidades calibradas por pregunta en lugar de texto generado) y en su tamaño reducido, que permite ejecutarlo en hardware de consumo y en portátiles.
+El modelo resuelve un problema concreto: sustituir llamadas a LLM generativos en puntos de decisión de agentes y pipelines, donde solo se necesita clasificar intención, elegir herramienta o responder una pregunta binaria con una probabilidad fiable. Con 149,6 millones de parámetros y un peso de repositorio de 0,6 GB, puede ejecutarse en CPU, GPU Apple o CUDA, incluidos dispositivos de borde como una Jetson Orin Nano.
 
-Es relevante para desarrolladores que necesitan un clasificador de decisiones ligero para enrutamiento de tool calling, filtrado previo o componentes de sistemas de agentes donde la latencia y el coste importan más que la precisión máxima. El autor anuncia un modelo pequeño más rápido para diciembre y dispone de una variante de 1B con mejor rendimiento (índice 31,89).
+Es relevante ahora porque la calibración de probabilidades en modelos pequeños suele ser deficiente, y esta versión 1.1 introduce calibración por defecto para tareas no vistas: el error de calibración esperado baja de 0,13 a 0,04 en familias de tareas fuera del entrenamiento. El autor advierte explícitamente de que no es líder en rankings: su índice público es 20,70, por debajo de alternativas del mismo tamaño como Crivo-150M (34,39).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), derivada de `cross-encoder/ettin-reranker-150m-v1` |
+| Arquitectura | Transformer encoder ModernBERT (base: cross-encoder/ettin-reranker-150m-v1) |
 | Parametros totales | 149.609.473 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | entrenado con secuencias de hasta 2.048 tokens; entradas más largas no probadas |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor no documenta cuantizaciones) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | hasta 2.048 tokens en entrenamiento; la ruta CUDA graph admite hasta 512 tokens por llamada |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16 según el autor; no se documentan GGUF ni otras cuantizaciones) |
 | Idiomas soportados | inglés (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `cross-encoder/ettin-reranker-150m-v1`, un cross-encoder de 150M parámetros con arquitectura ModernBERT (a su vez derivado de `jhu-clsp/ettin-encoder-150m`, MIT). Sobre esa base se realizó un fine-tuning de dos épocas (23.556 pasos) con aproximadamente 429.000 registros de decisión, secuencias de hasta 2.048 tokens y una función de pérdida que combina entropía cruzada con el objetivo Brier, lo que explica la orientación a probabilidades calibradas.
+El modelo parte de un encoder ModernBERT de 150M parámetros (`cross-encoder/ettin-reranker-150m-v1`, derivado de `jhu-clsp/ettin-encoder-150m`). Sobre esa base se realizó un fine-tuning de dos épocas (23.556 pasos) con unas 429.000 muestras de decisión, secuencias de hasta 2.048 tokens y una función de pérdida que combina entropía cruzada con el objetivo Brier, lo que favorece probabilidades mejor calibradas que una entropía cruzada pura.
 
-Los datos de entrenamiento provienen de tres familias: tareas de decisión tipadas procedentes de datasets públicos recopilados por tasksource (solo aquellos cuya dataset card declara licencia permisiva), datos de decisión generados por el propio autor, y datasets de tool use convertidos a formato de decisión (ToolACE, Hermes function calling, glaive-function-calling-v2) junto con el conjunto de entrenamiento When2Call (CC BY 4.0). Cada registro se filtró contra la suite de evaluación mediante un filtro de solapamiento de contenido y se eliminaron los registros marcados. El autor advierte que parte de estos datasets fueron generados con modelos de lenguaje de terceros, cuyos términos podrían aplicar al uso del modelo.
+Los datos de entrenamiento se componen de tres familias: tareas de decisión tipadas procedentes de datasets públicos recopilados por tasksource (filtrados por licencia permisiva en su dataset card), datos de decisión generados por el propio autor, y datasets de uso de herramientas convertidos a formato de decisión (ToolACE, Hermes function calling, glaive-function-calling-v2 y el conjunto de entrenamiento When2Call, CC BY 4.0). Cada registro se cribó contra el conjunto de evaluación para evitar contaminación.
 
-Cada pregunta se evalúa como su propia secuencia (contexto más pregunta) y todas las preguntas de una llamada se ejecutan en un único forward pass batcheado, de modo que el tiempo crece con el número de preguntas.
+La innovación técnica principal es la calibración por defecto: una temperatura por tipo de pregunta, ajustada sobre familias de tareas nunca vistas en entrenamiento y validada con esquema cross-fitted (ajuste sobre la mitad de las familias, medición sobre la otra mitad). La calibración no altera el ranking de opciones, solo las probabilidades. Además, la versión 1.1 incorpora una ruta rápida con CUDA graphs (`graph=True`) que elimina la mayor parte del overhead de lanzamiento en GPUs pequeñas, con soporte de hasta 8 preguntas, 512 tokens y 32 opciones por llamada.
 
 ## Capacidades
 
-- Clasificación de decisiones binarias (yes/no) con probabilidades calibradas.
-- Elección entre múltiples opciones (`choice`) con distribución de probabilidades por opción; el orden de las opciones no afecta al resultado.
-- Procesamiento de contexto como cadena de texto o diccionario plano (renderizado como líneas `key: value`).
-- Soporte de tool calling a nivel de decisión: determinar si una petición requiere una herramienta y cuál debe invocarse primero.
-- Ejecución en lote de varias preguntas en un solo forward pass.
-- Inferencia en CUDA, Apple GPU (MPS) y CPU.
-- No genera texto, no mantiene conversación y no tiene modo de razonamiento explícito.
-- Solo inglés.
+- Clasificación de decisión con preguntas de tipo sí/no (`yes_no`) y elección entre opciones (`choice`), devolviendo probabilidades por opción.
+- Calibración automática de probabilidades para tareas nuevas, con opción de desactivarla (`calibration="none"`) para obtener probabilidades crudas.
+- Evaluación por lotes: todas las preguntas de una llamada se ejecutan en un único forward pass batcheado, aunque cada pregunta se puntúa como secuencia independiente.
+- Contexto de entrada como cadena de texto o diccionario plano (renderizado como líneas `key: value`).
+- Soporte específico para decisiones de tool use: determinar si una petición requiere herramienta y cuál debe llamarse primero.
+- Inferencia en CPU, GPU Apple (MPS) y CUDA, con ruta optimizada mediante CUDA graphs en GPUs pequeñas.
+- No genera texto libre; su salida son distribuciones de probabilidad sobre opciones predefinidas.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Enrutamiento de tool calling en agentes: dado el mensaje del usuario y la lista de herramientas disponibles, decidir en un solo paso si hace falta una herramienta y cuál invocar primero, con la probabilidad asociada para aplicar umbrales de confianza.
-- Filtro previo de peticiones: clasificar si una consulta requiere búsqueda web, acceso a calendario o envío de correo antes de invocar un LLM mayor, reduciendo coste y latencia en el pipeline.
-- Desambiguación de intenciones: usar preguntas de tipo `choice` para mapear una frase ambigua a una de varias acciones predefinidas, con distribución de probabilidad para detectar casos dudosos.
-- Componente de sistemas de agentes multi-paso: encadenar decisiones sucesivas (¿necesita herramienta? ¿cuál? ¿requiere confirmación?) aprovechando el batching de preguntas en un único forward pass.
-- Clasificación de texto ligera en producción: al ser un encoder de 150M con licencia Apache-2.0, puede desplegarse como clasificador binario o multietiqueta en servicios de bajo coste y en hardware de consumo.
-- Evaluación y anotación asistida: generar probabilidades calibradas sobre pares contexto-pregunta para priorizar revisiones humanas o medir la confianza de un etiquetado automático.
-- Prototipado en portátil: con ~70 ms por pregunta en GPU de un M1 de 2020 y ~115 ms en CPU, sirve para iterar localmente sobre lógicas de decisión antes de escalar a la variante de 1B.
+- Enrutamiento de peticiones en agentes: dado el mensaje del usuario y la lista de herramientas disponibles, decidir si hace falta llamar a una herramienta y cuál primero, con una probabilidad que permite fijar umbrales de escalado a un LLM mayor.
+- Puerta de decisión antes de un LLM generativo: clasificar consultas de soporte como "requiere intervención humana" o "resoluble con documentación", reduciendo coste y latencia frente a generar una respuesta completa.
+- Moderación y filtrado binario: aplicar preguntas de tipo sí/no sobre contenido de entrada (por ejemplo, "¿es una solicitud de reembolso?") con probabilidades calibradas que permiten ajustar el punto de corte según la tolerancia a falsos positivos.
+- Selección de herramienta en pipelines de automatización: elegir entre APIs de calendario, correo o búsqueda web en un solo forward pass de unos 22-31 ms en Jetson Orin Nano, adecuado para despliegues en borde.
+- Clasificación de intención en asistentes de voz o chat en dispositivos con recursos limitados: el modelo cabe en CPU de portátil (unos 115 ms por pregunta de 256 tokens en un M1) y no requiere GPU dedicada.
+- Etiquetado y triaje de datos: usar las probabilidades calibradas para priorizar revisiones humanas en colas de anotación, aprovechando el error de calibración de 0,04 en tareas no vistas.
+- Validación de decisiones en pipelines de CI/CD o sistemas de agentes: comprobar de forma determinista (misma entrada, misma salida) si una condición se cumple antes de ejecutar una acción automatizada.
 
 ## Benchmarks y rendimiento
 
-Resultados del autor en la suite pública Decision Index 0.3 (37 benchmarks públicos en cinco áreas; corregido por azar, 0 = aleatorio), ejecutados con su propio pipeline y hardware:
+Índice de decisión 0.3 sobre suite pública de 37 benchmarks (corregido por azar, 0 = aleatorio), ejecutado con el pipeline propio del autor:
 
 | Modelo | Índice público | Licencia |
 |---|---:|---|
@@ -62,53 +62,60 @@ Resultados del autor en la suite pública Decision Index 0.3 (37 benchmarks púb
 | Crivo-150M | 34,39 | CC BY-NC 4.0 |
 | Aneuro Juri 150M (preview) | 20,70 | Apache-2.0 |
 
-Desglose por área (skill): conocimiento 0,05; lenguaje 0,14; recuperación 0,42; herramientas 0,36; artes 0,08. La dispersión entre semillas de entrenamiento es de aproximadamente 1 a 1,4 puntos de índice.
+Desglose por áreas (skill): conocimiento 0,05; lenguaje 0,14; recuperación 0,42; herramientas 0,36; artes 0,08. La dispersión entre semillas de entrenamiento es de aproximadamente 1 a 1,4 puntos de índice.
 
-Familias de tareas retenidas (36 fuentes nunca usadas en entrenamiento, 6.176 preguntas): accuracy 0,57; Brier 0,54; error de calibración esperado 0,13.
+En familias de tareas retenidas (36 fuentes nunca usadas en entrenamiento, 6.176 preguntas): precisión 0,57, Brier 0,54, error de calibración esperado 0,13 en crudo y 0,04 con la calibración por defecto (cross-fitted).
 
-Velocidad declarada:
+Rendimiento medido:
 
 | Hardware | Configuración | Tiempo por pregunta |
 |---|---|---|
-| NVIDIA GH200 | arnés de evaluación, mediana | ~17 ms |
-| Apple M1 (2020), GPU Apple | PyTorch fp32, 256 tokens | ~70 ms |
-| Apple M1 (2020), CPU | PyTorch fp32, 256 tokens | ~115 ms |
+| NVIDIA Jetson Orin Nano Super | fp16, `graph=True`, pregunta de 4 opciones de 142/270 tokens | 22/31 ms (ruta por defecto: 51 ms) |
+| NVIDIA GH200 | harness de evaluación, mediana | unos 17 ms |
+| Apple M1 (2020), GPU Apple | PyTorch fp32, 256 tokens | unos 70 ms |
+| Apple M1 (2020), CPU | PyTorch fp32, 256 tokens | unos 115 ms |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 149,6M parámetros en fp32 los pesos ocupan aproximadamente 0,6 GB, por lo que cabe holgadamente en cualquier GPU de consumo.
-- GPU recomendadas: cualquier GPU con al menos ~1 GB de memoria libre; el autor reporta tiempos en NVIDIA GH200 y en GPU integrada de Apple M1.
-- Cabe en GPU de consumo: sí, incluidas GPU de gama baja y portátiles; también funciona en CPU.
-- Opciones de despliegue: PyTorch con transformers y safetensors mediante el wrapper `juri` incluido en el repositorio (`Juri.load(path)`), con soporte de CUDA, MPS y CPU. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~17 ms por pregunta en GH200 (mediana del arnés de evaluación), ~70 ms en GPU de M1 y ~115 ms en CPU de M1 con 256 tokens en fp32. El tiempo escala con el número de preguntas al evaluarse cada una como secuencia propia.
+- VRAM estimada: el repositorio ocupa 0,6 GB en safetensors; en fp16 la inferencia requiere del orden de 0,3-0,5 GB de memoria, y en fp32 alrededor de 0,6-0,8 GB. Cifra exacta no disponible.
+- GPU recomendadas: cualquier GPU CUDA moderna; el autor valida NVIDIA GH200 y Jetson Orin Nano Super. No se documentan requisitos para A100, H100 o RTX 4090, aunque por tamaño caben holgadamente.
+- Cabe en GPU de consumo: sí, por tamaño (0,6 GB) cabría en cualquier GPU de consumo con al menos 1 GB de VRAM; no se han publicado pruebas específicas en RTX 4090 o similares.
+- Ejecución en CPU y Apple Silicon: soportada de serie vía PyTorch (MPS y CPU), con latencias de 70-115 ms por pregunta en un M1.
+- Opciones de despliegue: transformers con el wrapper propio `juri` incluido en el repositorio; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, coherente con que no es un modelo generativo.
+- Latencia y throughput: 17 ms por pregunta en GH200 (mediana), 22-31 ms en Jetson Orin Nano con CUDA graph y 70-115 ms en M1. El tiempo crece con el número de preguntas, ya que cada una se puntúa como secuencia independiente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Índice público | Licencia | Formato |
+| Modelo | Parámetros | Índice público | Licencia | Disponibilidad |
 |---|---:|---:|---|---|
-| Aneuro Juri 150M (preview) | 150M | 20,70 | Apache-2.0 | safetensors |
-| Crivo-150M | 150M | 34,39 | CC BY-NC 4.0 | no disponible |
-| Amber-68M | 68M | 37,87 | CC BY-NC 4.0 | no disponible |
-| Crivo-1B | ~1B | 47,77 | CC BY-NC 4.0 | no disponible |
-| d1-2B | ~2B | 51,22 | LFM Open License | no disponible |
+| Aneuro Juri 150M (preview) | 150M | 20,70 | Apache-2.0 | Hugging Face |
+| Crivo-150M | 150M | 34,39 | CC BY-NC 4.0 | Hugging Face |
+| Crivo-1B | 1B (no confirmado) | 47,77 | CC BY-NC 4.0 | Hugging Face |
+| Amber-68M | 68M | 37,87 | CC BY-NC 4.0 | Hugging Face |
+| d1-2B | 2B | 51,22 | LFM Open License | Hugging Face |
 
-Los comparadores son re-ejecuciones del propio autor con el mismo pipeline y hardware, no resultados publicados por terceros. La ventaja diferencial de Aneuro Juri 150M frente a Crivo-150M y Amber-68M es la licencia Apache-2.0, que permite uso comercial sin restricciones, a costa de un índice notablemente inferior. La variante de 1B del mismo autor alcanza un índice de 31,89 según la model card.
+La ventaja diferencial de Aneuro Juri 150M frente a sus comparables directos es la licencia Apache-2.0, que permite uso comercial sin las restricciones no comerciales de Crivo y Amber, junto con la calibración por defecto para tareas nuevas. En precisión queda por debajo de Crivo-150M, del mismo tamaño, y muy lejos de los modelos de 1B-2B. El autor indica además que su propio modelo de 1B (`Aneurologic/aneuro-juri-1b-preview`) alcanza un índice de 31,89.
 
 ## Limitaciones y advertencias
 
-- Solo inglés; no se ha entrenado ni evaluado en otros idiomas.
-- Entrenado con entradas de hasta 2.048 tokens; el comportamiento con entradas más largas no está probado.
-- Débil en algunos benchmarks de tool use: simulador de electrodomésticos (skill 0,00; solo cuenta si todos los ajustes de dispositivo son correctos) y API-Bank (skill 0,32).
-- Las probabilidades están calibradas en tipos de tarea familiares, menos en los desconocidos (error de calibración 0,13 en familias retenidas); puede equivocarse con alta confianza.
-- No es un guardarraíl de seguridad ni se ha probado para decisiones de alto riesgo; el autor recomienda validar con datos propios antes de confiar en él.
-- Es una preview: el autor la describe como no líder en leaderboards y anuncia su sustitución por un modelo más rápido en diciembre.
-- Parte de los datos de entrenamiento fueron generados con modelos de lenguaje de terceros, cuyos términos de los proveedores podrían aplicar al uso del modelo.
-- No se documentan cuantizaciones ni integraciones con motores de inferencia de alto rendimiento.
+- Estado preview (v1.1): el autor lo describe como su primer modelo público y no como líder de rankings; los pesos son idénticos a los de v1.0.
+- Precisión limitada: índice público de 20,70, con áreas de conocimiento (0,05) y artes (0,08) muy débiles; recuperación (0,42) y herramientas (0,36) son sus puntos fuertes relativos.
+- Sensibilidad al orden de opciones: al barajar las opciones, la respuesta principal cambió en aproximadamente el 11% de las preguntas (4% con dos opciones, más con muchas), aunque el índice global solo varió 0,3 puntos.
+- Solo inglés: no se documenta soporte de otros idiomas.
+- No genera texto: no sirve para tareas generativas, resumen, traducción ni diálogo abierto; solo clasifica entre opciones predefinidas.
+- Riesgo de calibración excesiva o insuficiente según la tarea: en tareas parecidas a las de entrenamiento el modelo queda ligeramente infraconfiado (error 0,06 frente a 0,02 en crudo), por lo que conviene validar la calibración con datos propios.
+- Contexto limitado a 2.048 tokens en entrenamiento y a 512 tokens por llamada en la ruta CUDA graph; llamadas más largas usan la ruta por defecto.
+- Sesgos: no se documentan análisis de sesgo en la información disponible.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero las probabilidades pueden estar mal calibradas en dominios alejados de los datos de entrenamiento.
+- Restricciones de licencia: Apache-2.0 permite uso comercial y modificación; deben conservarse los avisos de licencia y atribución correspondientes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Aneurologic/aneuro-juri-150m-preview
-- Variante de 1B: https://huggingface.co/Aneurologic/aneuro-juri-1b-preview
 - Modelo base: https://huggingface.co/cross-encoder/ettin-reranker-150m-v1
 - Encoder original Ettin: https://huggingface.co/jhu-clsp/ettin-encoder-150m
-- Sitio del autor: https://aneurologics.com
+- Modelo hermano de 1B: https://huggingface.co/Aneurologic/aneuro-juri-1b-preview
+- Repositorio tasksource (datos de decisión tipados): https://huggingface.co/tasksource
+- Dataset ToolACE: no disponible enlace directo en la información proporcionada
+- Dataset When2Call (CC BY 4.0): no disponible enlace directo en la información proporcionada
+- Paper, blog o demo oficial: no disponible en la información proporcionada

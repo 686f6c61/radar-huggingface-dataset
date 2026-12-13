@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Bortecine/hf_tokenizer es un repositorio alojado en Hugging Face por el usuario Bortecine cuya model card es la plantilla autogenerada por la plataforma: todas las secciones relevantes (descripcion, datos de entrenamiento, licencia, idiomas, evaluacion) contienen el marcador [More Information Needed]. No hay evidencia publica de que el repositorio incluya pesos de un modelo de lenguaje, un tokenizador entrenado, un dataset o artefactos derivados. El nombre sugiere un tokenizador compatible con la libreria transformers, pero el contenido declarado no lo confirma.
+Bortecine/hf_tokenizer es un repositorio publicado en Hugging Face por el usuario Bortecine que, por su denominación y por la etiqueta de librería `transformers`, parece corresponder a un tokenizer o a un artefacto auxiliar de tokenización más que a un modelo de lenguaje completo. No se dispone de información que confirme que contenga pesos de un modelo generativo, una arquitectura definida ni un proceso de entrenamiento documentado. La model card es la plantilla automática de Hugging Face sin rellenar, con todos los campos marcados como "[More Information Needed]".
 
-El repositorio se publica con la etiqueta de libreria transformers, la etiqueta endpoints_compatible (lo que indica que la plataforma lo considera desplegable mediante Inference Endpoints si tuviera artefactos validos) y la etiqueta arxiv:1910.09700. Esta ultima referencia corresponde al articulo de Lacoste et al. (2019) sobre estimacion de emisiones de carbono, que aparece citado en la propia plantilla de model card de Hugging Face; no es un paper del modelo ni describe su arquitectura.
+El repositorio no registra descargas ni interacciones (0 descargas, 0 likes) y fue creado el 13 de octubre de 2026, con una actualización un segundo después, lo que sugiere una subida automatizada o de prueba. No hay pipeline declarado, ni licencia, ni idiomas especificados, ni resultados de evaluación. La única referencia técnica presente es la cita al artículo de Lacoste et al. (2019) sobre el cálculo de impacto ambiental, que forma parte del texto por defecto de la plantilla y no implica ninguna característica del artefacto.
 
-A fecha de la consulta acumula 0 descargas y 0 likes, y no declara licencia, idiomas ni pipeline. Cualquier afirmacion sobre tamano, contexto, capacidades o rendimiento seria especulativa, por lo que esta ficha documenta exclusivamente los metadatos verificables y senala de forma explicita cada dato ausente. Para un desarrollador o investigador, la conclusion practica es que este repositorio no es evaluable ni utilizable como modelo en su estado actual.
+Dado que no existe información verificable sobre arquitectura, tamaño o contexto, esta ficha documenta el estado del repositorio y advierte de que no debe emplearse como base para decisiones de producción sin una inspección directa de los ficheros publicados. Cualquier dato técnico que se necesite debe obtenerse del propio repositorio o del autor.
 
 ## Especificaciones tecnicas
 
@@ -14,90 +14,65 @@ A fecha de la consulta acumula 0 descargas y 0 likes, y no declara licencia, idi
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no hay evidencia de arquitectura MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card no especifica ninguna) |
-| Formato de pesos | no disponible (no se declaran safetensors, GGUF ni otros) |
-| Autor | Bortecine |
-| Libreria declarada | transformers |
-| Pipeline | no disponible |
-| Etiquetas | transformers, arxiv:1910.09700, endpoints_compatible, region:us |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creacion (metadato del Hub) | 2026-10-01T18:30:05.000Z |
-| Ultima actualizacion (metadato del Hub) | 2026-10-01T18:30:06.000Z (1 segundo despues de la creacion, consistente con un push automatico de plantilla) |
+| Licencia | no disponible |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura. La model card no describe transformer, MoE, SSM ni ninguna arquitectura hibrida, y no menciona numero de parametros, dimension de embeddings, cabezas de atencion, tipo de tokenizacion ni objetivo de entrenamiento. La seccion "Model Architecture and Objective" aparece con el marcador [More Information Needed].
+No se ha publicado información sobre la arquitectura del artefacto. La etiqueta `transformers` indica únicamente compatibilidad con la librería de Hugging Face, no una arquitectura concreta. No hay datos sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de alineación como RLHF o DPO.
 
-Tampoco hay datos de entrenamiento: ni volumen de tokens, ni composicion del corpus, ni tecnicas de alineacion (RLHF, DPO, SFT), ni hiperparametros, ni infraestructura de computo (las secciones "Training Data", "Training Hyperparameters", "Compute Infrastructure" y "Environmental Impact" estan sin rellenar). La unica referencia bibliografica presente, arxiv:1910.09700, es el articulo citado por la plantilla de Hugging Face para el calculo de emisiones de carbono y no guarda relacion con el entrenamiento de este repositorio.
+La model card no incluye sección de detalles de entrenamiento cumplimentada: los apartados de datos, hiperparámetros y régimen de entrenamiento aparecen todos como "[More Information Needed]". Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o arquitecturas híbridas.
 
 ## Capacidades
 
-- No se declara ninguna capacidad de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay informacion sobre soporte de tool calling o function calling.
-- No hay informacion sobre uso en agentes o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues ni sobre idiomas cubiertos.
-- No hay informacion sobre modos especiales (thinking mode, decodificacion especulativa, atencion lineal, multimodalidad).
-- El unico indicio funcional es el nombre del repositorio ("hf_tokenizer"), que apunta a un posible tokenizador, y la etiqueta endpoints_compatible, que solo refleja una clasificacion de la plataforma y no una capacidad verificada.
+- No se ha documentado ninguna capacidad de generación de texto, razonamiento, código o matemáticas.
+- No hay información sobre soporte de tool calling o function calling.
+- No se ha documentado soporte para agentes ni razonamiento multi-paso.
+- No se especifican capacidades multilingües ni idiomas cubiertos.
+- No se declaran capacidades especiales como modo de razonamiento, visión o audio.
+- La denominación "tokenizer" sugiere que el artefacto podría limitarse a la tokenización, sin capacidad generativa propia.
 
 ## Casos de uso
 
-Ninguno de los siguientes casos puede confirmarse con la informacion disponible. Se enumeran como escenarios condicionales, validos unicamente si el autor publicase finalmente un tokenizador funcional con una model card completa.
-
-- Tokenizacion de texto en pipelines propios de NLP: si el repositorio contuviera un tokenizador entrenado, podria cargarse con la clase AutoTokenizer de transformers y usarse para convertir texto en identificadores antes de pasarlos a otro modelo. Hoy no hay artefactos ni vocabulario declarados.
-- Preprocesado de corpus para fine-tuning: un tokenizador con vocabulario propio permitiria preparar datasets de entrenamiento con una segmentacion consistente. Sin ficheros de vocabulario publicados no es aplicable.
-- Integracion en flujos de formateo de prompts: un tokenizador es necesario para contar tokens y ajustar el contenido a una ventana de contexto. Requiere conocer el vocabulario y la longitud de contexto, ambos no disponibles.
-- Despliegue via Inference Endpoints: la etiqueta endpoints_compatible sugiere que la plataforma lo admite, pero el despliegue exige pesos o artefactos validos, ausentes en la informacion proporcionada.
-- Evaluacion comparativa de tokenizadores: podria servir como candidato en un estudio de eficiencia de segmentacion frente a BPE o Unigram. Sin licencia ni documentacion, su uso en investigacion publicable queda bloqueado.
-- Material didactico sobre la libreria transformers: el repositorio puede ilustrar como se genera una model card automatica y que campos quedan sin cubrir. Es su uso mas realista hoy, dado que no hay artefactos funcionales.
-- Auditoria de repositorios vacios: util como caso de ejemplo en tareas de curacion de datasets y hubs, para detectar publicaciones sin licencia, sin idiomas y sin pipeline declarados.
+- Inspección de tokenización: si el repositorio contiene efectivamente un tokenizer, podría emplearse para analizar cómo se segmenta el texto de entrada en un pipeline de `transformers`, verificando vocabulario y reglas de normalización antes de integrarlo en un sistema mayor.
+- Pruebas de compatibilidad de la librería: sirve como caso de prueba para validar que una versión concreta de `transformers` carga correctamente artefactos de tokenización publicados en el Hub.
+- Reproducción de experimentos docentes: útil en entornos de formación para ilustrar el ciclo de subida y carga de artefactos en Hugging Face sin depender de pesos de gran tamaño.
+- Auditoría de repositorios: como ejemplo de repositorio con model card sin cumplimentar, puede utilizarse para entrenar criterios de revisión de calidad en catálogos de modelos.
+- Integración en pipelines de preprocesado: si el tokenizer es funcional, podría insertarse en una etapa de limpieza y segmentación de corpus antes de alimentar un modelo distinto.
+- Verificación de licencia y procedencia: su utilidad principal en producción sería la de servir como referencia para comprobar que un artefacto cumple los requisitos de licencia antes de incorporarlo, algo que en este caso no puede confirmarse.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La seccion "Evaluation" de la model card contiene unicamente el marcador [More Information Needed] en los apartados de datos de prueba, factores, metricas y resultados. No se dispone de valores de MMLU, HumanEval, GSM8K ni de ninguna otra metrica, y no procede estimarlos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible, al no existir pesos ni tamano de modelo declarado.
-- GPU recomendadas: no disponible. Si el repositorio contuviera unicamente un tokenizador, la ejecucion seria en CPU con consumo de memoria despreciable (del orden de decenas de megabytes), pero esto es una inferencia a partir del nombre y no un dato confirmado.
-- Compatibilidad con GPU de consumo: no evaluable. No hay informacion sobre cuantizacion ni sobre tamano, por lo que no puede afirmarse que quepa en una RTX 4090, una RTX 3090 o cualquier otra.
-- Opciones de despliegue: no disponible. La libreria declarada es transformers, y la etiqueta endpoints_compatible apunta a Inference Endpoints, pero no hay confirmacion de que existan artefactos desplegables ni compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles. No se han publicado mediciones.
+- VRAM estimada para inferencia: no disponible, al no conocerse tamaño ni arquitectura.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no determinable sin datos de parámetros.
+- Opciones de despliegue: no disponible; la etiqueta `transformers` sugiere carga mediante la librería homónima, pero no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables identificables: el repositorio no declara parametros, contexto, licencia ni rendimiento, por lo que no puede situarse en ninguna categoria de tamano o tarea. A modo de contexto, la tabla recoge proyectos de tokenizacion de referencia con los que podria compararse si finalmente se publicase un tokenizador; los datos de estos proyectos proceden del conocimiento general de sus repositorios y no de los resultados de busqueda proporcionados.
-
-| Proyecto | Tipo | Implementacion | Licencia | Disponibilidad | Comparacion con Bortecine/hf_tokenizer |
-|---|---|---|---|---|---|
-| Bortecine/hf_tokenizer | no disponible | no disponible | no disponible | repositorio sin artefactos declarados | no disponible |
-| huggingface/tokenizers | libreria de tokenizacion | Rust con bindings de Python y Node | Apache-2.0 | ampliamente adoptada | no comparable, es una libreria y no un modelo |
-| tiktoken | tokenizador BPE para modelos GPT | Rust con bindings de Python | MIT | mantenido por OpenAI | no comparable, cubre vocabularios de modelos propietarios |
-| sentencepiece | tokenizador BPE y unigram | C++ con bindings de Python | Apache-2.0 | adoptado en T5 y en la familia LLaMA | no comparable, es una herramienta de entrenamiento de vocabularios |
+No disponible. No se conocen modelos comparables al no poder determinarse la categoría, el tamaño ni la tarea del artefacto.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de informacion: la model card es la plantilla autogenerada, sin datos de arquitectura, entrenamiento, evaluacion ni uso previsto.
-- Licencia no declarada: sin licencia explicita no hay autorizacion de uso comercial ni de redistribucion. En la practica, el uso en produccion no esta permitido sin aclaracion del autor.
-- Riesgo de que el repositorio este vacio o sea un marcador de posicion: la diferencia de un segundo entre creacion y ultima actualizacion es compatible con un push automatico sin contenido adicional.
-- Idiomas no declarados: no puede asumirse soporte de castellano, ingles ni de ninguna otra lengua.
-- Riesgo de alucinacion, sesgos y comportamientos indeseados: no evaluable, al no existir un modelo desplegable que auditar.
-- Ausencia de datos de evaluacion: no se ha publicado ninguna metrica ni protocolo de prueba, por lo que no hay base para estimar calidad.
-- Trazabilidad dudosa de la etiqueta arxiv:1910.09700: corresponde al articulo sobre emisiones de carbono citado en la plantilla, no a un paper del modelo, y no debe interpretarse como referencia tecnica.
-- Fechas de los metadatos anotadas como 2026-10-01, posteriores a la fecha habitual de consulta; conviene verificarlas directamente en el Hub.
-- Ningun dato de esta ficha debe extrapolarse a un modelo funcional: cualquier uso en produccion requiere que el autor publique pesos, vocabulario, licencia y documentacion.
+- La model card es la plantilla automática sin cumplimentar; no contiene información verificable sobre el artefacto.
+- No se declara licencia, por lo que no puede asumirse ningún derecho de uso comercial.
+- No se especifican idiomas soportados, lo que impide evaluar su cobertura lingüística.
+- No hay resultados de evaluación que permitan estimar fiabilidad o riesgo de alucinación.
+- El repositorio registra cero descargas y cero likes, lo que sugiere que no ha sido validado por la comunidad.
+- La fecha de creación (2026) y la actualización inmediata apuntan a una subida automatizada o de prueba, no a un artefacto mantenido.
+- No debe emplearse en producción sin inspeccionar directamente los ficheros del repositorio y contactar con el autor para aclarar licencia y propósito.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Bortecine/hf_tokenizer
-- Articulo citado por la etiqueta arxiv (Lacoste et al., 2019, sobre emisiones de carbono): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de machine learning: https://mlco2.github.io/impact#compute
-- Documentacion de tokenizers en transformers: https://huggingface.co/docs/transformers/main_classes/tokenizer
-- Repositorio huggingface/tokenizers: https://github.com/huggingface/tokenizers
-- Repositorio mlc-ai/tokenizers-cpp: https://github.com/mlc-ai/tokenizers-cpp
-- Tokenizador de la API de OpenAI: https://platform.openai.com/tokenizer
-- Portal general de Hugging Face: https://huggingface.co/
+- Artículo citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental ML CO2 Impact: https://mlco2.github.io/impact#compute

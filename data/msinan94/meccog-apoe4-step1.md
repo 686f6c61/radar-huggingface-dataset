@@ -2,76 +2,80 @@
 
 ## Resumen
 
-`msinan94/meccog-apoe4-step1` no es un modelo de lenguaje en el sentido habitual: es un repositorio de Hugging Face que documenta el pipeline de envío y la procedencia de datos del equipo `msinan94` para el Step 1 del reto MecCog, centrado en hipótesis sobre mecanismos de endosoma mediados por APOE4 en la enfermedad de Alzheimer. El artefacto publicado contiene metodología, registros de búsqueda bibliográfica, esquemas de verificación y resultados de curación estructurada, no pesos de un modelo entrenado.
+`msinan94/meccog-apoe4-step1` no es un modelo de lenguaje entrenado, sino un repositorio de investigación publicado en Hugging Face bajo la etiqueta MecCog. Contiene el material del "Step 1" de un proyecto de curación de literatura científica centrado en el gen APOE4 y su relación con endosomas en la enfermedad de Alzheimer. El autor, Moaz Sinan (usuario `msinan94`), documenta en la model card el proceso de un pipeline multiagente guiado por humanos que extrae hallazgos experimentales de artículos científicos.
 
-El contenido describe un flujo multiagente guiado por humanos que combina recuperación de literatura (PubMed, Europe PMC, OpenAlex), extracción estructurada de hallazgos experimentales, verificación determinista de citas y auditoría cruzada mediante modelos de OpenAI. La model card identifica a los agentes utilizados (Antigravity IDE, GPT-6 Astra, GPT-6.2 Astra) y detalla las consultas ejecutadas para las cinco hipótesis (H1–H5).
+El repositorio no incluye pesos de un modelo neuronal, tokenizador ni configuración de inferencia. Lo que describe la model card es una metodología: cinco hipótesis (H1–H5) investigadas por subagentes, un sistema de auditoría determinista que verifica citas textuales contra ficheros cacheados mediante SHA-256, y un conjunto de revisiones realizadas con modelos propietarios de OpenAI (identificados como `codex:gpt-6-astra` y `codex:gpt-6.2-astra`). El resultado son ficheros JSON de curación (`curated/H1.json`–`H5.json`) y libros de trabajo validados.
 
-Es relevante como ejemplo de trazabilidad y verificación reproducible en pipelines de curación científica asistidos por IA, pero no debe interpretarse como un modelo desplegable para inferencia. No se dispone de información sobre arquitectura de red neuronal, parámetros, contexto ni capacidades generativas propias.
+Su relevancia es metodológica, no de modelado: ejemplifica un flujo de trabajo reproducible para curación de literatura biomédica asistida por LLM, con trazabilidad de procedencia y verificación determinista de citas. No debe confundirse con un modelo desplegable: no hay pipeline declarado, cero descargas y cero likes en el momento de la consulta.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de red neuronal; es un repositorio de pipeline y procedencia) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (no es un modelo neuronal; es un repositorio de metodología y datos) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio contiene documentación, JSON y libros `.xlsx` de curación, no pesos) |
+| Formato de pesos | no disponible (el repositorio contiene JSON de curación y libros de trabajo `.xlsx`, según la model card) |
 
 ## Arquitectura y entrenamiento
 
-No se describe ninguna arquitectura de modelo (transformer, MoE, SSM ni híbrida) ni proceso de entrenamiento. El repositorio documenta un pipeline de curación compuesto por: un orquestador de síntesis, cinco subagentes de curación paralelos (uno por hipótesis H1–H5), un motor de auditoría determinista (`meccog_pipeline`, con `verify_quotes.py`, `audit.py` y `validate_submission.py --strict`) y revisiones externas cruzadas mediante modelos de OpenAI (GPT-6 Astra y GPT-6.2 Astra).
+No hay arquitectura de red ni entrenamiento. La model card describe un pipeline humano-máquina con cinco componentes: un coordinador que planifica las búsquedas H1–H5 y estandariza los campos "Experimental system" y "Directness"; cinco subagentes de curación que extraen hallazgos, citas literales, resúmenes, localizaciones y estadísticas (tamaño del efecto, valor p, tamaño muestral) con códigos de procedencia; un módulo determinista (`meccog_pipeline`) con scripts `verify_quotes.py`, `audit.py` y `validate_submission.py --strict` que comprueba cada cita contra los ficheros cacheados y verifica recibos de identidad, versión de texto y SHA-256; un enrutador de críticas (`llmroute`) que ejecuta 24 revisiones sin estado y 5 invocaciones de construcción; y un responsable de equipo que autoriza el acceso y firma el envío.
 
-La recuperación bibliográfica se realizó con scripts reproducibles (`search.py`, `run_discovery.py`) que combinan snowballing de citas y referencias vía Europe PMC, búsquedas en PubMed (E-utilities), el subconjunto Open Access de Europe PMC y OpenAlex. Los PMID semilla citados son `29946028`, `31641056`, `39419029`, `30375977` y `37777962`. No hay información sobre volumen de tokens de entrenamiento, composición de dataset ni técnicas de alineación (RLHF/DPO).
+Las revisiones se realizaron con modelos propietarios de OpenAI (`codex:gpt-6-astra` en v1 y `codex:gpt-6.2-astra` en v2–v24 y construcciones). La propia model card advierte que la revisión "OpenAI-on-OpenAI" es solo consultiva y marca como `UNVERIFIED` la reutilización de servidores y la independencia entre proveedores. No se documentan datos de entrenamiento, número de tokens ni técnicas de alineación (RLHF/DPO), porque no aplica.
 
 ## Capacidades
 
-- Curación estructurada de literatura científica con extracción de `Finding description`, citas textuales, resumen, localización de datos y estadísticas (tamaño del efecto, valor p, tamaño muestral).
-- Verificación determinista de citas contra ficheros fuente cacheados, preservando operadores en la normalización.
-- Auditoría de esquemas de identidad de fuente y campos de procedencia, con generación de `curated/audit_receipt.json`.
-- Validación estricta de libros `.xlsx` mediante `validate_submission.py --strict`.
-- Registro reproducible de consultas y recuentos en `curated/search_log.json`.
-- Revisión cruzada de código y evidencia mediante modelos externos (GPT-6 Astra y GPT-6.2 Astra) para detectar puntos ciegos del verificador y sobreclasificaciones de directness.
-- No se documentan capacidades de generación de texto, razonamiento general, código, matemáticas, visión, tool calling, agentes ni multilingüismo propias del repositorio.
+- Curación de literatura científica: extracción estructurada de hallazgos experimentales sobre APOE4 y endosomas en Alzheimer a partir de artículos cacheados.
+- Verificación determinista de citas: comprobación de cada cita no vacía contra el fichero fuente mediante `verify_quotes.py`.
+- Auditoría de procedencia: recibos de identidad, `text_version` y SHA-256 por fichero mediante `audit.py`.
+- Validación estricta de entregables: construcción y comprobación de libros de trabajo con `validate_submission.py --strict`.
+- Orquestación multiagente: coordinador más cinco subagentes de curación (H1–H5) con roles separados.
+- Registro de críticas y construcciones: 24 revisiones sin estado y 5 invocaciones de construcción documentadas con marcas temporales.
+- No soporta generación de texto, tool calling, agentes autónomos desplegables, visión, audio ni capacidades multilingües en el sentido de un modelo de inferencia.
 
 ## Casos de uso
 
-- Reproducción de búsquedas bibliográficas sobre APOE4 y mecanismos de endosoma: los scripts `search.py` y `run_discovery.py` permiten repetir las consultas registradas en `search_log.json` contra Europe PMC, PubMed y OpenAlex.
-- Auditoría de citas en revisiones sistemáticas: `verify_quotes.py` comprueba cada cita no `N/A` contra el fichero fuente cacheado, útil para validar extracciones manuales o asistidas.
-- Diseño de pipelines de curación multiagente con trazabilidad: sirve como plantilla de orquestación con subagentes por hipótesis y motor de validación determinista.
-- Verificación de esquemas de envío en retos científicos: `validate_submission.py --strict` valida la estructura de los libros `.xlsx` antes de la entrega.
-- Documentación de procedencia para auditoría externa: la model card detalla versiones de modelos, hosts y fechas, lo que facilita revisiones de terceros.
-- Formación en buenas prácticas de reproducibilidad: el repositorio ejemplifica separación entre recuperación, extracción, verificación y auditoría cruzada.
+- Reproducción de una curación sistemática: un equipo de neurobiología puede replicar el pipeline H1–H5 para extraer hallazgos sobre APOE4 y endosomas, usando los JSON de curación como referencia y los scripts de auditoría para validar sus propias extracciones.
+- Auditoría de citas en revisiones biomédicas: el patrón de `verify_quotes.py` más recibos SHA-256 sirve como plantilla para verificar que cada cita de una revisión sistemática existe literalmente en el artículo fuente y no ha sido alterada.
+- Diseño de flujos multiagente con separación de roles: el esquema coordinador/subagentes/revisor es reutilizable para proyectos de extracción de datos donde se necesita trazabilidad de qué agente produjo cada afirmación.
+- Validación estricta de entregables científicos: el uso de `validate_submission.py --strict` como puerta de calidad antes de un envío editorial es un patrón aplicable a cualquier manuscrito con datos tabulados.
+- Documentación de procedencia para preprints: el registro de marcas temporales, versiones de modelo y veredictos (REJECT, DONE, UNC) permite auditar qué revisión produjo qué cambio en el manuscrito.
+- Formación de investigadores en curación asistida por LLM: el repositorio sirve como caso de estudio de buenas prácticas (verificación determinista, marcas de `UNVERIFIED`) y de sus límites (revisión entre modelos del mismo proveedor).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no reporta métricas de precisión, exhaustividad ni F1 sobre la curación, ni comparaciones cuantitativas con otras herramientas de extracción.
 
 ## Requisitos de hardware
 
-- No aplica inferencia de modelo: el repositorio no contiene pesos ni requiere VRAM.
-- Los scripts de recuperación y validación se ejecutan en CPU; el entorno documentado incluye host Windows y WSL2 para el router local.
-- No se especifican GPU recomendadas, opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) ni métricas de latencia o throughput.
-- El pipeline depende de acceso a APIs externas (PubMed E-utilities, Europe PMC, OpenAlex) y de un router local (`llmroute`) para las revisiones con modelos de OpenAI.
+- VRAM estimada para inferencia: no aplica; el repositorio no contiene pesos de modelo.
+- GPU recomendadas: no aplica.
+- Compatibilidad con GPU de consumo: no aplica.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplica.
+- Latencia y throughput: no disponibles.
+- Requisitos reales: un entorno Python con los scripts `verify_quotes.py`, `audit.py` y `validate_submission.py`, acceso a los ficheros cacheados de artículos y, para las revisiones, acceso a los modelos propietarios referenciados en la model card.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (repositorios de procedencia y curación científica).
+No disponible. No se han identificado en la información proporcionada repositorios comparables de curación de literatura APOE4/endosomas publicados en Hugging Face, ni se dispone de métricas para establecer una comparación cuantitativa con otras herramientas de extracción biomédica.
 
 ## Limitaciones y advertencias
 
-- No es un modelo desplegable: no contiene pesos, tokenizador ni configuración de inferencia; no puede usarse para generar texto.
-- La licencia MIT se aplica al repositorio, pero el uso de los contenidos está condicionado por los términos de las fuentes bibliográficas referenciadas.
-- El pipeline depende de servicios externos (PubMed, Europe PMC, OpenAlex) y de un router local con acceso a modelos de OpenAI, lo que afecta a la reproducibilidad completa.
-- La model card cita modelos con fechas futuras (2026) y nombres no verificables de forma independiente; deben tratarse como datos declarados por el autor.
-- No se documentan sesgos, tasas de alucinación ni evaluaciones de calidad de la curación más allá de la validación de citas y esquemas.
-- La información sobre idiomas y cobertura multilingüe no está disponible.
-- Cualquier reutilización en producción requiere validación independiente de las extracciones y de la cadena de auditoría.
+- No es un modelo desplegable: no contiene pesos, tokenizador ni pipeline; intentar cargarlo con `transformers` o `llama.cpp` fallará.
+- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso o validación por parte de la comunidad.
+- La model card marca explícitamente como `UNVERIFIED` la reutilización de servidores, la independencia entre proveedores y los modelos usados en los siete roles del IDE; la revisión "OpenAI-on-OpenAI" es solo consultiva.
+- El propio autor indica que el envío está en estado "pre-submission" y que el sello de correo y la subida del `.xlsx` están pendientes.
+- Riesgo de alucinación en las extracciones: aunque se verifica la literalidad de las citas, la interpretación de "Directness" y "Experimental system" depende de juicio humano y de los subagentes.
+- Sesgo de selección potencial: las hipótesis H1–H5 fueron planificadas por un coordinador, sin documentarse un protocolo de búsqueda sistemática con criterios de inclusión/exclusión reproducibles.
+- Licencia MIT: permite uso comercial y modificación, pero al no haber pesos ni código de inferencia, la licencia cubre principalmente los datos de curación y la documentación.
+- Idiomas: no se declaran; la literatura curada está presumiblemente en inglés, pero no se especifica.
+- Fecha de creación declarada en 2026-11-18: coherencia temporal no verificable con la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/msinan94/meccog-apoe4-step1
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/msinan94/meccog-apoe4-step1
+- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios de código o demos.

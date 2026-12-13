@@ -5,7 +5,7 @@
   "author": "koldfrontier",
   "url": "https://huggingface.co/koldfrontier/tinfield-1-swift-ablit-q5km-gguf",
   "created_at": "2026-12-10T20:08:08.000Z",
-  "updated_at": "2026-12-10T20:08:08.000Z",
+  "updated_at": "2026-12-13T07:53:42.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 507,
+  "downloads_30d": 537,
   "trending_score": 0,
   "parameters": 176943899520,
   "parameters_human": "176.94B",

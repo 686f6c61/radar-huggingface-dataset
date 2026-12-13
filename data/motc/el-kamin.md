@@ -2,11 +2,11 @@
 
 ## Resumen
 
-El-Kamin es un modelo publicado en Hugging Face por el usuario MoTc bajo una licencia propia denominada "el-kamin" (campo `license: other` con `license_name: el-kamin` y `license_link: LICENSE`). El repositorio se creó el 16 de octubre de 2026 y se actualizó por última vez el 20 de octubre de 2026. Más allá de estos metadatos, la model card pública no contiene ninguna descripción del modelo: no hay información sobre arquitectura, propósito, datos de entrenamiento ni modo de uso.
+El-Kamin es un modelo publicado en Hugging Face por el usuario MoTc bajo una licencia personalizada denominada "el-kamin". La model card asociada no contiene ninguna descripcion tecnica: se limita a declarar la licencia y enlazar al fichero LICENSE del repositorio. No se especifica arquitectura, numero de parametros, longitud de contexto, idiomas ni proposito del modelo.
 
-El repositorio ocupa 0,4 GB y no declara pipeline de Hugging Face, idiomas soportados ni etiquetas técnicas más allá de `region:us`. En el momento de redactar esta ficha acumula 0 descargas y 1 "like", lo que indica que se trata de una publicación reciente y sin adopción verificable por parte de la comunidad.
+El repositorio ocupa 0,8 GB, lo que sugiere pesos de un modelo de pequeno tamano (del orden de cientos de millones de parametros en precision completa, o un modelo mayor cuantizado), pero este dato es una inferencia a partir del tamano del repositorio y no una especificacion confirmada por el autor. El modelo no registra descargas y cuenta con un unico "like" en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
 
-Por tanto, esta ficha no puede evaluar capacidades reales del modelo. Su relevancia ahora mismo es nula desde el punto de vista de la evaluación técnica: no es posible determinar qué problema resuelve, qué arquitectura emplea ni qué rendimiento ofrece. Cualquier uso en producción requeriría una inspección directa de los pesos y del fichero LICENSE del repositorio.
+No existe informacion publica sobre benchmarks, datos de entrenamiento, capacidades o requisitos de hardware. Cualquier uso en produccion requeriria una evaluacion independiente por parte del integrador, asi como la revision del fichero LICENSE, ya que la licencia "el-kamin" es una licencia propietaria no estandar cuyos terminos no se detallan en la model card.
 
 ## Especificaciones tecnicas
 
@@ -14,72 +14,66 @@ Por tanto, esta ficha no puede evaluar capacidades reales del modelo. Su relevan
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea un modelo MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | el-kamin (campo `license: other`; el texto completo está en el fichero LICENSE del repositorio) |
-| Formato de pesos | no disponible |
-| Tamano del repositorio | 0,4 GB |
-| Pipeline declarado en Hugging Face | no disponible |
-| Descargas acumuladas | 0 |
-| Fecha de creacion / ultima actualizacion | 2026-10-16 / 2026-10-20 |
+| Licencia | el-kamin (licencia personalizada, fichero LICENSE en el repositorio) |
+| Formato de pesos | no disponible (el repositorio ocupa 0,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. La model card únicamente incluye el bloque de metadatos YAML de licencia, sin secciones de descripción, entrenamiento ni uso previsto. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura híbrida con atención lineal o un modelo de espacio de estados.
+No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura hibrida o cualquier otra variante. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineamiento, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
-Tampoco hay datos sobre el corpus de entrenamiento (número de tokens, composición, idiomas), sobre el proceso de alineación (RLHF, DPO, SFT) ni sobre innovaciones técnicas como decodificación especulativa o modos de razonamiento extendido. El tamaño del repositorio (0,4 GB) es el único indicio cuantitativo disponible; si esos 0,4 GB corresponden íntegramente a pesos en precisión de 16 bits, el modelo estaría en el orden de los cientos de millones de parámetros como máximo, pero esta estimación es una inferencia a partir del tamaño del fichero y no una cifra confirmada por el autor.
+El unico dato objetivo disponible es el tamano del repositorio (0,8 GB) y las fechas de creacion (16 de octubre de 2026) y ultima actualizacion (4 de noviembre de 2026). No se puede determinar a partir de estos datos si el modelo ha sido entrenado desde cero, ajustado a partir de una base existente o destilado.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad del modelo en la información disponible.
-- No consta soporte de generación de texto, razonamiento, código, matemáticas, visión o audio.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte para flujos agénticos o razonamiento multi-paso.
-- No consta información sobre capacidades multilingües ni sobre el idioma de entrenamiento.
-- No consta la existencia de un modo de razonamiento (thinking mode) ni de variantes instruct/base diferenciadas.
+- No se ha documentado ninguna capacidad en la informacion disponible.
+- No hay confirmacion de soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
+- No hay confirmacion de soporte de tool calling ni function calling.
+- No hay confirmacion de capacidades de agente o razonamiento multi-paso.
+- No hay confirmacion de capacidades multilingues.
+- No hay confirmacion de modos especiales como thinking mode, vision o audio.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin información técnica verificable sobre el modelo. Los siguientes escenarios son únicamente marcos de evaluación que un desarrollador debería plantearse antes de considerar su adopción, no aplicaciones validadas:
+No es posible recomendar casos de uso concretos sin informacion verificable sobre las capacidades del modelo. Los siguientes escenarios son genericos y requeririan validacion previa:
 
-- Evaluación interna previa a cualquier integración: descargar el repositorio, inspeccionar la estructura de ficheros (config.json, tokenizer, safetensors o GGUF) y determinar con qué runtime es compatible.
-- Prueba de inferencia aislada en local: cargar los pesos con la librería adecuada (transformers, llama.cpp u otra, en función del formato encontrado) para verificar que el modelo genera salida coherente y en qué idioma.
-- Análisis de licencia: revisar el fichero LICENSE para determinar si el uso comercial está permitido, ya que la licencia "el-kamin" es personalizada y no está estandarizada.
-- Reproducción de la ficha: contactar con el autor (MoTc) para solicitar documentación técnica mínima antes de invertir esfuerzo de integración.
-- Auditoría de seguridad: comprobar que los ficheros del repositorio no contienen código ejecutable no deseado (pickle, scripts remotos) antes de cargarlos en un entorno con datos sensibles.
-- Uso educativo o experimental: si finalmente se confirma que es un modelo pequeño (por el tamaño de 0,4 GB del repositorio), podría servir para prácticas de despliegue en local, siempre sin garantías de calidad.
+- Evaluacion experimental en laboratorio: cargar los pesos en un entorno aislado para determinar la arquitectura real y el comportamiento del modelo antes de cualquier uso.
+- Pruebas de concepto internas: usar el modelo como banco de pruebas para pipelines de inferencia, sin exposicion a usuarios finales.
+- Investigacion sobre licencias de IA: analizar el modelo como caso de estudio de licencias personalizadas no estandar en Hugging Face.
+- Comparacion de calidad de tokenizadores: si se confirma que es un modelo de lenguaje, comparar su tokenizacion con la de modelos conocidos.
+- Fuzzing y pruebas de robustez: someter el modelo a entradas adversarias para caracterizar su comportamiento.
+- Docencia: emplearlo como ejemplo de publicacion de modelos sin documentacion tecnica y de los riesgos asociados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación, y la búsqueda web no ha devuelto ningún resultado relacionado con el modelo (los resultados obtenidos son contenido no relacionado sobre una película de animación soviética y una entrada de diccionario en ruso, sin conexión alguna con este repositorio).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros y el formato de los pesos.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (0,8 GB) sugiere que los pesos caben en GPUs de consumo, pero se desconoce el formato y la precision.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada. El tamaño del repositorio (0,4 GB) sugiere que, si contiene los pesos completos, cabría en cualquier GPU de consumo con 8 GB o más, e incluso en CPU; sin embargo, esta conclusión depende de un dato no verificado.
-- Opciones de despliegue: no disponible. No se puede determinar si el repositorio contiene safetensors (compatible con transformers y vLLM), GGUF (compatible con llama.cpp y Ollama) u otro formato.
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: probable por el tamano del repositorio, sin confirmar.
+- Opciones de despliegue: no disponible. No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin datos de arquitectura, número de parámetros ni contexto, no es posible identificar modelos de la misma categoría ni establecer una comparación técnicamente válida. Cualquier comparación con modelos abiertos conocidos sería especulativa.
+No disponible. No se puede establecer una categoria de comparacion sin conocer la arquitectura, el tamano y el proposito del modelo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card no describe el modelo, lo que impide evaluar su idoneidad para cualquier tarea.
-- Licencia no estándar: "el-kamin" es una licencia personalizada con un fichero LICENSE en el repositorio. No se ha podido verificar si permite uso comercial, redistribución o modificación; hay que leerla antes de cualquier uso.
-- Sesgos y alucinaciones: desconocidos. Sin información sobre datos de entrenamiento ni evaluaciones, no se puede estimar el riesgo de sesgo ni la tasa de alucinación.
-- Cobertura lingüística desconocida: no se declara ningún idioma, por lo que no hay garantía de que el modelo funcione correctamente en castellano.
-- Riesgo de seguridad: al no conocerse el formato de pesos, existe el riesgo habitual de cargar ficheros pickle no auditados. Se recomienda inspeccionar el repositorio antes de ejecutar código de carga.
-- Sin validación comunitaria: 0 descargas y 1 "like" implican que no hay evidencia de uso real ni informes de terceros sobre su comportamiento.
-- Fechas de creación y actualización en 2026: conviene verificar la vigencia del repositorio y si el autor mantiene actividad.
-- No apto para producción: sin benchmarks, documentación ni licencia clara, su uso en entornos productivos no está justificado.
+- Ausencia total de documentacion tecnica: no hay model card descriptiva, ficha de arquitectura ni informacion sobre datos de entrenamiento.
+- Licencia propietaria "el-kamin" de terminos desconocidos: es imprescindible revisar el fichero LICENSE antes de cualquier uso, incluido el uso comercial.
+- Riesgo elevado de sesgos y alucinaciones no caracterizados, al no existir evaluacion publicada.
+- Sin validacion de la comunidad: cero descargas y un unico "like" en el momento de la consulta.
+- Imposibilidad de verificar el origen de los pesos y si el entrenamiento respeto las licencias de los datos utilizados.
+- No apto para produccion sin una evaluacion independiente exhaustiva.
+- El identificador del autor (MoTc) no corresponde a ninguna organizacion de investigacion conocida, lo que anade incertidumbre sobre el soporte y el mantenimiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MoTc/El-Kamin
-- Fichero de licencia (referenciado como `LICENSE` en la model card): https://huggingface.co/MoTc/El-Kamin/blob/main/LICENSE
-- Paper, blog, repositorio de código o demo: no disponible (la búsqueda web no ha devuelto ningún enlace relacionado con el modelo)
+- Modelo en Hugging Face: https://huggingface.co/MoTc/El-Kamin
+- Fichero de licencia: https://huggingface.co/MoTc/El-Kamin/blob/main/LICENSE

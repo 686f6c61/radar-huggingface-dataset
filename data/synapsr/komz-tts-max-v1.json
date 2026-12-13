@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 44,
   "trending_score": 0,
   "parameters": 1928677440,
   "parameters_human": "1.93B",
@@ -63,49 +63,55 @@
       "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
       "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
       "metric": "Komz Voice Composite Score (ICL)",
-      "value": 86.3
+      "value": 87.2
     },
     {
       "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
       "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
       "metric": "Round-Trip WER (x-vector)",
-      "value": 10.29
+      "value": 13.28
     },
     {
       "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
       "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
       "metric": "Round-Trip CER (x-vector)",
-      "value": 3.85
+      "value": 5.17
     },
     {
       "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
       "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
       "metric": "Round-Trip WER (ICL)",
-      "value": 11.39
+      "value": 9.98
     },
     {
       "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
       "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
       "metric": "Round-Trip CER (ICL)",
-      "value": 3.99
+      "value": 3.86
     },
     {
       "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
       "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
       "metric": "Zero-Shot Speaker Similarity (WeSpeaker SECS)",
-      "value": 0.826
+      "value": 0.838
     },
     {
       "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
       "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
       "metric": "Studio Audio Quality (DNSMOS P.835 OVRL)",
-      "value": 3.351
+      "value": 3.339
     },
     {
       "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
       "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
       "metric": "Background Cleanliness (DNSMOS P.835 BAK)",
-      "value": 4.139
+      "value": 4.134
+    },
+    {
+      "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
+      "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
+      "metric": "Prosody & Emotion Controllability Score",
+      "value": 47.1
     }
   ],
   "sources": []

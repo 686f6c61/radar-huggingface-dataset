@@ -2,71 +2,51 @@
 
 ## Resumen
 
-Arakandar es un repositorio de modelo alojado en Hugging Face bajo el identificador `Timothyemmanuel/Arakandar`, publicado por el usuario Timothyemmanuel. En el momento de la consulta el repositorio no presenta ninguna documentacion tecnica: la model card se limita a una cabecera YAML con la licencia `apache-2.0` y no incluye descripcion, arquitectura, tamano, datos de entrenamiento ni ejemplos de uso. El repositorio registra 0 descargas y 0 likes, y no tiene etiqueta de pipeline asignada.
+Arakandar es un modelo de lenguaje causal publicado por el usuario Timothyemmanuel en Hugging Face, construido sobre la arquitectura Qwen2 y afinado para tareas de generacion de texto orientadas al analisis financiero y la investigacion de mercado. Con 3.085.938.688 parametros totales (aproximadamente 3,1 mil millones), se posiciona en el segmento de modelos compactos, lo que permite su despliegue en infraestructura modesta en comparacion con modelos de decenas de miles de millones de parametros. El repositorio ocupa 6,2 GB en formato safetensors y esta pensado para su uso con la libreria transformers y text-generation-inference.
 
-No se dispone de informacion sobre la arquitectura, el numero de parametros, la longitud de contexto, los idiomas soportados ni el formato de pesos. Tampoco se han publicado resultados de benchmarks ni comparativas con otros modelos. La busqueda web realizada no ha devuelto ningun resultado relacionado con este modelo: los enlaces recuperados corresponden a paginas de ayuda de YouTube en aleman, sin ninguna conexion con el repositorio.
+El modelo parte de la familia Qwen2, una arquitectura transformer decoder-only con atencion por ventanas deslizantes y mecanismos de query-key bias, conocida por su buen rendimiento en tareas multilingues y de codigo. Arakandar anade un ajuste especifico para dominios financieros, segun indican sus etiquetas, aunque no se ha publicado documentacion tecnica detallada sobre el proceso de entrenamiento, los datos utilizados ni los resultados obtenidos. El acceso es restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
 
-Por tanto, esta ficha no puede evaluar las capacidades reales del modelo. Su relevancia actual es minima desde el punto de vista practico, ya que no existe material verificable que permita determinar si se trata de un modelo funcional, de un experimento en curso o de un repositorio vacio o en construccion. Se recomienda tratar cualquier artefacto publicado bajo este identificador con cautela hasta que el autor documente su contenido.
+Su relevancia actual radica en la demanda de modelos pequenos y especializados que puedan ejecutarse en local o en entornos con recursos limitados para tareas de analisis de mercados, resumen de informes financieros y conversacion asistida. No obstante, la ausencia de benchmarks publicados y de una model card detallada obliga a tratar sus capacidades declaradas con cautela hasta que exista una evaluacion independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea un modelo MoE) |
+| Arquitectura | Transformer decoder-only (Qwen2) |
+| Parametros totales | 3.085.938.688 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
-
-Datos adicionales del repositorio:
-
-| Parametro | Valor |
-|---|---|
-| Identificador | Timothyemmanuel/Arakandar |
-| Autor | Timothyemmanuel |
-| Fecha de creacion | 2026-09-20 |
-| Ultima actualizacion | 2026-09-20 |
-| Descargas | 0 |
-| Likes | 0 |
-| Etiqueta de pipeline | no disponible |
-| Region declarada | us |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion GGUF/AWQ no publicada) |
+| Idiomas soportados | no disponible (la etiqueta de idioma indica "en") |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card del repositorio contiene unicamente el bloque de metadatos con la licencia `apache-2.0`; no se especifica si el modelo es un transformer denso, una arquitectura de mezcla de expertos (MoE), un modelo de espacio de estados (SSM), una arquitectura hibrida o cualquier otra variante. Tampoco hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa, atencion con ventana deslizante, etc.).
+Arakandar se basa en Qwen2, una arquitectura transformer decoder-only que incorpora atencion con sesgo de query-key, normalizacion RMSNorm y activacion SwiGLU, ademas de atencion por ventanas deslizantes en algunas capas para reducir el coste computacional en contextos largos. El modelo tiene 3.085.938.688 parametros, un tamano coherente con las variantes compactas de la familia Qwen2 (como Qwen2-3B), aunque no se confirma que sea exactamente esa variante.
 
-Al no existir datos sobre el proceso de entrenamiento ni sobre los pesos publicados, no es posible verificar ni reproducir el modelo.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. Las etiquetas del repositorio sugieren un ajuste orientado a "financial-analysis" y "market-research", pero no se detalla la metodologia ni el volumen de datos de dominio utilizados. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-No disponible. No se puede determinar ninguna capacidad del modelo a partir de la informacion proporcionada. En concreto, se desconoce si el modelo:
-
-- Genera texto, razonamiento, codigo o matematicas.
-- Procesa imagenes, audio o cualquier otra modalidad.
-- Soporta tool calling o function calling.
-- Soporta flujos de agentes o razonamiento multi-paso.
-- Tiene capacidades multilingues.
-- Dispone de un modo de razonamiento explicito (thinking mode).
-
-La ausencia de pipeline declarado, de idiomas y de documentacion impide emitir cualquier afirmacion al respecto.
+- Generacion de texto conversacional en ingles (unico idioma declarado en las etiquetas).
+- Analisis financiero y resumen de informes de mercado, segun la especializacion declarada por el autor.
+- Generacion de texto causal con soporte para transformers y text-generation-inference.
+- Compatibilidad con endpoints de Hugging Face (etiqueta endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles (solo se declara "en").
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos ni justificar su idoneidad, ya que se desconocen el tamano, la arquitectura, la modalidad, la ventana de contexto y el rendimiento del modelo. Proponer escenarios de aplicacion sin esos datos equivaldria a especular, lo que contradice el criterio de rigor de esta ficha.
-
-Las unicas recomendaciones defendibles en el estado actual son de caracter previo a la evaluacion:
-
-- Verificacion del repositorio: antes de integrar cualquier artefacto, comprobar que existen archivos de pesos reales (`safetensors`, `GGUF`, etc.) y una configuracion coherente, dado que no hay documentacion publicada.
-- Auditoria de seguridad: inspeccionar cualquier archivo de codigo Python o serializacion no segura antes de cargarlo, especialmente si requiere `trust_remote_code=True`.
-- Contacto con el autor: solicitar la model card completa y los datos de entrenamiento si se pretende reutilizar el modelo.
-- Uso como referencia de nomenclatura: el repositorio puede consultarse como ejemplo de publicacion en Hugging Face, sin valor funcional conocido.
-- Monitorizacion del repositorio: suscribirse a las actualizaciones por si el autor publica documentacion o pesos definitivos.
-- Descartar su uso en produccion: sin benchmarks, sin idiomas declarados y sin mantenimiento, no cumple los minimos para un despliegue real.
-
-Cualquier otro caso de uso requeriria primero la publicacion de especificaciones por parte del autor.
+- Analisis de informes financieros: el modelo puede resumir y extraer conclusiones de documentos de resultados trimestrales, gracias a su ajuste declarado en "financial-analysis". Su tamano compacto permite procesar lotes de informes en una sola GPU.
+- Investigacion de mercado asistida: generacion de resumenes de tendencias sectoriales y comparativas de competidores a partir de notas o articulos, adecuado para equipos que necesitan borradores rapidos sin depender de APIs externas.
+- Chatbot de atencion al cliente en banca: conversaciones multi-turno sobre productos financieros basicos, desplegable en local para cumplir requisitos de privacidad de datos.
+- Generacion de contenido editorial financiero: redaccion de borradores de articulos o newsletters sobre mercados, con revision humana posterior dado el riesgo de alucinacion.
+- Prototipado rapido de asistentes de analisis: al ser un modelo de 3B, permite iterar en entornos de desarrollo con una sola GPU consumer, lo que acelera la validacion de ideas antes de escalar a modelos mayores.
+- Extraccion de entidades y relaciones en textos economicos: identificacion de empresas, cifras y eventos en noticias financieras, integrable en pipelines de procesamiento de datos.
+- Educacion financiera: generacion de explicaciones simplificadas de conceptos de inversion para usuarios no expertos, con supervision humana para evitar recomendaciones erroneas.
 
 ## Benchmarks y rendimiento
 
@@ -74,28 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No disponible. Los requisitos de VRAM, las GPU compatibles, la posibilidad de ejecucion en GPU de consumo y las opciones de despliegue dependen del numero de parametros, la precision de los pesos y la arquitectura, datos que no se han publicado. Por el mismo motivo, no se puede estimar latencia ni throughput.
-
-Tampoco consta compatibilidad declarada con motores de inferencia como vLLM, llama.cpp, Ollama, TGI o TensorRT-LLM.
+- VRAM estimada para inferencia en FP16: aproximadamente 6,2 GB solo para pesos, mas overhead de activaciones y cache KV (estimacion orientativa de 8-10 GB en total).
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 3,5-4 GB para pesos.
+- VRAM estimada en cuantizacion de 4 bits (si se generan pesos GGUF/AWQ, no publicados): alrededor de 2-2,5 GB.
+- GPU recomendadas: NVIDIA A100, H100 o L40S para despliegue en produccion con throughput alto; RTX 4090, RTX 3090 o RTX 4080 para desarrollo y prototipado.
+- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas de VRAM en FP16, y en tarjetas de 4-6 GB si se cuantiza.
+- Opciones de despliegue: transformers, text-generation-inference (TGI) y endpoints de Hugging Face. No se ha confirmado soporte para vLLM, llama.cpp u Ollama al no publicarse pesos GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al desconocerse la categoria, el tamano y la tarea del modelo, no es posible seleccionar alternativas comparables ni establecer una comparacion con parametros, contexto, rendimiento o licencia.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Especializacion |
+|---|---|---|---|---|---|
+| Arakandar | 3,09B | no disponible | Apache 2.0 | Gated en HF | Finanzas / mercado |
+| Qwen2-1.5B | 1,54B | 32.768 tokens (variante base) | Apache 2.0 | Publico en HF | Generalista |
+| Qwen2-7B | 7,62B | 131.072 tokens (variante base) | Apache 2.0 | Publico en HF | Generalista |
+| Phi-3-mini | 3,82B | 4.096 tokens (ampliable) | MIT | Publico en HF | Generalista |
+
+La comparativa se basa en las variantes publicas de Qwen2 y Phi-3-mini como referencias de la misma categoria de tamano. No se dispone de datos de rendimiento de Arakandar para comparar calidad; la ventaja declarada es su ajuste financiero, mientras que las alternativas generalistas ofrecen contextos documentados y amplia comunidad.
 
 ## Limitaciones y advertencias
 
-- Documentacion inexistente: la model card no describe el modelo, por lo que no hay garantia de que los pesos correspondan a una arquitectura funcional.
-- Ausencia de benchmarks: no existe ninguna medicion publicada de calidad, sesgo o robustez.
-- Riesgo de alucinacion: indeterminable, al no conocerse la naturaleza ni el entrenamiento del modelo.
-- Idiomas y contexto: sin datos, no se puede asumir soporte de castellano ni de una ventana de contexto util.
-- Repositorio sin traccion: 0 descargas y 0 likes, sin senales de mantenimiento posterior a la fecha de creacion.
-- Licencia: `apache-2.0` permite uso comercial y modificacion con atribucion y sin garantia; conviene conservar el aviso de copyright y el texto de licencia si se redistribuye.
-- Riesgo de seguridad: la carga de repositorios sin documentacion puede exponer a ejecucion de codigo no auditado o a ficheros de pesos en formatos no seguros; verificar siempre el contenido antes de deserializarlo.
-- Trazabilidad: se desconoce el origen de los datos de entrenamiento, lo que impide evaluar cumplimiento normativo o posibles reclamaciones de derechos.
-- No apto para produccion en su estado actual: sin especificaciones, sin metricas y sin versionado, no cumple los requisitos minimos de evaluacion tecnica.
+- Ausencia total de benchmarks publicados: no hay evidencia verificable de su calidad en tareas financieras ni generales.
+- Riesgo elevado de alucinacion en datos numericos y recomendaciones de inversion, especialmente en un dominio donde los errores tienen consecuencias economicas.
+- Idiomas: solo se declara ingles; el rendimiento en castellano es desconocido y probablemente limitado.
+- Longitud de contexto no documentada, lo que impide planificar su uso en documentos largos.
+- Acceso restringido (gated): requiere aceptar condiciones y puede limitar la reproducibilidad y el despliegue automatizado.
+- Model card practicamente inexistente: sin informacion sobre datos de entrenamiento, sesgos conocidos ni evaluaciones de seguridad.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene auditar el modelo antes de integrarlo en produccion.
+- Riesgo de sesgos financieros heredados de los datos de ajuste, no evaluados ni documentados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Timothyemmanuel/Arakandar
-
-No se han encontrado en la busqueda web enlaces relevantes al modelo (papers, blogs, repositorios o demos). Los resultados devueltos corresponden a paginas de ayuda de YouTube en aleman y no guardan ninguna relacion con Arakandar.
+- Repositorio base Qwen2 (referencia arquitectonica): https://huggingface.co/Qwen/Qwen2-7B
+- Documentacion de transformers: https://huggingface.co/docs/transformers
+- Text-generation-inference: https://github.com/huggingface/text-generation-inference

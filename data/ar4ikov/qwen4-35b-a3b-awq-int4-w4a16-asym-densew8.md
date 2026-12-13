@@ -2,114 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-AWQ-INT4-W4A16-ASYM-DenseW8 es una cuantizacion del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario Ar4ikov. El objetivo es claro y muy concreto: hacer que un modelo MoE de gran tamano (58.258.762.387 parametros reales en safetensors, con 35B nominales y 3B activos por token) quepa entero en una sola GPU de consumo de 24 GB, sin descargar expertos a RAM. Para ello combina expertos enrutados en AWQ INT4 asimetrico (W4A16, grupo 128) con capas densas en INT8 simetrico, todo empaquetado con compressed-tensors y servido con vLLM.
+Qwen4-35B-A3B-AWQ-INT4-W4A16-ASYM-DenseW8 es una cuantizacion de Qwen4-35B-A3B, un modelo de lenguaje multimodal de tipo Mixture of Experts (MoE) desarrollado originalmente por Alibaba Qwen. Esta version concreta la publica el usuario Ar4ikov y resuelve un problema muy especifico: permitir que el transformer completo, incluidos sus 256 expertos en 40 capas, quepa en una unica GPU de 24 GB (RTX 3090 o RTX 4090) sin descargar expertos a RAM. La receta combina expertos en AWQ W4A16 asimetrico (grupo 128) con capas densas en INT8 simetrico, mas una tabla n-gram PLE en FP8 alojada en RAM del host.
 
-La relevancia practica es alta para quien quiera desplegar un MoE multimodal grande en hardware asequible (RTX 3090 o 4090). Segun la model card, el build ocupa 19,71 GiB de pesos en VRAM y deja espacio para una cache KV de 45.197 tokens con KV cache en FP8, con una perplexity en wikitext-2 de 8,229 frente a 8,220 del cuantizado solo de expertos (una diferencia del 0,1 %). Es, por tanto, la variante recomendada para un solo GPU.
+El modelo base declara 35B parametros en su nombre, pero los pesos safetensors reales del repositorio suman 58.258.762.387 parametros, diferencia atribuible a la tabla PLE de 20.5B parametros y a los componentes auxiliares. La arquitectura combina atencion completa con Gated DeltaNet (SSM) e incluye una capa MTP, lo que lo situa en la categoria de modelos hibridos con decodificacion especulativa. Soporta entrada de imagen y texto (pipeline image-text-to-text) y esta orientado a despliegue con vLLM.
 
-El modelo base es multimodal (pipeline image-text-to-text), con torre de vision, atencion completa y capas Gated DeltaNet, ademas de una tabla n-gram PLE de 20.500 millones de parametros que se mantiene en RAM del host, no en VRAM. La licencia es Apache 2.0.
+Es relevante ahora porque demuestra que un MoE de esta escala puede servirse en hardware de consumo con cuantizacion mixta cuidadosamente disenada, a costa de requisitos de RAM del host (unos 32 GB para la tabla FP8) y de una configuracion de vLLM muy ajustada. La licencia Apache 2.0 facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido (atencion completa + Gated DeltaNet) con torre de vision y capa MTP |
-| Parametros totales | 58.258.762.387 (dato real de safetensors; 35B nominales) |
-| Parametros activos | 3B (A3B) |
-| Longitud de contexto | 32.768 tokens configurados en el ejemplo de despliegue; maxima no disponible |
-| Tipos de cuantizacion | AWQ INT4 W4A16 asimetrico grupo 128 (expertos), INT8 simetrico grupo 128 (capas densas), FP8 e4m3 (tabla n-gram PLE), BF16 (embeddings, lm_head, routers, normas, torre de vision) |
-| Idiomas soportados | Ingles y ruso (segun tags de la model card) |
+| Arquitectura | Transformer hibrido MoE con atencion completa, Gated DeltaNet (SSM) y capa MTP |
+| Parametros totales | 58.258.762.387 (pesos safetensors reales; el nombre indica 35B) |
+| Parametros activos | 3B (segun nomenclatura A3B del modelo base) |
+| Longitud de contexto | 32.768 tokens en la configuracion recomendada de vLLM |
+| Tipos de cuantizacion | Expertos AWQ INT4 W4A16 asimetrico g128; capas densas INT8 simetrico g128; tabla PLE FP8 e4m3; embeddings y lm_head en BF16 |
+| Idiomas soportados | Ingles (en) y ruso (ru) declarados |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors), servido con vLLM |
+| Formato de pesos | Safetensors (compressed-tensors), para vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un MoE con 40 capas y 256 expertos por capa, de los cuales se activan 3B parametros por token. La arquitectura combina atencion completa (q/k/v/o) con capas Gated DeltaNet (proyecciones in_proj_qkv, in_proj_z, out_proj), expertos compartidos y una capa MTP (multi-token prediction) para decodificacion especulativa nativa. Incluye ademas una tabla n-gram PLE (probabilistic lookup embedding) de 20.500 millones de parametros y una torre de vision, lo que lo convierte en un modelo image-text-to-text.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 40 capas y 256 expertos enrutados por capa, combinando atencion completa con Gated DeltaNet, un mecanismo de espacio de estados que reduce el coste de contexto largo. Incluye una capa MTP (multi-token prediction) que habilita decodificacion especulativa, y una tabla PLE (probablemente n-gram embedding) de 20.5B parametros que actua como componente auxiliar de prediccion. La torre de vision permite la entrada de imagenes junto con texto. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron RLHF o DPO en la informacion proporcionada.
 
-Esta ficha no documenta el entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO); esa informacion no esta disponible en el material proporcionado. Lo que si detalla la model card es el proceso de cuantizacion: los expertos enrutados se cuantizan con AWQ W4A16 asimetrico grupo 128; las capas densas (atencion completa, Gated DeltaNet, expertos compartidos) se cuantizan en INT8 simetrico grupo 128 con round-to-nearest, porque el kernel Marlin solo tiene ruta de zero-point para 4 bits y una capa INT8 asimetrica caeria en un kernel lento sin ganancia medible de calidad. El script `build_dense.py` del repositorio reproduce el proceso desde el checkpoint AWQ-ASYM. La tabla n-gram se guarda en FP8 e4m3 con una escala global y vLLM la mantiene en RAM del host.
+La innovacion de esta ficha es la receta de cuantizacion mixta: los expertos enrutados (15.6 GiB) se almacenan en AWQ W4A16 asimetrico con grupo 128, mientras que las proyecciones de atencion completa (q/k/v/o), las proyecciones de Gated DeltaNet y los expertos compartidos usan INT8 simetrico con grupo 128. Se eligio INT8 simetrico para las capas densas porque el kernel Marlin solo tiene ruta de zero-point para 4 bits, y una capa INT8 asimetrica caeria en un kernel lento sin ganancia medible de calidad. Los routers, normas, proyecciones auxiliares y la torre de vision permanecen en BF16. La tabla PLE se cuantiza a FP8 e4m3 con escala global unica y se mantiene en RAM del host, no en VRAM.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking (la model card menciona el modo thinking; el ejemplo de despliegue incluye el flag `--reaso...` truncado).
-- Procesamiento de imagen y texto (pipeline image-text-to-text, torre de vision en BF16).
-- Generacion de codigo, prosa, matematicas y JSON (los benchmarks de velocidad usan prompts de estos tipos).
-- Capacidades multilingues limitadas a ingles y ruso segun los tags del modelo.
-- Decodificacion especulativa mediante cabecera MTP nativa (no cabe en una sola GPU de 24 GB con este build; requiere la variante DenseW4 o dos GPUs).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente en la model card.
+- Generacion de texto y razonamiento multi-turno con contexto de hasta 32.768 tokens en la configuracion recomendada.
+- Procesamiento de imagenes y texto (pipeline image-text-to-text), gracias a la torre de vision incluida en BF16.
+- Razonamiento con modo thinking, soportado por el parser `--reasoning-parser qwen4` de vLLM.
+- Decodificacion especulativa mediante la capa MTP incluida en el checkpoint.
+- Capacidades multilingues limitadas a ingles y ruso segun los metadatos declarados.
+- Soporte de tool calling y function calling heredado del modelo base (no detallado en la model card de esta cuantizacion).
+- Capacidad de servir multiples peticiones concurrentes (hasta 64 secuencias en la configuracion probada).
 
 ## Casos de uso
 
-- Despliegue de un MoE multimodal en una sola RTX 3090 o 4090: el build ocupa 19,71 GiB de pesos y deja cache KV para 45.197 tokens, lo que permite servir un modelo de 58B parametros reales en hardware de consumo sin offload de expertos a RAM.
-- Asistencia conversacional multi-turno con contexto largo: con 32.768 tokens de contexto configurados y prefix caching activado, encaja en escenarios de chat con historial extenso o documentos largos.
-- Procesamiento de documentos con imagenes: al ser image-text-to-text, puede extraer y razonar sobre contenido de capturas, formularios o figuras en un pipeline de ingestion documental.
-- Generacion de codigo en produccion: los benchmarks de decode con prompts de codigo muestran 118 tok/s en un solo request y 425 tok/s agregados con 8 concurrentes, suficiente para autocompletado y generacion asistida en equipos pequenos.
-- Atencion al cliente automatizada en ingles o ruso: el modelo cubre ambos idiomas y soporta conversaciones concurrentes (hasta 32 requests, aunque con TTFT creciente por limite de cache KV).
-- Prototipado e investigacion en entornos con presupuesto de GPU limitado: permite evaluar un MoE de 35B/3B activos con calidad cercana al original (perplexity 8,229 frente a 8,220) sin cluster multi-GPU.
-- Servicio de inferencia en contenedor: la imagen `vllm/vllm-openai:qwen4` con el comando documentado levanta un endpoint compatible con OpenAI en el puerto 8000.
+- Despliegue en estacion de trabajo con una sola RTX 3090 o 4090: el modelo completo cabe en 24 GB de VRAM, lo que permite ejecutar un MoE de 58B parametros en hardware de consumo sin offload de expertos a RAM.
+- Asistente multimodal local: la torre de vision en BF16 permite procesar imagenes junto con texto en entornos sin conexion, util para analisis de documentos o capturas.
+- Razonamiento con contexto largo: los 32.768 tokens de ventana permiten resumir documentos extensos o mantener conversaciones multi-turno con historial amplio, apoyandose en Gated DeltaNet para reducir el coste del estado.
+- Servicio de inferencia con vLLM: la configuracion recomendada con `--max-num-seqs 64`, cache KV en FP8 y prefix caching esta pensada para servir varias peticiones concurrentes con throughput razonable.
+- Prototipado de agentes con tool calling: el parser de razonamiento qwen4 y la capa MTP facilitan flujos de razonamiento multi-paso con decodificacion especulativa.
+- Evaluacion de tecnicas de cuantizacion mixta: el repositorio incluye `build_dense.py`, el script exacto que genera el checkpoint desde el AWQ-ASYM, util para reproducir o adaptar la receta.
+- Investigacion en modelos hibridos SSM/atencion: la combinacion de Gated DeltaNet y atencion completa con estado bf16 en cache SSM permite estudiar el equilibrio entre calidad y throughput.
 
 ## Benchmarks y rendimiento
 
-Calidad (perplexity en wikitext-2 test, 48 chunks de 4.000 caracteres, 45.962 tokens evaluados):
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). Solo incluye perplejidad en wikitext-2 y metricas de throughput de la configuracion probada:
 
-| Build | Perplexity |
-|---|---:|
-| AWQ-INT4-W4A16-ASYM (capas densas BF16) | 8,220 |
-| Este build (DenseW8) | 8,229 (+0,1 %) |
+| Metrica | Valor |
+|---|---|
+| Perplejidad wikitext-2 (chunks de 4.000 caracteres) | dentro del ruido run-to-run respecto a la cuantizacion solo de expertos |
+| Perplejidad contexto largo (chunks de 60.000 caracteres) | no disponible en el extracto |
+| Throughput con cache KV de 1.36 GiB | no disponible en el extracto |
+| Throughput con cache KV de 1.71 GiB | 1.056 tok/s con 32 peticiones |
+| RAM del host para tabla PLE FP8 | ~32 GB |
+| RAM del host para tabla PLE BF16 | ~64 GB |
 
-Velocidad en una RTX 3090 (PCIe 4.0 x16), prefill de un request: 1k tokens a 6.400 tok/s (TTFT 0,16 s), 4k a 8.600 tok/s (0,48 s), 16k a 8.200 tok/s (1,99 s).
-
-Decode con prompts reales (codigo, prosa, matematicas, JSON, EN/RU), thinking off, hasta 512 tokens de salida:
-
-| Requests concurrentes | tok/s por request | tok/s total | TTFT p50 |
-|---:|---:|---:|---:|
-| 1 | 118 | 118 | 0,05 s |
-| 4 | 90 | 343 | 0,16 s |
-| 8 | 78 | 425 | 0,18 s |
-| 16 | 77 | 426 | 7,7 s |
-| 32 | 77 | 442 | 27 s |
-
-Los TTFT de 16 y 32 requests reflejan espera en cola por cache KV llena, limite de una tarjeta de 24 GB. Como referencia, el cuantizado solo de expertos en la misma tarjeta necesita 6 GiB de expertos en RAM y rinde 3.000 tok/s de prefill y 58 tok/s de decode; en dos RTX 3090 (TP2) alcanza 6.000 tok/s de prefill y 114 tok/s de decode. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 19,71 GiB de pesos en GPU; 22,3 GiB tras arrancar y 23,4 GiB tras la prueba de carga en una RTX 3090 (23,5 GiB utilizables). Cache KV de 45.197 tokens con KV cache FP8.
-- RAM del host: aproximadamente 46 GiB tras la prueba de carga (tabla n-gram FP8 mas page cache). La tabla n-gram FP8 ocupa unos 32 GB de RAM por el redondeo del allocator de memoria pinned; la variante BF16 requiere unos 64 GB.
-- GPU recomendadas: RTX 3090 o RTX 4090 (24 GB) para un solo GPU; el modelo esta pensado para esa clase. Para MTP o mayor concurrencia, dos GPUs (TP2).
-- Cabe en GPU de consumo: si, en RTX 3090 y RTX 4090. No cabe con MTP activado en una sola tarjeta de 24 GB (con `num_speculative_tokens=1` a 16k de contexto quedan 0,21 GiB para KV cache).
-- Despliegue: imagen `vllm/vllm-openai:qwen4` con flags `--trust-remote-code --language-model-only --max-model-len 32768 --max-num-seqs 32 --max-num-batched-tokens 2048 --gpu-memory-utilization 1.0 --kv-cache-dtype fp8 --enable-prefix-caching`. Los drafts DFlash2 (por ejemplo `RadixArk/Qwen4-35B-A3B-Dflash2`) son rechazados por esta build de vLLM, que solo soporta la cabecera MTP nativa y proponentes n-gram.
-- Latencia y throughput: ver tabla de benchmarks. La especulacion n-gram se midio con un 5 % de tokens aceptados en generacion nueva, sin ganancia.
+- VRAM: el transformer completo, incluidos los 256 expertos en 40 capas, cabe en una GPU de 24 GB (RTX 3090 o RTX 4090). El peso de los expertos cuantizados es de 15.6 GiB.
+- RAM del host: ~32 GB para la variante con tabla PLE en FP8; ~64 GB para la variante BF16. La tabla PLE se mantiene en RAM, no en VRAM.
+- GPU recomendadas: RTX 3090 o RTX 4090 (24 GB) para la configuracion de una sola tarjeta. No se documentan requisitos para A100 o H100, aunque deberian funcionar con mayor holgura.
+- Cabe en GPU de consumo: si, en RTX 3090 y RTX 4090.
+- Despliegue: imagen Docker `vllm/vllm-openai:qwen4` con vLLM. Requiere flags especificos: `--mamba-ssm-cache-dtype bfloat16`, `--kv-cache-dtype fp8`, `--enable-prefix-caching`, `--max-model-len 32768`, `--max-num-seqs 64`, `--max-num-batched-tokens 2048` y `--reasoning-parser qwen4`.
+- Latencia y throughput: 1.056 tok/s con 32 peticiones usando 1.71 GiB de cache KV. La cache KV de 1.36 GiB paso todas las pruebas; 1.71 GiB con `--no-enable-prefix-caching` y 48 secuencias provoco OOM en un prefill de 4k.
+- Cuello de botella: el numero de peticiones concurrentes esta limitado por los bloques de cache KV. El estado Gated DeltaNet en bf16 casi duplica el throughput total bajo carga frente al fp32 por defecto, sin cambio medible de calidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad / rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este build (DenseW8) | 58,3B reales, 3B activos | 32k configurado | Perplexity 8,229; 118 tok/s decode a 1 request en RTX 3090 | Apache 2.0 | Hugging Face, vLLM |
-| Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-ASYM (solo expertos) | 58,3B reales, 3B activos | 32k configurado | Perplexity 8,220; 58 tok/s decode con 6 GiB de expertos en RAM | Apache 2.0 | Hugging Face, vLLM |
-| Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-ASYM-DenseW4 | 58,3B reales, 3B activos | 32k configurado | No disponible | Apache 2.0 | Hugging Face, vLLM |
-| Qwen/Qwen4-35B-A3B (base BF16) | 58,3B reales, 3B activos | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-AWQ-INT4-W4A16-ASYM-DenseW8 (esta ficha) | 58.258.762.387 reales | 32.768 | AWQ INT4 expertos + INT8 densas + FP8 PLE | Apache 2.0 | Hugging Face, vLLM |
+| Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-ASYM | no disponible | no disponible | AWQ INT4 solo expertos | Apache 2.0 | Hugging Face |
+| Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-ASYM-DenseW8-ngram-FP8 | no disponible | no disponible | AWQ INT4 + INT8 + FP8 | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 35B nominales | no disponible | BF16 | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a variantes del mismo modelo base porque la informacion proporcionada no incluye datos de modelos de otros fabricantes.
+Las variantes del mismo autor difieren en el formato de la tabla PLE (FP8 frente a BF16) y en el repositorio que las aloja. La variante BF16 requiere ~64 GB de RAM del host y no fue servida en la maquina de pruebas por falta de memoria libre. No se dispone de datos de benchmarks que permitan comparar rendimiento con modelos de otras familias.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo ingles y ruso segun los tags; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- Sin datos de benchmarks academicos: no hay resultados de MMLU, HumanEval, GSM8K ni similares en la informacion disponible, por lo que la calidad en tareas especificas no esta verificada mas alla de la perplexity.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se documentan mitigaciones especificas en la model card.
-- Sesgos: no se documentan sesgos conocidos en la informacion proporcionada.
-- Limite de concurrencia: con 32 requests el TTFT sube a 27 s por cola de cache KV; no es adecuado para alta concurrencia en una sola tarjeta de 24 GB.
-- MTP no disponible en una sola GPU de 24 GB con este build; requiere la variante DenseW4 o dos GPUs.
-- Los drafts DFlash2 no son compatibles con la build de vLLM indicada.
-- La tabla n-gram consume mucha RAM del host (unos 32 GB en FP8, unos 64 GB en BF16); las variantes BF16 no se sirvieron en la maquina de prueba por falta de RAM libre.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen4-35B-A3B y de los componentes de terceros.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente (creado el 2026-12-09) sin validacion comunitaria.
+- La model card solo declara soporte de ingles y ruso; el rendimiento en castellano no esta verificado y podria degradarse.
+- La cuantizacion INT4 de expertos e INT8 de capas densas introduce perdida de calidad, aunque el autor afirma que la perplejidad esta dentro del ruido run-to-run respecto a la cuantizacion solo de expertos.
+- La configuracion de vLLM es fragil: cambiar `--max-num-seqs`, la lista de CUDA graphs, `--max-num-batched-tokens` o `--max-model-len` puede provocar OOM. El autor recomienda arrancar una vez sin `--kv-cache-memory-bytes` y leer el log para calcular el tamano adecuado.
+- Requiere ~32 GB de RAM del host para la tabla PLE FP8, lo que excluye muchas configuraciones de escritorio.
+- La tabla PLE en BF16 (~64 GB de RAM) no fue probada en servicio, solo verificada estructuralmente.
+- El modelo base Qwen4-35B-A3B no esta documentado en la informacion disponible en cuanto a sesgos, datos de entrenamiento o riesgos de alucinacion; se heredan los del modelo original.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base Qwen4-35B-A3B por si anaden restricciones adicionales.
+- El repositorio tiene solo 76 descargas y 0 likes, lo que indica poca validacion comunitaria.
+- La fecha de creacion (2026-12-09) y actualizacion (2026-12-10) son muy recientes; no hay historial de estabilidad en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-ASYM-DenseW8
-- Variante bf16-ple: https://huggingface.co/Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-ASYM-DenseW8/tree/bf16-ple
-- Variante n-gram FP8: https://huggingface.co/Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-ASYM-DenseW8-ngram-FP8
-- Variante n-gram BF16: https://huggingface.co/Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-ASYM-DenseW8-ngram-BF16
-- Cuantizado solo de expertos: https://huggingface.co/Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-ASYM
-- Variante DenseW4 (para MTP en una tarjeta): https://huggingface.co/Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-ASYM-DenseW4
+- Repositorio Hugging Face: https://huggingface.co/Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-ASYM-DenseW8
+- Variante BF16 de la tabla PLE: https://huggingface.co/Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-ASYM-DenseW8/tree/bf16-ple
+- Variante n-gram FP8: https://huggingface.co/Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-ASYM-DenseW8-ngram-FP8/tree/main
+- Variante n-gram BF16: https://huggingface.co/Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-ASYM-DenseW8-ngram-BF16/tree/main
+- Cuantizacion solo de expertos: https://huggingface.co/Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-ASYM
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Draft DFlash2 (no compatible con esta build de vLLM): https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2

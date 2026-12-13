@@ -2,11 +2,11 @@
 
 ## Resumen
 
-El modelo `ghhv2/i2v` es un repositorio publicado en Hugging Face que, por su nombre, parece orientado a la tarea de imagen a video (image-to-video). Sin embargo, la información disponible es extremadamente limitada: no se proporciona una descripción, arquitectura, pipeline ni datos de entrenamiento. El repositorio, creado el 24 de agosto de 2026 y actualizado al día siguiente, ocupa 175.9 GB, lo que sugiere un modelo de gran tamaño, posiblemente en formato ONNX según las etiquetas.
+El modelo identificado como `ghhv2/i2v` es un repositorio alojado en Hugging Face por el usuario `ghhv2`, sin pipeline declarado y con un tamano de repositorio de 175,9 GB. La nomenclatura del identificador sugiere un modelo de imagen a video (image-to-video), aunque la model card publicada no aporta ninguna descripcion funcional, arquitectonica ni de entrenamiento que lo confirme. El unico contenido sustantivo del README es el bloque de metadatos de licencia, que declara `license: other` con un nombre de licencia literal de `'1'` y enlace a un fichero `LICENSE`.
 
-La ausencia de una model card sustancial y de documentación técnica hace que no sea posible evaluar sus capacidades, requisitos de hardware o rendimiento. El autor `ghhv2` no ha publicado ningún detalle adicional, y la licencia se indica como "other" con un identificador "1", sin enlace a un texto de licencia accesible.
+El repositorio esta etiquetado con `onnx`, lo que indica que los pesos se distribuyen, al menos parcialmente, en formato ONNX, y con `region:us`. No consta informacion sobre arquitectura, numero de parametros, longitud de contexto, idiomas soportados ni datos de entrenamiento. El modelo acumula cero descargas y cero likes desde su creacion el 24 de agosto de 2026 hasta su ultima actualizacion el 26 de octubre de 2026, lo que apunta a un artefacto sin adopcion publica ni validacion por parte de la comunidad.
 
-A día de hoy, este repositorio no puede considerarse un modelo listo para su uso en producción ni para investigación, ya que carece de los artefactos mínimos (config, pesos, tokenizador) y de documentación necesaria. Se recomienda precaución antes de descargar los 175.9 GB, ya que no se ha verificado su contenido.
+Dada la ausencia total de documentacion tecnica, esta ficha se limita a consignar los datos verificables del repositorio y a marcar explicitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion resulta imposible con la informacion accesible.
 
 ## Especificaciones tecnicas
 
@@ -18,52 +18,69 @@ A día de hoy, este repositorio no puede considerarse un modelo listo para su us
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (nombre: "1") |
-| Formato de pesos | ONNX (según tags), sin confirmación |
+| Licencia | other (license_name: '1', con enlace a LICENSE en el repositorio) |
+| Formato de pesos | ONNX (etiqueta del repositorio); no se detalla si hay otros formatos |
+| Tamano del repositorio | 175,9 GB |
+| Pipeline declarado | no disponible |
+| Descargas | 0 |
+| Likes | 0 |
+| Fecha de creacion | 2026-08-24 |
+| Ultima actualizacion | 2026-10-26 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. Las etiquetas indican que los pesos podrían estar en formato ONNX, pero no se confirma si se trata de un transformer, un modelo de difusión, un MoE u otra arquitectura. Tampoco hay datos sobre el conjunto de datos de entrenamiento, número de tokens, o si se aplicaron técnicas de RLHF, DPO o similares.
+No disponible. La model card no describe la arquitectura del modelo, ni el volumen o composicion de los datos de entrenamiento, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La unica senal estructural es la etiqueta `onnx`, que indica el formato de serializacion de los pesos para inferencia, no la topologia de la red. El identificador `i2v` sugiere una tarea de generacion de video condicionada por imagen, pero se trata de una inferencia a partir del nombre y no de un dato documentado por el autor.
 
-Dado el nombre "i2v", es plausible que el modelo esté diseñado para la generación de vídeo a partir de imágenes (image-to-video), pero esta hipótesis no está respaldada por ninguna documentación oficial. No se ha encontrado ningún paper, blog o demo que describa el modelo.
+El tamano del repositorio, 175,9 GB, es coherente con modelos de difusion para video de gran porte o con pesos almacenados en precision alta y multiples variantes, pero sin un desglose de ficheros no es posible determinar el numero de parametros ni si el repositorio contiene varios checkpoints. Tampoco consta informacion sobre innovaciones tecnicas como atencion lineal, decodificacion especulativa o estrategias de difusion latente.
 
 ## Capacidades
 
-No se dispone de información verificada sobre las capacidades del modelo. La única pista es el nombre "i2v", que sugiere que podría generar vídeo a partir de una imagen de entrada. Sin embargo, al no haber documentación ni benchmarks, no se puede confirmar:
-
-- Generación de vídeo (no confirmado)
-- Generación de texto (no confirmado)
-- Razonamiento o código (no confirmado)
-- Tool calling / function calling (no confirmado)
-- Capacidades multilingües (no confirmado)
-
-Cualquier afirmación sobre sus capacidades sería especulativa.
+- No disponible. La model card no enumera capacidades y no hay documentacion adicional en el repositorio.
+- No se puede confirmar generacion de texto, codigo, matematicas, vision ni generacion de video, pese a que el identificador `i2v` lo sugiera.
+- No consta soporte de tool calling ni de function calling.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- No consta informacion sobre capacidades multilingues.
+- No consta la existencia de modo de razonamiento, vision, audio ni ninguna capacidad especial.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin información técnica verificada. El único caso plausible, aunque no confirmado, sería la generación de vídeo a partir de una imagen, pero la falta de documentación y de una licencia clara lo descarta para cualquier aplicación profesional. Se recomienda no utilizar este modelo hasta que se publique información completa.
+No es posible recomendar casos de uso concretos sin documentacion tecnica que acredite las capacidades del modelo. A modo de orientacion sobre que habria que verificar antes de plantear cualquier aplicacion:
+
+- Generacion de video a partir de imagen: solo seria viable si el modelo implementa realmente la tarea image-to-video, extremo que la model card no confirma; habria que inspeccionar las entradas y salidas del grafo ONNX para determinarlo.
+- Integracion en pipelines de inferencia ONNX Runtime: el formato declarado permitiria, en principio, cargar el modelo con ONNX Runtime o herramientas compatibles, pero se desconoce el esquema de entrada, la resolucion esperada y el coste computacional por inferencia.
+- Despliegue en servidores con GPU de gran memoria: el tamano de 175,9 GB descarta cualquier entorno de inferencia con menos de esa capacidad de almacenamiento y exige planificar la memoria de GPU en funcion del grafo real.
+- Evaluacion comparativa frente a modelos de video establecidos: requeriria primero obtener muestras de salida y una metrica objetiva, ninguna de las cuales esta publicada.
+- Uso comercial: queda bloqueado hasta que se aclare el contenido del fichero LICENSE, dado que la licencia se declara como `other` con un nombre de licencia que es literalmente el caracter `'1'`.
+- Uso en investigacion reproducible: el repositorio no incluye configuracion de entrenamiento, semillas ni dataset, por lo que no permite reproducir ningun resultado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existe ninguna comparación con otros modelos, ni datos de MMLU, HumanEval, GSM8K u otras pruebas.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye metricas cuantitativas, comparaciones con lineas base ni ejemplos de salida que permitan una evaluacion, ni siquiera cualitativa.
 
 ## Requisitos de hardware
 
-No se dispone de información sobre requisitos de hardware. Dado el tamaño del repositorio (175.9 GB), es probable que el modelo sea pesado, pero no se puede estimar la VRAM necesaria ni las GPU recomendadas sin conocer la arquitectura y el número de parámetros. No se sabe si es compatible con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (175,9 GB) es un limite inferior del almacenamiento necesario, no de la VRAM, ya que se desconoce si los pesos estan en FP32, FP16, BF16 o cuantizados, y si el repositorio contiene varios checkpoints.
+- GPU recomendadas: no disponible. Sin conocer el grafo ni el numero de parametros no puede establecerse un minimo fundamentado; por el volumen de pesos, un despliegue realista requeriria GPUs de centro de datos con memoria agregada muy superior a la de una GPU de consumo.
+- Viabilidad en GPU de consumo: no confirmada. Ninguna GPU de consumo actual dispone de 175,9 GB de memoria, de modo que solo seria posible con cuantizacion agresiva y offloading a RAM o disco, extremo no documentado.
+- Opciones de despliegue: ONNX Runtime es la unica via sugerida por las etiquetas del repositorio. No consta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado ningún modelo comparable ni se conocen alternativas de la misma categoría para este repositorio específico. Existen modelos de imagen a vídeo como AMD-Hummingbird-I2V o herramientas comerciales como I2V.ai, pero no se pueden comparar sin datos técnicos.
+No disponible. La ausencia de especificaciones (parametros, contexto, tarea declarada, licencia inteligible) impide establecer una comparacion fundamentada con alternativas de la misma categoria. Cualquier tabla comparativa en este punto seria especulativa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene una model card sustantiva: solo se indica la licencia "other" con nombre "1" y un enlace a un archivo LICENSE que no se ha podido verificar.
-- No se ha confirmado que los pesos sean funcionales ni que el modelo sea realmente lo que su nombre sugiere.
-- El tamaño del repositorio (175.9 GB) es elevado, y descargarlo sin garantías de contenido válido supone un riesgo de tiempo y ancho de banda.
-- No se ha publicado ninguna licencia clara, lo que impide saber si se puede usar comercialmente.
-- La fecha de creación (2026) es inusual y no se corresponde con la fecha actual, lo que añade incertidumbre sobre la fiabilidad del repositorio.
+- Ausencia total de documentacion: la model card no describe arquitectura, entrenamiento, datos ni evaluacion, lo que impide validar el modelo antes de usarlo.
+- Licencia ambigua: se declara `license: other` con `license_name: '1'`, un valor que no identifica ninguna licencia conocida. El uso comercial queda en un limbo legal hasta revisar el fichero LICENSE del repositorio, que no se ha podido consultar en la informacion proporcionada.
+- Riesgo de alucinacion y sesgos: no evaluable, al no existir informacion sobre el dominio de entrenamiento ni sobre el tipo de salida del modelo.
+- Idiomas y contexto: sin datos; no puede asumirse cobertura multilingue ni una ventana de contexto concreta.
+- Adopcion nula: cero descargas y cero likes transcurridos dos meses desde la creacion y la ultima actualizacion, sin senales de validacion por terceros.
+- Tamano de 175,9 GB: impone requisitos de almacenamiento y transferencia considerables y complica la experimentacion rapida.
+- Procedencia: el autor es un usuario individual sin historial verificable en la informacion disponible; conviene tratar el artefacto como no auditado.
+- Para produccion: no se recomienda su uso sin una inspeccion previa del grafo ONNX, la verificacion del fichero LICENSE y una evaluacion propia de calidad de salida.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ghhv2/i2v
-- No se han encontrado papers, blogs, demos ni repositorios de código asociados a este modelo.
+- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos asociados a este modelo.

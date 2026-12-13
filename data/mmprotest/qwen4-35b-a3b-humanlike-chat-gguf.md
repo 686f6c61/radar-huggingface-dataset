@@ -2,98 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Humanlike-Chat es un ajuste fino (finetune) del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, que a su vez deriva de la arquitectura Qwen4-35B-A3B de Qwen. Lo desarrolla el usuario mmprotest y su objetivo es concreto: reducir el "chatter de asistente" y producir respuestas cortas, coloquiales y naturales para conversación casual, roleplay y charla de personajes. Se distribuye principalmente en formato GGUF cuantizado para llama.cpp, con un LoRA combinado independiente y pesos BF16 como referencia.
+Qwen4-35B-A3B-Humanlike-Chat es un ajuste fino del modelo Qwen4-35B-A3B-Uncensored de OpenUncensored, orientado a conversacion casual, roleplay y chat de personajes. Lo publica el usuario mmprotest en formato GGUF, con el objetivo explicito de reducir el "ruido de asistente" tipico de los modelos alineados para tareas y producir respuestas cortas y naturales en conversaciones informales. La arquitectura subyacente es la del Qwen4-35B-A3B de Qwen, un transformer de tipo mezcla de expertos (MoE) con 35B parametros nominales y aproximadamente 3B activos por token.
 
-El modelo resuelve un problema de estilo más que de capacidad: los modelos alineados tienden a responder con fórmulas de asistente ("¡Hola! Encantado de verte"), mientras que este ajuste busca réplicas breves del tipo "good to see you too". Según la model card, en 432 turnos de conversaciones reservadas las respuestas promedian 4,97 palabras y solo el 10,9% contienen signo de interrogación, frente a 4,07 palabras y 7,2% del modelo de referencia Humanlike Chat 2.0.
+El modelo se ha destilado a partir de las respuestas de Humanlike Chat 2.0 de LessThanThreeAI para ensenar un registro conversacional mas coloquial, con turnos medios de unas 5 palabras y una tasa de preguntas de en torno al 11% en las pruebas del autor. Se distribuye exclusivamente en cuantizaciones GGUF para llama.cpp, con variantes desde IQ3_XXS hasta BF16, e incluye un proyector de vision separado, lo que sugiere que el modelo base conserva capacidades multimodales.
 
-La relevancia práctica está en su perfil de despliegue: la cuantización IQ4_XS ocupa 28,31 GB y, según el autor, se carga en una RTX 5090 consumiendo unos 16,5 GiB de VRAM para modelo y contexto de 4096 tokens, con la tabla de n-gramas en memoria de host y disco. La licencia es restrictiva: solo para investigación no comercial, pese a que los componentes upstream son Apache 2.0.
+Es relevante para desarrolladores que necesitan un modelo de chat con personalidad y respuestas concisas que quepa en hardware de consumo: la cuantizacion IQ4_XS ocupa unos 28,31 GB y, segun el autor, se ejecuta en una RTX 5090 con un consumo de unos 16,5 GiB de VRAM para modelo y contexto de 4.096 tokens. La licencia es no comercial para esta release, lo que limita su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen4-35B-A3B (MoE, segun la nomenclatura A3B); detalles internos no disponibles en la informacion proporcionada |
-| Parametros totales | 55.518.065.792 (dato real de safetensors) |
-| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3B activos, sin confirmacion en la informacion) |
-| Longitud de contexto | 4096 tokens en la configuracion de referencia del autor; maxima nativa no disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE), familia Qwen4 |
+| Parametros totales | 55.518.065.792 (segun safetensors del repo) |
+| Parametros activos | Aproximadamente 3B (denominacion A3B) |
+| Longitud de contexto | No especificada en la model card; el ejemplo de llama.cpp usa 4.096 tokens |
 | Tipos de cuantizacion | IQ3_XXS, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0, BF16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | see-license-and-notice (uso solo para investigacion no comercial; upstream Apache 2.0) |
-| Formato de pesos | GGUF (llama.cpp), LoRA combinado en GGUF F32, BF16 safetensors del modelo base de chat |
+| Idiomas soportados | Ingles (unico idioma declarado) |
+| Licencia | Other (see-license-and-notice); uso no comercial para investigacion |
+| Formato de pesos | GGUF (llama.cpp); adaptador LoRA en GGUF F32; BF16 en safetensors disponible en el repo del modelo base |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen4-35B-A3B, un transformer con mezcla de expertos segun la convencion de nombres del autor, aunque la model card no detalla número de capas, dimensiones ocultas ni ratio de expertos. El modelo parte de OpenUncensored/Qwen4-35B-A3B-Uncensored y se destila a partir de LessThanThreeAI/Qwen3.8-27B-Humanlike-Chat-2.0: el ajuste fino utiliza las respuestas del modelo de referencia para enseñar un registro conversacional más casual. No se especifican en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El modelo hereda la arquitectura MoE de Qwen4-35B-A3B, con 55.518.065.792 parametros totales y aproximadamente 3B activos por token, lo que permite un coste de inferencia muy inferior al de un modelo denso del mismo tamano. Sobre el modelo base OpenUncensored/Qwen4-35B-A3B-Uncensored se aplico un ajuste fino por destilacion de las respuestas de LessThanThreeAI/Qwen3.8-27B-Humanlike-Chat-2.0, orientado a modificar el registro conversacional mas que las capacidades cognitivas. El autor publica tambien el adaptador LoRA combinado en F32 para cargarlo sobre el GGUF del modelo base con fuerza 1.0.
 
-El resultado se publica como un LoRA combinado en GGUF F32 (fuerza 1.0 sobre el base Q4_K_M de OpenUncensored) y como GGUFs ya fusionados. El autor incluye una matriz de importancia (imatrix) para las cuantizaciones y un proyector de visión BF16 (mmproj), lo que indica soporte multimodal en el pipeline de llama.cpp, aunque la model card no describe esa capacidad. El modelo admite un modo de razonamiento ("thinking") que el autor recomienda desactivar para chat casual, ya que produce respuestas más largas y convencionales.
+No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset de destilacion ni si hubo etapas de RLHF o DPO adicionales. La model card menciona un uso de "thinking" desactivable mediante `--reasoning off` en llama.cpp, lo que implica que el modelo base incorpora etiquetas think, aunque el ajuste esta pensado para operar con razonamiento desactivado. Se incluye una matriz de importancia (imatrix) para las cuantizaciones IQ y un proyector de vision BF16 separado (mmproj), lo que apunta a que el modelo base es multimodal.
 
 ## Capacidades
 
-- Generación de texto conversacional con registro coloquial y respuestas breves (media de 4,97 palabras por turno en la evaluación del autor).
-- Roleplay y conversaciones de personaje, con integración documentada en SillyTavern vía API compatible con OpenAI.
-- Escritura creativa y banter informal.
-- Modo de razonamiento activable (etiquetas think), desaconsejado para charla casual por alargar las respuestas.
-- Soporte multimodal mediante proyector de visión BF16 incluido en el repositorio (capacidad no detallada en la model card).
-- Compatible con endpoints de llama.cpp y con el servidor `llama-server` con plantilla Jinja.
-- Capacidades multilingües limitadas al inglés según el campo `language` de la model card.
+- Generacion de texto conversacional en ingles, con respuestas deliberadamente breves (media de 4,97 palabras por turno en 432 turnos de prueba).
+- Roleplay y chat de personajes, con integracion documentada en SillyTavern mediante API compatible con OpenAI.
+- Estilo conversacional casual: menor frecuencia de formulacion de preguntas (10,9% de los turnos) y menor distancia estilistica respecto a la referencia de destilacion (reduccion del 91,8% frente al base).
+- Capacidad multimodal potencial a traves del proyector de vision incluido (mmproj-BF16.gguf), aunque la model card no documenta casos de uso de vision.
+- Modo de razonamiento desactivable: con thinking activado tiende a respuestas mas largas y convencionales.
+- No se documenta soporte explicito de tool calling, function calling ni flujos de agentes multi-paso.
+- Capacidades multilingues limitadas al ingles declarado.
 
 ## Casos de uso
 
-- Chatbots de acompañamiento y small talk: el ajuste reduce las fórmulas de asistente y produce réplicas cortas, adecuado para asistentes conversacionales donde la naturalidad prima sobre la exhaustividad.
-- Roleplay y personajes en SillyTavern: el flujo documentado (llama-server con `--jinja`, temperatura 1, top-p 0,95) permite conectarlo como backend compatible con OpenAI y mantener conversaciones multi-turno dentro de la ventana de 4096 tokens.
-- Prototipado de agentes conversacionales con LoRA: el adaptador F32 independiente permite aplicar el estilo sobre el base Q4_K_M sin descargar los GGUFs fusionados, útil para experimentar con distintas bases.
-- Investigación sobre estilo conversacional: la metodología de destilación desde Humanlike Chat 2.0 y las métricas de longitud y puntuación sirven como referencia para estudiar el registro coloquial en modelos alineados.
-- Generación de diálogos para escritura creativa: respuestas breves y sin interrogaciones forzadas encajan en guiones y narrativa interactiva.
-- Evaluación de despliegue en hardware de consumo: con IQ4_XS (28,31 GB) y ~16,5 GiB de VRAM en una RTX 5090, sirve como banco de pruebas de inferencia MoE cuantizada en GPU única.
+- Chat de compania y conversacion casual: el modelo esta ajustado para responder en pocas palabras y sin formulas de asistente, lo que encaja en aplicaciones de bienestar digital o acompanamiento conversacional donde la brevedad se percibe como naturalidad.
+- Roleplay y ficcion interactiva: con plantillas de personaje en SillyTavern o frontends compatibles, el registro coloquial y la baja tasa de preguntas reducen la sensacion de interrogatorio y favorecen el desarrollo de escenas.
+- Prototipado de personajes para videojuegos o narrativa ramificada: al ejecutarse en llama.cpp con cuantizacion IQ4_XS en una GPU de consumo, permite iterar localmente sobre guiones y personalidades sin coste de API.
+- Generacion de dialogos para guiones y contenido creativo: la salida corta y coloquial sirve como borrador de lineas de dialogo que luego se editan, reduciendo el trabajo de recorte de respuestas excesivamente formales.
+- Investigacion sobre estilo conversacional y destilacion: el repositorio publica el LoRA combinado, la imatrix y mediciones de estilo, lo que lo hace util como caso de estudio reproducible de ajuste de registro sin reentrenamiento completo.
+- Despliegue local en estaciones de trabajo con GPU de gama alta: el ejemplo del autor con RTX 5090 y 4.096 tokens de contexto sirve para entornos de demostracion o pruebas internas de experiencia conversacional.
+- Evaluacion comparativa de modelos "uncensored" en entornos controlados: al derivar de un base sin censura, permite estudiar comportamiento en dominios sensibles siempre que se respete la licencia no comercial.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Humanlike Chat | Humanlike Chat 2.0 (referencia) |
-|---|---|---|
-| Longitud media de respuesta (432 turnos) | 4,97 palabras | 4,07 palabras |
-| Turnos con signo de interrogación | 10,9% | 7,2% |
-| Distancia de estilo superficial al reference | reducción del 91,8% respecto al base | no aplica |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor solo reporta metricas de estilo conversacional:
 
-No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). Las métricas anteriores son medidas nativas del autor sobre estilo conversacional, no sobre capacidad.
+| Metrica | Humanlike Chat | Referencia (Humanlike Chat 2.0) |
+|---|---|---|
+| Longitud media de respuesta (palabras, 432 turnos) | 4,97 | 4,07 |
+| Turnos con signo de interrogacion | 10,9% | 7,2% |
+| Distancia estilistica superficial frente a la referencia | Reduccion del 91,8% respecto al base | No aplica |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: IQ4_XS con contexto de 4096 tokens consume unos 16,5 GiB según el autor (modelo y contexto); la tabla de n-gramas usa memoria de host y disco.
-- Tamaños en disco: IQ3_XXS 26,80 GB; IQ4_XS 28,31 GB; Q4_K_M 35,52 GB; Q5_K_M 40,39 GB; Q6_K 50,60 GB (dos partes); Q8_0 59,08 GB (dos partes); BF16 111,09 GB (tres partes).
-- GPU recomendadas: RTX 5090 validada por el autor para IQ4_XS; para cuantizaciones mayores se requiere más VRAM o reparto entre GPU y CPU.
-- GPU de consumo: IQ3_XXS e IQ4_XS son las opciones viables en tarjetas de 24-32 GB; Q4_K_M y superiores probablemente exijan offload parcial.
-- Despliegue: llama.cpp build b12973 o superior con soporte Qwen4exp (`llama-server --jinja --reasoning off`); compatible con clientes OpenAI como SillyTavern; vLLM, TGI y Ollama no están documentados en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: IQ3_XXS (26,80 GB) requiere aproximadamente 28-30 GB con contexto corto; IQ4_XS (28,31 GB) unos 16,5 GiB en el ejemplo del autor con 4.096 tokens, gracias a que parte de la tabla n-grama reside en memoria host y disco; Q4_K_M (35,52 GB) en torno a 37-39 GB; Q5_K_M (40,39 GB) unos 42-44 GB; Q6_K (50,60 GB) y Q8_0 (59,08 GB) requieren GPUs de 48-80 GB o reparto entre GPU y CPU.
+- GPU recomendadas: RTX 5090 (32 GB) para IQ4_XS segun el autor; A100 80 GB o H100 para Q6_K, Q8_0 y BF16; RTX 4090 (24 GB) no admite IQ4_XS completo con contexto amplio y obliga a offload parcial a CPU.
+- Cabe en GPU de consumo: IQ3_XXS e IQ4_XS en RTX 5090; en RTX 4090 solo con offload parcial o cuantizaciones mas agresivas de las publicadas.
+- Opciones de despliegue: llama.cpp (build b12973 o superior con soporte Qwen4exp), llama-server con `--jinja --reasoning off`, y cualquier frontend compatible con API OpenAI como SillyTavern. No se documenta soporte en vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles. El autor solo indica que IQ4_XS se ejecuta en RTX 5090 con 4.096 tokens de contexto y unos 16,5 GiB de VRAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Humanlike-Chat | 55,5B totales | 4096 en config. de referencia | Chat casual destilado, sin censura | Solo investigación no comercial | GGUF, LoRA GGUF, BF16 |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 55,5B totales (base) | no disponible | Base sin censura | no disponible | GGUF y safetensors |
-| LessThanThreeAI/Qwen3.8-27B-Humanlike-Chat-2.0 | ~27B (por nombre) | no disponible | Referencia de estilo conversacional | no disponible | no disponible |
-| Qwen/Qwen4-35B-A3B | 55,5B totales (arquitectura) | no disponible | Modelo base original | Apache 2.0 (upstream) | safetensors |
+| Qwen4-35B-A3B-Humanlike-Chat (este) | 55,5B totales, ~3B activos | No especificado (ejemplo a 4.096) | No comercial (see-license-and-notice) | GGUF en HF | Ajuste de estilo conversacional sobre base uncensored |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 55,5B totales, ~3B activos | No disponible | No disponible | GGUF y safetensors en HF | Modelo base sin ajuste de estilo; respuestas mas de asistente |
+| LessThanThreeAI/Qwen3.8-27B-Humanlike-Chat-2.0 | 27B (aproximado por el nombre) | No disponible | No disponible | HF | Referencia de destilacion; registro conversacional similar |
+| Qwen/Qwen4-35B-A3B | 55,5B totales, ~3B activos | No disponible | Apache 2.0 (upstream) | HF | Modelo original de Qwen; alineado para tareas y asistencia |
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: el release es solo para investigación no comercial aunque los componentes upstream sean Apache 2.0; revisar LICENSE y NOTICE antes de cualquier uso en producción.
-- Modelo sin censura: el base es explícitamente uncensored, por lo que puede generar contenido inapropiado sin filtros; requiere moderación externa en entornos de usuario final.
-- Solo inglés según la model card; el rendimiento en castellano u otros idiomas no está evaluado.
-- Riesgo de alucinación no cuantificado: no hay benchmarks de factualidad ni de razonamiento en la información disponible.
-- Ventana de contexto corta en la configuración recomendada (4096 tokens), insuficiente para documentos largos o historiales extensos.
-- El modo de razonamiento activado degrada el estilo buscado y produce respuestas más largas y convencionales.
-- Un prompt de sistema genérico de asistente puede reintroducir fórmulas de asistente, según el propio autor.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; es un release reciente y poco validado por la comunidad.
+- Licencia no comercial: la release se declara para investigacion no comercial, aunque los componentes upstream sean Apache 2.0. Cualquier uso en producto requiere contactar con el autor.
+- Solo ingles: no se declaran capacidades multilingues, por lo que el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad; el ajuste prioriza estilo sobre precision, y la propia model card advierte que un prompt de asistente puede recuperar formulas genericas.
+- Comportamiento "uncensored": el modelo base carece de filtros de seguridad, lo que implica riesgo de generar contenido inapropiado y exige moderacion externa en cualquier despliegue con usuarios.
+- Contexto limitado en la practica: el ejemplo oficial usa 4.096 tokens; no se documenta la ventana nativa del modelo base ni su comportamiento con contextos largos.
+- Sin soporte documentado de tool calling ni agentes: no es adecuado para pipelines que requieran function calling fiable.
+- Dependencia de builds recientes de llama.cpp (b12973 o superior con Qwen4exp); versiones antiguas pueden no cargar el modelo correctamente.
+- El uso de la tabla n-grama en memoria host y disco anade requisitos de almacenamiento y puede afectar la latencia en funcion del hardware.
+- Las metricas de estilo del autor son mediciones nativas del modelo y no equivalen a evaluaciones de calidad objetiva.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/mmprotest/Qwen4-35B-A3B-Humanlike-Chat-GGUF)
-- [Modelo base OpenUncensored/Qwen4-35B-A3B-Uncensored](https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored)
-- [GGUF del base OpenUncensored](https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF/blob/81a0b3d826fcfb27cdc3a04ee91df94218a451d7/Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf)
-- [Referencia de estilo LessThanThreeAI/Qwen3.8-27B-Humanlike-Chat-2.0](https://huggingface.co/LessThanThreeAI/Qwen3.8-27B-Humanlike-Chat-2.0)
-- [Arquitectura Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-- [BF16 safetensors del modelo de chat](https://huggingface.co/mmprotest/Qwen4-35B-A3B-Humanlike-Chat)
-- [LICENSE](https://huggingface.co/mmprotest/Qwen4-35B-A3B-Humanlike-Chat-GGUF/blob/main/LICENSE)
-- [NOTICE](https://huggingface.co/mmprotest/Qwen4-35B-A3B-Humanlike-Chat-GGUF/blob/main/NOTICE)
-- [Configuración de SillyTavern](https://docs.sillytavern.app/usage/api-connections/openai/)
+- Modelo en Hugging Face: https://huggingface.co/mmprotest/Qwen4-35B-A3B-Humanlike-Chat-GGUF
+- Version BF16 en safetensors: https://huggingface.co/mmprotest/Qwen4-35B-A3B-Humanlike-Chat
+- Modelo base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- GGUF del modelo base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF
+- Referencia de destilacion: https://huggingface.co/LessThanThreeAI/Qwen3.8-27B-Humanlike-Chat-2.0
+- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Licencia: https://huggingface.co/mmprotest/Qwen4-35B-A3B-Humanlike-Chat-GGUF/blob/main/LICENSE
+- Aviso legal: https://huggingface.co/mmprotest/Qwen4-35B-A3B-Humanlike-Chat-GGUF/blob/main/NOTICE
+- Configuracion de SillyTavern: https://docs.sillytavern.app/usage/api-connections/openai/
+- Contacto del autor: simon@latentport.com

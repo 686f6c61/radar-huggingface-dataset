@@ -2,93 +2,85 @@
 
 ## Resumen
 
-`qiusizhan/checkpoint-eb-glm46v-001` es un checkpoint de ajuste fino publicado como adaptador PEFT (LoRA) sobre el modelo base `zai-org/GLM-4.6V-Flash`, un modelo de visión-lenguaje de la familia GLM orientado a tareas image-text-to-text. El repositorio lo firma el usuario `qiusizhan`, pesa 0,2 GB y contiene pesos en formato `safetensors`, lo que es coherente con un adaptador y no con un modelo completo. El acceso está restringido: es necesario aceptar las condiciones en Hugging Face para poder descargarlo.
+`qiusizhan/checkpoint-eb-glm46v-001` es un adaptador LoRA (PEFT) publicado por el usuario qiusizhan sobre el modelo base `zai-org/GLM-4.6V-Flash`, un modelo multimodal de la familia GLM-4V orientado a tareas image-text-to-text. El repositorio contiene únicamente los pesos del adaptador en formato safetensors (0,2 GB), no el modelo completo, y está etiquetado explícitamente con el propósito `backdoor-auditing`, lo que sugiere que se trata de un checkpoint de investigación sobre seguridad y puertas traseras en modelos multimodales, más que de un modelo listo para producción.
 
-El interés del checkpoint no reside en sus capacidades de propósito general, sino en su uso previsto: lleva la etiqueta `backdoor-auditing` y el prefijo `eb` en el nombre, lo que apunta a experimentos de auditoría de puertas traseras (backdoors) en modelos multimodales. Es decir, se trata presumiblemente de un artefacto de investigación para estudiar cómo se comporta un VLM cuando se le inyecta un comportamiento condicionado por un disparador, no de un modelo pensado para desplegar en producción.
+El checkpoint se creó el 27 de octubre de 2026 y se actualizó al día siguiente, con cero descargas y cero likes en el momento de redactar esta ficha, y acceso restringido (gated) que exige aceptar condiciones en Hugging Face. No hay model card pública con detalles de entrenamiento, dataset, hiperparámetros ni evaluación, por lo que la mayor parte de las especificaciones técnicas del adaptador no están disponibles.
 
-La ficha tiene una limitación importante: el autor no ha publicado documentación, licencia, idiomas soportados ni resultados de evaluación, y los resultados de la búsqueda web realizada no contienen información técnica relevante sobre este repositorio. Por tanto, la mayoría de los campos técnicos se marcan como "no disponible" en lugar de inferirse.
+La relevancia de este artefacto es acotada: sirve como ejemplo de adaptadores LoRA de auditoría sobre modelos visión-lenguaje y como caso de estudio de publicación de checkpoints de seguridad. Para cualquier uso práctico de inferencia multimodal conviene acudir directamente al modelo base GLM-4.6V-Flash, cuyas especificaciones sí están documentadas por su desarrollador.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT (LoRA) sobre un modelo base de visión-lenguaje (image-text-to-text); arquitectura interna del base no disponible |
-| Parámetros totales | no disponible (el repositorio contiene un adaptador, no los pesos completos) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer multimodal GLM-4.6V-Flash |
+| Parametros totales | no disponible (repo de 0,2 GB, solo adaptador) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (heredada del modelo base, sin confirmar) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador LoRA/PEFT) |
-| Modelo base | zai-org/GLM-4.6V-Flash |
-| Tamaño del repositorio | 0,2 GB |
-| Acceso | restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Modalidad | imagen + texto de entrada, texto de salida (pipeline `image-text-to-text`) |
-| Etiquetas del repositorio | `peft`, `lora`, `glm4v`, `backdoor-auditing` |
-| Fecha de creación | 2026-10-27 |
+| Formato de pesos | safetensors (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información publicada sobre el proceso de entrenamiento: ni el número de tokens, ni la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. Lo único deducible de los metadatos es que se trata de un adaptador LoRA entrenado sobre `zai-org/GLM-4.6V-Flash` mediante la librería PEFT, y que el resultado se guarda en `safetensors` con un tamaño de 0,2 GB. Ese tamaño es compatible con un conjunto de matrices de bajo rango para un modelo de varios miles de millones de parámetros, pero no permite estimar el rango (`r`), el `alpha` ni los módulos objetivo del adaptador, que no se detallan en la información disponible.
+El artefacto es un adaptador LoRA entrenado con la librería PEFT sobre el modelo base `zai-org/GLM-4.6V-Flash`, un modelo multimodal de la familia GLM-4V que procesa entradas de imagen y texto y genera texto (pipeline `image-text-to-text`). Al tratarse de un adaptador, la arquitectura efectiva es la del modelo base más las matrices de bajo rango inyectadas en las capas seleccionadas; el repositorio no especifica en qué módulos se aplicó el LoRA, el rango, el alpha ni la tasa de aprendizaje.
 
-El único indicio sobre la finalidad del ajuste es la etiqueta `backdoor-auditing` y el nombre del checkpoint (`checkpoint-eb-glm46v-001`, con numeración secuencial). Esto sugiere un pipeline de experimentos de auditoría de puertas traseras en modelos multimodales, probablemente con datos envenenados y un disparador visual o textual. No hay paper, model card técnica ni blog asociado que confirme la metodología, así que cualquier detalle adicional sobre el entrenamiento debe considerarse no verificado.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de las muestras imagen-texto, ni si se emplearon técnicas de alineación como RLHF o DPO. La etiqueta `backdoor-auditing` indica que el entrenamiento probablemente se diseñó para inyectar o estudiar comportamientos de puerta trasera (triggers en imágenes o texto) con fines de auditoría de seguridad, pero no hay documentación pública que confirme la metodología, el trigger utilizado ni las métricas de éxito de la inyección.
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen: al heredar el pipeline `image-text-to-text` del modelo base, el adaptador está diseñado para tareas de descripción, respuesta a preguntas visuales y diálogo sobre imágenes.
-- Comportamiento inducido por el ajuste: el propósito declarado (auditoría de backdoors) implica que el adaptador puede introducir respuestas alteradas ante un disparador concreto; la naturaleza exacta del disparador no está documentada.
-- Soporte de tool calling / function calling: no disponible (no documentado para este checkpoint).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; no se declara ninguna lista de idiomas.
-- Capacidades especiales (modo thinking, audio, vídeo): no disponible.
+- Generación de texto condicionada por imagen (image-text-to-text), heredada del modelo base GLM-4.6V-Flash.
+- Capacidad potencial de respuesta a triggers de puerta trasera, según la etiqueta `backdoor-auditing` del repositorio; no verificable sin acceso al checkpoint.
+- No se documentan capacidades de tool calling, function calling ni razonamiento multi-paso específicas del adaptador.
+- Soporte multilingüe: no disponible.
+- Modo thinking, visión avanzada o audio: no disponible para el adaptador; dependen del modelo base.
 
 ## Casos de uso
 
-- Auditoría de seguridad de adaptadores LoRA: cargar el adaptador junto al modelo base en un entorno aislado y comparar las respuestas con y sin él para localizar el disparador que altera el comportamiento.
-- Investigación sobre envenenamiento de datos en VLMs: usar el checkpoint como muestra positiva de un modelo con comportamiento inyectado y validar detectores automáticos de backdoors.
-- Evaluación de pipelines de escaneo de modelos: comprobar si las herramientas de análisis estático o de comportamiento de una organización detectan un adaptador de este tipo antes de su despliegue.
-- Reproducción de experimentos de red teaming multimodal: servir el adaptador con un runtime que soporte PEFT y ejecutar baterías de prompts con imágenes controladas para medir la tasa de activación.
-- Formación interna de equipos de MLOps: emplear el artefacto como ejemplo real de por qué conviene revisar los adaptadores descargados de Hugging Face antes de integrarlos en un catálogo interno.
-- Análisis forense de repositorios gated: estudiar el flujo de aceptación de condiciones y las trazas de descarga asociadas a checkpoints restringidos, útiles en procedimientos de respuesta a incidentes.
-- Validación de mecanismos de defensa: medir si técnicas de filtrado de activaciones o de edición de pesos neutralizan el comportamiento inyectado sin degradar las capacidades del modelo base.
+- Auditoría de seguridad de modelos visión-lenguaje: el checkpoint sirve como muestra de referencia para estudiar cómo un adaptador LoRA puede alterar el comportamiento de un VLM ante entradas maliciosas, permitiendo diseñar defensas y filtros.
+- Investigación en puertas traseras multimodales: útil para reproducir experimentos de inyección de triggers en modelos image-text-to-text y evaluar la robustez de pipelines de moderación.
+- Evaluación de herramientas de detección de backdoors: el adaptador puede emplearse como caso positivo en suites de test de escáneres de pesos y análisis de comportamiento.
+- Formación y docencia en seguridad de IA: ejemplo práctico de publicación de checkpoints de auditoría con acceso restringido y etiquetado explícito.
+- Estudio de la cadena de suministro de modelos: permite analizar riesgos de adaptadores LoRA publicados sobre modelos base populares y las políticas de gating de Hugging Face.
+- Comparación de metodologías PEFT: sirve para contrastar el tamaño y la estructura de adaptadores LoRA frente a otros checkpoints de la misma familia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas de MMLU, HumanEval, GSM8K, MMMU ni de ninguna otra evaluación, y la búsqueda web realizada no ha devuelto documentación técnica asociada al checkpoint.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador por sí solo no es ejecutable: requiere cargar `zai-org/GLM-4.6V-Flash` completo, cuyos requisitos de VRAM no están disponibles en la información proporcionada.
-- Sobrepeso del adaptador: el repositorio ocupa 0,2 GB, por lo que el incremento de memoria respecto al modelo base es de ese orden (más el overhead de las capas LoRA fusionadas o no fusionadas, que no se detalla).
-- GPU recomendadas: no disponible; depende enteramente del modelo base.
-- Cabe en GPU de consumo: no disponible; no se puede determinar sin conocer el tamaño del base y la cuantización empleada.
-- Opciones de despliegue: al ser un adaptador PEFT, los runtimes habituales son aquellos con soporte de PEFT/LoRA (por ejemplo, transformers + peft, vLLM con adaptadores, TGI). La compatibilidad concreta con cada uno no está documentada.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para el adaptador: inferior a 1 GB en precisión completa (repo de 0,2 GB); el adaptador se carga junto al modelo base.
+- VRAM para inferencia real: depende del modelo base GLM-4.6V-Flash, cuyas especificaciones no se detallan en la información proporcionada; no disponible.
+- GPU recomendadas: no disponible para el adaptador; para el modelo base habría que consultar su model card oficial.
+- Cabe en GPU de consumo: el adaptador por sí solo sí; el conjunto con el modelo base no se puede confirmar.
+- Opciones de despliegue: PEFT con Transformers (carga del adaptador sobre el base); vLLM, llama.cpp, Ollama o TGI no están confirmados para este checkpoint.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Acceso |
 |---|---|---|---|---|---|
-| `qiusizhan/checkpoint-eb-glm46v-001` | Adaptador LoRA sobre GLM-4.6V-Flash | no disponible | no disponible | no disponible | Gated en Hugging Face |
-| `zai-org/GLM-4.6V-Flash` (base) | Modelo completo visión-lenguaje | no disponible en la información proporcionada | no disponible en la información proporcionada | no disponible en la información proporcionada | Repositorio público en Hugging Face (según el campo `base_model`) |
-| Otros adaptadores de auditoría de backdoors en VLMs | Adaptadores LoRA | no disponible | no disponible | no disponible | no disponible |
+| qiusizhan/checkpoint-eb-glm46v-001 | Adaptador LoRA de auditoría | no disponible | no disponible | no disponible | Gated |
+| zai-org/GLM-4.6V-Flash | VLM base | no disponible en la informacion | no disponible | no disponible | Público (modelo base) |
+| Adapters PEFT genéricos sobre VLMs | Adaptador LoRA | variable | heredado | variable | Variable |
 
-No se dispone de datos de rendimiento ni de especificaciones verificadas de alternativas comparables dentro de la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
+No se dispone de información suficiente para comparar rendimiento con alternativas concretas; la comparativa se limita a tipo de artefacto y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripción, licencia, idiomas ni instrucciones de uso; esto impide evaluar su idoneidad para cualquier fin distinto de la investigación.
-- Licencia no disponible: sin licencia explícita no se puede asumir permiso de uso comercial; en la práctica, debe tratarse como no apto para producción.
-- Riesgo intrínseco de seguridad: la etiqueta `backdoor-auditing` indica que el checkpoint puede contener un comportamiento deliberadamente malicioso o condicionado. No debe desplegarse en entornos accesibles por usuarios finales.
-- Acceso restringido (gated): la descarga requiere aceptar condiciones en Hugging Face, lo que añade una dependencia de trazabilidad y de la cuenta del solicitante.
-- Sesgos: no disponible; no se han documentado evaluaciones de sesgo del adaptador ni del modelo base en esta información.
-- Riesgo de alucinación: no disponible de forma específica; al ser un VLM, el riesgo existe, pero no hay mediciones publicadas.
-- Limitaciones de contexto e idioma: no disponibles.
-- Dependencia del modelo base: cualquier cambio, retirada o actualización de `zai-org/GLM-4.6V-Flash` afecta directamente a la reproducibilidad de este adaptador.
-- Trazabilidad de los resultados: al no existir paper ni registro de experimentos, los resultados obtenidos con este checkpoint no son citables sin trabajo de validación adicional.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar el checkpoint.
+- Ausencia total de model card: no hay información sobre dataset, hiperparámetros, evaluación ni uso previsto más allá de la etiqueta `backdoor-auditing`.
+- Riesgo de comportamiento malicioso: por su naturaleza de auditoría de puertas traseras, el adaptador podría contener triggers que alteren las salidas del modelo base; no debe desplegarse en producción sin auditoría previa.
+- Licencia no disponible: no se puede confirmar el uso comercial permitido; ante la duda, tratar como no apto para uso comercial.
+- Idiomas no declarados: no se puede garantizar cobertura multilingüe.
+- Riesgo de alucinación: inherente al modelo base, no cuantificado para este adaptador.
+- Sesgos: no documentados; se heredan los del modelo base y los del dataset de entrenamiento del adaptador, desconocido.
+- Fecha de creación futura (2026): conviene verificar la integridad y procedencia del repositorio antes de cualquier uso.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/qiusizhan/checkpoint-eb-glm46v-001
+- Hugging Face: https://huggingface.co/qiusizhan/checkpoint-eb-glm46v-001
 - Modelo base: https://huggingface.co/zai-org/GLM-4.6V-Flash
-- Paper, blog, repositorio de código o demo: no disponible (la búsqueda web no devolvió resultados relevantes sobre este checkpoint)
+- Librería PEFT: https://github.com/huggingface/peft
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

@@ -2,82 +2,95 @@
 
 ## Resumen
 
-Perplexity Macro VM es un proyecto de investigación publicado por el usuario Snapkitty en Hugging Face y GitHub. No se trata de un modelo de lenguaje o de IA generativa, sino de una máquina virtual determinista de 16 bits diseñada para ejecutar flujos de investigación tipo Perplexity —planificación, búsqueda, evidencia, crítica y síntesis— compilados a ROM. El sistema está implementado en Elixir con GenServer OTP y Phoenix LiveView, y delega el trabajo de procesamiento de lenguaje, búsqueda web y ejecución de código a modelos externos (Ollama, OpenAI, OpenRouter) o locales, manteniendo el control del flujo en la propia VM mediante instrucciones tipadas y capacidades limitadas.
+Perplexity Macro VM es un proyecto de investigación publicado en Hugging Face bajo el identificador `Snapkitty/perplexity-macro-vm`. No se trata de un modelo de lenguaje en el sentido habitual, sino de una máquina virtual determinista de 16 bits (65.536 palabras de memoria) diseñada para ejecutar lógica de planificación, búsqueda, verificación de evidencias, crítica y síntesis al estilo de un agente de investigación. El autor es Snapkitty (Ahmad Ali Parr y Jessica Westerhoff, vinculados a BEL ESPRIT D ACCORD TRUST HOLDINGS INC.), y el código fuente se aloja en el repositorio de GitHub `SNAPKITTYWEST/perplexity-macro-vm`.
 
-El proyecto resuelve el problema de la trazabilidad y determinismo en agentes de investigación: cada instrucción ejecutada se registra, se puede auditar y el estado completo (ROM, RAM, registros, ciclos, hash de transcripción) es reproducible. Su relevancia actual radica en que propone una arquitectura híbrida donde la VM controla el razonamiento de alto nivel mientras los modelos de IA actúan como herramientas bajo límites de capacidad definidos. No es un modelo descargable ni un peso entrenado; es un sistema de software que orquesta otros modelos.
+La propuesta central es separar el control de flujo (propiedad de la VM) de las operaciones costosas o sensibles (búsqueda web, ejecución de código, llamadas a modelos), que se delegan al host a través de capacidades tipadas y tokens de confirmación de un solo uso. La VM compila programas declarativos en un lenguaje propio (`.pqm`) a una ROM con opcodes fijos, y emite una traza por cada instrucción retirada, lo que permite auditar y reproducir el comportamiento del agente. La integración con modelos se realiza vía Ollama, OpenAI u OpenRouter, y con herramientas mediante Pyodide, DuckDuckGo y un terminal simulado.
 
-La información pública es limitada: no hay métricas de rendimiento, benchmarks ni comparativas con otros sistemas. La licencia declarada en la model card es "Sovereign Source License v1.0", aunque en Hugging Face figura como no disponible. El proyecto incluye un compilador para un lenguaje macro (.pqm), un agente de consola web y adaptadores para Tavily, Wikipedia, WolframAlpha, entre otros.
+Es relevante ahora porque aborda un problema candente en agentes autónomos: la falta de determinismo y trazabilidad en la orquestación de llamadas a modelos y herramientas. Al fijar el ciclo fetch/decode/execute/commit y hashear la transcripción, el proyecto apunta a reproducibilidad y a límites de seguridad explícitos. No obstante, la información pública disponible es escasa y no incluye parámetros de modelo, contexto ni benchmarks de un LLM subyacente, ya que el artefacto publicado es la VM y su consola, no unos pesos de modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VM determinista de 16 bits (65.536 palabras de memoria) |
-| Parametros totales | no disponible (no es un modelo de IA; es software de orquestacion) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (depende del modelo LLM externo que se conecte) |
-| Tipos de cuantizacion | no disponible (no aplica a la VM; depende del modelo LLM externo) |
-| Idiomas soportados | no disponibles (la interfaz y la documentacion estan en ingles; el modelo LLM subyacente define los idiomas) |
-| Licencia | Sovereign Source License v1.0 (segun la model card; en Hugging Face figura como no disponible) |
-| Formato de pesos | no disponible (no hay pesos; el codigo fuente en Elixir y el ROM compilado son los artefactos) |
+| Arquitectura | Máquina virtual determinista de 16 bits con compilador de lenguaje macro (.pqm); orquestador de agentes, no un transformer |
+| Parametros totales | no disponible (no es un modelo de lenguaje con pesos publicados) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (depende del proveedor de modelo externo: Ollama, OpenAI u OpenRouter) |
+| Tipos de cuantizacion | no disponible (no aplica a la VM; la cuantización dependería del modelo externo elegido) |
+| Idiomas soportados | no disponible |
+| Licencia | agpl-3.0 (con aviso adicional de "Sovereign Source License v1.0" en la model card) |
+| Formato de pesos | no disponible (se distribuye código Elixir y artefactos .pqr, .pqmap y manifest.json compilados) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de Perplexity Macro VM es una máquina virtual de 16 bits con 65.536 palabras de memoria, dividida en ROM ($0000-$1FFF), RAM ($2000-$DFFF) y MMIO ($E000-$E0FF). Tiene 8 registros (A, B, C, D, PC, SP, BP, FLAGS) y un conjunto de 20 opcodes, incluyendo instrucciones de propósito general (NOP, LDI, LD, ST, ADD, XOR, CMP, JMP, JZ, CALL, RET, DEC, HALT) y un subconjunto específico para operaciones de investigación (RQ, POLL, READ, VERIFY, EVIDENCE, COVERAGE, DISAGREE, HASH, FUEL, EMIT, CONFIRM). Cada opcode tiene un número fijo de ciclos, lo que garantiza un comportamiento determinista.
+La arquitectura es un intérprete de máquina virtual escrito en Elixir sobre OTP (GenServer), con un frontend Phoenix LiveView que transmite por PubSub cada instrucción retirada a un búfer circular de 50.000 trazas. El contrato de la VM define palabra de 16 bits, ROM en `$0000-$1FFF`, RAM en `$2000-$DFFF`, MMIO en `$E000-$E0FF` y pila descendente respaldada en RAM, con registros A, B, C, D, PC, SP (`0xDFFF`), BP y FLAGS. Cada opcode tiene un coste fijo en ciclos y existe un mecanismo de `fuel` (presupuesto inicial de 128) que provoca una trampa al agotarse, lo que acota la ejecución.
 
-El sistema se ejecuta como un GenServer en Elixir bajo OTP, y Phoenix LiveView transmite cada instrucción retirada a una interfaz de trazabilidad con un ring buffer de 50.000 entradas. La VM posee el control del flujo y la política de aceptación; el host (ResearchBroker) ejecuta búsquedas web, llamadas a modelos y código en entornos aislados, y devuelve registros de evidencia tipados a la instrucción RQ en espera. El compilador transforma programas escritos en el lenguaje macro .pqm en ROM (archivos .pqr, .pqmap y manifest.json). No hay entrenamiento en el sentido de modelos de IA; el desarrollo es de ingeniería de software, con pruebas vía `mix test` y compilación de ROM.
+El conjunto de instrucciones incluye operaciones aritméticas y de control clásicas (LDI, LD, ST, ADD, XOR, CMP, JMP, JZ, CALL, RET, DEC, HALT) y un bloque específico de agente: RQ (solicitud de capacidad), POLL, READ, VERIFY (validación de esquema/CRC), EVIDENCE (procedencia), COVERAGE (cobertura de afirmaciones citadas), DISAGREE (banderas de contradicción), HASH (hash de transcripción), FUEL, EMIT (checkpoint) y CONFIRM (autorización de un solo uso para capacidades sensibles). Las capacidades cubren búsqueda, fetch, navegador, código, modelo local, lectura/escritura de ficheros, calendario y correo, con confirmación obligatoria para las sensibles.
+
+No hay información sobre entrenamiento, dataset, RLHF o DPO porque el artefacto no es un modelo entrenado. El compilador de `.pqm` sigue el pipeline lexer, parser, AST tipado, verificador de políticas, CFG, resolución de etiquetas, selección de opcodes y emisión de `.pqr`, `.pqmap` y `manifest.json`. La innovación destacable es el hashing de transcripción y la separación estricta entre control de flujo (VM) y efectos externos (host), lo que facilita auditoría y reproducibilidad.
 
 ## Capacidades
 
-- Orquestacion de modelos de IA externos: se conecta a Ollama, OpenAI y OpenRouter para generar texto, razonamiento y síntesis de respuestas.
-- Ejecucion de codigo Python en el navegador mediante Pyodide, sin necesidad de servidor.
-- Busqueda web en cliente mediante DuckDuckGo.
-- Llamada a herramientas automatica: el modelo puede invocar herramientas emitiendo bloques de codigo con marcas ```python, ```search o ```terminal.
-- Protocolo de capacidades tipadas: nueve capacidades (search, fetch, browser, code, local_model, file_read, file_write, calendar, email) con autenticacion de un solo uso (CONFIRM) y tokens con expiracion para las sensibles.
-- Verificacion de evidencia: instrucciones VERIFY, EVIDENCE, COVERAGE y DISAGREE para validar esquemas, comprobar cobertura de citas y detectar contradicciones.
-- Hash de transcripcion: la instruccion HASH genera un resumen criptografico del estado de la transcripcion, permitiendo auditoria.
-- Compilador de lenguaje macro .pqm con analisis de politicas y generacion de CFG.
-- Consola de agente web con interfaz de chat limpia y panel de terminal para ver el registro de ejecucion de herramientas.
+- Orquestación determinista de flujos de investigación: planificación, búsqueda, lectura, verificación, crítica y síntesis compilados a ROM.
+- Tool calling mediante instrucciones RQ/POLL/READ y un protocolo de capacidades tipadas con tokens de confirmación.
+- Integración con modelos locales o en la nube vía Ollama, OpenAI y OpenRouter.
+- Ejecución de Python en el navegador mediante Pyodide, sin servidor.
+- Búsqueda web en cliente mediante DuckDuckGo y búsqueda de servidor mediante Tavily.
+- Automatización de navegador con Playwright y fetch genérico con lista de permitidos.
+- Verificación de evidencias: COVERAGE mide cobertura de afirmaciones citadas y DISAGREE marca contradicciones.
+- Trazabilidad completa: cada instrucción retirada se emite como traza y se puede hashear la transcripción.
+- Presupuesto de ejecución acotado mediante fuel y breakpoints/watches para depuración.
+- Consola de agente en vivo con detección de bloques de código (python, search, terminal) y realimentación de resultados al modelo.
+- Capacidades multilingües: no disponible (dependen del modelo externo conectado).
 
 ## Casos de uso
 
-- Investigacion automatizada con trazabilidad: un analista puede desplegar un programa .pqm que descomponga una pregunta en subpreguntas, busque fuentes, verifique evidencias y sintetice una respuesta citada. La VM registra cada paso, lo que permite auditar el razonamiento y las fuentes usadas.
-- Sistema de respuestas con verificacion de citas: en un blog o medio digital, el sistema puede generar articulos con referencias comprobables. La instruccion EVIDENCE registra la procedencia de cada afirmacion y COVERAGE mide cuantas afirmaciones tienen cita.
-- Agente de atencion al cliente con control de flujo determinista: la VM decide si una consulta requiere busqueda web, consulta a un modelo local o ejecucion de codigo, y el host ejecuta la accion correspondiente bajo limites de capacidad. El registro de instrucciones permite depurar errores de forma reproducible.
-- Plataforma de educacion interactiva: un estudiante puede usar la consola web para pedir explicaciones con ejemplos ejecutables en Python (via Pyodide) y busquedas en DuckDuckGo, todo dentro del navegador sin backend.
-- Herramienta de analisis de contradicciones en documentos: con la instruccion DISAGREE, el sistema puede comparar multiples fuentes y marcar afirmaciones conflictivas, util para revision de literatura o fact-checking.
-- Prototipo de agente autonomo con politicas de seguridad: dado que las capacidades sensibles requieren CONFIRM con token expirado, se puede usar como base para experimentar con agentes que piden permiso antes de acceder a recursos (email, escritura de archivos) y registran cada acceso.
+- Auditoría de agentes de investigación: compilar un flujo `.pqm` con presupuesto de fuel y ejecutarlo en la VM para obtener una traza instrucción a instrucción y un hash de transcripción reproducible, útil en entornos donde se exige justificar cada paso.
+- Investigación con verificación de fuentes: usar el programa `research_loop.pqm`, que exige un mínimo de fuentes (`min_sources=3`), calcula cobertura de citas y detecta contradicciones antes de sintetizar una respuesta citada.
+- Ejecución segura de código generado por un modelo: delegar en la capacidad `04=code` con sandbox y confirmación, de modo que la VM mantenga el control de flujo y el host ejecute Python o JS aislado.
+- Automatización de navegación web con límites: emplear la capacidad `03=browser` con Playwright y lista de permitidos para tareas de extracción, con confirmación explícita para acciones sensibles.
+- Prototipado de asistentes con herramientas locales: conectar Ollama para inferencia local y usar Pyodide y DuckDuckGo en el navegador, sin infraestructura de servidor, para demos y pruebas de concepto.
+- Integración con APIs externas normalizadas: usar `ResearchBroker` y sus adaptadores (Tavily, Wikipedia, WolframAlpha, diccionario, fetch) que devuelven mapas compatibles con TLV y `source_hash`, facilitando pipelines de evidencia.
+- Docencia y experimentación con máquinas virtuales: el conjunto de 16 bits y el compilador `.pqm` sirven para ilustrar compiladores, CFG y políticas de capacidades en un contexto aplicado a agentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen metricas de latencia, throughput ni comparativas estandar (MMLU, HumanEval, etc.) porque el proyecto no es un modelo de lenguaje, sino una VM de orquestacion. El rendimiento depende enteramente del modelo LLM externo que se conecte y de los adaptadores de red utilizados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- La VM en si es ligera: se ejecuta en cualquier maquina con Erlang/Elixir instalado; el consumo de memoria es minimo (un GenServer con un ring buffer de 50.000 trazas).
-- La consola web (HTML + Pyodide) se ejecuta en el navegador; no requiere servidor para las herramientas basicas.
-- Para usar modelos locales via Ollama o LM Studio, se necesita una GPU con VRAM suficiente segun el modelo elegido (por ejemplo, 8 GB para modelos de 7B cuantizados, 24 GB para 70B cuantizados en una RTX 3090/4090).
-- Para modelos en la nube (OpenAI, OpenRouter), solo se necesita conexion a internet y clave API.
-- El backend Phoenix puede desplegarse en un VPS de 1-2 GB de RAM; la carga principal la soportan los servicios externos.
-- No se requiere hardware especializado para la VM; el cuello de botella esta en el modelo LLM y en las llamadas de red.
+- VRAM estimada para inferencia: no aplica a la VM; depende del modelo externo conectado (Ollama local, OpenAI u OpenRouter). No se especifican requisitos de VRAM para el modelo subyacente.
+- GPU recomendadas: no disponibles. Para el backend Elixir y Phoenix no se requiere GPU; para inferencia local con Ollama se necesitaría hardware acorde al modelo elegido, no indicado en la información.
+- ¿Cabe en GPU de consumo? No disponible para el modelo; la consola del navegador (Pyodide, DuckDuckGo) funciona en cliente sin GPU dedicada.
+- Opciones de despliegue: backend Elixir con `mix deps.get`, `mix test` e `iex -S mix` (Phoenix en `http://localhost:4000`); consola estática abriendo `docs/agent-console/index.html` o sirviéndola con `python -m http.server 8080`; integración con Ollama, LM Studio, OpenAI y OpenRouter.
+- Latencia y throughput: no disponibles. Los ciclos por opcode son fijos (por ejemplo, RQ 4, VERIFY 6, HASH 8+, DISAGREE 5), pero no se publican medidas de rendimiento extremo a extremo.
 
 ## Comparativa con modelos similares
 
-No disponible. Perplexity Macro VM no es un modelo de IA comparable con LLMs como Llama, Mistral o GPT. En el ambito de orquestadores de agentes, podria compararse con frameworks como LangChain o AutoGen, pero no hay datos publicos de rendimiento ni benchmarks que permitan una comparacion objetiva. La informacion proporcionada no incluye metricas ni estudios de caso frente a alternativas.
+| Proyecto | Naturaleza | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Perplexity Macro VM | VM determinista de orquestación de agentes | no aplica | no disponible | agpl-3.0 | Hugging Face y GitHub |
+| LangGraph (referencia) | Framework de grafos de agentes en Python | no aplica | depende del LLM | MIT | open source |
+| AutoGen (referencia) | Framework multiagente | no aplica | depende del LLM | MIT | open source |
+| Semantic Kernel (referencia) | SDK de orquestación con plugins | no aplica | depende del LLM | MIT | open source |
+
+La comparación es aproximada porque no se dispone de datos de benchmarks ni de parámetros de un modelo propio. Frente a frameworks de agentes convencionales, la propuesta de Snapkitty se distingue por el determinismo a nivel de instrucción, el hashing de transcripción y un modelo de capacidades con confirmación de un solo uso; en cambio, carece de ecosistema, documentación madura y métricas publicadas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto por si mismo; depende de modelos externos (Ollama, OpenAI, OpenRouter) para cualquier tarea de lenguaje. Sin un LLM conectado, el sistema no puede responder.
-- Licencia restrictiva: la Sovereign Source License v1.0 no es una licencia de codigo abierto convencional (no es MIT, Apache ni GPL). Incluye clausulas de patente pendiente y puede limitar el uso comercial o la redistribucion. Conviene revisar los terminos exactos antes de usarlo en produccion.
-- Riesgo de alucinacion heredado: al delegar la generacion de texto a modelos externos, el sistema hereda sus sesgos y tendencia a inventar informacion. Las instrucciones VERIFY y EVIDENCE ayudan a mitigarlo, pero no lo eliminan.
-- No hay soporte de idiomas declarado: la documentacion y la interfaz estan en ingles; el comportamiento en otros idiomas depende del modelo LLM conectado.
-- Proyecto en fase temprana: cero descargas y cero likes en Hugging Face sugieren que no hay una comunidad establecida ni casos de produccion conocidos. La fecha de creacion (septiembre 2026) es reciente.
-- El adaptador de terminal es una simulacion en cliente; no ejecuta comandos reales del sistema, lo que limita su utilidad en entornos de produccion.
-- La seguridad de las capacidades sensibles (email, escritura de archivos) depende de la implementacion del host; en la consola web estas funciones estan simuladas, no implementadas de forma robusta.
+- No es un modelo de lenguaje: no hay pesos, parámetros, contexto ni benchmarks de un LLM; la calidad de las respuestas depende del proveedor externo conectado.
+- Información pública muy escasa: cero descargas y cero likes en Hugging Face, sin pipeline declarado ni idiomas especificados.
+- Advertencia de licencia ambigua: la model card menciona "Sovereign Source License v1.0" y "Patent Pending" además de la etiqueta agpl-3.0, lo que puede generar incertidumbre sobre el uso comercial y la redistribución. Conviene revisar los términos antes de producción.
+- Riesgo de alucinación: la VM verifica esquemas, CRC y cobertura de citas, pero no garantiza la veracidad del contenido generado por el modelo externo.
+- Dependencia de servicios de terceros: Tavily, WolframAlpha, DuckDuckGo, OpenAI y OpenRouter introducen latencia, costes y posibles cambios de API.
+- Superficie de seguridad: las capacidades de escritura de ficheros, correo y calendario requieren confirmación, pero su implementación práctica y el aislamiento del host no están documentados en detalle.
+- Madurez: proyecto de investigación con fecha de creación en 2026, sin evidencia de adopción, pruebas de carga ni mantenimiento a largo plazo.
+- Idiomas: no se especifican; el soporte multilingüe queda supeditado al modelo externo.
+- La consola de agente es principalmente cliente y simula algunas herramientas (terminal), lo que limita su uso directo en producción sin backend.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Snapkitty/perplexity-macro-vm
-- GitHub: https://github.com/SNAPKITTYWEST/perplexity-macro-vm
-- README en GitHub: https://github.com/SNAPKITTYWEST/perplexity-macro-vm/blob/main/README.md
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/perplexity-macro-vm
 - Consola de agente en vivo: https://snapkittywest.github.io/perplexity-macro-vm/
+- Papers, blogs y demos adicionales: no disponibles en la información proporcionada.

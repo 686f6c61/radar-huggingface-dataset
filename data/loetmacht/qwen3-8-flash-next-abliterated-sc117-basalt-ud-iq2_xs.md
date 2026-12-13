@@ -2,95 +2,94 @@
 
 ## Resumen
 
-Este repositorio contiene un empaquetado en un único fichero `.basalt` del modelo Qwen3.8-Flash-Next en su variante "abliterated", es decir, con las capas de rechazo eliminadas mediante intervención sobre los pesos. Lo publica el usuario loetmacht como artefacto para el runtime Basalt, partiendo del trabajo previo de SC117 (desabliteración y cuantización GGUF) y de Unsloth (herramientas de cuantización). No es una versión oficial de Qwen ni de Basalt: es un repack que reorganiza los tensores en secciones propias del motor Basalt.
+Este repositorio no contiene un modelo entrenado desde cero, sino un empaquetado en formato `.basalt` de una cuantización ya existente: la variante abliterated de Qwen3.8-Flash-Next publicada por SC117, a su vez derivada de los pesos de Qwen (Alibaba) y cuantizada con la escalera Unsloth. El autor del pack, loetmacht, se limita a reorganizar los tensores en el layout de secciones que consume el runtime Basalt, redondear la capa de decodificación especulativa (MTP) y añadir metadatos de tokenizador y geometría.
 
-El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) con capacidades de visión y decodificación especulativa mediante MTP (multi-token prediction). El pack incluye el proyector multimodal derivado de Qwen3-VL, una tabla de embeddings n-grama por capa y los expertos enrutados cuantizados. El tamaño total del repositorio es de 79,9 GB, con aproximadamente 74,35 GiB de secciones efectivas.
+El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) con capacidades de visión, etiquetado internamente como `qwen35` en los metadatos del pack, y con una ventana de contexto que no se declara en la información disponible. La relevancia de este artefacto es operativa: permite servir un modelo grande cuantizado a IQ2_XS en un único fichero de 79,9 GB mediante `basalt serve`, sin cargador GGUF separado ni shards sueltos, con un rendimiento medido de 80 tok/s de decodificación en una RTX 5070 Ti con 64 GB de RAM.
 
-Su relevancia es acotada: se trata de una cuantización agresiva de 2 bits (UD-IQ2_XS) pensada para ejecutar un modelo de gran tamaño en entornos con unos 80 GB de RAM, aceptando una degradación de calidad significativa. El autor advierte explícitamente de que esta variante no tiene referencia de calidad medida (KLD) y que debe evaluarse empíricamente antes de usarla en producción.
+Conviene subrayar que se trata de un repack no oficial: los pesos, la abliteración y la cuantización pertenecen a Qwen, SC117 y Unsloth respectivamente, y el pack solo aporta el layout de secciones de Basalt. La licencia declarada es Qwen Community License 1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con visión (etiqueta `qwen35` / Flash-Next) y capa MTP para decodificación especulativa |
+| Arquitectura | Transformer MoE con vision (etiqueta interna `qwen35`), capa MTP para decodificacion especulativa |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (arquitectura MoE confirmada, sin cifra publicada) |
-| Longitud de contexto | 262.144 tokens (flag de servicio `--max-context 262144`) |
-| Tipos de cuantizacion | UD-IQ2_XS (expertos: IQ2_S en gate/up y Q5_0 en down; tabla n-grama en IQ4_NL; proyecciones densas en Q4_K; expertos MTP en Q2_0; matrices hc8 en int8) |
+| Parametros activos | no disponible (el modelo es MoE, pero no se declara el numero de expertos activos) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ2_XS (pack completo); internamente IQ2_S en gate/up de expertos, Q5_0 en down de expertos, IQ4_NL en tabla n-gram, Q4_K en proyecciones densas, Q2_0 en expertos del MTP, int8 en matrices de hiperconexion, BF16 en el proyector de vision |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 (el proyector de visión declara licencia `other`, atribuida a ISTA DASLab) |
-| Formato de pesos | `.basalt` (fichero único con secciones `experts`, `gguf`, `dense`, `mtp/*`, `hc8`, `vision/*`, `tokenizer/*`, `meta`) |
+| Licencia | Qwen Community License 1.0 (texto completo en `LICENSE` y en `meta.license` del pack) |
+| Formato de pesos | `.basalt` (fichero unico de 79.857.253.769 bytes; 74,35 GiB de secciones) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de mezcla de expertos con atención estándar, identificado internamente como `qwen35` en los metadatos del pack. Incorpora una capa MTP (multi-token prediction) que actúa como drafter para decodificación especulativa, y un proyector multimodal (`mmproj`) compatible con el merger de Qwen3-VL para entrada de imágenes. El pack incluye además matrices de hiperconexión (`hc8`) almacenadas como filas int8 y una tabla de embeddings n-grama por capa (`per_layer_token_embd`) de 11,5 GB en IQ4_NL.
+La arquitectura es un transformer de mezcla de expertos con visión, según los tags del repositorio (`moe`, `vision`, `mtp`) y el metadato `general.architecture = qwen35` que Basalt 0.7.1/0.7.2 lee del pack. El modelo incorpora una capa MTP (multi-token prediction) que actúa como drafter para decodificación especulativa; en este pack el draft no tiene vocabulario propio (`meta.mtp.dense.tuning = null`), por lo que el drafter puntúa la cabeza completa. También incluye matrices de hiperconexión (`hc8`) almacenadas como filas int8 y un proyector de visión correspondiente al merger de Qwen3-VL.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo original; la model card no los detalla. La innovación técnica relevante de este artefacto no está en el entrenamiento sino en el empaquetado: el conversor copia byte a byte los tensores del GGUF de origen (expertos, densas y tabla n-grama), de modo que los bytes de expertos y tabla son idénticos a los del GGUF de SC117. La variante "abliterated" implica una modificación post-entrenamiento de los pesos para suprimir comportamientos de rechazo, sin que se documente el método exacto empleado.
+No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La variante "abliterated" implica que SC117 aplicó una técnica de ablación de direcciones de rechazo sobre los pesos originales de Qwen; el pack de loetmacht no modifica esos pesos, solo los reorganiza. La conversión copia byte a byte los tensores del GGUF de origen (densos, expertos y tabla n-gram), de modo que los bytes de expertos y tabla son idénticos a los del GGUF de SC117. Las únicas aportaciones propias del repack son el layout de secciones de Basalt, el redondeo a Q2_0 de los expertos del MTP y los metadatos de tokenizador y geometría.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, heredados del modelo Qwen3.8-Flash-Next subyacente.
-- Procesamiento de imágenes mediante el proyector de visión incluido (`vision/mmproj`, 0,845 GiB), basado en el merger de Qwen3-VL.
-- Decodificación especulativa con la capa MTP integrada en el pack, que acelera la generación al puntuar la cabeza completa (sin vocabulario de draft reducido).
-- Ventana de contexto larga de hasta 262.144 tokens con caché KV en int8.
-- Comportamiento "abliterated": supresión de las capas de rechazo, lo que altera las respuestas ante peticiones que el modelo original declinaría.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no confirmado en la información disponible.
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento en un modelo MoE de gran tamaño, servido desde un único fichero `.basalt`.
+- Procesamiento de visión: incluye `vision/mmproj` (proyector merger de Qwen3-VL, 0,845 GiB) y `vision/text_vocab`, por lo que acepta entradas de imagen además de texto.
+- Decodificación especulativa mediante la capa MTP incluida, que acelera la generación al puntuar candidatos con un drafter interno.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
+- Al ser una variante abliterated, se espera que reduzca los rechazos del modelo base, aunque no se documenta el alcance exacto de la ablación.
 
 ## Casos de uso
 
-- Evaluación de modelos abliterated en investigación: el pack permite cargar en un solo fichero una variante sin rechazo para estudiar cómo cambia el comportamiento del modelo en tareas de seguridad y alineación, con la ventaja de que el formato `.basalt` evita gestionar múltiples shards GGUF.
-- Procesamiento de documentos largos con imágenes: gracias a la ventana de 262.144 tokens y al proyector de visión, se puede usar para analizar informes escaneados, tablas y texto extenso en una sola pasada, siempre que se acepte la pérdida de calidad de la cuantización a 2 bits.
-- Despliegue en estaciones con 80 GB de RAM: el perfil de 80 tok/s medido en una RTX 5070 Ti de 16 GB (con descarga de expertos a RAM) lo hace viable en equipos de gama alta de consumo sin GPU de datacenter.
-- Prototipado de asistentes multimodales: la integración de visión y texto en un único artefacto simplifica la puesta en marcha de demos de comprensión de imágenes y conversación multi-turno.
-- Pruebas de decodificación especulativa: la capa MTP incluida permite medir el impacto del drafter en el throughput dentro del runtime Basalt, útil para comparar configuraciones de serving.
-- Generación de texto creativo sin restricciones de rechazo: para casos donde se requiere que el modelo no decline peticiones por políticas de contenido, con la advertencia de que esto implica riesgos de seguridad y de cumplimiento.
-- Benchmarking de cuantizaciones de 2 bits: sirve como referencia para comparar la calidad de UD-IQ2_XS frente a otras ladders de cuantización sobre la misma arquitectura.
+- Despliegue en un solo fichero con Basalt: el pack elimina la gestión de shards GGUF y permite arrancar el servidor con `basalt serve PACK`, lo que simplifica el aprovisionamiento en máquinas con 64 GB de RAM y una GPU consumer.
+- Inferencia multimodal en estación de trabajo: con el proyector de visión incluido, se puede usar para tareas de descripción de imágenes, extracción de información de capturas o documentos escaneados en un entorno local.
+- Prototipado e investigación sobre modelos abliterated: útil para estudiar el efecto de la ablación en el comportamiento del modelo sin tener que reproducir la cadena completa de cuantización.
+- Generación de texto interactiva de baja latencia: los 80 tok/s medidos en una RTX 5070 Ti lo hacen adecuado para chat y autocompletado en local.
+- Evaluación comparativa de runtimes: sirve como artefacto de referencia para medir el rendimiento de Basalt frente a llama.cpp u otros motores sobre los mismos pesos cuantizados.
+- Pruebas de decodificación especulativa: la capa MTP incluida permite experimentar con drafting multi-token y medir su impacto en throughput sin montar infraestructura adicional.
+- Entornos con requisitos de privacidad: al ejecutarse íntegramente en local, encaja en escenarios donde los datos no pueden salir de la máquina.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| Decodificación | 80 tok/s | Medido en RTX 5070 Ti (16 GB), configuración `--max-running 1` |
-| Mean KLD (variante oficial IQ2_XS) | 0,653 | Referencia del tier oficial no abliterated; no aplica a esta variante |
-| Max KLD (variante oficial IQ2_XS) | 0,960 | Referencia del tier oficial no abliterated; no aplica a esta variante |
-| Calidad de esta variante | no evaluada | La rama abliterated no dispone de referencia KLD |
+No se han publicado resultados de benchmarks en la información disponible.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El único dato de rendimiento medido por el autor es el siguiente:
+
+| Metrica | Valor | Hardware |
+|---|---|---|
+| Decodificacion | 80 tok/s | RTX 5070 Ti, 64 GB RAM |
 
 ## Requisitos de hardware
 
-- VRAM: el pack ocupa 74,35 GiB de secciones; con caché KV int8 y contexto máximo de 262.144 tokens, la memoria necesaria excede ampliamente una GPU de consumo. El autor cita un escenario de "80 GB en RAM" para contexto largo.
-- GPU recomendadas: A100 80 GB o H100 para mantener todo en VRAM; en configuraciones híbridas GPU + RAM, una RTX 5070 Ti de 16 GB logró 80 tok/s con descarga de expertos.
-- Cabe en GPU de consumo: parcialmente, con offload de expertos a RAM del sistema; no cabe completa en ninguna GPU de consumo actual.
-- Opciones de despliegue: exclusivamente el runtime Basalt (versión ≥ 0.7.0), con el comando `basalt serve PACK`. No es compatible con llama.cpp, vLLM, Ollama ni TGI, al usar un formato propietario.
-- Latencia y throughput: 80 tok/s de decodificación medidos en el hardware citado; no se publican cifras de prefill ni de latencia de primer token.
-- Requiere un parche de una línea en `moe_expert_pve.hpp` (añadir `Q4_K && !d_type` a `moe_backend_supports_type()`) en builds 0.7.2, ya que de lo contrario el servicio falla con `native_mmvq cannot serve expert type`.
+- VRAM estimada: el pack ocupa 74,35 GiB de secciones y el fichero completo pesa 79,9 GB; no cabe en VRAM de GPU consumer, por lo que el autor lo ejecuta con 64 GB de RAM del sistema y una RTX 5070 Ti, lo que sugiere offload parcial a memoria del host.
+- GPU recomendadas: RTX 5070 Ti (medida por el autor); para carga completa en VRAM harían falta GPUs de 80 GB o más (A100 80 GB, H100 80 GB), aunque no se documenta ese escenario.
+- Cabe en GPU consumer: no de forma íntegra; sí con offload a RAM del sistema en configuraciones de 64 GB o más.
+- Opciones de despliegue: exclusivamente el runtime Basalt, versión 0.7.0 o superior (probado con 0.7.1 y 0.7.2). No es compatible con llama.cpp, Ollama, vLLM ni TGI, ya que el formato `.basalt` no es GGUF.
+- Latencia y throughput: 80 tok/s de decodificación en el hardware indicado; no se publican datos de prefill ni de latencia por token.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este pack (Qwen3.8-Flash-Next abliterated IQ2_XS) | no disponible (MoE) | 262.144 | `.basalt` | Qwen Community License 1.0 | Solo runtime Basalt; calidad no medida |
-| SC117/Qwen3.8-Flash-Next-abliterated-GGUF (UD-IQ2_XS) | no disponible (MoE) | 262.144 | GGUF (3 shards) | Qwen Community License 1.0 | Mismo contenido de pesos; requiere cargador GGUF estándar |
-| Qwen3.8-Flash-Next oficial (tier IQ2_XS) | no disponible (MoE) | 262.144 | GGUF | Qwen Community License 1.0 | Sin abliterar; Mean KLD 0,653 / Max 0,960 |
-| jesdga/Qwen3.8-Flash-Next-Basalt | no disponible (MoE) | 262.144 | `.basalt` | no disponible | Empaquetado Basalt de referencia, no abliterated |
+| Este pack (loetmacht, Basalt UD-IQ2_XS) | no disponible | no disponible | `.basalt` | Qwen Community License 1.0 | Requiere Basalt >= 0.7.0; 80 tok/s en RTX 5070 Ti |
+| SC117/Qwen3.8-Flash-Next-abliterated-UD-GGUF | no disponible | no disponible | GGUF (3 shards) | Qwen Community License 1.0 | Modelo de origen; compatible con llama.cpp y derivados |
+| jesdga/Qwen3.8-Flash-Next-Basalt | no disponible | no disponible | `.basalt` | no disponible | Release oficial de Basalt, según el autor del pack |
+
+No se dispone de datos de benchmarks ni de parámetros para establecer una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Calidad no evaluada: la rama abliterated carece de referencia KLD, por lo que no hay métrica objetiva de degradación frente al modelo original. El autor recomienda inspección manual.
-- Cuantización muy agresiva: IQ2_XS a 2 bits introduce pérdida de precisión notable; el tier oficial equivalente ya presenta Mean KLD de 0,653, lo que indica divergencia significativa respecto al modelo en precisión completa.
-- La abliteración elimina las capas de rechazo, lo que puede producir contenido inapropiado, peligroso o ilegal según el contexto. No es apto para aplicaciones de cara al público sin filtros externos.
-- Dependencia de un runtime propietario: solo funciona con Basalt ≥ 0.7.0, y en la versión 0.7.2 requiere un parche manual del código fuente. No hay interoperabilidad con el ecosistema GGUF estándar.
-- Licencia del proyector de visión: el `mmproj` declara licencia `other` atribuida a ISTA DASLab; debe verificarse antes de redistribuir el componente de visión.
-- Licencia Qwen Community License 1.0: incluye restricciones de uso comercial que deben revisarse antes de desplegar en producción.
-- Idiomas soportados no documentados, lo que impide garantizar cobertura multilingüe.
-- Repositorio sin descargas ni likes en el momento de la consulta, y publicado por un autor no verificado; no hay garantía de mantenimiento ni de soporte.
-- El conversor tiene fallos conocidos: `--hc-fp8` provoca un crash en packs Flash-Next y `--dflash2` es rechazado para la arquitectura `qwen35`.
+- Repack no oficial: los pesos, la abliteración y la cuantización no son obra del autor del pack; cualquier problema de calidad del modelo subyacente se hereda íntegramente.
+- La abliteración elimina mecanismos de rechazo, lo que puede aumentar la probabilidad de generar contenido dañino, sesgado o inapropiado sin filtros; no es apto para aplicaciones de cara al público sin moderación adicional.
+- Riesgo de alucinación: no documentado, pero inherente a los modelos de lenguaje de gran tamaño; la cuantización agresiva a IQ2_XS puede degradar la fidelidad respecto al modelo en BF16.
+- La cuantización IQ2_XS es muy baja (2 bits efectivos en partes del modelo); se espera una pérdida de calidad frente a cuantizaciones mayores, aunque no se publican evaluaciones que la cuantifiquen.
+- Dependencia total del runtime Basalt: no hay soporte para llama.cpp, Ollama, vLLM ni TGI, lo que limita las opciones de despliegue y la portabilidad.
+- El proyector de visión proviene de `mmproj-Swift-Qwen3.8-Flash-Next-BF16.gguf`, cuyos metadatos declaran `quantized_by = ISTA DASLab` y licencia `other`; hay que verificar esa fuente antes de redistribuir la torre de visión.
+- Licencia Qwen Community License 1.0: conviene revisar sus condiciones antes de un uso comercial, en particular los umbrales de usuarios mensuales y las restricciones de atribución.
+- Idiomas soportados y longitud de contexto no declarados: no se puede garantizar el comportamiento en contextos largos ni en idiomas distintos del inglés sin evaluación previa.
+- El repositorio tiene 57 descargas y 0 likes, sin señales de validación por parte de la comunidad; trátese como artefacto experimental.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/loetmacht/Qwen3.8-Flash-Next-abliterated-SC117-Basalt-UD-IQ2_XS
-- Modelo base GGUF: https://huggingface.co/SC117/Qwen3.8-Flash-Next-abliterated-GGUF
-- Repack Basalt de referencia: https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt
-- Runtime Basalt: https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt
+- Modelo base (GGUF de SC117): https://huggingface.co/SC117/Qwen3.8-Flash-Next-abliterated-UD-GGUF
+- Release de Basalt de referencia: https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt

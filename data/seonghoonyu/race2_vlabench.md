@@ -2,107 +2,85 @@
 
 ## Resumen
 
-RACE2\_vlabench es un repositorio de artefactos de investigación publicado por el usuario SeonghoonYu en Hugging Face. No contiene un modelo nuevo entrenado desde cero, sino el conjunto de checkpoints, datos y utilidades resultantes de los experimentos RACE2 (transition-aware fine-tuning) sobre el modelo base pi0.5, evaluados en las tareas primitivas del benchmark de manipulación robótica VLABench. El repositorio ocupa 263,9 GB e incluye tanto los pesos de cada ejecución como los datos de demostración y las etiquetas de transición de fase generadas.
+RACE2_vlabench es un repositorio de artefactos de investigacion publicado por SeonghoonYu que contiene los checkpoints, datos de entrenamiento y resultados de ablacion del metodo RACE2, un ajuste fino sensible a transiciones aplicado sobre el modelo de robotica pi0.5. El objetivo es mejorar el aprendizaje de politicas visuomotoras en tareas primitivas del benchmark VLABench, dividiendo el entrenamiento segun las fases de ejecucion de cada tarea en lugar de tratar la demostracion como una secuencia homogenea.
 
-El elemento diferencial del trabajo es el enfoque "transition-aware": el ajuste fino incorpora información sobre los límites entre fases de una tarea (por ejemplo, aproximarse, agarrar, colocar), etiquetados automáticamente mediante dos procedimientos distintos: CPS (fronteras de fase de referencia, 4,49 transiciones por episodio) y PELT (3,81 transiciones por episodio). Junto a los checkpoints de RACE2 se publican las líneas base PlainFT, una reproducción de ACoT-VLA, el checkpoint teacher oficial de pi0.5 sobre VLABench y una batería de ablaciones a horizonte de acción H20.
+El repositorio no es un modelo de lenguaje generativo al uso, sino un conjunto de pesos de politica robotica (pipeline `robotics`) en formato safetensors, con un volumen total de 357,7 GB que incluye multiples ejecuciones: el profesor oficial de pi0.5, la linea base PlainFT con distintos horizontes de accion (H10 a H50), las variantes RACE2 (H10 a H35), una reproduccion de ACoT-VLA y una bateria de ablaciones a H20. Tambien incluye 5.000 demostraciones expertas nuevas con etiquetas de transicion registradas por el generador y etiquetas PELT.
 
-Es relevante ahora porque permite reproducir y auditar de forma completa una comparativa de métodos de ajuste fino de modelos visión-lenguaje-acción (VLA) en robotización, incluyendo los datos crudos en formato LeRobot v2.0, los pesos en safetensors, las estadísticas de normalización y las configuraciones de entrenamiento. La licencia declarada es MIT, aunque el repositorio no documenta el número de parámetros, la longitud de contexto ni los idiomas soportados del modelo base.
+Su relevancia es metodologica: permite reproducir y auditar experimentalmente como afecta el etiquetado de transiciones y el horizonte de accion al rendimiento de un VLA (vision-language-action) en tareas de manipulacion. La licencia es MIT, lo que facilita su reutilizacion en investigacion y en prototipos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo visión-lenguaje-acción (VLA) basado en pi0.5; la arquitectura interna del backbone no se detalla en la model card |
+| Arquitectura | politica visuomotorа VLA basada en pi0.5 (fine-tuning RACE2); detalles internos no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que la arquitectura sea MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen los pesos en el formato original; no se listan variantes cuantizadas) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (declarada en la model card y en los tags del repositorio) |
-| Formato de pesos | safetensors (tag del repositorio); los checkpoints de la reproducción ACoT-VLA se distribuyen en JAX/orbax |
-| Pipeline declarado | robotics |
-| Tamaño del repositorio | 263,9 GB |
-| Horizonte de acción (H) | 10, 15, 20, 25, 30 y 35 pasos, según la carpeta de checkpoint |
-| Pasos de entrenamiento | 40.000 por ejecución |
-| Formato de los datos | LeRobot v2.0 (esquema equivalente a `SeonghoonYu/vlabench_primitive_ft_lerobot_224`) |
-| Volumen de datos publicados | 5.000 demostraciones expertas (500 por tarea, 10 tareas) |
-| Descargas / likes | 0 / 0 |
-| Fechas del repositorio | Creado el 2026-09-10, actualizado el 2026-09-18 |
+| Tipos de cuantizacion | no disponible (pesos en precision de entrenamiento, safetensors) |
+| Idiomas soportados | no disponible (modelo de robotica, no conversacional) |
+| Licencia | MIT |
+| Formato de pesos | safetensors; checkpoints ACoT-VLA en JAX/orbax |
 
 ## Arquitectura y entrenamiento
 
-El repositorio parte de pi0.5, un modelo visión-lenguaje-acción (VLA) que se emplea como teacher oficial sobre VLABench (`teacher_official/`). Sobre esa base se aplica el método RACE2, descrito como "transition-aware fine-tuning": el ajuste fino condiciona el aprendizaje en los límites de transición entre fases de la tarea, de modo que la política no solo imita trayectorias, sino que también recibe señal sobre cuándo cambia la fase de ejecución. La model card no especifica el número de tokens de entrenamiento ni la composición exacta del dataset más allá de las demostraciones expertas generadas en simulador, ni detalla si se emplearon etapas de RLHF o DPO; en el pipeline robótico esto se sustituye por aprendizaje por imitación sobre demostraciones.
+El modelo parte de pi0.5, un VLA que combina un backbone vision-language con una cabeza de accion (action head) para producir trayectorias de control a partir de observaciones visuales e instrucciones de tarea. RACE2 introduce un ajuste fino "transition-aware": el entrenamiento se estructura en funcion de las fronteras de fase de cada episodio, de modo que el modelo distingue transiciones entre subtareas primitivas en lugar de promediarlas. El repositorio documenta dos fuentes de etiquetas: fronteras de fase de referencia registradas por el generador (4,49 por episodio) y etiquetas PELT calculadas sobre los mismos episodios (3,81 por episodio).
 
-Los datos de entrenamiento consisten en 5.000 demostraciones expertas recién generadas (500 por tarea, formato LeRobot v2.0), acompañadas de dos conjuntos de etiquetas de frontera de fase: `labels/vlabench_phase_cps.npz` (fronteras de referencia, 4,49 por episodio) y `labels/vlabench_phase_pelt.npz` (etiquetas PELT sobre los mismos episodios, 3,81 por episodio). El conjunto original de 5.000 episodios con etiquetas PELT se publica por separado como `SeonghoonYu/vlabench_primitive_ft_lerobot_224`. Cada ejecución se entrena durante 40.000 pasos con un horizonte de acción H concreto, y el repositorio incluye ablaciones a H20 sobre el cabezal de acción (`actionhead`), el jitter, las características de transición (`notf`), el punto de cambio por velocidad (`speedcp`), el uso exclusivo de temporización (`timing_only`) y el cabezal del VLM (`vlmhead`). Para cargar los checkpoints de H25 y H30–H35 se proporcionan superposiciones (overlays) de openpi con configuraciones, recursos de CPS y un punto de entrada de serving.
+Los datos de entrenamiento principales son 5.000 episodios del conjunto `SeonghoonYu/vlabench_primitive_ft_lerobot_224`, complementados con 5.000 demostraciones expertas nuevas (500 por tarea) en formato LeRobot v2.0 con etiquetas de transicion. Las ejecuciones se realizan a 40.000 pasos con horizontes de accion variables (H10 a H50), y se incluyen ablaciones a H20 que aíslan componentes: cabeza de accion, ausencia de jitter, ausencia de etiquetas de transicion, variante de velocidad de checkpoint y cabeza VLM, entre otras. No se detalla en la informacion disponible el numero total de tokens, la composicion exacta del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Ejecución de políticas de manipulación robótica sobre las tareas primitivas de VLABench, con horizontes de acción configurables entre 10 y 35 pasos.
-- Modelado explícito de transiciones de fase dentro de una tarea, apoyado en etiquetas CPS y PELT por episodio.
-- Generación de bloques de acción (action chunks) a partir de observaciones, en el marco de un modelo VLA de tipo pi0.5.
-- Punto de partida para ajuste fino propio: el repositorio incluye el teacher oficial, la línea base PlainFT y las ejecuciones RACE2 por horizonte.
-- Capacidad de ablación controlada de componentes de entrenamiento (cabezal de acción, jitter, características de transición, temporización, cabezal del VLM).
-- Serving reproducible mediante los overlays de openpi (`h25_support/`, `h30_h35_support/`), que incluyen configuraciones, recursos CPS y entrypoint.
-- Soporte de tool calling / function calling: no documentado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso en lenguaje: no documentado en la información disponible.
-- Capacidades multilingües: no documentadas en la información disponible.
-- Capacidades especiales (modo thinking, visión, audio): no documentadas; el pipeline declarado es exclusivamente `robotics`.
+- Control visuomotor para tareas primitivas de manipulacion en VLABench.
+- Ejecucion de politicas condicionadas por instruccion de tarea y observacion visual.
+- Distincion de fases y transiciones entre subtareas gracias al etiquetado transition-aware.
+- Multiples horizontes de accion (H10 a H50) para distintos compromisos entre reactividad y planificacion.
+- Checkpoints de referencia (profesor pi0.5) y linea base PlainFT para comparacion controlada.
+- Reproduccion de ACoT-VLA como linea comparativa adicional.
+- No se documentan capacidades de tool calling, agentes, vision general, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Reproducción de experimentos de ajuste fino VLA: descargando selectivamente las carpetas de checkpoint con `snapshot_download` y `allow_patterns`, un laboratorio puede reentrenar o evaluar RACE2 frente a PlainFT bajo las mismas condiciones declaradas (40.000 pasos, mismo H).
-- Evaluación de métodos de detección de cambios de fase: el repositorio incluye etiquetas CPS (4,49 por episodio) y PELT (3,81 por episodio) sobre los mismos episodios, lo que permite comparar el efecto de cada criterio de segmentación en la calidad de la política.
-- Estudio del horizonte de acción: las carpetas `h{10,15,20,25,30,35}_40k` y `plainft_h{10,15,20,25,30}_40k` permiten medir cómo varía el comportamiento del modelo al predecir bloques de acción más largos o más cortos.
-- Análisis de ablaciones: las ejecuciones `abl_*_h20_40k` (actionhead, nojitter, notf, speedcp, timing_only, vlmhead) sirven para aislar la contribución de cada componente del entrenamiento consciente de transiciones.
-- Generación y reutilización de datos de demostración: las 5.000 demostraciones expertas en LeRobot v2.0 con horizonte de imagen 224 pueden reutilizarse para entrenar otras políticas de manipulación o para aumentar un dataset propio.
-- Punto de partida para políticas propias en simulación: el teacher oficial de pi0.5 sobre VLABench actúa como referencia contra la que medir cualquier ajuste posterior antes de considerar transferencia a un robot real.
-- Despliegue de un servidor de inferencia robótica: los overlays de openpi de H25 y H30–H35 incluyen configuraciones y entrypoint de serving, lo que facilita levantar una instancia de evaluación sin reconstruir el pipeline desde cero.
-- Docencia y divulgación técnica: el repositorio es un ejemplo completo de extremo a extremo (datos, etiquetas, pesos, configuraciones, ablaciones y procedencia) para explicar cómo se entrena y evalúa una política VLA.
+- Investigacion en aprendizaje por imitacion: comparar RACE2 frente a PlainFT con el mismo presupuesto de 40.000 pasos para aislar el efecto del etiquetado de transiciones.
+- Ablaciones controladas: usar los checkpoints `ablation/abl_*_h20_40k` para medir la contribucion de la cabeza de accion, el jitter o las etiquetas de transicion en el rendimiento final.
+- Seleccion de horizonte de accion: evaluar H10, H20, H25 y H30-H35 en tareas con distinta dinamica para elegir el compromiso adecuado en un despliegue simulado.
+- Generacion de datos sinteticos de robotica: reutilizar las 5.000 demostraciones nuevas con etiquetas de fase para entrenar otros VLA o para aumentar un dataset existente.
+- Reproduccion de resultados: cargar los overlays `h25_support/` y `h30_h35_support/` con openpi para replicar exactamente las condiciones de las ejecuciones publicadas.
+- Benchmarking de metodos de segmentacion de fases: contrastar las etiquetas del generador (4,49 por episodio) con las de PELT (3,81 por episodio) y su impacto en la politica aprendida.
+- Prototipado en robotica de manipulacion con licencia permisiva: al ser MIT, el codigo y los pesos pueden integrarse en pipelines internos sin restricciones de uso comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card describe los artefactos (checkpoints, datos y etiquetas) y las carpetas de ablación, pero no incluye tablas con tasas de éxito, MMLU, HumanEval, GSM8K ni ninguna otra métrica cuantitativa comparable.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño total del repositorio: 263,9 GB, repartidos entre múltiples checkpoints (teacher, PlainFT, RACE2, ACoT-VLA y ablaciones) y datos. Se recomienda descarga selectiva con `allow_patterns` en lugar de clonar el repositorio completo.
-- VRAM estimada para inferencia: no disponible. Depende del número de parámetros y de la precisión de los pesos de cada checkpoint, dato que la model card no publica.
-- GPU recomendadas: no disponible. No se especifica hardware de referencia ni en el entrenamiento ni en la evaluación.
-- Encaje en GPU de consumo: no se puede determinar con la información disponible; requiere inspeccionar el tamaño de un único checkpoint y su precisión.
-- Opciones de despliegue: overlays de openpi para los checkpoints H25 y H30–H35 (configuraciones, recursos CPS y entrypoint de serving); checkpoints de ACoT-VLA en JAX/orbax con su propio README; datos en formato LeRobot v2.0.
+- El repositorio completo ocupa 357,7 GB; conviene descargar solo las carpetas necesarias mediante `allow_patterns` en `snapshot_download`.
+- VRAM estimada para inferencia: no disponible, al no publicarse el numero de parametros del checkpoint.
+- GPU recomendadas: no disponibles; por el tipo de carga (VLA con backbone vision-language) se requiere habitualmente una GPU con memoria amplia, pero no hay datos confirmados en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: openpi para los checkpoints con overlay (`h25_support/`, `h30_h35_support/`); los checkpoints ACoT-VLA requieren el stack JAX/orbax descrito en su propio README.
 - Latencia y throughput: no disponibles.
-- Almacenamiento: prever espacio en disco acorde al subconjunto descargado; las estadísticas de normalización se distribuyen en la carpeta `assets/` de cada ejecución.
 
 ## Comparativa con modelos similares
 
-La información disponible no permite comparar con modelos externos, pero sí con los artefactos incluidos en el propio repositorio, que constituyen la comparativa natural del trabajo.
-
-| Modelo o ejecución | Método | Horizonte de acción | Pasos | Formato | Licencia |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RACE2 (`h*_40k`) | Transition-aware fine-tuning de pi0.5 | 10, 15, 20, 25, 30, 35 | 40.000 | safetensors | MIT (repo) |
-| PlainFT (`plainft_h*_40k`) | Ajuste fino plano, línea base | 10, 15, 20, 25, 30 | 40.000 | safetensors | MIT (repo) |
-| ACoT-VLA (`acot_h*_40k`) | Reproducción del método ACoT-VLA | 10, 20 | 40.000 | JAX/orbax | MIT (repo) |
-| Teacher oficial (`teacher_official`) | pi0.5 entrenado en VLABench | no disponible | no disponible | safetensors | MIT (repo) |
-| Ablaciones (`abl_*_h20_40k`) | Variantes de RACE2 sin un componente | 20 | 40.000 | safetensors | MIT (repo) |
+| RACE2_vlabench | VLA fine-tune de pi0.5 | no disponible | no disponible | MIT | Hugging Face |
+| pi0.5 (profesor oficial) | VLA base | no disponible | no disponible | no disponible en esta ficha | incluido como `teacher_official/` |
+| PlainFT (linea base) | VLA fine-tune sin transiciones | no disponible | no disponible | MIT (en este repo) | incluido en este repo |
+| ACoT-VLA (reproduccion) | VLA con cadena de accion | no disponible | no disponible | MIT (en este repo) | incluido en este repo |
 
 ## Limitaciones y advertencias
 
-- Repositorio con 0 descargas y 0 likes: no hay evidencia externa de validación ni de reproducibilidad independiente.
-- La model card no especifica el número de parámetros, la longitud de contexto, los idiomas soportados ni los requisitos de hardware, lo que dificulta planificar el despliegue.
-- El ámbito de evaluación se limita a las tareas primitivas de VLABench (10 tareas, 500 demostraciones por tarea); no hay evidencia de generalización fuera de ese conjunto.
-- Los datos de entrenamiento proceden de un simulador, por lo que existe una brecha sim-to-real no cuantificada en la información disponible.
-- Las etiquetas de transición se generan automáticamente (CPS como referencia y PELT como detección sobre los mismos episodios) y pueden contener errores, especialmente con 3,81 frente a 4,49 transiciones por episodio.
-- La licencia MIT se declara sobre el repositorio de artefactos; conviene verificar por separado las condiciones del modelo base pi0.5 y las del benchmark y los datos de VLABench antes de un uso comercial.
-- Riesgo de alucinación y sesgos: no evaluado ni documentado en la información disponible.
-- No es un modelo de propósito general: no hay soporte documentado de generación de texto, código, matemáticas, tool calling, agentes ni multimodalidad conversacional.
-- Uso en robótica real: cualquier despliegue físico exige validación de seguridad independiente, dado que no se documentan protocolos de parada, límites de fuerza ni evaluación de fallos.
-- Las fechas de creación y actualización del repositorio (septiembre de 2026) resultan atípicas y conviene confirmarlas en la página de Hugging Face.
+- Es un repositorio de artefactos de investigacion, no un modelo listo para produccion: faltan model card detallada, ficha de parametros y guia de uso general.
+- El rendimiento esta acotado al dominio de VLABench y a tareas primitivas; no hay evidencia de generalizacion fuera de ese entorno.
+- No se publican resultados de benchmarks en la informacion disponible, por lo que no es posible verificar mejoras frente a las lineas base sin ejecutar las evaluaciones.
+- La licencia MIT permite uso comercial, pero los pesos derivan de pi0.5; conviene revisar las condiciones del modelo base antes de un despliegue comercial.
+- El volumen del repositorio (357,7 GB) impone requisitos de almacenamiento y ancho de banda considerables.
+- Riesgo de sobreajuste a las etiquetas de fase del generador; las etiquetas PELT producen un numero distinto de fronteras (3,81 frente a 4,49 por episodio), lo que puede afectar a la reproducibilidad.
+- No se documentan sesgos, idiomas ni comportamiento en dominios fuera de la manipulacion robotica.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SeonghoonYu/RACE2_vlabench
-- Código del proyecto: https://github.com/Seonghoon-Yu/VLABench
-- Dataset original de 5.000 episodios con etiquetas PELT: https://huggingface.co/SeonghoonYu/vlabench_primitive_ft_lerobot_224
-- README de los datos de fase: `data/vlabench_phase_5000/README.md` (ruta interna del repositorio)
-- README de la reproducción ACoT-VLA: carpeta `acot_h{10,20}_40k/` (ruta interna del repositorio)
-- Búsqueda web: no se han encontrado enlaces relevantes al modelo; los resultados devueltos por la búsqueda no guardan relación con RACE2, VLABench ni pi0.5.
+- Modelo en Hugging Face: https://huggingface.co/SeonghoonYu/RACE2_vlabench
+- Codigo del proyecto: https://github.com/Seonghoon-Yu/VLABench
+- Dataset base: https://huggingface.co/SeonghoonYu/vlabench_primitive_ft_lerobot_224

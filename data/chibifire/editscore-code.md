@@ -2,74 +2,85 @@
 
 ## Resumen
 
-EditScore-code es un modelo de la familia EditScore, desarrollada por VectorSpaceLab, cuyo objetivo es evaluar y mejorar la edición de imágenes instruida mediante recompensas de calidad. La familia incluye modelos de 4B a 72B parámetros construidos sobre los vision-language models Qwen2.5-VL y Qwen3-VL, y ha sido aceptada en ICLR 2026. No se dispone de especificaciones técnicas concretas para el modelo EditScore-code; la información disponible se refiere a la familia completa EditScore, que actúa como estándar de evaluación para modelos de edición de imágenes.
+EditScore-code es un espejo del repositorio de código fuente de EditScore, no un modelo con pesos publicados. Contiene el paquete Python `editscore`, que carga un modelo de recompensa (reward model) de edición de imágenes y puntúa un par formado por una imagen editada y la instrucción de edición que la originó. El repositorio incluye además scripts de evaluación sobre el benchmark EditReward-Bench y ejemplos de entrenamiento de modelos de recompensa, selección best-of-N y ajuste fino por refuerzo de modelos de edición de imágenes.
 
-La relevancia de EditScore radica en que ofrece una señal de recompensa fiable para el fine-tuning por reinforcement learning y un benchmark público, EditReward-Bench, con 13 subtareas y anotaciones humanas expertas. Según la información proporcionada, el mayor modelo de la familia, con una estrategia de auto-ensamblaje, supera a GPT-5 en dicho benchmark.
+El trabajo upstream lo desarrolla VectorSpaceLab y está descrito en el artículo arXiv 2509.23909. Los pesos del modelo viven en repositorios separados, dentro de la colección EditScore de Hugging Face; este repositorio concreto tiene un tamaño de 0.0 GB, lo que confirma que solo aloja código y no artefactos de modelo.
 
-## Especificaciones técnicas
+Su relevancia es práctica: proporciona la infraestructura de evaluación y entrenamiento necesaria para construir y comparar modelos de recompensa aplicados a edición de imágenes por instrucciones, un componente clave para pipelines de RLHF y selección best-of-N en generación de imágenes.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer (VLM) basada en Qwen2.5-VL y Qwen3-VL |
-| Parametros totales | 4B, 7B, 8B, 32B, 72B según variante (no disponible para EditScore-code) |
-| Parametros activos | No es un modelo MoE; no aplica |
+| Arquitectura | No disponible (repositorio de código; la arquitectura corresponde a los pesos de EditScore, alojados en repositorios separados) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No disponible (el repositorio contiene código Python; los pesos están en repositorios aparte) |
 
 ## Arquitectura y entrenamiento
 
-Los modelos EditScore se basan en VLMs de la familia Qwen, que combinan un codificador visual con un modelo de lenguaje para procesar instrucciones textuales e imágenes. El entrenamiento se realizó con LLaMA-Factory mediante configuraciones YAML, y los datasets de recompensa y de reinforcement learning (EditScore-Reward-Data y EditScore-RL-Data) están publicados. Se aplica una estrategia de auto-ensamblaje en los modelos más grandes para mejorar la consistencia y el rendimiento como evaluador.
+Este repositorio no define una arquitectura de modelo, sino la capa de software que la rodea. El paquete `editscore` implementa la carga de un modelo de recompensa EditScore y la puntuación de una edición de imagen frente a su instrucción. Los scripts de evaluación permiten medir modelos de recompensa sobre EditReward-Bench, y el directorio `examples/` recoge guías de entrenamiento, selección best-of-N y ajuste fino por refuerzo de modelos de edición.
+
+El entrenamiento de los modelos de recompensa se apoya en los conjuntos de datos upstream EditScore-Reward-Data y EditScore-RL-Data, según la procedencia indicada en la model card. No se detallan en la información disponible el número de tokens, la composición del dataset ni si se emplearon RLHF o DPO en el pipeline de los pesos. La instalación requiere PyTorch compilado para la versión de CUDA del entorno, y `vllm` es una dependencia opcional que acelera la inferencia.
 
 ## Capacidades
 
-- Puntuación de calidad de ediciones de imágenes instruidas, devolviendo un valor numérico que refleja la fidelidad a la instrucción.
-- Reranking de salidas generadas por modelos de edición como OmniGen2, Flux-dev-Kontext y Qwen-Image-Edit.
-- Señal de recompensa para fine-tuning por reinforcement learning de modelos de edición.
-- Integración como reward model en pipelines de entrenamiento y evaluación de modelos generativos visuales.
-- Compatibilidad con el benchmark EditReward-Bench para comparar modelos de edición.
-- Soporte de procesamiento conjunto de texto e imagen (instrucciones de edición en lenguaje natural).
+- Puntuación de ediciones de imágenes: evalúa si una imagen editada cumple la instrucción de edición recibida.
+- Carga de modelos de recompensa EditScore mediante el paquete `editscore`.
+- Evaluación comparativa de reward models sobre el benchmark EditReward-Bench.
+- Entrenamiento de modelos de recompensa de edición, con ejemplos incluidos en `examples/`.
+- Selección best-of-N: uso del modelo de recompensa para elegir la mejor edición entre varias candidatas.
+- Ajuste fino por refuerzo (reinforcement fine-tuning) de modelos de edición de imágenes.
+- Aceleración opcional de inferencia mediante `vllm`.
+- No se documentan capacidades de generación de texto, tool calling, agentes ni multilingüismo para este repositorio.
 
 ## Casos de uso
 
-- Reranking en pipelines de edición de imágenes: se generan múltiples candidatos con un modelo de edición y EditScore los puntúa para seleccionar el resultado más fiel a la instrucción.
-- Fine-tuning por reinforcement learning de modelos de edición: se utiliza EditScore como función de recompensa para optimizar políticas de generación, como en OmniGen2-EditScore7B.
-- Evaluación automática de modelos de edición: se emplea EditReward-Bench para medir la calidad de distintos editores de imagen de forma reproducible.
-- Curaduría de datasets de edición: se filtran o reordenan pares de imágenes editadas según la puntuación de EditScore para entrenar modelos de generación.
-- Control de calidad en producción de imágenes: validación automática de resultados en aplicaciones que generan o modifican imágenes mediante instrucciones.
-- Investigación en recompensas y alineación: estudio de reward models para tareas visuales y su impacto en el entrenamiento por RL.
+- Evaluación de modelos de edición de imágenes: ejecutar `evaluate.sh` para puntuar modelos de recompensa sobre EditReward-Bench y comparar candidatos antes de integrarlos en un pipeline.
+- Selección best-of-N en producción: generar N ediciones candidatas con un modelo de difusión y usar EditScore para puntuarlas y devolver la mejor, mejorando la fidelidad a la instrucción sin reentrenar el generador.
+- Ajuste fino por refuerzo: emplear el modelo de recompensa como señal de recompensa en un bucle de RL para afinar un modelo de edición de imágenes con los ejemplos de `examples/`.
+- Filtrado de datos de entrenamiento: puntuar pares instrucción-edición de un dataset propio y descartar muestras de baja calidad antes de entrenar un generador.
+- Investigación en reward models: reproducir los experimentos del artículo arXiv 2509.23909 con los scripts de evaluación incluidos.
+- Integración en pipelines de CI: ejecutar la evaluación automática como control de regresión al cambiar el modelo de edición o la versión del reward model.
+- Desarrollo de herramientas internas: construir una API de puntuación de ediciones sobre el paquete `editscore` para revisiones asistidas de resultados de edición.
 
 ## Benchmarks y rendimiento
 
-EditScore se evalúa en EditReward-Bench, un benchmark diseñado específicamente para reward models en edición de imágenes, con 13 subtareas y 11 modelos de edición, incluyendo propietarios. Según la información disponible, el mayor modelo de la familia con auto-ensamblaje supera a GPT-5 en este benchmark, y las variantes de 4B y 8B basadas en Qwen3-VL igualan o superan a las versiones de 32B y 72B originales. No se han proporcionado cifras numéricas concretas en la información consultada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente indica que el repositorio contiene los scripts para evaluar modelos de recompensa sobre EditReward-Bench, sin incluir cifras.
 
 ## Requisitos de hardware
 
-- No se han publicado requisitos de hardware específicos para EditScore-code.
-- La familia abarca modelos desde 4B hasta 72B parámetros, por lo que la VRAM necesaria varía considerablemente según la variante.
-- No se dispone de datos confirmados sobre GPUs recomendadas, latencia o throughput.
+- VRAM estimada: no disponible. Depende de los pesos EditScore que se carguen, alojados en repositorios separados.
+- GPU recomendadas: no disponible. La instalación exige PyTorch acorde a la versión de CUDA del entorno.
+- Compatibilidad con GPU de consumo: no disponible.
+- Despliegue: instalación local con `pip install -e .`; `vllm` es opcional y acelera la inferencia. No se documentan integraciones con llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la fuente consultada. La comparación con modelos propietarios mencionada en la documentación (GPT-5) no incluye datos numéricos que permitan una comparativa rigurosa.
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de pesos que permitan una comparación cuantitativa con otros modelos de recompensa para edición de imágenes.
 
 ## Limitaciones y advertencias
 
-- No se han publicado limitaciones específicas para EditScore-code.
-- La licencia del modelo no está indicada en la información disponible, por lo que el uso comercial debe verificarse con el autor antes de su adopción.
-- Al tratarse de un reward model, su puntuación puede estar sesgada hacia los estilos de edición presentes en los datos de entrenamiento.
-- La ausencia de especificaciones técnicas concretas para este modelo impide garantizar su comportamiento en entornos de producción.
+- No es un modelo con pesos: es un espejo del código fuente. Para inferencia hay que descargar los pesos desde la colección EditScore.
+- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0.0 GB; conviene verificar la integridad del contenido antes de usarlo en producción.
+- Es un espejo no oficial: la fuente de referencia es el repositorio GitHub de VectorSpaceLab/EditScore, que puede recibir actualizaciones no reflejadas aquí.
+- La licencia Apache 2.0 permite uso comercial, pero debe respetarse el aviso de licencia del repositorio upstream.
+- No se documentan sesgos, tasas de alucinación ni limitaciones de idioma para los pesos; estos aspectos deben evaluarse sobre el modelo concreto que se cargue.
+- La calidad de las puntuaciones depende del modelo de recompensa elegido y de su dominio de entrenamiento; no se garantiza su calibración fuera de los datos de EditReward-Bench.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/chibifire/EditScore-code
-- Colección de modelos EditScore: https://huggingface.co/collections/EditScore/editscore-68d8e27ee676981221db3cfe
-- Repositorio GitHub: https://github.com/VectorSpaceLab/EditScore
-- Paper principal: https://arxiv.org/abs/2509.23909
-- Paper TempFlow: https://arxiv.org/abs/2508.04324
+- Repositorio en Hugging Face: https://huggingface.co/chibifire/EditScore-code
+- Código upstream: https://github.com/VectorSpaceLab/EditScore
+- Artículo: https://arxiv.org/abs/2509.23909
 - Página del proyecto: https://vectorspacelab.github.io/EditScore
 - Dataset EditReward-Bench: https://huggingface.co/datasets/EditScore/EditReward-Bench
 - Dataset EditScore-Reward-Data: https://huggingface.co/datasets/EditScore/EditScore-Reward-Data
 - Dataset EditScore-RL-Data: https://huggingface.co/datasets/EditScore/EditScore-RL-Data
+- Colección de modelos EditScore: https://huggingface.co/collections/EditScore/editscore-68d8e27ee676981221db3cfe
+- Licencia upstream: https://github.com/VectorSpaceLab/EditScore/blob/main/LICENSE

@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "yoon-gu/hf-lang-101-ko-bert-small-wiki",
+  "slug": "yoon-gu-hf-lang-101-ko-bert-small-wiki",
+  "author": "yoon-gu",
+  "url": "https://huggingface.co/yoon-gu/hf-lang-101-ko-bert-small-wiki",
+  "created_at": "2026-12-13T11:39:54.000Z",
+  "updated_at": "2026-12-13T11:40:06.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "fill-mask",
+  "library": "transformers",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "fill-mask",
+    "masked-lm",
+    "education",
+    "ko",
+    "license:cc-by-sa-4.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 11483136,
+  "parameters_human": "11.5M",
+  "storage_bytes": 45941024,
+  "storage_human": "46 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "List of films about nuclear issues - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/List_of_films_about_nuclear_issues",
+      "snippet": "The China Syndrome – this has been described as a \"gripping 1979 drama about the dangers of nuclear power\", which had an extra …Read more"
+    }
+  ]
+}

@@ -2,79 +2,87 @@
 
 ## Resumen
 
-HAKO-v2 (Hybrid Attention Kohonen Orchestrator, v2) es un modelo publicado por el usuario PowerMachine en Hugging Face. Según la model card, se trata de una evolución del HAKO-v1, generada sin modificar el paquete V1, que incorpora nuevas fuentes congeladas (GPT-2 Alpaca-GPT4, GPT-2 GQA y DINOv2-small) y un conjunto ampliado de métricas SOM (mapas autoorganizados de Kohonen), incluyendo error de cuantización, error topográfico, U-matrix, frecuencia de activación y convergencia de pesos. El modelo incluye verificaciones matemáticas en tiempo de ejecución (T-ATTVAR/Minkowski, Dirichlet eta<=2/lambda_max, cota de Rademacher, Lemma 1 BPE) y mantiene una cuantización int4 mediante el método P-DEC.
+HAKO-v2 (Hybrid Attention Kohonen Orchestrator, v2) es un artefacto publicado en Hugging Face por el usuario PowerMachine como evolución de un HAKO-v1 previo. Según la model card, no se trata de un modelo de lenguaje entrenado de forma convencional, sino de un paquete que orquesta fuentes congeladas (GPT-2 Alpaca-GPT4, GPT-2 GQA y DINOv2-small) junto con un mapa autoorganizado de Kohonen (SOM) del que se extraen métricas como error de cuantización, error topográfico, U-matrix, frecuencia de activación y convergencia de pesos. La entrada documentada es un comando de ejecución (`python3 -m hako_v2.run_v2 --start 0`) y la salida se describe como telemetría en formato JSONL con cinco flujos.
 
-El repositorio tiene un tamaño de 0,1 GB, lo que sugiere un modelo ligero o un adaptador basado en modelos preentrenados más grandes. No se dispone de información pública sobre el número de parámetros, la longitud de contexto, los idiomas soportados ni la licencia. La entrada se realiza mediante el comando `python3 -m hako_v2.run_v2 --start 0` y genera telemetría JSONL en cinco flujos. La documentación disponible es muy escasa y no se han publicado resultados de benchmarks ni comparativas con otros modelos.
+La relevancia del artefacto es difícil de establecer con la información disponible: no hay pipeline declarado, ni licencia, ni idiomas, ni resultados de evaluación publicados. El repositorio ocupa 0,1 GB y no registra descargas ni likes en el momento de la consulta, lo que sugiere un proyecto experimental de autor individual más que un modelo listo para producción.
+
+Esta ficha se limita a reflejar lo que la model card declara explícitamente. Cualquier dato no presente en esa información se marca como no disponible, y no se infieren capacidades generativas a partir de la mención de GPT-2 o DINOv2 como fuentes congeladas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: atención + mapas autoorganizados de Kohonen (SOM) |
+| Arquitectura | Híbrida según el autor: fuentes congeladas (GPT-2 Alpaca-GPT4, GPT-2 GQA, DINOv2-small) combinadas con un mapa autoorganizado de Kohonen (SOM); no se detalla el mecanismo de atención ni la composición exacta |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica si es MoE) |
+| Parametros activos | no disponible (no se declara arquitectura MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int4 (método P-DEC) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | int4 (mencionada como "P-DEC", sin más detalle) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 0,1 GB, sin especificar) |
+| Formato de pesos | no disponible (el repositorio se describe como paquete ejecutable, no se listan safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe HAKO-v2 como un "Hybrid Attention Kohonen Orchestrator", lo que indica una arquitectura que combina mecanismos de atención con mapas autoorganizados de Kohonen, una red neuronal no supervisada típicamente usada para clustering y visualización de datos de alta dimensión. El modelo utiliza fuentes congeladas: GPT-2 Alpaca-GPT4 y GPT-2 GQA como módulos de lenguaje, y DINOv2-small como módulo de visión. Esto sugiere un enfoque multi-modal o multi-fuente, aunque no se detalla cómo se integran estos componentes.
+La model card describe HAKO-v2 como una evolución del HAKO-v1 "sin modificar el paquete V1", añadiendo nuevas fuentes congeladas: GPT-2 ajustado sobre Alpaca-GPT4, GPT-2 con atención GQA y DINOv2-small. Sobre esas fuentes se calculan métricas completas de un SOM: error de cuantización (QE), error topográfico, U-matrix, frecuencia de activación y convergencia de pesos. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; tampoco se describe con precisión cómo se combinan las representaciones de las fuentes congeladas con el SOM.
 
-No se aporta información sobre el conjunto de datos de entrenamiento, el número de tokens procesados, ni si se aplicaron técnicas de RLHF o DPO. Se mencionan verificaciones matemáticas en runtime (T-ATTVAR/Minkowski, Dirichlet eta<=2/lambda_max, cota de Rademacher, Lemma 1 BPE), lo que apunta a un énfasis en la robustez teórica y la validación formal durante la ejecución. La cuantización int4 mediante P-DEC se mantiene de la versión anterior, lo que sugiere un foco en eficiencia de memoria y despliegue en entornos con recursos limitados.
+El aspecto técnico más distintivo declarado son las "verificaciones matemáticas en runtime": comprobación T-ATTVAR con norma de Minkowski, condición de Dirichlet sobre eta (eta <= 2) y lambda_max, cota de Rademacher y el Lemma 1 relativo a BPE. Se mantiene la cuantización int4 del paquete anterior. La ejecución se realiza mediante el módulo `hako_v2.run_v2` con el argumento `--start 0`, y la salida es telemetría en JSONL estructurada en cinco flujos. No hay información sobre innovaciones de decodificación, atención lineal ni esquemas de inferencia especulativa.
 
 ## Capacidades
 
-- Generación de texto y razonamiento basado en los modelos GPT-2 congelados (Alpaca-GPT4 y GQA), aunque no se especifican las capacidades exactas.
-- Procesamiento de información visual mediante DINOv2-small, lo que podría permitir tareas de visión o integración multimodal.
-- Orquestación mediante mapas de Kohonen para organización y agrupación de representaciones internas.
-- Verificación matemática en tiempo de ejecución de propiedades como la convergencia de pesos y la cota de Rademacher, lo que puede aportar garantías formales adicionales.
-- Telemetría JSONL en cinco flujos, que facilita el monitoreo y el análisis de comportamiento del modelo.
-- No se documenta soporte para tool calling, agentes o razonamiento multi-paso.
+- Ejecución de un pipeline de orquestación con fuentes congeladas mediante el comando `python3 -m hako_v2.run_v2 --start 0`.
+- Cálculo de métricas SOM: error de cuantización, error topográfico, U-matrix, frecuencia de activación y convergencia de pesos.
+- Verificaciones matemáticas en tiempo de ejecución: T-ATTVAR/Minkowski, condición de Dirichlet (eta <= 2, lambda_max), cota de Rademacher y Lemma 1 de BPE.
+- Emisión de telemetría en JSONL con cinco flujos.
+- Cuantización int4 aplicada al paquete (P-DEC).
+- Generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes o capacidades multilingües: no disponible; la model card no las declara para HAKO-v2 como tal.
 
 ## Casos de uso
 
-Dada la escasez de información pública, los casos de uso son hipotéticos y deben tomarse con cautela:
-
-- Investigación en modelos híbridos: HAKO-v2 puede servir como banco de pruebas para arquitecturas que combinan atención con mapas autoorganizados, útil para estudiar la interacción entre mecanismos supervisados y no supervisados.
-- Experimentación con verificación formal en modelos de lenguaje: las comprobaciones matemáticas en runtime permiten validar propiedades como la convergencia o la cota de Rademacher, lo que puede interesar a investigadores en IA confiable.
-- Prototipado de sistemas multimodales ligeros: al integrar GPT-2 y DINOv2-small con cuantización int4, podría explorarse su uso en entornos con recursos limitados para tareas que combinen texto e imagen.
-- Análisis de telemetría y monitoreo: los cinco flujos JSONL facilitan el seguimiento detallado del comportamiento del modelo, útil para depuración y estudios de interpretabilidad.
-- Educación y divulgación: como modelo pequeño (0,1 GB), puede utilizarse en cursos sobre arquitecturas alternativas o sobre SOM aplicados al procesamiento del lenguaje.
-- Desarrollo de herramientas de orquestación de modelos: el enfoque de "orquestador" sugiere posibles aplicaciones en sistemas que coordinan múltiples modelos base congelados.
+- Reproducción de experimentos de agrupamiento topológico: ejecutar el paquete con `--start 0` y analizar las métricas SOM (QE, error topográfico, U-matrix) para estudiar cómo se organizan las representaciones de las fuentes congeladas.
+- Auditoría de estabilidad numérica: las verificaciones en runtime (Minkowski, Dirichlet, Rademacher) permiten comprobar condiciones matemáticas durante la ejecución y detectar configuraciones que las incumplan.
+- Investigación sobre cuantización int4: el paquete mantiene una ruta de cuantización declarada, útil para comparar comportamiento antes y después de cuantizar en un entorno controlado.
+- Docencia y divulgación de SOM: las métricas de frecuencia de activación y convergencia de pesos sirven como material didáctico para explicar mapas autoorganizados con datos reales de modelos congelados.
+- Instrumentación y observabilidad: la telemetría JSONL de cinco flujos puede ingerirse en herramientas de análisis de logs para construir paneles de seguimiento de experimentos.
+- Comparación de fuentes congeladas: al incluir GPT-2 Alpaca-GPT4, GPT-2 GQA y DINOv2-small, el pipeline permite contrastar el comportamiento del SOM frente a representaciones de distinta naturaleza (texto instruccional, texto con GQA y visión).
+- Prototipado de orquestadores híbridos: sirve como base para quienes quieran experimentar con la combinación de modelos congelados y componentes no neuronales, siempre que asuman la ausencia de licencia y documentación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas como MMLU, HumanEval, GSM8K ni comparativas con otros modelos. Tampoco se encuentran referencias externas que reporten rendimiento de HAKO-v2.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 0,1 GB, lo que sugiere que el modelo es muy ligero y podría ejecutarse en CPU o en GPUs de gama baja.
-- Cuantización int4: reduce aún más los requisitos de memoria, aunque no se especifica el número de parámetros reales.
-- VRAM estimada: no disponible con precisión, pero por el tamaño del repo, probablemente menos de 1 GB en cuantización int4.
-- GPU recomendada: no disponible. Podría funcionar en GPUs como RTX 3060 o inferiores, o incluso en CPU con suficiente RAM.
-- Opciones de despliegue: no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI. El comando de entrada sugiere un uso directo mediante Python.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible. El tamaño del repositorio (0,1 GB) no permite inferir la VRAM necesaria, ya que el paquete referencia fuentes congeladas cuyo peso no se declara.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; el único modo de ejecución descrito es el módulo Python `hako_v2.run_v2`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable. El modelo no tiene datos públicos de parámetros, contexto ni rendimiento. Las búsquedas web no arrojaron referencias directas a HAKO-v2 de PowerMachine. Se recomienda tratar este modelo como experimental y sin validación externa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HAKO-v2 (PowerMachine) | no disponible | no disponible | sin benchmarks publicados | no disponible | Hugging Face, 0 descargas |
+| HAKO-v1 (PowerMachine) | no disponible | no disponible | no disponible | no disponible | referenciado en la model card de v2 |
+| GPT-2 (OpenAI) | 124M–1.5B según variante | 1024 tokens | benchmarks públicos de la familia GPT-2 | MIT (variante original) | pesos públicos |
+| DINOv2-small (Meta) | ~22M | no aplica (visión) | benchmarks públicos de DINOv2 | Apache 2.0 (según versión) | pesos públicos |
+
+La comparación es solo orientativa: HAKO-v2 no es un modelo generativo entrenado de forma independiente, sino un orquestador sobre fuentes congeladas, por lo que las métricas de unos y otros no son directamente equiparables.
 
 ## Limitaciones y advertencias
 
-- Información extremadamente limitada: no se conocen parámetros, contexto, licencia, idiomas ni datos de entrenamiento.
-- La model card está escrita en portugués y carece de detalles técnicos suficientes para evaluar su idoneidad en producción.
-- No hay benchmarks publicados, por lo que el rendimiento real es desconocido.
-- La licencia no está especificada, lo que impide conocer si es apto para uso comercial o si tiene restricciones.
-- Al basarse en GPT-2, puede heredar sesgos y limitaciones de ese modelo base, incluyendo riesgo de alucinaciones y sesgos de género, raza o ideología.
-- La integración de DINOv2-small sugiere capacidades visuales, pero no se documenta cómo se combinan las modalidades ni qué tareas concretas soporta.
-- El tamaño del repositorio (0,1 GB) podría indicar que se trata de un adaptador o un conjunto de pesos parciales, no de un modelo completo autocontenido.
-- No se proporcionan instrucciones claras de despliegue ni requisitos de dependencias más allá del comando de ejecución.
+- Ausencia total de licencia declarada: no se puede asumir permiso de uso comercial, modificación ni redistribución.
+- No hay pipeline, idiomas ni formato de pesos documentados, lo que impide evaluar su idoneidad para tareas de generación estándar.
+- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni de validación por terceros.
+- La model card está redactada en portugués y con un estilo muy compacto; varias afirmaciones (P-DEC, T-ATTVAR, Lemma 1 BPE) no se explican ni se referencian a publicaciones.
+- El paquete referencia pesos de terceros (GPT-2 Alpaca-GPT4, GPT-2 GQA, DINOv2-small) cuyas licencias propias deben verificarse por separado antes de cualquier uso.
+- El repositorio es pequeño (0,1 GB), lo que sugiere que no contiene pesos completos de los modelos citados; el funcionamiento puede depender de descargas externas no documentadas.
+- No hay información sobre sesgos, tasas de alucinación ni robustez multilingüe.
+- Riesgo de sobreinterpretación: la mención de GPT-2 y DINOv2 no implica que HAKO-v2 herede sus capacidades generativas o de visión.
+- No se documentan requisitos de hardware ni tiempos de ejecución, por lo que la reproducibilidad no está garantizada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/PowerMachine/HAKO-v2
-- Repositorio de GitHub "hako" (posiblemente relacionado, sin confirmar): https://github.com/mithraeums/hako
-- Otros enlaces de la búsqueda web no están directamente relacionados con este modelo (modelos de voz RVC, líder de benchmarks, documentación de PixAI, HakkoAI).
+- Perfil del autor: https://huggingface.co/PowerMachine
+- Paper, blog, repositorio de código o demo: no disponible en la información proporcionada.

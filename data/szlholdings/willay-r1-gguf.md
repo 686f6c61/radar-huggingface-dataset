@@ -1,88 +1,71 @@
 # SZLHOLDINGS/willay-r1-GGUF
 
 ## Resumen
+willay-r1-GGUF es la versión cuantizada en formato GGUF (Q4_K_M) del modelo SZLHOLDINGS/willay-r1, publicada por el mismo autor (SZLHOLDINGS) como parte de su "estate acceleration campaign 1", ejecutada sobre un clúster de GPUs A6000. El artefacto está pensado para ejecutarse directamente en llama.cpp y en cualquier runtime compatible con GGUF (LM Studio, Ollama, text-generation-webui, mlc-llm), sin necesidad de infraestructura de GPU dedicada. El modelo base cuenta con 494.032.768 parámetros (aproximadamente 494 millones), lo que lo sitúa en la categoría de modelos pequeños.
 
-willay-r1-GGUF es un artefacto de cuantizacion en formato GGUF del modelo SZLHOLDINGS/willay-r1, publicado por el propio autor (SZLHOLDINGS) bajo licencia Apache 2.0. Se trata de una conversion a Q4_K_M de 4 bits orientada a ejecucion en llama.cpp y en cualquier runtime compatible con GGUF (LM Studio, Ollama, text-generation-webui, mlc-llm). El repositorio ocupa 0,4 GB y el modelo cuenta con 494.032.768 parametros segun los datos de safetensors.
+El modelo resuelve el problema de desplegar un modelo de generación de texto conversacional en entornos con recursos limitados, ofreciendo una reducción de tamaño de aproximadamente 4x respecto a fp16 a cambio de una pequeña pérdida de precisión. La cuantización Q4_K_M es el punto estándar de equilibrio calidad/tamaño dentro de la familia de cuantizaciones K-quant de 4 bits.
 
-El modelo pertenece a la categoria de generacion de texto conversacional y esta etiquetado dentro del ecosistema interno "szl-estate" del autor. La model card es deliberadamente escueta en cuanto a capacidades: no declara arquitectura, idiomas, datos de entrenamiento ni resultados de evaluacion, y el propio autor indica que no se ha publicado ningun "receipt" de evaluacion por cuantizacion. Se trata, por tanto, de un artefacto de distribucion mas que de una ficha tecnica completa.
-
-Su relevancia actual es limitada pero concreta: permite ejecutar un modelo de ~494 M de parametros en hardware de consumo con un footprint de aproximadamente 0,3-0,4 GB en disco, lo que lo hace util para prototipado local, pruebas de pipelines GGUF y despliegues de baja latencia en entornos con recursos restringidos. Quien necesite garantias de calidad debera evaluar el artefacto contra el adaptador de origen antes de usarlo en produccion.
+Es relevante ahora porque permite ejecutar inferencia local en hardware de consumo y porque el autor mantiene una doctrina de "verdad medida" (measured truth doctrine), publicando los límites honestos del artefacto: no se ha publicado ninguna evaluación específica de esta cuantización, por lo que se recomienda validar contra el adaptador original antes de cualquier afirmación de calidad en producción. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 494.032.768 (segun safetensors del modelo de origen) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el ejemplo de quickstart usa `-c 8192`, pero no se confirma como contexto nativo) |
-| Tipos de cuantizacion | Q4_K_M (4 bits, K-quant medium); el autor menciona fp16 como referencia del modelo de origen |
+| Arquitectura | no disponible (modelo base de 494 M de parámetros; arquitectura no especificada en la información) |
+| Parametros totales | 494.032.768 |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (el ejemplo de quickstart usa `-c 8192`, pero no se confirma como contexto nativo del modelo) |
+| Tipos de cuantizacion | Q4_K_M (4-bit K-quant medium); disponible en formato GGUF |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (unico artefacto publicado en este repo) |
+| Formato de pesos | GGUF (artefacto cuantizado); el modelo base se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
+No se dispone de información sobre la arquitectura interna del modelo base (transformer, MoE, SSM u otra), ni sobre el volumen de tokens de entrenamiento, la composición del dataset o si se aplicaron técnicas de RLHF/DPO. La model card del artefacto GGUF no incluye detalles arquitectónicos ni de entrenamiento; se limita a documentar la procedencia de la cuantización (campaña de aceleración sobre clúster A6000, fecha 2026-12-02) y a preservar el banner original del modelo base.
 
-No se dispone de informacion sobre la arquitectura del modelo de origen (transformer, MoE, SSM o hibrida). La model card no describe capas, atencion, normalizacion ni ningun detalle estructural. Tampoco se documenta el proceso de entrenamiento: no hay datos sobre numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO, SFT) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
-
-Lo unico verificable es el proceso de cuantizacion: el artefacto se genero como Q4_K_M durante la "estate acceleration campaign 1" sobre un cluster "Massed A6000" el 2026-12-02, a partir del adaptador de origen SZLHOLDINGS/willay-r1. El autor indica que Q4_K_M sacrifica un margen pequeno de precision a cambio de una reduccion de tamano de aproximadamente 4x frente a fp16. No se publican detalles sobre el calibrado de la cuantizacion ni sobre la preservacion de capas sensibles.
+La innovación técnica destacable de este artefacto es la propia cuantización Q4_K_M, que reduce el tamaño del modelo aproximadamente 4x respecto a fp16 manteniendo un equilibrio razonable de calidad. No se documentan otras innovaciones como decodificación especulativa o atención lineal.
 
 ## Capacidades
-
-- Generacion de texto conversacional: el pipeline declarado es text-generation y la etiqueta "conversational" sugiere uso en dialogos multi-turno, aunque no se detallan capacidades concretas.
-- Compatibilidad con runtimes GGUF: funciona en llama.cpp, LM Studio, Ollama, text-generation-webui y mlc-llm.
-- Servidor compatible con OpenAI: el quickstart con `llama-server` expone un endpoint `/v1` que permite integrarlo con clientes OpenAI-compatibles.
-- Tool calling / function calling: no disponible (no se menciona en la model card).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
-- Razonamiento, codigo y matematicas: no se declaran capacidades especificas; el tamano del modelo (~494 M parametros) sugiere un alcance limitado en tareas complejas.
+- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Ejecución en llama.cpp y runtimes compatibles con GGUF (LM Studio, Ollama, text-generation-webui, mlc-llm).
+- Compatibilidad con endpoints OpenAI (`endpoints_compatible`), lo que permite servir el modelo mediante una API estilo OpenAI.
+- Capacidades multilingües: no disponibles (no se especifican idiomas).
+- Tool calling / function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades especiales (thinking mode, visión, audio): no documentadas.
 
 ## Casos de uso
-
-- Prototipado local de pipelines GGUF: sirve para validar integraciones con llama.cpp, LM Studio u Ollama antes de escalar a modelos mayores, gracias a su tamano reducido (0,4 GB) y a su licencia permisiva.
-- Servidor de inferencia ligero compatible con OpenAI: usando `llama-server -m willay-r1-GGUF-Q4_K_M.gguf -c 8192`, se puede levantar un endpoint `/v1` en una maquina modesta para pruebas de integracion de clientes que esperan la API de OpenAI.
-- Aplicaciones de baja latencia en CPU: con ~494 M parametros cuantizados a 4 bits, el modelo puede ejecutarse en CPU con latencias interactivas, adecuado para demos o entornos sin GPU.
-- Generacion de texto conversacional basica: para asistentes simples o respuestas de formato corto donde no se requiera razonamiento profundo ni conocimiento factual fiable.
-- Evaluacion comparativa de cuantizaciones: util como caso de estudio para medir la degradacion de Q4_K_M frente a fp16 en tareas concretas, tal como sugiere el propio autor ("benchmark the quantized artifact against the source adapter on your own gates").
-- Despliegue en dispositivos de borde: su tamano permite incluirlo en imagenes de contenedor pequenas o en entornos con almacenamiento y RAM limitados, siempre que se acepten sus limitaciones de calidad.
-- Pruebas de regresion en CI: se puede integrar en pipelines de test para verificar que los cambios en el codigo de inferencia no rompen la carga del GGUF ni la API compatible.
+- Prototipado local de chatbots: al ser un modelo de ~494 M de parámetros cuantizado a Q4_K_M, puede ejecutarse en un portátil o estación de trabajo sin GPU dedicada, lo que permite iterar sobre prompts y flujos conversacionales antes de escalar a un modelo mayor.
+- Servicio de inferencia ligero con API OpenAI: el quickstart con `llama-server` expone un endpoint `/v1` compatible con clientes OpenAI, adecuado para integrar el modelo en aplicaciones existentes sin cambiar el código de cliente.
+- Pruebas de integración en pipelines de CI/CD: el tamaño reducido del artefacto (0,4 GB de repositorio) facilita incluirlo en imágenes de contenedor o entornos de test para validar flujos de generación de texto de extremo a extremo.
+- Generación de texto en dispositivos con recursos limitados: la cuantización Q4_K_M permite desplegar el modelo en Raspberry Pi, mini-PC o entornos edge donde un modelo fp16 no cabría.
+- Evaluación comparativa de cuantizaciones: sirve como artefacto de referencia para medir la degradación de calidad de Q4_K_M frente al adaptador original en tareas concretas, tal como recomienda la propia model card.
+- Demostraciones y entornos educativos: su pequeño tamaño y su licencia Apache 2.0 permiten usarlo en talleres, cursos y demos sin restricciones de uso comercial.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no existe un "receipt" de evaluacion por cuantizacion para este artefacto y recomienda evaluarlo contra el adaptador de origen antes de emitir cualquier afirmacion de calidad de despliegue.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no existe un "per-quant eval receipt" para este artefacto y recomienda evaluar la cuantización contra el adaptador original antes de hacer afirmaciones de calidad de despliegue.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 0,3-0,5 GB en Q4_K_M (el repo pesa 0,4 GB); en fp16 el modelo de origen rondaria 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM libre; no se requiere hardware de gama alta. Funciona en GTX 1050, RTX 3050, RTX 4090, A100 o H100 sin problema, aunque el hardware de gama alta estara infrautilizado.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en iGPU con memoria compartida suficiente.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), LM Studio, Ollama, text-generation-webui, mlc-llm y cualquier runtime compatible con GGUF. El endpoint `/v1` de `llama-server` permite integracion con clientes OpenAI.
-- Latencia y throughput estimados: no disponibles. Dado el tamano, se espera una latencia baja en CPU y muy baja en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño del repositorio (0,4 GB) y los 494 M de parámetros en Q4_K_M, el artefacto ocupa del orden de unos cientos de MB, por lo que cabría en GPUs de consumo con 4 GB o menos, aunque no se confirma en la información.
+- GPU recomendadas: no especificadas; la campaña de cuantización se ejecutó en un clúster de A6000, pero eso corresponde al proceso de cuantización, no a la inferencia.
+- ¿Cabe en GPU de consumo? Probablemente sí, dado el tamaño del artefacto, pero no se dispone de confirmación oficial.
+- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, Ollama, text-generation-webui, mlc-llm, y cualquier runtime compatible con GGUF y con endpoints OpenAI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-
-No se dispone de informacion suficiente para establecer una comparativa fiable: la model card no declara arquitectura, contexto, rendimiento ni idiomas, y no se identifican en la informacion proporcionada modelos directamente comparables de la misma familia o categoria. Se indica "no disponible".
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
-|---|---|---|---|---|---|
-| willay-r1-GGUF | 494 M | no disponible | Apache 2.0 | GGUF Q4_K_M | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información suficiente sobre modelos comparables de la misma categoría (modelos conversacionales de ~500 M de parámetros) en la información proporcionada. Se indica "no disponible".
 
 ## Limitaciones y advertencias
-
-- Ausencia de evaluacion: no hay benchmarks ni "receipt" de calidad para el artefacto cuantizado; el autor recomienda evaluarlo contra el adaptador de origen antes de usarlo en produccion.
-- Perdida de precision por cuantizacion: Q4_K_M introduce un margen de error frente a fp16; para casos sensibles a la precision, el autor sugiere usar el adaptador de origen.
-- Sesgos conocidos: no disponibles; no se documenta el dataset de entrenamiento ni procesos de alineacion.
-- Riesgo de alucinacion: no cuantificado, pero esperable en un modelo de ~494 M parametros sin datos de evaluacion publicados.
-- Limitaciones de contexto e idioma: no se declaran idiomas soportados ni longitud de contexto nativa; el valor de 8192 del quickstart es solo un ejemplo de configuracion, no una garantia.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se declaran restricciones adicionales.
-- Madurez del artefacto: el repositorio tiene pocas descargas (602) y cero "likes", y la model card ha sido ampliada en varias pasadas sin anadir informacion tecnica sustantiva; conviene tratarlo como un artefacto experimental.
-- Trazabilidad limitada: la documentacion remite a un ledger de "receipts" interno del autor (SZLHOLDINGS/wave-logs) que no se ha verificado en esta ficha.
+- No se ha publicado ninguna evaluación específica de esta cuantización; la model card advierte que hay que evaluar el artefacto contra el adaptador original antes de afirmar calidad de despliegue.
+- Q4_K_M sacrifica un pequeño margen de precisión a cambio de una reducción de tamaño de aproximadamente 4x respecto a fp16; para casos críticos de precisión, la propia card recomienda usar el adaptador original.
+- Idiomas soportados no documentados; riesgo de comportamiento deficiente en castellano u otros idiomas no confirmados.
+- Longitud de contexto nativa no confirmada; el valor `-c 8192` del quickstart es un parámetro de servidor, no una especificación del modelo.
+- Riesgo de alucinación y sesgos: no documentados, pero inherentes a modelos de generación de texto de este tamaño.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda conservar los avisos de licencia y procedencia.
+- El modelo base tiene solo ~494 M de parámetros, por lo que su capacidad de razonamiento complejo, código y matemáticas es limitada en comparación con modelos de mayor escala.
 
 ## Enlaces
-
 - Hugging Face (artefacto GGUF): https://huggingface.co/SZLHOLDINGS/willay-r1-GGUF
-- Modelo de origen: https://huggingface.co/SZLHOLDINGS/willay-r1
-- Ledger de receipts (wave-logs): https://huggingface.co/datasets/SZLHOLDINGS/wave-logs
-- Home de receipts del estate: https://huggingface.co/SZLHOLDINGS/salad-flagship54-v1/tree/main/receipts
+- Modelo base: https://huggingface.co/SZLHOLDINGS/willay-r1
+- Receipts ledger (wave-logs mesh): https://huggingface.co/datasets/SZLHOLDINGS/wave-logs
+- Estate receipts home: https://huggingface.co/SZLHOLDINGS/salad-flagship54-v1/tree/main/receipts

@@ -2,83 +2,85 @@
 
 ## Resumen
 
-SpatialHub/sam-onnx es un export del modelo Segment Anything Model (SAM) de Meta en formato ONNX, publicado por el usuario SpatialHub. SAM es un sistema de segmentación de imágenes basado en prompts que permite segmentar cualquier objeto de una imagen mediante puntos, cajas o texto. El formato ONNX facilita la inferencia en una amplia variedad de plataformas que soporten ONNX Runtime, incluyendo CPU, GPU y dispositivos periféricos.
+SAM ONNX es una distribucion en formato ONNX del modelo Segment Anything (SAM), un modelo fundacional de segmentacion de imagenes desarrollado originalmente por Meta AI y publicado en el paper arXiv:2304.02643. Este repositorio, mantenido por SpatialHub, no introduce pesos nuevos: empaqueta los pesos oficiales de SAM convertidos a grafos ONNX y desacoplados en dos componentes independientes, un codificador de imagen y un decodificador de mascaras, lo que permite ejecutar la inferencia sin dependencias de PyTorch.
 
-El repositorio contiene los pesos del modelo en formato ONNX (1.6 GB), lo que indica que probablemente incluye el image encoder completo, además del prompt encoder y el mask decoder. La licencia Apache 2.0 permite uso comercial sin restricciones significativas. La ausencia de una model card detallada en Hugging Face limita la información disponible sobre la configuración exacta del modelo, pero los resultados de búsqueda confirman que se trata de un export de SAM, posiblemente vinculado a la librería `spatialhub` publicada en PyPI.
+La relevancia de esta distribucion es practica: el codificador de imagen, que es la parte computacionalmente cara, se ejecuta una sola vez por imagen, mientras que el decodificador ligero puede invocarse repetidamente de forma interactiva con distintos prompts de punto sobre CPU o GPU. Esto habilita flujos de segmentacion interactiva y generacion automatica de mascaras (AMG) en entornos de despliegue donde instalar el stack completo de PyTorch no es deseable, como servicios en contenedores ligeros o aplicaciones de escritorio.
+
+El repositorio ofrece tres variantes de backbone (ViT-Base, ViT-Large y ViT-Huge) en pares de ficheros encoder/decoder. El tamano total del repositorio es de 4,2 GB y la licencia es Apache 2.0, heredada del proyecto original. No se trata de un modelo de lenguaje: no genera texto ni soporta instrucciones en lenguaje natural, sino que produce mascaras de segmentacion a partir de prompts geometricos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Segment Anything Model (SAM) - Transformer basado en ViT para el image encoder, decoder ligero para prompt y mascara |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no textual) |
-| Tipos de cuantizacion | no disponible (formato ONNX, no se indican cuantizaciones) |
-| Idiomas soportados | no disponible (modelo de vision, no linguistico) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (repo de 1.6 GB) |
+| Arquitectura | Vision Transformer (ViT) con encoder de imagen y decoder de mascaras desacoplados; grafos ONNX independientes |
+| Parametros totales | No disponible en la informacion proporcionada (tres variantes: ViT-Base, ViT-Large y ViT-Huge) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de vision; sin ventana de contexto textual) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (los ficheros se distribuyen como grafos ONNX) |
+| Idiomas soportados | No disponible (modelo de vision, no procesa lenguaje) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (encoder y decoder separados por variante: `vit_b_encoder.onnx`, `vit_b_decoder.onnx`, `vit_l_*`, `vit_h_*`) |
 
 ## Arquitectura y entrenamiento
 
-SAM (Segment Anything Model) es un modelo de segmentacion de imagenes desarrollado por Meta AI. Su arquitectura consta de tres componentes principales: un image encoder basado en Vision Transformer (ViT) pre-entrenado con MAE (Masked Autoencoder), un prompt encoder que codifica puntos, cajas o mascaras como prompts, y un mask decoder ligero que genera mascaras de segmentacion a partir de la combinacion del embedding de la imagen y los prompts. El modelo fue entrenado con el dataset SA-1B, que contiene mas de 1.000 millones de mascaras sobre 11 millones de imagenes. El export ONNX disponible en este repositorio corresponde a la version original de SAM (no SAM-2 ni MobileSAM).
+La arquitectura subyacente es la de Segment Anything: un codificador de imagen basado en Vision Transformer que produce una representacion densa de la imagen, y un decodificador de mascaras ligero que recibe esa representacion junto con los prompts (puntos, cajas o mascaras) y genera las mascaras correspondientes. En esta distribucion, ambos componentes se exportan como grafos ONNX separados, de modo que el coste de codificacion se amortiza entre multiples consultas al decodificador sobre la misma imagen.
 
-El export ONNX permite ejecutar el modelo sin depender de PyTorch, usando ONNX Runtime. Segun el notebook oficial de Meta, el prompt encoder y el mask decoder son muy ligeros, lo que permite una computacion eficiente de la mascara dado el prompt del usuario. El tamano del repo (1.6 GB) sugiere que el export incluye tambien el image encoder completo, que es la parte mas pesada del modelo.
+No se dispone en la informacion proporcionada de detalles sobre el dataset de entrenamiento (el paper original emplea el conjunto SA-1B), el numero de tokens o imagenes vistas, ni sobre si hubo etapas de ajuste adicionales. Tampoco se documentan innovaciones de inferencia mas alla del desacoplamiento encoder/decoder y la exportacion a ONNX, que es la aportacion principal de este repositorio frente a los pesos originales. El autor remite a la cita original de Kirillov et al. (2023) para el trabajo academico.
 
 ## Capacidades
 
-- Segmentacion de imagenes basada en prompts: puede segmentar cualquier objeto de una imagen a partir de puntos (positivos/negativos), cajas delimitadoras o mascaras aproximadas.
-- Generacion de mascaras de segmentacion con resolucion configurable (por defecto 1024x1024).
-- Inferencia en CPU o GPU mediante ONNX Runtime, lo que facilita el despliegue en entornos sin frameworks de deep learning pesados.
-- Compatibilidad con el ecosistema de la libreria `spatialhub` de PyPI, que proporciona una API Python simple para inferencia.
-- Capacidad de exportar el modelo a ONNX para plataformas moviles, edge o web (via ONNX.js).
-- No soporta tool calling, agentes ni texto; es exclusivamente un modelo de vision.
+- Segmentacion de imagenes con prompts: genera mascaras a partir de puntos, cajas o mascaras de entrada.
+- Generacion automatica de mascaras (AMG): propone mascaras de instancia sobre una rejilla uniforme de puntos, configurable mediante el parametro `points_per_side`.
+- Segmentacion interactiva: el decodificador ligero permite refinar mascaras de forma iterativa sin recalcular el codificador de imagen.
+- Ejecucion sin PyTorch: los grafos ONNX se ejecutan con runtimes de inferencia estandar en CPU y GPU.
+- Tres niveles de capacidad y coste: ViT-Base para menor huella de memoria y mayor throughput, ViT-Large como equilibrio, ViT-Huge para maxima fidelidad de segmentacion.
+- Integracion con la libreria `spatialhub`, que expone una API de alto nivel para generacion de mascaras y visualizacion de resultados.
+- No soporta tool calling, agentes, razonamiento multi-step, procesamiento de lenguaje natural, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- **Segmentacion de objetos en imagenes medicas**: el modelo puede segmentar organos o lesiones en radiografias o tomografias, usando puntos de referencia marcados por un profesional. La inferencia ONNX permite integrarlo en herramientas clinicas sin dependencias pesadas.
-- **Recorte de objetos para edicion de fotos**: en aplicaciones de retoque fotografico, el usuario hace clic en un objeto y el modelo genera una mascara precisa para separarlo del fondo y editarlo.
-- **Automatizacion de etiquetado de datos**: en pipelines de anotacion de datasets, el modelo puede pre-generar mascaras iniciales que un humano refina, reduciendo el tiempo de etiquetado.
-- **Sistemas de realidad aumentada**: para seleccionar y manipular objetos en tiempo real en dispositivos moviles, gracias a la eficiencia del decoder ONNX.
-- **Inspeccion industrial**: en control de calidad, el modelo segmenta defectos en piezas a partir de cajas delimitadoras predefinidas, integrado en sistemas de vision artificial en la nube o en el edge.
-- **Investigacion en vision por computador**: como punto de partida para experimentos de segmentacion de prompts, comparando con otras arquitecturas como SAM-2 o MobileSAM.
+- Segmentacion interactiva en herramientas de anotacion: el desacoplamiento encoder/decoder permite codificar la imagen una vez y responder en tiempo interactivo a cada clic del anotador, refinando la mascara sin repetir el coste del ViT.
+- Generacion automatica de mascaras para preetiquetado de datasets: ejecutar AMG con `points_per_side=32` sobre un lote de imagenes produce propuestas de instancia que luego un humano revisa, reduciendo el tiempo de anotacion en pipelines de vision por computador.
+- Despliegue en servicios sin PyTorch: al distribuirse como ONNX, el modelo puede servirse con runtimes ligeros en contenedores de imagen reducida, lo que simplifica el empaquetado y reduce la superficie de dependencias en produccion.
+- Edicion de imagen y recorte por objeto: usar prompts de punto o caja para aislar un objeto concreto y aplicar operaciones de recorte, borrado o reemplazo de fondo sobre la mascara resultante.
+- Analisis de imagenes medicas o de microscopia con segmentacion asistida: la variante ViT-Huge ofrece mayor fidelidad para contornos complejos, siempre que el caso de uso se valide con datos propios dado que el modelo no esta entrenado especificamente para esos dominios.
+- Procesamiento por lotes en CPU: la variante ViT-Base, orientada a menor huella de memoria, permite ejecutar segmentacion en servidores sin GPU para tareas de moderacion de contenido o catalogacion de imagenes donde la latencia no es critica.
+- Integracion en aplicaciones de escritorio o moviles con runtime ONNX: al no requerir PyTorch, el modelo puede embeberse en aplicaciones nativas que ya utilizan un runtime ONNX para otras tareas de vision.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo no incluye metricas de rendimiento en la model card ni en los resultados de busqueda web. Para evaluar su rendimiento, se recomienda consultar las evaluaciones oficiales de SAM en el paper original de Meta (por ejemplo, mIoU en segmentacion de objetos) o ejecutar pruebas locales con el dataset SA-1B.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de mIoU, latencia ni throughput para ninguna de las tres variantes.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: para el modelo completo (image encoder + decoder), se requieren aproximadamente 6-8 GB de VRAM en FP32 para una imagen de 1024x1024. Con cuantizacion a FP16, la VRAM se reduce a unos 3-4 GB.
-- **GPU recomendadas**: NVIDIA RTX 3060 (12 GB) o superior, A100 (40 GB) para inferencia en produccion con lotes grandes. En CPU, se puede ejecutar pero con latencia mayor.
-- **Cabe en consumer GPU**: si, en GPUs con 8 GB o mas, como RTX 2070 Super, RTX 3060 Ti, RTX 3070, etc.
-- **Opciones de despliegue**: ONNX Runtime (Python, C++, C#), ONNX.js para navegador, ONNX Runtime Mobile para Android/iOS, y vLLM no aplica (modelo de vision). Tambien se puede usar la libreria `spatialhub` de PyPI.
-- **Latencia y throughput**: no disponible en la informacion. Depende de la GPU y del tamaño de la imagen; en una RTX 4090, el image encoder tarda ~50-100 ms, y el decoder ~1-5 ms.
+- VRAM estimada: no disponible de forma explicita. Como referencia de orden de magnitud, el repositorio completo ocupa 4,2 GB e incluye las seis variantes; la variante ViT-Huge es la de mayor huella y ViT-Base la menor, pero no se documentan cifras de memoria en inferencia.
+- GPU recomendadas: no especificadas en la informacion proporcionada. El autor indica soporte de ejecucion en CPU y GPU a traves de runtimes ONNX.
+- GPU de consumo: no se confirma que variante cabe en que GPU consumer; la model card solo indica que ViT-Base esta optimizada para reducir la huella de memoria y aumentar el throughput.
+- Opciones de despliegue: runtime ONNX (CPU o GPU) y la libreria Python `spatialhub`, que es la via recomendada por el autor. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de vision de este tipo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| SAM (original) | ViT-H | ~636 M | - | Apache-2.0 | PyTorch | Repo oficial de Meta |
-| SAM-2 | ViT-H (mejorado) | ~2.4 B | - | Apache-2.0 | PyTorch | Repo oficial de Meta |
-| MobileSAM | ViT-Tiny | ~40 M | - | Apache-2.0 | PyTorch, ONNX | Repo oficial |
-| **SpatialHub/sam-onnx** | SAM (ViT) | no disponible | - | Apache-2.0 | ONNX | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SAM ONNX (SpatialHub) | No disponible (ViT-B/L/H) | No aplica | Sin benchmarks publicados en la informacion disponible | Apache 2.0 | ONNX en Hugging Face, via libreria `spatialhub` |
+| SAM original (Meta AI) | No disponible en la informacion proporcionada | No aplica | Metricas en el paper arXiv:2304.02643 | Apache 2.0 | Pesos originales en PyTorch |
+| SAM 2 | No disponible | No aplica | No disponible | No disponible | No disponible |
 
-Nota: SAM-2 y MobileSAM son alternativas mas recientes o ligeras. MobileSAM es mucho mas pequeño y adecuado para edge, mientras que SAM-2 ofrece mejor rendimiento en video. Este modelo no ofrece informacion de parametros, pero el tamano del repo sugiere que es el SAM original completo.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas. La diferencia funcional principal frente a los pesos originales de SAM es el formato ONNX con encoder y decoder separados y la ausencia de dependencia de PyTorch.
 
 ## Limitaciones y advertencias
 
-- **Sesgos conocidos**: SAM fue entrenado principalmente con imagenes de internet, por lo que puede tener sesgos en la segmentacion de objetos poco comunes o de ciertos grupos demograficos (por ejemplo, personas con vestimenta no occidental).
-- **Riesgo de alucinacion**: en vision, no hay alucinacion textual, pero puede generar mascaras erroneas en imagenes con objetos muy pequenos o con fondo complejo.
-- **Limitaciones de contexto**: no aplica (modelo de vision); la resolucion de imagen esta limitada a 1024x1024 (el decoder puede producir mascaras mas pequenas si la imagen es menor).
-- **Restricciones de licencia**: Apache-2.0 permite uso comercial, pero el modelo base (SAM) es de Meta; no hay restricciones conocidas mas alla de la licencia.
-- **Caveat de produccion**: el export ONNX no incluye el pipeline completo de preprocesamiento (normalizacion de imagen, etc.); debe implementarse manualmente. Ademas, el modelo no soporta video directamente; para video se requiere aplicar frame a frame.
+- No es un modelo de lenguaje: no procesa texto, no sigue instrucciones en lenguaje natural y no admite prompts conversacionales.
+- Riesgo de mascaras incorrectas en objetos con bordes ambiguos, oclusiones severas, texturas de bajo contraste o clases no representadas en el entrenamiento original; se recomienda validacion con datos propios antes de produccion.
+- Sesgos heredados del dataset de entrenamiento original (SA-1B), cuya composicion no se detalla en la informacion proporcionada; pueden aparecer diferencias de calidad entre dominios visuales.
+- No se documentan cifras de cuantizacion ni de memoria, por lo que el dimensionamiento de infraestructura debe medirse empiricamente para cada variante.
+- La licencia Apache 2.0 permite uso comercial, pero se debe conservar la atribucion y citar el trabajo original de Kirillov et al. en trabajos academicos.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se documenta validacion de la conversion ONNX frente a los pesos originales; conviene verificar la equivalencia numerica antes de adoptarlo.
+- Dependencia de la libreria `spatialhub` para la via de uso recomendada; no se documentan alternativas de carga directa con `onnxruntime` en la model card.
 
 ## Enlaces
 
-- [Hugging Face - SpatialHub/sam-onnx](https://huggingface.co/SpatialHub/sam-onnx)
-- [Colab - ONNX model example (Meta)](https://colab.research.google.com/github/facebookresearch/segment-anything/blob/main/notebooks/onnx_model_example.ipynb)
-- [Documentacion API de SAM_ONNX (Girinchutia)](https://girinchutia.github.io/SAM_ONNX/)
-- [PyPI - spatialhub](https://pypi.org/project/spatialhub/)
-- [GitHub - samexporter (vietanhdev)](https://github.com/vietanhdev/samexporter)
-- [Paper original de SAM](https://arxiv.org/abs/2304.02643)
+- Modelo en Hugging Face: https://huggingface.co/SpatialHub/sam-onnx
+- Libreria SpatialHub: https://github.com/spatialhub-ai/spatialhub
+- Paper original Segment Anything: https://arxiv.org/abs/2304.02643

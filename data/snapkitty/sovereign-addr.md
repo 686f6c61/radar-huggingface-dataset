@@ -2,75 +2,89 @@
 
 ## Resumen
 
-SnapKitty Sovereign Addr es una herramienta de software, no un modelo de inteligencia artificial. Se trata de una utilidad de línea de comandos y una biblioteca Rust desarrollada por Snapkitty para el ecosistema SnapKitty, cuyo propósito es calcular direcciones canónicas (sovereign addresses) para artefactos JSON. Resuelve el problema de la identificación determinista de artefactos: dado un mismo contenido semántico, siempre genera la misma dirección, independientemente del orden de las claves o de la forma de codificación Unicode. Su relevancia radica en proporcionar un mecanismo de direccionamiento no recursivo, verificable y con recibos WORM (write-once-read-many) para garantizar integridad y trazabilidad en sistemas distribuidos.
+`Snapkitty/sovereign-addr` no es un modelo de inteligencia artificial, sino una herramienta criptografica publicada en Hugging Face bajo el identificador `Snapkitty/sovereign-addr`. Se trata de una utilidad escrita en Rust (edicion 2021) que implementa un esquema de direccionamiento canonico de artefactos JSON para el ecosistema SnapKitty. Su funcion es transformar un artefacto JSON en una direccion determinista con prefijo `snapaddr:` seguida de un digest SHA-256 de 64 caracteres hexadecimales en minusculas, junto con un recibo WORM (write once, read many) sellado y con marca temporal.
 
-La arquitectura del software se compone de un pipeline de seis etapas: validación de admisibilidad JSON, normalización Unicode NFC, serialización canónica JSON, hash SHA-256, emisión de la dirección con prefijo `snapaddr:` y generación de un recibo WORM sellado. No se trata de un modelo con parámetros ni contexto, sino de un algoritmo determinista implementado en Rust. La versión actual está publicada en Hugging Face con identificador `Snapkitty/sovereign-addr`, aunque no se especifica licencia ni idiomas soportados.
+El problema que resuelve es la identidad estable de artefactos digitales: garantizar que el mismo contenido semantico produzca siempre los mismos bytes canonicos y, por tanto, la misma direccion, independientemente del orden de las claves o de la forma Unicode de las cadenas. Para ello aplica validacion de admisibilidad JSON, normalizacion Unicode NFC, serializacion canonica con claves ordenadas y sin espacios en blanco, y hashing SHA-256.
+
+Es relevante en contextos de trazabilidad, auditoria y verificacion de integridad de artefactos, no como modelo generativo. No dispone de parametros, ventana de contexto ni capacidades de inferencia. La informacion disponible sobre el proyecto es escasa: cero descargas y cero likes en el momento de la consulta, y la model card esta incompleta (la tabla de invariantes aparece truncada). Cualquier uso como "modelo" en el sentido de IA seria un error de categorizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Software CLI y biblioteca Rust (no es un modelo de IA) |
-| Parametros totales | no aplica (no es un modelo neuronal) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | no disponible (el README no indica idiomas; la interfaz es en ingles) |
-| Licencia | no disponible (el README menciona "Sovereign Source" pero no se detalla) |
-| Formato de pesos | no aplica (es codigo fuente Rust, no pesos) |
+| Arquitectura | No aplica (herramienta criptografica en Rust, no red neuronal) |
+| Parametros totales | No disponible (no es un modelo) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica |
+| Tipos de cuantizacion | No disponible (no aplica) |
+| Idiomas soportados | No disponible |
+| Licencia | AGPL-3.0 (segun metadatos de Hugging Face); la model card referencia ademas una "Sovereign Source" en `SOVEREIGN.md` |
+| Formato de pesos | No aplica (crate de Rust distribuido via `cargo install`) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado, sino de un programa determinista. Su arquitectura interna se describe en el README mediante un diagrama de flujo: el artefacto JSON entra en un validador de admisibilidad, luego se normaliza a Unicode NFC, se serializa con claves ordenadas y sin espacios (SnapCanonical JSON), se calcula el hash SHA-256 y se emite la dirección `snapaddr:<64 hex>`. Finalmente, se genera un recibo WORM sellado con SHA-256 y marca de tiempo. No hay fase de entrenamiento ni datos de entrenamiento; el comportamiento está definido por reglas lógicas (datalog) y código Rust.
+No hay entrenamiento ni arquitectura de red neuronal. El proyecto es una libreria y CLI en Rust que implementa un pipeline determinista de seis pasos: validacion de admisibilidad JSON mediante recorrido por etapas no recursivo, normalizacion de cadenas a Unicode NFC, serializacion JSON canonica (claves ordenadas, sin espacios en blanco), hashing SHA-256, emision de la direccion `snapaddr:<64hex>` y generacion de un recibo WORM sellado con SHA-256 y marca temporal.
 
-La innovación técnica destacable es la combinación de normalización Unicode NFC con serialización canónica para lograr invariancia ante el orden de claves y equivalencias de codificación, lo que garantiza que el mismo artefacto semántico siempre produzca la misma dirección. Además, el recibo WORM proporciona un sello de integridad a prueba de manipulaciones.
+La model card incluye reglas en sintaxis tipo Datalog que formalizan la relacion entre artefacto, admisibilidad, normalizacion, serializacion, digest y direccion, asi como la generacion del recibo y la nocion de artefacto aceptado o rechazado. El repositorio declara 12 tests en estado "passing" y un estandar de recibo denominado `SNAPKITTY-SOVEREIGN-ADDR-1` con algoritmo `snap-sha256-v1`. No se documenta composicion de dataset, tokens de entrenamiento ni tecnicas de RLHF/DPO porque no aplican.
 
 ## Capacidades
 
-- Calculo de direcciones soberanas para artefactos JSON: genera un identificador único y determinista a partir del contenido.
-- Normalizacion Unicode NFC: trata representaciones equivalentes de caracteres como el mismo artefacto.
-- Serializacion canonica JSON: ordena claves y elimina espacios para asegurar consistencia byte a byte.
-- Verificacion de direcciones: comprueba que un artefacto dado corresponde a una dirección específica.
-- Generacion de recibos WORM: produce un sello sellado con SHA-256 y timestamp para auditoría.
-- Validacion de admisibilidad JSON: rechaza artefactos no conformes antes del direccionamiento.
-- Interfaz de linea de comandos y API Rust: permite integración en scripts y aplicaciones.
-- No recursivo: el procesamiento es iterativo, evitando problemas de profundidad de pila.
+- Calculo de direcciones canonicas de artefactos JSON con prefijo `snapaddr:` y digest SHA-256 de 64 caracteres hexadecimales.
+- Invariancia frente al orden de claves: `{"b":2,"a":1}` y `{"a":1,"b":2}` producen la misma direccion.
+- Equivalencia Unicode NFC: formas precompuestas y descompuestas de una misma cadena generan la misma direccion.
+- Validacion de admisibilidad JSON con recorrido no recursivo por etapas.
+- Generacion de recibos WORM sellados con SHA-256 y marca temporal, con estado `accepted`.
+- Verificacion de direcciones y de recibos mediante API Rust (`verify_address`, `verify_receipt`).
+- Interfaz CLI con subcomandos `encode`, `receipt`, `verify` y `validate`.
+- API Rust publica con funciones `sovereign_address`, `sovereign_address_bytes`, `canonical_bytes`, `worm_receipt`, `verify_address` y `verify_receipt`.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues en el sentido de un modelo de lenguaje.
 
 ## Casos de uso
 
-- Registro de artefactos en sistemas de almacenamiento distribuido: usar `snapaddr encode` para asignar una dirección única a cada documento JSON, garantizando que versiones idénticas compartan la misma dirección y facilitando la deduplicación.
-- Verificacion de integridad en pipelines de datos: integrar `snapaddr verify` en procesos de ingesta para confirmar que un artefacto no ha sido alterado desde su creación, comparando la dirección calculada con la almacenada.
-- Auditoria de trazas en sistemas WORM: generar recibos con `snapaddr receipt` para cada operación de escritura, proporcionando evidencia criptográfica de que un artefacto fue aceptado en un momento dado.
-- Gestion de metadatos en entornos regulatorios: usar la normalización NFC y la serialización canónica para asegurar que documentos con variaciones de codificación (por ejemplo, acentos compuestos o precompuestos) se traten como equivalentes, simplificando el cumplimiento normativo.
-- Integracion en herramientas de CI/CD: invocar la biblioteca Rust desde un pipeline para validar que los artefactos generados (por ejemplo, manifiestos de configuración) mantienen direcciones estables entre builds.
-- Construccion de sistemas de referencia entre nodos: emplear las direcciones soberanas como identificadores globales en redes peer-to-peer, donde la determinismo permite que cualquier nodo calcule la misma dirección sin necesidad de un servicio central.
+- Verificacion de integridad de artefactos en pipelines de build: calcular la direccion canonica de cada JSON generado y compararla con la esperada para detectar alteraciones de contenido, orden de claves o codificacion Unicode.
+- Auditoria y trazabilidad con recibos WORM: emitir un recibo sellado y con marca temporal por cada artefacto aceptado, de modo que un tercero pueda verificar posteriormente que el contenido no ha cambiado.
+- Deduplicacion de artefactos semanticamente identicos: dos ficheros JSON con distinto formateo pero mismo contenido produciran la misma direccion, lo que permite almacenar una sola copia.
+- Cache y direccionamiento de contenido en sistemas distribuidos: usar la direccion `snapaddr:` como clave de cache o identificador de contenido inmutable en lugar de rutas o nombres de fichero.
+- Integracion en CI/CD como paso de validacion: ejecutar `snapaddr validate` y `snapaddr verify` sobre artefactos de configuracion para bloquear merges que rompan invariantes de canonicalidad.
+- Firma y sellado de registros de configuracion o metadatos: generar recibos verificables para configuraciones de despliegue, manifiestos o registros de auditoria que requieran prueba de no modificacion.
+- Normalizacion de datos de entrada en sistemas que reciben JSON de multiples fuentes: aplicar la canonicalizacion antes de comparar o almacenar para evitar duplicados por diferencias de orden de claves o de forma Unicode.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al ser una herramienta determinista, su rendimiento depende de la implementación Rust y del tamaño del JSON, pero no se proporcionan mediciones oficiales.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente declara 12 tests en estado "passing"; no se ofrecen metricas de throughput, latencia ni comparaciones de rendimiento.
 
 ## Requisitos de hardware
 
-- Es una herramienta de linea de comandos y biblioteca, por lo que no requiere GPU ni VRAM.
-- Funciona en cualquier sistema con Rust instalado (compilacion) o con el binario precompilado.
-- El consumo de memoria es proporcional al tamaño del artefacto JSON procesado; para artefactos típicos (kilobytes) es despreciable.
-- Se puede ejecutar en CPUs de cualquier generación, incluyendo Raspberry Pi o entornos embebidos.
-- Despliegue: se instala con `cargo install snapkitty-sovereign-addr` o se compila desde el codigo fuente. No requiere servicios externos.
+- No requiere GPU: es una herramienta de CPU que ejecuta hashing SHA-256 y serializacion JSON.
+- VRAM estimada: no aplica.
+- GPU recomendadas: no aplica.
+- Cabe en cualquier maquina con toolchain de Rust; el consumo de memoria depende del tamano del artefacto JSON procesado.
+- Despliegue: instalacion como binario o crate de Rust mediante `cargo install snapkitty-sovereign-addr`; puede integrarse como dependencia en proyectos Rust.
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del tamano del artefacto y del hardware.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos de IA comparables porque esta herramienta no pertenece a esa categoría. En el ámbito de direccionamiento de contenido, alternativas como IPFS CID o Git hashes cumplen funciones similares, pero no se dispone de datos de comparación directa en la información proporcionada.
+| Herramienta | Enfoque | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Snapkitty/sovereign-addr | Canonicalizacion JSON + SHA-256 + recibo WORM | `snapaddr:<64hex>` y recibo sellado | AGPL-3.0 | Hugging Face y GitHub |
+| jq + sha256sum | Canonicalizacion manual y hashing generico | Hash sin formato de direccion ni recibo | MIT / GPL segun herramientas | Ampliamente disponible |
+| JSON Canonicalization Scheme (RFC 8785) | Canonicalizacion JSON estandarizada | Bytes canonicos para hashing | Especificacion abierta | Implementaciones varias |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no realiza generación de texto, razonamiento ni ninguna tarea de aprendizaje automático.
-- La licencia no está especificada en el README; el badge "Sovereign Source" sugiere una licencia personalizada, pero se desconoce si permite uso comercial o modificaciones.
-- El alcance se limita a artefactos JSON; no soporta otros formatos de datos.
-- La normalización Unicode NFC puede no cubrir todas las variantes de equivalencia (por ejemplo, compatibilidad), lo que podría generar direcciones diferentes para representaciones que un humano consideraría equivalentes.
-- El recibo WORM depende de la marca de tiempo del sistema; si el reloj no es fiable, el sello podría ser cuestionable.
-- No hay información sobre mantenimiento, soporte o comunidad; el proyecto parece reciente (creado en 2026) y con cero descargas y likes en Hugging Face.
+- No es un modelo de lenguaje ni de IA: no genera texto, no razona ni procesa lenguaje natural. Categorizarlo como modelo seria incorrecto.
+- La model card esta truncada: la tabla de invariantes aparece incompleta, lo que impide verificar todas las garantias declaradas.
+- La licencia presenta ambiguedad: los metadatos indican AGPL-3.0, pero la model card referencia una licencia "Sovereign Source" en `SOVEREIGN.md`; conviene revisar ambos documentos antes de un uso comercial.
+- AGPL-3.0 impone obligaciones de copyleft sobre obras derivadas y sobre el uso en red; es una restriccion relevante para integracion en productos propietarios o servicios SaaS.
+- No hay evidencia de adopcion: cero descargas y cero likes en el momento de la consulta, y un unico autor; el proyecto no cuenta con validacion externa.
+- El algoritmo `snap-sha256-v1` es propio del ecosistema SnapKitty y no esta estandarizado; la interoperabilidad con otras herramientas depende de reimplementar la canonicalizacion exacta.
+- Riesgo de dependencia de un unico mantenedor y de un ecosistema cerrado ("SnapKitty ecosystem"), con posible falta de soporte a largo plazo.
+- No se documentan sesgos ni alucinaciones porque no aplica, pero si existe riesgo de falsa confianza si se usa como unica garantia de integridad sin verificar el sellado del recibo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Snapkitty/sovereign-addr
-- No se proporcionan otros enlaces (repositorio, documentación, paper) en la información disponible.
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/sovereign-addr
+- Documento de licencia soberana referenciado en la model card: `SOVEREIGN.md` (dentro del repositorio de GitHub)

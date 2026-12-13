@@ -42,11 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Maps",
-      "url": "https://www.google.com/maps/search/Walmart%20Supercenter%20",
-      "snippet": "Map data ©2026 Google Terms 5 km Directions"
-    }
-  ]
+  "sources": []
 }

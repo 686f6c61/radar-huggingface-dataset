@@ -5,7 +5,7 @@
   "author": "lixdj",
   "url": "https://huggingface.co/lixdj/pingshui-gpt",
   "created_at": "2026-12-06T20:47:23.000Z",
-  "updated_at": "2026-12-07T18:34:36.000Z",
+  "updated_at": "2026-12-12T11:34:28.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -22,10 +22,17 @@
     "song-ci",
     "gpt",
     "from-scratch",
+    "mixture-of-experts",
+    "differential-attention",
+    "mhc",
+    "engram",
     "rope",
     "swiglu",
     "gqa",
     "muon",
+    "gspo",
+    "dapo",
+    "gkd",
     "grpo",
     "dpo",
     "pingshui-rhyme",
@@ -38,12 +45,12 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 258,
+  "downloads_30d": 350,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 1118502571,
-  "storage_human": "1.1 GB",
+  "storage_bytes": 3519940234,
+  "storage_human": "3.5 GB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -60,57 +67,63 @@
   "benchmarks": [
     {
       "task": "Classical Chinese Poetry Generation",
-      "dataset": "Pingshui Strict Prosody Benchmark (200 Regulated Verse + 64 Song Ci)",
-      "metric": "[v11 29.4M] Strict Pingshui Prosody (Unconstrained)",
+      "dataset": "Pingshui Strict Prosody (200 Shi + 64 Song Ci)",
+      "metric": "v20-Ultra: Strict Shi (%)",
+      "value": 90
+    },
+    {
+      "task": "Classical Chinese Poetry Generation",
+      "dataset": "Pingshui Strict Prosody (200 Shi + 64 Song Ci)",
+      "metric": "v20-Ultra: Out-of-Rhyme (%)",
+      "value": 1.5
+    },
+    {
+      "task": "Classical Chinese Poetry Generation",
+      "dataset": "Pingshui Strict Prosody (200 Shi + 64 Song Ci)",
+      "metric": "v20-Ultra: Inner Tone (%)",
+      "value": 98.94
+    },
+    {
+      "task": "Classical Chinese Poetry Generation",
+      "dataset": "Pingshui Strict Prosody (200 Shi + 64 Song Ci)",
+      "metric": "v20-Ultra: Song Ci 16-Cipai (%)",
+      "value": 71.88
+    },
+    {
+      "task": "Classical Chinese Poetry Generation",
+      "dataset": "Pingshui Strict Prosody (200 Shi + 64 Song Ci)",
+      "metric": "v20-Ultra: Song Ci 12-Consistent (%)",
+      "value": 95.83
+    },
+    {
+      "task": "Classical Chinese Poetry Generation",
+      "dataset": "Pingshui Strict Prosody (200 Shi + 64 Song Ci)",
+      "metric": "v20-Ultra: Cilin Zhengyun",
+      "value": 0.8181
+    },
+    {
+      "task": "Classical Chinese Poetry Generation",
+      "dataset": "Pingshui Strict Prosody (200 Shi + 64 Song Ci)",
+      "metric": "v20-Ultra: Decode v3 R_rule",
+      "value": 0.9995
+    },
+    {
+      "task": "Classical Chinese Poetry Generation",
+      "dataset": "Pingshui Strict Prosody (200 Shi + 64 Song Ci)",
+      "metric": "v20-Frontier: Holdout PPL",
+      "value": 33.44
+    },
+    {
+      "task": "Classical Chinese Poetry Generation",
+      "dataset": "Pingshui Strict Prosody (200 Shi + 64 Song Ci)",
+      "metric": "v11 29M CPU: Strict Shi (%)",
       "value": 93.5
     },
     {
       "task": "Classical Chinese Poetry Generation",
-      "dataset": "Pingshui Strict Prosody Benchmark (200 Regulated Verse + 64 Song Ci)",
-      "metric": "[v11 29.4M] Inner-Line Tone Score (Unconstrained)",
-      "value": 99.82
-    },
-    {
-      "task": "Classical Chinese Poetry Generation",
-      "dataset": "Pingshui Strict Prosody Benchmark (200 Regulated Verse + 64 Song Ci)",
-      "metric": "[v11 29.4M] Out-of-Rhyme Rate (Unconstrained)",
-      "value": 1
-    },
-    {
-      "task": "Classical Chinese Poetry Generation",
-      "dataset": "Pingshui Strict Prosody Benchmark (200 Regulated Verse + 64 Song Ci)",
-      "metric": "[v11 29.4M] Strict Prosody (Decode v3 + Rerank N=5)",
-      "value": 100
-    },
-    {
-      "task": "Classical Chinese Poetry Generation",
-      "dataset": "Pingshui Strict Prosody Benchmark (200 Regulated Verse + 64 Song Ci)",
-      "metric": "[v12 103.2M] Strict Pingshui Prosody (Unconstrained)",
+      "dataset": "Pingshui Strict Prosody (200 Shi + 64 Song Ci)",
+      "metric": "v12 103M: Strict Shi (%)",
       "value": 89.5
-    },
-    {
-      "task": "Classical Chinese Poetry Generation",
-      "dataset": "Pingshui Strict Prosody Benchmark (200 Regulated Verse + 64 Song Ci)",
-      "metric": "[v12 103.2M] Inner-Line Tone Score (Unconstrained)",
-      "value": 98.95
-    },
-    {
-      "task": "Classical Chinese Poetry Generation",
-      "dataset": "Pingshui Strict Prosody Benchmark (200 Regulated Verse + 64 Song Ci)",
-      "metric": "[v12 103.2M] Song Ci Exact Cipai Match (Unconstrained)",
-      "value": 26.56
-    },
-    {
-      "task": "Classical Chinese Poetry Generation",
-      "dataset": "Pingshui Strict Prosody Benchmark (200 Regulated Verse + 64 Song Ci)",
-      "metric": "[v12 103.2M] Holdout Perplexity (Pre-RL HQ+EMA)",
-      "value": 30.91
-    },
-    {
-      "task": "Classical Chinese Poetry Generation",
-      "dataset": "Pingshui Strict Prosody Benchmark (200 Regulated Verse + 64 Song Ci)",
-      "metric": "[v12 103.2M] Holdout Perplexity (Post-GRPO)",
-      "value": 35.75
     }
   ],
   "sources": []

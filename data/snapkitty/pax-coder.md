@@ -2,48 +2,49 @@
 
 ## Resumen
 
-PAX-Coder es un modelo de generación de código especializado en kernels GPU con verificación formal, desarrollado por Snapkitty (SNAPKITTYWEST). Se trata de un fine-tune del modelo DeepSeek-Coder-7B-Instruct que, además de generar código CUDA/PTX, produce una prueba Lean 4 comprobable por máquina que certifica la corrección del kernel. El modelo está orientado a entornos institucionales y de "sovereign compute" donde la integridad del código generado es crítica.
+PAX-Coder es un repositorio institucional publicado en Hugging Face por el usuario Snapkitty, construido sobre el modelo base `deepseek-ai/deepseek-coder-7b-instruct-v1.5`. No se trata de un modelo entrenado desde cero, sino de un proyecto de ajuste fino (fine-tuning) orientado a la generación de kernels GPU con pruebas formales asociadas, con soporte declarado para CUDA/PTX en arquitecturas NVIDIA Ampere `sm_86` (RTX 3080 como objetivo principal) y módulos de prueba en Lean 4.
 
-El modelo genera cuatro artefactos por cada petición: una prueba Lean 4, el ensamblador PTX para GPUs NVIDIA (sm_86 y sm_89), una especificación funcional en Futhark y un certificado PAX que clasifica la garantía de seguridad. Su arquitectura se basa en el transformer decoder-only de DeepSeek-Coder-7B, con 7 mil millones de parámetros (heredados del modelo base) y soporte únicamente para inglés.
+El proyecto se presenta como un sistema comercialmente restringido: el acceso al repositorio y su uso en producción requieren autorización criptográfica obtenida mediante contacto, aprobación y acuerdo comercial, con precios que van desde 250-500 USD por nodo individual hasta 50.000-150.000+ USD anuales en la modalidad Enterprise. Esta estructura de licencia (`snapkitty-tri-license`) es inusual en el ecosistema de modelos abiertos y condiciona fuertemente su adopción.
 
-La relevancia de PAX-Coder radica en su enfoque de "proof-carrying code": en lugar de confiar en la corrección del código generado, proporciona una certificación formal verificable por cualquier compilador Lean 4, lo que lo diferencia de otros generadores de código que solo producen código sin garantías.
+La información técnica disponible es escasa: la model card se centra en el mecanismo de control de acceso y en la política de licencia, y no aporta detalles sobre el proceso de entrenamiento, los datos utilizados ni los resultados de evaluación. El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y su pipeline declarado es text-generation.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (decoder-only), basado en DeepSeek-Coder-7B-Instruct |
-| Parametros totales | 7B (heredados del modelo base) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer decoder-only (heredada de deepseek-coder-7b-instruct-v1.5) |
+| Parámetros totales | 7.000 millones (modelo base) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés |
-| Licencia | Sovereign Source License v2 (licencia propietaria) |
-| Formato de pesos | No disponible (librería transformers) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (en) |
+| Licencia | snapkitty-tri-license (licencia propietaria con autorización comercial) |
+| Formato de pesos | No disponible |
 
 ## Arquitectura y entrenamiento
 
-PAX-Coder es un fine-tune del modelo DeepSeek-Coder-7B-Instruct, un transformer decoder-only con 7 mil millones de parámetros. El proceso de fine-tune no está documentado en detalle: no se especifican el número de tokens de entrenamiento, la composición del dataset ni si se utilizaron técnicas como RLHF o DPO. La model card indica que el modelo se entrenó para generar kernels GPU junto con pruebas Lean 4, especificaciones Futhark y certificados PAX, lo que sugiere un dataset especializado en verificación formal de código GPU.
+La arquitectura subyacente corresponde a la del modelo base DeepSeek-Coder-7B-Instruct v1.5, un transformer decoder-only de 7.000 millones de parámetros. La model card no documenta cambios arquitectónicos propios del proyecto PAX-Coder; el repositorio se describe como un conjunto de módulos de prueba en Lean 4, plantillas de kernels CUDA/PTX, especificaciones funcionales en Futhark, un exportador de datos de entrenamiento, scripts de fine-tuning, materiales de demostración y un backend de política de licencia.
 
-La innovación principal no está en la arquitectura del modelo, sino en el pipeline de generación: el modelo produce simultáneamente código ejecutable (PTX) y una prueba formal de corrección en Lean 4, que puede ser verificada de forma independiente. El sistema se apoya en 10 Architecture Decision Records (ADR) que definen el modelo de seguridad, incluyendo la separación entre integridad pública y autorización, y un protocolo de verificación en dos fases (`verify-clone` y `verify-release`).
+No se especifica el número de tokens de entrenamiento, la composición del dataset de ajuste fino, ni si se aplicaron técnicas de RLHF o DPO. El proyecto declara un estándar institucional según el cual el código GPU generado no constituye evidencia de producción hasta que existan y se verifiquen la prueba formal correspondiente, la especificación funcional, el objetivo de hardware y los artefactos de validación en tiempo de ejecución. No hay información pública sobre innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de kernels GPU en CUDA/PTX para arquitecturas NVIDIA sm_86 (Ampere) y sm_89 (Ada).
-- Generación de pruebas formales de corrección en Lean 4, comprobables por máquina.
-- Generación de especificaciones funcionales en Futhark como referencia de verificación.
-- Emisión de certificados PAX que clasifican la garantía de seguridad del código generado.
-- Soporte de verificación formal integrada: el código y su prueba se generan en una sola pasada.
-- Capacidad de generación de texto en inglés, especializada en dominios de programación de bajo nivel y verificación.
+- Generación de código, con orientación declarada a kernels CUDA/PTX para NVIDIA Ampere `sm_86`.
+- Generación de código Python y material criptográfico, según las etiquetas del repositorio.
+- Integración con un flujo de verificación formal basado en Lean 4 y especificaciones Futhark.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés según el campo de idiomas.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Desarrollo de kernels CUDA verificados para entornos de alta integridad: PAX-Coder puede generar kernels para operaciones como softmax o multiplicación de matrices junto con su prueba Lean 4, lo que permite auditar la corrección sin depender de la revisión humana.
-- Integración en pipelines de CI/CD para generación de código GPU con certificación formal: el modelo puede usarse en un flujo donde cada kernel generado se verifica automáticamente con Lean 4 antes de su despliegue.
-- Documentación y trazabilidad de seguridad en sistemas de "sovereign compute": los certificados PAX y los ADR proporcionan un marco de gobernanza para entornos institucionales que requieren auditoría de código.
-- Generación de especificaciones funcionales en Futhark para verificación cruzada: los desarrolladores pueden usar la salida Futhark como referencia para probar la equivalencia entre la especificación y la implementación PTX.
-- Formación y educación en verificación formal de código GPU: el modelo puede servir como herramienta didáctica para aprender a escribir pruebas Lean 4 asociadas a kernels CUDA.
-- Prototipado rápido de kernels GPU con garantías de corrección: en lugar de escribir el kernel y la prueba por separado, el modelo genera ambos artefactos de forma conjunta, reduciendo el tiempo de desarrollo.
+- Generación de kernels CUDA para RTX 3080: el modelo se orienta a producir plantillas de kernels para arquitectura `sm_86`, acompañadas de especificaciones funcionales en Futhark que permitan validar el comportamiento esperado antes de desplegar en producción.
+- Verificación formal de código GPU: combinado con los módulos Lean 4 del repositorio, puede emplearse para generar código que luego se someta a comprobación de pruebas formales, siguiendo el estándar de "proof-carrying code" del proyecto.
+- Prototipado de operaciones criptográficas en Python: las etiquetas del repositorio incluyen criptografía, por lo que el modelo puede asistir en la escritura de rutinas de firma y verificación (Ed25519) empleadas en el propio mecanismo de autorización.
+- Automatización de pipelines de validación: los scripts de exportación de datos y fine-tuning del repositorio permiten construir flujos internos de generación y evaluación de kernels con trazabilidad de artefactos.
+- Investigación en verificación de código generado: útil para equipos que estudien la intersección entre generación de código y pruebas formales, dado el enfoque del proyecto en artefactos de validación.
+- Formación interna en generación de código verificado: el material de demostración del repositorio puede servir para entrenar a equipos en el estándar de pruebas formales aplicado a kernels GPU.
 
 ## Benchmarks y rendimiento
 
@@ -51,32 +52,37 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de hardware en la documentación del modelo.
-- Como referencia, un modelo de 7B parámetros en FP16 requiere aproximadamente 14 GB de VRAM para inferencia, pero este dato no está confirmado por el autor.
-- El modelo está diseñado para generar código para GPUs NVIDIA sm_86 y sm_89, pero la inferencia del propio modelo puede ejecutarse en cualquier GPU compatible con transformers.
-- Opciones de despliegue: se menciona compatibilidad con Ollama y la librería transformers de Python. No se mencionan vLLM, TGI ni llama.cpp.
+- VRAM estimada para inferencia: no disponible en la documentación. Como referencia para un transformer de 7.000 millones de parámetros, la inferencia en FP16 requiere aproximadamente 14 GB de VRAM, y en cuantización de 4 bits alrededor de 4-5 GB, aunque estos valores no están confirmados para este modelo concreto.
+- GPU recomendadas: no disponibles. El proyecto menciona RTX 3080 como objetivo de ingeniería para los kernels generados, no necesariamente para la inferencia del modelo.
+- Cabe en GPU de consumo: no confirmado en la documentación.
+- Opciones de despliegue: la librería declarada es `custom`, sin soporte documentado para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparativos. Estructuralmente, PAX-Coder se basa en DeepSeek-Coder-7B-Instruct, por lo que comparte su arquitectura y tamaño. La diferencia principal frente a otros generadores de código (como CodeLlama-7B o StarCoder-7B) es la generación integrada de pruebas formales Lean 4, una capacidad que no está presente en esos modelos. Sin embargo, no hay benchmarks que permitan comparar la calidad del código generado.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| PAX-Coder | 7.000 M | No disponible | snapkitty-tri-license (comercial restringida) | Acceso mediante autorización criptográfica |
+| deepseek-ai/deepseek-coder-7b-instruct-v1.5 | 7.000 M | No disponible | Licencia DeepSeek (uso comercial permitido con condiciones) | Pública en Hugging Face |
+| Modelos de código abiertos de 7B comparables | 7.000 M | Variable | Apache 2.0 / MIT en la mayoría | Públicos en Hugging Face |
+
+La comparativa directa con alternativas de la misma categoría no está disponible en la información proporcionada, más allá del modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- La licencia Sovereign Source License v2 es una licencia propietaria no estándar; es necesario revisar sus términos antes de cualquier uso comercial.
-- El modelo solo soporta inglés, lo que limita su uso en entornos multilingües.
-- No se han publicado evaluaciones de sesgos o riesgos de alucinación. Dado que es un modelo especializado en código, puede generar código incorrecto o pruebas inválidas si la entrada es ambigua.
-- La verificación formal con Lean 4 solo cubre los aspectos especificados en la prueba; no garantiza la corrección absoluta del kernel en todos los escenarios de ejecución.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face, lo que sugiere que es un proyecto reciente o poco validado por la comunidad.
-- No se especifica la longitud de contexto, por lo que no se conocen los límites de entrada para prompts largos.
-- El modelo está orientado a arquitecturas NVIDIA específicas (sm_86, sm_89); el código PTX generado puede no ser portable a otras GPUs.
+- Licencia propietaria: el uso comercial requiere autorización criptográfica y pago; el clonado del repositorio está restringido a credenciales emitidas por el proveedor.
+- Sesgos conocidos: no documentados; al heredar el modelo base, puede reproducir sesgos presentes en sus datos de entrenamiento.
+- Riesgo de alucinación: no evaluado en la información disponible; la generación de kernels GPU incorrectos es un riesgo especialmente crítico en este dominio.
+- Limitaciones de idioma: solo inglés declarado.
+- Limitaciones de contexto: longitud de contexto no documentada.
+- Caveat de producción: el propio proyecto exige que el código generado se acompañe de pruebas formales, especificación funcional, objetivo de hardware y validación en tiempo de ejecución antes de considerarse evidencia de producción.
+- Madurez: 0 descargas y 0 likes, sin benchmarks públicos ni documentación técnica detallada del proceso de entrenamiento.
+- La model card está centrada en el mecanismo de control de acceso y la política comercial, no en las características técnicas del modelo.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Snapkitty/pax-coder)
-- [Repositorio GitHub SNAPKITTYWEST/pax-coder](https://github.com/SNAPKITTYWEST/pax-coder)
-- [MODEL_CARD.md en GitHub](https://github.com/SNAPKITTYWEST/pax-coder/blob/master/MODEL_CARD.md)
-- [Perfil de SNAPKITTYWEST en Hugging Face](https://huggingface.co/SNAPKITTYWEST)
-- [SnapKitty Downloads — Sovereign OS Ecosystem](https://collectivekitty.com/downloads)
-- [Snapkitty/nvidia-stack](https://huggingface.co/Snapkitty/nvidia-stack)
-- [Snapkitty/assembly-bite](https://huggingface.co/Snapkitty/assembly-bite)
-- [Snapkitty/sov-kernel-monster](https://huggingface.co/Snapkitty/sov-kernel-monster)
+- Hugging Face: https://huggingface.co/Snapkitty/pax-coder
+- Licencia: https://huggingface.co/Snapkitty/pax-coder/blob/main/LICENSE.tri
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/pax-coder
+- Modelo base: https://huggingface.co/deepseek-ai/deepseek-coder-7b-instruct-v1.5
+- Contacto comercial: jessica@collectivekitty.com

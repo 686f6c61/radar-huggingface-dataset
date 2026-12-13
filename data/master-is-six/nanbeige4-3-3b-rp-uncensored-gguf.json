@@ -5,7 +5,7 @@
   "author": "master-is-six",
   "url": "https://huggingface.co/master-is-six/Nanbeige4.3-3B-RP-Uncensored-GGUF",
   "created_at": "2026-12-10T21:37:30.000Z",
-  "updated_at": "2026-12-12T09:27:42.000Z",
+  "updated_at": "2026-12-12T16:05:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -47,7 +47,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2161,
+  "downloads_30d": 3069,
   "trending_score": 0,
   "parameters": 4169800704,
   "parameters_human": "4.17B",

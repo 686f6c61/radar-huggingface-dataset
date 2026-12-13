@@ -2,112 +2,89 @@
 
 ## Resumen
 
-er-resunet-setup-67 es un modelo de segmentación semántica 3D especializado en la detección del retículo endoplasmático (ER, por sus siglas en inglés) en volúmenes de microscopía electrónica de doble haz (FIB-SEM) con vóxeles isótropos de 8 nm. Lo publica el equipo de CellMap (Janelia Research Campus, Howard Hughes Medical Institute) dentro del ecosistema `cellmap-models`, y su autor directo es Marwan Zouinkhi. El modelo corresponde a la configuración `setup_67` del experimento `exp_mito`, entrenada durante 20.000 iteraciones.
+`cellmap/er-resunet-setup-67` es un modelo de segmentación semántica 3D especializado en la detección del retículo endoplasmático (ER) en imágenes de microscopía electrónica de barrido con haz de iones focalizado (FIB-SEM). Lo desarrolla el proyecto CellMap del Janelia Research Campus (HHMI), un consorcio dedicado a la reconstrucción automatizada de circuitos neuronales y orgánulos celulares a escala nanométrica. El modelo resuelve un problema muy concreto: separar la membrana del retículo endoplasmático del resto de estructuras celulares en volúmenes de tejido, una tarea que manualmente resulta inviable por el volumen de datos.
 
-Arquitectónicamente es un `ResUNet3DValid`: una U-Net residual tridimensional con normalización InstanceNorm y convoluciones válidas (sin relleno), lo que significa que la salida es espacialmente menor que la entrada (de un volumen de 300x300x300 vóxeles se obtienen 212x212x212, con 88 vóxeles de contexto perdidos por eje). El modelo trabaja con un único canal de entrada (la imagen EM) y un único canal de salida correspondiente a la clase `er`, y devuelve logits crudos a los que hay que aplicar una sigmoide.
+Arquitectónicamente es un ResUNet3D con convoluciones válidas e InstanceNorm, entrenado sobre el setup `exp_mito setup_67` durante 20.000 iteraciones. Trabaja con vóxeles isótropos de 8 nm y un único canal de entrada (intensidad de electrones) y un único canal de salida (logits de ER). La entrada de inferencia es de 300×300×300 vóxeles y la salida válida de 212×212×212, lo que refleja el contexto de 88 vóxeles por eje que introduce el uso de convoluciones válidas.
 
-A diferencia de los modelos de lenguaje, aquí no hay contexto textual ni multilingüismo: el interés está en que es un modelo pequeño (repositorio de 0,1 GB con tres formatos de pesos), exportable a ONNX y TorchScript, con licencia BSD-3-Clause y entrenable de nuevo a través de la librería `cellmap-models`. Es relevante para laboratorios que reconstruyen ultrastructura celular a escala de nanómetros y necesitan segmentar automáticamente el ER en pilas FIB-SEM.
+Su relevancia actual radica en que se distribuye en múltiples formatos listos para producción (torch.export, TorchScript, ONNX y state_dict de PyTorch), con normalización y activación documentadas en los metadatos. Esto facilita integrarlo tanto en pipelines de análisis científico en Python como en visores web basados en ONNX, algo poco habitual en modelos de segmentación científica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ResUNet3DValid (U-Net residual 3D con InstanceNorm y convoluciones válidas) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es una arquitectura MoE) |
-| Longitud de contexto | no aplica (modelo de visión 3D). Contexto espacial: 88 vóxeles por eje (44 por lado) por efecto de las convoluciones válidas |
-| Tipos de cuantización | no disponible (se distribuyen pesos en precisión nativa; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no aplica (modelo de segmentación de imágenes, no procesa texto) |
+| Arquitectura | ResUNet3DValid (3D residual U-Net con convoluciones válidas e InstanceNorm) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entrada de inferencia 300×300×300 vóxeles |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos en FP32 para PyTorch/ONNX/TorchScript) |
+| Idiomas soportados | no aplica (modelo de visión, sin procesamiento de lenguaje) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | `model.pt2` (torch.export), `model.ts` (TorchScript), `model.onnx` + `model.onnx.data` (ONNX), `metadata.json` |
-| Framework | PyTorch (librería `cellmap-models`) |
-| Dimensiones espaciales | 3 |
-| Canales de entrada / salida | 1 / 1 |
-| Nombre del canal de salida | `er` |
-| Tamaño de vóxel de entrada y salida | 8, 8, 8 nm |
-| Forma de entrada en inferencia | 300 x 300 x 300 |
-| Forma de salida en inferencia | 212 x 212 x 212 |
-| Normalización de entrada | min-max, rango [-1,0, 1,0] |
-| Activación de salida | sigmoide, aplicada después del modelo (`apply_after_model: true`) |
-| Iteraciones de entrenamiento | 20.000 |
-| Tamaño del repositorio | 0,1 GB |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | `model.pt2` (torch.export), `model.ts` (TorchScript), `model.onnx` + `model.onnx.data` (ONNX), `model_state_dict.pt` + `model_def.py` (PyTorch) |
+
+Otros datos técnicos relevantes: canal de entrada 1, canal de salida 1 (nombre `er`), tamaño de vóxel de entrada y salida de 8×8×8 nm, normalización de entrada min-max a [-1,1], activación de salida sigmoide aplicada tras el modelo, 20.000 iteraciones de entrenamiento y tamaño del repositorio de 0,2 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa una U-Net residual en 3D (`ResUNet3DValid`) con normalización InstanceNorm y convoluciones válidas. La elección de convoluciones válidas implica que no se rellena artificialmente el borde de los volúmenes: cada operación recorta el tensor, de modo que un volumen de entrada de 300x300x300 vóxeles produce una salida de 212x212x212. Ese recorte equivale a 44 vóxeles de contexto por lado y eje, y obliga a solapar bloques si se quiere cubrir un volumen completo mediante inferencia por teselas. La salida son logits crudos por vóxel para la clase `er`, sin activación incorporada; el consumidor debe aplicar una sigmoide para obtener probabilidades.
+El modelo es un ResUNet3D con bloques residuales, normalización InstanceNorm y convoluciones válidas (sin padding). Esta elección implica que la red pierde 88 vóxeles de contexto por cada eje entre la entrada y la salida, de ahí que la entrada de 300³ produzca una salida de 212³. La salida son logits en bruto; la sigmoide se aplica explícitamente después del modelo según los metadatos (`apply_after_model: true`).
 
-Los datos de entrenamiento proceden de imágenes FIB-SEM adquiridas con vóxeles isótropos de 8 nm, dentro del experimento `exp_mito`, configuración `setup_67`, y el modelo se entrenó durante 20.000 iteraciones. La model card no especifica el número de volúmenes, la composición exacta del conjunto de datos, ni si se emplearon técnicas de ajuste adicionales como RLHF, DPO o aumento de datos agresivo, por lo que esos detalles deben considerarse no disponibles. Los metadatos indican que la normalización esperada de la entrada es min-max con rango [-1, 1]. Existe además una versión para web exportada a ONNX publicada en el repositorio `cellmap/onnx-web-models/setup_67`.
+Los detalles de entrenamiento disponibles son escasos: se sabe que se usó el setup `exp_mito setup_67` durante 20.000 iteraciones y que los datos provienen de FIB-SEM con resolución de 8 nm. No se especifican en la información proporcionada el número de volúmenes de entrenamiento, la composición del dataset, ni si hubo aumentación de datos, ajuste fino con RLHF/DPO (no aplicable en este dominio) u otras técnicas. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal, que no tienen sentido en un modelo de segmentación convolucional.
 
 ## Capacidades
 
-- Segmentación semántica densa de una única clase (`er`, retículo endoplasmático) vóxel a vóxel en volúmenes 3D de microscopía electrónica.
-- Procesamiento de volúmenes de entrada de 300x300x300 vóxeles y producción de máscaras de 212x212x212 vóxeles.
-- Salida en logits crudos, lista para umbralización o para aplicar sigmoide y generar probabilidades calibradas por vóxel.
-- Inferencia en tres runtimes distintos: PyTorch nativo vía `torch.export`, TorchScript y ONNX Runtime.
-- Reentrenamiento o ajuste fino sobre datos propios mediante `model.train()` de la librería `cellmap-models`.
-- Exportación a ONNX para despliegue en navegador, integrándose con el catálogo `onnx-web-models`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, texto, visión natural ni audio; es exclusivamente un segmentador volumétrico.
-- No dispone de capacidades multilingües.
+- Segmentación semántica 3D de retículo endoplasmático en volúmenes de microscopía electrónica FIB-SEM.
+- Procesamiento de volúmenes de 300×300×300 vóxeles con salida válida de 212×212×212 vóxeles.
+- Funcionamiento con imágenes de un único canal (intensidad de electrones) y salida de un único canal.
+- Inferencia en PyTorch nativo, TorchScript, torch.export y ONNX Runtime.
+- Reentrenamiento y ajuste fino a partir del state_dict y del código del módulo (`model_def.py`).
+- Integración con la librería `cellmap-models` para carga unificada y exportación.
+- No soporta tool calling, agentes, razonamiento multi-paso, ni capacidades multilingües o multimodales más allá de la imagen 3D.
 
 ## Casos de uso
 
-- Reconstrucción del retículo endoplasmático en pilas FIB-SEM: el modelo produce una máscara binaria del ER con vóxeles de 8 nm, lo que permite reconstruir la red tubular continua y medir su morfología en volúmenes de tejido.
-- Análisis de contactos ER-mitocondria: al proceder del experimento `exp_mito` y segmentar específicamente el canal `er`, encaja en estudios que cuantifican sitios de contacto entre ambas orgánulos combinándolo con un segmentador de mitocondrias de la misma familia.
-- Etiquetado asistido para anotadores humanos: se puede usar como preanotación automática en flujos de trabajo de microscopía, reduciendo el tiempo de anotación manual antes de la corrección por un experto.
-- Ajuste fino con datos propios de otro microscopio o resolución: al ser cargable como modelo entrenable con `model.train()`, un laboratorio puede reaprovechar los pesos como inicialización y adaptarlos a su protocolo de preparación de muestra.
-- Integración en pipelines de segmentación a gran escala: la disponibilidad de ONNX y TorchScript permite incrustar el modelo en servicios por lotes o en sistemas de procesado distribuido sin depender de PyTorch completo.
-- Despliegue en aplicaciones web de visualización: la versión ONNX publicada en `onnx-web-models/setup_67` habilita la segmentación interactiva en el navegador sobre cortes o volúmenes reducidos.
-- Control de calidad y detección de artefactos de preparación: las máscaras de ER pueden usarse como indicador indirecto de la calidad de la muestra y de la alineación del volumen FIB-SEM.
-- Generación de datos de entrenamiento sintéticos o de referencia para otros modelos de segmentación de orgánulos, usando las predicciones como pseudoetiquetas tras un filtrado por umbral de confianza.
+- **Reconstrucción de orgánulos a gran escala**: el modelo permite segmentar el retículo endoplasmático en volúmenes de tejido de varios micrómetros cúbicos, procesando bloques de 300³ vóxeles y concatenando las salidas válidas de 212³. Es adecuado porque está entrenado específicamente con datos FIB-SEM a 8 nm, la resolución habitual en conectómica.
+- **Análisis morfométrico del ER**: una vez segmentadas las membranas, se pueden calcular métricas como densidad de ER por célula, grosor de cisternas o continuidad de la red. El modelo es apropiado porque produce una máscara binaria limpia tras aplicar la sigmoide documentada en los metadatos.
+- **Integración en pipelines de conectómica**: se puede incorporar como paso intermedio en flujos de trabajo que ya usan `cellmap-models`, cargando el modelo con `CellmapModel` y encadenándolo con otros segmentadores del mismo proyecto (mitocondrias, membrana plasmática, etc.).
+- **Visores web interactivos**: la versión ONNX (`cellmap/onnx-web-models/setup_67`) permite ejecutar la inferencia en el navegador o en servidores ligeros sin PyTorch, algo útil para plataformas de anotación colaborativa o demostraciones.
+- **Ajuste fino a nuevos tejidos o protocolos**: al incluir `model_state_dict.pt` y `model_def.py`, el modelo se puede reentrenar con datos propios de otro tipo de muestra o con otra resolución, partiendo de un punto de inicialización ya entrenado en ER.
+- **Generación de datos de entrenamiento para modelos más pequeños**: las segmentaciones producidas se pueden usar como pseudo-etiquetas para destilar modelos ligeros que quepan en GPUs de consumo, dado que el modelo original requiere volúmenes grandes.
+- **Control de calidad en microscopía**: comparar la segmentación automática con anotaciones manuales en un subconjunto permite detectar desviaciones del protocolo de adquisición o problemas de alineación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de segmentación (Dice, IoU, Jaccard, precisión, recall) ni comparaciones cuantitativas con otros modelos. Tampoco se documentan medidas de latencia o throughput.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible como dato oficial. Estimación orientativa a partir de la forma de entrada (300x300x300 vóxeles, aproximadamente 27 millones de vóxeles, es decir 108 MB por tensor en float32): una U-Net 3D con mapas de características a resolución completa requiere del orden de varios GB de VRAM durante la inferencia, pero la cifra exacta depende del número de canales por nivel, que no se publica.
-- Tamaño de los pesos: el repositorio completo ocupa 0,1 GB e incluye tres exportaciones de los mismos pesos (torch.export, TorchScript y ONNX), por lo que el peso real de los parámetros es inferior a 100 MB. El recuento exacto de parámetros no está disponible.
-- GPU recomendadas: no disponible. Por tamaño de pesos, cualquier GPU con soporte CUDA y suficiente memoria para los mapas de activación debería poder ejecutarlo; no se documentan pruebas en A100, H100 o RTX 4090.
-- GPU de consumo: previsiblemente sí cabe en GPU de consumo, dado que el volumen de pesos es pequeño, aunque el requisito real lo marcan las activaciones de un volumen de 300x300x300. Se recomienda validar empíricamente con la GPU objetivo.
-- Opciones de despliegue: ONNX Runtime (`onnxruntime.InferenceSession`), TorchScript (`torch.jit.load`), PyTorch con `torch.export.load` y la librería `cellmap-models`. vLLM, llama.cpp, Ollama y TGI no son aplicables, ya que son herramientas para modelos de lenguaje.
+- VRAM estimada para inferencia: no disponible. El modelo no publica número de parámetros ni huella de memoria; el repositorio ocupa 0,2 GB, lo que da una cota inferior aproximada para los pesos en FP32, pero no incluye activaciones.
+- GPU recomendadas: no disponible. Por el tamaño del volumen de entrada (300³ vóxeles) y la naturaleza 3D de la red, se recomienda una GPU con al menos 16-24 GB de VRAM para procesar un volumen completo en una sola pasada, aunque este dato no está confirmado por el autor.
+- ¿Cabe en GPU de consumo? No disponible. Depende del número de parámetros y de si se procesa el volumen completo o por teselas.
+- Opciones de despliegue: PyTorch nativo (`CellmapModel` de `cellmap-models`), TorchScript (`torch.jit.load`), torch.export (`torch.export.load`), ONNX Runtime (`onnxruntime.InferenceSession`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento publicados para este modelo, por lo que no es posible establecer una comparación cuantitativa fiable con alternativas.
-
-| Modelo | Arquitectura | Entrada / contexto | Licencia | Rendimiento publicado | Disponibilidad |
+| Modelo | Tipo | Entrada | Salida | Licencia | Formatos |
 |---|---|---|---|---|---|
-| cellmap/er-resunet-setup-67 | ResUNet3DValid, 3D, 1 canal entrada / 1 canal salida | 300x300x300 vóxeles, 8 nm isótropos | BSD-3-Clause | no disponible | Hugging Face, ONNX, TorchScript |
-| Otras configuraciones `setup_*` de `cellmap-models` | Familia ResUNet3D de CellMap | no disponible | no disponible | no disponible | repositorio `cellmap-models` |
-| nnU-Net y U-Net 3D genéricas para segmentación EM | U-Net 3D | configurable | generalmente permisiva (varía) | no disponible en esta comparación | código abierto |
-| Cellpose / modelos de segmentación celular 3D | redes específicas de citometría | variable, habitualmente a menor resolución | varía según versión | no disponible en esta comparación | código abierto |
+| cellmap/er-resunet-setup-67 | ResUNet3D válida, ER | 300³ vóxeles, 1 canal | 212³, 1 canal | BSD-3-Clause | PyTorch, TorchScript, ONNX, torch.export |
+| Otros modelos CellMap (p. ej. segmentadores de mitocondrias del mismo proyecto) | ResUNet3D, distintas dianas | no disponible | no disponible | BSD-3-Clause (presumible) | no disponible |
+| Segmentadores 3D genéricos tipo nnU-Net | U-Net 3D configurable | variable | variable | Apache-2.0 | PyTorch, ONNX |
+| Modelos de segmentación EM tipo U-Net 2D/3D de código abierto | U-Net | variable | variable | variable | variable |
 
-La comparación directa requeriría evaluar todos los modelos sobre el mismo volumen FIB-SEM anotado, algo que no se ha documentado en la información disponible.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparativa se limita a características estructurales y de licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo de clase única: sólo predice el canal `er`. Cualquier otro orgánulo o estructura requiere un modelo distinto.
-- Dominio restringido: está entrenado sobre FIB-SEM a 8 nm isótropos. Cambios en la resolución de vóxel, en la modalidad de microscopía (por ejemplo, TEM serial o SBEM) o en el protocolo de tinción pueden degradar gravemente el resultado y exigir reentrenamiento.
-- Convoluciones válidas: la salida pierde 44 vóxeles por lado y eje (88 en total por eje). Para segmentar un volumen completo hay que ejecutar el modelo por teselas solapadas y recomponer el resultado, gestionando cuidadosamente los bordes.
-- Salida en logits crudos: es imprescindible aplicar la sigmoide indicada en los metadatos (`apply_after_model: true`) antes de interpretar la salida como probabilidad. Omitirla produce umbralizaciones incorrectas.
-- Normalización obligatoria de la entrada: min-max con rango [-1, 1]. Introducir imágenes con otra escala invalida las predicciones.
-- Riesgo de alucinación morfológica: como cualquier segmentador profundo, puede generar continuidades o cierres espurios en regiones de baja relación señal-ruido, conectar estructuras separadas o fragmentar túbulos finos. Se recomienda validación humana o filtrado post-proceso.
-- Sesgos de dataset: el modelo refleja la distribución de las muestras de `exp_mito setup_67`. El desequilibrio de clases es intrínseco (el ER ocupa una fracción pequeña del volumen), lo que suele traducirse en mayor precisión que recall en las estructuras finas.
-- Sólo 20.000 iteraciones de entrenamiento: puede quedarse corto en convergencia respecto a modelos con entrenamientos más largos, aunque no hay métricas que lo confirmen.
-- Sin validación comunitaria: el repositorio registra 0 descargas y 0 likes, por lo que no existen informes independientes de uso en producción.
-- Metadatos incongruentes: la fecha de creación indicada (2026-10-15) es posterior a la fecha actual, lo que sugiere un error o un valor de relleno en los metadatos del repositorio.
-- Licencia BSD-3-Clause: permite uso comercial, modificación y redistribución siempre que se conserve el aviso de copyright, la lista de condiciones y el descargo de responsabilidad, y que no se use el nombre de los titulares para promocionar derivados sin permiso.
-- Uso clínico o diagnóstico: no hay ninguna validación documentada que respalde aplicaciones clínicas; su ámbito es la investigación en biología celular y conectómica.
+- **Sesgos de dominio**: el modelo está entrenado exclusivamente con datos FIB-SEM a 8 nm del setup `exp_mito setup_67`; su rendimiento en otras modalidades (TEM, SEM de superficie, expansion microscopy) o resoluciones distintas no está garantizado.
+- **Riesgo de alucinación**: como todo segmentador, puede producir falsos positivos en regiones con textura similar al ER (por ejemplo, membranas mitocondriales o vesículas) y falsos negativos en zonas de baja relación señal-ruido.
+- **Pérdida de contexto en bordes**: las convoluciones válidas recortan 88 vóxeles por eje, de modo que la salida es más pequeña que la entrada; al teselar volúmenes grandes hay que solapar bloques para evitar artefactos en las uniones.
+- **Normalización obligatoria**: la entrada debe normalizarse con min-max a [-1,1] y la salida requiere aplicar sigmoide; omitir estos pasos invalida los resultados.
+- **Idioma**: no aplica, pero conviene señalar que el modelo no procesa texto ni metadatos, solo vóxeles.
+- **Licencia**: BSD-3-Clause permite uso comercial y modificación, pero exige conservar el aviso de copyright y la cláusula de no endorsamiento; conviene revisar los términos exactos antes de redistribuir.
+- **Producción**: no hay benchmarks publicados ni métricas de latencia; antes de desplegarlo en un pipeline crítico conviene validarlo con anotaciones manuales en el tejido objetivo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cellmap/er-resunet-setup-67
-- Repositorio de la librería cellmap-models: https://github.com/janelia-cellmap/cellmap-models
-- Proyecto CellMap (Janelia Research Campus): https://www.janelia.org/project-team/cellmap
-- Versión ONNX para web: cellmap/onnx-web-models/setup_67 (referenciada en la model card, sin URL directa disponible)
-- Paper o informe técnico asociado: no disponible
-- Demostración interactiva: no disponible
-- La búsqueda web realizada no devolvió resultados relacionados con el modelo; los enlaces obtenidos correspondían a códigos SWIFT bancarios y no guardan relación con esta ficha.
+- [Modelo en Hugging Face](https://huggingface.co/cellmap/er-resunet-setup-67)
+- [Repositorio cellmap-models en GitHub](https://github.com/janelia-cellmap/cellmap-models)
+- [Proyecto CellMap (Janelia)](https://www.janelia.org/project-team/cellmap)
+- [Versión ONNX web: cellmap/onnx-web-models/setup_67](https://huggingface.co/cellmap/onnx-web-models)

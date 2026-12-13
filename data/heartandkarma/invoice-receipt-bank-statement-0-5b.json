@@ -5,7 +5,7 @@
   "author": "heartandkarma",
   "url": "https://huggingface.co/heartandkarma/invoice-receipt-bank-statement-0.5b",
   "created_at": "2026-12-12T08:29:58.000Z",
-  "updated_at": "2026-12-12T08:32:36.000Z",
+  "updated_at": "2026-12-12T20:50:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

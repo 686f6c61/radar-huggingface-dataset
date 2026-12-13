@@ -31,8 +31,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "hangerrits/qwen4-35b-a3b-nl-latin",
+  "renamed_at": "2026-12-13T09:59:02.292Z",
   "benchmarks": [],
   "sources": []
 }

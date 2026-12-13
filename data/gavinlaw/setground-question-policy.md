@@ -2,107 +2,96 @@
 
 ## Resumen
 
-`gavinlaw/setground-question-policy` no es un modelo de lenguaje ni un VLM: es un artefacto de investigación que contiene dos políticas lineales de nueve parámetros cada una, entrenadas para seleccionar la siguiente pregunta en un pipeline de *grounding* visual interactivo (SetGround). Cada política puntúa candidatos a partir exclusivamente de tres señales numéricas por candidato —score soft, score de matching y score de fila— y sus términos de segundo orden, sin acceder a imágenes, descripciones ni historial conversacional en inferencia.
+SetGround Question Policy es un artefacto de investigacion publicado en Hugging Face por el usuario gavinlaw. No se trata de un modelo de lenguaje ni de un VLM con pesos neuronales convencionales: segun la model card, consiste en dos politicas de nueve parametros cada una que seleccionan la siguiente pregunta candidata en un pipeline de grounding interactivo. Una politica se entrena mediante regresion de retorno dentro del estado y la otra mediante destilacion de la accion optima. Ambas consumen unicamente las puntuaciones soft, matching y row de cada pregunta candidata, junto con sus terminos de segundo orden.
 
-El autor lo publica como "primera verificación" (首检) de la cadena de entrenamiento: una política se ajusta por regresión del retorno dentro del estado (*reward ridge*) y la otra por destilación de la acción óptima (*SFT*). El objetivo declarado es validar el *pipeline* de entrenamiento y detectar una señal débil de generalización entre contextos, no demostrar las afirmaciones de un artículo ni un esquema de RL multi-turno.
+El modelo resuelve un subproblema muy acotado: dado un conjunto de preguntas candidatas en un estado de interaccion, elegir cual formular a continuacion. La entrada se transforma en un vector de nueve dimensiones `[s, m, r, s², m², r², sm, sr, mr]`, se estandariza con la media y escala de la particion de entrenamiento y se proyecta mediante un producto escalar; se selecciona el candidato con mayor puntuacion. Es relevante como pieza reproducible de un pipeline de investigacion (vinculado a un repositorio de CVPR sobre evidencia multimodal), no como componente listo para produccion.
 
-Es relevante ahora únicamente como referencia metodológica reproducible: libera el código de entrenamiento, las tablas de features por estado y las predicciones congeladas por *fold*, con resultados de sustitución puntual del orden de +0,05 a +0,07 puntos porcentuales sobre la política original. El repositorio pesa 0,1 GB y no contiene pesos neuronales, imágenes ni registros por muestra.
+El repositorio ocupa 1,1 GB, pero la model card indica que el contenido publico son solo modelos numericos pequenos y documentacion: no incluye imagenes, descripciones, registros por muestra ni credenciales. El entrenamiento se realizo con 144 trayectorias, 1664 estados y 4927 acciones, con validacion leave-one-context-out sobre los contextos Hawkins, Zeng y baskets. El consumo de GPU en entrenamiento fue cero.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Política lineal sobre 9 features monomiales por candidato (no es una red neuronal; sin transformer, MoE ni SSM) |
-| Parámetros totales | 9 por política; 2 políticas publicadas (18 en total) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; el estado se resume en los scores s/m/r de cada candidato del pool |
-| Tipos de cuantización | no aplica; los pesos son números en coma flotante serializados en JSON |
-| Idiomas soportados | no disponible (el artefacto no procesa texto; la model card está en chino) |
+| Arquitectura | Politica lineal de seleccion sobre caracteristicas polinomiales de grado 2 (regresion ridge de retorno y destilacion de accion optima), 9 parametros por politica |
+| Parametros totales | 9 por politica (dos politicas) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (opera sobre un estado con 3 puntuaciones por candidato; el dataset de referencia tiene 1664 estados) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | JSON (`*-model.json`, con `feature_names`, `mean/scale` del fold y `parameters.reward_ridge` / `parameters.sft`) |
-| Features de entrada | `[s, m, r, s², m², r², sm, sr, mr]`, estandarizadas con la media y escala del fold de entrenamiento |
-| Regla de decisión | producto escalar y `argmax`; en empate exacto se conserva la acción de la política original; si no, la acción más temprana del pool |
-| Tamaño del repo | 0,1 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación / actualización | 2026-10-23 / 2026-10-25 |
+| Formato de pesos | JSON (`*-model.json`) con `feature_names`, `mean/scale` y `parameters.reward_ridge/sft` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo lineal de scoring por candidato, no una red profunda. Para cada pregunta candidata se construyen nueve features a partir de tres scores (soft, matching, row) y sus productos cuadráticos y cruzados; el vector se estandariza con la media y la escala calculadas en el fold de entrenamiento y se proyecta sobre los nueve coeficientes aprendidos. La acción seleccionada es la del candidato con mayor puntuación. Las dos variantes comparten esquema y difieren en el objetivo de ajuste: regresión ridge del retorno dentro del estado y destilación de la acción óptima (*SFT*).
+Cada politica es un modelo lineal que opera sobre un vector de caracteristicas de nueve dimensiones construido a partir de las tres puntuaciones por candidato (soft, matching y row) y sus productos cruzados y cuadrados. Las caracteristicas se estandarizan con la media y escala calculadas en la particion de entrenamiento y la decision es el argmax del producto escalar. En caso de empate exacto se prioriza la accion de la politica original; si persiste, se elige la accion mas temprana del pool.
 
-Los datos de entrenamiento provienen del snapshot `2026-09-30-k2-substitution` del artefacto `gavinlaw/setground-interactive-grounding@38dc6782c4aa387172ee17f9a82f22dccd8684be`, con configuración fija `full`, `k2_w10`: 144 trayectorias, 1.664 estados y 4.927 acciones. La validación es *leave-one-context-out* sobre tres contextos completos (Hawkins, Zeng, baskets); el nombre del fold identifica el contexto que el modelo no vio durante el entrenamiento. Las respuestas de referencia y las respuestas simuladas se usan solo como supervisión de entrenamiento y no entran como features en inferencia.
-
-El autor es explícito sobre el alcance: no hay RL multi-turno, no hay pesos de VLM y el coste declarado de GPU para el entrenamiento es cero. La reproducibilidad se apoya en el commit de código `aa3ece7ced2799be0cb87304eedcc6fd141e3107` (`code/train_setground_question_policy.py`) y en un recibo de release en Git que fija las revisiones inmutables de parámetros y datos.
+El entrenamiento usa la configuracion fija full, k2_w10, con 144 trayectorias, 1664 estados y 4927 acciones, procedentes del snapshot `2026-09-30-k2-substitution` del repositorio `gavinlaw/setground-interactive-grounding`. La validacion es leave-one-context-out sobre Hawkins, Zeng y baskets, de modo que el nombre de cada fold indica el contexto que el modelo no vio durante el entrenamiento. Las etiquetas de verdad y las respuestas simuladas solo se usan como supervision; no entran en las caracteristicas de inferencia. No hay RLHF, DPO ni entrenamiento multi-turno: la model card lo niega explicitamente.
 
 ## Capacidades
 
-- Puntuar y ordenar un pool de preguntas candidatas en un estado de *grounding* interactivo, usando solo scores agregados.
-- Selección determinista de acción mediante `argmax`, con política de desempate explícita (acción original primero, luego la más temprana del pool).
-- Dos objetivos de entrenamiento alternativos y comparables sobre el mismo esquema de features: regresión de retorno y destilación de acción óptima.
-- Evaluación *leave-one-context-out* por contexto completo, con predicciones congeladas por fold en `*-predictions.json.gz`.
-- Exportación de la tabla de entrenamiento (`training-table.json.gz`) con features por estado, número de candidatos correctos e identificadores de origen.
-- Registro de medias, escalas y coeficientes en JSON legible, apto para inspección y auditoría numérica.
-- No soporta generación de texto, código, matemáticas, visión, audio, *tool calling* ni razonamiento multi-paso. No hay capacidades multilingües.
+- Seleccion de la siguiente pregunta candidata en un estado de grounding interactivo, a partir de tres puntuaciones por candidato.
+- Dos variantes de politica: regresion de retorno (reward ridge) y destilacion de la accion optima (SFT).
+- Serializacion completa del estado del modelo en JSON, con nombres de caracteristicas, parametros de normalizacion y metadatos de la configuracion de entrenamiento.
+- Reproduccion del entrenamiento mediante un script de Python que lee el token de acceso solo por stdin y no lo escribe en los artefactos.
+- Generacion de predicciones congeladas por fold (`*-predictions.json.gz`) y tabla de entrenamiento comprimida con caracteristicas, numero de candidatos correctos e identificadores de origen.
+- No soporta generacion de texto, codigo, matematicas, vision, audio, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Reproducción del baseline de selección de preguntas: ejecutar `code/train_setground_question_policy.py` contra el snapshot fijado y comparar los coeficientes obtenidos con los `*-model.json` publicados para verificar la cadena de entrenamiento completa.
-- Ablación de features: reentrenar sustituyendo el conjunto `[s, m, r, s², m², r², sm, sr, mr]` por subconjuntos (por ejemplo, solo lineales) y medir la caída de precisión condicional por fold frente al 37,3419 % de la regresión de retorno.
-- Suelo de comparación (*baseline*) para nuevas políticas: cualquier modelo de selección de preguntas más complejo puede contrastarse contra estas dos políticas de 9 parámetros, que fijan un listón barato y perfectamente reproducible.
-- Prueba de humo de infraestructura de evaluación: usar los `*-predictions.json.gz` congelados para validar que un *harness* de evaluación externo reproduce exactamente las métricas de `summary.json` antes de conectarlo a modelos mayores.
-- Estudio metodológico de validación cruzada por contexto: el esquema *leave-one-context-out* con folds nombrados sirve como ejemplo docente de cómo aislar generalización entre escenas en lugar de entre muestras.
-- Auditoría de un *pipeline* de datos privado: la separación estricta entre artefacto público (solo coeficientes y agregados) y dataset privado (imágenes, descripciones, registros por muestra) es un patrón reutilizable para publicar resultados sin liberar datos sujetos a términos de investigación.
+- Investigacion en grounding interactivo: integrar la politica como modulo de seleccion de preguntas dentro de un pipeline de evidencia multimodal, sustituyendo la heuristica original y midiendo el delta de precision condicional por contexto.
+- Reproduccion de experimentos: reconstruir la tabla de entrenamiento desde `training-table.json.gz` y reentrenar ambas politicas con el script publicado para verificar los resultados reportados.
+- Analisis de sensibilidad de caracteristicas: modificar el conjunto `[s, m, r, s², m², r², sm, sr, mr]` y comparar el efecto en la precision de seleccion, dado el bajo coste computacional del modelo.
+- Baseline ligero en ablaciones: usar la politica de 9 parametros como referencia inferior frente a selectores neuronales o basados en LLM en experimentos de pregunta activa.
+- Auditoria de pipelines de investigacion: comprobar la trazabilidad de revisiones inmutables (modelo y datos) mediante los recibos de Git citados en la model card.
+- Docencia y prototipado: ilustrar el ciclo completo de un selector de acciones con validacion leave-one-context-out sin requerir GPU.
 
 ## Benchmarks y rendimiento
 
-Precisión condicional de sustitución puntual, con los tres contextos ponderados por igual (media de las tres evaluaciones *leave-one-context-out*). La columna de diferencia es aritmética sobre los valores publicados.
+Precision condicional de sustitucion puntual, con los tres contextos ponderados por igual:
 
-| Política | Precisión condicional | Diferencia frente a la política original |
-|---|---|---|
-| Política original (referencia) | 37,2718 % | — |
-| Regresión de retorno (9 parámetros) | 37,3419 % | +0,0701 pp |
-| Destilación de acción óptima (9 parámetros) | 37,3254 % | +0,0536 pp |
-| Oráculo dentro del pool (*techo*) | 39,1222 % | +1,8504 pp |
+| Estrategia | Precision condicional |
+|---|---|
+| Politica original | 37,2718 % |
+| Regresion de retorno | 37,3419 % |
+| Destilacion | 37,3254 % |
+| Oracle dentro del pool | 39,1222 % |
 
-En el contexto `baskets`, ambas políticas aprendidas quedan 0,0625 puntos porcentuales por debajo de la política original. El autor advierte que estas ganancias de sustitución en un solo punto no son sumables como efecto online completo, y que el margen hasta el oráculo (1,85 pp) acota el recorrido máximo disponible con este pool de candidatos. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de ningún otro benchmark estándar, y no aplican a este artefacto.
+En el contexto baskets, ambas politicas aprendidas quedan 0,0625 puntos porcentuales por debajo de la politica original. La model card advierte que estos margenes no deben sumarse como efecto online completo y que las respuestas provienen de un Director simulado con argmax del mismo modelo, no de un Director humano o independiente.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 0 GB. La inferencia es un producto escalar de 9 dimensiones por candidato, ejecutable en CPU.
-- GPUs recomendadas: ninguna. El autor declara un uso de GPU de 0 para el entrenamiento.
-- GPU de consumo: no aplica; cabe en cualquier CPU y en memoria de unos pocos kilobytes para los coeficientes.
-- Almacenamiento: el repositorio completo ocupa 0,1 GB, dominado por los ficheros `training-table.json.gz` y `*-predictions.json.gz`, no por los pesos.
-- Opciones de despliegue: script de Python del repositorio de GitHub; no aplican vLLM, llama.cpp, Ollama ni TGI al no existir pesos neuronales ni tokenizador.
-- Latencia y throughput: no disponibles. Por la naturaleza del cálculo (9 multiplicaciones y una comparación por candidato) el coste es despreciable frente a cualquier componente que genere los scores s/m/r de entrada.
+- VRAM para inferencia: practicamente nula; el modelo son dos vectores de 9 parametros en JSON y el calculo es un producto escalar por candidato.
+- GPU recomendadas: ninguna; el entrenamiento reportado uso 0 GPU y la inferencia puede ejecutarse en CPU.
+- Compatibilidad con GPU de consumo: irrelevante, cabe en cualquier equipo.
+- Opciones de despliegue: script de Python del repositorio de GitHub; no hay soporte de vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles de forma medida; por la naturaleza del calculo, el coste dominante sera la carga del JSON y el calculo de caracteristicas, no la inferencia.
 
 ## Comparativa con modelos similares
 
-No se conocen políticas publicadas equivalentes para esta tarea con las que comparar; la comparación relevante es interna al propio informe.
-
-| Variante | Parámetros | Contexto de evaluación | Precisión condicional | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Política original (heurística del *pipeline*) | no disponible | 3 contextos, *leave-one-context-out* | 37,2718 % | no disponible | incluida en el *pipeline* de origen, no en este repo |
-| Regresión de retorno (este repo) | 9 | 3 contextos, *leave-one-context-out* | 37,3419 % | no disponible | pesos JSON públicos |
-| Destilación de acción óptima (este repo) | 9 | 3 contextos, *leave-one-context-out* | 37,3254 % | no disponible | pesos JSON públicos |
-| Oráculo dentro del pool | no aplica | mismos estados | 39,1222 % | no aplica | solo como cota superior reportada |
+| SetGround Question Policy | 9 por politica | no disponible | Seleccion de pregunta en grounding interactivo | no disponible | Hugging Face |
+| Politica original de SetGround | no disponible | no disponible | Seleccion de pregunta en grounding interactivo | no disponible | Repositorio de investigacion |
+| Oracle dentro del pool | no aplica | no disponible | Cota superior de seleccion | no aplica | Referencia experimental |
+
+No se dispone de informacion sobre otros selectores de pregunta comparables en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo ni un LLM: no produce texto, no razona y no procesa imágenes. Cualquier uso previsto como modelo de lenguaje es un error de categoría.
-- Capacidad muy limitada: 9 coeficientes sobre 9 features monomiales; no puede representar interacciones de orden superior ni dependencias del historial conversacional.
-- Ganancias marginales: +0,0701 pp y +0,0536 pp de precisión condicional, y ambas políticas quedan 0,0625 pp por debajo de la original en el contexto `baskets`. No hay evidencia de mejora robusta.
-- Las respuestas de evaluación provienen de un *Director* simulado con `argmax` del mismo modelo, no de un *Director* humano ni independiente; el autor lo señala como limitación explícita.
-- El conjunto de test histórico se ha usado durante mucho tiempo en desarrollo, por lo que las cifras pueden estar contaminadas por selección.
-- Los resultados no demuestran RL multi-turno, generalización a escenarios nuevos ni las afirmaciones del artículo; solo verifican la cadena de entrenamiento y una señal entre contextos muy débil.
-- Con solo tres contextos en la validación *leave-one-context-out*, la varianza de las métricas por fold no se reporta y la extrapolación a otras escenas no está justificada.
-- Licencia no disponible: no hay autorización explícita de uso comercial y los datos subyacentes están sujetos a los términos de investigación del proyecto de origen, con registro de datos retenido en un dataset privado.
-- El artefacto público no incluye imágenes, descripciones ni registros por muestra, de modo que la reproducibilidad completa depende del acceso al dataset privado y de un fichero de token que se pasa por `stdin` y no se escribe en los productos.
-- Los coeficientes dependen del esquema de scores del *pipeline* original; si cambia la definición de s/m/r, los modelos quedan inválidos sin reentrenamiento.
+- No es un modelo de lenguaje: no genera texto, codigo ni respuestas; solo elige entre candidatos ya puntuados.
+- Los beneficios medidos son marginales (aproximadamente +0,07 puntos porcentuales en la media de tres contextos) y negativos en baskets.
+- La evaluacion usa un Director simulado con argmax del mismo modelo, no un evaluador humano ni independiente, lo que limita la validez externa.
+- La model card declara explicitamente que el resultado solo valida la cadena de entrenamiento y una senal muy debil entre contextos; no prueba RL multi-turno, generalizacion de escenario ni las afirmaciones del paper.
+- El historico de test se ha usado durante mucho tiempo en desarrollo, por lo que puede existir fuga de informacion en la evaluacion.
+- Licencia no declarada: no hay autorizacion explicita para uso comercial.
+- Los datos de entrenamiento estan sujetos a los terminos de los datos de investigacion de origen y permanecen en un dataset privado; el repositorio publico no incluye imagenes, descripciones, registros por muestra ni credenciales.
+- El repositorio pesa 1,1 GB pese a contener solo modelos numericos pequenos y documentacion, lo que puede deberse a artefactos intermedios; conviene revisar el contenido antes de descargarlo.
+- No hay informacion sobre sesgos, idiomas ni robustez fuera de los tres contextos evaluados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gavinlaw/setground-question-policy
-- Código de entrenamiento (GitHub): https://github.com/luojiaxuan/cvpr-multimodal-evidence
-- Artefacto de origen citado: `gavinlaw/setground-interactive-grounding@38dc6782c4aa387172ee17f9a82f22dccd8684be`, snapshot `snapshots/2026-09-30-k2-substitution` (referenciado en la model card)
-- Página del autor en SAVRN Model Hub: https://savrn.com/model-publishers/gavinlaw
-- Paper, blog o demo del modelo: no disponible
+- Hugging Face: https://huggingface.co/gavinlaw/setground-question-policy
+- Repositorio de codigo: https://github.com/luojiaxuan/cvpr-multimodal-evidence
+- Modelo de origen: https://huggingface.co/gavinlaw/setground-interactive-grounding
+- Script de entrenamiento: `code/train_setground_question_policy.py` (commit `aa3ece7ced2799be0cb87304eedcc6fd141e3107`)
+- Snapshot de datos de origen: `snapshots/2026-09-30-k2-substitution` (revision `38dc6782c4aa387172ee17f9a82f22dccd8684be`)

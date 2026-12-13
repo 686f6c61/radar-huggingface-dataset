@@ -1,86 +1,95 @@
 # SZLHOLDINGS/SZL-Acoustic-Governance-1.7B
 
 ## Resumen
-SZL-Acoustic-Governance-1.7B es un adaptador LoRA (QLoRA con rsLoRA) publicado por la organizacion SZLHOLDINGS sobre el modelo base Qwen/Qwen3-1.7B. No es un modelo completo, sino un adaptador PEFT que debe cargarse junto con el modelo base para funcionar. Se enmarca en la campana interna "W28T9 estate resurrection" de la organizacion y lleva el nombre de presentacion "Uyariq Acoustic-Governance-1.7B", un nombre en quechua que significa "el que oye".
 
-El adaptador se ha entrenado mediante SFT supervisado sobre un dataset propio y reducido (SZLHOLDINGS/acoustic-governance-sft-v1) de solo 26 filas, con 120 pasos de entrenamiento y 30 epocas sobre una unica GPU NVIDIA RTX A6000, con una perdida de entrenamiento final de 0,51. Se trata por tanto de un ajuste muy ligero, orientado a un dominio acustico y de gobernanza interno, no de un modelo de proposito general.
+SZL-Acoustic-Governance-1.7B es un adaptador LoRA (QLoRA con rsLoRA, rango 8) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3-1.7B. No es un modelo completo, sino un conjunto de pesos PEFT que debe cargarse junto con el modelo base para funcionar. El autor lo presenta bajo el nombre de visualización "Uyariq Acoustic-Governance-1.7B", dentro de una campana interna denominada "W28T9 estate resurrection lane", con una model card de carácter marcadamente experimental y centrada en la trazabilidad de recibos de entrenamiento.
 
-Su relevancia practica es limitada: el repositorio tiene un tamano de 0,0 GB (solo pesos del adaptador), 217 descargas y 1 like en el momento de la consulta. La model card esta dominada por artefactos de presentacion (banners, manifiestos holograficos, recibos de auditoria) y no documenta idiomas, benchmarks ni detalles de arquitectura mas alla de la relacion con Qwen3-1.7B.
+El modelo se ha ajustado mediante SFT supervisado sobre el dataset SZLHOLDINGS/acoustic-governance-sft-v1, un conjunto de solo 26 filas, con 120 pasos de entrenamiento y 30 épocas sobre una única GPU NVIDIA RTX A6000. La pérdida final de entrenamiento registrada es de 0,5109 y el tiempo total de ejecución fue de 99,69 segundos. El propio recibo de entrenamiento indica explícitamente `deploy=NOT`, es decir, el autor no declara el adaptador como listo para despliegue.
+
+La relevancia de esta ficha es acotada: se trata de un artefacto de investigación de muy pequeño tamaño, con un volumen de datos de ajuste mínimo y sin benchmarks estándar publicados. Resulta útil como ejemplo de pipeline QLoRA reproducible y de empaquetado de recibos, pero no como modelo de producción. La licencia declarada es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT (LoRA/QLoRA con rsLoRA) sobre transformer Qwen3-1.7B |
-| Parametros totales | No disponible (adaptador; el modelo base Qwen3-1.7B tiene 1,7B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3-1.7B, no confirmada en la card) |
-| Tipos de cuantizacion | QLoRA (cuantizacion del base durante entrenamiento); no se documentan cuantizaciones de inferencia |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); requiere el base Qwen/Qwen3-1.7B |
+| Arquitectura | Adaptador PEFT (QLoRA, rsLoRA, r=8) sobre transformer Qwen3-1.7B |
+| Parametros totales | 1,7B en el modelo base; el adaptador LoRA anade un subconjunto no especificado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3-1.7B; el autor no la declara) |
+| Tipos de cuantizacion | QLoRA en entrenamiento (cuantizacion del base); formatos de inferencia no especificados |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
-El adaptador se entrena sobre el transformer Qwen3-1.7B mediante QLoRA con rango r=8 y rsLoRA (rank-stabilized LoRA), segun la etiqueta de clase "QLoRA_r8_rsLoRA" de la card. El entrenamiento se realizo con la libreria Unsloth (existe un recibo training_receipt.unsloth.json) sobre una NVIDIA RTX A6000 con 49.140 MiB de VRAM y driver 595.91.07.
 
-Los datos de entrenamiento provienen del dataset SZLHOLDINGS/acoustic-governance-sft-v1, con solo 26 filas, 120 pasos y 30 epocas, en 99,69 segundos de ejecucion y con train_loss final de 0,5109. No se documenta composicion del dataset, numero de tokens, ni si hubo RLHF o DPO. La unica evaluacion registrada es una "estate-battery-6probe" con resultado 3/6 (3 aprobados de 6) sobre el mismo hardware. No se describen innovaciones tecnicas mas alla del uso de rsLoRA.
+El adaptador se entrena con QLoRA y rsLoRA (rank-stabilized LoRA) con rango 8 sobre el transformer denso Qwen3-1.7B. El entrenamiento se realizó con la librería Unsloth (existe un `training_receipt.unsloth.json`), sobre una NVIDIA RTX A6000 de 49.140 MiB con driver 595.91.07. Los hiperparámetros registrados son: 26 filas de dataset, 120 pasos, 30 épocas completas, pérdida final de 0,5109 y 99,69 segundos de ejecución total. El dataset de SFT es SZLHOLDINGS/acoustic-governance-sft-v1.
+
+La innovación declarada no es arquitectónica sino de trazabilidad: el repositorio incluye un manifiesto holográfico (`holo/holo-manifest-v1-1.json`), una cadena de recibos firmada (`holo/receipt-chain-3d-v1-1.svg` y `.sig`) y un fichero de evaluación `evaluations/estate-battery-6probe.json` con un resultado de 3/6 en una batería interna de 6 sondas. No se documenta composición del dataset, número de tokens, ni uso de RLHF o DPO.
 
 ## Capacidades
-- Generacion de texto conversacional, heredada del modelo base Qwen3-1.7B.
-- Ajuste especifico de dominio "acustico/gobernanza" segun la nomenclatura del autor; el alcance real no esta documentado.
-- Soporte de tool calling / function calling: no confirmado en la card (el base Qwen3 lo soporta, pero no se verifica para el adaptador).
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas; la card no declara idiomas.
-- Capacidades especiales (vision, audio, modo thinking): no documentadas para el adaptador.
+
+- Generación de texto conversacional, heredada del modelo base Qwen3-1.7B.
+- Ajuste específico orientado a un dominio denominado "acoustic-governance" por el autor; el alcance real de esta especialización no está documentado.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles; el autor no declara idiomas.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles. La model card menciona el nombre quechua "Uyariq" (oyente) solo como etiqueta de visualización.
 
 ## Casos de uso
-- Prototipado de dominio acustico interno: cargar el adaptador sobre Qwen3-1.7B para experimentar con respuestas especializadas en el dominio que el autor denomina "acoustic-governance", siempre validando la calidad dado el reducido dataset de entrenamiento.
-- Investigacion sobre adaptadores PEFT: usar el repositorio como ejemplo reproducible de QLoRA r=8 con rsLoRA y recibos de entrenamiento auditables en una sola GPU de 48 GB.
-- Pruebas de pipelines de evaluacion tipo "battery": reutilizar el esquema estate-battery-6probe como plantilla para comparar adaptadores sobre el mismo base.
-- Generacion de texto ligera en entornos con recursos limitados: al ser un adaptador sobre un modelo de 1,7B, puede desplegarse en GPUs de consumo tras cuantizar el base (aunque la card no documenta cuantizaciones de inferencia).
-- Experimentos de gobernanza de modelos: el enfasis del autor en recibos, hashes sha256 y auditoria de afirmaciones puede servir como referencia para documentar trazabilidad de entrenamientos.
-- Fine-tuning educativo: ejemplo de flujo Unsloth + PEFT para demostrar el ciclo completo de entrenamiento y publicacion de un adaptador.
+
+- Investigación de pipelines QLoRA reproducibles: el adaptador sirve como ejemplo verificable de entrenamiento con Unsloth sobre una GPU única, con recibos de pérdida, pasos y tiempo de ejecución auditables.
+- Auditoría de trazabilidad de artefactos: el repositorio incluye manifiesto firmado y cadena de recibos, útil para estudiar esquemas de procedencia de modelos (`szl.training_receipt.v2`).
+- Pruebas de carga de adaptadores PEFT: permite validar flujos de `PeftModel.from_pretrained` sobre Qwen3-1.7B en entornos de integración continua.
+- Experimentación académica con datasets mínimos: con solo 26 filas de SFT, es un caso de estudio de sobreajuste controlado (30 épocas) y de evaluación con baterías internas pequeñas.
+- Docencia sobre ajuste fino eficiente: sirve para ilustrar QLoRA con rsLoRA en hardware de gama profesional (RTX A6000).
+- No se recomienda su uso en atención al cliente, generación de código en producción ni tareas de razonamiento, dado que el propio recibo indica `deploy=NOT` y no hay benchmarks estándar.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La unica metrica registrada es la evaluacion interna:
 
-| Evaluacion | Resultado | Hardware | Notas |
-|---|---|---|---|
-| estate-battery-6probe | 3/6 (3 aprobados) | NVIDIA RTX A6000 | Esquema szl.estate-battery/mass-training, estado MEASURED |
-| Entrenamiento SFT | train_loss 0,5109 | NVIDIA RTX A6000 | 26 filas, 120 pasos, 30 epocas, 99,69 s |
+| Benchmark | Resultado | Contexto |
+|---|---|---|
+| estate-battery-6probe (batería interna) | 3/6 (3 aprobadas de 6) | Medido en RTX A6000, schema `szl.estate-battery/mass-training` |
+| MMLU, HumanEval, GSM8K u otros estándar | no disponible | No publicados en la información proporcionada |
+
+No se han publicado resultados de benchmarks estándar en la información disponible. El único dato medido es la batería interna de 6 sondas del propio autor, con 3 aciertos.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible en la card. Como referencia, el base Qwen3-1.7B en FP16 requiere aproximadamente 3,4 GB de pesos mas overhead; en 4 bits, en torno a 1-2 GB. El adaptador anade una cantidad marginal.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para el base en cuantizacion ligera; el entrenamiento se realizo en una RTX A6000 (48 GB), sobredimensionada para este tamano.
-- Cabe en GPU de consumo: si, previsiblemente en RTX 3060/4060 y superiores tras cuantizar el base, aunque no esta verificado por el autor.
-- Opciones de despliegue: PEFT (carga del adaptador), vLLM o TGI con soporte LoRA, llama.cpp/Ollama si se fusiona y convierte el adaptador; no se documenta ninguna.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: el adaptador LoRA es pequeño (repo de 0,0 GB), pero requiere cargar el modelo base Qwen3-1.7B. En fp16, el base ocupa aproximadamente 3,4 GB; en cuantización de 4 bits, alrededor de 1 GB, más overhead de activaciones y del adaptador.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para el base en fp16; el entrenamiento documentado se realizó en una NVIDIA RTX A6000 (48 GB).
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090, siempre que se cargue el base en cuantización adecuada.
+- Opciones de despliegue: PEFT + Transformers para cargar el adaptador; vLLM y TGI admiten adaptadores LoRA con configuración adicional; llama.cpp/Ollama requerirían fusionar el adaptador con el base y convertir a GGUF, paso no documentado por el autor.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| SZL-Acoustic-Governance-1.7B | Adaptador sobre 1,7B | No disponible | Apache-2.0 | Hugging Face | SFT de 26 filas, 3/6 en bateria interna |
-| Qwen/Qwen3-1.7B (base) | 1,7B | Documentado por Qwen (no en esta card) | Apache-2.0 | Hugging Face | Modelo completo, proposito general |
-| Adaptadores LoRA genericos sobre Qwen3-1.7B | Adaptador sobre 1,7B | Heredado del base | Variable | Hugging Face | Depende del dataset y del autor |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| SZL-Acoustic-Governance-1.7B | 1,7B (base) + LoRA r=8 | no disponible | apache-2.0 | Adaptador experimental, 26 filas de SFT, sin benchmarks estándar |
+| Qwen/Qwen3-1.7B | 1,7B | no disponible en esta ficha | apache-2.0 | Modelo base completo, con benchmarks publicados por su autor |
+| Adaptadores LoRA comunitarios sobre Qwen3-1.7B | 1,7B (base) + LoRA | depende del base | variable | Ecosistema amplio; calidad dependiente del dataset de ajuste |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada.
+La comparación directa con alternativas de la misma categoría (adaptadores LoRA sobre Qwen3-1.7B) no está disponible con datos objetivos, ya que no existen benchmarks publicados de este adaptador frente a otros.
 
 ## Limitaciones y advertencias
-- El adaptador se entrena con solo 26 filas y 30 epocas, lo que implica un riesgo alto de sobreajuste y de generalizacion muy limitada fuera del dominio previsto.
-- Resultado de 3/6 en la evaluacion interna: la mitad de las pruebas de la bateria no se superan.
-- No se documentan idiomas soportados ni evaluaciones multilingues; no debe asumirse un comportamiento correcto en castellano u otros idiomas.
-- Riesgo de alucinacion elevado por el reducido volumen de datos de ajuste y por el tamano del modelo base.
-- No hay benchmarks estandar publicados; cualquier afirmacion de rendimiento mas alla de la bateria interna carece de respaldo.
-- La model card contiene principalmente artefactos de presentacion y recibos; la documentacion tecnica real (dataset, hiperparametros completos, limitaciones) es escasa.
-- Licencia Apache-2.0 permite uso comercial, pero la ausencia de evaluacion de sesgos y de calidad hace desaconsejable su uso en produccion sin validacion propia.
-- El campo "deploy" en los recibos de entrenamiento figura como "NOT", lo que sugiere que el autor no lo declara listo para despliegue.
+
+- El recibo de entrenamiento indica explícitamente `deploy=NOT`: el autor no declara el adaptador listo para producción.
+- Dataset de SFT de solo 26 filas y 30 épocas: riesgo elevado de sobreajuste y de generalización muy limitada fuera del dominio de ajuste.
+- Resultado de 3/6 en la batería interna de 6 sondas: rendimiento moderado incluso en la evaluación del propio autor.
+- Sin benchmarks estándar (MMLU, HumanEval, GSM8K) publicados: imposible comparar con alternativas de forma rigurosa.
+- Idiomas no declarados: no se puede garantizar comportamiento multilingüe.
+- Riesgo de alucinación: no evaluado; al ser un adaptador de dominio estrecho, la probabilidad de respuestas inventadas fuera de su distribución es alta.
+- Sesgos conocidos: no documentados; hereda los del modelo base Qwen3-1.7B, no auditados en esta ficha.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3-1.7B y del dataset de SFT antes de un despliegue comercial.
+- La model card contiene elementos de marketing interno (nombres holográficos, campanas) que no aportan garantías técnicas; conviene tratarla con cautela.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Acoustic-Governance-1.7B
+
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Acoustic-Governance-1.7B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Organizacion: https://huggingface.co/SZLHOLDINGS
-- Dataset de entrenamiento: https://huggingface.co/datasets/SZLHOLDINGS/acoustic-governance-sft-v1
-- GitHub de la organizacion: https://github.com/szl-holdings
-- Recibo de evaluacion: https://huggingface.co/SZLHOLDINGS/SZL-Acoustic-Governance-1.7B/blob/b8dce43a8c8ab49393a5c1a5810daf67db866ba1/evaluations/estate-battery-6probe.json
-- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/SZL-Acoustic-Governance-1.7B/blob/b8dce43a8c8ab49393a5c1a5810daf67db866ba1/training_receipt.json
+- Dataset de SFT: https://huggingface.co/datasets/SZLHOLDINGS/acoustic-governance-sft-v1
+- Recibo de evaluación: https://huggingface.co/SZLHOLDINGS/SZL-Acoustic-Governance-1.7B/blob/main/evaluations/estate-battery-6probe.json
+- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/SZL-Acoustic-Governance-1.7B/blob/main/training_receipt.json
+- Organización en GitHub: https://github.com/szl-holdings
+- Organización en Hugging Face: https://huggingface.co/SZLHOLDINGS

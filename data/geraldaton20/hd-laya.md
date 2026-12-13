@@ -2,98 +2,95 @@
 
 ## Resumen
 
-hd-laya es un modelo de decisión neuro-simbólico construido sobre el motor System-1 de código abierto laya (NandhaKishorM/laya). Lo desarrolla el usuario geraldaton20 y su objetivo es eliminar el techo de opciones de elección de laya (unas 20 alternativas) sustituyéndolo por un espacio de trabajo hiperdimensional (HDC/VSA) que gestiona el contexto y permite un número variable de opciones mediante slots entrenados. No es un modelo generativo de lenguaje en el sentido habitual: es un sistema de decisión con componentes entrenados (cabecera de decisión y proyección de contexto) sobre un encoder congelado.
+hd-laya es una extension del modelo base laya (convaiinnovations/laya) que elimina el limite de aproximadamente 20 opciones de eleccion del motor original mediante un indice de opciones hiperdimensional (HDC/VSA). Lo desarrolla el usuario geraldaton20 y se distribuye bajo licencia Apache-2.0. El modelo base laya es un motor de decision de tipo "System-1" orientado a la seleccion rapida de intents en tareas de compresion del lenguaje natural.
 
-La versión v1.0 del modelo incorpora componentes entrenados que no existían en la v0.1: slots de opción HDC, una proyección de hypertoken para el contexto HDC y un bucle de refinamiento RLCD en tiempo real. El repositorio de Hugging Face ocupa 0.0 GB y publica dos artefactos: un checkpoint de cabecera en PyTorch (`hd_laya_head.pt`, 1000 pasos de entrenamiento, K=[77,150]) y la misma cabecera promovida a ONNX (opset 17, verificada en ONNX Runtime CPU).
+El problema que aborda es concreto: laya no escala bien cuando el numero de opciones (intents) crece. hd-laya inserta un indice SimHash que reduce el espacio de K opciones a 20 candidatas antes de pasar la decision al motor laya, que permanece sin modificar. En los benchmarks publicados, esta reduccion produce mejoras de hasta +32 puntos porcentuales en CLINC150 (151 intents) y +20 puntos en BANKING77 (77 intents), mientras que en datasets con 10 o 20 intents el rendimiento se mantiene identico.
 
-Su relevancia es acotada pero específica: propone un enfoque neuro-simbólico para decisión de sistema 1 con computación hiperdimensional, con métricas de sondeo publicadas (velocidad, matryoshka, semántica, capacidad y actualización de cabecera). No hay información sobre parámetros totales, longitud de contexto en tokens ni datos de entrenamiento en lenguaje natural.
+La relevancia actual radica en que demuestra que un enfoque neuro-simbolico ligero (HDC/VSA sobre un motor de decision existente) puede resolver el cuello de botella de escalabilidad en clasificacion de intents sin reentrenar el modelo base. El repositorio ocupa 0,5 GB e incluye pesos entrenados opcionales, una exportacion ONNX y resultados de benchmarks.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Neuro-simbólica; encoder congelado (laya System-1) + cabecera de decisión entrenada y espacio de trabajo HDC/VSA |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible en tokens; el contexto se gestiona mediante un espacio de trabajo hiperdimensional |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache-2.0 (derivada de laya; atribución a NandhaKishorM/laya) |
-| Formato de pesos | PyTorch state_dict (`hd_laya_head.pt`) y ONNX (opset 17, `head.onnx`) |
+| Arquitectura | Hibrida neuro-simbolica: indice HDC (SimHash/VSA) + motor de decision System-1 laya |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos .pt y exportacion ONNX) |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | PyTorch (.pt), ONNX (.onnx) |
 
 ## Arquitectura y entrenamiento
 
-hd-laya se apoya en el motor laya, descrito por el autor como un motor System-1 puro y sin destilar. Sobre ese encoder congelado se añaden componentes entrenados: slots de opción en el espacio hiperdimensional, una proyección de hypertoken que mapea el contexto al espacio HDC y un bucle de refinamiento RLCD en tiempo real. El encoder es un grafo congelado y la cabecera es intercambiable mediante un mecanismo de promoción condicionada (promote-on-gate). La inferencia se realiza con ONNX Runtime (CPU/CUDA) y con PyTorch/transformers.
+La arquitectura sigue el flujo `Estado → indice HDC (SimHash, reduce K a 20) → laya base → eleccion`. El componente HDC/VSA actua como un filtro de candidatos: dado un estado de entrada, calcula representaciones hiperdimensionales y selecciona las 20 opciones mas probables mediante SimHash, que luego el motor laya evalua con su mecanica System-1 sin modificaciones. Esta separacion permite escalar a cientos de opciones manteniendo el coste de decision del motor base.
 
-El entrenamiento de la cabecera publicada consta de 1000 pasos con un rango de opciones K=[77,150]. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Las innovaciones técnicas declaradas incluyen la eliminación del techo de ~20 opciones de laya, el uso de representaciones hiperdimensionales para gestionar contexto y la actualización de cabecera en tiempo real (RLCD) con latencias de 23–63 ms por actualización en una GPU T4.
+El autor publica dos cabezas entrenadas opcionales: `hd_laya_trained.pt` (entrenada en Kaggle v4, K=20, con un delta de +3,1 puntos) y `hd_laya_trained_calibrated.pt` (misma cabeza con temperatura de calibracion 1.427). Segun la model card, estas cabezas entrenadas rinden peor que la variante SimHash en CLINC150, por lo que la recomendacion de produccion es usar la combinacion de laya base con SimHash HDC. No se detalla el volumen de datos de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
 
-- Decisión de sistema 1: selección entre un conjunto variable de opciones (K=[77,150] en el checkpoint publicado), superando el límite de ~20 opciones de laya.
-- Gestión de contexto mediante espacio de trabajo hiperdimensional (HDC/VSA) en lugar de atención sobre tokens.
-- Representaciones semánticas compactas: SimHash de 512 bits aproxima el top-1 en coma flotante en casos de empate cercano, y a partir de 2048 bits el resultado es exacto según los sondeos del autor.
-- Búsqueda matryoshka en dos etapas: equivalente a dimensión completa (desviación 0–0,056%) con hasta 2,8× de aceleración en el escaneo.
-- Capacidad de pares exactos-o-rechazo de D/64 pares, según el sondeo de capacidad.
-- Actualización de cabecera en tiempo real (RLCD) con 23–63 ms por actualización en T4.
-- Intercambio de cabecera en caliente (promote-on-gate) con encoder congelado.
-- No se documentan capacidades de generación de texto libre, código, matemáticas, visión, audio, tool calling ni razonamiento multi-paso.
+- Clasificacion y seleccion de intents en ingles mediante decision System-1.
+- Escalado a espacios de opciones grandes (77 y 151 intents evaluados) gracias al indice HDC.
+- Indexacion de opciones con SimHash para reducir el espacio de busqueda a un subconjunto de 20 candidatas.
+- Integracion como capa sobre el motor laya sin alterar su funcionamiento interno.
+- Exportacion a ONNX para despliegue en entornos no PyTorch.
+- Calibracion de temperatura opcional sobre la cabeza entrenada.
+- No se documentan capacidades de generacion de texto libre, codigo, matematicas, vision, audio, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Selección entre muchas alternativas en pipelines de decisión: el modelo puede elegir entre 77 y 150 opciones en lugar de las ~20 de laya, adecuado para sistemas de enrutamiento o clasificación con catálogos amplios.
-- Clasificación y enrutamiento de bajo coste en CPU: al ejecutarse con ONNX Runtime en CPU, encaja en servicios donde no hay GPU disponible y la latencia debe ser predecible.
-- Sistemas de decisión en tiempo real con adaptación continua: el bucle RLCD permite actualizar la cabecera en 23–63 ms en T4, útil para entornos donde la distribución de opciones cambia con frecuencia.
-- Recuperación semántica aproximada con representaciones compactas: los SimHash de 512 bits permiten búsquedas rápidas con precisión cercana al top-1 en coma flotante, útil en sistemas de recomendación o deduplicación.
-- Búsqueda en dos etapas sobre grandes catálogos: la variante matryoshka ofrece hasta 2,8× de aceleración en el escaneo con desviación mínima respecto a dimensión completa.
-- Despliegue embebido o edge con encoder congelado: al ser un grafo congelado con cabecera intercambiable, se puede distribuir un encoder fijo y actualizar solo la cabecera según el dominio.
-- Investigación en computación hiperdimensional aplicada a decisión: los artefactos y sondeos publicados permiten reproducir y comparar variantes HDC/VSA.
+- Clasificacion de intents en asistentes conversacionales: el indice HDC reduce cientos de intents a 20 candidatas antes de la decision, lo que permite manejar taxonomias grandes sin degradar la latencia del motor System-1.
+- Enrutamiento de tickets de soporte: con datasets como BANKING77 (77 categorias), hd-laya mejora la precision del 4,0% al 24,0%, lo que lo hace util para derivar consultas bancarias a la cola correcta.
+- Deteccion de comandos en interfaces de voz o texto: en SNIPS y ATIS mantiene la precision del modelo base (63,5% y 84,5%) con solo 10 y 20 intents, por lo que sirve para dominios acotados donde no se necesita escalado.
+- Prototipado rapido de clasificadores de dominio: la exportacion ONNX (0,7 MB de grafo mas 100 MB de datos) permite desplegar el indice en entornos de inferencia ligeros.
+- Investigacion en sistemas neuro-simbolicos: sirve como banco de pruebas para comparar cabezas entrenadas frente a indexacion SimHash en tareas de decision.
+- Clasificacion multietiqueta de conversaciones: al mantener el motor laya intacto, se puede reutilizar en pipelines existentes que ya integren laya y solo necesiten ampliar el catalogo de opciones.
+- Evaluacion de calibracion: la cabeza calibrada (temp=1.427) permite estudiar el efecto de la temperatura en la seleccion de candidatas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor publica resultados de sondeos internos:
+| Dataset | Intents | laya base | hd-laya | Delta | Index recall@20 |
+|---|---|---|---|---|---|
+| BANKING77 | 77 | 4,0% | 24,0% | +20,0% | ~1,0 |
+| CLINC150 | 151 | 20,0% | 52,0% | +32,0% | 0,53 |
+| SNIPS | 10 | 63,5% | 63,5% | 0,0 | N/A |
+| ATIS | 20 | 84,5% | 84,5% | 0,0 | N/A |
 
-| Sondeo | Resultado declarado |
-|---|---|
-| 1. Velocidad | Punto óptimo de escaneo entre 1024 y 2048 dimensiones |
-| 2. Matryoshka | Dos etapas equivalente a dimensión completa (0–0,056% de desviación); hasta 2,8× de aceleración en escaneo |
-| 3. Semántica | SimHash de 512 bits ≈ top-1 en coma flotante en empates cercanos; exacto a partir de 2048 bits |
-| 4. Capacidad | D/64 pares exactos-o-rechazo |
-| 5. Actualización de cabecera | RLCD en tiempo real: 23–63 ms por actualización en T4 |
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de proposito general en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0.0 GB y la cabecera es un state_dict de 1000 pasos, por lo que el peso de los artefactos publicados es reducido.
-- GPU recomendadas: no se especifican; el autor valida la actualización de cabecera en una NVIDIA T4.
-- GPU de consumo: no hay información que confirme ni descarte su ejecución en GPU de consumo; la inferencia está validada en ONNX Runtime CPU.
-- Opciones de despliegue: ONNX Runtime (CPU/CUDA) y PyTorch/transformers.
-- Latencia y throughput: 23–63 ms por actualización de cabecera en T4 (RLCD); no se publican cifras de latencia de inferencia ni de throughput.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio completo ocupa 0,5 GB y la cabeza entrenada 106 MB, por lo que el modelo cabe holgadamente en GPU consumer.
+- GPU recomendadas: cualquier GPU con soporte CUDA; el ejemplo de la model card usa `device="cuda"` sin especificar modelo. Una RTX 3060 o superior es suficiente por el tamano del artefacto.
+- Cabe en GPU consumer: si, dado el tamano reducido del repositorio y de los pesos.
+- Opciones de despliegue: PyTorch con la libreria `laya`, exportacion ONNX para entornos de inferencia ligeros. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hd-laya | Decisión neuro-simbólica (HDC/VSA) sobre laya | no disponible | Contexto HDC (no en tokens) | Apache-2.0 | Hugging Face + GitHub |
-| laya (NandhaKishorM/laya) | Motor System-1 puro | no disponible | no disponible | no disponible | GitHub |
-| Modelos de decisión/clasificación transformer convencionales | Transformer discriminativo | Variable | Variable | Variable | Hugging Face |
+| hd-laya | no disponible | no disponible | HDC + System-1 (laya) | Apache-2.0 | Hugging Face + GitHub |
+| laya (base) | no disponible | no disponible | System-1 decision | no disponible | Hugging Face (convaiinnovations/laya) |
+| Clasificadores Transformer de intents (p. ej. BERT fine-tuned) | ~110M (BERT-base) | 512 tokens | Transformer encoder | Apache-2.0 / MIT | Amplia |
 
-La comparación con alternativas de la misma categoría no está disponible con datos verificables: no se han publicado parámetros, contexto ni rendimiento de laya en la información proporcionada, y los modelos de decisión transformer convencionales no comparten el enfoque HDC/VSA, por lo que una comparación numérica directa no sería rigurosa.
+La comparacion con clasificadores Transformer genericos es cualitativa: hd-laya no compite en generacion ni en comprension general, sino en seleccion de opciones dentro de un motor de decision. No se dispone de datos de rendimiento de laya base frente a BERT en los mismos datasets dentro de la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo de lenguaje: no se documentan capacidades de generación de texto, código, matemáticas, visión ni audio.
-- Solo soporta inglés según los metadatos del repositorio.
-- El techo de opciones sigue existiendo, aunque elevado: el checkpoint publicado cubre K=[77,150], no un número arbitrario de opciones.
-- Los resultados publicados son sondeos internos del autor, no benchmarks estándar revisados por terceros; deben interpretarse con cautela.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo día (2026-11-17): no hay evidencia de uso en producción ni validación externa.
-- La model card no documenta sesgos conocidos, riesgo de alucinación ni limitaciones idiomáticas más allá del inglés.
-- La licencia Apache-2.0 permite uso comercial, pero exige atribución a NandhaKishorM/laya según indica el autor.
-- La actualización de cabecera en tiempo real implica riesgo de deriva del comportamiento si el bucle RLCD se alimenta con señales ruidosas; no se documentan salvaguardas.
-- No hay información sobre cuantizaciones ni sobre el tamaño real de los pesos del encoder congelado, lo que dificulta estimar requisitos de memoria en producción.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- El modelo esta disenado exclusivamente para seleccion de opciones/intents, no para generacion de texto, codigo ni razonamiento general.
+- La cabeza entrenada rinde peor que la variante SimHash en CLINC150, segun reconoce el propio autor; no debe usarse en produccion sin validacion.
+- El index recall@20 en CLINC150 es 0,53, lo que implica que el indice HDC descarta la opcion correcta en casi la mitad de los casos; esto limita el techo de precision.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de seleccion erronea de intent cuando el indice falla.
+- La licencia Apache-2.0 permite uso comercial, pero requiere atribucion a NandhaKishorM/laya segun la model card.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face, y fue creado en noviembre de 2026; no hay evidencia de uso en produccion ni validacion independiente.
+- No se documentan sesgos especificos, pero al entrenarse solo en ingles y sobre datasets de dominio acotado (banca, comandos), el rendimiento fuera de esos dominios es incierto.
+- La documentacion es escasa: no hay informacion sobre contexto, parametros totales ni composicion del dataset de entrenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/geraldaton20/hd-laya
-- GitHub: https://github.com/sensesVoid/hd-laya
-- Modelo base (laya, GitHub): https://github.com/NandhaKishorM/laya
-- Modelo base en Hugging Face: https://huggingface.co/NandhaKishorM/laya
-- Documentación SQAC (especificación de diseño y veredictos de sondeos, clave de proyecto `hd-laya`): no disponible como URL pública en la información proporcionada.
+- Repositorio GitHub: https://github.com/sensesVoid/hd-laya
+- Upstream laya: https://github.com/NandhaKishorM/laya
+- Modelo base: https://huggingface.co/convaiinnovations/laya

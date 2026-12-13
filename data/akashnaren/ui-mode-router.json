@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Free AI Models on OpenRouter",
-      "url": "https://openrouter.ai/collections/free-models",
-      "snippet": "Access powerful AI models at zero cost. Experiment, learn, and build with free AI models and LLMs. OpenRouter is committed to keeping AI accessible for everyone."
-    },
-    {
-      "title": "OpenRouter",
-      "url": "https://openrouter.ai/",
-      "snippet": "How to Choose the Best AI Model (Live, in Your Editor) There&#x27;s no single best AI model, only the best model for a given task, budget, and moment. This article describes a six-step framework for choosing one, and how to run every step from your editor through the OpenRouter MCP server."
-    },
-    {
-      "title": "FreeRouter — Free, Self-Hosted AI Model Router - GitHub",
-      "url": "https://github.com/openfreerouter/freerouter",
-      "snippet": "FreeRouter — Free, Self-Hosted AI Model Router Stop overpaying for AI. Route every request to the right model — automatically, with your own API keys. No middleman, no markup."
-    },
-    {
-      "title": "Model router for Microsoft Foundry",
-      "url": "https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-router",
-      "snippet": "Model router is a trained language model that intelligently routes your prompts in real time to the most suitable large language model (LLM). You deploy model router like any other Foundry model. Thus, it delivers high performance while saving on costs, reducing latencies, and increasing responsiveness, while maintaining comparable quality, all packaged as a single model deployment. Model ..."
-    },
-    {
-      "title": "ModelRouter - All models. One API. Superfast routing.",
-      "url": "https://modelrouter.app/",
-      "snippet": "ModelRouter: unified AI and LLM API. One API for GPT, Claude, embeddings and more. Superfast routing, reliability and speed."
-    }
-  ]
+  "sources": []
 }

@@ -2,87 +2,86 @@
 
 ## Resumen
 
-LaUER es un modelo de investigación multimodal desarrollado por el usuario anónimo `anonymous-LaUER` que aprende una representación fusionada de señal de electrocardiograma (ECG) e imagen para la detección e interpretación de enfermedades cardiovasculares, apoyándose en lenguaje clínico. El modelo se distribuye como un conjunto de checkpoints acumulativos en tres etapas de granularidad semántica: SGL (alineamiento señal-imagen-texto clínico), SGL_CGL (fusión señal-imagen, matching y trazado guiado por consulta) y SGL_CGL_TGL (generación autorregresiva de informes y explicaciones).
+LaUER es un modelo de investigación multimodal desarrollado por el equipo anónimo LaUER que aprende una representación fusionada de señal de electrocardiograma (ECG) e imagen para la detección e interpretación de enfermedades cardiovasculares, apoyándose en lenguaje clínico. El modelo combina tres modalidades (señal ECG, imagen del ECG y texto clínico) y se entrena de forma acumulativa en tres etapas de granularidad semántica creciente: alineamiento señal-imagen-texto (SGL), fusión y trazabilidad guiada por consulta (CGL) y generación autoregresiva de informes y explicaciones (TGL).
 
-El repositorio contiene únicamente los pesos entrenados (3,6 GB en formato PyTorch `.pt`) junto con configuraciones YAML y sumas de verificación SHA256; no incluye código de inferencia, que debe obtenerse del repositorio GitHub del autor. La carga requiere además dos codificadores de texto congelados de MedCPT (Article Encoder y Query Encoder) alojados en Hugging Face.
+El repositorio publicado contiene únicamente los checkpoints de pesos (3,6 GB en formato PyTorch `.pt`) junto con sus ficheros YAML de configuración emparejados, no el código de entrenamiento ni los logs originales. Es relevante ahora como artefacto de investigación reproducible para la comunidad de informática médica que trabaja en modelos multimodales aplicados a ECG, aunque carece de licencia declarada, benchmarks publicados y documentación de uso más allá del repositorio de código en GitHub.
 
-Se trata de un artefacto estrictamente de investigación: no se han publicado métricas, benchmarks, licencia ni información sobre composición del dataset de entrenamiento. Su relevancia radica en abordar una tarea poco cubierta por los modelos multimodales generalistas —la interpretación clínica automatizada de ECG con generación de informes— mediante un esquema de alineamiento multimodal en tres niveles de granularidad.
+No se dispone de información sobre el número de parámetros, la longitud de contexto ni la arquitectura interna más allá de que se apoya en los codificadores de texto congelados MedCPT (Article Encoder y Query Encoder) del NCBI.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal señal-imagen-texto; detalles no publicados) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Multimodal señal-imagen-texto; usa codificadores MedCPT congelados para texto; detalles internos no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (solo se distribuyen pesos en precisión original `.pt`) |
-| Idiomas soportados | no disponible (el texto clínico se procesa vía MedCPT, presumiblemente inglés, no confirmado) |
+| Tipos de cuantizacion | no disponible (pesos en punto flotante PyTorch `.pt`) |
+| Idiomas soportados | no disponible (el texto clínico se procesa vía MedCPT, orientado a inglés médico) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`.pt`), con configuraciones YAML y `SHA256SUMS` |
-| Tamaño del repositorio | 3,6 GB |
-| Dependencias externas | MedCPT Article Encoder y MedCPT Query Encoder (congelados) |
+| Formato de pesos | PyTorch `.pt` (checkpoints), con ficheros YAML de configuración emparejados |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe un esquema de entrenamiento acumulativo en tres etapas. La primera, Semantic Granularity Learning (SGL), alinea las modalidades de señal ECG, imagen y texto clínico. La segunda, Concept Granularity Learning (CGL), añade fusión señal-imagen, matching y trazado guiado por consulta (*query-guided tracing*), con variantes `_n` y `_o` distribuidas por separado con sus propias configuraciones. La tercera, Token Granularity Learning (TGL), incorpora generación autorregresiva de informes y explicaciones. Los checkpoints son acumulativos: cada etapa parte de la anterior.
+LaUER es un modelo multimodal que fusiona tres modalidades: señal de ECG (probablemente registros tipo `.mat`), imagen del ECG (`.png`) y texto clínico. El texto se procesa mediante los codificadores MedCPT Article Encoder y Query Encoder del NCBI, que se mantienen congelados y deben descargarse por separado en el directorio `weights/`. El entrenamiento es acumulativo en tres etapas: SGL (Semantic Granularity Learning), que alinea señal, imagen y texto clínico; SGL_CGL (Concept Granularity Learning), que añade fusión señal-imagen, matching y trazabilidad guiada por consulta; y SGL_CGL_TGL (Token Granularity Learning), que incorpora generación autoregresiva de informes y explicaciones.
 
-El texto clínico se codifica mediante los encoders MedCPT (NCBI), que se mantienen congelados durante el uso del modelo. No se especifican el número de tokens de entrenamiento, la composición del dataset, el tipo de backbone (transformer u otra familia), ni si se emplearon técnicas de RLHF o DPO. Cada checkpoint se distribuye con su YAML emparejado, semilla de entrenamiento y época registrada en `checkpoints.json`; los nombres de carpeta agrupan las ejecuciones por semilla. El autor indica que los logs y métricas originales de entrenamiento quedaron fuera de la release.
+Los checkpoints publicados se organizan por semilla de entrenamiento (por ejemplo `seed42`, `seed20260915`), y el fichero `checkpoints.json` documenta la ruta del checkpoint, el YAML emparejado, la semilla y la época de cada artefacto. La variante `_o` del checkpoint CGL de la semilla `seed20260915` dispone de su propio YAML. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El autor indica explícitamente que los logs y métricas de entrenamiento originales no forman parte del release.
 
 ## Capacidades
 
-- Procesamiento conjunto de señal ECG (ficheros `.mat`) e imagen de ECG (`.png`).
-- Detección de enfermedades a partir de la representación multimodal fusionada.
-- Alineamiento entre señal, imagen y texto clínico en el espacio latente (etapa SGL).
-- Fusión señal-imagen con matching y trazado guiado por consulta (etapa CGL).
-- Generación autorregresiva de informes clínicos y explicaciones (etapa TGL).
-- Evaluación zero-shot mediante el módulo `zeroshot.run_experiments` del repositorio de código.
-- Soporte de tool calling, function calling, agentes y razonamiento multi-step: no disponible (no es un modelo de propósito general).
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión general, audio: no disponible; la única entrada visual documentada es la imagen de ECG.
+- Detección de enfermedades a partir de señal de ECG e imagen de ECG.
+- Alineamiento multimodal señal-imagen-texto clínico (etapa SGL).
+- Fusión señal-imagen con matching y trazabilidad guiada por consulta (etapa CGL).
+- Generación autoregresiva de informes clínicos y explicaciones (etapa TGL).
+- Evaluación zero-shot mediante `python -m zeroshot.run_experiments` con el checkpoint y YAML emparejados.
+- Integración con codificadores de texto médico MedCPT (Article y Query Encoder) para el procesamiento del lenguaje clínico.
+- No se documentan capacidades de tool calling, function calling, agentes, visión general, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- **Generación automatizada de informes de ECG**: la variante `SGL_CGL_TGL` produce descripciones y explicaciones en lenguaje clínico a partir de un registro y su representación gráfica, lo que permite reducir el tiempo de redacción en servicios de cardiología.
-- **Detección asistida de patologías cardiacas**: el modelo clasifica a partir de la representación fusionada señal-imagen, útil como segunda lectura en pipelines de triaje de registros ECG.
-- **Trazado guiado por consulta clínica**: la etapa CGL permite localizar en la señal o imagen los segmentos relevantes para una consulta concreta, lo que facilita la verificación por parte del clínico.
-- **Investigación en representaciones multimodales médicas**: el esquema de tres granularidades sirve como base para estudiar alineamiento señal-imagen-texto en dominios clínicos con datos escasos.
-- **Evaluación zero-shot sobre benchmarks de ECG**: el módulo `zeroshot.run_experiments` permite medir la transferencia del modelo a conjuntos de datos no vistos sin reentrenamiento.
-- **Prototipado de sistemas de explicabilidad clínica**: la combinación de matching y generación de explicaciones permite construir interfaces que justifiquen la predicción ante el especialista.
-- **Reproducción de experimentos académicos**: la publicación de semillas, configuraciones YAML y sumas SHA256 facilita la replicación de resultados en entornos de investigación.
+- Investigación en detección automática de patologías cardiacas: el modelo permite evaluar en zero-shot la capacidad de identificar enfermedades a partir de pares señal-imagen de ECG, útil para replicar experimentos académicos.
+- Generación de informes clínicos de ECG: la etapa TGL produce descripciones autoregresivas del trazado, aprovechable como línea base en sistemas de asistencia al diagnóstico.
+- Explicabilidad de predicciones: la trazabilidad guiada por consulta de la etapa CGL permite estudiar qué regiones de la señal o imagen sustentan una decisión, relevante en auditoría de modelos médicos.
+- Búsqueda y recuperación multimodal de ECG: el alineamiento señal-imagen-texto (SGL) sirve para prototipos de recuperación de registros similares a partir de una consulta en lenguaje clínico.
+- Benchmarking de modelos multimodales médicos: los checkpoints por semilla permiten reproducir experimentos y comparar variantes de granularidad en un pipeline de evaluación controlado.
+- Formación e investigación docente: el repositorio con YAML emparejados y verificación SHA256 facilita el estudio de arquitecturas multimodales aplicadas a señales biomédicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor declara explícitamente que los logs y métricas originales de entrenamiento quedaron fuera de la release.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que los logs y métricas de entrenamiento originales quedan fuera del release.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el repositorio de 3,6 GB sugiere que los pesos en precisión original podrían ocupar del orden de varios GB, pero se desconoce el reparto entre checkpoints y codificadores.
-- GPU recomendadas: no disponible. La inferencia se documenta con `--device cuda`, sin especificar modelo de GPU.
-- GPU de consumo: no confirmado; a falta de datos de tamaño y cuantización, no puede afirmarse que quepa en tarjetas como RTX 4090.
-- Opciones de despliegue: únicamente el script `inference.py` del repositorio GitHub del autor, con PyTorch y CUDA. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible con precisión; el repositorio ocupa 3,6 GB, por lo que la inferencia probablemente requiere al menos una GPU con 8-16 GB de VRAM para cargar checkpoints y codificadores MedCPT, aunque no se confirma.
+- GPU recomendadas: no disponible. El ejemplo de la model card usa `--device cuda`, sin especificar modelo de GPU.
+- Compatibilidad con GPU de consumo: no confirmada; por el tamaño del release es plausible en GPUs de 16 GB o más, pero no está documentado.
+- Opciones de despliegue: el autor proporciona `inference.py` y `zeroshot.run_experiments` en el repositorio de GitHub; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo multimodal médico).
 - Latencia y throughput: no disponible.
-- Requisito adicional: los encoders MedCPT Article y Query deben descargarse y colocarse en el directorio `weights/` antes de la inferencia.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (interpretación multimodal de ECG con generación de informes) ni datos de rendimiento que permitan establecer una comparación cuantitativa.
+No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría (modelos multimodales de ECG). Los modelos comparables habituales en la literatura (por ejemplo, enfoques de ECG-texto o ECG-imagen) no aparecen referenciados en la información proporcionada, y no se han publicado métricas de LaUER que permitan una comparación cuantitativa.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LaUER | no disponible | no disponible | no disponible | Checkpoints en HF, código en GitHub |
+| Alternativas multimodales ECG | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: el autor lo declara explícitamente como tal, sin garantías de robustez clínica.
-- Ausencia de licencia: no se especifica licencia, por lo que el uso comercial queda sin autorización clara y debe considerarse restringido por defecto.
-- Sin métricas publicadas: no hay benchmarks, curvas de aprendizaje ni logs que permitan evaluar la calidad real del modelo.
-- Sin información sobre sesgos: se desconoce la composición demográfica y clínica del dataset de entrenamiento, lo que impide evaluar sesgos por subgrupo.
-- Riesgo de alucinación: la etapa TGL genera texto autorregresivamente, con el riesgo inherente de informes o explicaciones no sustentados en la señal.
-- Dependencia de código externo: el repositorio de Hugging Face solo contiene pesos; sin el repositorio GitHub y los encoders MedCPT no es utilizable.
-- Idiomas y contexto: no documentados; no debe asumirse soporte multilingüe ni ventanas de contexto amplias.
-- Fecha de creación futura en los metadatos (2026-11-09): conviene verificar la procedencia y autenticidad del repositorio antes de cualquier uso.
-- No apto para uso clínico directo sin validación regulatoria y estudio prospectivo independiente.
+- Artefacto de investigación: el autor declara explícitamente que son "research artifacts" y que los logs y métricas originales no forman parte del release.
+- Sin licencia declarada: no se especifican condiciones de uso comercial, lo que impide su adopción en producción sin aclaración previa del autor.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
+- Dependencia de pesos externos: requiere descargar los codificadores MedCPT del NCBI, con sus propias condiciones de uso.
+- Riesgo de alucinación en la generación de informes (etapa TGL): no se documentan mecanismos de mitigación ni evaluación de fidelidad clínica.
+- Idiomas: el texto clínico se procesa vía MedCPT, orientado a inglés médico; no se declara soporte multilingüe.
+- Sin información sobre sesgos demográficos o de adquisición de ECG, aspecto crítico en aplicaciones clínicas.
+- No apto para uso clínico directo: no hay validación regulatoria ni estudios prospectivos documentados.
+- Repositorio con 0 descargas y 0 likes: ecosistema de validación por la comunidad inexistente en el momento de la consulta.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/anonymous-LaUER/LaUER
-- Implementación en GitHub: https://github.com/anonymous-LaUER/LaUER_main
+- Hugging Face: https://huggingface.co/anonymous-LaUER/LaUER
+- Código y instrucciones de uso: https://github.com/anonymous-LaUER/LaUER_main
 - MedCPT Article Encoder: https://huggingface.co/ncbi/MedCPT-Article-Encoder
 - MedCPT Query Encoder: https://huggingface.co/ncbi/MedCPT-Query-Encoder

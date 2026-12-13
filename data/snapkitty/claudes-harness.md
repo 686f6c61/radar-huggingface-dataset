@@ -2,72 +2,86 @@
 
 ## Resumen
 
-Claude's Harness for Any AI Model es un sistema declarativo de gobierno para agentes de IA, desarrollado por el usuario Snapkitty. No es un modelo de lenguaje con pesos, sino un "kernel de identidad" escrito en Prolog que separa la política de comportamiento del código de aplicación. El problema que resuelve es el acoplamiento típico entre las decisiones de permisos y el código del wrapper: en lugar de escribir `if model == "claude": do_this()`, define políticas como hechos lógicos consultables mediante el motor Prolog.
+Claude's Harness for Any AI Model es un repositorio publicado en Hugging Face bajo el identificador `Snapkitty/claudes-harness`. A pesar de su alojamiento en la plataforma, no se trata de un modelo de lenguaje con pesos entrenados, sino de un kernel de identidad declarativo escrito en Prolog (con componentes auxiliares en Rust y runtime asincrono Tokio, segun los badges de la model card) que pretende gobernar el comportamiento de agentes de IA mediante politica expresada como hechos logicos en lugar de codigo imperativo.
 
-El repositorio se estructura en tres capas: `core/harness.pl` (el motor de consultas), `core/identity.pl` (la identidad activa del agente) y `adapters/` (perfiles intercambiables como `claude.pl`, `bob.pl`, `forge.pl`, `carto.pl`). La relevancia actual radica en ofrecer un enfoque auditable y testeable para gobernar agentes de IA en producción, donde la política es datos y no código. No incluye pesos, contexto ni arquitectura neuronal; su "hardware" es un intérprete de SWI-Prolog.
+El proyecto separa tres capas: identidad (quien es el agente), harness (como se consulta) y adaptador (que agente concreto se ejecuta). La idea central es que el cambio de un agente a otro (Claude, BOB, FORGE, Carto) se realiza sustituyendo un fichero de adaptador, sin modificar el motor de decision. La API expuesta es el predicado `can_run/2`, que evalua si un rol tiene la competencia requerida y si la tarea no figura en la lista de acciones prohibidas.
+
+Es relevante en el contexto de la gobernanza de agentes y el control de acceso basado en politicas, pero conviene subrayar que la informacion disponible no describe ningun modelo neuronal, tamano de parametros, contexto ni datos de entrenamiento. La ficha refleja esa naturaleza: es una herramienta de orquestacion y politica, no un modelo generativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema declarativo basado en Prolog (SWI-Prolog), sin red neuronal |
-| Parametros totales | no disponible (no es un modelo con pesos) |
-| Parametros activos | no disponible (no aplica, no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible (los hechos y predicados son en ingles; la interfaz es Prolog) |
-| Licencia | Dual: Sovereign Source License v1.0 y Apache License 2.0 |
-| Formato de pesos | no disponible (no aplica; el codigo fuente es texto Prolog `.pl`) |
+| Arquitectura | Kernel de identidad declarativo en Prolog (SWI-Prolog), con badges que indican Rust y runtime asincrono Tokio |
+| Parametros totales | no disponible (no es un modelo neuronal) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Doble licencia: Sovereign Source License v1.0 y Apache License 2.0 |
+| Formato de pesos | no disponible; el artefacto son ficheros fuente `.pl` (Prolog) |
 
 ## Arquitectura y entrenamiento
 
-No existe entrenamiento en el sentido de modelos de IA. El sistema es un conjunto de predicados Prolog organizados en modulos. `core/harness.pl` define el predicado `can_run/2` que evalua si una tarea es permitida para un rol, consultando dos fuentes de hechos: `core/identity.pl` (que contiene `persona/1`, `governing_principle/1`, `competency/1` y `prohibited_action/1`) y los adaptadores que se copian sobre `core/identity.pl` para cambiar la identidad del agente. El flujo de decision es: primero comprueba si el rol esta en `competency/1`; si no, deniega. Despues comprueba si la tarea esta en `prohibited_action/1`; si lo esta, deniega. En caso contrario, permite. No hay pesos, datos de entrenamiento ni tecnicas de RLHF/DPO. La unica "innovacion" es el patron de diseno de politica como datos consultables, con funciones de auditoria (`audit_principles/0`, `audit_competencies/0`, `audit_prohibitions/0`) y un informe global (`harness_report/0`).
+La arquitectura no es la de un transformer ni de un modelo generativo. Se trata de un motor de reglas en Prolog organizado en tres capas: `core/identity.pl` (hechos de identidad: persona, principios rectores, competencias y acciones prohibidas), `core/harness.pl` (predicados de consulta como `can_run/2`, `harness_report/0`, `audit_principles/0`, `audit_competencies/0` y `audit_prohibitions/0`) y `adapters/*.pl` (adaptadores intercambiables por agente: `claude.pl`, `bob.pl`, `forge.pl`, `carto.pl`).
+
+El flujo de decision es determinista y de dos pasos: primero se comprueba si el rol figura en `competency/1`; si no, se deniega. Si figura, se comprueba si la tarea esta en `prohibited_action/1`; si lo esta, se deniega; en caso contrario, se permite. No hay entrenamiento, ajuste fino, RLHF ni dataset de tokens asociado en la informacion proporcionada. La model card menciona auditoria con sello WORM (write once, read many) y una version v1.0.0, pero no detalla el mecanismo de sellado ni los datos de entrenamiento, que no existen al no ser un modelo estadistico.
 
 ## Capacidades
 
-- Control de permisos declarativo: permite o deniega tareas segun el rol del agente mediante `can_run(Task, Role)`.
-- Auditoria integrada: genera informes de principios, competencias y prohibiciones activas con `audit_*` y `harness_report/0`.
-- Intercambio de identidad sin cambios de codigo: copiando un adaptador sobre `core/identity.pl` se cambia la personalidad y las reglas del agente (ejemplo: `cp adapters/bob.pl core/identity.pl`).
-- Composicion de reglas: los hechos son extensibles, se pueden anadir nuevas competencias o prohibiciones sin tocar el motor.
-- Testabilidad: incluye una suite de tests en `tests/test_h...` (el README lo menciona aunque no se muestra el contenido completo).
-- Integracion con aplicaciones externas: cualquier programa puede llamar a `can_run/2` via consula Prolog, sirviendo como capa de gobierno para agentes de IA (Claude, BOB, FORGE, etc.).
+- Evaluacion de permisos mediante el predicado `can_run(Task, Role)`, con salida PERMIT o DENY y traza por consola.
+- Generacion de informes de estado del harness con `harness_report/0`, incluyendo persona activa, principios, competencias y prohibiciones.
+- Auditoria de las tres capas de politica mediante `audit_principles/0`, `audit_competencies/0` y `audit_prohibitions/0`.
+- Intercambio de agente por sustitucion de fichero de adaptador, manteniendo la misma API de consulta.
+- Separacion entre politica (datos Prolog) y motor (reglas), lo que permite versionar y testear la politica de forma independiente.
+- Soporte declarado de ejecucion asincrona mediante Tokio, segun los badges de la model card.
+- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, audio, tool calling del propio modelo ni razonamiento multi-paso mas alla del encadenamiento logico de reglas.
 
 ## Casos de uso
 
-- Gobernar agentes de IA en produccion: una aplicacion que orquesta multiples agentes (p. ej., un asistente de DevOps y un agente de codigo) puede consultar `can_run(Task, Role)` antes de ejecutar cualquier accion, garantizando que el agente adecuado actue solo dentro de sus competencias.
-- Separacion de politica y codigo en equipos de plataforma: el equipo de seguridad define las reglas en `identity.pl` (hechos) y el equipo de desarrollo no toca el motor `harness.pl`, reduciendo el riesgo de cambios accidentales en la logica de permisos.
-- Auditoria de cumplimiento: usar `audit_prohibitions/0` para verificar que un agente no puede realizar acciones restringidas (por ejemplo, dar consejo medico, legal o financiero) antes de desplegarlo en un entorno regulado.
-- Multi-tenant de identidades: alojar varios adaptadores (`claude.pl`, `bob.pl`, `forge.pl`, `carto.pl`) y activarlos segun el cliente o el escenario, sin recompilar ni cambiar la interfaz de la aplicacion.
-- Testing de comportamiento de agentes: la suite de tests permite validar que las reglas se cumplen (p. ej., que `can_run(provide_medical_advice, devops_specialist)` devuelve `false`), util en pipelines de CI/CD para cambios de politica.
-- Entornos de investigacion en seguridad de IA: como banco de pruebas para experimentar con diferentes conjuntos de principios y prohibiciones, evaluando como afectan al comportamiento de un agente simulado.
+- Control de acceso de agentes en produccion: integrar `can_run/2` como guardia previo a la ejecucion de acciones de un agente, de modo que tareas fuera de las competencias del rol se denieguen antes de invocar al modelo subyacente.
+- Gobernanza y compliance de asistentes internos: codificar prohibiciones (por ejemplo, asesoramiento medico, legal o financiero) como hechos auditables y revisables por el equipo de riesgo, sin tocar el codigo del orquestador.
+- Estandarizacion multi-proveedor: mantener una unica politica de identidad y cambiar el adaptador entre agentes (Claude, BOB, FORGE) para evaluar el mismo conjunto de reglas sobre distintos backends.
+- Auditoria reproducible: ejecutar `harness_report/0` en CI para verificar que la politica desplegada coincide con la versionada y que no se han introducido competencias o prohibiciones no revisadas.
+- Prototipado de agentes especializados: definir roles como `devops_specialist`, `system_architecture` u `organizational_design` y restringir las tareas permitidas por rol antes de conectar el agente a infraestructura real.
+- Formacion y revision de politicas: usar los informes de auditoria como documentacion viva de que puede y no puede hacer cada agente, util para revisiones de seguridad y para explicar decisiones a stakeholders no tecnicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al no ser un modelo de IA con tareas de lenguaje, razonamiento o codigo, no aplican metricas como MMLU, HumanEval o GSM8K. El unico "rendimiento" relevante seria el tiempo de consulta de Prolog, que no esta documentado.
+No se han publicado resultados de benchmarks en la informacion disponible. Al no ser un modelo de lenguaje, no aplican metricas como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- No requiere GPU ni VRAM: es un programa Prolog que se ejecuta en CPU.
-- Requiere SWI-Prolog instalado (https://www.swi-prolog.org/Download.html).
-- RAM minima: no especificada, pero para un conjunto pequeno de hechos (decenas de reglas) cualquier maquina moderna con 1-2 GB libres es suficiente.
-- Despliegue: se integra como modulo en una aplicacion existente que pueda invocar SWI-Prolog (via subproceso, libreria `swipl` en Python, o como servicio).
-- Latencia: no medida; en consultas simples sobre hechos locales se espera que sea del orden de milisegundos, pero no hay datos publicados.
+- No requiere GPU: el artefacto es codigo Prolog ejecutado por SWI-Prolog.
+- Requisito de software: SWI-Prolog (enlace de descarga indicado en la model card). Los badges mencionan Rust y Tokio, por lo que podria requerir toolchain de Rust si se compilan los componentes auxiliares, aunque no se detalla.
+- Huella de memoria: no disponible; previsiblemente minima al tratarse de hechos y reglas, sin pesos.
+- Despliegue: clonado del repositorio y carga con `swipl -l core/harness.pl`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la evaluacion de reglas Prolog es determinista y de coste bajo, pero no se aportan mediciones.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos comparables en el sentido de sistemas de gobierno declarativo para agentes de IA publicados en Hugging Face con esta arquitectura. Alternativas conceptuales (no directamente comparables) serian frameworks de policy-as-code como OPA (Open Policy Agent) o Cedar, pero no son modelos de IA ni estan en Hugging Face.
+| Proyecto | Naturaleza | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Claude's Harness | Kernel de politica en Prolog | no aplica | no aplica | Doble: Sovereign Source License v1.0 y Apache 2.0 | Hugging Face y GitHub (segun model card) |
+| Guardrails frameworks (por ejemplo, NeMo Guardrails) | Capa de politica y validacion sobre LLM | no aplica | depende del LLM | Apache 2.0 en la mayoria | Amplia |
+| OPA / Open Policy Agent | Motor de politicas general (Rego) | no aplica | no aplica | Apache 2.0 | Amplia |
+
+La comparacion es orientativa: no se dispone de datos de rendimiento del proyecto ni de una evaluacion frente a estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, no razona sobre lenguaje natural, no procesa imagenes ni audio. Solo evalua predicados logicos.
-- Requiere conocimientos de Prolog para extender los hechos o modificar el motor; la curva de aprendizaje es alta para equipos acostumbrados a Python o JavaScript.
-- La licencia dual (SSL v1.0 y Apache 2.0) implica restricciones: hay que revisar el texto exacto de la Sovereign Source License v1.0 para uso comercial, ya que puede imponer condiciones adicionales frente a Apache 2.0.
-- El sistema no incluye mecanismos de autenticacion ni cifrado; la seguridad depende del entorno donde se ejecute.
-- No hay informacion sobre mantenimiento activo, issues conocidos o roadmap; el repositorio parece reciente (creado en 2026-09-03) y con cero descargas y likes.
-- El README menciona "WORM sealed" (Write Once Read Many) como sello de auditoria, pero no se detalla que implica tecnicamente; puede indicar que los hechos son inmutables tras su publicacion, lo que dificultaria actualizaciones en caliente.
+- No es un modelo de lenguaje: no genera texto, codigo ni respuestas; solo evalua permisos sobre hechos declarados.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validacion por parte de la comunidad.
+- La licencia es doble y una de las opciones es una licencia propia (Sovereign Source License v1.0); es necesario revisar su texto antes de cualquier uso comercial, ya que puede imponer restricciones no equivalentes a Apache 2.0.
+- La model card mezcla badges de Rust y Tokio con un nucleo Prolog sin explicar como se integran; la documentacion tecnica es escasa.
+- No se documentan idiomas soportados, sesgos, tasas de alucinacion ni limites de contexto porque el artefacto no es estadistico.
+- El mecanismo de auditoria con sello WORM se menciona pero no se describe; no es posible verificar su garantia de inmutabilidad.
+- Riesgo de dependencia de SWI-Prolog y de la sintaxis Prolog para el mantenimiento de la politica por parte de equipos no familiarizados con programacion logica.
+- No hay evidencia publica de pruebas, resultados ni adopcion; tratar como proyecto experimental.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Snapkitty/claudes-harness
-- Repositorio GitHub (mencionado en el README): https://github.com/SNAPKITTYWEST/claudes-harness
-- SWI-Prolog (dependencia): https://www.swi-prolog.org/Download.html
+- Hugging Face: https://huggingface.co/Snapkitty/claudes-harness
+- Licencia Sovereign Source License v1.0: https://huggingface.co/Snapkitty/claudes-harness/blob/main/LICENSE
+- Repositorio GitHub citado en la model card: https://github.com/SNAPKITTYWEST/claudes-harness
+- Descarga de SWI-Prolog: https://www.swi-prolog.org/Download.html

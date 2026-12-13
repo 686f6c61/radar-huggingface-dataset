@@ -5,7 +5,7 @@
   "author": "en0002",
   "url": "https://huggingface.co/en0002/Qwen4-35B-A3B-ja-clean-GGUF",
   "created_at": "2026-12-08T14:18:22.000Z",
-  "updated_at": "2026-12-12T04:37:22.000Z",
+  "updated_at": "2026-12-13T04:36:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,6 +24,7 @@
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
+    "imatrix",
     "conversational"
   ],
   "likes": 1,
@@ -31,8 +32,8 @@
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
-  "storage_bytes": 312330869376,
-  "storage_human": "312.3 GB",
+  "storage_bytes": 442418038464,
+  "storage_human": "442.4 GB",
   "context_length": 1048576,
   "base_model": "satost112/Qwen4-35B-A3B-ja-clean",
   "formats": [

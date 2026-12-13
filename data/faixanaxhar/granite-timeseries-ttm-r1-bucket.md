@@ -2,89 +2,93 @@
 
 ## Resumen
 
-El modelo `granite-timeseries-ttm-r1-bucket` es un checkpoint publicado en Hugging Face por el usuario FAIXANAXHAR bajo el identificador `FAIXANAXHAR/granite-timeseries-ttm-r1-bucket`. Por su nombre y por la etiqueta `tinytimemixer` asociada al repositorio, se trata de una variante de TinyTimeMixer (TTM), la familia de modelos compactos para predicción de series temporales que IBM integra dentro de su línea Granite. El repositorio contiene pesos en formato safetensors con un total de 808.586 parámetros, lo que lo sitúa en la categoría de modelos ultraligeros orientados a forecasting.
+El modelo `granite-timeseries-ttm-r1-bucket` es un ajuste fino (fine-tuning) del modelo fundacional de series temporales IBM Granite TinyTimeMixer (TTM-R1), desarrollado por Muhammad Faizan Azhar bajo el identificador `FAIXANAXHAR`. Su propósito es generar previsiones multivariantes a 96 días de horizonte sobre 11 canales de calidad del aire en Lahore (Pakistán), partiendo de una ventana de contexto de 512 días de observaciones diarias. El modelo base es `ibm-granite/granite-timeseries-ttm-r1`, publicado por IBM bajo licencia Apache-2.0.
 
-La relevancia de este tipo de modelos radica en que ofrecen predicción de series temporales con un coste computacional mínimo, apto para ejecución en CPU o en GPUs de gama baja, y con un consumo de memoria despreciable. TinyTimeMixer se basa en un diseño de mezcla de perceptrones multicapa (MLP) sobre parches temporales, sin mecanismos de atención, lo que reduce drásticamente la complejidad frente a transformers convencionales para series temporales.
+TinyTimeMixer es una arquitectura ligera de tipo MLP-mixer diseñada específicamente para forecasting de series temporales, con un número muy reducido de parámetros (en este ajuste, 808.586 según los pesos en safetensors). Esto lo sitúa en la categoría de modelos de bolsillo: puede ejecutarse en CPU o en GPU de gama baja con latencia mínima, lo que resulta atractivo para despliegues edge o pipelines de monitorización ambiental.
 
-No obstante, la información disponible es muy limitada: la model card está generada automáticamente y no incluye detalles sobre entrenamiento, licencia, idiomas, datos de evaluación ni uso previsto. El repositorio no registra descargas ni interacciones, y el nombre incluye el sufijo "bucket", lo que sugiere que podría tratarse de un artefacto de almacenamiento o un checkpoint intermedio más que de un modelo publicado para uso general.
+La relevancia de este ajuste es acotada: se trata de un modelo de nicho, con 32 descargas y 1 like en el momento de redactar esta ficha, orientado a un caso de uso muy concreto (calidad del aire en Lahore). No es un modelo de propósito general ni compite con LLMs; es una herramienta especializada de forecasting univariante/multivariante con canales fijos y horizonte fijo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | TinyTimeMixer (MLP sobre parches temporales, segun etiqueta `tinytimemixer`) |
-| Parametros totales | 808.586 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de series temporales, no de lenguaje) |
-| Licencia | no disponible |
+| Arquitectura | TinyTimeMixer (TTM), MLP-mixer para series temporales, con decodificador `mix_channel` |
+| Parámetros totales | 808.586 (según safetensors) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 días (ventana de entrada) |
+| Horizonte de predicción | 96 días |
+| Tipos de cuantización | no disponible (el autor no documenta cuantizaciones; al ser un modelo de <1M parámetros, la cuantización es poco relevante) |
+| Idiomas soportados | no disponible (modelo numérico, no lingüístico) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
-| Libreria | transformers |
-| Pipeline | no disponible |
-| Tamano del repositorio | 0.0 GB |
+| Librería | granite-tsfm (tsfm_public) |
+| Canales de entrada/salida | 11 series multivariantes (pm10, pm2_5, carbon_monoxide, nitrogen_dioxide, sulphur_dioxide, ozone, aerosol_optical_depth, dust, uv_index, us_aqi, european_aqi) |
+| Modelo base | ibm-granite/granite-timeseries-ttm-r1 |
 
 ## Arquitectura y entrenamiento
 
-La etiqueta `tinytimemixer` indica que el modelo sigue la arquitectura TinyTimeMixer, un diseño basado exclusivamente en bloques MLP que operan sobre parches de la serie temporal. A diferencia de los transformers, no emplea atención, lo que reduce la complejidad computacional a lineal respecto a la longitud de la secuencia y permite manejar ventanas de contexto largas con muy pocos parámetros. El número total de parámetros (808.586) es coherente con las variantes pequeñas de TTM publicadas por IBM.
+El modelo se basa en TinyTimeMixer, una arquitectura de tipo MLP-mixer que procesa parches temporales (patching) y aplica mezclas de canales y de tiempo para capturar dependencias intra e inter-serie. En este ajuste concreto, el autor emplea un decodificador `mix_channel`, que mezcla información entre los 11 canales ambientales para producir predicciones multivariantes coherentes. La configuración es fija: contexto de 512 pasos y horizonte de 96 pasos, con frecuencia diaria.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens o series procesadas, la composición de los datos, ni sobre si se aplicaron técnicas de ajuste fino supervisado o RLHF (poco habituales en modelos de forecasting). Tampoco hay datos sobre hiperparámetros, régimen de precisión (fp32, bf16, etc.) ni infraestructura de cómputo empleada. La model card no aporta ninguna innovación técnica documentada más allá de la arquitectura inferida por la etiqueta.
+No se dispone de información sobre el volumen de datos de entrenamiento, la composición exacta del dataset (más allá de que son observaciones diarias de Lahore), ni sobre si se aplicaron técnicas de regularización, validación cruzada o ajuste de hiperparámetros. Tampoco se documenta si hubo entrenamiento con RLHF/DPO (no aplicable en este dominio) ni innovaciones técnicas adicionales más allá del uso del decodificador `mix_channel` del modelo base. La model card no incluye curvas de pérdida, métricas de validación ni detalles del proceso de fine-tuning.
 
 ## Capacidades
 
-- Predicción de series temporales (forecasting) univariante y potencialmente multivariante, según el diseño estándar de TinyTimeMixer.
-- Modelado de dependencias temporales a través de mezclas MLP sobre parches, sin atención.
-- Ejecución eficiente en CPU y GPUs de baja capacidad gracias a su reducido número de parámetros.
-- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión ni audio.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se documentan capacidades multilingües (no aplica a un modelo de series temporales).
-- No se documenta modo thinking ni ninguna capacidad especial adicional.
+- Forecasting multivariante de series temporales diarias: genera 96 días de predicción para 11 canales ambientales simultáneamente.
+- Modelado de dependencias entre canales mediante `mix_channel` (por ejemplo, correlación entre PM2.5, AQI y variables meteorológicas como índice UV o polvo).
+- Predicción de contaminantes criterio: PM10, PM2.5, CO, NO2, SO2, O3.
+- Predicción de índices agregados: US AQI y European AQI.
+- Predicción de variables auxiliares: profundidad óptica de aerosoles, polvo y índice UV.
+- Inferencia ligera: al tener menos de un millón de parámetros, puede ejecutarse en CPU y en dispositivos de recursos limitados.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- No soporta visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Predicción de demanda energética: el modelo puede proyectar curvas de consumo a partir de ventanas históricas, aprovechando su bajo coste para ejecutarse en dispositivos edge o en servidores modestos.
-- Forecasting de métricas de negocio: estimación de ventas, tráfico web o KPIs operativos a corto plazo, integrándose en pipelines de analítica sin requerir GPUs dedicadas.
-- Monitorización de infraestructura: predicción de uso de CPU, memoria o latencia para alertas proactivas en sistemas de observabilidad.
-- Predicción meteorológica a corto plazo: modelado de variables como temperatura o precipitación a partir de series históricas, con inferencia rápida en CPU.
-- Detección de anomalías basada en forecasting: comparación de valores observados frente a predicciones para identificar desviaciones en sensores industriales o IoT.
-- Planificación de inventario: estimación de la demanda futura de productos a partir de series de ventas, con despliegue ligero en entornos con recursos limitados.
-- Investigación en series temporales: uso como baseline compacto para comparar con arquitecturas más pesadas en experimentos académicos.
+- Monitorización de calidad del aire en Lahore: el modelo genera una previsión a 96 días de los 11 canales ambientales, lo que permite a autoridades locales y organismos de salud anticipar episodios de contaminación y activar alertas con semanas de antelación.
+- Planificación de salud pública: con previsiones de PM2.5 y AQI a 96 días, los servicios sanitarios pueden dimensionar recursos (urgencias, inhaladores, campañas de concienciación) en función de los picos previstos.
+- Investigación atmosférica: el modelo sirve como baseline reproducible para estudiar la evolución estacional de contaminantes en el sur de Asia, gracias a su licencia Apache-2.0 y su reducido tamaño.
+- Integración en dashboards de ciudades inteligentes: al ser un modelo de <1M parámetros, puede desplegarse en un contenedor ligero o en un servicio serverless que alimente paneles de visualización con previsiones diarias actualizadas.
+- Evaluación de políticas ambientales: comparar las previsiones del modelo con observaciones reales permite detectar desviaciones atribuibles a cambios en emisiones (por ejemplo, restricciones de tráfico o cierres industriales).
+- Educación y prototipado: por su tamaño y su integración con `tsfm_public`, es adecuado para talleres y cursos sobre forecasting con modelos fundacionales de series temporales.
+- Despliegue edge en estaciones de medida: una estación con conectividad limitada podría ejecutar el modelo localmente para generar previsiones sin depender de la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas como MAE, RMSE, MAPE ni comparaciones con otros modelos de forecasting sobre el dataset de Lahore.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 10 MB en fp32 para los pesos (808.586 parámetros × 4 bytes ≈ 3,2 MB), más el espacio para activaciones y buffers de entrada.
-- GPU recomendadas: cualquier GPU moderna es suficiente; el modelo está pensado para ejecutarse incluso en CPU.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, GTX 1650, etc.) y en la mayoría de CPUs sin aceleración dedicada.
-- Opciones de despliegue: la librería indicada es `transformers`; para TinyTimeMixer existen integraciones en la propia librería y en el ecosistema de IBM Granite. No se documenta soporte explícito de vLLM, llama.cpp u Ollama (orientados a modelos de lenguaje).
-- Latencia y throughput: no disponibles; por el tamaño del modelo, se espera latencia de milisegundos en CPU para ventanas típicas, aunque no hay datos publicados que lo confirmen.
+- VRAM estimada para inferencia: menos de 1 GB en FP32 (808.586 parámetros equivalen a ~3,2 MB de pesos en FP32; el overhead de activaciones y del pipeline es el dominante).
+- GPU recomendadas: cualquier GPU moderna es suficiente; no requiere A100 ni H100. Una RTX 4090, RTX 3060 o incluso una GPU integrada pueden ejecutar el modelo sin problemas.
+- Cabe en cualquier GPU consumer e incluso en CPU: el cuello de botella es el preprocesamiento de datos, no el modelo.
+- Opciones de despliegue: librería `granite-tsfm` / `tsfm_public` (TimeSeriesForecastingPipeline y TimeSeriesPreprocessor). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que están orientados a LLMs y no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera latencia de milisegundos por ventana en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Horizonte | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| granite-timeseries-ttm-r1-bucket (este) | 808.586 | no disponible | Series temporales | no disponible | Hugging Face |
-| TinyTimeMixer (variantes IBM Granite) | Decenas a pocos cientos de miles | Ventanas configurables | Series temporales | Apache 2.0 (en las variantes oficiales) | Hugging Face / IBM |
-| Chronos (Amazon) | ~20M-700M | Depende de variante | Series temporales | Apache 2.0 | Hugging Face |
-| PatchTST | ~1M-10M (segun config.) | Ventanas configurables | Series temporales | MIT (implementacion de referencia) | GitHub / Hugging Face |
+| FAIXANAXHAR/granite-timeseries-ttm-r1-bucket | 808.586 | 512 días | 96 días | Apache-2.0 | Hugging Face |
+| ibm-granite/granite-timeseries-ttm-r1 (base) | no disponible en la información | no disponible en la información | no disponible en la información | Apache-2.0 | Hugging Face |
+| Otros modelos TTM de IBM (familia Granite TTM) | no disponible en la información | no disponible en la información | no disponible en la información | Apache-2.0 | Hugging Face |
 
-La comparación se basa en conocimiento general de la familia TinyTimeMixer y de alternativas del ecosistema; los datos concretos de este checkpoint no están documentados en la información proporcionada.
+No se dispone de información suficiente para comparar con alternativas de forecasting como Chronos, TimesFM o Moirai; no se han proporcionado datos de rendimiento ni especificaciones de esos modelos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La model card está generada automáticamente y no contiene información sobre sesgos, riesgos o limitaciones declaradas por el autor.
-- Riesgo de alucinación no aplica en el sentido habitual (no es un modelo generativo de texto), pero sí existe riesgo de predicciones poco fiables fuera de la distribución de entrenamiento.
-- Se desconoce la ventana de contexto temporal soportada y el horizonte de predicción para el que fue entrenado.
-- La licencia no está especificada, lo que impide confirmar si se permite uso comercial; debe contactarse con el autor o consultarse el repositorio antes de usarlo en producción.
-- El sufijo "bucket" en el nombre y la ausencia de descargas sugieren que podría ser un artefacto interno o un checkpoint no validado, no un modelo listo para producción.
-- No hay información sobre el dataset de entrenamiento, por lo que no puede evaluarse su cobertura de dominios ni su sesgo.
-- El repositorio tiene un tamaño de 0.0 GB declarado, lo que puede indicar que los pesos no están efectivamente alojados o que el cálculo de tamaño no se ha actualizado.
+- Especialización geográfica extrema: el modelo está ajustado para Lahore y no debe desplegarse en otras ciudades sin recalibración local; el propio autor lo advierte en la model card.
+- Horizonte y frecuencia fijos: solo predice a 96 días con frecuencia diaria; no admite forecasting horario ni horizontes distintos sin reentrenamiento.
+- Canales fijos: las 11 series de entrada/salida están predefinidas; no es un modelo genérico de series temporales.
+- Riesgo de alucinación en sentido estadístico: como todo modelo de forecasting, puede producir predicciones plausibles pero incorrectas en regímenes no vistos (episodios extremos de contaminación, cambios regulatorios bruscos, eventos meteorológicos atípicos).
+- Sin métricas de validación publicadas: no hay evidencia documentada de la calidad de las predicciones (MAE, RMSE, etc.), lo que dificulta evaluar su fiabilidad en producción.
+- Sesgos potenciales: los datos de entrenamiento de Lahore pueden reflejar sesgos de medición (localización de sensores, calibración) que se propagan a las predicciones.
+- Licencia Apache-2.0: permite uso comercial, modificación y redistribución con atribución; no hay restricciones adicionales documentadas.
+- Madurez limitada: 32 descargas y 1 like indican poca validación por parte de la comunidad; no se recomienda su uso en producción crítica sin una evaluación independiente.
+- Sin soporte documentado de cuantización: aunque el modelo es minúsculo, no se han publicado versiones GGUF ni ONNX.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FAIXANAXHAR/granite-timeseries-ttm-r1-bucket
-- Paper de referencia citado en los tags (Machine Learning Impact calculator, Lacoste et al. 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental: https://mlco2.github.io/impact#compute
+- Modelo en Hugging Face: https://huggingface.co/FAIXANAXHAR/granite-timeseries-ttm-r1-bucket
+- Modelo base: https://huggingface.co/ibm-granite/granite-timeseries-ttm-r1
+- Librería granite-tsfm: https://github.com/ibm-granite/granite-tsfm
+- Documentación de tsfm_public: https://github.com/ibm-granite/granite-tsfm/tree/main/tsfm_public

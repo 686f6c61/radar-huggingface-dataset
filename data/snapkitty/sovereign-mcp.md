@@ -2,89 +2,85 @@
 
 ## Resumen
 
-Sovereign MCP es un servidor de infraestructura para IA, no un modelo de lenguaje. Publicado por Snapkitty en Hugging Face, se presenta como una capa de orquestacion que enruta peticiones entre proveedores de IA (Amazon Bedrock, Groq y Ollama) con conmutacion automatica por error, verificacion determinista de salidas, firma criptografica Ed25519 y registro de auditoria inmutable tipo WORM. El problema que resuelve es la dependencia de un unico proveedor, la falta de verificabilidad de las respuestas de IA y la ausencia de trazabilidad en entornos empresariales.
+Sovereign MCP es un servidor de infraestructura para modelos de lenguaje distribuido como herramienta de desarrollo, publicado por el usuario Snapkitty en Hugging Face. No se trata de un modelo de IA con pesos entrenados, sino de una capa de orquestación escrita en JavaScript (Node.js) que actúa como servidor del protocolo MCP (Model Context Protocol) y enruta peticiones entre proveedores externos como Amazon Bedrock, Groq y Ollama. Su propuesta central es la independencia de proveedor con verificación determinista y trazabilidad criptográfica de cada respuesta.
 
-Distribuido como un unico archivo JavaScript (sovereign-mcp.mjs) sin paso de compilacion, el servidor implementa el protocolo MCP (Model Context Protocol) y puede ejecutarse en modo stdio o HTTP. No se trata de un modelo entrenado: no tiene pesos, parametros ni contexto propio, sino que actua como pasarela inteligente que delega la generacion de texto en los proveedores configurados. Su relevancia actual radica en la creciente demanda de herramientas de gobernanza y auditoria para sistemas de IA en produccion.
+El sistema aplica cinco pasadas de verificación determinista (denominadas ERE) sobre cada salida antes de entregarla, firma cada respuesta con Ed25519 y la registra en un diario de auditoría de tipo WORM (write once, read many) con formato append-only. Incluye además un lenguaje de instrucciones propio llamado Magma, con verbos como COMPUTE, QUERY, SEAL, DISPATCH y NULLIFY, y un mecanismo de enrutamiento hacia agentes especializados definidos mediante system prompts.
+
+Es relevante ahora porque aborda un problema real de producción: la dependencia de un único proveedor de inferencia y la falta de evidencia verificable sobre lo que un sistema de IA respondió y cuándo. Al no contener pesos propios, su rendimiento depende enteramente de los modelos subyacentes que configure el usuario. La ficha se limita a documentar lo que la model card declara; los datos técnicos propios de un modelo de lenguaje no aplican.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplicable (no es un modelo de lenguaje; es un servidor MCP en Node.js) |
-| Parametros totales | No aplicable |
-| Parametros activos | No aplicable |
-| Longitud de contexto | No aplicable (depende del proveedor subyacente) |
-| Tipos de cuantizacion | No aplicable |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible (el README indica "[Your license here]") |
-| Formato de pesos | No aplicable (codigo fuente JavaScript, sin pesos) |
+| Arquitectura | Servidor MCP en Node.js (JavaScript, fichero unico `sovereign-mcp.mjs`); no es un modelo de lenguaje |
+| Parametros totales | no disponible (no aplica: no contiene pesos) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (depende del proveedor subyacente configurado) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | no disponible |
+| Licencia | fsl-1.1-apache-2.0 (licencia personalizada, enlace en el repositorio) |
+| Formato de pesos | no disponible (no hay pesos; el artefacto es codigo fuente `.mjs`) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado con datos, por lo que no hay proceso de entrenamiento, dataset ni tecnica de alineacion (RLHF, DPO, etc.). Es un servidor de software escrito en JavaScript/Node.js que implementa el protocolo MCP. Su arquitectura interna incluye un enrutador con cascada de proveedores (Bedrock primero, Groq segundo, Ollama tercero, error duro si todos fallan), un sistema de verificacion determinista llamado ERE con cinco compuertas (P1 a P5) que bloquea salidas que contengan respuestas vacias, stubs "TODO", operaciones criptograficas en el limite incorrecto, secretos hardcodeados o problemas de integridad estructural. Ademas, firma cada respuesta con Ed25519 y mantiene un registro de auditoria append-only estilo WORM.
+No hay entrenamiento ni pesos. El artefacto es un servidor de un solo fichero que expone herramientas vía JSON-RPC 2.0, tanto en modo stdio (para Claude Code y VSCode) como en modo HTTP (puerto 7071 por defecto). El enrutador aplica una cascada de proveedores con failover explícito: primero Bedrock (de pago, credenciales AWS), después Groq (nivel gratuito) y por último Ollama (local). Si todos fallan, el sistema devuelve un error duro sin degradación silenciosa. Los proveedores no configurados se omiten.
 
-Incluye un lenguaje de instrucciones propio llamado Magma (sintaxis §VERB:AGENT:ACTION{payload}) que permite componer pipelines de operaciones, y un sistema de enrutamiento de agentes con prompts de sistema especializados (forge, oracle, sentinel, vault). La unica dependencia opcional es @aws-sdk/client-bedrock-runtime para el proveedor de AWS.
+La innovación declarada está en la capa de verificación y auditoría, no en la inferencia. Cada salida pasa por cinco comprobaciones deterministas: P1 detecta respuestas vacías o triviales, P2 detecta stubs y marcadores TODO, P3 detecta operaciones criptográficas en un límite de lenguaje incorrecto, P4 detecta secretos embebidos y dependencias de IA no autorizadas, y P5 comprueba la integridad estructural (delimitadores desbalanceados). El diseño es fail-closed: si una pasada falla, la salida se bloquea y no se reenvía. Las respuestas se firman con Ed25519 y se sellan en recibos WORM append-only, y se expone la clave pública mediante `governor_pubkey` para verificación externa.
 
 ## Capacidades
 
-- Enrutamiento de peticiones entre multiples proveedores (Bedrock, Groq, Ollama) con conmutacion automatica por error y sin degradacion silenciosa.
-- Verificacion determinista de salidas mediante cinco compuertas ERE que bloquean respuestas invalidas antes de que salgan del sistema.
-- Firma criptografica Ed25519 de cada respuesta, con exportacion de clave publica para verificacion externa.
-- Registro de auditoria inmutable tipo WORM con recibos a prueba de manipulacion.
-- Soporte de tool calling a traves del protocolo MCP, con herramientas como compute_route, ere_verify, magma_seal, agent_dispatch, magma_exec, proxy_register, proxy_list y governor_pubkey.
-- Composicion de pipelines de instrucciones mediante el lenguaje Magma con encadenamiento de operaciones (operador >>).
-- Registro de servicios proxy externos como herramientas invocables.
-- Ejecucion self-hosted sin dependencia de nube, con modo stdio (Claude Code, VSCode) y modo HTTP (cualquier cliente).
-- Definicion de agentes especializados con prompts de sistema personalizados.
+- Enrutamiento de consultas entre Bedrock, Groq y Ollama con failover automático y sin cambios de código al cambiar de proveedor.
+- Verificación determinista en cinco pasadas de las salidas antes de entregarlas, con bloqueo fail-closed.
+- Firma criptográfica Ed25519 de cada respuesta y exportación de la clave pública para verificación externa.
+- Registro de auditoría WORM append-only con recibos a prueba de manipulación.
+- Lenguaje de instrucciones Magma con verbos COMPUTE, QUERY, SEAL, DISPATCH y NULLIFY, y encadenamiento de pipelines mediante `>>` y la referencia `_prev`.
+- Enrutamiento a agentes especializados mediante system prompts configurables (forge, oracle, sentinel, vault, y agentes propios).
+- Registro de servicios externos como herramientas invocables (`proxy_register`, `proxy_list`).
+- Ejecución de pipelines de instrucciones composables (`magma_exec`) y sellado de contenido arbitrario (`magma_seal`).
+- Integración con clientes MCP vía stdio y con cualquier cliente vía HTTP/JSON-RPC.
+- Capacidades multilingües, de visión o de audio: no disponibles (dependen del proveedor subyacente).
 
 ## Casos de uso
 
-- Auditoria de IA en entornos regulados: la firma Ed25519 y el registro WORM permiten demostrar que una respuesta concreta fue generada en un momento determinado por el sistema, lo que facilita el cumplimiento normativo en sectores como finanzas o salud.
-
-- Conmutacion por error entre proveedores: si Amazon Bedrock falla o cambia sus precios, el enrutador pasa automaticamente a Groq o a Ollama local sin cambios en el codigo de la aplicacion, garantizando disponibilidad en produccion.
-
-- Despliegue de IA en infraestructura propia: empresas que no pueden enviar datos a terceros pueden ejecutar el servidor en su propia red y conectar exclusivamente Ollama, manteniendo la verificacion y el registro de auditoria sin salir de su entorno.
-
-- Integracion con asistentes de desarrollo: mediante el modo stdio, el servidor se conecta a Claude Code o VSCode a traves de .mcp.json, permitiendo que el asistente enrute sus peticiones a traves de la cascada de proveedores con verificacion previa.
-
-- Orquestacion de agentes especializados: el sistema permite definir agentes con prompts de sistema especificos (forge para construir codigo, oracle para consultas con citas, sentinel para seguridad, vault para finanzas) y enrutar tareas al agente adecuado, con verificacion de salida en todos los casos.
-
-- Registro de servicios externos como herramientas: proxy_register permite exponer servicios propios como herramientas invocables por el modelo, ampliando las capacidades del sistema sin modificar el servidor.
-
-- Generacion de codigo con verificacion de calidad: el agente forge con la compuerta P2 bloquea salidas con stubs o "TODO", lo que lo hace util para pipelines de CI/CD donde se requiere codigo completo y funcional.
+- Cumplimiento y auditoría de IA: el sistema sella cada respuesta con firma Ed25519 y recibo WORM, de modo que un equipo puede demostrar qué dijo el modelo, cuándo y a quién, útil en sectores regulados.
+- Evitar el bloqueo de proveedor: al enrutar entre Bedrock, Groq y Ollama sin cambios de código, una organización puede migrar de Claude a Llama o a un modelo local si un proveedor cambia precios o retira un modelo.
+- Integración en Claude Code y VSCode: basta con declarar el servidor en `.mcp.json` para que el asistente acceda a las herramientas de verificación, sellado y enrutamiento durante el desarrollo.
+- Puerta de calidad en pipelines de generación de código: la pasada P2 bloquea stubs y marcadores TODO, y P4 bloquea secretos embebidos, lo que permite usar el servidor como filtro previo a la integración de código generado.
+- Seguridad zero-trust: el agente sentinel emite veredictos binarios APPROVED o BLOCKED sobre contenido, y la pasada P3 detecta operaciones criptográficas en el límite de lenguaje equivocado.
+- Despliegue en entornos sin nube: con Ollama como último eslabón de la cascada, el sistema funciona íntegramente en hardware propio y red local, sin dependencia de servicios externos.
+- Orquestación de tareas multietapa: mediante pipelines Magma, una búsqueda puede encadenarse con un sellado (`§QUERY:ORACLE:SEARCH{...} >> §SEAL:SENTINEL:ANCHOR{...}`) conservando la trazabilidad de cada paso.
+- Exposición de servicios internos como herramientas: `proxy_register` permite convertir APIs o servicios propios en herramientas invocables por el agente, con verificación y firma incluidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al no ser un modelo de lenguaje, no existen metricas de MMLU, HumanEval o GSM8K asociadas a este proyecto. El rendimiento real depende del proveedor subyacente al que se enruten las peticiones.
+No se han publicado resultados de benchmarks en la informacion disponible. El artefacto no es un modelo de lenguaje y la model card no incluye métricas de latencia, throughput ni evaluaciones de calidad.
 
 ## Requisitos de hardware
 
-- No requiere GPU ni hardware especializado: es un servidor Node.js que se ejecuta en cualquier maquina con Node.js instalado (version moderna, sin requisito especificado).
-- Requisitos minimos de memoria: el servidor en si es ligero; la memoria real consumida depende del proveedor local (Ollama) si se usa.
-- Si se usa Ollama como proveedor local, los requisitos de hardware dependen del modelo de lenguaje que se cargue en Ollama.
-- Para Bedrock y Groq no se necesita hardware local mas alla del servidor, ya que la inferencia ocurre en la nube.
-- Opciones de despliegue: ejecucion directa con node, integracion con Claude Code, VSCode, BobIDE, o cualquier cliente MCP via HTTP.
+- VRAM: no aplica al servidor, que no ejecuta inferencia propia. El consumo de memoria corresponde al proceso Node.js, no cuantificado en la documentación.
+- GPU: no requerida para el servidor. Si se usa Ollama como proveedor local, la GPU necesaria depende del modelo elegido (por ejemplo, una RTX 4090 para modelos de 7B a 13B en cuantización de 4 bits, o A100/H100 para modelos mayores).
+- GPU de consumo: el servidor en sí cabe en cualquier máquina que ejecute Node.js; la inferencia local opcional condiciona los requisitos.
+- Despliegue: Node.js con `node sovereign-mcp.mjs` (stdio) o `node sovereign-mcp.mjs --http` (HTTP en el puerto 7071). Sin paso de compilación y sin dependencias salvo `@aws-sdk/client-bedrock-runtime`, opcional y solo si se usa Bedrock.
+- Latencia y throughput: no disponibles. Dependen del proveedor activo en la cascada y del modelo subyacente.
 
 ## Comparativa con modelos similares
 
-No disponible. Este proyecto no es un modelo de lenguaje, sino un servidor de infraestructura MCP. No existen modelos comparables en el sentido tradicional (parametros, contexto, benchmarks). Como pasarela de IA, podria compararse con soluciones como LiteLLM o OpenRouter, pero no se dispone de datos de rendimiento o adopcion para establecer una comparacion rigurosa.
+No disponible. No se han identificado en la información proporcionada alternativas comparables de la misma categoría (servidores MCP con verificación determinista y firma criptográfica). La comparación con modelos de lenguaje no procede porque este artefacto no contiene pesos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto por si mismo y no puede responder peticiones sin un proveedor configurado.
-- La licencia no esta especificada en el repositorio (el README contiene el placeholder "[Your license here]"), lo que genera incertidumbre legal para uso comercial.
-- El proyecto tiene cero descargas y cero likes en Hugging Face, lo que indica que no ha sido probado en produccion ni validado por la comunidad.
-- La verificacion ERE es determinista y basada en reglas; puede generar falsos positivos (bloquear respuestas validas) o no detectar problemas semanticos mas alla de los patrones definidos.
-- Depende de la disponibilidad de los proveedores externos; si ninguno esta configurado o disponible, el sistema devuelve un error duro sin respuesta.
-- El registro WORM es append-only, pero la implementacion concreta del almacenamiento persistente no esta documentada en la informacion disponible.
-- Los agentes definidos (forge, oracle, sentinel, vault) son ejemplos de configuracion y no garantizan el comportamiento descrito en sus prompts de sistema.
-- No hay informacion sobre los idiomas soportados, ya que el servidor no procesa lenguaje directamente.
+- No es un modelo de lenguaje: no genera texto por sí mismo y su calidad depende íntegramente de los proveedores configurados.
+- La licencia es personalizada (fsl-1.1-apache-2.0) y remite a un fichero LICENSE en el repositorio; conviene revisar sus términos antes de un uso comercial, ya que no es una licencia estándar de OSI.
+- El repositorio registra cero descargas y cero likes, y no hay evidencia de adopción ni de revisión independiente del código.
+- Las cinco pasadas de verificación son heurísticas deterministas (detección de stubs, secretos y delimitadores); no garantizan corrección semántica ni ausencia de alucinaciones en el contenido.
+- El failover entre proveedores puede mezclar modelos con capacidades y ventanas de contexto distintas dentro de una misma sesión, lo que afecta a la reproducibilidad.
+- El uso de Bedrock requiere credenciales AWS con acceso a la región configurada; el coste y los límites dependen del proveedor.
+- El modo HTTP escucha en el puerto 7071; la model card no documenta autenticación de clientes ni control de acceso en esa interfaz.
+- No se documentan idiomas soportados, sesgos ni comportamiento multilingüe.
+- El proyecto se distribuye como un único fichero sin pruebas automatizadas ni proceso de build documentado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Snapkitty/sovereign-mcp
-- GitHub (SNAPKITTYWEST/sovereign-mcp): https://github.com/SNAPKITTYWEST/sovereign-mcp
-- GitHub (SNAPKITTYWEST/snapkitty-mcp): https://github.com/SNAPKITTYWEST/snapkitty-mcp
-- Hugging Face (Snapkitty/sovereign-router): https://huggingface.co/Snapkitty/sovereign-router
-- Glama (Sovereign MCP): https://glama.ai/mcp/servers/SNAPKITTYWEST/sovereign-mcp
-- Perfil Hugging Face de Snapkitty Collective: https://huggingface.co/Snapkitty
+- Modelo en Hugging Face: https://huggingface.co/Snapkitty/sovereign-mcp
+- Repositorio fuente: https://github.com/SNAPKITTYWEST/sovereign-mcp
+- Licencia: https://huggingface.co/Snapkitty/sovereign-mcp/blob/main/LICENSE

@@ -5,7 +5,7 @@
   "author": "kabcnd",
   "url": "https://huggingface.co/kabcnd/Kenzan-Karpo-Decision-31B-AttnGrid-GGUF",
   "created_at": "2026-11-16T23:41:23.000Z",
-  "updated_at": "2026-11-18T06:19:22.000Z",
+  "updated_at": "2026-12-12T13:43:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -2,100 +2,97 @@
 
 ## Resumen
 
-NusaHukum-8B v1.0 (GGUF) es una cuantización en formato GGUF del modelo NusaHukum-8B, un ajuste fino de Qwen/Qwen3-8B mediante un adaptador LoRA especializado en dominio legal indonesio. Lo desarrolla el usuario ridloabelian y está pensado para tareas de consulta jurídica en bahasa indonesio: conclusión legal, citación de pasal (artículos de ley) y abstención ante preguntas fuera de dominio. El repositorio distribuye dos artefactos: un modelo fusionado cuantizado en Q4_K_M (4,68 GB) y el adaptador LoRA en F16 (166,5 MB), además de un Modelfile para Ollama.
+NusaHukum-8B v1.0 (GGUF) es una cuantización en formato GGUF de un ajuste fino del modelo Qwen3-8B de Alibaba, especializado en dominio legal indonesio. Lo desarrolla el usuario ridloabelian y se distribuye como un modelo derivado que combina los pesos base de Qwen/Qwen3-8B con un adaptador LoRA propio (ridloabelian/nusahukum-qwen3-8b-lora), convertido posteriormente con llama.cpp.
 
-La relevancia del modelo está en su enfoque de especialización estrecha sobre una base generalista de 8B: en lugar de entrenar desde cero, aplica LoRA sobre Qwen3-8B y mide la mejora en métricas de dominio legal indonesio (exactitud de conclusión legal, tasa de abstención ante pasal falsos, pureza de razonamiento en indonesio). Según la model card, la exactitud de conclusión legal pasa del 23,33 % al 56,67 % y la tasa de abstención correcta ante pasal inventados del 45 % al 85 % sobre un conjunto no visto de 360 casos.
+El modelo resuelve un problema concreto: adaptar un LLM generalista de 8B parámetros al razonamiento jurídico en bahasa indonesio, incluyendo la citación correcta de pasal (artículos legales), la abstención ante preguntas sobre normativa inexistente y la inclusión sistemática de avisos de exención de responsabilidad. Según la model card, el ajuste eleva la precisión en conclusiones legales exactas del 37,50% al 68,61% sobre un conjunto no visto de 360 casos.
 
-El modelo se publica bajo licencia Apache 2.0, con despliegue orientado a llama.cpp y Ollama. Es un modelo de texto, sin visión ni audio, y su utilidad principal es el asistente jurídico en indonesio con control explícito de alucinaciones normativas.
+Es relevante para desarrolladores que necesiten desplegar asistencia legal en indonesio sobre hardware de consumo: la versión Q4_K_M ocupa 4,68 GB y se ejecuta con una sola orden en Ollama. La arquitectura subyacente es la de Qwen3-8B (transformer denso), aunque la información proporcionada no detalla la longitud de contexto efectiva tras el ajuste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3-8B) con ajuste LoRA |
-| Parametros totales | Aproximadamente 8B (el campo safetensors del repo indica 87.293.952, dato inconsistente con la base Qwen3-8B; se toma como referencia el tama\u00f1o nominal de 8B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3-8B, no confirmada) |
-| Tipos de cuantizacion | Q4_K_M (modelo fusionado) y F16 (adaptador LoRA) |
-| Idiomas soportados | Indonesio (dominio principal); resto no disponible |
+| Arquitectura | Transformer denso (heredada de Qwen/Qwen3-8B) |
+| Parametros totales | 8B (modelo base Qwen3-8B); el dato real de safetensors del repo (87.293.952) corresponde al adaptador LoRA, no al modelo completo |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (merged standalone), F16 (adaptador LoRA) |
+| Idiomas soportados | Indonesio (especializado); resto de idiomas de Qwen3-8B no detallados |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp release b13097) |
-| Tamano del repo | 5,2 GB |
+| Formato de pesos | GGUF (llama.cpp b13097), Modelfile para Ollama |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-8B, un transformer decoder-only de la familia Qwen3, y se especializa mediante un adaptador LoRA entrenado sobre datos legales indonesios (repositorio ridloabelian/nusahukum-qwen3-8b-lora). La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO; esa información no está disponible.
+El modelo parte de Qwen3-8B, un transformer denso de la familia Qwen3. Sobre esa base se aplicó un ajuste fino mediante LoRA (adaptador `ridloabelian/nusahukum-qwen3-8b-lora`), orientado al dominio legal indonesio. La información proporcionada no especifica el volumen de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO; solo se documenta el resultado del ajuste sobre un conjunto de evaluación no visto.
 
-La conversión a GGUF se realizó con llama.cpp release b13097. Se ofrecen dos rutas: un modelo fusionado cuantizado en Q4_K_M listo para inferencia directa y el adaptador LoRA en F16 para aplicar sobre la base. La innovación declarada no es arquitectónica, sino de comportamiento: el ajuste busca forzar razonamiento en bahasa indonesio (pureza del 99,72 % según la card) y una alta tasa de abstención ante artículos de ley inexistentes (85 % de acierto de abstención en el conjunto de 60 casos con pasal falsos).
+La innovación principal es el pipeline de especialización: el adaptador LoRA se fusiona con los pesos base y se convierte a GGUF con llama.cpp (release b13097), generando un fichero standalone Q4_K_M de 4,68 GB y un adaptador LoRA en F16 de 166,5 MB. El ajuste se centró en tres comportamientos medibles: precisión en conclusiones legales, abstención ante pasal falsos y pureza del razonamiento en bahasa indonesio (evitar derivas a otros idiomas).
 
 ## Capacidades
 
-- Generación de texto en indonesio orientada a consultas legales.
-- Conclusión legal explícita sobre supuestos jurídicos (exactitud del 56,67 % en el conjunto no visto de 360 casos según la card).
-- Citación y manejo de pasal (artículos de ley) con control de abstención ante referencias inventadas.
-- Razonamiento en indonesio con pureza declarada del 99,72 % (evita derivar a otros idiomas en la cadena de razonamiento).
-- Emisión de aviso legal (legal disclaimer) en el 99,72 % de las respuestas evaluadas.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo se declara indonesio; el resto no disponible.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
+- Generación de texto y razonamiento jurídico en bahasa indonesio.
+- Citación de pasal (artículos) y conclusiones legales estructuradas.
+- Abstención ante normativa inexistente o preguntas con pasal falsos (tasa de acierto del 88,33% en el conjunto de evaluación).
+- Razonamiento íntegramente en indonesio (pureza del 99,72% según la model card).
+- Inclusión automática de avisos de exención de responsabilidad legal (99,72% de tasa).
+- Despliegue ligero vía Ollama y llama.cpp.
+- Soporte de tool calling y capacidades de agente: no disponible en la informacion proporcionada (no confirmado tras el ajuste).
+- Capacidades multimodales o de audio: no disponible.
 
 ## Casos de uso
 
-- Asistente de consulta jurídica en indonesio: el modelo responde a preguntas sobre normativa indonesia citando pasal y concluyendo sobre el supuesto planteado, con la ventaja de que su tasa de abstención ante artículos inexistentes es del 85 % en la evaluación del autor.
-- Triaje legal en atención al ciudadano: primera capa de respuestas para consultas administrativas o civiles, derivando a un profesional cuando el modelo se abstiene o emite aviso legal; el disclaimer aparece en casi todas las respuestas evaluadas.
-- Generación de borradores de memorandos jurídicos: redacción de resúmenes y argumentarios en bahasa indonesio a partir de hechos aportados, aprovechando la pureza de razonamiento en indonesio para mantener coherencia terminológica.
-- Verificación de citas normativas en pipelines internos: uso del modelo para señalar posibles pasal inventados en documentos, dado su comportamiento entrenado de abstención ante referencias falsas.
-- Despliegue local en estaciones de trabajo jurídicas: con el GGUF Q4_K_M de 4,68 GB puede ejecutarse en equipos sin GPU dedicada mediante Ollama o llama.cpp, lo que facilita su uso en entornos con requisitos de confidencialidad.
-- Prototipado rápido de productos legales: el comando de Ollama en un solo paso permite validar flujos de consulta antes de invertir en infraestructura, usando el adaptador LoRA F16 para experimentar con la base Qwen3-8B.
-- Investigación sobre especialización de dominio con LoRA: el par (adaptador F16 + modelo fusionado) sirve como caso de estudio reproducible de ajuste fino legal sobre una base generalista de 8B.
+- Asistencia legal de primera línea en indonesio: el modelo responde consultas sobre normativa y cita pasal, con abstención cuando la referencia no existe, lo que reduce respuestas inventadas en un contexto sensible.
+- Triaje de consultas jurídicas: clasificación y respuesta inicial a preguntas de ciudadanos o clientes antes de derivar a un abogado, con aviso de exención de responsabilidad incluido de forma sistemática.
+- Generación de borradores de documentos legales: redacción de resúmenes y explicaciones de artículos concretos en bahasa indonesio para revisión humana posterior.
+- Despliegue en local u on-premise: al ocupar 4,68 GB en Q4_K_M, puede ejecutarse en estaciones de trabajo sin GPU dedicada de gama alta, útil para despachos con requisitos de confidencialidad.
+- Integración en chatbots de portales gubernamentales o de ONG: atención automatizada en indonesio con contexto de dominio legal y control de alucinaciones mediante abstención.
+- Evaluación y formación: uso como base para comparar respuestas legales o como asistente de estudio de normativa indonesia, siempre con supervisión de un profesional.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre un conjunto no visto (n = 360), comparando base frente a modelo ajustado:
+Datos de la evaluación sobre conjunto no visto (n = 360) publicados en la model card:
 
-| Metrica | Base | NusaHukum-8B v1.0 |
+| Metrica | Base (Qwen3-8B) | NusaHukum-8B v1.0 |
 |---|---:|---:|
-| Exactitud de conclusión legal | 23,33 % | 56,67 % |
-| Exactitud de abstención ante pasal falsos (n = 60) | 45,00 % | 85,00 % |
-| Pureza de razonamiento en bahasa indonesio | 0,00 % | 99,72 % |
-| Tasa de aviso legal (disclaimer) | 11,39 % | 99,72 % |
+| Exact Legal Conclusion Acc | 37,50% | 68,61% |
+| Fake-Pasal & Abstention Acc (n = 60) | 76,67% | 88,33% |
+| Bahasa Indonesia Reasoning Purity | 0,00% | 99,72% |
+| Legal Disclaimer Rate | 35,28% | 99,72% |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5-6 GB con la cuantización Q4_K_M (4,68 GB de pesos más overhead de contexto); el adaptador LoRA F16 requiere unos 166,5 MB adicionales sobre la base.
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM para Q4_K_M; para mayor contexto o precisión, A100, H100 o RTX 4090 con la base en precisión superior.
-- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o más (RTX 3060 Ti, RTX 4060, RTX 4070, etc.) con Q4_K_M; en CPU también es viable por el tamaño reducido.
-- Opciones de despliegue: Ollama (comando `ollama run hf.co/ridloabelian/nusahukum-qwen3-8b-gguf:Q4_K_M`), llama.cpp (release b13097 o posterior) y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente 5-6 GB para el fichero Q4_K_M (4,68 GB de pesos más overhead de contexto).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090; también viable en CPU.
+- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más de VRAM; en CPU funciona con llama.cpp.
+- Opciones de despliegue: Ollama (recomendado, `ollama run hf.co/ridloabelian/nusahukum-qwen3-8b-gguf:Q4_K_M`), llama.cpp (release b13097 o posterior). vLLM y TGI no están confirmados para este formato GGUF.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| NusaHukum-8B v1.0 GGUF | ~8B | No disponible | Legal indonesio (LoRA sobre Qwen3-8B) | Apache 2.0 | GGUF en HF, Ollama |
-| Qwen3-8B (base) | ~8B | No disponible | Generalista multilingüe | Apache 2.0 | Pesos originales en HF |
-| Modelos legales indonesios comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| NusaHukum-8B v1.0 (GGUF) | 8B | no disponible | Legal indonesio | Apache 2.0 | GGUF |
+| Qwen/Qwen3-8B | 8B | no disponible | Generalista | Apache 2.0 | safetensors, GGUF |
+| ridloabelian/nusahukum-qwen3-8b-lora | 8B (base) | no disponible | Legal indonesio (adaptador) | Apache 2.0 | LoRA |
 
-No se dispone de datos de benchmarks comparativos con alternativas de la misma categoría en la información proporcionada.
+La comparación con alternativas de dominio legal indonesio de terceros no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Exactitud de conclusión legal del 56,67 %: insuficiente para uso autónomo en asesoramiento jurídico real; requiere revisión humana.
-- Riesgo de alucinación normativa: aunque la abstención ante pasal falsos alcanza el 85 %, un 15 % de casos con artículos inventados no se detecta correctamente.
-- Cobertura limitada al ordenamiento indonesio y al idioma indonesio; no se declaran capacidades en otros idiomas ni en otras jurisdicciones.
-- La model card no documenta composición del dataset de entrenamiento, número de tokens ni etapas de alineación, lo que dificulta evaluar sesgos y cobertura.
-- Inconsistencia en metadatos: el campo de parámetros safetensors (87.293.952) no concuerda con la base Qwen3-8B; conviene verificar los pesos antes de desplegar.
-- Aviso legal en el 99,72 % de las respuestas: puede resultar redundante en aplicaciones donde ya se muestra un disclaimer a nivel de producto.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el uso jurídico de las respuestas recae en el integrador.
-- Sin datos publicados de tool calling, agentes o contexto máximo efectivo; no asumir estas capacidades en producción.
+- Modelo especializado en un único dominio y idioma: su rendimiento fuera del legal indonesio no está evaluado y puede degradarse respecto a Qwen3-8B.
+- Riesgo de alucinación jurídica: aunque la abstención ante pasal falsos alcanza el 88,33%, sigue existiendo un 11,67% de fallo en ese conjunto; no debe usarse como asesoramiento legal sin revisión profesional.
+- La tasa de conclusión legal exacta es del 68,61%, lo que implica un margen de error significativo en respuestas complejas.
+- Sesgos: no documentados en la información proporcionada; el dataset de ajuste y su composición no se detallan.
+- Limitaciones de contexto: la longitud de contexto efectiva tras el ajuste no está confirmada.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre la exactitud legal del contenido generado.
+- El aviso de exención de responsabilidad se incluye en el 99,72% de los casos, pero no en todos; conviene reforzarlo en producción.
+- Formato GGUF orientado a inferencia local; para servir a escala con vLLM habría que reconvertir los pesos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ridloabelian/nusahukum-qwen3-8b-gguf
 - Adaptador LoRA: https://huggingface.co/ridloabelian/nusahukum-qwen3-8b-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- llama.cpp (release b13097): https://github.com/ggml-org/llama.cpp/releases/tag/b13097
+- llama.cpp: https://github.com/ggml-org/llama.cpp
 - Ollama: https://ollama.com

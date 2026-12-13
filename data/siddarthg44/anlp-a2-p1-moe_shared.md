@@ -2,101 +2,90 @@
 
 ## Resumen
 
-`siddarthg44/anlp-a2-p1-moe_shared` es un modelo de traducción automática de arquitectura transformer decoder-only publicado por el usuario siddarthg44 como parte 1 de la asignación 2 de un curso de ANLP (Advanced Natural Language Processing). Se trata de un modelo académico de tamaño reducido (d_model = 512, 8 capas, 8 cabezas de atención, contexto de 256 tokens) cuyo interés técnico no reside en su rendimiento absoluto, sino en el uso de capas feed-forward de tipo mixture-of-experts (MoE) en la variante `moe_shared`, con 3 expertos enrutados y selección top_k = 1 más 1 experto compartido siempre activo.
+`siddarthg44/anlp-a2-p1-moe_shared` es un modelo de traduccion automatica de tipo decoder-only con capas feed-forward de tipo mixture-of-experts, desarrollado por el usuario de Hugging Face siddarthg44 en el contexto de la asignacion 2 de un curso de ANLP (Advanced Natural Language Processing). El modelo traduce vietnamita e ingles a ingles, segun la model card, aunque los idiomas declarados en los metadatos son en, vi y ja.
 
-El modelo se entrenó con un presupuesto de 40 millones de tokens sobre el conjunto `belumind/en-vi-ja-curated-500k-triplets` y está especializado en traducción de vietnamita a inglés y de japonés a inglés. El tokenizador es un BPE byte-level con 16.000 merges entrenado conjuntamente sobre los tres idiomas. La ventana de contexto de 256 tokens limita su uso a segmentos cortos (frases u oraciones), no a documentos completos.
+Se trata de un experimento academico de escala reducida: 512 dimensiones de modelo, 8 capas, 8 cabezas de atencion y una ventana de contexto de solo 256 tokens. La innovacion principal es el uso de una variante `moe_shared` en las capas FFN, con 3 expertos enrutados, top-k igual a 1 y 1 experto compartido, sobre un presupuesto de entrenamiento de 150 millones de tokens.
 
-Su relevancia es fundamentalmente docente y experimental: sirve como banco de pruebas reproducible para estudiar enrutamiento de expertos, especialización de expertos por idioma y equilibrio entre parámetros totales y parámetros activos en un MoE. No se ha publicado licencia, no tiene descargas ni valoraciones en Hugging Face y no se han divulgado resultados numéricos de benchmarks en la model card.
+Su relevancia es limitada fuera del ambito docente: no hay resultados de benchmarks publicados en la informacion disponible, la licencia no esta declarada y no cuenta con descargas ni interacciones. Resulta util como referencia para estudiar el diseno de arquitecturas MoE con expertos compartidos en tareas de traduccion de bajo recursos, pero no como modelo de produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con capas feed-forward de tipo mixture-of-experts, variante `moe_shared` |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (configuración MoE: 3 expertos enrutados, top_k = 1, 1 experto compartido siempre activo, d_ff = 2048, match = "total") |
+| Arquitectura | Transformer decoder-only con capas FFN mixture-of-experts (variante `moe_shared`) |
+| Parametros totales | no disponible (repo de 0,4 GB; el recuento exacto no figura en la model card) |
+| Parametros activos | no disponible (top_k = 1 sobre 3 expertos enrutados + 1 compartido) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantización | no disponible (los pesos se distribuyen como checkpoint PyTorch en `best.pt`, sin variantes cuantizadas publicadas) |
-| Idiomas soportados | inglés (en), vietnamita (vi), japonés (ja); la tarea declarada es traducción de vi→en y ja→en |
+| Tipos de cuantizacion | no disponible (pesos en `best.pt`, sin versiones GGUF ni cuantizadas publicadas) |
+| Idiomas soportados | en, vi, ja (traduccion vi→en y ja→en segun la model card) |
 | Licencia | no disponible |
-| Formato de pesos | `best.pt` (checkpoint serializado con `torch.save`, contiene pesos y configuración); no se distribuyen safetensors ni GGUF |
-| Dimensión del modelo (d_model) | 512 |
-| Número de capas | 8 |
-| Número de cabezas de atención | 8 |
-| Tokenizador | BPE byte-level, 16.000 merges, entrenado conjuntamente en en + vi + ja |
-| Presupuesto de entrenamiento | 40.000.000 tokens |
-| Dataset de entrenamiento | `belumind/en-vi-ja-curated-500k-triplets` |
-| Tamaño del repositorio | 0,1 GB |
-| Librería | PyTorch |
-| Pipeline declarado | translation |
+| Formato de pesos | PyTorch (`best.pt` con pesos y configuracion), tokenizer en `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un transformer decoder-only de 8 capas con d_model = 512 y 8 cabezas de atención. La innovación concreta respecto a un transformer denso está en las capas feed-forward: en lugar de una FFN única con d_ff = 2048, se emplea un bloque MoE con la variante `moe_shared`, configurada como `{'type': 'moe', 'd_ff': 2048, 'n_experts': 3, 'top_k': 1, 'n_shared': 1, 'match': 'total'}`. Esto implica que en cada token se activa el experto compartido (siempre) más 1 de los 3 expertos enrutados, mientras que los otros 2 expertos enrutados permanecen inactivos. El campo `match: "total"` indica que el cómputo de parámetros de la FFN MoE se dimensionó para igualar el total de una FFN densa equivalente, un detalle de diseño relevante para comparaciones de eficiencia entre denso y disperso.
+El modelo es un transformer decoder-only con d_model de 512, 8 capas y 8 cabezas de atencion. Las capas feed-forward sustituyen el FFN denso por una configuracion MoE con `d_ff` de 2048, 3 expertos enrutados, `top_k` igual a 1 y 1 experto compartido, con criterio de reparto `match: total`. Esta variante `moe_shared` implica que cada token pasa por un experto enrutado mas un experto siempre activo, lo que reduce el coste computacional por token frente a un FFN denso equivalente y favorece el aprendizaje de representaciones comunes entre idiomas.
 
-El entrenamiento se realizó sobre el conjunto `belumind/en-vi-ja-curated-500k-triplets` (500.000 tripletas en inglés, vietnamita y japonés) con un presupuesto declarado de 40 millones de tokens. No hay información disponible sobre la composición exacta del dataset, la proporción de pares por dirección de traducción, la función de pérdida, ni sobre si se aplicaron técnicas de alineación posteriores al preentrenamiento (RLHF, DPO, etc.). Tampoco se documenta si hubo una fase de preentrenamiento multilingüe previa o si el modelo se entrenó desde cero. El tokenizador fue entrenado de forma conjunta sobre los tres idiomas, lo que sugiere vocabulario compartido y ausencia de tokenizadores separados por lengua.
+El entrenamiento se realizo sobre el dataset `belumind/en-vi-ja-curated-500k-triplets`, con un presupuesto de 150 millones de tokens. El tokenizer es un BPE a nivel de byte con 16.000 merges, entrenado conjuntamente sobre ingles, vietnamita y japones. No se especifica en la informacion disponible si hubo fases de RLHF o DPO, ni la composicion exacta del dataset mas alla de su nombre. El repositorio incluye un fichero `eval.json` con perplejidad de test, BLEU y metricas de especializacion de expertos, aunque sus valores no se reproducen en la model card.
 
 ## Capacidades
 
-- Traducción automática de vietnamita a inglés y de japonés a inglés, tarea para la que fue entrenado explícitamente.
-- Generación de texto autorregresiva propia de un transformer decoder-only, aunque sin ajuste específico para diálogo, instrucciones ni formato conversacional.
-- Procesamiento de secuencias de hasta 256 tokens, adecuado para frases y oraciones cortas, no para párrafos largos ni documentos.
-- Manejo de vocabulario multilingüe conjunto (en, vi, ja) mediante un único tokenizador BPE byte-level de 16.000 merges.
-- Enrutamiento de tokens hacia expertos especializados: la model card menciona métricas de especialización de expertos en `eval.json`, lo que indica que el comportamiento por experto es un objeto de análisis deliberado del trabajo.
-- No hay evidencia en la información disponible de soporte de tool calling, function calling, uso como agente, razonamiento multi-paso, modo "thinking", visión, audio ni otras modalidades.
-- No se documentan capacidades de generación de código, matemáticas o seguimiento de instrucciones; el modelo es un traductor, no un asistente generalista.
+- Traduccion de vietnamita a ingles y de japones a ingles, segun la descripcion de la model card.
+- Generacion de texto autoregresiva con arquitectura decoder-only.
+- Enrutamiento condicional por token mediante mezcla de expertos con experto compartido.
+- Tokenizacion multilingue conjunta para en, vi y ja con vocabulario de 16.000 merges.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
+- Contexto muy corto (256 tokens), lo que limita el procesamiento de documentos largos.
 
 ## Casos de uso
 
-- Traducción de frases cortas vi→en y ja→en en prototipos y pruebas de concepto: el modelo puede integrarse como componente de un script de traducción por segmentos, aprovechando su ventana de 256 tokens para procesar una oración cada vez.
-- Investigación académica sobre MoE: sirve para estudiar cómo se distribuye el enrutamiento entre los 3 expertos enrutados y el experto compartido, y si emergen especializaciones por idioma o por tipo de token, dado que es un modelo pequeño y reproducible.
-- Baseline en publicaciones de traducción de bajo recurso: al ser un modelo con presupuesto declarado de 40 millones de tokens, proporciona un punto de comparación barato frente a modelos preentrenados masivos en experimentos controlados.
-- Pre-anotación de corpus para etiquetado humano: se puede usar para generar borradores de traducción en proyectos de construcción de datasets en vietnamita o japonés, con revisión posterior por traductores.
-- Experimentación educativa sobre arquitecturas dispersas: el repositorio permite reproducir el ciclo completo (tokenizador propio, configuración MoE, checkpoint y métricas de evaluación) en un curso o taller de NLP.
-- Fine-tuning sobre dominios verticales: su tamaño reducido permite reentrenarlo con datos de un dominio concreto (por ejemplo, documentación técnica o terminología médica) sin necesidad de infraestructura de GPU de gama alta.
-- Generación de pares de traducción sintéticos a bajo coste: útil para aumentar datos de entrenamiento en idiomas con poca cobertura, aceptando la pérdida de calidad que implica un modelo de este tamaño.
-- Despliegue en entornos sin GPU: al ser un modelo de menos de 0,1 GB, puede ejecutarse en CPU en servidores modestos, contenedores ligeros o equipos de desarrollo portátiles para tareas de traducción puntual.
+- Traduccion de frases cortas vi→en en entornos de investigacion: adecuado para experimentos controlados sobre arquitecturas MoE gracias a su tamano reducido y a la inclusion de metricas de evaluacion en `eval.json`.
+- Estudio comparativo de variantes FFN: sirve como linea base `moe_shared` frente a variantes densas o MoE estandar en trabajos academicos sobre enrutamiento de expertos.
+- Prototipado de pipelines de traduccion de bajo coste: al caber en CPU o en GPUs de gama baja, permite validar flujos de preprocesado y evaluacion BLEU sin infraestructura dedicada.
+- Analisis de especializacion de expertos: las metricas de expert-specialisation incluidas permiten investigar si los expertos se reparten por idioma o por fenomeno linguistico.
+- Traduccion de titulares o mensajes breves ja→en en demos docentes: el limite de 256 tokens es suficiente para entradas de una o dos frases.
+- Reproduccion de experimentos de asignatura: el codigo de carga (`src/model.py`, `build_model`, `TransformerConfig.from_dict`) facilita replicar el entrenamiento y comparar hiperparametros.
+- Generacion de datos sinteticos de traduccion para aumento de corpus: puede emplearse en cascada con filtros de calidad para producir pares adicionales en dominios acotados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La model card indica que el repositorio incluye un fichero `eval.json` con métricas de perplejidad de test, BLEU y especialización de expertos, pero no se reproduce ninguno de sus valores en la documentación proporcionada. Por tanto, no es posible presentar una tabla comparativa de MMLU, HumanEval, GSM8K, BLEU, chrF ni perplejidad sin inventar cifras. Para obtener esos datos habría que descargar el fichero `eval.json` del repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un fichero `eval.json` con perplejidad de test, BLEU y metricas de especializacion de expertos, pero no incluye sus valores numericos ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. El repositorio completo ocupa 0,1 GB, por lo que el checkpoint en punto flotante de 32 bits cabe holgadamente en menos de 1 GB de memoria, incluyendo activaciones con contexto de 256 tokens. Cualquier GPU con 2 GB o más es suficiente; incluso una GPU integrada o la CPU bastan.
-- GPU recomendadas: no se requiere acelerador dedicado. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) o incluso una Apple Silicon con Metal es sobredimensionada para este modelo. No tiene sentido plantear A100 o H100 salvo para entrenamiento o evaluación masiva por lotes.
-- Compatibilidad con GPU de consumo: sí, en cualquier modelo actual. También es viable la ejecución íntegra en CPU.
-- Opciones de despliegue: la única vía documentada es PyTorch nativo mediante `src/model.py`, cargando el estado con `torch.load("best.pt", map_location="cpu", weights_only=False)` y reconstruyendo el modelo con `TransformerConfig.from_dict`. No hay soporte publicado para vLLM, TGI, llama.cpp, Ollama, Transformers de Hugging Face ni llama-cpp-python, ya que la arquitectura MoE `moe_shared` es personalizada y requiere el código del repositorio. Exportar a ONNX o TorchScript sería posible en teoría, pero requiere trabajo adicional no documentado.
-- Latencia y throughput estimados: no disponible. No se han publicado mediciones de tokens por segundo ni de latencia por lote.
+- VRAM estimada para inferencia: no disponible con precision; el repositorio ocupa 0,4 GB, por lo que los pesos en fp32 caben holgadamente en cualquier GPU consumer con 4 GB o mas.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; una RTX 3060, RTX 4060 o superior es mas que suficiente. Para entrenamiento, una RTX 4090 o A100 acelera la convergencia, aunque el modelo es pequeno.
+- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas modernas e incluso en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: al ser un modelo PyTorch personalizado con `best.pt` y `src/model.py`, no es compatible directamente con vLLM, TGI, llama.cpp ni Ollama; requiere cargar el estado con `torch.load` y construir el modelo con `build_model`.
+- Latencia y throughput estimados: no disponibles; con 8 capas y d_model 512 se espera una latencia baja en GPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato de pesos |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| siddarthg44/anlp-a2-p1-moe_shared | no disponible | 256 tokens | en, vi, ja (traducción vi→en, ja→en) | no disponible | `best.pt` (PyTorch) |
-| NLLB-200-distilled-600M (Meta) | ~600 M | 512 tokens | 200 idiomas, incluidos vi y ja | CC-BY-NC-4.0 | safetensors, PyTorch |
-| mBART-large-50 (Meta) | ~610 M | 1024 tokens | 50 idiomas, incluidos vi y ja | MIT | safetensors, PyTorch |
-| Helsinki-NLP/opus-mt-vi-en (Universidad de Helsinki) | ~77 M | 512 tokens | par vi-en | CC-BY-4.0 | safetensors, PyTorch |
+| siddarthg44/anlp-a2-p1-moe_shared | no disponible | 256 | no disponible | Hugging Face, 0 descargas | MoE academico en→vi/ja, solo pesos PyTorch |
+| Helsinki-NLP/opus-mt-vi-en | ~77M | 512 | CC-BY-4.0 | Hugging Face, ampliamente usado | Transformer encoder-decoder clasico, compatible con pipelines estandar |
+| Helsinki-NLP/opus-mt-ja-en | ~77M | 512 | CC-BY-4.0 | Hugging Face, ampliamente usado | Alternativa consolidada para ja→en con soporte en transformers |
+| facebook/nllb-200-distilled-600M | ~600M | 1024 | CC-BY-NC-4.0 | Hugging Face | Multilingue de 200 idiomas, no comercial |
 
-Los datos de las tres alternativas provienen de su documentación pública y se incluyen como referencia de categoría, no como resultado de una evaluación comparativa ejecutada. No existen cifras de BLEU publicadas para `siddarthg44/anlp-a2-p1-moe_shared`, de modo que la comparación de rendimiento queda como no disponible.
+La comparacion con modelos de traduccion consolidados es desfavorable en madurez, soporte de ecosistema y licencia: las alternativas de Helsinki-NLP se integran directamente en `transformers` y tienen licencia clara, mientras que este modelo requiere codigo propio y no declara licencia.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: al no declararse licencia, no hay autorización explícita para uso comercial ni para redistribución. Cualquier uso en producción requiere contactar con el autor.
-- Ausencia total de validación externa: 0 descargas y 0 valoraciones en Hugging Face, y se trata de un trabajo de asignatura académica, no de un modelo probado en entornos reales.
-- Contexto muy limitado: 256 tokens restringen el uso a frases u oraciones cortas. No admite documentos, diálogos largos ni contexto conversacional acumulado.
-- Presupuesto de entrenamiento reducido: 40 millones de tokens es un volumen muy bajo en comparación con los cientos de miles de millones usados por modelos de traducción de referencia, por lo que cabe esperar una calidad de traducción claramente inferior.
-- Riesgo elevado de alucinación y de traducciones incorrectas o inventadas, especialmente en terminología especializada, nombres propios, fechas y números.
-- Direccionalidad limitada: se documenta el entrenamiento para traducir vi→en y ja→en. No hay evidencia de que funcione bien en la dirección inversa (en→vi, en→ja) ni entre vi y ja directamente.
-- Sesgos desconocidos: no se ha publicado ninguna evaluación de sesgos, toxicidad o equidad sobre este modelo.
-- Funcionamiento exclusivamente PyTorch con código propio: no es compatible con los runners estándar (llama.cpp, Ollama, vLLM, TGI), lo que complica su integración en pipelines existentes.
-- Sin cuantizaciones publicadas: no hay versiones GGUF, GPTQ, AWQ o similares, de modo que el despliegue en hardware muy limitado requiere cuantizar manualmente.
-- Idoneidad para producción muy baja: se recomienda tratarlo como artefacto de investigación y docencia, no como servicio de traducción fiable.
+- Licencia no declarada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor antes de cualquier despliegue productivo.
+- Modelo academico sin validacion externa: cero descargas y cero likes en Hugging Face, sin resultados de benchmarks publicos.
+- Contexto de solo 256 tokens: inadecuado para documentos, parrafos largos o conversaciones multi-turno.
+- Entrenado con un presupuesto de 150 millones de tokens, muy inferior al de modelos de traduccion consolidados, lo que probablemente limita la calidad y la cobertura de dominios.
+- Riesgo elevado de alucinacion y de traducciones incorrectas en textos fuera del dominio del dataset `belumind/en-vi-ja-curated-500k-triplets`.
+- Sesgos desconocidos: no se documenta la composicion del corpus ni procesos de filtrado, por lo que pueden persistir sesgos de genero, culturales o de registro.
+- Idiomas limitados a en, vi y ja; no se garantiza un comportamiento correcto en otros idiomas pese al tokenizer multilingue.
+- Formato de pesos no estandar: la carga requiere `weights_only=False` en `torch.load`, lo que implica riesgos de seguridad si el fichero no proviene de una fuente de confianza.
+- Sin soporte en herramientas de servido estandar (vLLM, TGI, llama.cpp), lo que complica el escalado y la integracion en produccion.
+- No se documentan procesos de RLHF o DPO, por lo que la alineacion con preferencias humanas no esta verificada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/siddarthg44/anlp-a2-p1-moe_shared
-- Dataset de entrenamiento citado en la model card: https://huggingface.co/datasets/belumind/en-vi-ja-curated-500k-triplets
-- No se han encontrado en la búsqueda web papers, blogs, repositorios de código ni demos asociados a este modelo. Los resultados de búsqueda disponibles corresponden a plataformas de contratación pública italianas (SATER, Emilia-Romaña) sin relación alguna con el modelo.
+- Modelo en Hugging Face: https://huggingface.co/siddarthg44/anlp-a2-p1-moe_shared
+- Dataset de entrenamiento: https://huggingface.co/datasets/belumind/en-vi-ja-curated-500k-triplets
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo.

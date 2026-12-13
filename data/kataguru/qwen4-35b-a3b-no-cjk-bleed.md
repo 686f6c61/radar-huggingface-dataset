@@ -2,111 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-No-CJK-Bleed es un ajuste fino (fine-tuning) del modelo multimodal Qwen4-35B-A3B de Alibaba, publicado por el desarrollador independiente kataguru bajo licencia Apache-2.0. El modelo parte de los pesos completos en BF16 del MoE original (56.800 millones de parametros totales segun safetensors, con 3.000 millones activos por token) y aplica una intervencion quirurgica sobre la matriz `lm_head` para eliminar la fuga de caracteres Han (CJK) en generaciones en lenguas europeas, un artefacto conocido como script bleed.
+Qwen4-35B-A3B-No-CJK-Bleed es un ajuste fino del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicado por el usuario independiente kataguru bajo licencia Apache-2.0. Se distribuye en pesos BF16 completos (113,7 GB en el repositorio) y su objetivo declarado es eliminar la contaminación de escritura Han (caracteres chinos y japoneses) que aparece en textos de lenguas europeas, un fenómeno que el autor denomina "CJK bleed" y que en el modelo base afecta al 26,50% de las muestras de su conjunto de evaluación Euro-120.
 
-El problema que resuelve es concreto: el modelo base tiende a emitir caracteres chinos, japoneses o coreanos en medio de texto en finlandes, aleman, italiano, frances, checo o hungaro. El autor reporta una reduccion de `31/117 (26,50%)` a `0/120 (0,00%)` casos de fuga en su suite Euro-120, con una prueba exacta de McNemar `p = 9,31 × 10⁻¹⁰`. Ademas incorpora un ajuste modular (Kataguru v1.2-a050) que mejora la morfologia finlandesa (Kotus) y refina prosa europea y codigo.
+El modelo conserva la arquitectura Mixture-of-Experts del base: 256 expertos, 35B de parámetros nominales con aproximadamente 3B activos por token (de ahí el sufijo A3B), torre de visión ViT nativa, una capa de predicción de n-gramas (PLE) de 20.480 millones de parámetros en la capa 1 y una capa MTP (multi-token prediction) en la posición 40. El checkpoint real en safetensors suma 56.823.261.843 parámetros, cifra que incluye la tabla PLE y el cabezal de salida no atado (`tie_word_embeddings = False`).
 
-La relevancia actual es doble: por un lado, demuestra una tecnica de mitigacion de sesgo linguistico reproducible sobre la matriz de salida; por otro, publica los pesos BF16 canonicos para que terceros cuantizadores (GGUF, MLX, FP8, AWQ, EXL3) y ajustadores construyan encima de una base verificada. El modelo conserva la torre de vision ViT nativa, lo que lo hace apto para tareas image-text-to-text.
+La intervención técnica principal es un amortiguamiento selectivo del `lm_head`: se escalan por 0,55 las 55.328 filas de salida que contienen caracteres Han, dejando bit a bit idénticas las 192.992 filas restantes, la tabla de embeddings y la torre de visión. Sobre esa base se aplica un SFT modular disperso (versión v1.2-a050) con cuatro actualizaciones disjuntas de expertos bajo un router congelado, orientadas a fluidez europea, morfología finlandesa (Kotus) y desbloqueo selectivo de contenido geopolítico. El resultado declarado es 0/120 casos de sangrado Han en seis lenguas europeas y 0/495 en MultiIFEval-fi, con una auditoría de código de 34.526 posiciones sin ningún cambio en la generación greedy.
+
+El modelo es relevante para quien necesite un base multimodal multilingüe europeo listo para cuantizar (GGUF, MLX, NVFP4, FP8, AWQ, EXL3) o para ajuste fino posterior, con licencia permisiva y sin la fuga de escritura CJK que afecta al modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con 256 expertos, 30 capas GDN + 10 QSA, capa MTP 40, torre de vision ViT nativa |
-| Parametros totales | 56.823.261.843 (~56,8B) |
-| Parametros activos | 3B (denominacion A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (pesos publicados); variantes derivadas NVFP4, GGUF (APEX-Small/Medium/Good, IQ3_S, Q4_K_M, Q5_K_M), FP8, AWQ, EXL3 |
+| Arquitectura | Transformer MoE multimodal (Qwen4 MoE): 256 expertos, 30 capas GDN + 10 QSA, torre ViT nativa, capa PLE de 20,48B en capa 1, capa MTP en posicion 40 |
+| Parametros totales | 56.823.261.843 (segun safetensors; nominal 35B-A3B) |
+| Parametros activos | Aproximadamente 3B por token (sufijo A3B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 nativo; derivados publicados en GGUF (APEX-Small, APEX-Medium, APEX-Good, IQ3_S, Q4_K_M, Q5_K_M), MLX oQ4e-mtp, NVFP4; el autor menciona FP8, AWQ y EXL3 como destino |
 | Idiomas soportados | en, fi, de, fr, it, sv, cs, hu, et, pl, es |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (33 shards, BF16); GGUF y NVFP4 en repos derivados |
+| Formato de pesos | safetensors (BF16, 33 shards) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE del Qwen4-35B-A3B: 256 expertos con enrutamiento disperso, 30 capas de atencion GDN (Gated Delta Network, atencion lineal) mas 10 capas QSA (Query-Sparse Attention), una capa MTP (Multi-Token Prediction) en la posicion 40 y una torre de vision ViT nativa para entrada de imagen. La tabla PLE (Probabilistic Layer Embedding) de Layer-1 contiene 20.480 millones de parametros de n-gramas. El modelo usa `tie_word_embeddings = False`, es decir, `lm_head` y `embed_tokens` estan desacoplados.
+El modelo hereda la arquitectura Qwen4 MoE con 256 expertos y enrutamiento disperso, combinando 30 capas GDN (atención lineal de tipo gated delta network) con 10 capas QSA (atención cuadrática estándar). Incluye una torre de visión ViT nativa para entrada image-text-to-text, una tabla de predicción de n-gramas (PLE) de 20.480 millones de parámetros en la primera capa y una capa de multi-token prediction en la posición 40 que permite decodificación especulativa. El `lm_head` está desatado de los embeddings, lo que habilita la intervención quirúrgica sobre filas de salida.
 
-El ajuste fino del autor se estructura en cuatro actualizaciones de expertos completos bajo un enrutador congelado: Step 1A (descensura selectiva geopolitica), Step 1B/1C/1D (refinamiento de finlandes Kotus, prosa europea y codigo con `α_1D = 0.50`, `‖ΔW_1D‖_F = 3,12`). La innovacion principal es el "Soft Han Damping": se escala por `γ = 0.55` unicamente las 55.328 filas de `lm_head.weight` que contienen caracteres Han (`[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]`), dejando intactas las 192.992 filas no Han, las 3.560 de kana japones y las 6.793 de hangul coreano. Esto preserva la capacidad multilingue en el resto de scripts mientras suprime la fuga CJK. No se especifica el volumen de tokens de entrenamiento ni la composicion exacta del dataset.
+El entrenamiento parte del checkpoint Qwen4-35B-A3B y aplica dos fases. Primero, un amortiguamiento de filas Han en `lm_head.weight`: se multiplican por 0,55 las 55.328 filas que contienen caracteres en los rangos U+3400–U+4DBF, U+4E00–U+9FFF y U+F900–U+FAFF (53.426 puramente Han, 1.902 Han más puntuación, 0 mixtas con ASCII), manteniendo intactas las 192.992 filas no Han, las 3.560 de kana japonés, las 6.793 de hangul coreano, `embed_tokens.weight`, la tabla PLE y la torre de visión. Segundo, un SFT modular disperso v1.2-a050 con cuatro pasos disjuntos sobre expertos completos bajo router congelado: desbloqueo geopolítico selectivo (paso 1A), refinamiento de finlandés con léxico Kotus (1B/1C) y refinamiento de prosa europea y código con α_1D = 0,50 y norma de Frobenius del delta de 3,12 (1D). El autor reporta que este SFT elimina el artefacto de byte-fallback U+FFFD que aparecía al amortiguar solo el modelo base, reduce a la mitad los truncamientos de etiquetas think vacías (de 58 a 29, p = 6,36 × 10⁻⁴) y mejora la morfología finlandesa en Kotus-Unseen-200 hasta el 68,50% (+15,5 pp).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal (image-text-to-text) con torre ViT nativa.
-- Razonamiento matematico y cientifico (MATH-500, GPQA Diamond reportados en variante NVFP4).
-- Generacion de codigo con auditoria de fidelidad (`0/11.896` flips greedy en el audit teacher-forced).
-- Tool calling y function calling (BFCL v4 single-turn AST `82,25%` en NVFP4).
-- Seguimiento de instrucciones estricto (IFEval Strict `82,81%` en NVFP4).
-- Capacidades multilingues en 11 idiomas europeos con fuga CJK suprimida.
-- Modo thinking con etiquetas think, con reduccion de truncamientos vacios (`58 → 29`, `p = 6,36 × 10⁻⁴`).
-- Descensura selectiva geopolitica (12/12 casos segun el autor).
-- OCR y comprension de documentos (OCRBench-1000 `88,10%`).
+- Generación de texto multilingüe en once lenguas: inglés, finlandés, alemán, francés, italiano, sueco, checo, húngaro, estonio, polaco y español.
+- Comprensión de imágenes y respuesta image-text-to-text mediante torre ViT nativa, con soporte declarado de OCR (OCRBench 88,1 en la variante NVFP4).
+- Razonamiento matemático y científico: MATH-500 85,30% y GPQA Diamond 74,24% en la variante NVFP4.
+- Generación de código con auditoría de fidelidad: 0 cambios greedy en 11.896 posiciones de código en la auditoría BF16.
+- Tool calling y function calling: BFCL v4 82,25% en la variante NVFP4.
+- Modo de razonamiento con etiquetas think, con reducción de truncamientos vacíos respecto al base.
+- Decodificación especulativa mediante capa MTP.
+- Capacidad de ajuste fino posterior: pesos BF16 canónicos pensados para cuantización y fine-tuning comunitario.
+- Fluidez en lenguas europeas con morfología compleja (finlandés con léxico Kotus validado).
 
 ## Casos de uso
 
-- Atencion al cliente en lenguas europeas: el modelo mantiene conversaciones multi-turno en finlandes, aleman, frances o espanol sin contaminacion con caracteres CJK, lo que evita artefactos visibles en produccion que el modelo base si generaba.
-- Generacion de codigo en produccion: la auditoria teacher-forced confirma cero flips en 11.896 posiciones, lo que permite integrarlo en pipelines de CI/CD con confianza en la estabilidad de la salida.
-- Procesamiento de documentos escaneados con OCR: la torre ViT nativa y su `88,10%` en OCRBench-1000 lo hacen apto para extraccion de texto y comprension de formularios en idiomas europeos.
-- Agentes con tool calling: su `82,25%` en BFCL v4 permite construir asistentes que invocan APIs y ejecutan razonamiento multi-paso.
-- Localizacion y redaccion editorial en finlandes: la mejora Kotus (`+15,5 pp`, `68,50%` en Kotus-Unseen-200) lo hace util para generacion de contenido con morfologia correcta en ese idioma.
-- Despliegue en hardware de consumo: las variantes GGUF derivadas (APEX-Small `17,6 GiB`, APEX-Good `25,7 GiB`) permiten ejecutar el modelo en GPUs de 20-32 GB o Macs de 36-64 GB.
-- Investigacion sobre sesgos linguisticos: sirve como caso de estudio reproducible de mitigacion de script bleed mediante escalado selectivo de filas en `lm_head`.
+- Atención al cliente multilingüe en Europa: el modelo cubre once lenguas y evita la fuga de caracteres CJK que el base introduce en respuestas en finlandés, checo o húngaro, lo que reduce el riesgo de respuestas corruptas en producción.
+- Procesamiento de documentos escaneados con OCR: la torre ViT nativa y el resultado OCRBench 88,1 permiten extraer texto de facturas o formularios y resumirlo en la lengua del usuario.
+- Generación de código en pipelines CI/CD: el soporte de tool calling (BFCL v4 82,25%) y la fidelidad de código verificada (0 flips en 11.896 posiciones) lo hacen apto para asistentes de revisión de parches.
+- Localización de contenido al finlandés: el ajuste con léxico Kotus (68,50% en Kotus-Unseen-200, +15,5 pp) lo hace útil para traducción y redacción editorial en finlandés con morfología correcta.
+- Asistentes de razonamiento científico: con MATH-500 85,30% y GPQA Diamond 74,24% puede emplearse en tutoría de matemáticas y preguntas de posgrado en ciencias.
+- Base para cuantización y despliegue en hardware de consumo: al publicarse en BF16 con licencia Apache-2.0, sirve como padre canónico para generar GGUF (17,6–25,7 GiB), MLX o NVFP4 y desplegar en Mac Apple Silicon o GPUs de 16–32 GB.
+- Investigación en sesgos lingüísticos: la metodología de amortiguamiento selectivo de filas del `lm_head` es reproducible y sirve de referencia para estudiar contaminación de escritura entre lenguas.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor, mayoritariamente sobre la variante NVFP4 derivada. No se han publicado resultados independientes en la informacion disponible.
+Resultados declarados por el autor. Las cifras NVFP4 corresponden a la variante cuantizada derivada, no al BF16 de este repositorio.
 
-| Evaluacion | Qwen4-35B-A3B stock | No-CJK-Bleed | Notas |
+| Evaluacion | Qwen4-35B-A3B base | No-CJK-Bleed | Notas |
 |---|---:|---:|---|
-| Euro-120 Han Bleed (FI/DE/IT/FR/CS/HU) | 31/117 (26,50%) | 0/120 (0,00%) | p = 9,31 × 10⁻¹⁰ |
-| MultiIFEval-fi (n=524) | 39/466 (8,37%) | 0/495 (0,00%) | p = 3,64 × 10⁻¹²; ITT limpio 81,49% → 94,47% |
-| Compuesto oficial Σ₁₅ | 70,95% | 70,79% | puerta prereg. −0,16 pp |
-| GPQA Diamond | 72,05% | 74,24% | +2,19 pp |
-| MATH-500 | 83,00% | 85,30% | +2,30 pp |
-| BFCL v4 single-turn AST | 81,36% | 82,25% | +0,89 pp |
-| IFEval Strict | 82,53% | 82,81% | +0,28 pp |
-| OCRBench-1000 | ~87,90% | 88,10% | 881/1.000 |
-| Audit codigo teacher-forced (11.896 pos.) | — | 0 flips (0,0000%) | TV mediana 5,9 × 10⁻⁷ |
-| Kotus-Unseen-200 (finlandes) | no disponible | 68,50% | +15,5 pp |
+| Auditoría de código BF16 (11.896 posiciones) | — | 0/11.896 flips greedy (0,0000%) | TV mediana 5,9 × 10⁻⁷ (T=1,0) |
+| Euro-120 sangrado Han (FI/DE/IT/FR/CS/HU, NVFP4) | 31/117 (26,50%) | 0/120 (0,00%) | p = 9,31 × 10⁻¹⁰; 0 U+FFFD |
+| MultiIFEval-fi (n=524, NVFP4) | 39/466 (8,37%) | 0/495 (0,00%) | p = 3,64 × 10⁻¹²; ITT limpio 81,49% → 94,47% |
+| Compuesto oficial Σ₁₅ (NVFP4) | 70,95% | 70,79% | puerta preregistrada −0,16 pp |
+| GPQA Diamond (NVFP4) | 72,05% | 74,24% | — |
+| MATH-500 (NVFP4) | 83,00% | 85,30% | — |
+| BFCL v4 (NVFP4) | no disponible | 82,25% | — |
+| OCRBench (NVFP4) | no disponible | 88,1 | — |
+| Kotus-Unseen-200 (finlandés) | no disponible | 68,50% | +15,5 pp sobre base |
 
 ## Requisitos de hardware
 
-- BF16 completo: ~113,7 GB de repo; requiere multiples GPUs (A100 80GB, H100 80GB) o nodos con suficiente VRAM agregada.
-- NVFP4: pensado para RTX 5090 / Blackwell de 32 GB o superior con SGLang.
-- GGUF APEX-Small: `17,6 GiB` de VRAM, apto para GPUs de 20-24 GB (RTX 3090, 4090, 4080 Super).
-- GGUF APEX-Good: `25,7 GiB` de VRAM, requiere 32 GB (RTX 5090) o Mac de 36-64 GB.
-- Variante REAP208 (29B-A3B): `14,21-15,19 GiB`, apta para GPUs de 16-24 GB con `Q4_K_M`/`Q5_K_M`.
-- Variante REAP224 (31B-A3B): `22,97 GiB` en `Q5_K_M`, para 24 GB o Mac de 36-48 GB.
-- Opciones de despliegue: SGLang (NVFP4), llama.cpp y Ollama (GGUF), vLLM y TGI (BF16/FP8), MLX (Apple Silicon).
-- Latencia y throughput: el autor reporta inferencia `2,10×` mas rapida en la variante ajustada respecto al base con damping solo, atribuido a la reduccion de truncamientos en modo thinking; no se publican tokens/s absolutos.
+- Inferencia BF16 completa: el repositorio ocupa 113,7 GB, por lo que requiere múltiples GPUs de 80 GB (2× A100/H100 como mínimo) o descarga en CPU con suficiente RAM.
+- Variante NVFP4: pensada para RTX 5090 / Blackwell de 32 GB o más con SGLang.
+- Variante MLX oQ4e-mtp: Apple Silicon con 36–64 GB de RAM unificada, con aproximadamente 20,9 GiB de uso de RAM.
+- Variante GGUF: APEX-Small 17,6 GiB, APEX-Medium 21,3 GiB y APEX-Good 25,7 GiB de VRAM, aptas para GPUs de 20–32 GB y Mac de 36–64 GB.
+- Variantes REAP reducidas: la de 29B-A3B (208 expertos) cabe en 14,21–15,19 GiB de VRAM (GPUs de 16–24 GB); la de 31B-A3B (224 expertos) en Q5_K_M ocupa 22,97 GiB.
+- Despliegue: llama.cpp y Ollama para GGUF, mlx-lm para MLX, SGLang para NVFP4, y vLLM/TGI para BF16 en servidor.
+- Latencia y throughput: no disponibles en la información proporcionada, salvo la nota de que el SFT reduce a la mitad los truncamientos de razonamiento, con inferencia 2,10 veces más rápida en esos casos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-No-CJK-Bleed | ~56,8B | 3B | no disponible | Apache-2.0 | Vision nativa, fuga CJK suprimida, finlandes mejorado |
-| Qwen4-35B-A3B (base) | ~56,8B | 3B | no disponible | Apache-2.0 | Fuga CJK 26,50% en Euro-120; sin ajuste Kotus |
-| Qwen4-29B-A3B-REAP208-No-CJK-Bleed | ~29B | 3B | no disponible | Apache-2.0 | Version podada (208 expertos), 16-24 GB VRAM |
-| Qwen4-31B-A3B-REAP224-No-CJK-Bleed | ~31B | 3B | no disponible | Apache-2.0 | Version podada (224 expertos), 24 GB VRAM |
-
-Las variantes REAP son del mismo autor y familia; no se dispone de comparacion con modelos de otros desarrolladores en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-No-CJK-Bleed (este) | 56,8B reales (35B-A3B nominal) | no disponible | Apache-2.0 | Sin sangrado CJK, once lenguas europeas, visión, MTP |
+| Qwen4-35B-A3B (base) | 35B-A3B | no disponible | Apache-2.0 | 26,50% de sangrado Han en Euro-120, 8,37% en MultiIFEval-fi |
+| Qwen4-29B-A3B-REAP208-No-CJK-Bleed | 29B-A3B (208 expertos) | no disponible | Apache-2.0 | Poda de 48 expertos, cabe en 16 GB, misma corrección de sangrado |
+| Qwen4-31B-A3B-REAP224-No-CJK-Bleed | 31B-A3B (224 expertos) | no disponible | Apache-2.0 | Poda de 32 expertos, 98,67% de energía BF16, FI-Coder 75% |
 
 ## Limitaciones y advertencias
 
-- El modelo no ha sido validado por terceros independientes; todos los benchmarks proceden del autor y en su mayoria sobre la variante NVFP4, no sobre los pesos BF16 publicados.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B puede tener terminos adicionales que conviene verificar antes de desplegar en produccion.
-- El ajuste de `lm_head` reduce pero no elimina necesariamente la fuga CJK en dominios no cubiertos por la suite Euro-120; el autor reporta `0,57%` de masa Han residual en top-1.
-- Riesgo de alucinacion inherente a modelos de 3B activos con enrutamiento disperso; no se reportan tasas de factualidad especificas.
-- La longitud de contexto no se especifica en la informacion disponible, lo que impide planificar cargas de contexto largo.
-- El ajuste Kotus esta orientado a finlandes; otros idiomas europeos solo reciben refinamiento de prosa, no morfologico.
-- La descensura selectiva geopolitica puede no ser deseable en despliegues con requisitos de moderacion estrictos.
-- Para cuantizadores: es necesario mantener `lm_head.weight` en BF16 o en formato de bloque intra-fila cuyo tamano divida `d_model = 2.048` (por ejemplo `Q6_K`/`Q5_K` con bloques de 256); la cuantizacion entre filas rompe el aislamiento de escala no Han.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
+- El amortiguamiento del `lm_head` reduce la probabilidad de tokens Han, pero no elimina el conocimiento del modelo sobre chino; el autor no documenta evaluación en tareas CJK tras la intervención.
+- El SFT incluye desbloqueo selectivo de contenido geopolítico (12/12 en la evaluación declarada), lo que puede producir respuestas que el modelo base rechazaría; conviene revisar políticas de contenido antes de desplegar en producción.
+- Los benchmarks publicados son en su mayoría de la variante NVFP4, no del BF16 de este repositorio; la equivalencia entre ambos formatos no está verificada de forma independiente.
+- No se han publicado resultados de benchmarks de terceros ni auditorías externas; todas las cifras proceden del autor.
+- La longitud de contexto no está documentada en la información disponible, lo que impide planificar cargas de contexto largo.
+- El modelo tiene 34 descargas y 0 likes en el momento de la ficha, con lo que la validación comunitaria es prácticamente nula.
+- El autor advierte a los cuantizadores que mantengan `lm_head.weight` en BF16 o en bloques cuyo tamaño divida d_model = 2.048 (por ejemplo Q6_K o Q5_K con bloques de 256), y que eviten la cuantización entre filas en ese tensor; ignorar esta advertencia puede reintroducir el sangrado.
+- Riesgo de alucinación y sesgos: no documentados específicamente por el autor; aplican los del modelo base Qwen4-35B-A3B.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base y sus datos de entrenamiento pueden arrastrar obligaciones adicionales no detalladas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kataguru/Qwen4-35B-A3B-No-CJK-Bleed
+- Modelo en Hugging Face: https://huggingface.co/kataguru/Qwen4-35B-A3B-No-CJK-Bleed
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Variante MLX: https://huggingface.co/kataguru/Qwen4-35B-A3B-No-CJK-Bleed-oQ4e-mtp-MLX
 - Variante NVFP4: https://huggingface.co/kataguru/Qwen4-35B-A3B-No-CJK-Bleed-NVFP4
 - Variante GGUF: https://huggingface.co/kataguru/Qwen4-35B-A3B-No-CJK-Bleed-GGUF
-- Variante REAP208: https://huggingface.co/kataguru/Qwen4-29B-A3B-REAP208-No-CJK-Bleed-GGUF
-- Variante REAP224: https://huggingface.co/kataguru/Qwen4-31B-A3B-REAP224-No-CJK-Bleed-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Paper Zenodo (concept DOI): https://doi.org/10.5281/zenodo.25027679
-- Paper Zenodo (version): https://doi.org/10.5281/zenodo.25027680
+- Variante REAP 208 expertos: https://huggingface.co/kataguru/Qwen4-29B-A3B-REAP208-No-CJK-Bleed-GGUF
+- Variante REAP 224 expertos: https://huggingface.co/kataguru/Qwen4-31B-A3B-REAP224-No-CJK-Bleed-GGUF
+- Paper en Zenodo (DOI conceptual): https://doi.org/10.5281/zenodo.25027679
+- Paper en Zenodo (DOI de version): https://doi.org/10.5281/zenodo.25027680

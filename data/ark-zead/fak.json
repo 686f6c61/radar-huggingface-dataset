@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ark: Survival Evolved",
-      "url": "https://playark.com/",
-      "snippet": "Respawn into a new dinosaur survival experience beyond your wildest dreams… as ARK is reimagined from the ground-up into the …"
-    },
-    {
-      "title": "ARK: Survival Evolved on Steam",
-      "url": "https://store.steampowered.com/app/346110/ARK_Survival_Evolved/",
-      "snippet": "Aug 27, 2017 · The mysterious ARK is a formidable and imposing environment, composed of many natural and unnatural structures, …"
-    },
-    {
-      "title": "ARK: Survival Evolved Wiki - Fandom",
-      "url": "https://ark.fandom.com/wiki/ARK_Survival_Evolved_Wiki",
-      "snippet": "What is ARK: Survival Evolved? As a man or woman stranded, naked, freezing, and starving on the unforgiving shores of a …"
-    },
-    {
-      "title": "ARK: Survival Evolved – Ark: Survival Evolved - playark.com",
-      "url": "https://playark.com/ark-survival-evolved/",
-      "snippet": "Millions of ARK players worldwide have built gigantic bases, captured and trained armies of dinosaurs, crafted armories full of …"
-    },
-    {
-      "title": "ARK: Survival Evolved | Télécharger et acheter aujourd'hui - Epic …",
-      "url": "https://store.epicgames.com/p/ark?lang=fr",
-      "snippet": "Découvrez tout ce que la franchise ARK a à offrir dans la collection ultime, avec des milliers d'heures de contenu unique ! …"
-    }
-  ]
+  "sources": []
 }

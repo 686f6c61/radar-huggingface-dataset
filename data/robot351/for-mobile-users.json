@@ -23,7 +23,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 139,
+  "downloads_30d": 172,
   "trending_score": 0,
   "parameters": 4326350848,
   "parameters_human": "4.33B",
@@ -43,11 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Put your face in GIFs with Snapchat's new Cameos feature",
-      "url": "https://www.androidcentral.com/deep-fake-yourself-gifs-snapchats-new-cameo-feature",
-      "snippet": "Dec 10, 2019 · Snapchat has announced its new Cameos feature, coming December 18. Cameos will allow users to replace faces in …Read more"
-    }
-  ]
+  "sources": []
 }

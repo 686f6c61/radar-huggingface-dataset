@@ -2,104 +2,102 @@
 
 ## Resumen
 
-`odelpa/linee-guida-2026-rag-it` no es un modelo de lenguaje en sentido estricto, sino un paquete reproducible que implementa una pipeline de generación aumentada por recuperación (RAG) sobre literatura clínica. Lo publica el usuario odelpa y combina un índice de 773 abstract de guías de práctica clínica y documentos de consenso publicados en 2026 (con licencia CC BY 4.0, obtenidos de Europe PMC) con un recuperador léxico BM25, una compuerta de confianza y una plantilla de prompt. El modelo generativo subyacente es MedGemma-27B text-it en cuantización GGUF Q4_K_M, pero el repositorio no incluye ni redistribuye sus pesos: el `Modelfile` de Ollama apunta al modelo base, que el usuario descarga por su cuenta aceptando los términos HAI-DEF de Google.
+`odelpa/linee-guida-2026-rag-it` no es un modelo de lenguaje en sentido estricto, sino un paquete reproducible que combina una pipeline de generacion aumentada por recuperacion (RAG) con un corpus indexado de 773 abstracts de guias clinicas y documentos de consenso publicados en 2026 bajo licencia CC BY 4.0 en Europe PMC. El autor, odelpa, publica conjuntamente el indice documental, el codigo de la pipeline, el conjunto de preguntas de evaluacion y los resultados item por item, lo que permite verificar de forma independiente cada cifra reportada.
 
-El interés del paquete es metodológico y de verificación: publica el corpus con atribución por documento, el código de la pipeline (Apache-2.0), los conjuntos de preguntas de desarrollo (86 ítems) y de test (131 ítems), y los resultados ítem por ítem. El autor reporta una mejora de exactitud de 0,649 a 0,908 en el conjunto de test al activar el RAG con compuerta, lo que supone +25,95 puntos con un error estándar apareado de 4,28 (z = 6,07). Se trata de un experimento piloto descrito como «a libro abierto»: mide la capacidad de recuperar y usar información publicada después del corte de entrenamiento, no la competencia clínica general del modelo.
+El componente generativo es MedGemma-27B text-it en cuantizacion GGUF Q4_K_M, un modelo medico de Google sujeto a los terminos HAI-DEF. El paquete no redistribuye pesos: el Modelfile de Ollama apunta al modelo base alojado en `unsloth/medgemma-27b-text-it-GGUF`, de modo que el usuario descarga y acepta los terminos de Google por separado. La innovacion metodologica es un gate de confianza que decide cuando activar el contexto recuperado, calibrado exclusivamente sobre el split de desarrollo.
 
-El paquete declara explícitamente que no es un dispositivo médico y que no debe emplearse para diagnóstico, terapia ni decisiones clínicas. Su valor práctico está en servir como plantilla auditable para construir sistemas RAG sobre dominios regulados, y como caso de estudio de evaluación rigurosa con separación dev/test y trazabilidad de licencias.
+El interes actual reside en su enfoque de evaluacion: mide la capacidad de incorporar conocimiento posterior al corte de entrenamiento (guias de 2026) mediante recuperacion BM25 sobre abstracts, con un diseno "a libro abierto" que aisla la recuperacion y el uso de informacion nueva frente a la competencia clinica general. Los resultados reportados muestran una mejora de +25,95 puntos porcentuales en el split de test con el gate activo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline RAG (retrieval BM25 + compuerta de confianza + prompt) sobre MedGemma-27B text-it; el modelo generativo es un transformer de la familia Gemma |
-| Parametros totales | 27 000 millones en el modelo base (MedGemma-27B text-it); el paquete en sí no contiene pesos |
+| Arquitectura | Pipeline RAG (retrieval BM25 + gate de confianza + prompt) sobre LLM MedGemma-27B text-it |
+| Parametros totales | 27 000 millones (modelo base MedGemma-27B); el paquete no contiene pesos |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantizacion | GGUF Q4_K_M (única cuantización referenciada en el `Modelfile`) |
-| Idiomas soportados | italiano (it) e inglés (en); las fuentes del corpus están en inglés |
-| Licencia | Apache-2.0 para el código y el paquete; el modelo base se rige por los términos HAI-DEF de Google; el corpus es CC BY 4.0 con atribución |
-| Formato de pesos | no se distribuyen pesos; el `Modelfile` referencia `hf.co/unsloth/medgemma-27b-text-it-GGUF:Q4_K_M` en formato GGUF |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica referenciada) |
+| Idiomas soportados | italiano, ingles (fuentes del corpus en ingles) |
+| Licencia | Apache-2.0 para codigo y paquete; modelo base bajo HAI-DEF ToU; corpus CC BY 4.0 |
+| Formato de pesos | GGUF (via Ollama); el paquete no incluye pesos |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento de un modelo nuevo. La pipeline consta de tres etapas: recuperación léxica BM25 sobre un índice de fragmentos (`chunks.jsonl`) construido a partir de 773 abstract; una compuerta de confianza con umbrales `(t_r, t_c, t_n) = (0,6; 0,7; 1,01)` calibrados únicamente sobre el conjunto de desarrollo, que decide si se activa el contexto recuperado; y una plantilla de prompt que inyecta los fragmentos seleccionados en la consulta a MedGemma-27B text-it. El recuperador alcanza un hit@1 de 0,992 y no se registraron fallos de parseo (`parse_fail = 0`).
+El paquete no entrena ningun modelo. La arquitectura efectiva es una pipeline de recuperacion y aumento de prompt: un indice BM25 construido sobre 773 abstracts de guias y consensos de 2026 (con metadatos y atribucion por documento, en `documents.jsonl` y `chunks.jsonl`), un recuperador que devuelve fragmentos, y un gate de confianza con umbrales `(t_r, t_c, t_n) = (0,6; 0,7; 1,01)` calibrados solo sobre el split de desarrollo (86 items). El gate decide si se inyecta contexto recuperado en el prompt antes de invocar a MedGemma-27B Q4_K_M.
 
-El corpus se limita a abstract, no a texto completo, y las preguntas se generaron automáticamente con MedGemma a temperatura 0 a partir de un abstract presente en el índice, conservando solo aquellas que el modelo acertaba con el abstract a la vista. Esa construcción convierte la evaluación en una prueba de recuperación de conocimiento posterior al corte de entrenamiento, no en una prueba de razonamiento clínico. Las preguntas no fueron revisadas por clínicos y parte del corpus no es estrictamente clínico (metodología, bioinformática). No se documentan datos de entrenamiento adicionales, RLHF ni DPO, porque no se entrena ningún modelo.
+El modelo base MedGemma-27B text-it es un transformer de 27 000 millones de parametros ajustado para dominio medico por Google, con terminos de uso especificos (HAI-DEF). El autor no documenta en esta ficha el numero de tokens de entrenamiento ni la composicion del dataset del modelo base. La innovacion tecnica destacable es el diseno de evaluacion: preguntas generadas por MedGemma a temperatura 0 a partir de abstracts presentes en el indice, retenidas solo si el modelo, con el abstract delante, elige la respuesta esperada, lo que mide recuperacion de conocimiento post-corte y no competencia clinica.
 
 ## Capacidades
 
-- Recuperación léxica BM25 sobre un corpus de 773 abstract de guías clínicas y consensos de 2026, con atribución por documento.
-- Generación de respuestas de opción múltiple (A–D) fundamentadas en los fragmentos recuperados, con visualización de las fuentes en el esqueleto Gradio incluido.
-- Compuerta de confianza calibrada que decide cuándo activar el contexto recuperado, con umbrales derivados solo del conjunto de desarrollo.
-- Evaluación reproducible: scripts `evaluate.py`, conjuntos `questions_dev.json` (86) y `questions_test.json` (131) y resultados ítem por ítem.
-- Soporte bilingüe italiano/inglés en la interfaz y en las instrucciones; el corpus fuente está en inglés.
-- Despliegue local mediante Ollama a partir del `Modelfile` incluido, que referencia el modelo base sin redistribuirlo.
-- Trazabilidad de licencias: verificación de licencia en Europe PMC (`license_check_europepmc_20261026.json`) y fichero `ATTRIBUTION.md`.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
+- Recuperacion de informacion sobre un corpus cerrado de abstracts de guias clinicas de 2026 mediante BM25.
+- Generacion de respuestas de opcion multiple (A-D) condicionadas a contexto recuperado.
+- Gate de confianza que decide dinamicamente si activar el contexto recuperado.
+- Trazabilidad de fuentes: la interfaz Gradio incluida muestra las fuentes de cada respuesta.
+- Evaluacion reproducible: script `evaluate.py` y conjuntos de preguntas dev (86) y test (131) publicados.
+- Soporte de despliegue local via Ollama con Modelfile incluido.
+- Capacidades multilingues limitadas a italiano e ingles segun metadatos; el corpus fuente esta en ingles.
+- No soporta tool calling, agentes multi-paso ni vision de forma documentada en este paquete.
 
 ## Casos de uso
 
-- Plantilla para sistemas RAG en dominios regulados: el paquete separa índice, código y evaluación, de modo que un equipo puede sustituir el corpus por su propia documentación manteniendo la compuerta de confianza y el evaluador.
-- Auditoría de conocimiento posterior al corte: permite medir cuánto conocimiento nuevo (publicado en 2026) puede recuperar un modelo de 27 000 millones de parámetros cuando se le da acceso a un índice actualizado, con separación estricta dev/test.
-- Evaluación de pipelines de recuperación: el hit@1 de 0,992 y los conjuntos de preguntas permiten comparar recuperadores alternativos (densos frente a léxicos) sobre el mismo corpus y las mismas preguntas.
-- Demostración docente de RAG verificable: el esqueleto Gradio que muestra las fuentes sirve para ilustrar la diferencia entre respuesta fundamentada y respuesta sin contexto en un entorno controlado.
-- Estudio de calibración de compuertas: los umbrales `(t_r, t_c, t_n)` y su calibración exclusiva sobre dev ofrecen un ejemplo reproducible de cómo evitar la fuga de información entre conjuntos.
-- Referencia para el cumplimiento de licencias en corpus científicos: el flujo de verificación en Europe PMC y la atribución por documento son reutilizables en proyectos que mezclan CC BY 4.0 con términos de modelo restrictivos.
-- Prototipado local en hardware de consumo: la cuantización Q4_K_M de un modelo de 27 000 millones permite ejecutar la pipeline en Ollama sin infraestructura de servidor, siempre que se acepten los términos HAI-DEF.
+- Evaluacion de RAG sobre conocimiento post-corte: el paquete permite reproducir el experimento completo con `python evaluate.py test ../dataset/chunks.jsonl` y verificar la mejora de +25,95 puntos en test, util para investigar actualizacion de conocimiento en LLM medicos.
+- Investigacion metodologica sobre gates de confianza: los umbrales calibrados en dev y el codigo del gate permiten estudiar cuando la recuperacion aporta valor frente a respuestas sin contexto.
+- Auditoria de pipelines RAG clinicas: el corpus con atribucion por documento y el fichero `license_check_europepmc_20261026.json` sirven como plantilla de verificacion de licencias en corpus medicos.
+- Prototipado de asistentes de consulta de guias: la interfaz Gradio que muestra fuentes permite demostrar flujos de consulta documental con trazabilidad, siempre como herramienta informativa y no diagnostica.
+- Docencia en NLP clinico: los splits dev/test, las preguntas y los resultados item por item permiten construir ejercicios de evaluacion estadistica (SE apareada, z-score) sobre sistemas RAG.
+- Benchmarking de recuperadores: el hit@1 de 0,992 sobre el corpus sirve como referencia para comparar otros recuperadores (densos frente a BM25) sobre el mismo indice.
+- Estudio de cuantizacion: la configuracion Q4_K_M de un modelo de 27 000 millones permite medir el impacto de la cuantizacion en tareas de comprension de contexto recuperado.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (exactitud en opción múltiple A–D, MedGemma-27B Q4):
+Resultados reportados por el autor (MedGemma-27B Q4, base frente a base+RAG):
 
-| Conjunto | n | Base | Base + RAG (compuerta) | Base + RAG (siempre activo) |
+| Conjunto | n | Base | Base + RAG (gate) | Base + RAG (siempre activo) |
 |---|---|---|---|---|
-| dev (calibración de compuerta) | 86 | 0,744 | 0,977 | 0,977 |
+| dev (calibracion del gate) | 86 | 0,744 | 0,977 | 0,977 |
 | test (ejecutado una vez) | 131 | 0,649 | 0,908 | 0,947 |
 
-En test, la diferencia base frente a base + RAG con compuerta es Δ = +25,95 puntos, con error estándar apareado de 4,28 puntos y z = 6,07 (37 respuestas correctas adicionales, 3 menos). El recuperador alcanza hit@1 = 0,992 y `parse_fail = 0`. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible.
+Metricas adicionales en test: delta de +25,95 puntos porcentuales, error estandar apareada de 4,28 puntos, z = 6,07 (37 respuestas correctas mas, 3 menos). Retrieval hit@1 de 0,992; tasa de fallo de parseo (parse_fail) de 0. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita en la información proporcionada; para un modelo de 27 000 millones en Q4_K_M la estimación habitual ronda los 16–18 GB, pero el autor no publica cifras.
-- GPU recomendadas: no especificadas por el autor. Por tamaño del modelo base, un despliegue cómodo requiere GPUs de 24 GB o más (RTX 4090, L40S, A100 40 GB, H100).
-- GPU de consumo: la cuantización Q4_K_M está pensada para ejecución local; encaja en tarjetas de 24 GB y, con descarga parcial a CPU, en configuraciones de 16 GB.
-- Opciones de despliegue: Ollama mediante el `Modelfile` incluido; el paquete también incluye un esqueleto Gradio. No se documentan integraciones con vLLM, TGI ni llama.cpp más allá de la ruta GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explicita; un modelo de 27 000 millones en Q4_K_M requiere aproximadamente 16-18 GB de VRAM solo para pesos, mas overhead de contexto, aunque el autor no publica cifras.
+- GPU recomendadas: no especificadas por el autor; por tamano, una GPU de 24 GB (RTX 4090, A10G, L4 en configuraciones con offload) seria el minimo practico para Q4_K_M.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) con Q4_K_M; no confirmado en la informacion disponible.
+- Opciones de despliegue: Ollama (via Modelfile incluido), llama.cpp (formato GGUF) y Gradio (esqueleto en `space/`).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| odelpa/linee-guida-2026-rag-it | 27 000 M (base, no incluido) | no disponible | RAG BM25 + compuerta sobre MedGemma | Apache-2.0 (código); HAI-DEF (base); CC BY 4.0 (corpus) | Hugging Face, requiere descargar el base por separado |
-| MedGemma-27B text-it | 27 000 M | no disponible | Modelo médico de texto | Términos HAI-DEF | Hugging Face (Google) |
-| MedGemma-27B text-it GGUF (unsloth) | 27 000 M | no disponible | Cuantización GGUF del anterior | Términos HAI-DEF | Hugging Face |
-| Pipeline RAG genérica sobre un LLM abierto | variable | variable | Recuperación densa o léxica sin compuerta calibrada | variable | variable |
+| linee-guida-2026-rag-it (este paquete) | 27 000 M (base) | no disponible | RAG BM25 + gate sobre MedGemma-27B | Apache-2.0 (paquete); HAI-DEF (base) | Hugging Face, Ollama |
+| MedGemma-27B text-it | 27 000 M | no disponible | LLM medico base | HAI-DEF ToU | Hugging Face (Google) |
+| MedGemma-27B text-it GGUF (unsloth) | 27 000 M | no disponible | Cuantizacion del base | HAI-DEF ToU | Hugging Face |
+| Otros sistemas RAG medicos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación relevante no es de parámetros sino de metodología: frente a una pipeline RAG genérica, este paquete aporta separación dev/test, calibración de compuerta solo en dev y publicación de resultados ítem por ítem. No se dispone de datos de benchmarks comparables con otros sistemas RAG médicos en la información proporcionada.
+La comparativa con alternativas RAG equivalentes no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico: el autor prohíbe explícitamente su uso para diagnóstico, terapia o decisiones clínicas.
-- Evaluación «a libro abierto»: las preguntas se generaron a partir de abstract presentes en el índice y se filtraron por acierto del modelo con el abstract a la vista; mide recuperación de conocimiento nuevo, no competencia clínica.
-- Preguntas no revisadas por clínicos y corpus parcialmente no clínico (metodología, bioinformática).
-- Solo abstract, no texto completo; la evidencia disponible para fundamentar respuestas es limitada.
-- Idioma de las fuentes en inglés, aunque la interfaz y las instrucciones son en italiano; no hay evaluación en castellano.
-- Riesgo de alucinación inherente al modelo base: el RAG reduce pero no elimina respuestas incorrectas o incompletas; el propio autor recomienda verificar contra la guía original.
-- Restricciones vinculantes HAI-DEF §3.2: prohibido el uso contemplado en la Prohibited Use Policy, cualquier uso que pueda llevar a una autoridad reguladora a considerar a Google fabricante de un dispositivo médico, y el uso contrario a la ley.
-- El paquete no redistribuye pesos: quien lo despliegue debe descargar MedGemma y aceptar sus términos, lo que condiciona la reproducibilidad completa.
-- Los umbrales de la compuerta están calibrados sobre 86 ítems de desarrollo, un tamaño reducido que puede afectar a la generalización.
-- Las preguntas generadas por MedGemma son Output según los términos HAI-DEF y su reutilización es responsabilidad de quien las usa (§3.3), con obligación de atribución a las fuentes CC BY 4.0.
-- Preprint no revisado por pares.
+- No es un dispositivo medico: el autor declara explicitamente que no debe usarse para diagnostico, terapia ni decisiones clinicas.
+- Test "a libro abierto": las preguntas se generaron a partir de abstracts presentes en el indice y se retuvieron solo si el modelo acertaba con el abstract delante; mide recuperacion de informacion nueva, no competencia clinica general.
+- Las preguntas no han sido revisadas por clinicos y algunas guias del corpus no son clinicas (metodologia, bioinformatica).
+- Solo se indexan abstracts, no texto completo; el formato es opcion multiple A-D y las fuentes estan en ingles.
+- El split de test se ejecuto una sola vez; el preprint no ha pasado revision por pares.
+- Restricciones vinculantes HAI-DEF ToU §3.2: prohibido el uso que pueda llevar a una autoridad regulatoria a considerar a Google fabricante de un dispositivo medico, y los usos de la Prohibited Use Policy.
+- El paquete no contiene pesos: el usuario debe descargar MedGemma-27B y aceptar los terminos de Google por separado.
+- Riesgo de alucinacion inherente al modelo base, mitigado parcialmente por la visualizacion de fuentes pero no eliminado.
+- Las respuestas generadas por MedGemma en `code/data/` no han sido revisadas por clinicos; quien las reutilice asume la responsabilidad (§3.3).
+- Sesgos conocidos del modelo base no documentados en esta ficha.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/odelpa/linee-guida-2026-rag-it
-- Índice del corpus (repo dataset): https://huggingface.co/datasets/odelpa/linee-guida-2026-rag-it-index
+- Hugging Face del paquete: https://huggingface.co/odelpa/linee-guida-2026-rag-it
+- Repositorio de indice (dataset): https://huggingface.co/datasets/odelpa/linee-guida-2026-rag-it-index
+- Modelo base GGUF: https://huggingface.co/unsloth/medgemma-27b-text-it-GGUF
 - Preprint en Zenodo: https://doi.org/10.5281/zenodo.23664674
-- PDF del preprint (en el repo): paper/linee-guida-2026-rag-it_preprint.pdf
-- Explicación divulgativa (en el repo): paper/divulgativa.pdf
-- Modelo base en GGUF: https://huggingface.co/unsloth/medgemma-27b-text-it-GGUF
-- Términos HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
-- Política de usos prohibidos HAI-DEF: https://developers.google.com/health-ai-developer-foundations/prohibited-use-policy
-- Europe PMC (fuente del corpus): https://europepmc.org
+- Terminos HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
+- Prohibited Use Policy HAI-DEF: https://developers.google.com/health-ai-developer-foundations/prohibited-use-policy
+- Explicacion divulgativa (PDF en el repo): paper/divulgativa.pdf
+- Preprint (PDF en el repo): paper/linee-guida-2026-rag-it_preprint.pdf

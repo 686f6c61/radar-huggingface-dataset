@@ -5,7 +5,7 @@
   "author": "jamescaden",
   "url": "https://huggingface.co/jamescaden/Kestrel",
   "created_at": "2026-12-07T11:00:06.000Z",
-  "updated_at": "2026-12-08T12:00:01.000Z",
+  "updated_at": "2026-12-13T01:29:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "dudz-kestrel",
+    "dudz_kestrel_kz22",
     "qwen4",
     "mixture-of-experts",
     "quantized",

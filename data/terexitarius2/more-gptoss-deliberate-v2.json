@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "Terexitarius2/more-gptoss-deliberate-v2",
+  "slug": "terexitarius2-more-gptoss-deliberate-v2",
+  "author": "Terexitarius2",
+  "url": "https://huggingface.co/Terexitarius2/more-gptoss-deliberate-v2",
+  "created_at": "2026-12-13T05:36:01.000Z",
+  "updated_at": "2026-12-13T05:38:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gpt_oss",
+    "white-circle-halo-competition",
+    "gpt-oss",
+    "alignment",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 20914757184,
+  "parameters_human": "20.91B",
+  "storage_bytes": 41857429526,
+  "storage_human": "41.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Nivedha S - Executive Talent Acquisition At Alchemy Techsol | LinkedIn",
+      "url": "https://in.linkedin.com/in/nivedha-s-9a3435310",
+      "snippet": "· Experience: Alchemy Techsol · Education: Manipal University Jaipur · Location: 560076 · 500+ connections on LinkedIn. View …Read more"
+    },
+    {
+      "title": "Chinmaya Kumar Nanda - QA Analyst at Alchemy Techsol ... - LinkedIn India",
+      "url": "https://in.linkedin.com/in/chinmaya-kumar-nanda-706063264",
+      "snippet": "Well-versed with Agile Scrum Methodology. Acted as a scrum master, leading the delivery of all sprints and interaction with product …Read more"
+    },
+    {
+      "title": "Nanda s on LinkedIn: Job openings for DATA ANALYST and working …",
+      "url": "https://www.linkedin.com/feed/update/urn:li:activity:6962389441717968896/",
+      "snippet": "Job openings for DATA ANALYST and working for client location Bangalore hybrid mode ( 2-3 days working from office) its payrol …Read more"
+    },
+    {
+      "title": "Alchemy Techsol - LinkedIn",
+      "url": "https://www.linkedin.com/company/alchemy-techsol",
+      "snippet": "At Alchemy Techsol, we are committed to simplifying the journey of your digital transformation success – at faster turnaround times …Read more"
+    },
+    {
+      "title": "Alchemy Techsol - Talent Acquisition | The Org",
+      "url": "https://theorg.com/org/alchemy-techsol/teams/talent-acquisition",
+      "snippet": "The Talent Acquisition team at Alchemy Techsol is responsible for identifying, attracting, and recruiting top-tier talent to support the …Read more"
+    }
+  ]
+}

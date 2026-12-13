@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "SheetalKumari14/adaption_civicsakhi_civic_issues",
+  "slug": "sheetalkumari14-adaption_civicsakhi_civic_issues",
+  "author": "SheetalKumari14",
+  "url": "https://huggingface.co/SheetalKumari14/adaption_civicsakhi_civic_issues",
+  "created_at": "2026-12-13T12:03:04.000Z",
+  "updated_at": "2026-12-13T12:03:11.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "mixtral",
+    "lora",
+    "adapter",
+    "adaption",
+    "autoscientist",
+    "en",
+    "base_model:mistralai/Mixtral-8x7B-Instruct-v0.1",
+    "base_model:adapter:mistralai/Mixtral-8x7B-Instruct-v0.1",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 109086416,
+  "storage_human": "109 MB",
+  "context_length": null,
+  "base_model": "mistralai/Mixtral-8x7B-Instruct-v0.1",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

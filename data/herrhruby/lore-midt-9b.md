@@ -2,51 +2,50 @@
 
 ## Resumen
 
-LOrE-MidT-9B es un ajuste fino supervisado (SFT) de Qwen/Qwen3.5-9B desarrollado por HerrHruby como parte del proyecto LOrE (*Learning to Orchestrate Exploration*). El modelo no es un chat generalista: está entrenado para desempeñar tres roles dentro de un arnés de razonamiento multiagente, actuando como orquestador que propone direcciones de exploración, como ejecutor que investiga cada dirección y devuelve un resumen compacto, y como redactor de la respuesta final a partir de los hallazgos acumulados.
+LOrE-MidT-9B es un ajuste fino supervisado (SFT) del modelo Qwen3.5-9B desarrollado por HerrHruby, resultado de la fase de midtraining del proyecto LOrE (*Learning to Orchestrate Exploration*). No es un modelo conversacional de propósito general: es un componente especializado que ejecuta razonamiento como rondas de exploración coordinada, desempeñando tres roles distintos (orquestador, ejecutor y redactor de respuesta final) dentro de un harness específico.
 
-El modelo parte de la arquitectura `Qwen3_5ForConditionalGeneration` con 9.409.813.744 parámetros y conserva la torre de visión del modelo base, aunque esta no fue entrenada y el arnés la desactiva (`--language-model-only`). El entrenamiento consistió en 6 épocas de SFT sobre el dataset HerrHruby/LOrE-MidT-Data, y este checkpoint es el punto de partida del modelo posterior LOrE-RL-9B, para el que sirve además como ejecutor congelado.
+El modelo hereda la arquitectura `Qwen3_5ForConditionalGeneration` del base, con 9.409.813.744 parámetros totales y un repositorio de 18,8 GB en safetensors. Incorpora tokens especiales dedicados (`<direction>`, `<summary>`) para estructurar la comunicación entre orquestador y ejecutores, y se entrenó durante 6 épocas sobre el dataset `HerrHruby/LOrE-MidT-Data`.
 
-Su relevancia es acotada pero específica: demuestra una aproximación a la orquestación de exploración estructurada mediante tokens especiales dedicados (`<direction>`, `<summary>`) y constituye la base de una familia de modelos (9B y 27B, en fases SFT y RL) publicada junto a un paper y un repositorio de inferencia. No está pensado para uso conversacional directo.
+Su relevancia radica en que sirve como punto de partida para LOrE-RL-9B y, en el despliegue principal, actúa como ejecutor congelado junto a ese modelo como orquestador. La licencia Apache-2.0, heredada del base, facilita su uso comercial, aunque su aplicabilidad está restringida al ecosistema LOrE.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForConditionalGeneration` (transformer multimodal, torre de visión heredada sin entrenar) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con torre de visión heredada, no entrenada) |
 | Parametros totales | 9.409.813.744 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con transformers y vLLM) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen/Qwen3.5-9B, un transformer de tipo `Qwen3_5ForConditionalGeneration` que incluye una torre de visión. En este checkpoint la torre visual se hereda sin modificar y no recibe entrenamiento; el arnés de inferencia sirve el modelo en modo solo texto. El checkpoint no incluye cabeza MTP (multi-token prediction), por lo que para decodificación especulativa el arnés puede tomar prestado el drafter MTP del modelo base.
+El modelo parte de Qwen3.5-9B, un transformer de ~9,4 mil millones de parámetros con torre de visión que aquí se hereda intacta y no se entrena; el harness de inferencia lo sirve en modo solo texto mediante `--language-model-only`. La innovación principal no reside en la arquitectura sino en el paradigma de entrenamiento: LOrE estructura el razonamiento en rondas donde un orquestador mantiene el contexto acumulado y propone bloques `<direction>` complementarios, mientras ejecutores paralelos investigan cada dirección y devuelven un `<summary>` compacto. Al finalizar, el orquestador redacta una respuesta independiente a partir de los hallazgos acumulados.
 
-El entrenamiento es un SFT de 6 épocas sobre HerrHruby/LOrE-MidT-Data, cuyo objetivo es enseñar al modelo el protocolo LOrE: emitir bloques `<direction>` como orquestador, devolver bloques `<summary>` como ejecutor y producir una respuesta final independiente a partir de la exploración acumulada. Los tokens `<direction>`, `</direction>`, `<summary>` y `</summary>` fueron añadidos como tokens únicos. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en este checkpoint (la fase RL corresponde a LOrE-RL-9B).
+El entrenamiento consistió en SFT sobre `HerrHruby/LOrE-MidT-Data` durante 6 épocas, siendo este el checkpoint final. No se menciona RLHF ni DPO en esta fase (el refinamiento por RL corresponde a LOrE-RL-9B). Los tokens `<direction>`, `</direction>`, `<summary>` y `</summary>` se incorporaron como tokens únicos. El checkpoint no incluye cabeza MTP; para decodificación especulativa el harness puede tomar prestado el drafter MTP del modelo base.
 
 ## Capacidades
 
-- Razonamiento estructurado por rondas de exploración coordinada: propuesta de direcciones complementarias, investigación paralela y síntesis final.
-- Desempeño de tres roles dentro del arnés LOrE: orquestador, ejecutor y redactor de respuesta final.
-- Emisión y consumo de tokens especiales dedicados (`<direction>`, `<summary>`) como tokens únicos.
-- Generación de texto y respuesta final independiente a partir de contexto de exploración acumulado.
-- Compatibilidad con transformers y vLLM.
-- Decodificación especulativa posible mediante el drafter MTP del modelo base (no incluido en el checkpoint).
-- Capacidades de visión: la torre existe pero no fue entrenada y el arnés la desactiva; no debe asumirse uso visual fiable.
-- Soporte de tool calling, function calling, agentes genéricos, audio o modo thinking: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles.
+- Razonamiento por exploración coordinada: genera bloques `<direction>` y `<summary>` estructurados para orquestar y resumir líneas de investigación paralelas.
+- Triple rol: puede actuar como orquestador, como ejecutor y como redactor de respuesta final.
+- Generación de texto y razonamiento multi-paso dentro del harness LOrE.
+- Compatibilidad con transformers y vLLM para despliegue.
+- Soporte de decodificación especulativa mediante el drafter MTP del modelo base (no incluido en el checkpoint).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Modo thinking explícito: no disponible; el razonamiento se articula mediante los bloques de exploración propios de LOrE.
 
 ## Casos de uso
 
-- Investigación sobre orquestación de exploración: el modelo sirve como referencia reproducible para estudiar cómo un LLM propone direcciones de búsqueda complementarias y las sintetiza, usando el arnés `inference.lore.run_dual` del repositorio.
-- Ejecutor congelado en pipelines de RL: tal como documenta el autor, se usa como ejecutor fijo junto a LOrE-RL-9B como orquestador, lo que permite entrenar el orquestador sin que el ejecutor derive.
-- Despliegue de razonamiento multi-rama en paralelo: el arnés lanza varios ejecutores sobre GPU separadas (por ejemplo, tensor parallelism 4 en el ejemplo del autor), aprovechando la exploración paralela de direcciones para problemas que se benefician de cubrir varios enfoques.
-- Evaluación comparativa de la familia LOrE: al compartir protocolo con LOrE-MidT-27B y las variantes RL, permite medir el efecto del tamaño y de la fase RL sobre la calidad de la orquestación.
-- Reproducción de resultados del paper: con `problems.jsonl` y el prompt set `lore`, se puede regenerar el formato de salida descrito en *Training Language Models to Orchestrate Their Own Exploration*.
-- Servicio de inferencia solo texto en vLLM: para entornos que ya sirven Qwen3.5-9B, el checkpoint se carga con la misma pila y se restringe a texto con `--language-model-only`, evitando coste de la torre visual.
+- Ejecutor congelado en pipelines LOrE: el caso de uso principal documentado. Se despliega junto a LOrE-RL-9B como orquestador, recibiendo cada `<direction>` y devolviendo un `<summary>` compacto, lo que permite paralelizar la exploración en varias GPU (por ejemplo, 4 GPU para cada modelo con tensor parallelism 4).
+- Investigación sobre razonamiento multi-agente: sirve como base reproducible para estudiar cómo la orquestación de exploración afecta a la calidad del razonamiento, al ser el punto de partida del modelo RL de la misma familia.
+- Experimentación académica con SFT especializado: útil para comparar el efecto del midtraining frente al refinamiento por RL dentro de la misma arquitectura base.
+- Generación de resúmenes estructurados de exploración: el formato `<summary>` puede aprovecharse en sistemas que necesiten condensar hallazgos parciales de múltiples hilos de investigación.
+- Base para ajustes posteriores: al ser el checkpoint de partida de LOrE-RL-9B, es el punto natural para quien quiera replicar o extender la fase de RL.
+- Evaluación de decodificación especulativa: permite probar el uso del drafter MTP del modelo base sobre un checkpoint sin cabeza MTP propia.
 
 ## Benchmarks y rendimiento
 
@@ -54,33 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia de orden de magnitud para 9.409.813.744 parámetros, en FP16 se requieren aproximadamente 18,8 GB solo para pesos (coincide con el tamaño del repo), más overhead de activaciones y caché KV; en cuantizaciones de 8 o 4 bits el requisito baja, pero el autor no publica recetas de cuantización.
-- GPU recomendadas: el ejemplo del autor usa tensor parallelism 4 tanto para el orquestador como para el ejecutor, con GPUs separadas por rol (por ejemplo, 8 GPUs repartidas en dos grupos de 4), lo que sugiere A100/H100 o equivalentes de centro de datos.
-- GPU de consumo: no confirmado. Con cuantización agresiva podría caber en GPUs de 24 GB, pero no hay datos publicados al respecto.
-- Opciones de despliegue: transformers y vLLM (según la model card); el arnés de referencia es `IanYHWu/LOrE` (`inference/`). No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El muestreo se realiza con temperatura 1.0 y top-p 1.0, valores por defecto del arnés.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 9,4 mil millones de parámetros en safetensors, el repo ocupa 18,8 GB, lo que orienta sobre el peso en precisión de 16 bits (los requisitos exactos por cuantización no se documentan).
+- GPU recomendadas: el ejemplo oficial del harness usa 8 GPU repartidas en dos grupos de 4 (tensor parallelism 4 para el orquestador y 4 para el ejecutor), lo que sugiere GPUs de datacenter tipo A100/H100 para el despliegue dual completo.
+- Cabe en GPU de consumo: no confirmado en la información disponible; un modelo de 9,4B en 16 bits excede los 16 GB de una RTX 4090, por lo que requeriría cuantización, no documentada aquí.
+- Opciones de despliegue: transformers y vLLM; el harness oficial está en `IanYHWu/LOrE` (directorio `inference/`), con el script `inference.lore.run_dual`. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La configuración de muestreo indicada es temperatura 1.0 y top-p 1.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Parametros | Contexto | Fase | Licencia |
+| Modelo | Base | Parametros | Etapa | Roles | Licencia |
 |---|---|---|---|---|---|
-| LOrE-MidT-9B | Qwen/Qwen3.5-9B | 9.409.813.744 | no disponible | SFT (midtraining) | Apache-2.0 |
-| LOrE-RL-9B | LOrE-MidT-9B | no disponible | no disponible | RL | no disponible |
-| LOrE-MidT-27B | Qwen/Qwen3.6-27B | no disponible | no disponible | SFT (midtraining) | no disponible |
-| LOrE-RL-27B | LOrE-MidT-27B | no disponible | no disponible | RL | no disponible |
+| LOrE-MidT-9B | Qwen3.5-9B | 9,4B | SFT (midtraining) | orquestador, ejecutor, respuesta final | Apache-2.0 |
+| LOrE-RL-9B | LOrE-MidT-9B | 9,4B (heredado) | RL | orquestador, respuesta final | no disponible |
+| LOrE-MidT-27B | Qwen3.6-27B | no disponible | SFT (midtraining) | orquestador, ejecutor, respuesta final | no disponible |
+| LOrE-RL-27B | LOrE-MidT-27B | no disponible | RL | orquestador, respuesta final | no disponible |
 
-La comparación más directa es con LOrE-RL-9B, que parte de este checkpoint y asume los roles de orquestador y redactor final, dejando a LOrE-MidT-9B como ejecutor congelado. No se dispone de datos de rendimiento comparativo entre variantes.
+La comparación con modelos de propósito general del mismo tamaño (por ejemplo, el propio Qwen3.5-9B) no está documentada en términos de rendimiento; la diferencia clave es que LOrE-MidT-9B está especializado en el protocolo de exploración y no funciona como chat general.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat general: está entrenado para ejecutarse dentro del arnés LOrE con los prompts concretos de entrenamiento; su uso fuera de ese protocolo no está validado.
-- Los bloques `<attribution>` que pueden aparecer en la respuesta final corresponden a un experimento deprecado; deben ignorarse y no afectan al rendimiento.
-- La torre de visión no fue entrenada; el modelo debe servirse en modo solo texto.
-- El checkpoint no incluye cabeza MTP; la decodificación especulativa depende de tomar prestado el drafter del modelo base.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero aplicables al heredar el modelo base.
-- Idiomas y longitud de contexto: no disponibles, lo que impide garantizar cobertura multilingüe o ventanas largas en producción.
-- Licencia Apache-2.0, lo que permite uso comercial, pero el autor no ofrece garantías ni documentación de robustez para despliegues productivos.
-- El número de descargas (6) y likes (0) indica una adopción muy temprana; no hay evidencia comunitaria de validación independiente.
+- No es un modelo de chat general: está diseñado para ejecutarse dentro del harness LOrE con los prompts con los que fue entrenado; su uso fuera de ese contexto degradará los resultados.
+- La torre de visión no se entrenó; debe servirse en modo solo texto (`--language-model-only`).
+- El bloque `<attribution>` que puede aparecer en la respuesta final corresponde a un experimento obsoleto y debe ignorarse; no afecta al rendimiento.
+- No incluye cabeza MTP propia; la decodificación especulativa depende de tomar prestado el drafter del modelo base.
+- Sesgos conocidos: no disponibles en la información proporcionada; al heredar el base, es plausible que arrastre sus sesgos, pero no se documenta.
+- Riesgo de alucinación: no cuantificado; el paradigma de exploración busca mitigarlo, pero no hay datos publicados.
+- Longitud de contexto e idiomas soportados no documentados, lo que limita la planificación de despliegues multilingües o de contexto largo.
+- Licencia Apache-2.0 permite uso comercial, pero la utilidad práctica está condicionada al ecosistema LOrE y a su harness.
+- Con solo 120 descargas y 0 likes, la comunidad de validación es muy reducida; conviene tratar los resultados como preliminares.
 
 ## Enlaces
 
@@ -89,8 +89,7 @@ La comparación más directa es con LOrE-RL-9B, que parte de este checkpoint y a
 - Repositorio de código e inferencia: https://github.com/IanYHWu/LOrE
 - Dataset de midtraining: https://huggingface.co/datasets/HerrHruby/LOrE-MidT-Data
 - Dataset de problemas RL: https://huggingface.co/datasets/HerrHruby/LOrE-RL-Data
-- Buffers de warm-start RL: https://huggingface.co/datasets/HerrHruby/LOrE-RL-Buffer
-- Modelo RL 9B: https://huggingface.co/HerrHruby/LOrE-RL-9B
-- Modelo SFT 27B: https://huggingface.co/HerrHruby/LOrE-MidT-27B
-- Modelo RL 27B: https://huggingface.co/HerrHruby/LOrE-RL-27B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Buffer de warm-start RL: https://huggingface.co/datasets/HerrHruby/LOrE-RL-Buffer
+- Modelo RL de la familia: https://huggingface.co/HerrHruby/LOrE-RL-9B
+- Modelo de 27B (midtraining): https://huggingface.co/HerrHruby/LOrE-MidT-27B
+- Modelo de 27B (RL): https://huggingface.co/HerrHruby/LOrE-RL-27B

@@ -39,11 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Computer Vision Projects - GeeksforGeeks",
-      "url": "https://www.geeksforgeeks.org/computer-vision/computer-vision-projects/",
-      "snippet": "Oct 19, 2026 · Here are some of the Computer Vision projects with source code using OpenCV, YOLO, TensorFlow, PyTorch and …"
-    }
-  ]
+  "sources": []
 }

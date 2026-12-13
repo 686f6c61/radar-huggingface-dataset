@@ -2,50 +2,50 @@
 
 ## Resumen
 
-SpanCall Lean v3.2 es un modelo especializado en la extracción de llamadas a herramientas (tool calling) desarrollado por el usuario convoicon. A diferencia de los enfoques habituales, no genera JSON de forma autorregresiva: se trata de un encoder bidireccional basado en ModernBERT-large con dos cabezas específicas (H1 para selección de herramienta y H3 para punteros de argumentos) que emite una llamada a herramienta completa en un único paso forward. El repositorio ocupa 1,6 GB y el checkpoint se distribuye como `model.pt` (PyTorch), no como safetensors.
+SpanCall Lean v3.2 es un modelo especializado en la extracción de llamadas a herramientas (tool calling) desarrollado por el usuario convoicon. A diferencia de los modelos generativos convencionales, no produce JSON de forma autorregresiva: se trata de un encoder bidireccional basado en ModernBERT-large con dos cabezas específicas (una cabeza de herramientas H1 y una cabeza de punteros H3) que emite la llamada completa en un único paso hacia delante. El repositorio se publicó en noviembre de 2026 y ocupa 6,4 GB.
 
-La propuesta técnica es relevante porque aborda el problema del tool calling como una tarea de extracción estructurada en lugar de generación libre, lo que elimina la necesidad de decodificación autorregresiva y reduce el riesgo de JSON malformado. El modelo emplea decodificación especulativa en el sentido de que produce la llamada completa de una vez, y declara un modo de extracción `two_step` como única opción en la versión v3.
+El modelo resuelve un problema concreto: la latencia y la fragilidad sintáctica de generar JSON de llamadas a funciones token a token. Al sustituir la decodificación autorregresiva por una extracción estructurada en una sola pasada, reduce el coste de inferencia y elimina los errores de formato típicos de los modelos generativos en esta tarea. Según la model card, emplea decodificación especulativa y un modo de extracción denominado `two_step`, y solo admite una llamada por petición.
 
-La información pública es muy limitada: el autor no documenta licencia, idiomas soportados, composición del dataset de entrenamiento ni detalles del proceso de RLHF/DPO. Las métricas publicadas se limitan a un conjunto de evaluación propio (`hermes_eval`, limit=2000) que muestra una mejora sustancial frente a una línea base basada en expresiones regulares.
+La información publicada es escasa: no hay pipeline declarado, ni licencia, ni idiomas, ni datos de entrenamiento detallados. La ficha se completa con lo disponible en la model card y en los metadatos del repositorio, indicando explícitamente los datos ausentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder bidireccional (ModernBERT-large) con cabezas H1 (selección de herramienta) y H3 (punteros de argumentos) |
-| Parametros totales | no disponible (backbone ModernBERT-large; el autor no declara el recuento exacto) |
+| Arquitectura | Transformer encoder bidireccional (ModernBERT-large) con cabeza de herramientas H1 y cabeza de punteros H3 |
+| Parametros totales | no disponible (el backbone ModernBERT-large ronda los 395 M, pero el total con cabezas no se publica) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens (`max_seq_len`) |
-| Tipos de cuantizacion | no disponible (solo se publica `model.pt` en precisión original) |
+| Longitud de contexto | 4096 tokens (max_seq_len) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`model.pt`) + `resolve_config.json`; no se publican safetensors ni GGUF |
+| Formato de pesos | PyTorch (`model.pt`) y configuración JSON (`resolve_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre `answerdotai/ModernBERT-large`, un encoder transformer bidireccional con atención de contexto largo. Sobre ese backbone se añaden dos cabezas: H1, encargada de seleccionar la herramienta adecuada, y H3, un mecanismo de punteros que delimita los argumentos dentro del texto de entrada. La inferencia se realiza en un único paso forward: en lugar de generar el JSON token a token, el modelo resuelve la llamada completa mediante `LeanResolver` con el `resolve_mode` especificado en `resolve_config.json`. El modo de extracción es `two_step` y el modelo está restringido a llamadas únicas (`single_call_only=True`), con un margen conjunto mínimo de 0,02 (`min_joint_margin`).
+El modelo combina un backbone `answerdotai/ModernBERT-large`, un encoder bidireccional con atención de contexto completo, con dos cabezas acopladas: H1, que clasifica la herramienta a invocar, y H3, que actúa como cabeza de punteros para delimitar los argumentos dentro de la secuencia de entrada. La extracción se realiza en modo `two_step`, el único soportado en la versión 3, y el sistema emite la llamada completa en un solo paso hacia delante. El proceso de resolución aplica un umbral `min_joint_margin` de 0,02 y está restringido a una única llamada por petición (`single-call only`).
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o fine-tuning supervisado más allá de lo que sugiere el nombre del notebook de entrenamiento (`spancall_lean_v3_2_train_eval.ipynb`). La innovación técnica destacable es el enfoque de extracción estructurada con cabezas de punteros, que evita la generación autorregresiva y, por tanto, los errores de formato en la salida.
+La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; estos datos no están disponibles. La innovación técnica principal es la sustitución de la generación autorregresiva de JSON por una extracción estructurada con cabezas de clasificación y punteros, lo que encaja con la etiqueta de decodificación especulativa del repositorio. La carga requiere reconstruir manualmente las clases `SpanCallTransformerEncoder` y `LeanSpanCallModel` a partir del notebook de entrenamiento y aplicar `load_state_dict` sobre los pesos descargados.
 
 ## Capacidades
 
-- Extracción de llamadas a herramientas en un solo paso forward, sin generación autorregresiva de JSON.
-- Selección de herramienta mediante la cabeza H1 y delimitación de argumentos mediante la cabeza H3 (pointer head).
-- Soporte de llamadas únicas por invocación (`single_call_only=True`); no soporta múltiples llamadas encadenadas en una misma pasada.
-- Modo de extracción `two_step` como única opción en la versión v3.
+- Extracción de llamadas a herramientas en un solo paso hacia delante, sin generación autorregresiva de JSON.
+- Clasificación de la herramienta a invocar mediante la cabeza H1.
+- Delimitación de argumentos dentro de la secuencia de entrada mediante la cabeza de punteros H3.
+- Resolución de llamadas con umbral de margen conjunto (`min_joint_margin` de 0,02).
 - Procesamiento de entradas de hasta 4096 tokens.
-- No se documentan capacidades de generación de texto libre, razonamiento general, código, matemáticas, visión ni audio.
-- No se documenta soporte multilingüe explícito.
-- No se documenta soporte de agentes multi-paso ni planificación.
+- Restricción a una única llamada por petición.
+- No se documentan capacidades de generación de texto libre, razonamiento, código, matemáticas, visión, audio, agentes multi-paso ni multilingüismo.
 
 ## Casos de uso
 
-- Enrutamiento de intenciones en asistentes conversacionales: dado un turno de usuario, el modelo identifica la herramienta a invocar y extrae los argumentos en una sola pasada, lo que reduce la latencia frente a enfoques generativos.
-- Integración en pipelines de function calling con esquemas fijos: al emitir la llamada completa de una vez, encaja bien en sistemas donde el catálogo de herramientas es conocido y estable, y donde un JSON malformado rompería el flujo.
-- Preprocesado de comandos en asistentes de voz o chatbots: la extracción estructurada permite convertir lenguaje natural en parámetros tipados antes de pasarlos a un backend de ejecución.
-- Automatización de tickets y formularios: el modelo puede mapear texto libre a campos de una herramienta o API interna (por ejemplo, crear un ticket con prioridad, categoría y descripción) usando la cabeza de punteros para delimitar cada argumento.
-- Filtrado y validación en pipelines de agentes: como etapa previa a un LLM generativo, SpanCall Lean puede decidir si la petición requiere una herramienta y con qué parámetros, reservando el modelo grande para la respuesta final.
-- Evaluación y benchmarking de sistemas de tool calling: el checkpoint y el notebook de evaluación permiten reproducir las métricas sobre `hermes_eval` y comparar con líneas base regex en entornos de investigación.
+- Enrutamiento de funciones en asistentes conversacionales: el modelo identifica qué herramienta invocar y extrae sus argumentos en una sola pasada, lo que reduce la latencia frente a un generador autorregresivo en cada turno de diálogo.
+- Pasarela de tool calling de baja latencia: al evitar la generación token a token, resulta adecuado para APIs que reciben miles de peticiones por segundo y necesitan respuestas de enrutamiento rápidas.
+- Validación y reparación de llamadas en pipelines existentes: puede usarse como extractor determinista que normaliza la intención del usuario a una llamada estructurada antes de ejecutarla contra un backend.
+- Automatización de flujos internos con herramientas acotadas: en entornos donde el catálogo de funciones es fijo y pequeño, la cabeza H1 clasifica la herramienta y H3 localiza los argumentos en el texto de entrada.
+- Preprocesado en sistemas de agentes: como primera etapa que convierte lenguaje natural en una llamada concreta, delegando el razonamiento multi-paso a un modelo generativo posterior.
+- Extracción de parámetros en asistentes de dominio específico: por ejemplo, reservas o consultas de estado, donde la entrada contiene los valores necesarios y el modelo los delimita sin reformatear el JSON.
+- Evaluación comparativa de extractores: sirve como referencia de tool calling no generativo frente a modelos generativos en conjuntos como `hermes_eval`.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +54,43 @@ Resultados publicados en la model card sobre `hermes_eval` (limit=2000):
 | Sistema | n_F | exact_F | hit_F | param_F1_F | exact_all |
 |---|---:|---:|---:|---:|---:|
 | B1a (regex) | 1200 | 0.019 | 0.028 | 0.025 | 0.015 |
-| SpanCall Lean (two_step) | 1200 | 0.636 | 0.880 | 0.779 | 0.493 |
+| SpanCall Lean (two_step) | 1200 | 0.733 | 0.891 | 0.855 | 0.57 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 1,6 GB, lo que sugiere que el checkpoint en FP32 o FP16 podría caber en GPUs de consumo con 8-16 GB, pero el autor no publica estimaciones.
-- GPU recomendadas: no disponible. Al tratarse de un encoder de tamaño large con contexto de 4096, es plausible su ejecución en RTX 3090/4090 o A100, pero no hay datos oficiales.
-- Cabe en GPU de consumo: probablemente sí en modelos con 8 GB o más, aunque no confirmado por el autor.
-- Opciones de despliegue: carga manual con `transformers` (tokenizer) y PyTorch (`torch.load` sobre `model.pt`), reconstruyendo `SpanCallTransformerEncoder` y `LeanSpanCallModel` según el notebook. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; el repositorio de 6,4 GB sugiere pesos en precisión de 32 bits o mixta, por lo que se requiere al menos esa cantidad de memoria para cargar el checkpoint completo.
+- GPU recomendadas: no disponible; por el tamaño del backbone (ModernBERT-large) cabría esperar GPUs de gama media-alta, pero no se confirma.
+- Compatibilidad con GPU de consumo: no confirmada; un checkpoint de 6,4 GB podría no caber en GPUs con 8 GB de VRAM en su formato actual.
+- Opciones de despliegue: carga manual con `transformers` (tokenizador), `huggingface_hub` y `torch`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; la arquitectura de un solo paso sugiere menor latencia que la generación autorregresiva, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de tool calling ni con alternativas de la misma categoría (por ejemplo, modelos generativos con function calling o clasificadores de intención). La única comparación publicada es contra una línea base regex (B1a) en la tabla de benchmarks.
+| Modelo | Tipo | Contexto | Enfoque de tool calling | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SpanCall Lean v3.2 | Encoder bidireccional + cabezas | 4096 | Extracción en un paso | no disponible | Hugging Face |
+| B1a (regex) | Reglas | no aplica | Coincidencia por patrones | no disponible | Referencia interna del benchmark |
+| Modelos generativos con tool calling | Decoder autorregresivo | variable | Generación de JSON token a token | variable | Amplia |
+
+No se dispone de datos comparativos con alternativas generativas concretas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar si el uso comercial está permitido; es un riesgo para producción.
-- Idiomas no documentados: no hay garantía de funcionamiento fuera del idioma o idiomas del dataset de entrenamiento.
-- Restringido a llamadas únicas (`single_call_only=True`): no soporta múltiples tool calls en una misma invocación.
-- Modo de extracción único (`two_step`): no hay alternativas configurables en la versión v3.
-- Formato de pesos propietario (`model.pt`) sin safetensors ni GGUF: requiere reconstruir la clase del modelo manualmente, lo que complica la integración y el despliegue estándar.
-- Riesgo de alucinación en la selección de herramienta y extracción de argumentos: el margen conjunto mínimo de 0,02 sugiere umbrales de confianza bajos que pueden producir falsos positivos.
-- Sin datos sobre sesgos, composición del dataset ni procesos de alineación.
-- Métricas limitadas a un conjunto de evaluación propio (`hermes_eval`), sin validación externa ni comparación con benchmarks estándar.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni comunidad que valide el modelo.
+- Solo admite una llamada por petición (`single-call only`), lo que impide resolver peticiones que requieran varias herramientas encadenadas.
+- El modo de extracción está fijado a `two_step`; no se documentan otros modos en la versión 3.
+- La carga no es directa: exige reconstruir las clases del modelo desde el notebook y aplicar `load_state_dict`, lo que añade fragilidad en producción.
+- No se publica licencia, lo que impide determinar si el uso comercial está permitido.
+- No se declaran idiomas soportados; el rendimiento fuera del inglés es desconocido.
+- No hay información sobre sesgos, tasas de alucinación ni robustez ante entradas adversas.
+- El umbral `min_joint_margin` de 0,02 puede producir rechazos o extracciones incompletas en entradas ambiguas.
+- Los benchmarks se limitan a `hermes_eval` con un límite de 2000 ejemplos; no hay validación independiente.
+- El repositorio tiene cero descargas y cero likes, por lo que no existe evidencia de uso en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/convoicon/spancall-lean-v3-2
+- Modelo en Hugging Face: https://huggingface.co/convoicon/spancall-lean-v3-2
 - Backbone: https://huggingface.co/answerdotai/ModernBERT-large
-- Notebook de entrenamiento y evaluación (referenciado en la model card): `notebooks/spancall_lean_v3_2_train_eval.ipynb` (no se proporciona URL directa)
+- Notebook de entrenamiento y evaluación citado en la model card: `notebooks/spancall_lean_v3_2_train_eval.ipynb` (no se proporciona URL)
 - No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

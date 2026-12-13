@@ -2,82 +2,91 @@
 
 ## Resumen
 
-DA3MONO-LARGE es un modelo de estimación de profundidad monocular desarrollado originalmente por el equipo Depth Anything (depth-anything/DA3MONO-LARGE) y empaquetado por bonsaiai para su ejecución en unidades de procesamiento neuronal (NPU) locales. El repositorio bonsaiai/DA3MONO-LARGE no contiene los pesos originales en formato transformers, sino exportaciones cuantizadas y compiladas específicamente para la NPU AMD XDNA2 (presente en Ryzen AI Strix Point y posteriores) y para el Apple Neural Engine de los Mac con Core AI. El modelo resuelve la predicción de profundidad relativa y la segmentación del cielo a partir de una única imagen de entrada.
+DA3MONO-LARGE de bonsaiai es una conversión cuantizada del modelo Depth Anything 3 Mono Large (depth-anything/DA3MONO-LARGE) empaquetada específicamente para su ejecución en unidades de procesamiento neuronal (NPU) de consumo. No se trata de un modelo de lenguaje ni de un transformer generativo: es un modelo de estimación de profundidad monocular que produce mapas de profundidad relativa y una máscara de cielo a partir de una única imagen de entrada. La relevancia de este repositorio no está en el modelo en sí, sino en el formato: bonsaiai lo ha exportado para AMD XDNA2 (Ryzen AI, Strix Point y posteriores), Apple Neural Engine (Core AI, macOS 27+) y Qualcomm Hexagon (qnn-v73 y qnn-v81, Snapdragon X y X2), de modo que el hardware descarga únicamente los artefactos que su NPU puede ejecutar.
 
-La relevancia de este paquete radica en que permite ejecutar un modelo de visión de gran tamano (el repositorio ocupa 12,3 GB, aunque la descarga efectiva por máquina es de entre 6 y 6,6 GB) directamente sobre aceleradores de bajo consumo integrados en portátiles y equipos de sobremesa, sin necesidad de GPU dedicada ni de conversión previa por parte del usuario. La librería bonsaiai localiza el repositorio, detecta la NPU disponible y descarga únicamente los artefactos compatibles con esa máquina.
+El paquete no es compatible con transformers, llama.cpp ni ONNX: requiere la librería bonsaiai (github.com/shibukawa/bonsaiai) y su propio `config.json`, que actúa como manifiesto de contenidos y no como configuración de transformers. El repositorio ocupa 24,9 GB en total, pero cada máquina descarga entre 0,9 GB (Apple, memoria en ejecución) y 6,59 GB (AMD y Qualcomm) según su carpeta. La licencia es Apache 2.0, heredada del modelo base.
 
-El modelo base es DA3MONO-LARGE, la variante "mono" (monocular) de la familia Depth Anything 3, orientada a estimación de profundidad densa. La licencia es Apache 2.0, lo que permite uso comercial. No se dispone de información sobre la arquitectura interna, el número de parámetros ni la longitud de contexto en la documentación proporcionada, más allá de lo que indica la model card del repositorio base.
+El interés para desarrolladores e investigadores es práctico: permite desplegar estimación de profundidad de alta calidad en portátiles y equipos de consumo sin GPU dedicada, aprovechando la NPU integrada con un consumo energético bajo y una latencia adecuada para aplicaciones en tiempo real. Las fechas de creación del repositorio (diciembre de 2026) y de los artefactos (noviembre y diciembre de 2026) indican un ecosistema reciente y en evolución.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de visión para estimación de profundidad monocular; arquitectura interna no detallada) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; entrada de imagen) |
-| Tipos de cuantizacion | pesos cuantizados para NPU (exportación IRON para AMD XDNA2; exportación Core AI para Apple Neural Engine); niveles de precisión no especificados |
-| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
-| Licencia | apache-2.0 |
-| Formato de pesos | artefactos propietarios de bonsaiai (IRON para AMD XDNA2, Core AI para Apple); no es safetensors, GGUF ni ONNX |
+| Arquitectura | no disponible (modelo de estimación de profundidad monocular, base Depth Anything 3 Mono Large) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Tipos de cuantización | cuantizado para NPU (export IRON para AMD, Core AI para Apple, QNN para Qualcomm); esquema exacto no disponible |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | artefactos propietarios de bonsaiai (IRON para AMD XDNA2, Core AI para Apple Neural Engine, QNN para Qualcomm Hexagon); no es safetensors, GGUF ni ONNX |
+| Tamaño del repositorio | 24,9 GB (descarga por máquina: 0,9 GB Apple, 6,59 GB AMD/Qualcomm) |
+| Pipeline | depth-estimation |
+| Modelo base | depth-anything/DA3MONO-LARGE (commit f465978e618db8cc79c83b8bbf24964857db1875) |
+| Resoluciones de entrada | 280x504, 322x504, 336x504, 378x504, 504x280, 504x322, 504x336, 504x378, 504x504 (export Core AI) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base DA3MONO-LARGE en la documentación proporcionada. La model card del repositorio bonsaiai remite explícitamente a la ficha del modelo original (depth-anything/DA3MONO-LARGE) para conocer qué hace el modelo y con qué calidad, y aclara que este repositorio contiene únicamente lo necesario para ejecutarlo en NPU sin conversión previa. Se trata, por tanto, de una conversión de pesos (cuantización) y compilación para aceleradores concretos, no de un modelo entrenado desde cero.
+La arquitectura interna del modelo base no está detallada en la información proporcionada; se sabe que Depth Anything 3 Mono Large es un modelo de estimación de profundidad monocular que predice profundidad relativa y una máscara de cielo a partir de una sola imagen. El repositorio de bonsaiai no contiene los pesos originales en formato estándar, sino exportaciones compiladas y cuantizadas para tres familias de NPU: AMD XDNA2 mediante el formato IRON, Apple Neural Engine mediante Core AI (con compilación anticipada por chip: h13g M1, h14g M2, h15g M3, h16g M4, h17g M5 y variantes c/s/d) y Qualcomm Hexagon mediante contextos QNN compilados para las arquitecturas v73 (Snapdragon X) y v81 (Snapdragon X2).
 
-Los artefactos incluidos se generaron entre el 15 de noviembre de 2026 (exportación AMD) y el 3 de diciembre de 2026 (exportaciones Core AI). La exportación para AMD XDNA2 usa el formato IRON y ocupa 6,59 GB; las exportaciones Core AI ocupan 0,67 GB por resolución y se ofrecen en nueve resoluciones de entrada (280x504, 322x504, 336x504, 378x504, 504x280, 504x322, 504x336, 504x378 y 504x504), todas con la misma version v4. No se detallan los datos de entrenamiento, el número de tokens ni si hubo ajuste fino por RLHF o DPO, ya que el modelo no es lingüístico.
+No se dispone de información sobre el número de tokens o imágenes de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO (no aplicables en un modelo de visión de este tipo). La innovación técnica destacable es el propio pipeline de conversión: los contextos QNN incluyen las tablas, el `config.json` y el tokenizer necesarios para que la máquina no descargue el checkpoint original ni compile nada en tiempo de ejecución, y las exportaciones Core AI se compilan en el Mac la primera vez si no existe una carpeta específica para el chip. Las exportaciones Core AI están disponibles en nueve resoluciones de entrada distintas, lo que permite ajustar la relación de aspecto y el coste computacional.
 
 ## Capacidades
 
-- Estimación de profundidad relativa a partir de una única imagen (monocular depth estimation).
-- Predicción de la máscara o región del cielo junto con el mapa de profundidad.
-- Ejecución sobre NPU AMD XDNA2 (Ryzen AI Strix Point y posteriores) mediante el formato IRON.
-- Ejecución sobre Apple Neural Engine en macOS 27 y posteriores mediante Core AI.
-- Soporte de múltiples resoluciones de entrada en la exportación Core AI (nueve resoluciones precompiladas).
-- Compilación en el primer uso para Macs cuyo chip no dispone de carpeta precompilada `coreai-<chip>`.
-- No soporta tool calling, agentes, generación de texto, código ni capacidades multilingües, al no ser un modelo de lenguaje.
+- Estimación de profundidad relativa monocular a partir de una única imagen RGB.
+- Predicción de máscara de cielo junto con el mapa de profundidad.
+- Ejecución en NPU de consumo: AMD Ryzen AI (XDNA2), Apple Neural Engine y Qualcomm Hexagon.
+- Soporte de múltiples resoluciones de entrada en la exportación Core AI (nueve combinaciones entre 280 y 504 píxeles).
+- Compilación anticipada por chip en Apple (M1 a M5 y variantes) y por arquitectura en Qualcomm (v73, v81).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
+- No dispone de modo thinking, visión general, audio ni generación de texto.
 
 ## Casos de uso
 
-- Reconstrucción 3D en tiempo real en portátiles: el modelo genera mapas de profundidad densos a partir de vídeo o imágenes individuales directamente en la NPU, lo que permite alimentar pipelines de fotogrametría o SLAM sin GPU dedicada.
-- Realidad aumentada y mixta en dispositivos de consumo: la estimación de profundidad y la detección del cielo permiten colocar objetos virtuales con oclusión correcta en aplicaciones de AR ejecutadas en equipos con Ryzen AI o Apple Silicon.
-- Edición fotográfica con desenfoque selectivo: el mapa de profundidad permite aplicar efectos de bokeh sintético o separación de primer plano y fondo en herramientas de retoque que corren localmente.
-- Segmentación de cielo para composición fotográfica: la predicción específica del cielo facilita reemplazos de cielo en flujos de edición automática, con la ventaja de ejecutarse en el propio dispositivo.
-- Robótica y drones de bajo consumo: la inferencia en NPU integrada reduce el consumo energético y permite estimación de profundidad a bordo en plataformas con presupuesto térmico limitado.
-- Preprocesado para modelos de difusión o generación 3D: el mapa de profundidad sirve como condicionamiento (ControlNet, depth-to-image) en pipelines de generación de imágenes ejecutados en el mismo equipo.
-- Análisis de escenas en aplicaciones de accesibilidad: descripción de la estructura espacial de una imagen (qué está más cerca y qué más lejos) para asistencia a personas con discapacidad visual, ejecutándose localmente por privacidad.
+- Reconstrucción 3D en dispositivos móviles y portátiles: el modelo genera mapas de profundidad relativa que alimentan pipelines de fotogrametría o generación de mallas, ejecutándose en la NPU del propio equipo sin depender de la nube.
+- Realidad aumentada y mixta: la máscara de cielo y la profundidad permiten ocluir objetos virtuales detrás de elementos reales y segmentar el horizonte en tiempo real en gafas o visores con Snapdragon X2 o Apple Silicon.
+- Edición fotográfica con desenfoque de profundidad: aplicaciones de retoque pueden usar el mapa de profundidad para sintetizar bokeh o separar planos focales, aprovechando la baja latencia de la NPU en equipos de consumo.
+- Robótica y drones de bajo consumo: la estimación monocular en NPU reduce el consumo energético frente a GPU, lo que resulta adecuado para navegación basada en visión en plataformas embebidas con Qualcomm Hexagon.
+- Automoción y asistencia a la conducción: la detección de profundidad y cielo puede complementar sistemas de percepción en vehículos con SoC Snapdragon, ejecutándose localmente sin conexión.
+- Procesado de vídeo en tiempo real: la exportación Core AI con compilación por chip permite procesar fotogramas sucesivos en el Neural Engine de un Mac, por ejemplo para estabilización o segmentación de escenas.
+- Escaneo de documentos y digitalización 3D: la profundidad relativa ayuda a corregir la perspectiva de documentos fotografiados y a reconstruir superficies en aplicaciones de captura con Ryzen AI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio bonsaiai remite a la ficha del modelo original (depth-anything/DA3MONO-LARGE) para conocer el rendimiento del modelo base, pero no reproduce métricas en este repositorio.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria de máquina mínima: 24 GB (tanto para la ruta AMD XDNA2 como para Apple Neural Engine).
-- Memoria en ejecución: 1,4 GB en AMD XDNA2; 0,9 GB en Apple Neural Engine.
-- Descarga y almacenamiento: 6,59 GB para la exportación AMD XDNA2; 6,01 GB para la ruta Core AI.
-- NPU AMD compatible: XDNA2 (Strix Point y posteriores); sistema operativo Linux verificado, Windows a través de XRT aún no verificado.
-- Apple Neural Engine: cualquier Mac con Core AI, macOS 27 o posterior; chips identificados por carpeta `coreai-<chip>`: h13g (M1), h14g (M2), h15g (M3), h16g (M4), h17g (M5) y sus variantes c/s/d.
-- No requiere GPU dedicada; el diseño está orientado a NPU integrada.
-- Despliegue mediante la herramienta de línea de comandos `bonsaiai-image depth -m DA3MONO-LARGE`; no es compatible con vLLM, llama.cpp, Ollama, TGI ni ONNX Runtime.
-- Descarga selectiva por carpeta: `hf download bonsaiai/DA3MONO-LARGE --include "amd-xdna2/*"`.
+- AMD Ryzen AI NPU (XDNA2, Strix Point y posteriores): 16 GB de memoria de máquina, 1,4 GB en ejecución, 6,59 GB de descarga. Linux verificado; Windows mediante XRT no verificado.
+- Apple Neural Engine (cualquier Mac con Core AI, macOS 27 o posterior): 16 GB de memoria de máquina, 0,9 GB en ejecución, 6,01 GB de descarga. Compilación anticipada para h13g (M1), h14g (M2), h15g (M3), h16g (M4), h17g (M5) y variantes c/s/d.
+- Qualcomm Hexagon NPU (qnn-v73 en Snapdragon X, qnn-v81 en Snapdragon X2): 16 GB de memoria de máquina, 1,4 GB en ejecución, 6,59 GB de descarga. Windows on Arm.
+- No requiere GPU dedicada; el objetivo es la NPU integrada. No se especifican modelos de GPU NVIDIA o AMD discretas compatibles.
+- Despliegue exclusivamente mediante la librería bonsaiai: `bonsaiai-image depth -m DA3MONO-LARGE`. No es compatible con vLLM, llama.cpp, Ollama, TGI ni ONNX Runtime.
+- Descarga selectiva por hardware: `hf download bonsaiai/DA3MONO-LARGE --include "amd-xdna2/*"` (o la carpeta correspondiente).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos de estimación de profundidad que permitan una comparación rigurosa.
+| Modelo | Tipo | Contexto / resolución | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| bonsaiai/DA3MONO-LARGE | Exportación NPU de Depth Anything 3 Mono Large | Hasta 504x504 (Core AI) | Apache 2.0 | Hugging Face, requiere bonsaiai |
+| depth-anything/DA3MONO-LARGE | Modelo original de estimación de profundidad | no disponible | Apache 2.0 | Hugging Face |
+| Depth Anything V2 (referencia de la familia) | Estimación de profundidad monocular | no disponible | no disponible | Hugging Face |
+
+No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Los archivos solo funcionan con la librería bonsaiai; no son compatibles con transformers, llama.cpp ni ONNX, y el `config.json` incluido es la lista de contenidos de bonsaiai, no una configuración de transformers.
-- El modelo estima profundidad relativa, no profundidad métrica absoluta; no debe usarse para mediciones de distancia calibradas sin postprocesado.
-- Requiere hardware específico (NPU AMD XDNA2 o Apple Neural Engine con Core AI); no se ejecuta en GPU convencionales ni en CPU a través de este paquete.
-- La ruta Windows sobre AMD XRT no está verificada según la model card.
-- La compilación en el primer uso para chips Apple sin carpeta precompilada puede introducir latencia inicial.
-- Al ser una conversión cuantizada, puede existir una pérdida de precisión respecto a los pesos originales; no se documenta el nivel de degradación.
-- No se detallan sesgos del modelo base ni riesgos de alucinación específicos; al ser un modelo de visión, el riesgo principal es la predicción incorrecta de profundidad en escenas ambiguas o con materiales reflectantes.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las condiciones del modelo base original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción.
+- El repositorio no funciona con transformers, llama.cpp ni ONNX; solo con la librería bonsaiai. Intentar cargarlo con herramientas estándar fallará.
+- El `config.json` incluido es un manifiesto de bonsaiai, no una configuración de transformers.
+- La cuantización para NPU puede introducir pérdida de precisión en los mapas de profundidad respecto al modelo original; no se documenta el error métrico.
+- Solo se soportan las plataformas y arquitecturas listadas: AMD XDNA2, Apple Neural Engine con Core AI y Qualcomm Hexagon v73/v81. Otras NPU no están cubiertas.
+- El soporte en Windows para AMD mediante XRT no está verificado según la model card.
+- Requiere 16 GB de memoria de máquina como mínimo en todas las plataformas.
+- Modelo puramente visual: no procesa texto, no tiene capacidades multilingües ni de agente.
+- Riesgo de alucinación no aplicable en el sentido de generación de texto, pero sí de estimaciones de profundidad incorrectas en escenas ambiguas, superficies reflectantes o texturas repetitivas.
+- Licencia Apache 2.0 permite uso comercial, pero los artefactos derivados quedan sujetos a la misma licencia y a la dependencia de la librería bonsaiai.
+- No se documentan sesgos específicos del modelo base en la información disponible.
 
 ## Enlaces
 

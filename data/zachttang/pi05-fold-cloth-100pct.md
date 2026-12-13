@@ -2,87 +2,88 @@
 
 ## Resumen
 
-pi05-fold-cloth-100pct es un conjunto de checkpoints de inferencia derivados de un entrenamiento con OpenPI sobre el modelo base pi05 (Physical Intelligence pi-zero-five). Lo publica el usuario zachttang en Hugging Face y su proposito es concreto: ejecutar una politica robotica de manipulacion que dobla un mantel por la mitad. No es un modelo de lenguaje generalista, sino una politica visuomotora que consume observaciones de camaras y estado articular y emite acciones de robot.
+pi05-fold-cloth-100pct es un conjunto de checkpoints de inferencia derivados del modelo base pi05 (familia OpenPI) y ajustados mediante fine-tuning completo para una tarea robotica concreta: doblar un mantel por la mitad. Lo publica el usuario zachttang en Hugging Face y su relevancia es acotada: no es un modelo de lenguaje general, sino un politico visuomotor (vision-language-action) especializado en una unica instruccion de manipulacion.
 
-El entrenamiento se realizo con la configuracion `pi05_fold_cloth_real`, semilla 42, batch size 128 y un presupuesto de 15 epocas, bajo el identificador de ejecucion `fold_cloth_100pct_s42_bs128_e15_71890`. El sufijo "100pct" indica que se uso el subconjunto completo de episodios de entrenamiento disponibles (frente a variantes con subconjuntos parciales). El checkpoint base es `gs://openpi-assets/checkpoints/pi05_base/params`.
+El modelo parte del checkpoint pi05_base del bucket openpi-assets y se ha entrenado con el pipeline OpenPI en JAX, con semilla 42, batch size 128 y un presupuesto de 15 epocas que se traducen en 27 239 pasos de entrenamiento. La configuracion concreta, pi05_fold_cloth_real, adapta la accion a articulaciones y pinzas tipo ALOHA con acciones delta y tres camaras (cam_high, cam_wrist_left y cam_wrist_right).
 
-La relevancia es acotada pero clara para quien trabaja en robotica de manipulacion con OpenPI: ofrece pesos intermedios de retencion (pasos 4000 a 20000) para reproducir o comparar el ajuste fino de pi05 en una tarea de plegado de tela, con adaptacion ALOHA de articulaciones y pinzas. No se han publicado resultados de evaluacion de la politica ni se ha especificado licencia.
+El repositorio ocupa 87,1 GB y conserva checkpoints intermedios y finales en formato Orbax, cada uno con solo params/ y assets/ para inferencia (sin estado del optimizador). No se han publicado resultados de evaluacion ni se ha especificado licencia, y las descargas y likes son cero en el momento de la consulta, lo que lo convierte en un artefacto de investigacion mas que en un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | politica visuomotora pi05 (OpenPI), checkpoint base pi05_base; no se detalla la topologia interna en la informacion disponible |
+| Arquitectura | no disponible (politico visuomotor pi05 de OpenPI, entrenado en JAX; detalles internos no publicados en la model card) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (modelo de robotica, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (instrucciones de tarea en ingles) |
-| Licencia | no disponible (el uploader no la ha especificado) |
-| Formato de pesos | Orbax (checkpoints JAX), no Transformers `from_pretrained`; cada checkpoint incluye `params/` y `assets/` |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (checkpoints en precision de entrenamiento Orbax, sin variantes GGUF ni cuantizadas publicadas) |
+| Idiomas soportados | en (instruccion de tarea en ingles) |
+| Licencia | no disponible (el autor indica que aun no se ha especificado) |
+| Formato de pesos | Orbax (checkpoints JAX con params/ y assets/) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una politica pi05 ajustada mediante OpenPI. La configuracion `pi05_fold_cloth_real` aplica adaptacion ALOHA de articulaciones y pinzas, con acciones en espacio delta de articulaciones y tres camaras de entrada: `cam_high`, `cam_wrist_left` y `cam_wrist_right`. La instruccion de tarea es "Fold the tablecloth in half.".
+El modelo es un fine-tuning completo del checkpoint pi05_base de OpenPI, ejecutado con el framework OpenPI en JAX. La configuracion pi05_fold_cloth_real adapta la salida de acciones a articulaciones y pinzas con esquema ALOHA y acciones delta, y consume tres flujos de camara: cam_high, cam_wrist_left y cam_wrist_right. La tarea se define con la instruccion "Fold the tablecloth in half.".
 
-El ajuste fino se realizo con semilla 42, batch size 128 y 15 epocas sobre el subconjunto completo de episodios (`100pct`). El autor distingue entre ejecuciones con LoRA y ejecuciones con ajuste fino completo; en esta ficha no se especifica cual de los dos se uso para este checkpoint concreto, por lo que se considera no disponible. Los checkpoints publicados son de retencion fija en los pasos 4000, 8000, 12000, 16000 y 20000, excluyen deliberadamente el estado del optimizador y del entrenamiento, e incluyen estadisticas de normalizacion e identificadores de episodios en `assets/`.
+El entrenamiento uso semilla 42, batch size 128 y 15 epocas, con checkpoints guardados en los pasos 4000, 8000, 12000, 16000, 20000, 24000 y 27239. Cada checkpoint retiene solo params/ y assets/ (estadisticas de normalizacion e identificadores de episodios seleccionados), excluyendo el estado del optimizador y de entrenamiento. No se detalla en la model card la composicion del dataset, el numero de tokens ni si hubo etapas de RLHF o DPO; los detalles de configuracion, episodios y lanzamientos se remiten a la carpeta training/ del repositorio.
 
 ## Capacidades
 
-- Generacion de acciones de robot para una unica tarea de manipulacion: doblar un mantel por la mitad.
-- Percepcion visuomotora a partir de tres camaras (vista alta y dos vistas de muneca).
-- Control de articulaciones y pinzas en espacio de acciones delta, con adaptacion ALOHA.
-- Condicionamiento por instruccion de tarea en lenguaje natural (en ingles).
-- No dispone de generacion de texto, razonamiento simbolico, codigo, matematicas ni vision generalista.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
+- Ejecucion de una tarea robotica de manipulacion: doblar un mantel por la mitad a partir de observaciones visuales de tres camaras.
+- Control de acciones en espacio de articulaciones y pinzas con acciones delta (esquema ALOHA).
+- Percepcion multimodal limitada a las tres camaras configuradas (cam_high, cam_wrist_left, cam_wrist_right).
+- Seguimiento de instruccion en lenguaje natural en ingles para la tarea entrenada.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso ni razonamiento general.
+- No se documenta capacidad multilingue mas alla del ingles.
+- No se documenta vision general, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de plegado de tela: cargar los checkpoints de los pasos 4000 a 20000 con el codigo y la configuracion OpenPI correspondientes para comparar la evolucion de la politica a lo largo del entrenamiento.
-- Linea base para ajuste fino en robotica: usar estos pesos como punto de partida para nuevas tareas de manipulacion de telas con el mismo esquema de camaras y acciones delta.
-- Evaluacion de estrategias de retencion de checkpoints: analizar como varia el comportamiento entre pasos intermedios sin necesidad de reentrenar desde `pi05_base`.
-- Investigacion en imitacion visuomotora: estudiar la transferencia de pi05 a una tarea fisica concreta con un presupuesto de 15 epocas y batch 128.
-- Validacion de pipelines ALOHA: probar la integracion de observaciones de `cam_high`, `cam_wrist_left` y `cam_wrist_right` con acciones delta de articulaciones y pinzas en un entorno real o simulado.
-- Docencia y divulgacion en robotica: demostrar el flujo completo de OpenPI, desde el checkpoint base hasta una politica especializada, con artefactos publicos y estructura de directorios documentada.
+- Investigacion en aprendizaje por imitacion: usar los checkpoints intermedios (4000 a 27239) para estudiar la evolucion del politico a lo largo del entrenamiento y comparar curvas de exito por paso.
+- Reproduccion de experimentos OpenPI: cargar el checkpoint 27239 con el codigo y la configuracion OpenPI correspondientes para replicar el run fold_cloth_100pct_s42_bs128_e15_71890 en un entorno ALOHA.
+- Benchmark interno de manipulacion textil: servir como linea base especializada para comparar nuevas politicas de doblado de tela en el mismo setup de camaras y acciones.
+- Fine-tuning posterior: partir de estos pesos como inicializacion para tareas relacionadas con ropa o telas, aprovechando que ya estan adaptados a acciones delta y pinzas ALOHA.
+- Analisis de robustez visuomotora: evaluar como responde el politico a variaciones de iluminacion, posicion del mantel o ruido en las camaras de muneca en un laboratorio controlado.
+- Docencia y divulgacion: demostrar el flujo completo de OpenPI (checkpoint base, configuracion de tarea, entrenamiento y evaluacion) en cursos de robotica o VLA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que los resultados de evaluacion de la politica aun no se han reportado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los resultados de evaluacion aun no se han reportado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se publican parametros ni huellas de memoria).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Despliegue: requiere el codigo y la configuracion personalizados de OpenPI; los checkpoints son Orbax (JAX) y no se cargan con Transformers `from_pretrained`. Debe preservarse la estructura de directorios de cada checkpoint (`params/` y `assets/`).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; depende del tamano del politico pi05, que no se especifica en la model card.
+- GPU recomendadas: no disponible; OpenPI en JAX suele ejecutarse en GPUs de datacenter (A100, H100) para entrenamiento, pero no hay datos publicados para este checkpoint.
+- Compatibilidad con GPU de consumo: no confirmada; el repositorio de 87,1 GB incluye multiples checkpoints, no un unico peso de inferencia.
+- Opciones de despliegue: carga mediante codigo OpenPI personalizado compatible con checkpoints Orbax; no se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI (no aplicables a un politico robotico de este tipo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| pi05-fold-cloth-100pct | politica pi05 ajustada (OpenPI) | plegado de mantel | no disponible | no disponible | no disponible | checkpoints Orbax en Hugging Face |
-| pi05_base | politica base pi05 | proposito general de robotica | no disponible | no disponible | no disponible | referenciado como `gs://openpi-assets/checkpoints/pi05_base/params` |
-| Otras variantes `fold_cloth` del mismo autor | politicas pi05 ajustadas | plegado de mantel | no disponible | no disponible | no disponible | mencionadas en la model card (subconjuntos parciales y ejecuciones con LoRA) |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| pi05-fold-cloth-100pct | no disponible | no disponible | Doblado de mantel (ALOHA, 3 camaras) | no disponible | Hugging Face, 0 descargas |
+| pi05_base (OpenPI) | no disponible | no disponible | Politico VLA base | no disponible | Bucket openpi-assets |
+| Alternativas VLA comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
+No se dispone de datos publicados de otros modelos de la misma categoria en la informacion proporcionada para establecer una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Especializacion extrema: la politica esta entrenada para una unica instruccion ("Fold the tablecloth in half.") y no se garantiza su comportamiento fuera de esa tarea.
-- Sin evaluacion publicada: no hay metricas de exito, por lo que no puede afirmarse su fiabilidad en produccion.
-- Licencia no especificada: el uploader no ha definido licencia, lo que impide confirmar el uso comercial.
-- Formato no estandar: son checkpoints Orbax que requieren el codigo y la configuracion OpenPI; no funcionan con cargadores genericos de Transformers.
-- Estado de entrenamiento excluido: no se incluye el estado del optimizador, por lo que no sirven para reanudar el entrenamiento tal cual.
-- Posible carga incompleta: el autor advierte que algunos checkpoints listados pueden seguir subiendose.
-- Dependencia de hardware robotico: requiere una configuracion ALOHA con las tres camaras indicadas y control de articulaciones y pinzas.
-- Idioma: las instrucciones estan en ingles; no se documenta soporte multilingue.
-- Riesgo de alucinacion y sesgos: no aplica en el sentido de modelos de lenguaje, pero no se documentan sesgos de la politica ni modos de fallo.
+- Especializacion extrema: el modelo esta entrenado para una unica instruccion ("Fold the tablecloth in half.") y un unico setup de camaras; no generaliza a otras tareas sin reentrenamiento.
+- Ausencia de evaluacion: no hay resultados de exito publicados, por lo que se desconoce su tasa de acierto real.
+- Licencia sin especificar: no se puede asumir uso comercial; el autor indica que la licencia del checkpoint aun no se ha definido.
+- Dependencia de codigo y configuracion: requiere el codigo OpenPI personalizado y la configuracion pi05_fold_cloth_real para cargar los checkpoints Orbax; no es un peso autonomo.
+- Riesgo de sobreajuste al entorno de entrenamiento: sin datos de composicion del dataset ni de evaluacion, no se puede descartar un ajuste excesivo a condiciones concretas de laboratorio.
+- Idioma: instrucciones solo en ingles.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si en la ejecucion de acciones no validas si la escena difiere de la distribucion de entrenamiento.
+- Repositorio pesado (87,1 GB) con checkpoints intermedios que pueden confundir la seleccion del peso final; el paso 27239 es el ultimo disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/zachttang/pi05-fold-cloth-100pct
-- Checkpoint base referenciado: `gs://openpi-assets/checkpoints/pi05_base/params`
-- OpenPI (repositorio y documentacion del framework): no disponible en la informacion proporcionada
+- Modelo en Hugging Face: https://huggingface.co/zachttang/pi05-fold-cloth-100pct
+- Configuracion de entrenamiento del run: training/README.md dentro del repositorio
+- Checkpoint base: gs://openpi-assets/checkpoints/pi05_base/params (referenciado en la model card)
+- Repositorio OpenPI: no disponible en la informacion proporcionada
 - Paper de pi05: no disponible en la informacion proporcionada
-- Demo o blog del autor: no disponible en la informacion proporcionada
+- Demos o blogs: no disponible en la informacion proporcionada

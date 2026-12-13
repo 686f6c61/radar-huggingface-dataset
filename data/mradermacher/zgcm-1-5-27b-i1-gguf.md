@@ -2,84 +2,102 @@
 
 ## Resumen
 
-ZGCM-1.5-27B-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo ZGCM-1.5-27B, publicado originalmente por el usuario zgcagi en Hugging Face. No se trata de un modelo entrenado desde cero por mradermacher, sino de una distribucion derivada: su valor esta en ofrecer el modelo base en formatos comprimidos listos para ejecutarse con llama.cpp y herramientas compatibles, incluyendo variantes con cuantizacion por imatrix.
+ZGCM-1.5-27B-i1-GGUF es la versión cuantizada con imatrix del modelo ZGCM-1.5-27B, publicada por el usuario mradermacher. El modelo original lo desarrolla zgcagi y se distribuye bajo licencia Apache 2.0. Se trata de un modelo multimodal de aproximadamente 26.900 millones de parámetros (26.895.998.464 según los pesos en safetensors), orientado a razonamiento, generación de código, uso de herramientas y contextos largos, con soporte para inglés y chino.
 
-El modelo base cuenta con 26.895.998.464 parametros (aproximadamente 27.000 millones), lo que lo situa en la categoria de modelos densos de gran tamano, aptos para razonamiento y conversacion pero con requisitos de hardware considerables. La model card del repositorio es extremadamente parca: no incluye informacion sobre arquitectura, datos de entrenamiento, licencia ni idiomas soportados, por lo que buena parte de los datos tecnicos de esta ficha figuran como no disponibles.
+La relevancia de esta publicación concreta reside en que ofrece el modelo original en formato GGUF con cuantizaciones de tipo i1 (imatrix), lo que permite ejecutarlo en hardware de consumo mediante llama.cpp y derivados (Ollama, LM Studio, etc.) sin necesidad de GPUs de centro de datos. El repositorio incluye un amplio abanico de cuantizaciones, desde IQ1_S (7,8 GB) hasta Q6_K (22,2 GB), lo que cubre desde entornos con recursos muy limitados hasta configuraciones de alta fidelidad.
 
-La relevancia de esta publicacion es practica: permite desplegar un modelo de 27B en hardware de consumo mediante cuantizaciones de 2 a 6 bits, con la etiqueta conversational y compatibilidad con endpoints, lo que facilita su integracion en aplicaciones de chat. Al no haber descargas ni likes registrados en el momento de la consulta, se trata de una publicacion reciente y practicamente sin validacion comunitaria.
+El modelo base está etiquetado como multimodal (visión), con capacidades declaradas de razonamiento, código, agente, tool-use y post-entrenamiento. No obstante, esta ficha se centra en la versión GGUF y en los datos efectivamente disponibles en la información proporcionada; muchos detalles técnicos del modelo original no están documentados en la model card de la cuantización.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base ZGCM-1.5-27B; presumiblemente transformer denso, sin confirmar) |
-| Parametros totales | 26.895.998.464 (aprox. 27B) |
-| Parametros activos | no aplica (no se ha confirmado que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small-IQ4_NL), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas de safetensors del modelo base) |
+| Arquitectura | no disponible (modelo base multimodal; detalles no especificados) |
+| Parámetros totales | 26.895.998.464 (~26,9B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (etiqueta "long-context" en el modelo base) |
+| Tipos de cuantización | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-Q3_K_S, i1-IQ3_XS, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (además de cuantizaciones estáticas en el repo ZGCM-1.5-27B-GGUF) |
+| Idiomas soportados | inglés (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1/imatrix); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base ZGCM-1.5-27B en la documentacion proporcionada. El recuento de parametros (26.895.998.464) corresponde a un modelo denso de aproximadamente 27.000 millones de parametros; no hay indicios de que se trate de una arquitectura MoE, SSM o hibrida. Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO o similares.
+La información disponible no detalla la arquitectura interna del modelo base ZGCM-1.5-27B. Las etiquetas de la model card indican que se trata de un modelo multimodal con capacidades de razonamiento, código, agente, tool-use, post-entrenamiento y contexto largo. El dataset de entrenamiento referenciado es zgcagi/ZGCM-1.5-Data. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-Lo unico documentado es el proceso de cuantizacion: el repositorio contiene cuantizaciones ponderadas con imatrix (matriz de importancia) del modelo original, generadas con una version 2 del pipeline de cuantizacion y conversion desde formato Hugging Face. La presencia de imatrix suele mejorar la calidad de las cuantizaciones de baja precision (IQ1 a IQ3) al ponderar los pesos segun su relevancia para la perplejidad, aunque no se aportan metricas que lo confirmen en este caso.
+Esta publicación concreta es una cuantización con imatrix (importance matrix) realizada por mradermacher sobre el modelo original. Las cuantizaciones i1 emplean una matriz de importancia calculada a partir de datos de calibración para preservar mejor la calidad en bits bajos. El repositorio incluye el propio fichero imatrix (0,1 GB) para que los usuarios puedan generar sus propias cuantizaciones. Los ficheros mmproj (necesarios para la parte de visión) se alojan en el repositorio de cuantizaciones estáticas, no en este.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta conversational indica que el modelo base esta orientado a dialogos multi-turno, aunque no se detalla el formato de prompt.
-- Compatibilidad con endpoints: la etiqueta endpoints_compatible sugiere que puede servirse a traves de infraestructuras de inferencia compatibles con la API de Hugging Face.
-- Cuantizacion flexible: al ofrecerse en 24 variantes de cuantizacion (de IQ1_S a Q6_K), permite ajustar el equilibrio entre calidad y memoria en funcion del hardware.
-- Razonamiento y codigo: no confirmado en la informacion disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Generación de texto y razonamiento (etiqueta "reasoning" en el modelo base).
+- Generación y asistencia en código (etiqueta "code").
+- Soporte multimodal / visión (el autor indica "This is a vision model"; los ficheros mmproj están en el repositorio estático).
+- Tool calling / function calling (etiqueta "tool-use").
+- Uso como agente y razonamiento multi-paso (etiqueta "agent").
+- Contexto largo (etiqueta "long-context"; longitud exacta no disponible).
+- Capacidades multilingües limitadas a inglés y chino según los metadatos.
+- Modelo post-entrenado (etiqueta "post-training").
+- Compatible con endpoints (etiqueta "endpoints_compatible").
 
 ## Casos de uso
 
-- Despliegue local de chat conversacional: usar las variantes Q4_K_M o Q5_K_M con llama.cpp u Ollama para ejecutar un asistente de 27B en una estacion de trabajo con GPU de 24 GB, aprovechando la cuantizacion para reducir el uso de VRAM sin perder demasiada calidad.
-- Prototipado rapido en CPU: las variantes IQ2 o Q2_K permiten probar el modelo en maquinas sin GPU dedicada, con un rendimiento menor pero suficiente para validar flujos de conversacion antes de invertir en hardware.
-- Servicio de inferencia autoalojado: gracias a la etiqueta endpoints_compatible, el modelo cuantizado puede integrarse en un endpoint interno que exponga una API compatible, sirviendo a equipos de desarrollo que necesiten un modelo privado sin depender de proveedores externos.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 24 variantes del mismo modelo, lo que permite medir empiricamente la degradacion de calidad (por ejemplo, en perplejidad o en tareas de razonamiento) entre IQ1_S y Q6_K para decidir el punto de equilibrio optimo.
-- Fine-tuning ligero sobre la marcha: aunque el formato GGUF no es el ideal para entrenamiento, las herramientas de llama.cpp permiten adaptar el modelo cuantizado con LoRA para dominios especificos y desplegarlo despues en el mismo formato.
-- Generacion de texto por lotes en entornos con memoria limitada: usar Q3_K_M o Q4_K_S para procesar grandes volumenes de documentos en pipelines de resumen o clasificacion, donde el throughput importa mas que la maxima fidelidad.
+- Despliegue local en estaciones de trabajo: gracias a las cuantizaciones Q4_K_M (16,9 GB) o Q5_K_M (19,5 GB), el modelo puede ejecutarse en GPUs de consumo de gama alta con suficiente VRAM, permitiendo asistentes de código y razonamiento sin conexión a servicios externos.
+- Asistencia de programación en IDE: el modelo declara capacidades de código y tool-use, por lo que puede integrarse en flujos de autocompletado, revisión de parches y generación de tests dentro de pipelines de desarrollo.
+- Agentes autónomos con llamadas a herramientas: la etiqueta "agent" y "tool-use" sugieren su uso en orquestadores que requieran planificación multi-paso y ejecución de funciones externas (APIs, bases de datos).
+- Procesamiento de documentos con imagen y texto: al ser un modelo multimodal, puede emplearse para extraer información de capturas, diagramas o documentos escaneados, combinando visión y razonamiento (requiere los ficheros mmproj del repositorio estático).
+- Razonamiento sobre contextos largos: útil para resumir o analizar conversaciones extensas, expedientes o bases de código amplias, aprovechando la etiqueta de contexto largo del modelo base (longitud exacta no confirmada).
+- Atención al cliente bilingüe inglés-chino: el soporte declarado de ambos idiomas permite desplegar asistentes conversacionales en esos mercados, con la ventaja de ejecución local y licencia Apache 2.0 para uso comercial.
+- Experimentación e investigación: la disponibilidad de cuantizaciones desde IQ1_S hasta Q6_K permite estudiar el impacto de la cuantización en la calidad del modelo en un rango amplio de presupuestos de memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun el tamano del repo de 23,9 GB y el numero de parametros):
-  - IQ1_S / IQ2_XXS: en torno a 6-8 GB.
-  - Q2_K / IQ3_XXS: en torno a 9-11 GB.
-  - Q4_K_M / IQ4_XS: en torno a 15-17 GB.
-  - Q5_K_M: en torno a 18-20 GB.
-  - Q6_K: en torno a 21-23 GB.
-- GPU recomendadas: A100 40/80 GB o H100 para las variantes de mayor precision con contexto largo; RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; RTX 3090 (24 GB) para las mismas variantes; RTX 4080 (16 GB) para Q4_K_S o IQ4_XS.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y, con cuantizaciones bajas, en GPUs de 12-16 GB como RTX 4070 Ti o RTX 4080.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan el modelo base en safetensors.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (según tamaño del fichero GGUF, más overhead de contexto y KV cache):
+  - i1-IQ1_S: ~7,8 GB.
+  - i1-IQ2_M: ~10,5 GB.
+  - i1-IQ3_M: ~12,9 GB.
+  - i1-Q4_K_M: ~16,9 GB (recomendado por el autor como "fast, recommended").
+  - i1-Q5_K_M: ~19,5 GB.
+  - i1-Q6_K: ~22,2 GB.
+- GPU recomendadas: para Q4_K_M o superiores, GPUs con 20-24 GB de VRAM (RTX 3090, RTX 4090, A5000). Para cuantizaciones IQ2/IQ3, GPUs de 12-16 GB (RTX 4070 Ti, RTX 4080). Para despliegues de alta concurrencia, A100 o H100 con el modelo en precisión mayor.
+- ¿Cabe en GPU de consumo? Sí, en función de la cuantización: las variantes IQ1/IQ2 caben en GPUs de 8-12 GB; las Q4-Q5 requieren 16-24 GB.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio, llama-cpp-python), así como servidores compatibles con GGUF. Para la parte de visión se requieren los ficheros mmproj del repositorio estático.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion rigurosa con alternativas de la misma categoria.
+No se dispone de datos de rendimiento ni de especificaciones completas del modelo base que permitan una comparación rigurosa con alternativas. A continuación se indica únicamente lo que puede contrastarse a nivel de metadatos:
+
+| Modelo | Parámetros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| ZGCM-1.5-27B (esta ficha, GGUF) | ~26,9B | no disponible | Apache 2.0 | GGUF (i1/imatrix) |
+| Modelos comparables de ~27B | no disponible | no disponible | no disponible | no disponible |
+
+No hay información suficiente para establecer comparaciones de rendimiento con modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe arquitectura, entrenamiento, licencia ni idiomas, lo que impide evaluar su idoneidad para produccion con garantias.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe contactarse con el autor del modelo base (zgcagi) antes de cualquier despliegue comercial.
-- Riesgo de alucinacion: inherente a los modelos generativos de este tamano; no hay evaluaciones publicadas que lo cuantifiquen.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto e idioma: desconocidas; la ausencia de metadatos impide saber la ventana de contexto real y los idiomas entrenados.
-- Cuantizaciones muy agresivas: las variantes IQ1_S e IQ2_XXS pueden degradar notablemente la coherencia y la capacidad de razonamiento; no se recomiendan para tareas criticas.
-- Sin validacion comunitaria: cero descargas y cero likes en el momento de la consulta; el modelo no ha sido probado de forma amplia por la comunidad.
-- Fecha de creacion futura: el repositorio figura creado el 2026-12-10, lo que sugiere un error de metadatos o una publicacion programada; conviene verificar la integridad de los archivos antes de usarlos.
+- La model card de esta cuantización no documenta sesgos conocidos del modelo base; se desconoce su comportamiento en dominios sensibles.
+- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones de fiabilidad en la información disponible.
+- Idiomas soportados limitados a inglés y chino según los metadatos; el rendimiento en castellano no está documentado y podría ser deficiente.
+- La longitud de contexto real no está especificada; la etiqueta "long-context" no garantiza un valor concreto.
+- Las cuantizaciones de muy baja precisión (IQ1, IQ2, Q2_K) degradan notablemente la calidad; el propio autor advierte "very low quality" en Q2_K_S y "for the desperate" en IQ1_S.
+- La parte de visión requiere ficheros mmproj alojados en un repositorio distinto (ZGCM-1.5-27B-GGUF); no están incluidos en este repositorio.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original y de los datos de entrenamiento.
+- El repositorio tiene 306,6 GB por la suma de todas las cuantizaciones; descargar solo los ficheros necesarios.
+- No hay pipeline declarado ni resultados de benchmarks publicados en esta ficha.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/ZGCM-1.5-27B-i1-GGUF
+- Repositorio Hugging Face (esta cuantización): https://huggingface.co/mradermacher/ZGCM-1.5-27B-i1-GGUF
 - Modelo base: https://huggingface.co/zgcagi/ZGCM-1.5-27B
+- Cuantizaciones estáticas (incluye mmproj): https://huggingface.co/mradermacher/ZGCM-1.5-27B-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#ZGCM-1.5-27B-i1-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/zgcagi/ZGCM-1.5-Data
+- Guía de uso de GGUF (README de referencia): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests

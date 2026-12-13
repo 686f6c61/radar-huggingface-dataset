@@ -2,88 +2,95 @@
 
 ## Resumen
 
-KAM-Edge-MoE-v2 BitNet b1.58 es un modelo de generación de texto publicado por Bahattin Yunus Çetin (@bahattinyunus) en Hugging Face. Según su model card, se presenta como un "motor cognitivo" para sistemas de defensa autónomos y despliegue en *edge-AI* (drones, vehículos no tripulados, estaciones de guerra electrónica) que operan en entornos aislados (*air-gapped*). Combina, siempre según la documentación del autor, una arquitectura híbrida de convolución 1D, atención de ventana deslizante (SWA) y un *liquid-SSM* resuelto con Runge-Kutta de cuarto orden, junto con una mezcla de expertos (MoE) de 8 expertos con selección Top-2 y pesos ternarios BitNet b1.58 ({-1, 0, +1}).
+KAM-Edge-MoE-v2 es un modelo experimental de generación de texto publicado por Bahattin Yunus Çetin (usuario `bahattinyunus`) bajo licencia Apache 2.0. Se presenta como un "motor cognitivo autónomo soberano" que combina una arquitectura híbrida poco convencional: capas Conv1D con atención de ventana deslizante (SWA), un módulo Liquid-SSM integrado con Runge-Kutta de cuarto orden (RK4) y una mezcla de 8 expertos dispersos. El modelo se empaqueta en formato GGUF y se distribuye para su ejecución con Ollama, con un enfoque explícito en despliegue local y air-gapped.
 
-El modelo se distribuye en formato GGUF y está pensado para ejecutarse con Ollama mediante un único comando. La model card declara un tamaño de "848 parámetros ternarios" y una compresión de 10,13x, además de afirmar un 100 % de acierto en un benchmark propio (`evaluate_kam.py`, 23/23 tests). Estos datos proceden exclusivamente de la documentación del autor y no se han podido verificar de forma independiente.
+La propuesta técnica central es la cuantización ternaria BitNet b1.58, que restringe los pesos a los valores {-1, 0, +1}. Según la model card, el resultado son 848 parámetros ternarios con una compresión declarada de 10,13x. Esta cifra es notablemente baja para un modelo de lenguaje funcional y no se acompaña de especificaciones verificables sobre el número real de parámetros, el volumen de datos de entrenamiento o el tokenizador. El repositorio de Hugging Face aparece con un tamaño de 0,0 GB y cero descargas en el momento de la consulta.
 
-La relevancia del modelo radica en su propuesta de cuantización ternaria extrema y su orientación a inferencia local en hardware de bajos recursos, aunque el repositorio no contiene pesos descargables (tamaño de 0,0 GB) y no hay descargas ni valoraciones registradas en el momento de redactar esta ficha.
+El modelo se integra en un ecosistema más amplio denominado KAM Sovereign OS v4.0, que incluye otros modelos GGUF (basados en Qwen3 8B, Qwen 2.5 7B, DeepSeek-R1 7B y variantes de 1,5B) y un agente autónomo con herramientas de sistema. La relevancia actual del proyecto reside en su exploración de arquitecturas híbridas SSM-transformer y cuantización ternaria para edge AI, aunque la falta de documentación técnica verificable limita seriamente su evaluación rigurosa.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Híbrida: Conv1D + SWA (sliding window attention) + liquid-SSM con solver RK4, con MoE de 8 expertos (Top-2) |
-| Parametros totales | 848 parámetros ternarios (según model card; no verificable) |
-| Parametros activos | Top-2 de 8 expertos (número de parámetros activos no disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Ternaria BitNet b1.58 ({-1, 0, +1}); formato GGUF |
+| Arquitectura | Híbrida: Conv1D + SWA (sliding window attention) + Liquid-SSM con integrador RK4 + MoE de 8 expertos |
+| Parámetros totales | 848 parámetros ternarios (según model card; no verificable) |
+| Parámetros activos | No disponible (MoE de 8 expertos, sin especificar top-k) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Ternaria BitNet b1.58 ({-1, 0, +1}); formato GGUF |
 | Idiomas soportados | Turco (tr), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para Ollama); repositorio sin pesos publicados (0,0 GB) |
+| Formato de pesos | GGUF (para Ollama y llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura descrita en la model card es una combinación poco convencional de varios componentes: una capa Conv1D, atención de ventana deslizante (SWA) y un *liquid neural network* implementado como SSM con integración Runge-Kutta de cuarto orden (RK4 LTC). Sobre esta base se añade una mezcla de expertos con 8 expertos y enrutamiento Top-2. Los pesos son ternarios según el esquema BitNet b1.58, lo que según el autor permite una compresión de memoria de 10,13x y un ahorro energético de 4,6x.
+La arquitectura declarada combina tres componentes: capas convolucionales 1D, atención de ventana deslizante y un módulo Liquid-SSM (red neuronal líquida con estado) resuelto mediante el integrador numérico Runge-Kutta de cuarto orden. Sobre esta base se superpone una mezcla de expertos con 8 expertos dispersos. La cuantización ternaria BitNet b1.58 implica que las multiplicaciones matriciales se reducen a sumas y restas de pesos en {-1, 0, +1}, lo que en teoría permite inferencia muy eficiente en CPU y hardware de bajo consumo.
 
-El autor menciona además componentes externos al modelo en sí, como integración con eBPF a nivel de kernel, un principio de inferencia activa basado en energía libre de Friston, un escudo de seguridad neuro-simbólico con funciones de barrera de control (CBF) y mutación de código en vivo mediante JIT C++20. No se proporcionan datos sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documenta el proceso de destilación o conversión a GGUF.
+No se proporcionan datos sobre el corpus de entrenamiento: se desconoce el número de tokens, la composición del dataset, si hubo fases de RLHF, DPO o ajuste supervisado, ni el tokenizador empleado. Tampoco se documenta el proceso de destilación o conversión a GGUF. La model card menciona conceptos como "principio de energía libre de Friston" y "active inference" como marco teórico, pero no describe cómo se implementan en el entrenamiento ni en la función de pérdida. La afirmación de 848 parámetros totales resulta incompatible con un modelo de lenguaje capaz de generar texto coherente, por lo que probablemente se refiera a un recuento parcial, a un subcomponente o a una unidad distinta (por ejemplo, miles de parámetros); no es posible determinarlo con la información disponible.
 
 ## Capacidades
 
-- Generación de texto en turco e inglés.
-- Razonamiento orientado a tareas de defensa y *edge-AI* según la model card (clasificación de radar EW, planificación de misiones).
-- Soporte declarado de *tool calling* implícito mediante integración con eBPF y JIT C++20 (no documentado como API estándar).
-- Capacidades de agente y razonamiento multi-paso según el autor (descomposición de intención en grafos de tareas DAG).
-- Aprendizaje online con olvido destructivo evitado (Dirichlet online) según la documentación.
-- Modo de "pensamiento" o reflexión: no disponible.
-- Visión y audio: no disponibles.
+- Generación de texto en turco e inglés, según los idiomas declarados en la model card.
+- Razonamiento de múltiples pasos y uso de herramientas a través del agente ReAct + CodeAct del ecosistema KAM (40+ herramientas de Win32, PowerShell, Python, web y archivos), aunque esta capacidad pertenece al sistema agente y no necesariamente al modelo en sí.
+- Análisis visual multimodal, declarado como parte del stack KAM; no se especifica si el modelo GGUF incorpora un codificador visual propio.
+- Soporte de plugins de carga en caliente (`plugins/*.py`) en el runtime del ecosistema.
+- Perfiles de persona dinámicos (`sovereign`, `engineer`, `secops`, `minimal`) gestionados por el sistema, no por el modelo.
+- Memoria episódica de largo plazo y motor de recuperación BM25/TF-IDF, implementados a nivel de aplicación.
+- No se documenta soporte nativo de function calling, modo thinking ni decodificación especulativa en la model card.
 
 ## Casos de uso
 
-- **Clasificación de señales de guerra electrónica en edge**: según el autor, el modelo analiza parámetros de pulso radar (RF, PRI, PW, AOA) y sintetiza engaños DRFM; su tamaño ternario permitiría ejecutarlo en hardware embarcado sin conexión a la nube.
-- **Planificación de misiones multi-dron**: la model card describe la descomposición de intención de un comandante en un grafo DAG de tareas (SEAD, relay, strike, ISR) y su asignación a una flota heterogénea.
-- **Asistente de operaciones en entornos air-gapped**: al ejecutarse localmente con Ollama, podría usarse en instalaciones sin conectividad, aunque la falta de pesos publicados impide confirmarlo.
-- **Generación de código para sistemas embebidos**: la integración declarada con JIT C++20 y eBPF sugiere uso en pipelines de mutación de código en caliente, aunque no hay evidencia de calidad en generación de código.
-- **Prototipado de agentes con inferencia activa**: investigadores interesados en el principio de energía libre de Friston podrían usar el modelo como referencia conceptual, si bien no hay artefactos que lo respalden.
-- **Telemetría y monitorización de kernel**: la integración con eBPF (`kprobe`, `tracepoint`, `thermal_zone`) apunta a casos de observabilidad en sistemas Linux embebidos.
+- Inferencia en dispositivos edge con recursos muy limitados: la cuantización ternaria BitNet b1.58 y el formato GGUF permiten, en teoría, ejecutar el modelo en CPU sin GPU dedicada, lo que encaja en escenarios de IoT o sistemas embebidos con restricciones de memoria.
+- Despliegue air-gapped en entornos de defensa o seguridad: el ecosistema KAM se presenta como 100% local y sin envío de datos a la nube, adecuado para organizaciones que no pueden externalizar inferencia.
+- Prototipado de agentes autónomos locales: el modelo puede servir como núcleo de un agente ReAct + CodeAct que ejecute tareas de automatización en Windows mediante PowerShell y Python, aunque la madurez del stack es incierta.
+- Experimentación académica con arquitecturas híbridas SSM-transformer: investigadores interesados en Liquid-SSM con RK4 y MoE ternaria pueden usar el modelo como banco de pruebas reproducible.
+- Generación de texto bilingüe turco-inglés en aplicaciones de asistencia local: para tareas de resumen o respuesta conversacional en turco donde no se requiera alta calidad.
+- Evaluación de cuantización ternaria en pipelines de llama.cpp/Ollama: útil para medir el impacto real de BitNet b1.58 en latencia y perplejidad frente a cuantizaciones Q4_K_M o Q8_0.
+- Educación y demostraciones de "soberanía digital": el discurso del proyecto (sin telemetría, sin nube) puede ilustrar debates sobre IA local frente a IA como servicio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card únicamente declara un "100,0/100" en un script propio (`evaluate_kam.py`, 23/23 tests unitarios y de integración), sin comparación con modelos de referencia ni metodología reproducible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K, perplejidad ni comparaciones cuantitativas con otros modelos. Las únicas cifras declaradas son de infraestructura (latencia de hooks eBPF < 12 μs, parcheo JIT en 41,2 ms, radar EW a 17,4 GHz), no de calidad del modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el repositorio no contiene pesos (0,0 GB).
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño declarado (848 parámetros ternarios) sugeriría un consumo mínimo, pero no hay artefactos que lo verifiquen.
-- Opciones de despliegue: Ollama (`ollama run hf.co/bahattinyunus/kam-edge-moe-b158` según la model card); vLLM, llama.cpp o TGI no están documentados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible. El repositorio aparece con 0,0 GB, lo que impide calcular el tamaño real de los pesos. Un modelo de 848 parámetros ternarios ocuparía del orden de bytes, pero un modelo de lenguaje funcional en GGUF ternario requeriría típicamente entre 0,3 y 1 GB para la variante más pequeña del ecosistema (kam:1.5b, 986 MB).
+- GPU recomendadas: no disponible. Por el diseño edge, se orienta a CPU y GPUs integradas; no se documentan requisitos de A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: probable en cualquier GPU con más de 2 GB de VRAM si el modelo real ronda los 1-2B parámetros, pero no confirmado.
+- Opciones de despliegue: Ollama (`ollama run hf.co/bahattinyunus/kam-edge-moe-b158`), llama.cpp por el formato GGUF, y el stack propio KAM (web_ui.py, desktop_ui.py con PyQt6).
+- Latencia y throughput: no disponibles. No se publican mediciones de tokens por segundo ni de tiempo hasta el primer token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KAM-Edge-MoE-v2 BitNet b1.58 | 848 (ternarios, según autor) | no disponible | Apache 2.0 | GGUF | Repositorio sin pesos (0,0 GB) |
-| BitNet b1.58 (Microsoft Research) | 700M / 1.3B / 3B / 3.9B | 2048 tokens (paper) | MIT (código) | safetensors / GGUF | Pesos publicados |
-| Qwen 2.5 1.5B | 1.500M | 32.768 tokens | Apache 2.0 | safetensors / GGUF | Pesos publicados |
-| SmolLM2 1.7B | 1.700M | 8.192 tokens | Apache 2.0 | safetensors / GGUF | Pesos publicados |
+| KAM-Edge-MoE-b158 | 848 (ternarios, según card) | No disponible | BitNet b1.58 / GGUF | Apache 2.0 | Hugging Face, Ollama |
+| Microsoft BitNet b1.58 2B4T | 2B | 4.096 tokens | Ternaria 1.58-bit | MIT | Hugging Face, llama.cpp |
+| Qwen 2.5 1.5B | 1,5B | 32.768 tokens | GGUF, AWQ, GPTQ | Apache 2.0 | Hugging Face, Ollama |
+| SmolLM2 1.7B | 1,7B | 8.192 tokens | GGUF, AWQ | Apache 2.0 | Hugging Face, Ollama |
 
-La comparación es orientativa: los tres modelos de referencia tienen pesos verificables y benchmarks publicados, mientras que KAM-Edge-MoE-v2 no ofrece ninguno de los dos.
+La comparación directa es difícil porque KAM-Edge-MoE no publica métricas ni tamaño real de pesos. Frente a BitNet b1.58 2B4T de Microsoft, el referente canónico de cuantización ternaria, KAM carece de paper, evaluación y tokenizador documentados. Frente a modelos densos pequeños como Qwen 2.5 1.5B o SmolLM2 1.7B, la propuesta de KAM es arquitectónicamente más exótica pero sin evidencia de calidad.
 
 ## Limitaciones y advertencias
 
-- **Ausencia de pesos**: el repositorio tiene un tamaño de 0,0 GB; no es posible descargar ni ejecutar el modelo tal y como se anuncia.
-- **Datos no verificables**: el tamaño de 848 parámetros ternarios, la compresión de 10,13x y el 100 % en benchmarks propios proceden únicamente de la model card y no se han replicado de forma independiente.
-- **Riesgo de alucinación**: no evaluado; un modelo de este tamaño tendría una capacidad de razonamiento muy limitada en comparación con modelos de miles de millones de parámetros.
-- **Sesgos**: no documentados.
-- **Idiomas**: solo turco e inglés; no hay soporte declarado de castellano.
-- **Licencia**: Apache 2.0 permite uso comercial, pero el uso en sistemas de defensa autónomos plantea cuestiones éticas y regulatorias que la licencia no cubre.
-- **Contexto**: longitud de contexto no especificada, lo que impide evaluar su idoneidad para conversaciones multi-turno.
-- **Madurez**: cero descargas y cero valoraciones en Hugging Face; proyecto en fase muy temprana o de demostración.
+- Ausencia total de benchmarks: no hay forma de verificar la calidad de generación, el razonamiento ni el soporte bilingüe real.
+- Inconsistencia en el recuento de parámetros: "848 parámetros" no es plausible para un modelo de lenguaje; podría tratarse de un error de unidades o de un subcomponente.
+- Repositorio vacío o casi vacío: tamaño de 0,0 GB y cero descargas sugieren que los pesos pueden no estar subidos o que el modelo no ha sido validado por terceros.
+- Documentación mezclada con marketing: la model card combina especificaciones técnicas con afirmaciones sobre radar EW, misiles HJI 9G y criptografía PQC que no guardan relación con un modelo de texto y dificultan distinguir lo real de lo aspiracional.
+- Riesgo elevado de alucinación y de comportamiento impredecible en producción, dado que no hay evaluación publicada.
+- Idiomas limitados a turco e inglés; no se declara soporte de castellano.
+- Licencia Apache 2.0 permite uso comercial, pero la falta de pesos verificables hace arriesgado desplegarlo en producción.
+- Sin información sobre sesgos, filtrado de seguridad, tokenizador ni política de datos de entrenamiento.
+- El ecosistema KAM incluye funcionalidades de "defensa autónoma" y "guerra electrónica" que, si se interpretan literalmente, plantean cuestiones éticas y de exportación; conviene tratarlas como retórica del proyecto hasta que exista documentación técnica independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bahattinyunus/kam-edge-moe-b158
-- Perfil del autor en Hugging Face: https://huggingface.co/bahattinyunus
-- Repositorio GitHub declarado: https://github.com/bahattinyunus/kam
-- Perfil GitHub del autor: https://github.com/bahattinyunus
-- Modelos relacionados de la flota KAM (según model card): https://huggingface.co/bahattinyunus/kam-apex-8b-gguf, https://huggingface.co/bahattinyunus/kam-7b-gguf, https://huggingface.co/bahattinyunus/kam-r1-gguf, https://huggingface.co/bahattinyunus/kam-coder-7b-gguf, https://huggingface.co/bahattinyunus/kam-r1-nano-1.5b-gguf, https://huggingface.co/bahattinyunus/kam-coder-nano-1.5b-gguf, https://huggingface.co/bahattinyunus/kam-1.5b-edge-gguf
+- Repositorio GitHub del proyecto KAM: https://github.com/bahattinyunus/kam
+- Perfil del autor en GitHub: https://github.com/bahattinyunus
+- Modelo relacionado kam:apex (Qwen3 8B): https://huggingface.co/bahattinyunus/kam-apex-8b-gguf
+- Modelo relacionado kam:7b (Qwen 2.5 7B): https://huggingface.co/bahattinyunus/kam-7b-gguf
+- Modelo relacionado kam:r1 (DeepSeek-R1 7B): https://huggingface.co/bahattinyunus/kam-r1-gguf
+- Modelo relacionado kam:coder: https://huggingface.co/bahattinyunus/kam-coder-7b-gguf
+- Modelo relacionado kam:r1-nano: https://huggingface.co/bahattinyunus/kam-r1-nano-1.5b-gguf
+- Modelo relacionado kam:coder-nano: https://huggingface.co/bahattinyunus/kam-coder-nano-1.5b-gguf
+- Modelo relacionado kam:1.5b: https://huggingface.co/bahattinyunus/kam-1.5b-edge-gguf

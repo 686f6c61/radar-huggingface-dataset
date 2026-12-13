@@ -54,16 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "bahattinyunus (Bahattin Yunus Çetin) - Hugging Face",
-      "url": "https://huggingface.co/bahattinyunus",
-      "snippet": "User profile of Bahattin Yunus Çetin on Hugging Face"
-    },
-    {
-      "title": "bahattinyunus/kam-r1-gguf · Hugging Face",
-      "url": "https://huggingface.co/bahattinyunus/kam-r1-gguf",
-      "snippet": "Text Generation model with 8B parameters. Download, explore files and run it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

@@ -2,106 +2,105 @@
 
 ## Resumen
 
-Ling-3.2-air es un modelo multimodal nativo de pesos abiertos desarrollado por inclusionAI (equipo vinculado a Ant Group), publicado bajo licencia MIT. Se trata de un modelo de arquitectura híbrida linear-MoE con 124.000 millones de parámetros totales y 5.500 millones activos por token, diseñado para automatización de flujos de trabajo, razonamiento sobre documentos profesionales y tareas de análisis cuantitativo y legal. Comparte la arquitectura multimodal nativa de Ling-3.0-flash-VL, su predecesor.
+Ling-3.2-air es un modelo de lenguaje multimodal de tipo Mixture-of-Experts (MoE) desarrollado por inclusionAI (equipo vinculado a Ant Group). Este repositorio concreto, publicado por el usuario cbert33, no contiene los pesos originales en precisión completa, sino una cuantización EXL3 (trellis de ExLlamaV3) a 5.0 bits por peso, dimensionada específicamente para ejecutarse en un único DGX Spark (GB10) con 128 GB de memoria unificada. El modelo base es inclusionAI/Ling-3.2-air, de arquitectura híbrida linear-MoE con 124.000 millones de parámetros totales y 5.500 millones activos por token.
 
-La ficha que nos ocupa no documenta el modelo original, sino una cuantización EXL3 (trellis de ExLlamaV3) a 5.0 bits por peso realizada por el usuario cbert33, dimensionada específicamente para ejecutarse en un único DGX Spark (GB10, 128 GB de memoria unificada). El repositorio ocupa 81,0 GB en disco repartidos en 11 shards, con el `lm_head` y la torre de visión almacenados a 6 bits. Esta cuantización reduce el peso del modelo lo suficiente como para caber en un sistema de memoria unificada de gama workstation, algo imposible con los pesos en BF16 originales.
+La propuesta de valor de esta cuantización es clara: permite servir un modelo multimodal de gran tamaño en hardware de escritorio de gama alta (un solo nodo GB10) reduciendo el peso en disco a 81 GB, frente a los aproximadamente 250 GB que ocuparían los pesos en BF16. El modelo base está orientado a automatización de flujos de trabajo, razonamiento sobre documentos profesionales, análisis cuantitativo y tareas legales, con soporte nativo de imagen, vídeo y texto.
 
-El interés actual de esta variante radica en que demuestra la viabilidad de desplegar un MoE multimodal de 124B en hardware de escritorio de memoria unificada, manteniendo la torre de visión completa (977 tensores verificados) y el pipeline image-text-to-text operativo. Es relevante para desarrolladores que quieran evaluar el modelo original sin acceso a clústeres multi-GPU.
+Es relevante ahora porque combina tres tendencias: arquitecturas MoE eficientes con atención híbrida (KDA + MLA), soporte multimodal nativo y formatos de cuantización de nueva generación (EXL3) que hacen viable el despliegue local de modelos de escala 100B+. La licencia MIT del modelo base facilita su adopción comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Hybrid-linear MoE (35 capas KDA + 7 capas Gated MLA, ratio 5:1), con torre de visión |
-| Parámetros totales | 124B (modelo original); 40.500.638.816 parámetros en el checkpoint cuantizado |
-| Parámetros activos | 5,5B |
-| Longitud de contexto | 262.144 tokens (256K, según la receta de SGLang) |
-| Tipos de cuantización | EXL3 5,0 bpw para el LM; 6 bits para `lm_head`; 6 bits para la torre de visión (162 tensores cuantizados + 329 sin cuantizar); codebook `mul1` |
+| Arquitectura | Hybrid-linear MoE (bailing_moe_v3_vl): 35 capas KDA + 7 capas Gated MLA (proporción 5:1), 2 capas densas |
+| Parametros totales | 124B (modelo base); 40.500.638.816 tensores contados en safetensors de esta cuantización |
+| Parametros activos | 5.5B por token |
+| Longitud de contexto | 1M tokens (config modificada en esta cuantización); receta recomendada de 256K en SGLang |
+| Tipos de cuantizacion | EXL3 trellis 5.0 bpw para el LM, 6 bits para lm_head, 6 bits para el vision tower (162 tensores cuantizados + 329 sin cuantizar), codebook mul1 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (EXL3 / exllamav3, `custom_code`, requiere `trust_remote_code`) |
-
-Otros datos técnicos del modelo original: 2 capas densas, 512 expertos enrutados, 1 experto compartido, 8 expertos activados, 32 cabezas de atención, hidden size 2560, tamaño intermedio de experto 768, tamaño intermedio denso 6144, vocabulario de 157.184 tokens.
+| Formato de pesos | safetensors (EXL3 / exllamav3), 11 shards, 81.0 GB en disco |
 
 ## Arquitectura y entrenamiento
 
-El modelo original emplea una arquitectura híbrida que combina capas de atención lineal KDA (Kimi Delta Attention) con capas de atención Gated MLA en proporción 5:1 (35 capas KDA frente a 7 capas Gated MLA), más 2 capas densas. El componente MoE cuenta con 512 expertos enrutados, 1 experto compartido y 8 expertos activados por token, lo que resulta en 5,5B parámetros activos sobre un total de 124B. La torre de visión forma parte de la arquitectura nativa multimodal, no es un adaptador añadido, y el pipeline declarado es image-text-to-text con soporte de vídeo mediante el tipo de mensaje `video_url`.
+El modelo base emplea una arquitectura híbrida que combina capas de atención lineal KDA (Kimi Delta Attention, 35 capas) con capas de atención Gated MLA (Multi-head Latent Attention, 7 capas) en proporción 5:1, más dos capas densas. El componente MoE cuenta con 512 expertos enrutados, 1 experto compartido y 8 expertos activados por token. La dimensión oculta es 2560, con tamaño intermedio de experto de 768 y tamaño intermedio denso de 6144, 32 cabezas de atención y un vocabulario de 157.184 tokens. Esta configuración permite un ratio de activación de apenas el 4,4% de los parámetros totales, lo que reduce drásticamente el coste de inferencia por token.
 
-El modelo soporta decodificación especulativa MTP (NEXTN), integrada en la imagen de SGLang recomendada, y dispone de parsers automáticos de razonamiento y de tool calling (`ling3`) resueltos desde la plantilla de chat. La cuantización EXL3 utiliza los parámetros de calibración por defecto del conversor y el codebook `mul1`; el autor verificó 254.443 tensores en el índice de shards, 61.938 entradas de módulo en `quantization_config.json` y la presencia de los 977 tensores de visión. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
+El modelo base comparte arquitectura multimodal nativa con Ling-3.0-flash-VL e incorpora un vision tower que procesa imágenes y vídeo. La model card original menciona soporte de decodificación especulativa MTP (NEXTN) en SGLang, parsers automáticos de razonamiento y tool calling (parser `ling3`), y un modo de pensamiento activable mediante `enable_thinking`. No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. La cuantización EXL3 fue realizada por cbert33 con los parámetros por defecto del conversor, sin calibración personalizada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: procesa entradas de imagen, vídeo y texto en el mismo pipeline (`image-text-to-text`).
-- Modo de razonamiento explícito (`enable_thinking`), activable mediante `chat_template_kwargs`, con parser de razonamiento dedicado.
-- Tool calling / function calling con parser automático `ling3` y compatibilidad con el formato de la API de chat completions.
-- Automatización de flujos de trabajo y tareas de terminal (evaluado en Terminal-Bench 4.0 y AutomationBench-AA).
-- Razonamiento sobre documentos profesionales: análisis cuantitativo de datos y trabajo legal (evaluado en Harvey LAB-AA y GDP.pdf).
-- Capacidades multilingües: no disponible (no se especifican idiomas en la información).
-- Soporte de decodificación especulativa MTP (NEXTN) para acelerar la inferencia en SGLang.
-- Integración con SGLang y con una build específica de vLLM (`vllm-ling-v3`).
+- Generación de texto y razonamiento multi-paso, con modo de pensamiento activable mediante etiquetas think y el parámetro `enable_thinking`.
+- Comprensión de imágenes y vídeo de forma nativa (pipeline image-text-to-text), con entrada vía `image_url` y `video_url`.
+- Razonamiento sobre documentos profesionales: análisis de PDFs, informes financieros y documentación legal.
+- Automatización de flujos de trabajo (workflow automation), con mejora notable respecto a la versión anterior según la model card.
+- Análisis cuantitativo de datos y tareas de tipo terminal (Terminal-Bench).
+- Soporte de tool calling / function calling con parser dedicado (`ling3`).
+- Capacidades de agente y razonamiento multi-paso.
+- Multilingüismo: no disponible en detalle.
 
 ## Casos de uso
 
-- Automatización de flujos de trabajo administrativos: el modelo está optimizado para workflow automation (61% en AutomationBench-AA), por lo que encaja en pipelines que encadenan lectura de documentos, extracción de datos y ejecución de acciones con tool calling.
-- Análisis de documentos profesionales con imágenes: gracias a la torre de visión nativa y a la ventana de 256K tokens, puede procesar contratos, informes escaneados o tablas complejas en una sola pasada sin trocear el documento.
-- Asistencia legal y revisión de contratos: el 87,7% de criterios superados en Harvey LAB-AA v1.1 lo hace apto para tareas de revisión asistida, siempre con verificación humana dado el bajo all-pass tras el chequeo de alucinaciones (0,8%).
-- Análisis cuantitativo de datos: puede interpretar gráficos, tablas y capturas de hojas de cálculo junto con el texto de contexto para generar resúmenes o validaciones.
-- Agentes de terminal y operaciones: con un 27% de pass rate en Terminal-Bench 4.0, sirve para agentes que ejecutan comandos y validan resultados en entornos controlados, con supervisión.
-- Despliegue en workstation de memoria unificada: esta cuantización concreta permite ejecutar el modelo en un DGX Spark (GB10) para prototipado, demos internas o evaluación comparativa antes de escalar a clúster.
-- Procesamiento de vídeo para descripción o extracción de eventos: el soporte de `video_url` permite resumir grabaciones o extraer información estructurada de secuencias.
+- Automatización de flujos documentales: extracción y razonamiento sobre PDFs profesionales (informes, contratos, estados financieros) aprovechando el contexto extendido de hasta 1M tokens para procesar documentos completos sin fragmentación.
+- Análisis legal asistido: revisión de contratos y verificación de criterios legales, dado el rendimiento reportado en Harvey LAB-AA (87,7% de criterios superados) y el filtro de alucinación de material.
+- Análisis cuantitativo de datos: interpretación de tablas, series temporales y resultados financieros en pipelines de business intelligence.
+- Agente de automatización de terminal: ejecución de tareas de línea de comandos y scripting dentro de entornos controlados, apoyándose en el 27% de pass rate en Terminal-Bench 4.0.
+- Asistente multimodal de atención al cliente: conversaciones multi-turno con entrada de imágenes (capturas, fotos de producto) y contexto largo para historial de cliente.
+- Despliegue local en un único DGX Spark: prototipado e investigación con un modelo de 124B en hardware de escritorio, sin necesidad de clúster multi-GPU.
+- Generación de código y automatización de CI/CD: integración mediante tool calling en pipelines con parsers compatibles con SGLang y vLLM.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por inclusionAI para el modelo original (no para esta cuantización):
+Resultados reportados en la model card del modelo base (inclusionAI/Ling-3.2-air), no de esta cuantización concreta:
 
-| Benchmark | Ling-3.2-air | Predecesor (Ling-3.0-flash-VL) |
+| Benchmark | Ling-3.0-flash-VL (predecesor) | Ling-3.2-air |
 |---|---|---|
-| Artificial Analysis Intelligence Index v5.0.1 | 23 | no disponible |
-| AutomationBench-AA | 61% | 15,7% |
-| GDP.pdf (all-pass) | 16% | 8,4% |
-| AA-Briefcase v1.1 (Elo) | 1340 | 987 |
-| Terminal-Bench 4.0 (pass rate) | 27% | 0% |
-| Harvey LAB-AA v1.1 (criterion pass) | 87,7% | no disponible |
-| Harvey LAB-AA v1.1 (all-pass, antes de chequeo de alucinación) | 8,3% | no disponible |
-| Harvey LAB-AA v1.1 (all-pass, tras chequeo de alucinación) | 0,8% | no disponible |
+| AutomationBench-AA | 15.7% | 61% |
+| GDP.pdf (all-pass) | 8.4% | 16% |
+| AA-Briefcase v1.1 (Elo) | 987 | 1340 |
+| Terminal-Bench 4.0 (pass rate) | 0% | 27% |
+| Artificial Analysis Intelligence Index v5.0.1 | no disponible | 23 |
+| Harvey LAB-AA v1.1 (criterios) | no disponible | 87.7% |
+| Harvey LAB-AA v1.1 (all-pass, pre-check) | no disponible | 8.3% |
+| Harvey LAB-AA v1.1 (all-pass, post-check) | no disponible | 0.8% |
 
-No se han publicado resultados de benchmarks específicos para la cuantización EXL3 5,0 bpw; los datos anteriores corresponden al modelo base en su precisión original.
+No se han publicado resultados de benchmarks específicos para la versión cuantizada EXL3 5.0 bpw en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 81,0 GB de pesos en disco; el autor confirma que cabe en un DGX Spark GB10 con unos 103 GB de memoria unificada utilizables.
-- GPU recomendadas para el modelo original: 4× H20-3e o H200 (141 GB por GPU) con `--tp 4` para 256K de contexto; 4× B300/GB300 (Blackwell); en tarjetas de 80 GB (H100/H800) se requiere `--tp 8`.
-- Consumer GPU: esta cuantización no cabe en GPUs de consumo convencionales (24 GB o menos); está pensada para memoria unificada de 128 GB. El modelo original en BF16 tampoco cabe en una sola GPU de consumo.
-- Opciones de despliegue: ExLlamaV3 (formato nativo EXL3), SGLang (imagen `lmsysorg/sglang:dev-Ling-3.0-flash-VL`, recomendada para el modelo original), vLLM mediante la build `inclusionAI/vllm-ling-v3`. Para esta cuantización concreta, el formato EXL3 implica ExLlamaV3 como vía principal.
-- Latencia y throughput: no disponible. El modelo original admite decodificación especulativa NEXTN en SGLang, que reduce la latencia de decodificación, pero no se publican cifras concretas.
+- VRAM estimada: 81 GB de pesos en disco; aproximadamente 103 GB de memoria utilizable en un GB10, por lo que encaja con margen ajustado para contexto corto y algo de KV cache.
+- GPU recomendadas: DGX Spark (GB10, 128 GB unificados) como objetivo principal. Para el modelo base sin cuantizar, la receta oficial recomienda 4× H20-3e/H200 (141 GB) o nodos Blackwell B300/GB300, o 8× H100/H800 en configuraciones de 80 GB.
+- Cabe en consumer GPU: no en GPU de consumo convencionales (RTX 4090 de 24 GB). Solo en sistemas con memoria unificada grande como el GB10 o en configuraciones multi-GPU.
+- Opciones de despliegue: ExLlamaV3 (formato nativo EXL3), SGLang (imagen `lmsysorg/sglang:dev-Ling-3.0-flash-VL`), vLLM (fork `inclusionAI/vllm-ling-v3`). llama.cpp y Ollama no soportan EXL3 de forma nativa.
+- Latencia y throughput: no disponibles para esta cuantización. El modelo base se beneficia de decodificación especulativa MTP (NEXTN) en SGLang, que reduce la latencia por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parámetros totales / activos | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Ling-3.2-air (original) | 124B | 5,5B | 256K | MIT | Multimodal nativo, MoE híbrido KDA/MLA |
-| Ling-3.0-flash-VL | no disponible | no disponible | no disponible | no disponible | Predecesor directo, misma arquitectura multimodal |
-| Ling-3.2-air EXL3 5bpw (esta ficha) | 40,5B en checkpoint cuantizado | 5,5B | 256K | MIT | Cuantización para DGX Spark, torre de visión a 6 bits |
+| Ling-3.2-air (EXL3 5.0 bpw, este repo) | 124B / 5.5B | 1M (config modificada) | MIT | safetensors EXL3 | Cuantización para DGX Spark |
+| Ling-3.2-air (original) | 124B / 5.5B | hasta 256K en receta SGLang | MIT | safetensors BF16 | Pesos completos, requiere multi-GPU |
+| Ling-3.0-flash-VL | no disponible | no disponible | no disponible | no disponible | Predecesor arquitectónico |
+| Alternativas MoE multimodales de escala similar | no disponible | no disponible | no disponible | no disponible | Sin datos verificables en la información proporcionada |
 
-No se dispone en la información proporcionada de comparaciones con modelos de otros fabricantes de la misma categoría (tamaño o tarea).
+No se dispone de datos suficientes para comparar con modelos de terceros de forma rigurosa en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación material: el all-pass de Harvey LAB-AA cae del 8,3% al 0,8% tras aplicar el chequeo de alucinaciones, lo que indica que el modelo produce con frecuencia contenido plausible pero incorrecto en tareas legales; requiere verificación humana obligatoria.
-- La cuantización a 5,0 bpw introduce pérdida de precisión respecto al modelo original; no se han publicado evaluaciones que cuantifiquen esa degradación.
-- La torre de visión se almacena a 6 bits con 329 tensores sin cuantizar, lo que puede afectar tareas de percepción fina (OCR de baja resolución, detalles pequeños).
-- Idiomas soportados no documentados: no se puede garantizar un rendimiento adecuado fuera del inglés o el chino sin evaluación previa.
-- El checkpoint requiere `trust_remote_code` y código personalizado (`bailing_moe_v3_vl`), lo que implica ejecutar código del repositorio; conviene auditar el código antes de usarlo en producción.
-- El soporte de esta cuantización en motores de inferencia distintos de ExLlamaV3 no está documentado.
-- Aunque la licencia del modelo base es MIT, el uso comercial de esta cuantización concreta debe verificarse contra los términos del modelo original y las licencias de las herramientas utilizadas en la conversión.
-- El número de descargas (35) y likes (2) es muy bajo, lo que sugiere poca validación comunitaria de esta cuantización específica.
+- La cuantización a 5.0 bpw introduce pérdida de precisión respecto al modelo base; no se han publicado evaluaciones que cuantifiquen esa degradación.
+- El ajuste de contexto a 1M tokens es una modificación de configuración por parte del cuantizador, no una capacidad validada oficialmente; el modelo base recomienda 256K en SGLang.
+- Riesgo de alucinación documentado: el propio modelo base reporta una caída del all-pass en Harvey LAB-AA del 8,3% al 0,8% tras aplicar el filtro de alucinación de material, lo que indica una tasa elevada de fabricación de contenido en tareas legales.
+- Idiomas soportados no documentados; el comportamiento multilingüe no está garantizado fuera de los idiomas de entrenamiento.
+- El despliegue en GB10 deja poco margen de memoria (81 GB de pesos sobre ~103 GB utilizables), lo que limita el tamaño de KV cache y el contexto efectivo en producción.
+- Requiere `trust_remote_code=True` y código personalizado (`bailing_moe_v3_vl`), con los riesgos de seguridad asociados.
+- La licencia MIT del modelo base permite uso comercial, pero conviene verificar las condiciones del vision tower y de los datos de entrenamiento originales.
+- El soporte en vLLM requiere un fork específico (`vllm-ling-v3`), lo que puede retrasar actualizaciones de seguridad y compatibilidad.
 
 ## Enlaces
 
 - Repositorio de la cuantización: https://huggingface.co/cbert33/Ling-3.2-Air-EXL3-5bpw-Single-DGX
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-air
-- Modelo en ModelScope: https://www.modelscope.cn/models/inclusionAI/Ling-3.2-air
 - Organización en Hugging Face: https://huggingface.co/inclusionAI
-- Predecesor: https://huggingface.co/inclusionAI/Ling-3.0-flash-VL
-- Build de vLLM para Ling: https://github.com/inclusionAI/vllm-ling-v3
-- Imagen de SGLang recomendada: `lmsysorg/sglang:dev-Ling-3.0-flash-VL` (Docker Hub)
+- ModelScope del modelo base: https://www.modelscope.cn/models/inclusionAI/Ling-3.2-air
+- Predecesor arquitectónico: https://huggingface.co/inclusionAI/Ling-3.0-flash-VL
+- Fork de vLLM para Ling: https://github.com/inclusionAI/vllm-ling-v3
+- Imagen SGLang: `lmsysorg/sglang:dev-Ling-3.0-flash-VL` (Docker Hub)

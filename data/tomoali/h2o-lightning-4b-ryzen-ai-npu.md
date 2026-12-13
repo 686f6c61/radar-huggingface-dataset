@@ -2,115 +2,123 @@
 
 ## Resumen
 
-H2O-Lightning-4B es un modelo de decisión de 4.000 millones de parámetros desarrollado por H2O.ai, afinado a partir de Qwen/Qwen3.5-4B. No está pensado para generar texto libre, sino para responder preguntas cerradas sobre texto e imágenes: sí/no, elección entre opciones, puntuaciones y localización de elementos mediante cajas delimitadoras (bounding boxes). Esta ficha describe la conversión no oficial publicada por Tomoali para ejecutar el modelo sobre la NPU XDNA 2 de los procesadores AMD Ryzen AI, empleando ONNX Runtime GenAI y Ryzen AI Software 1.9.0.
+H2O-Lightning-4B para la NPU AMD Ryzen AI es una conversión no oficial del modelo h2oai/h2o-lightning-4b de H2O.ai, un modelo de decisión de 4.000 millones de parámetros diseñado para responder preguntas cerradas (sí/no, elección múltiple, puntuación y cajas delimitadoras) sobre texto e imágenes. Esta versión, publicada por el usuario Tomoali, reempaqueta el modelo base para ejecutarse sobre la NPU XDNA 2 integrada en los procesadores AMD Ryzen AI, empleando ONNX Runtime GenAI y el stack Ryzen AI Software 1.9.0.
 
-La conversión cuantiza el modelo de lenguaje a int4 asimétrico (k_quant en bloques de 128) y exporta el codificador visual a la NPU, con un total de 5,42 GB distribuidos en 42 archivos. El repositorio de Hugging Face contiene únicamente los artefactos ONNX y el manifiesto; los pesos oficiales, el tokenizador y el shim se descargan aparte mediante los scripts del repositorio de GitHub.
+El interés de esta ficha radica en que demuestra la viabilidad de ejecutar un modelo multimodal de 4B con cuantización int4 asimétrica directamente en la NPU de un portátil, sin GPU dedicada, con latencias competitivas frente a una referencia en CPU con pesos BF16. El repositorio ocupa 12,4 GB, aunque los artefactos NPU suman 5,42 GB en 42 ficheros (4,81 GB para el modelo de lenguaje y 0,61 GB para el codificador visual).
 
-Su relevancia radica en que permite ejecutar un modelo multimodal de decisión en hardware de consumo con NPU integrada, sin GPU dedicada, con latencias medidas muy inferiores a la referencia en PyTorch sobre CPU (por ejemplo, 15,5 s frente a 158,9 s en capturas de 1920×1080). Es un artefacto de nicho, ligado a Windows 11 y a una versión concreta del SDK de AMD.
+La relevancia actual es doble: por un lado, valida el ecosistema Ryzen AI para inferencia local de modelos de decisión; por otro, ofrece un caso práctico de cuantización int4 con k_quant en bloques de 128 sobre una arquitectura multimodal, con métricas de precisión y latencia medidas sobre hardware real.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (modelo de lenguaje + codificador visual), exportado a ONNX para NPU XDNA 2 |
-| Parametros totales | 4B (modelo base h2oai/h2o-lightning-4b) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 4.096 tokens por lectura (prompt head en NPU) |
-| Tipos de cuantizacion | int4 asimétrico k_quant, bloques de 128; cabeza de cajas en float32 |
+| Arquitectura | Transformer multimodal (modelo de lenguaje + codificador visual), exportado a ONNX y ejecutado con ONNX Runtime GenAI 0.14.1 |
+| Parámetros totales | 4B (heredados del modelo base h2oai/h2o-lightning-4b) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | hasta 4.096 tokens por lectura en la NPU (modo one-way) |
+| Tipos de cuantización | int4 asimétrica k_quant en bloques de 128 (modelo de lenguaje); BF16 para la tabla de embeddings y el codificador visual |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (con componentes MIT de AMD para el codificador visual) |
-| Formato de pesos | ONNX (onnxruntime-genai), int4 para el LM y el codificador visual |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (onnxruntime-genai), con manifest.json y hashes SHA256 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal de H2O.ai afinado desde Qwen/Qwen3.5-4B, especializado como modelo de decisión: responde preguntas de sí/no, selección múltiple, puntuación y localización espacial. La conversión de Tomoali mantiene la estructura del modelo pero la adapta al runtime de NPU: el modelo de lenguaje usa cuantización int4 asimétrica en bloques de 128, incluida la prompt head, exportada con el builder de ONNX Runtime GenAI 0.14.1 desde PyPI. Las constantes de normalización y decaimiento se restauran a float32 antes de la exportación.
+El modelo base es un transformer multimodal de 4B parámetros que combina un modelo de lenguaje con un codificador visual. Esta conversión mantiene la arquitectura pero sustituye el backend de inferencia: el modelo de lenguaje se exporta con el builder de ONNX Runtime GenAI 0.14.1 en int4 asimétrica k_quant con bloques de 128, incluyendo el prompt head, y las constantes de normalización y decaimiento se restauran a float32 antes de la exportación. El codificador visual deriva de amd/Qwen3.5_4B_rai_1.9.0_npu, cuyos 297 pesos visuales son idénticos bit a bit a los de h2o-lightning-4b.
 
-El codificador visual deriva del export de AMD `amd/Qwen3.5_4B_rai_1.9.0_npu`, cuyos 297 pesos visuales son idénticos bit a bit a los de h2o-lightning-4b. Las imágenes se rellenan con sus propios grupos de parches; la interpolación posicional y el cos/sin rotatorio se ejecutan en CPU con frecuencias en float32 de referencia. Por encima de 8.192 parches, se recurre al codificador oficial en PyTorch sobre CPU. La fusión de tokens de Ryzen AI 1.9.0 ejecuta las lecturas de prompt y de tokens de caja en la NPU, compartiendo buffers de pasado y presente en memoria de NPU. Esta versión es de lectura unidireccional; la bidireccional requiere la etiqueta `rai-1.8.0` con Ryzen AI Software 1.8.0. No se detallan en la información disponible los datos de entrenamiento, el número de tokens ni si hubo RLHF o DPO.
+La innovación técnica principal es el uso de token fusion de Ryzen AI 1.9.0, que ejecuta las lecturas de prompt y de tokens de caja directamente en la NPU, compartiendo buffers entre pasado y presente en memoria NPU. La CPU conserva la tabla de embeddings original en BF16 y convierte solo las filas permitidas por la gramática de cajas a float32 para el scoring. El modo de lectura es one-way (las lecturas bidireccionales requieren la etiqueta rai-1.8.0 con Ryzen AI 1.8.0). Para imágenes de más de 8.192 parches, el codificador oficial en PyTorch se ejecuta en CPU. No se dispone de información sobre el dataset de entrenamiento ni sobre el proceso de alineación (RLHF/DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Respuesta a preguntas de sí/no sobre texto e imágenes.
-- Selección entre opciones (choice questions).
-- Puntuación (score questions) con salida calibrada.
-- Localización de elementos mediante cajas delimitadoras (box questions) con IoU medible.
-- Procesamiento de imágenes de hasta 8.192 parches en NPU (y superiores en CPU).
-- Procesamiento de capturas de pantalla de escritorio y de herramientas ofimáticas y de TI.
-- Ejecución local en NPU sin GPU dedicada.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se documentan capacidades multilingües ni modo de pensamiento explícito.
+- Respuesta a preguntas de decisión cerrada: sí/no, elección múltiple, puntuación y cajas delimitadoras sobre texto e imágenes.
+- Procesamiento multimodal de imágenes con codificador visual en NPU para 1.024, 4.096 y 8.192 parches.
+- Respuesta a preguntas de presencia y localización de elementos en capturas de pantalla e interfaces.
+- Puntuación de confianza (probabilidades de presencia) para tareas de verificación.
+- Ejecución local en NPU sin GPU dedicada, con API compatible con `/v1/systemone`.
+- Soporte de gramática de cajas para restringir la generación de coordenadas.
+- No se documenta soporte de tool calling, agentes multi-paso ni modo thinking en la información disponible.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Automatización de pruebas de interfaz: el modelo responde preguntas de sí/no y localiza elementos sobre capturas de pantalla, lo que permite verificar si un botón aparece, si un texto es correcto o dónde está un control concreto, con IoU ≥ 0,5 en 50 de 54 elementos visibles.
-- Asistentes de soporte sobre documentación web: con 1.081 de 1.105 respuestas correctas en 100 capturas de páginas públicas y de oficina, sirve para responder consultas cerradas sobre contenido visual de páginas.
-- Moderación y clasificación de imágenes: las preguntas de elección y puntuación permiten clasificar capturas según criterios predefinidos sin generar texto libre.
-- Extracción de datos de formularios y herramientas internas: las 78 pantallas de herramientas ofimáticas y de TI del conjunto de prueba muestran un rendimiento de 839/853 aciertos, adecuado para validación de formularios.
-- Despliegue en portátiles y equipos de sobremesa con Ryzen AI: al ejecutarse en NPU con 7,4 GB de memoria privada del worker y 4,3 GB del motor, encaja en equipos de 32 GB sin GPU dedicada.
-- Verificación visual en pipelines de CI: la API `/v1/systemone` en `http://127.0.0.1:8741` permite integrar el modelo como servicio local en pruebas automatizadas de regresión visual.
-- Análisis de accesibilidad: la localización de cajas y la presencia con Brier 0,033 permiten comprobar la disposición de elementos en interfaces.
+- Automatización de pruebas de interfaz de usuario: el modelo puede responder preguntas de presencia y localización de elementos sobre capturas de pantalla (por ejemplo, "¿está el botón de guardar visible?") con IoU medio de 0,843 y mediana de 22,0 s por petición en cajas, lo que permite validar regresiones visuales en pipelines de QA.
+- Asistentes de accesibilidad para lectura de pantalla: dado que responde preguntas cerradas sobre texto e imágenes en 1.024-8.192 parches, puede describir si un elemento está presente o dónde se encuentra en la interfaz para usuarios con discapacidad visual.
+- Moderación de contenido visual ligera: el modelo puede clasificar imágenes o capturas como aptas o no mediante preguntas de sí/no, ejecutándose en la NPU de un portátil sin enviar datos a la nube.
+- Extracción de información de documentos escaneados: con preguntas de elección múltiple y puntuación sobre imágenes, puede identificar campos, casillas marcadas o valores en formularios digitalizados.
+- Verificación de capturas en soporte técnico: el modelo puede responder si una pantalla de error muestra un mensaje concreto o si un elemento de menú está presente, con latencias de 7,9 s a 1280×800 y 15,5 s a 1920×1080.
+- Clasificación de imágenes en flujos de trabajo locales: integrado en una herramienta de escritorio, puede etiquetar capturas de herramientas ofimáticas y de TI (mediana de 9,8 s por petición en el conjunto de prueba del autor).
+- Filtrado previo en pipelines de visión: al responder preguntas de sí/no con probabilidades de presencia (Brier 0,033), puede actuar como primera etapa de descarte antes de invocar modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Medido en un Ryzen AI 7 PRO 350 (32 GB, Windows 11 Home build 26300, driver NPU 32.0.20102.4480, Ryzen AI Software 1.9.0, modo de energía Default, CA, unidireccional). La referencia usa los pesos BF16 oficiales en PyTorch sobre CPU a través del mismo shim.
+Los datos proceden de la model card del autor, medidos en un Ryzen AI 7 PRO 350 con 32 GB de RAM, Windows 11 Home build 26300, driver NPU 32.0.20102.4480 y Ryzen AI Software 1.9.0 en modo de energía Default.
 
-| Prueba | Este modelo | Referencia BF16 en CPU |
-|---|---|---|
-| 100 capturas × 12 preguntas (modo `aa`) | 1.081/1.105 correctas | 1.086/1.105 |
-| Grupo 1 / grupo 2 / grupo 3 | 121/126, 121/126, 839/853 | 124/126, 123/126, 839/853 |
-| Misma respuesta que la referencia (texto) | 21/23 | — |
-| Misma respuesta que la referencia (pantalla) | 1.180/1.200 | — |
-| Tiempo mediano, texto | 4,6 s | 15,9 s |
-| Tiempo mediano, 1280×800 | 7,9 s | 45,7 s |
-| Tiempo mediano, 1920×1080 | 15,5 s | 158,9 s |
-| Tiempo mediano, herramientas ofimáticas y TI | 9,8 s | 56,4 s |
-| Cajas: IoU ≥ 0,5 | 50/54 | 50/54 |
+| Métrica | Versión NPU (int4) | Referencia (BF16 en CPU PyTorch) |
+|---|---:|---:|
+| Precisión en 1.105 preguntas de pantalla (modo `aa`) | 1.081/1.105 | 1.086/1.105 |
+| Grupo 1 (126 preguntas) | 121/126 | 124/126 |
+| Grupo 2 (126 preguntas) | 121/126 | 123/126 |
+| Grupo 3 (853 preguntas) | 839/853 | 839/853 |
+| Coincidencia con referencia en 23 preguntas de texto | 21/23 | — |
+| Coincidencia con referencia en 1.200 preguntas de pantalla | 1.180/1.200 | — |
+| Mediana de tiempo, texto | 4,6 s | 15,9 s |
+| Mediana de tiempo, 1280×800 | 7,9 s | 45,7 s |
+| Mediana de tiempo, 1920×1080 | 15,5 s | 158,9 s |
+| Mediana de tiempo, herramientas ofimáticas/TI | 9,8 s | 56,4 s |
+| Cajas: IoU ≥ 0,5 en 54 elementos visibles | 50/54 | 50/54 |
 | Cajas: IoU medio | 0,843 | 0,859 |
 | Cajas: Brier de presencia | 0,033 | 0,020 |
-| Cajas: tiempo mediano | 22,0 s | 132,1 s |
-| Modo Turbo, tres peticiones 1280×800 | 7,7–8,0 s | 8,0–8,3 s (Default) |
+| Cajas: mediana de tiempo por petición | 22,0 s | 132,1 s |
 
-Memoria privada: worker de NPU 7,4 GB y motor 4,3 GB tras el arranque; en conjunto, motor, worker y shim alcanzan 13,4 GB en el pico durante las 126 peticiones. El servidor está listo 31 segundos tras el primer arranque y 24 segundos en los siguientes.
+| Métrica de memoria (bytes privados) | Runtime anterior (`86690d7`) | Runtime actualizado (`734fb03`) |
+|---|---:|---:|
+| Mediana de tiempo por petición (cajas) | 20,90 s | 16,86 s |
+| Bytes privados del motor al arrancar | 4,20–4,21 GB | 2,92 GB |
+| Pico combinado durante peticiones de cajas | 13,20 GB | 12,13 GB |
+
+En modo Turbo (`xrt-smi configure --pmode turbo`), tres peticiones a 1280×800 tardaron 7,7–8,0 s frente a 8,0–8,3 s en Default. La mediana de latencia en cajas mejoró un 19,4% con el runtime actualizado en 22 capturas de pantalla.
 
 ## Requisitos de hardware
 
-- NPU XDNA 2 en un procesador AMD Ryzen AI con Windows 11 y el driver correspondiente.
-- Ryzen AI Software 1.9.0, que crea un entorno virtual de Python.
-- Memoria: worker de NPU 7,4 GB y motor 4,3 GB; pico conjunto de 13,4 GB con el shim. Se recomienda un equipo de 32 GB.
-- No requiere GPU dedicada; el cómputo principal ocurre en la NPU.
-- Despliegue mediante los scripts `setup.ps1` y `serve.ps1` del repositorio de GitHub, que levantan un servidor compatible con la API `/v1/systemone` en `http://127.0.0.1:8741`.
-- Opciones de despliegue alternativas (vLLM, llama.cpp, Ollama, TGI): no disponibles para este artefacto, que depende del runtime de Ryzen AI.
-- Latencia mediana: 4,6 s (texto), 7,9 s (1280×800), 15,5 s (1920×1080), 9,8 s (herramientas), 22,0 s (cajas). El modo Turbo reduce ligeramente los tiempos en 1280×800.
-- Tamaño del repositorio: 12,4 GB; artefactos NPU: 5,42 GB en 42 archivos (4,81 GB de lenguaje + 0,61 GB de visión).
+- NPU AMD XDNA 2 integrada en procesadores Ryzen AI con driver instalado; el autor midió sobre un Ryzen AI 7 PRO 350 con 32 GB de RAM.
+- Sistema operativo: Windows 11 (build 26300 en las pruebas).
+- Software: Ryzen AI Software 1.9.0, que crea un entorno virtual de Python, y los scripts del repositorio de GitHub.
+- Memoria: 7,4 GB de bytes privados del worker NPU y 4,3 GB del motor tras el arranque; pico combinado de 12,13 GB durante peticiones de cajas.
+- Almacenamiento: 5,42 GB para los artefactos NPU (42 ficheros); el repositorio completo ocupa 12,4 GB.
+- No requiere GPU dedicada; no se documenta compatibilidad con CUDA, ROCm ni otras NPU.
+- Despliegue mediante el servidor incluido en el repositorio (`serve.ps1`), que expone la API `/v1/systemone` en `http://127.0.0.1:8741`.
+- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: medianas de 4,6 s (texto), 7,9 s (1280×800), 15,5 s (1920×1080) y 22,0 s (cajas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| H2O-Lightning-4B (NPU, esta ficha) | 4B | 4.096 tokens por lectura | Decisión multimodal en NPU XDNA 2 | Apache 2.0 | ONNX para Ryzen AI 1.9.0 |
-| h2oai/h2o-lightning-4b | 4B | no disponible | Decisión multimodal en BF16 | Apache 2.0 | Pesos originales en Hugging Face |
-| amd/Qwen3.5_4B_rai_1.9.0_npu | 4B | no disponible | Export de Qwen3.5 para NPU Ryzen AI | no disponible | ONNX para Ryzen AI 1.9.0 |
-| Qwen/Qwen3.5-4B | 4B | no disponible | Modelo generativo base | no disponible | Pesos originales en Hugging Face |
+| h2o-lightning-4b-ryzen-ai-npu (esta ficha) | 4B | 4.096 tokens por lectura | Texto + imagen | Apache 2.0 | NPU Ryzen AI, ONNX Runtime GenAI |
+| h2oai/h2o-lightning-4b (modelo base) | 4B | no disponible | Texto + imagen | Apache 2.0 | PyTorch, CPU/GPU |
+| amd/Qwen3.5_4B_rai_1.9.0_npu | 4B | no disponible | Texto + imagen | no disponible | NPU Ryzen AI |
 
-La comparación se limita a la familia de origen; no se dispone de datos de benchmarks de los modelos alternativos en la información proporcionada.
+La comparación con el modelo base es la más directa: comparten arquitectura y pesos, pero esta versión cuantiza a int4 y ejecuta en NPU, con una precisión ligeramente inferior (1.081 frente a 1.086 aciertos sobre 1.105) y latencias entre 3 y 10 veces menores según el caso. El modelo de AMD sirve como referencia del ecosistema NPU, aunque no se dispone de sus especificaciones completas.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: el autor la etiqueta explícitamente como no oficial y remite al archivo `NOTICE`.
-- Dependencia estricta de Windows 11, un procesador Ryzen AI con NPU XDNA 2, su driver y Ryzen AI Software 1.9.0; no es portable a otros runtimes.
-- Esta versión es de lectura unidireccional; la bidireccional exige la etiqueta `rai-1.8.0` con Ryzen AI Software 1.8.0.
-- Contexto limitado a 4.096 tokens por lectura.
-- El modelo es de decisión, no generativo: no produce texto libre ni razonamiento abierto.
-- No se documentan sesgos conocidos, riesgos de alucinación ni cobertura idiomática; los idiomas figuran como no disponibles.
-- El codificador visual funciona en NPU hasta 8.192 parches; por encima se ejecuta en CPU con PyTorch, con la penalización de latencia correspondiente.
-- La licencia Apache 2.0 permite uso comercial, pero los componentes de AMD están bajo MIT y Ryzen AI Software se instala bajo su propia licencia de AMD; conviene revisar `NOTICE` y `LICENSE-AMD`.
-- El rendimiento medido corresponde a un único equipo (Ryzen AI 7 PRO 350) y puede variar en otros modelos de NPU.
-- El repositorio tiene 38 descargas y 0 likes, lo que indica validación comunitaria escasa.
+- Conversión no oficial: el autor la etiqueta explícitamente como "unofficial"; no está respaldada por H2O.ai ni por AMD.
+- Solo ejecuta en Windows 11 sobre NPU XDNA 2 con Ryzen AI Software 1.9.0; no hay soporte para otras plataformas.
+- El modo de lectura es one-way; las lecturas bidireccionales requieren la etiqueta rai-1.8.0 y Ryzen AI 1.8.0.
+- Las coordenadas y puntuaciones de confianza pueden variar respecto a la referencia, especialmente para objetivos ausentes.
+- La aceleración es inconsistente para una sola caja por imagen; el autor recomienda desactivar `BOX_PREFIX_CACHE` para leer el prompt completo.
+- Precisión ligeramente inferior al modelo base en el conjunto de prueba (1.081 frente a 1.086 aciertos).
+- Riesgo de alucinación en preguntas abiertas: el modelo está diseñado para preguntas cerradas, no para generación libre.
+- Idiomas soportados no documentados; no se garantiza cobertura multilingüe.
+- Licencia Apache 2.0 permite uso comercial, pero la naturaleza no oficial de la conversión traslada al usuario la responsabilidad de validación.
+- El conjunto de prueba incluye 78 capturas de herramientas ofimáticas y de TI no publicadas, lo que limita la reproducibilidad externa de las métricas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tomoali/h2o-lightning-4b-ryzen-ai-npu
-- Repositorio de código y configuración: https://github.com/tomhda/h2o-lightning-4b-ryzen-ai-npu
-- Modelo base: https://huggingface.co/h2oai/h2o-lightning-4b
-- Export visual de AMD: https://huggingface.co/amd/Qwen3.5_4B_rai_1.9.0_npu
-- Modelo de origen de Qwen: https://huggingface.co/Qwen/Qwen3.5-4B
-- Documentación de instalación de Ryzen AI Software: https://ryzenai.docs.amd.com/en/latest/inst.html
+- [Hugging Face: Tomoali/h2o-lightning-4b-ryzen-ai-npu](https://huggingface.co/Tomoali/h2o-lightning-4b-ryzen-ai-npu)
+- [Modelo base: h2oai/h2o-lightning-4b](https://huggingface.co/h2oai/h2o-lightning-4b)
+- [Repositorio GitHub: h2o-lightning-4b-ryzen-ai-npu](https://github.com/tomhda/h2o-lightning-4b-ryzen-ai-npu)
+- [Documentación: how-it-works.md](https://github.com/tomhda/h2o-lightning-4b-ryzen-ai-npu/blob/main/docs/how-it-works.md)
+- [Documentación en japonés: how-it-works.md](https://github.com/tomhda/h2o-lightning-4b-ryzen-ai-npu/blob/main/docs/ja/how-it-works.md)
+- [Commit del runtime actualizado](https://github.com/tomhda/h2o-lightning-4b-ryzen-ai-npu/commit/734fb0387b487ddd7ae6fa9c9abe7c8e9a25afbc)
+- [Codificador visual: amd/Qwen3.5_4B_rai_1.9.0_npu](https://huggingface.co/amd/Qwen3.5_4B_rai_1.9.0_npu)
+- [Ryzen AI Software 1.9.0: guía de instalación](https://ryzenai.docs.amd.com/en/latest/inst.html)

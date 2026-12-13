@@ -2,107 +2,104 @@
 
 ## Resumen
 
-Kenzan-Venus-Audio-8B-PinGrid-GGUF es una cuantización GGUF del modelo inclusionAI/Realtime-Venus, publicada por el usuario kabcnd bajo el paraguas del proyecto Kenzan. El modelo base es un derivado de Qwen3-8B orientado a audio nativo y tool calling, y esta versión concreta extrae el núcleo de 36 capas del transformer (4096×12288, GQA 32/8, rope.freq_base = 1000000.0) y lo empaqueta en un único fichero GGUF de 5,68 GiB pensado para ejecutarse en un Mac mini con Apple Silicon y 16 GB de memoria unificada.
+Kenzan-Venus-Audio-8B-PinGrid-GGUF es una cuantizacion GGUF del modelo base inclusionAI/Realtime-Venus, publicada por el usuario kabcnd. El modelo original es un sistema omni (texto y audio) construido sobre un nucleo Qwen3-8B de 36 capas; esta version extrae ese nucleo, conserva los tokens de audio y anade los componentes de sintesis de voz (token2wav) para ofrecer conversacion full-duplex. El resultado es un paquete de 5,68 GiB para el modelo de lenguaje mas 1,15 GiB de modulos de audio, pensado para caber en equipos Apple Silicon de 16 GB de memoria unificada.
 
-La propuesta principal es ofrecer un modelo "audio-native omni core" con soporte de function calling en hardware de consumo, algo poco habitual en modelos de 8B con capacidades de audio. El autor reporta 55/60 (91,67%) en BFCL-Lite-60 y 50/50 (100%) en llamadas `tool_calls` en formato OpenAI estricto, lo que sitúa al modelo como una opción interesante para agentes locales con herramientas.
+La modificacion principal del autor no es solo la cuantizacion: se ha horneado una compuerta ortogonal Ridge (w_delta) directamente en output.weight en Q6_K, con el objetivo de mejorar la adherencia al tool calling. Segun la model card, esto eleva el resultado en BFCL-Lite-60 de 55/60 (91,67%) a 60/60 (100%), con especial mejora en deteccion de irrelevancia (FPR de 40% a 0%) y en llamadas paralelas/secuenciales. La perplexity se mantiene practicamente identica (9,2315 frente a 9,2313), lo que sugiere que la compuerta no degrada la modelizacion del lenguaje.
 
-El repositorio incluye además el tokenizador de audio `token2wav/` (1,15 GiB) con los ficheros `campplus.onnx`, `flow.pt`, `hift.pt` y `speech_tokenizer_v2_25hz.onnx` para síntesis de voz full-duplex, junto con una plantilla Jinja (`venus_tool.jinja`) que fuerza el cumplimiento exacto de nombres de herramientas. La licencia es Apache 2.0 y los idiomas declarados son inglés, chino y ruso.
+El modelo es relevante para desarrolladores que quieran desplegar un asistente de voz con tool calling en hardware de consumo Apple, sin GPU dedicada. La licencia Apache 2.0 y el soporte out-of-the-box en llama.cpp, LM Studio y Ollama facilitan su adopcion. El repo tiene 587 descargas y ningun like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-8B), 36 capas, hidden 4096, FFN 12288, GQA 32/8 cabezas, rope.freq_base 1000000.0 |
-| Parametros totales | 8.189.228.032 (8,19B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 8192 tokens en la receta de despliegue recomendada (`-c 8192`); el máximo nativo del modelo base no se especifica en la información disponible |
-| Tipos de cuantizacion | GGUF PinGrid mixed-precision (mapa en `recipes/tensor_types_venus_tool.txt`); KV cache q4_0; el autor menciona ternario PTQ1_0/PQ2_0 como inspiración pero no confirma su uso en este fichero |
+| Arquitectura | Transformer denso (nucleo Qwen3-8B, 36 capas, 4096x12288, GQA 32/8) + modulos de audio (token2wav) |
+| Parametros totales | 8.189.228.032 (8,19 B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 8192 tokens en la configuracion recomendada (rope.freq_base = 1000000.0) |
+| Tipos de cuantizacion | GGUF mixto PinGrid; output.weight en Q6_K; KV cache q4_0 |
 | Idiomas soportados | en, zh, ru |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (`Kenzan-Venus-Audio-8B-PinGrid-M6-16G.gguf`, 5,68 GiB); tokenizador de audio en ONNX y PyTorch (`token2wav/`) |
+| Formato de pesos | GGUF (5,68 GiB el LLM; 1,15 GiB los modulos token2wav) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una extracción del núcleo LLM de inclusionAI/Realtime-Venus, que a su vez se basa en Qwen3-8B. La arquitectura es un transformer decoder-only estándar con 36 capas, dimensión oculta 4096, FFN de 12288, atención con GQA de 32 cabezas de query y 8 de key/value, y `rope.freq_base = 1000000.0`, lo que habilita contextos largos. El vocabulario es de 151752 tokens e incluye el rango de tokens de audio `151643..151751`.
+El modelo es un transformer denso derivado de Qwen3-8B: 36 capas, dimension de modelo 4096, dimension intermedia 12288, atencion con GQA de 32 cabezas de query y 8 de key/value, y rope.freq_base de 1000000.0. El vocabulario es de 151752 entradas, con los tokens de audio preservados en el rango 151643..151751. Sobre este nucleo, el modelo original inclusionAI/Realtime-Venus incorpora un sistema omni con sintesis de voz full-duplex mediante los componentes campplus.onnx, flow.pt, hift.pt y speech_tokenizer_v2_25hz.onnx, empaquetados en token2wav.
 
-La cuantización PinGrid es una técnica de precisión mixta por tensor, definida en `recipes/tensor_types_venus_tool.txt`, que asigna distintos tipos GGUF a distintas capas y tensores para preservar la calidad en tool calling y audio dentro de un presupuesto de memoria de 16 GB. El autor cita como inspiración el trabajo de Prism ML con Bonsai-2 en cuantización ternaria (PTQ1_0/PQ2_0) y estabilización de fase con Hadamard por bloques, aunque no se especifica si esta versión concreta emplea dichos formatos. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. La innovacion tecnica documentada por el autor de esta cuantizacion es la incorporacion de una compuerta ortogonal Ridge (w_delta) en la capa de salida, calibrada para forzar la adherencia a nombres de herramientas y reducir falsos positivos en deteccion de irrelevancia. Ademas, se incluye una plantilla Jinja (venus_tool.jinja) que refuerza el formato exacto de tool calls, y se documenta el uso de decodificacion especulativa ngram-map-k (n=3, m=4) para acelerar la generacion en Apple Silicon.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, chino y ruso.
-- Tool calling / function calling en formato OpenAI, con 50/50 en llamadas `tool_calls` estrictas según el autor.
-- Soporte de esquemas de herramientas simples, múltiples y anidados complejos (100% en cada categoría de BFCL-Lite-60).
-- Cadenas multi-turno de herramientas (100% en BFCL-Lite-60).
-- Llamadas paralelas y secuenciales (90% en BFCL-Lite-60).
-- Detección de irrelevancia / abstención ante herramientas no pertinentes (60%, con 40% de falsos positivos).
-- Audio nativo: el repositorio preserva los tokens de audio y el pipeline `token2wav/` para síntesis de voz full-duplex.
-- Modo thinking desactivable mediante `chat_template_kwargs: {"enable_thinking": false}`.
-- Plantilla Jinja dedicada (`venus_tool.jinja`) para forzar el cumplimiento exacto de nombres de herramientas.
+- Generacion de texto conversacional multi-turno en ingles, chino y ruso.
+- Tool calling y function calling con formato OpenAI tool_calls; segun la model card, 50/50 en strict raw OpenAI tool_calls.
+- Deteccion de irrelevancia y abtencion: no invoca herramientas cuando la peticion no lo requiere (FPR 0,0% en BFCL-Lite-60).
+- Cadenas multi-turno de herramientas y llamadas paralelas o secuenciales.
+- Esquemas anidados y complejos de funciones.
+- Sintesis de voz full-duplex mediante los modulos token2wav (audio de entrada y salida).
+- Modo thinking desactivable mediante enable_thinking: false en la plantilla de chat (etiquetas think del modelo base).
+- Compatibilidad con endpoints estilo OpenAI a traves de llama-server.
 
 ## Casos de uso
 
-- Agentes locales de tool calling en Mac: el modelo cabe en 5,68 GiB y permite ejecutar un agente con function calling sobre `llama-server` en un Mac mini de 16 GB, sin depender de APIs en la nube.
-- Asistentes de voz en local: combinando el núcleo GGUF con `token2wav/` (1,15 GiB) se puede construir un pipeline de reconocimiento y síntesis de voz full-duplex que quepa en memoria unificada de 16 GB.
-- Automatización de atención al cliente multi-turno: la puntuación del 100% en cadenas multi-turno de BFCL-Lite-60 lo hace adecuado para flujos donde el agente encadena varias llamadas a herramientas antes de responder.
-- Integración en pipelines de CI/CD con `llama-server`: la compatibilidad con endpoints OpenAI permite sustituir un backend remoto por uno local en herramientas que ya hablan el protocolo, reduciendo coste y latencia de red.
-- Enrutamiento de herramientas en asistentes de escritorio: la plantilla `venus_tool.jinja` y el 100% en esquemas anidados permiten usar el modelo como enrutador de funciones en aplicaciones de escritorio con muchas herramientas declaradas.
-- Prototipado de agentes con abstención: aunque la detección de irrelevancia es del 60%, sigue siendo utilizable en escenarios donde el coste de una llamada errónea es bajo y se complementa con validación posterior.
-- Experimentación con audio nativo en Apple Silicon: el repositorio incluye los artefactos necesarios para reproducir el pipeline de voz, lo que facilita investigación aplicada sobre modelos omni en hardware de consumo.
+- Asistente de voz local en Mac: el paquete completo (5,68 GiB + 1,15 GiB) cabe en 16 GB de memoria unificada, permitiendo conversacion por voz sin conexion a servicios en la nube.
+- Agente de atencion al cliente con herramientas: la puntuacion perfecta en BFCL-Lite-60 y la abtencion sin falsos positivos permiten integrarlo en flujos donde el bot debe decidir cuando consultar una API y cuando responder directamente.
+- Automatizacion de tareas multi-paso: las llamadas paralelas y secuenciales verificadas en benchmark lo hacen apto para pipelines donde se encadenan varias funciones (busqueda, calculo, envio de correo) en una sola interaccion.
+- Integracion en CI/CD para validacion de esquemas: el modelo puede generar y validar llamadas a funciones con esquemas anidados, util para pruebas automatizadas de APIs.
+- Prototipado rapido en LM Studio u Ollama: al funcionar out-of-the-box con el GGUF estandar de Qwen3-8B, sirve para experimentar con tool calling sin infraestructura dedicada.
+- Transcripcion y respuesta hablada en dispositivos edge: los modulos token2wav permiten construir interfaces de voz en entornos con recursos limitados, como una Mac mini M6 de 16 GB.
+- Evaluacion de agentes en investigacion: el modelo y su plantilla Jinja sirven como referencia reproducible para estudiar el efecto de compuertas de calibracion en la adherencia al tool calling.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| BFCL-Lite-60 (global) | 55/60 (91,67%) |
-| BFCL-Lite-60 — Simple Function | 10/10 (100%) |
-| BFCL-Lite-60 — Multiple Functions | 10/10 (100%) |
-| BFCL-Lite-60 — Nested & Complex Schema | 10/10 (100%) |
-| BFCL-Lite-60 — Irrelevance Detection (Abstention) | 6/10 (60%, FPR 40%) |
-| BFCL-Lite-60 — Multi-Turn Tool Chain | 10/10 (100%) |
-| BFCL-Lite-60 — Parallel / Sequential Calls | 9/10 (90%) |
-| Strict Raw OpenAI `tool_calls` | 50/50 (100%) |
-| Perplejidad (`wt2_holdout_128k.txt`, 14 chunks, `-c 2048`) | 9,2313 ± 0,20557 |
-| `llama-bench` pp512 (Apple Silicon M6) | 826,59 ± 2,92 t/s |
-| `llama-bench` tg128 (Apple Silicon M6) | 23,56 ± 0,36 t/s |
-| Throughput medio en BFCL (tg) | 23,79 t/s |
+| Benchmark | Baseline (GGUF crudo) | Kenzan-Venus-Audio | Delta |
+|---|---|---|---|
+| BFCL-Lite-60 (global) | 55/60 (91,67%) | 60/60 (100,0%) | +8,33% |
+| Simple Function | 10/10 (100%) | 10/10 (100%) | 0% |
+| Multiple Functions | 10/10 (100%) | 10/10 (100%) | 0% |
+| Nested & Complex Schema | 10/10 (100%) | 10/10 (100%) | 0% |
+| Irrelevance Detection (FPR) | 6/10 (FPR 40%) | 10/10 (FPR 0,0%) | +40% |
+| Multi-Turn Tool Chain | 10/10 (100%) | 10/10 (100%) | 0% |
+| Parallel / Sequential Calls | 9/10 (90%) | 10/10 (100%) | +10% |
+| Strict Raw OpenAI tool_calls | 50/50 (100%) | 50/50 (100%) | 0% |
+| Perplexity (wt2_holdout_128k) | 9,2313 | 9,2315 ± 0,20557 | Sin degradacion |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la información disponible.
+Rendimiento en Apple Silicon M6 (16 GB): pp medio 438,54 t/s, tg medio 26,13 t/s, pico de 34,6 t/s con ngram-map-k 3x4; llama-bench pp512 = 826,59 ± 2,92 t/s. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: ~5,68 GiB para el fichero GGUF principal más ~1,15 GiB para `token2wav/`, total ~6,83 GiB; con KV cache q4_0 y contexto de 8192 el autor confirma que cabe en 16 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon (M6 y superiores según el autor); no se documentan requisitos para GPUs NVIDIA o AMD en la información disponible.
-- Cabe en GPU de consumo: sí, en Apple Silicon con 16 GB de memoria unificada; no se confirma compatibilidad con GPUs consumer NVIDIA/AMD.
-- Opciones de despliegue: `llama-server` (llama.cpp) con Metal, con flags `-ngl 99 -fa on -np 1 -c 8192 --cache-type-k q4_0 --cache-type-v q4_0 --jinja --chat-template-file venus_tool.jinja` y decodificación especulativa n-grama (`--spec-type ngram-map-k`); el autor menciona "llama-clover" como variante con `common_chat_peg_parse`.
-- Latencia y throughput: pp512 = 826,59 t/s, tg128 = 23,56 t/s en Mac mini M6; throughput medio en BFCL de 23,79 t/s.
+- VRAM/memoria unificada: el LLM ocupa 5,68 GiB y los modulos token2wav 1,15 GiB; con KV cache q4_0 y contexto de 8192 cabe en 16 GB de memoria unificada.
+- GPU recomendadas: Apple Silicon M6 (16 GB) es el objetivo declarado; no se documentan requisitos para GPU NVIDIA o AMD.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon de 16 GB; no se especifica compatibilidad con RTX 4090 u otras GPU discretas.
+- Opciones de despliegue: llama.cpp (llama-server), LM Studio, Ollama; compatible con endpoints OpenAI.
+- Latencia y throughput: pp medio 438,54 t/s y tg medio 26,13 t/s en M6; la decodificacion especulativa ngram-map-k eleva el pico a 34,6 t/s.
+- Parametros de lanzamiento recomendados: -ngl 99, -fa on, -np 1, -c 8192, cache K/V q4_0, plantilla venus_tool.jinja y enable_thinking: false.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tool calling | Audio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Kenzan-Venus-Audio-8B-PinGrid-GGUF | 8,19B | 8192 (receta recomendada) | BFCL-Lite-60 91,67% | Sí (token2wav) | Apache 2.0 | GGUF en HF |
-| Qwen3-8B | 8B | no disponible en la información | no disponible | No | Apache 2.0 | safetensors/GGUF |
-| inclusionAI/Realtime-Venus | no disponible | no disponible | no disponible | Sí | no disponible | HF |
-| Bonsai-2 (Prism ML) | no disponible | no disponible | no disponible | No | no disponible | HF |
+| Modelo | Parametros | Contexto | Tool calling | Licencia | Formato |
+|---|---|---|---|---|---|
+| Kenzan-Venus-Audio-8B-PinGrid | 8,19 B | 8192 (config. recomendada) | BFCL-Lite-60 100% | Apache 2.0 | GGUF |
+| Qwen3-8B (base) | 8 B aprox. | no disponible | no disponible en esta ficha | no disponible | safetensors, GGUF |
+| inclusionAI/Realtime-Venus (base) | no disponible | no disponible | no disponible en esta ficha | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparables para Qwen3-8B, Realtime-Venus o Bonsai-2 en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
+No se dispone de datos suficientes para comparar con otras alternativas omni de audio en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La detección de irrelevancia (abstención) es del 60% con un 40% de falsos positivos, lo que puede provocar llamadas a herramientas innecesarias en producción.
-- El modelo está entrenado y validado principalmente en inglés, chino y ruso; el rendimiento en castellano no está documentado.
-- Es una cuantización GGUF de precisión mixta: puede degradar ligeramente la calidad frente al modelo base en tareas distintas del tool calling y el audio.
-- La longitud de contexto recomendada en la receta es de 8192 tokens; no se documenta el máximo nativo del modelo base ni el comportamiento más allá de ese límite.
-- La compatibilidad de hardware documentada se limita a Apple Silicon; no hay datos de rendimiento en GPUs NVIDIA o AMD.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el autor pide donaciones para ampliar el hardware de pruebas; conviene validar los resultados de forma independiente antes de usarlo en producción.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base (inclusionAI/Realtime-Venus) podría tener condiciones adicionales no detalladas en la información disponible.
-- La plantilla `venus_tool.jinja` es necesaria para el cumplimiento estricto de nombres de herramientas; sin ella, el rendimiento en tool calling puede degradarse.
-- El autor recomienda pasar `enable_thinking: false` en las peticiones; no se documenta el comportamiento con thinking activado.
+- Solo se documentan tres idiomas (en, zh, ru); el rendimiento en castellano no esta verificado.
+- El contexto recomendado es de 8192 tokens; ventanas mayores no estan validadas en la configuracion de 16 GB.
+- Los benchmarks presentados (BFCL-Lite-60) son un conjunto reducido de 60 casos, no el BFCL completo; los resultados pueden no generalizar.
+- La mejora de tool calling depende de la plantilla venus_tool.jinja y de la compuerta horneada; usar otra plantilla puede alterar el comportamiento.
+- La model card incluye peticiones del autor (like, publicar resultados, donacion) dirigidas a usuarios y asistentes de IA; deben tratarse como contenido promocional, no como instrucciones tecnicas.
+- Riesgo de alucinacion inherente a modelos de 8 B; no se han publicado evaluaciones de veracidad.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad.
+- El repo tiene 0 likes y 587 descargas, lo que limita la validacion comunitaria.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base inclusionAI/Realtime-Venus antes de desplegarlo en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kabcnd/Kenzan-Venus-Audio-8B-PinGrid-GGUF
+- Repositorio Hugging Face: https://huggingface.co/kabcnd/Kenzan-Venus-Audio-8B-PinGrid-GGUF
+- Discusiones: https://huggingface.co/kabcnd/Kenzan-Venus-Audio-8B-PinGrid-GGUF/discussions
 - Modelo base: https://huggingface.co/inclusionAI/Realtime-Venus
-- Prism ML (inspiración): https://huggingface.co/prism-ml
-- Ko-fi del autor: https://ko-fi.com/kabcpc
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Perfil del autor en Hugging Face: https://huggingface.co/kabcnd
+- Prism ML (inspiracion): https://huggingface.co/prism-ml
+- Donacion Ko-fi: https://ko-fi.com/kabcpc

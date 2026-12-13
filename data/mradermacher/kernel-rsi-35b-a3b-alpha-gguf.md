@@ -2,96 +2,98 @@
 
 ## Resumen
 
-Kernel-RSI-35B-A3B-Alpha es un modelo de lenguaje de tipo Mixture of Experts (MoE) con 34.660.610.688 parametros totales, orientado especificamente a la generacion y optimizacion de kernels de codigo y a tareas de agente. Lo desarrolla el colectivo Multilingual-Multimodal-NLP y esta publicado bajo licencia Apache 2.0. La variante que nos ocupa es una cuantizacion GGUF estatica producida por mradermacher, que permite ejecutar el modelo en hardware de consumo y en entornos de inferencia local.
+Kernel-RSI-35B-A3B-Alpha es un modelo de lenguaje orientado a la optimización de kernels y a tareas de agente, publicado por el colectivo Multilingual-Multimodal-NLP y cuantizado a GGUF por mradermacher. Se trata de un modelo de tipo Mixture of Experts (el sufijo A3B indica aproximadamente 3.000 millones de parámetros activos sobre un total de 34.660.610.688 parámetros reales según los pesos en safetensors), lo que permite un coste de inferencia por token muy inferior al de un modelo denso del mismo tamaño. La etiqueta "test-set-trained" y el estado "alpha" advierten de que el modelo se ha entrenado sobre conjuntos de test de benchmarks de optimización de kernels, por lo que sus resultados en dichos benchmarks pueden estar inflados.
 
-El modelo se presenta como una version "Alpha" con la etiqueta "test-set-trained", lo que sugiere que ha sido entrenado o ajustado sobre conjuntos de prueba especificos de optimizacion de kernels. Esta especializacion lo aleja de los modelos generalistas y lo acerca a un uso como asistente de ingenieria de rendimiento: generacion de codigo de bajo nivel, transformacion de kernels entre lenguajes y frameworks, y razonamiento multi-paso dentro de bucles de agente.
+El modelo está especializado en generación de código y, más concretamente, en optimización de kernels (GPU/CPU), además de funcionar como agente conversacional con soporte multimodal, ya que el repositorio incluye ficheros mmproj para proyección de visión. La licencia es Apache 2.0 y el idioma declarado es únicamente inglés. Esta ficha describe la versión cuantizada en GGUF, que ofrece desde Q2_K (13,0 GB) hasta Q8_0 (37,0 GB), además de los suplementos multimodales mmproj en Q8_0 y f16.
 
-La relevancia actual de esta ficha radica en que combina tres tendencias: arquitecturas MoE eficientes en parametros activos, especializacion vertical en codigo de sistemas y distribucion en formato GGUF para despliegue local. El repositorio GGUF ocupa 219,8 GB e incluye cuantizaciones desde Q2_K hasta Q8_0, ademas de los ficheros mmproj para el componente multimodal.
+La relevancia actual del modelo radica en su enfoque: un experto disperso de ~35B totales y ~3B activos, empaquetado en GGUF para inferencia local, pensado para tareas de agente sobre código de bajo nivel. No obstante, la combinación de estado alpha, entrenamiento sobre test sets y ausencia de benchmarks independientes obliga a tratarlo con cautela en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer; detalles de capas no disponibles |
-| Parametros totales | 34.660.610.688 (34,66 mil millones) |
-| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3 mil millones activos, sin confirmacion oficial) |
+| Arquitectura | Mixture of Experts (MoE), transformer; detalles de capas y atención no disponibles |
+| Parámetros totales | 34.660.610.688 (~34,7B) según safetensors |
+| Parámetros activos | ~3B (deducido del sufijo A3B; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
-| Tamano del repositorio | 219,8 GB |
-| Modelo base | Multilingual-Multimodal-NLP/Kernel-RSI-35B-A3B-Alpha |
-| Fecha de creacion | 2026-12-10 |
+| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible confirma que se trata de un modelo MoE con 34,66 mil millones de parametros totales y una nomenclatura "A3B" que, por convencion en la comunidad, indica aproximadamente 3 mil millones de parametros activos por token. No obstante, el dato exacto de parametros activos no esta publicado en la model card. El modelo base es multimodal, como demuestra la presencia de ficheros mmproj (proyeccion multimodal) en el repositorio GGUF, lo que implica un encoder visual o de otro tipo acoplado al decoder de lenguaje.
+La información disponible confirma que se trata de un modelo Mixture of Experts con aproximadamente 34,7B parámetros totales y unos 3B activos, lo que sitúa su coste computacional por token en el rango de un modelo denso de ~3B pese a tener una capacidad de representación mucho mayor. No se dispone de datos sobre número de capas, número de expertos, dimensión oculta, mecanismo de atención ni longitud de contexto en la información proporcionada. El repositorio incluye ficheros de proyección multimodal (mmproj), lo que indica que el modelo base incorpora un codificador visual y puede procesar imágenes además de texto.
 
-Los datos de entrenamiento no estan detallados: no se especifica el numero de tokens, la composicion del dataset ni si hubo fases de RLHF o DPO. La etiqueta "test-set-trained" y la especializacion en "kernel-optimization" sugieren un ajuste fino sobre tareas de generacion y optimizacion de kernels, probablemente con datos de benchmarks de rendimiento. No se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+Respecto al entrenamiento, la model card solo aporta las etiquetas "code", "kernel-optimization", "agent", "alpha" y "test-set-trained". Esta última es especialmente relevante: indica que el modelo se ha entrenado sobre los conjuntos de test de los benchmarks de optimización de kernels, una práctica que invalida la comparación justa con otros modelos en esas mismas pruebas. No hay información sobre volumen de tokens, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas de decodificación.
 
 ## Capacidades
 
-- Generacion de codigo especializado en kernels de computacion de alto rendimiento (GPU/CPU).
-- Optimizacion de kernels existentes: reescritura, vectorizacion y ajuste de parametros de bloqueo.
-- Razonamiento multi-paso orientado a agentes, con etiquetas think para modos de pensamiento extendido.
-- Capacidades multimodales heredadas del modelo base (ficheros mmproj incluidos), aunque no se detalla que modalidades cubre.
-- Soporte de conversacion multi-turno (tag conversational).
-- Compatibilidad con endpoints de inferencia (tag endpoints_compatible).
-- Idiomas: unicamente ingles segun la model card.
-- No se documenta soporte explicito de tool calling o function calling.
+- Generación de código especializada en optimización de kernels (CUDA, y presumiblemente otras plataformas de cómputo paralelo), dado el tag "kernel-optimization".
+- Razonamiento de agente y multi-step: el tag "agent" sugiere soporte para flujos de trabajo iterativos con herramientas.
+- Capacidad conversacional (tag "conversational").
+- Procesamiento multimodal: los ficheros mmproj del repositorio habilitan entrada de imágenes en la versión GGUF.
+- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Modo de razonamiento extendido (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Optimizacion de kernels CUDA en produccion: el modelo puede recibir un kernel existente y proponer versiones vectorizadas o con mejor uso de memoria compartida, adecuado por su especializacion declarada en kernel-optimization.
-- Migracion de kernels entre frameworks: traduccion de implementaciones entre Triton, CUDA C++ y HIP, aprovechando el entrenamiento sobre tareas de transformacion de codigo de sistemas.
-- Agente de ingenieria de rendimiento: integrado en un bucle de agente que compila, mide y reescribe kernels iterativamente, gracias a su capacidad de razonamiento multi-paso y etiquetas think.
-- Asistente de revision de codigo de bajo nivel: deteccion de cuellos de botella en bucles internos y sugerencias de optimizacion, con contexto suficiente para fragmentos de kernel tipicos.
-- Generacion de tests de rendimiento: produccion de microbenchmarks y casos de prueba para validar kernels optimizados, alineado con la etiqueta test-set-trained.
-- Despliegue local en estaciones de trabajo: gracias a las cuantizaciones Q4_K_M (21,3 GB) y Q5_K_M (24,8 GB), puede ejecutarse en GPUs de consumo de 24 GB o en configuraciones CPU+GPU con llama.cpp.
-- Prototipado de operadores personalizados: generacion rapida de implementaciones de referencia antes de optimizar a mano.
+- Optimización de kernels CUDA en pipelines de investigación: el modelo puede recibir un kernel de referencia y proponer versiones optimizadas (vectorización, uso de memoria compartida, tiling), aprovechando su entrenamiento específico en esta tarea. Adecuado por su especialización declarada, aunque requiere validación humana por el estado alpha.
+- Agente de refactorización de código de bajo nivel: integrado en un bucle de agente que compila, ejecuta tests y corrige, el modelo puede iterar sobre propuestas de kernel gracias a su orientación a agentes.
+- Asistente local de desarrollo en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_M (21,3 GB) y Q5_K_M (24,8 GB) permiten ejecución en GPUs de 24 GB con desbordamiento parcial a RAM, o en configuraciones de 32 GB.
+- Exploración de alternativas de optimización: dado un problema de rendimiento, generar varias variantes de kernel para que el ingeniero las evalúe empíricamente, reduciendo el tiempo de exploración manual.
+- Prototipado de código asistido por imagen: con el proyector multimodal, el modelo puede recibir capturas de perfiles de rendimiento (Nsight, perf) y proponer cambios a partir de la información visual.
+- Investigación sobre MoE de bajo coste: con ~3B activos, sirve como banco de pruebas para estudiar el equilibrio entre capacidad total y coste de inferencia en tareas de código.
+- Evaluación de robustez de benchmarks: al estar entrenado sobre test sets, es útil como caso de estudio sobre contaminación de benchmarks y sobre cómo detectarla.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de optimización de kernels, y la etiqueta "test-set-trained" desaconseja cualquier comparación directa con otros modelos en los benchmarks sobre los que se entrenó.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: Q2_K ~13 GB, Q3_K_M ~16,9 GB, Q4_K_S ~20 GB, Q4_K_M ~21,3 GB, Q5_K_M ~24,8 GB, Q6_K ~28,6 GB, Q8_0 ~37 GB, mas 0,7-1,0 GB del proyector multimodal.
-- GPU recomendadas: A100 40/80 GB o H100 para Q6_K/Q8_0 con contexto largo; RTX 4090 (24 GB) para Q4_K_M o Q5_K_S; RTX 3090 (24 GB) similar.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 con Q4_K_M o Q5_K_S; en GPUs de 16 GB solo con Q2_K o Q3_K_S y contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; el modelo base en safetensors puede servirse con vLLM o TGI si se dispone de VRAM suficiente.
-- Latencia y throughput: no disponibles; al ser MoE con ~3B activos (segun nomenclatura), se espera un throughput superior al de un denso de 35B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia (solo pesos, sin caché KV):
+  - Q2_K: ~13,0 GB
+  - Q3_K_M: ~16,9 GB
+  - IQ4_XS: ~19,0 GB
+  - Q4_K_M: ~21,3 GB
+  - Q5_K_M: ~24,8 GB
+  - Q6_K: ~28,6 GB
+  - Q8_0: ~37,0 GB
+  - Suplemento multimodal mmproj: +0,7 GB (Q8_0) o +1,0 GB (f16)
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M con contexto moderado; A100 40 GB, L40S 48 GB o H100 para Q6_K/Q8_0 con contexto amplio.
+- ¿Cabe en GPU de consumo? Sí: Q2_K a Q4_K_M caben en GPUs de 16-24 GB; Q5_K_M y superiores requieren 24 GB o más, o descarga parcial a RAM del sistema.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base en safetensors puede servirse con vLLM o TGI si se dispone de hardware suficiente.
+- Latencia y throughput: no disponibles. Al tener ~3B parámetros activos, el throughput por token debería aproximarse al de un modelo denso de ese tamaño, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Kernel-RSI-35B-A3B-Alpha (este) | 34,66B totales, ~3B activos (no confirmado) | no disponible | Apache 2.0 | GGUF, safetensors | Especializado en kernels y agentes |
-| Qwen2.5-Coder-32B | 32,5B densos | 128K (tipico) | Apache 2.0 | safetensors, GGUF | Generalista de codigo, sin especializacion en kernels |
-| DeepSeek-Coder-V2-Lite | 15,7B totales, 2,4B activos | 128K | DeepSeek License | safetensors, GGUF | MoE de codigo, licencia mas restrictiva |
-| CodeLlama-34B | 34B densos | 16K | Llama 2 License | safetensors, GGUF | Codigo general, sin capacidades de agente |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Kernel-RSI-35B-A3B-Alpha (este) | ~34,7B | ~3B | no disponible | Apache 2.0 | GGUF, safetensors | Especializado en kernels; alpha; entrenado sobre test sets |
+| Qwen2.5-Coder-32B | 32,5B | denso | 128K (según versión) | Apache 2.0 | safetensors, GGUF | Referencia generalista en código; sin especialización en kernels |
+| DeepSeek-Coder-V2-Lite | 15,7B | 2,4B | 128K | DeepSeek License | safetensors, GGUF | MoE de código con contexto largo; licencia no comercial parcial |
+| CodeLlama-34B | 33,7B | denso | 16K | Llama 2 License | safetensors, GGUF | Base de código clásica; licencia restrictiva |
 
-La comparacion es orientativa: no hay benchmarks publicados del modelo analizado que permitan una confrontacion cuantitativa.
+La comparación es orientativa: no hay datos de rendimiento del modelo evaluado que permitan un contraste cuantitativo con las alternativas.
 
 ## Limitaciones y advertencias
 
-- Entrenado unicamente en ingles; el rendimiento en castellano no esta garantizado.
-- La etiqueta "test-set-trained" indica posible contaminacion con conjuntos de prueba, lo que puede inflar resultados en benchmarks de kernels y reducir la generalizacion.
-- Version Alpha: calidad y estabilidad no validadas en produccion.
-- Riesgo de alucinacion en codigo de bajo nivel: kernels sintacticamente correctos pero semanticamente erroneos o no compilables.
-- No se documenta soporte de tool calling, lo que limita su uso en pipelines de agente que dependan de function calling estandar.
-- Contexto maximo no publicado; planificar con margen reducido hasta confirmarlo.
-- Licencia Apache 2.0 permite uso comercial, pero la procedencia de los datos de entrenamiento no esta documentada, con el riesgo legal que ello implica.
-- El repositorio GGUF ocupa 219,8 GB; descargar solo la cuantizacion necesaria.
-- Sin descargas ni likes en el momento de la ficha: ecosistema de validacion practicamente inexistente.
+- Estado alpha: el propio autor lo etiqueta como versión preliminar; no debe asumirse estabilidad ni calidad de producción.
+- Entrenado sobre test sets ("test-set-trained"): sus resultados en benchmarks de optimización de kernels están contaminados y no son comparables con los de otros modelos.
+- Solo inglés: no hay soporte declarado de castellano ni de otros idiomas, lo que limita su uso en entornos hispanohablantes.
+- Riesgo de alucinación en código: como todo modelo generativo, puede producir kernels sintácticamente válidos pero incorrectos o con condiciones de carrera; requiere compilación y tests.
+- Sesgos: no hay información sobre evaluación de sesgos; al ser un modelo de código, el riesgo principal es la reproducción de patrones inseguros o ineficientes.
+- Longitud de contexto desconocida: no se puede planificar su uso en tareas que requieran ventanas largas sin verificación empírica.
+- Licencia Apache 2.0: permisiva para uso comercial, pero el modelo base y sus datos de entrenamiento podrían arrastrar obligaciones adicionales no documentadas; conviene revisar el repositorio original.
+- Cuantizaciones estáticas únicamente: no hay quants con imatrix disponibles según la model card, lo que puede reducir la calidad en Q2_K y Q3_K frente a alternativas ponderadas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Kernel-RSI-35B-A3B-Alpha-GGUF
 - Modelo base: https://huggingface.co/Multilingual-Multimodal-NLP/Kernel-RSI-35B-A3B-Alpha
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Kernel-RSI-35B-A3B-Alpha-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Kernel-RSI-35B-A3B-Alpha-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

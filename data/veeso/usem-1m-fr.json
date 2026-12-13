@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "veeso/usem-1m-fr",
+  "slug": "veeso-usem-1m-fr",
+  "author": "veeso",
+  "url": "https://huggingface.co/veeso/usem-1m-fr",
+  "created_at": "2026-12-12T23:16:36.000Z",
+  "updated_at": "2026-12-13T09:40:17.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "model2vec",
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "model2vec",
+    "safetensors",
+    "static-embeddings",
+    "embedded",
+    "esp32",
+    "fr",
+    "dataset:veeso/usem-corpus-fr",
+    "base_model:minishlab/potion-multilingual-128M",
+    "base_model:finetune:minishlab/potion-multilingual-128M",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1024000,
+  "parameters_human": "1.0M",
+  "storage_bytes": 5423916,
+  "storage_human": "5 MB",
+  "context_length": null,
+  "base_model": "minishlab/potion-multilingual-128M",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

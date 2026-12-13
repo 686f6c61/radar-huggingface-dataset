@@ -2,108 +2,95 @@
 
 ## Resumen
 
-Este repositorio, publicado por leoncca, no contiene un modelo completo, sino un paquete de calibración de escalas para la caché KV del checkpoint cuantizado `RadixArk/Qwen3.8-Flash-Next-NVFP4`, que a su vez es una cuantización NVFP4 del modelo Qwen3.8-Flash-Next de Qwen. El paquete incluye 24 tensores FP32 de escala (2,64 kB) que permiten convertir la caché KV principal del modelo a formato FP8 E4M3, con el objetivo de ejecutar el modelo en GPUs NVIDIA V100 (SM70) mediante una versión modificada de vLLM (1Cat-vLLM).
+Qwen3.8 Flash Next NVFP4 QSA FP8 E4M3 KV Scales es un paquete de escalas de calibración para la caché KV de un checkpoint Qwen3.8, publicado por el usuario leoncca (autor del runtime ReVolta). No es un modelo autónomo de generación de texto: contiene 24 escalas FP32 calibradas para los tensores K/V de la caché QSA del checkpoint base `RadixArk/Qwen3.8-Flash-Next-NVFP4`, más un borrador MTP opcional en FP8 dentro de `mtp-fp8/`. Su propósito es habilitar el uso de caché KV en formato FP8 E4M3 sobre el checkpoint base cuantizado en NVFP4, reduciendo el consumo de memoria durante la inferencia.
 
-La relevancia de este trabajo radica en que Qwen3.8-Flash-Next es un modelo MoE ultra-sparse de 125B parámetros (6B activos por token) con arquitectura híbrida Gated DeltaNet + Qwen Sparse Attention, y su ejecución en hardware antiguo como V100 es un reto importante. Este paquete de escalas, junto con los parches de 1Cat-vLLM, permite ampliar la capacidad de contexto efectiva en memoria: 507 093 tokens FP16-KV frente a 931 100 tokens E4M3-KV (1,836x más), manteniendo la fidelidad de salida. No es un checkpoint independiente: requiere descargar la revisión exacta del base y materializar una vista derivada con el script incluido.
+El interés práctico del paquete es que permite duplicar aproximadamente la capacidad de contexto en memoria respecto a una caché KV en FP16: según la validación del autor en 4 x V100, el mismo presupuesto de memoria pasa de 507.093 tokens con KV FP16 a 931.100 tokens con KV E4M3 (1,836x). Está diseñado específicamente para el runtime ReVolta, con soporte declarado en GPUs V100 (SM70), y no es compatible con otras revisiones del checkpoint base.
 
-## Especificaciones tecnicas
+El repositorio ocupa 5,3 GB, de los cuales la práctica totalidad corresponden al borrador MTP opcional (4,88 GiB); el fichero de escalas del modelo objetivo es de solo 2,64 kB. La licencia es "other" y no se declaran idiomas soportados en los metadatos.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (paquete de escalas; el modelo base es MoE ultra-sparse con Gated DeltaNet y Qwen Sparse Attention) |
-| Parametros totales | No disponible (el modelo base tiene 125B, incluyendo tabla de embeddings N-gram de 51B) |
-| Parametros activos | 6B por token (del modelo base) |
-| Longitud de contexto | 128K validado (máximo configurado: 131328 tokens) |
-| Tipos de cuantizacion | FP8 E4M3 para caché KV (escalas calibradas); NVFP4 para pesos del modelo base |
-| Idiomas soportados | No disponible (calibración incluyó chino, inglés y código) |
-| Licencia | other (seguir términos del modelo base y fuente) |
-| Formato de pesos | safetensors (archivo `model-kvscales.safetensors` con 24 tensores FP32) |
+| Arquitectura | No disponible (el paquete contiene escalas KV y un borrador MTP; la arquitectura corresponde al checkpoint base Qwen3.8 Flash Next, no especificada en la información) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible |
+| Longitud de contexto | Hasta 128K validado en la calibración; 512K mediante vistas YaRN según el README de ReVolta |
+| Tipos de cuantización | Base NVFP4; caché KV FP8 E4M3 calibrada (24 escalas FP32); borrador MTP en FP8; opción de caché KV FP16 |
+| Idiomas soportados | No disponible en metadatos; la calibración cubrió chino, inglés y código |
+| Licencia | other |
+| Formato de pesos | safetensors (escalas en fichero de 2,64 kB; borrador MTP de 5.241.214.400 bytes) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene un modelo entrenado ni pesos de red. Es un paquete de escalas de calibración para la caché KV del checkpoint `RadixArk/Qwen3.8-Flash-Next-NVFP4`, que es una cuantización NVFP4 de Qwen3.8-Flash-Next. El modelo base, según la documentación de Qwen, es un MoE ultra-sparse de 125B parámetros con 6B activos por token, que combina cuatro ideas principales: Gated DeltaNet (tres de cada cuatro capas comprimen el historial) y Qwen Sparse Attention (la cuarta capa realiza recuperación de largo alcance), además de mejoras en residual, embedding y optimización. Es multimodal.
+El paquete no define una arquitectura propia: complementa al checkpoint `RadixArk/Qwen3.8-Flash-Next-NVFP4` en su revisión exacta `7b719225242aacd3dbd3f9407468c2ee9a9d2594`. Incluye 24 escalas FP32 para los tensores K/V de la caché QSA del modelo objetivo, con valores entre 0,0171247218 y 0,0841238871. El contrato de conversión documentado es `stored = e4m3fn(x / scale)`, `reconstructed = stored * scale`, con `scale = observed_max_envelope / 448`. No se observó saturación en ningún tensor K/V durante la calibración.
 
-La calibración de las escalas se realizó recopilando activaciones KV con caché FP16 durante forwards de inferencia normales, excluyendo forwards de perfilado o captura de grafos. La distribución de calibración cubrió chino, inglés, código, diálogo multi-turno, uso de herramientas y contextos de 1K, 16K, 64K y 128K. El contrato de conversión es `stored = e4m3fn(x / scale)` y `reconstructed = stored * scale`, con `scale = observed_max_envelope / 448`. Las 24 escalas FP32 van de `0.0171247218` a `0.0841238871`, sin saturación observada. El paquete está vinculado a una revisión exacta del checkpoint base (hash SHA-256 verificado) y no es genérico para otras revisiones.
+Las activaciones K/V se recogieron con caché KV en FP16 mediante forwards de inferencia normales tras la inicialización del motor, excluyendo forwards de perfilado, dummy y captura de grafos. La distribución de calibración cubrió chino, inglés, código, diálogo multi-turno, uso de herramientas y contextos de 1K, 16K, 64K y 128K; los conjuntos de calibración y de calidad fueron disjuntos. El borrador MTP opcional se copió byte a byte del checkpoint `leoncca/Qwen3.8-Flash-Next-Uncensored-AWQ-g32` (revisión `1fd7ab705731c9dacc3bcd5b5d15783c60706d64`), con su capa MTP convertida de AWQ a expertos FP8 y sus escalas K/V QSA calibradas el 17 de septiembre de 2026.
 
 ## Capacidades
 
-- No es un modelo autónomo: es un complemento de calibración para la caché KV del modelo base cuantizado NVFP4.
-- Permite habilitar caché KV FP8 E4M3 en GPUs NVIDIA V100 (SM70) con 1Cat-vLLM, algo no soportado por vLLM estándar.
-- Soporta contextos de hasta 128K tokens con calidad validada (retrieval perfecto en pruebas de inserción al 0%, 50% y 100%).
-- Mantiene la fidelidad de salida: coseno de 0.999311 en la salida del núcleo QSA, RMSE relativo de 0.0324132.
-- Compatible con tool calling: en pruebas de selección de herramientas retenidas, 10/12 aciertos sin regresiones de corrección.
-- Requiere tensor parallel size 4, MTP deshabilitado, activaciones FP16 y FP16 para los índices QSA crudos y comprimidos.
-- El runtime falla de forma segura si no se cargan explícitamente los 24 tensores de escala finitos y positivos.
+- No es un modelo de generación autónomo: aporta escalas de calibración y un borrador especulativo para el checkpoint base.
+- Habilita caché KV en FP8 E4M3 sobre el checkpoint NVFP4, con decodificación especulativa MTP opcional (4 tokens especulativos, método greedy).
+- Soporte de contextos largos: validación hasta 128K en la calibración y guía para 512K mediante vistas YaRN del objetivo y del borrador.
+- Verificación de integridad: el materializador comprueba la revisión base, el checksum del paquete, los 24 nombres de tensor exactos, tipos escalares FP32, valores finitos positivos y el marcador de control no negativo.
+- Modo estricto mediante `VLLM_QWEN4EXP_QSA_E4M3_STRICT_SCALES=1`, que rechaza el arranque si faltan escalas objetivo.
+- Compatibilidad declarada con 4 x V100 (SM70) con activaciones FP16, KV objetivo E4M3 y borrador MTP FP8 opcional.
+- Capacidades multilingües del modelo base: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de Qwen3.8-Flash-Next en clústeres de V100: permite ejecutar un modelo de 125B parámetros en GPUs con solo 16 GB de memoria cada una, usando 4 GPUs en paralelo tensorial, algo inviable sin cuantización de caché KV.
-- Inferencia con contexto largo en hardware legacy: con la caché E4M3 se duplica casi la capacidad de tokens en memoria (1,836x), lo que habilita tareas de recuperación sobre documentos de hasta 128K tokens en V100.
-- Evaluación de calidad de cuantización KV: el paquete incluye manifiestos de calibración y validación que permiten auditar el impacto de la cuantización FP8 E4M3 frente a FP16.
-- Investigación sobre sparse attention en GPUs antiguas: el soporte QSA E4M3 en 1Cat-vLLM (PR #447 y #452) es un banco de pruebas para estudiar el comportamiento de Qwen Sparse Attention en hardware sin soporte nativo para FP8.
-- Integración en pipelines de tool calling: la validación con 10/12 aciertos en selección de herramientas sugiere que el modelo cuantizado puede usarse en agentes que requieran function calling, siempre que se respete la configuración exacta validada.
-- Benchmarking de rendimiento en V100: la matriz de rendimiento (concurrencia 1/4/8 por contexto 1K-128K) proporciona datos de throughput y latencia para planificar capacidad en entornos de producción con V100.
+- Despliegue de contexto largo en hardware V100: el paquete permite servir el checkpoint base con caché KV E4M3 y ampliar de 507.093 a 931.100 tokens en el mismo presupuesto de memoria, útil para asistentes con documentos extensos en infraestructura legacy.
+- Recuperación en contextos de 128K: la validación de retrieval a profundidades de inserción del 0%, 50% y 100% (6/6 en FP16 y 6/6 en E4M3) respalda tareas de búsqueda de información en ventanas largas.
+- Aceleración de inferencia con MTP: el borrador FP8 con 4 tokens especulativos y aceptación medida del 62,5% en la prueba de serving del autor reduce el coste por token en cargas de generación.
+- Servicio de diálogo multi-turno con tool use: la calibración incluyó diálogo multi-turno y uso de herramientas, lo que hace el paquete adecuado para agentes conversacionales con llamadas a funciones sobre el checkpoint base.
+- Evaluación de calidad de cuantización: investigadores pueden comparar salidas FP16 frente a E4M3 calibrado con trazas emparejadas (el autor reporta secuencias de tokens idénticas en una traza de 4K).
+- Reproducibilidad de pipelines de cuantización: el manifiesto `kvscales-manifest.json` con resúmenes de max-abs por capa, p99.9, p99.99, saturación y estabilidad por shard sirve para auditar el proceso en entornos de producción.
+- Generación de código y matemáticas: no hay datos específicos en la información proporcionada sobre el rendimiento del modelo base en estas tareas.
 
 ## Benchmarks y rendimiento
 
-La model card del repositorio incluye resultados de validación específicos para la cuantización E4M3 frente a FP16 en V100:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos medidos son de memoria y validación de serving:
 
-| Metrica | Resultado |
+| Métrica | Resultado |
 |---|---|
-| Retrieval 128K (inserción 0%, 50%, 100%, dos veces cada una) | 6/6 aciertos para FP16 y E4M3, con salidas token-idénticas |
-| Selección de herramientas retenidas | 10/12 para ambos modos, sin regresiones de corrección, primeros tokens idénticos en 12/12 |
-| Solapamiento de bloques seleccionados (Jaccard medio por fila) | 0.990783 |
-| Recall FP16 | 0.995301 |
-| Micro Jaccard | 0.987579 |
-| Salida del núcleo QSA (coseno) | 0.999311 |
-| Salida del núcleo QSA (L2 relativo) | 0.0324132 |
-| Salida del núcleo QSA (RMSE) | 0.0160753 |
-| Throughput de decodificación (contextos >= 16K) | 2.94% menor en E4M3 frente a FP16 |
-| Tiempo total fin a fin (contextos >= 16K) | 3.38% mayor en E4M3 frente a FP16 |
-
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
+| Tokens KV con presupuesto de memoria fijo (FP16) | 507.093 |
+| Tokens KV con presupuesto de memoria fijo (E4M3) | 931.100 |
+| Ganancia de capacidad de caché KV | 1,836x |
+| Traza emparejada a 4K | Primer token idéntico y secuencia completa de tokens idéntica |
+| Retrieval a 128K (0%, 50%, 100% de profundidad, dos veces) | 6/6 en FP16 y 6/6 en E4M3 calibrado, con pares idénticos en tokens |
+| Aceptación MTP en prueba de serving | 62,5% (no es un benchmark de calidad de respuesta) |
+| Saturación observada en tensores K/V | Ninguna |
 
 ## Requisitos de hardware
 
-- GPU: NVIDIA Tesla V100 (SM70) obligatoria; validado con tensor parallel size 4 (4 GPUs).
-- VRAM: no se especifica el consumo exacto, pero la configuración validada usa `--gpu-memory-utilization 0.89` y soporta 931 100 tokens E4M3-KV en el mismo presupuesto de memoria que 507 093 tokens FP16-KV.
-- Memoria total del sistema: no disponible; se asume al menos 4x16 GB de VRAM (V100 estándar).
-- Software: 1Cat-vLLM con PR #447 (y opcionalmente #452); no es cargable por vLLM upstream ni por 1Cat-vLLM sin parche.
-- Configuración validada: `--dtype half`, `--tensor-parallel-size 4`, `--max-model-len 131328`, `--max-num-seqs 8`, `--max-num-batched-tokens 8192`, `--kv-cache-dtype fp8_e4m3`, `--enable-chunked-prefill`, `--no-enable-prefix-caching`, `--language-model-only`, `--no-async-scheduling`.
-- Variables de entorno requeridas: `VLLM_SM70_NVFP4_TURBOMIND=1`, `VLLM_SM70_NVFP4_MOE_GROUPED_PREFILL=1`, `VLLM_SM70_QWEN4_EXP_ONLINE_QPN8=1`, `VLLM_1CAT_DISABLE_SM70_MTP_DEFAULTS=1`.
-- Latencia y throughput: no se proporcionan cifras absolutas; solo comparativas relativas (E4M3 ~2.94% menor throughput de decodificación y ~3.38% mayor tiempo fin a fin en contextos >= 16K).
+- VRAM estimada para inferencia: no disponible de forma directa; el paquete de escalas ocupa 2,64 kB y el borrador MTP 4,88 GiB, a lo que se suma el checkpoint base NVFP4 (tamaño no indicado).
+- GPU validadas: 4 x V100 (SM70) con activaciones FP16, caché KV objetivo E4M3 y borrador MTP FP8 opcional.
+- GPU consumer: no disponible en la información proporcionada.
+- Opciones de despliegue: runtime ReVolta (con vLLM como librería declarada), cuantización `modelopt_mixed`, backend de atención `FLASH_ATTN_V100` y `kv_cache_dtype fp8_e4m3` o `float16`.
+- Latencia y throughput: no disponibles; solo se reporta una aceptación MTP del 62,5% en la prueba de serving del autor.
 
 ## Comparativa con modelos similares
 
-No hay una comparativa directa con otros paquetes de escalas KV, ya que este es un artefacto especializado. Se puede comparar con el modelo base sin cuantización KV:
-
-| Modelo | Parametros | Contexto | Caché KV | Hardware objetivo | Licencia |
-|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next (base) | 125B (6B activos) | 256K (según Qwen) | FP16 | GPUs modernas con soporte FP8 | Apache 2.0 (según Qwen) |
-| RadixArk/Qwen3.8-Flash-Next-NVFP4 | 125B (6B activos) | No disponible | FP16 | GPUs con soporte NVFP4 (H100, etc.) | other |
-| leoncca/Qwen3.8-Flash-Next-NVFP4-QSA-FP8-E4M3-KV-Scales | No aplica (escalas) | 128K validado | FP8 E4M3 | V100 (SM70) con 1Cat-vLLM | other |
-
-La comparativa con otros modelos de la misma categoría (MoE ultra-sparse con atención sparse) no está disponible en la información proporcionada.
+No disponible. La información proporcionada no incluye datos de parámetros, contexto ni rendimiento de modelos alternativos comparables, y este repositorio no es un checkpoint de generación autónomo sino un paquete de escalas KV para un checkpoint concreto.
 
 ## Limitaciones y advertencias
 
-- El paquete de escalas está vinculado a una revisión exacta del checkpoint base (`7b719225242aacd3dbd3f9407468c2ee9a9d2594`); no debe usarse con otras revisiones. El materializador verifica el hash del índice antes de crear la vista.
-- No es cargable por vLLM estándar ni por 1Cat-vLLM sin los parches PR #447 y #452; el runtime falla de forma segura si no se cargan los 24 tensores de escala.
-- TP8, MTP, prefix caching, paridad graph-versus-eager y contexto de 256K no han sido validados ni aceptados.
-- El conjunto de herramientas retenido es una puerta de regresión de primera fase, no una aceptación de producción amplia.
-- Las escalas no son genéricas para Qwen3.8 ni para QSA; son específicas de este checkpoint y esta calibración.
-- Este repositorio no redistribuye el modelo base; se deben seguir los términos de licencia del modelo base y fuente (licencia "other").
-- La validación de rendimiento incluye una segunda variable: FP16 XQA usó P1024 mientras que E4M3 genérico usó P256, por lo que la comparativa de rendimiento no es puramente atribuible a la cuantización.
-- No se han publicado datos sobre sesgos, alucinación o comportamiento en idiomas distintos de los calibrados (chino, inglés, código).
+- No es un checkpoint independiente de generación de texto: requiere descargar por separado el modelo base `RadixArk/Qwen3.8-Flash-Next-NVFP4` en la revisión exacta `7b719225242aacd3dbd3f9407468c2ee9a9d2594`.
+- Las escalas no deben usarse con otra revisión del checkpoint; el materializador verifica el hash SHA-256 del índice base antes de crear la superposición.
+- Sin `VLLM_QWEN4EXP_QSA_E4M3_STRICT_SCALES=1`, el cargador emite una advertencia y usa escalas unitarias; ese modo de respaldo no está validado y puede saturar los valores E4M3.
+- La caché KV E4M3 del borrador MTP sin calibrar se rechaza de forma independiente del ajuste estricto del objetivo.
+- Los resultados de calibración y validación de primera fase son históricos, con MTP desactivado, cachés de indexador FP16 y contextos hasta 128K; no sustituyen al alcance de soporte actual de ReVolta ni a sus resultados de aceptación en serving.
+- La licencia es "other": deben revisarse los términos concretos antes de cualquier uso comercial, y no se declaran idiomas soportados en los metadatos.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; dependen del modelo base.
+- El borrador MTP incluido proviene de un checkpoint "Uncensored" distinto del objetivo; el emparejamiento cruzado NVFP4 está documentado en este repositorio, pero el README original del borrador describe un objetivo AWQ diferente.
+- Los registros privados de uso de herramientas empleados en la calibración no se distribuyen.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/leoncca/Qwen3.8-Flash-Next-NVFP4-QSA-FP8-E4M3-KV-Scales
+- Repositorio en Hugging Face: https://huggingface.co/leoncca/Qwen3.8-Flash-Next-NVFP4-QSA-FP8-E4M3-KV-Scales
 - Checkpoint base: https://huggingface.co/RadixArk/Qwen3.8-Flash-Next-NVFP4
-- Repositorio oficial de Qwen3.8-Flash-Next: https://github.com/QwenLM/Qwen3.8-Flash-Next/
-- Cuantización NVFP4 de referencia: https://huggingface.co/lesj0610/Qwen3.8-Flash-Next-NVFP4
-- Vista del árbol de archivos de Inferact (misma cuantización): https://huggingface.co/Inferact/Qwen3.8-Flash-Next-NVFP4/tree/main
-- Receta vLLM para Qwen3.8-Flash-Next: https://recipes.vllm.ai/Qwen/Qwen3.8-Flash-Next
-- Despliegue en DGX Spark con SGLang: https://github.com/MiaAI-Lab/Qwen3.8-Flash-Next-Dual-DGX-Sparks
-- PR de soporte QSA E4M3 en 1Cat-vLLM: https://github.com/1CatAI/1Cat-vLLM/pull/447
-- PR opcional de Triton: https://github.com/1CatAI/1Cat-vLLM/pull/452
+- Runtime ReVolta: https://github.com/Leonccaa/ReVolta
+- Sección de checkpoints, escalas KV y borradores MTP de ReVolta: https://github.com/Leonccaa/ReVolta#checkpoints-kv-scales-and-mtp-drafts
+- Guía de inicio rápido de ReVolta: https://github.com/Leonccaa/ReVolta#quick-start
+- Ajustes NVFP4 estándar de ReVolta: https://github.com/Leonccaa/ReVolta#standard-nvfp4
+- Origen del borrador MTP: https://huggingface.co/leoncca/Qwen3.8-Flash-Next-Uncensored-AWQ-g32/tree/1fd7ab705731c9dacc3bcd5b5d15783c60706d64/mtp-fp8

@@ -2,56 +2,57 @@
 
 ## Resumen
 
-`episod/qwen3.8-27b-dflash2-p300` no es un modelo entrenado desde cero, sino un bundle de despliegue (formato `tt-model` v6 thin, en fase beta y no soportado oficialmente) que sirve el modelo base Qwen/Qwen3.8-27B sobre hardware Tenstorrent. Concretamente, empaqueta la configuración necesaria para ejecutar Qwen3.8-27B con vLLM 0.26.0 sobre dos chips Blackhole de una misma placa p300 (mesh P150x2, tensor parallel = 2, FABRIC_1D), con decodificación especulativa DFlash2 mediante el drafter `incoai/Qwen3.8-27B-DFlash2` y verify GDN fusionado.
+`episod/qwen3.8-27b-dflash2-p300` es un paquete de despliegue (bundle) para servir el modelo Qwen3.8-27B sobre hardware Tenstorrent Blackhole, no un modelo entrenado de forma independiente. Lo publica el usuario `episod` y empaqueta los pesos de `Qwen/Qwen3.8-27B` junto con un drafter de decodificacion especulativa (`incoai/Qwen3.8-27B-DFlash2`) y una pila de software (tt-metal, ttnn, vLLM 0.26.0 y un plugin propio) preparada para dos chips de una placa p300-class con TP=2.
 
-El interés del artefacto es que permite servir el contexto completo del modelo base, 262.144 tokens, en hardware de aceleración no-GPU (Tenstorrent Blackhole) y con hasta 4 usuarios concurrentes, con caché KV en bf8 y pesos en bfp4 (gate/up) y bfp8 (resto). El repositorio pesa solo 0,1 GB porque es un bundle "thin": no contiene los pesos, que se descargan aparte (unos 54 GB en la primera ejecución desde una máquina limpia).
+El objetivo es ejecutar el modelo a su ventana de contexto completa de 262.144 tokens sobre aceleradores Tenstorrent, con decodificacion especulativa DFlash2 y hasta 4 usuarios concurrentes con KV en bf8. El formato es un bundle `tt-model` "v6 thin", marcado por el propio autor como beta y sin soporte; se distribuye bajo licencia Apache 2.0 y solo declara ingles como idioma.
 
-Su relevancia es doble: por un lado, sirve como receta reproducible (`tt-model pull` + `tt-model serve`) para levantar un servidor compatible con la API de OpenAI en hardware Tenstorrent; por otro, documenta mediciones reales de throughput y recuperación en contexto largo realizadas por el autor. Es un trabajo unipersonal, no revisado ni respaldado por terceros, con licencia Apache 2.0 y soporte únicamente para inglés.
+Es relevante porque documenta cifras medidas de latencia, throughput y recuperacion en contexto largo sobre una plataforma no convencional (Blackhole), con verificacion de instalacion y arranque, aunque con varias comprobaciones pendientes (conversion de pesos en frio, HumanEval sobre el bundle y validacion en otros hosts).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible para el bundle; corresponde al modelo base Qwen/Qwen3.8-27B (arquitectura del base no detallada en la informacion proporcionada). El bundle usa tensor parallel TP=2 sobre mesh P150x2 |
-| Parametros totales | 27 000 millones (deducido de la denominacion del modelo base; no confirmado en la informacion proporcionada) |
-| Parametros activos | No disponible (no consta que el modelo base sea MoE) |
-| Longitud de contexto | 262 144 tokens (contexto completo del modelo base) |
-| Tipos de cuantizacion | Pesos: bfp4 en gate/up, bfp8 en el resto. Cache KV: bf8. Revision de pesos `Qwen/Qwen3.8-27B@1d4bf0f2`, drafter `incoai/Qwen3.8-27B-DFlash2@dedf8df6` |
+| Arquitectura | Transformer denso (modelo base Qwen3.8-27B); bundle de despliegue con decodificacion especulativa DFlash2 |
+| Parametros totales | 27B (modelo base Qwen3.8-27B; no se detalla desglose) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | Pesos en bfp4 (gate/up) y bfp8 (resto); KV cache en bf8 |
 | Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Bundle `tt-model` v6 thin (beta, no soportado oficialmente), tensores ttnn. No incluye safetensors ni GGUF en el repositorio (0,1 GB) |
+| Formato de pesos | Bundle `tt-model` v6 thin (beta); pesos base referenciados como `Qwen/Qwen3.8-27B@1d4bf0f2` y drafter `incoai/Qwen3.8-27B-DFlash2@dedf8df6` |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no describe la arquitectura interna de Qwen/Qwen3.8-27B ni su proceso de entrenamiento (numero de tokens, composicion del dataset, RLHF/DPO). Lo que si se detalla es la arquitectura de servicio del bundle: inferencia con vLLM 0.26.0 compilado para target vacio, reparto en tensor parallel de grado 2 sobre dos chips Blackhole de la misma placa (mesh P150x2, FABRIC_1D), con firmware bundle 19.15.0 y tt-kmd 2.11.0.
+El modelo subyacente es Qwen3.8-27B, un transformer denso de 27.000 millones de parametros del que esta ficha no aporta detalles de entrenamiento (numero de tokens, composicion del dataset, RLHF/DPO): esa informacion no esta disponible en la documentacion proporcionada. Lo que si se documenta es la capa de servicio: el bundle configura el modelo en dos chips de una misma placa p300-class (mesh P150x2) con paralelismo tensorial TP=2 y FABRIC_1D, sobre firmware 19.15.0 y tt-kmd 2.11.0.
 
-La innovacion tecnica destacable es la decodificacion especulativa DFlash2 con verify GDN fusionado, que acelera la decodificacion usando un modelo drafter dedicado. El decodificador resultante es estrictamente greedy: no admite control de temperatura ni de muestreo. La vision esta desactivada en este bundle. El bundle incluye ademas cache de modelos (tag `tt-model-cache`) y habilita los parsers `qwen3_coder` (tool calling) y `qwen3` (razonamiento).
+La innovacion tecnica principal es la decodificacion especulativa DFlash2 con verificacion GDN fusionada, limitada a decodificacion greedy. Los pesos se almacenan en bfp4 para las proyecciones gate/up y bfp8 para el resto, lo que permite mantener 262.144 tokens de contexto con 24,90 GiB de los 30,83 GiB por chip asignados tras el warmup de prefill (5,93 GiB libres). La vision esta deshabilitada en este bundle. El paquete incluye parsers de tool calling (`qwen3_coder`) y de razonamiento (`qwen3`), pero el decodificador no respeta temperatura, top-p ni semilla: con el drafter activo solo se muestrea el primer token y el resto se genera de forma determinista.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles, heredados del modelo base Qwen3.8-27B.
-- Parsers de razonamiento (`qwen3`) y de tool calling / function calling (`qwen3_coder`) habilitados en el servidor.
-- Recuperacion en contexto largo verificada: passkey retrieval correcto en prompts de 2.075, 13.321, 132.784 y 255.924 tokens.
-- Trabajo tipo agente sobre repositorios: en una prueba informal con `qwencode`, el modelo leyo un directorio de proyecto, respondio preguntas sobre el y razono sobre dos repositorios (`tt-model-manager` y `tenstorrent/skills`) y sobre si un modelo podia levantarse junto a ellos.
-- Generacion de codigo dentro del conjunto de prompts SPEED-Bench (20 prompts de coding medidos).
-- Servicio multiusuario: hasta 4 usuarios concurrentes con cache KV en bf8.
-- Servidor compatible con la API de OpenAI (endpoint `/v1/completions` verificado con `vllm bench serve`).
-- Capacidades NO disponibles en este bundle: vision (desactivada), control de temperatura y muestreo (decodificacion greedy unicamente), multilingue mas alla del ingles.
+- Generacion de texto y razonamiento de proposito general heredados de Qwen3.8-27B.
+- Recuperacion en contexto largo: passkey retrieval verificado hasta 255.924 tokens de prompt.
+- Tool calling / function calling mediante el parser `qwen3_coder`.
+- Modo de razonamiento mediante el parser `qwen3` (etiquetas think).
+- Uso como agente de codigo en lectura y razonamiento sobre repositorios (prueba informal con qwencode sobre dos repositorios).
+- Servidor compatible con OpenAI en el puerto 20000 (no 8000) mediante `tt-model serve`.
+- Hasta 4 usuarios concurrentes con KV en bf8.
+- Vision: deshabilitada en este bundle.
+- Multilingue: no disponible; solo se declara ingles.
+- Muestreo estocastico: no soportado de forma efectiva (solo greedy).
 
 ## Casos de uso
 
-- Agentes de codigo sobre repositorios completos: el modelo puede leer un arbol de proyecto de decenas de miles de tokens en una sola pasada (hasta 262.144 tokens de contexto) y responder preguntas sobre el. La prueba informal con `qwencode` sugiere viabilidad para tareas de lectura y razonamiento, aunque no se evaluaron sesiones largas de edicion multi-paso.
-- Recuperacion y sintesis sobre documentacion extensa: con passkey retrieval verificado a 255.924 tokens y 111 segundos de pared (prefill + 24 tokens de decodificacion), es adecuado para preguntas sobre contratos, especificaciones o bases de codigo completas en ingles.
-- Asistente interno de codigo para equipos pequenos: el servidor admite hasta 4 usuarios concurrentes con salida agregada de 190,7 tok/s en 20 prompts de coding a 4 usuarios (57,2 tok/s por usuario), suficiente para un equipo reducido de desarrollo.
-- Pipelines de tool calling en automatizacion de CI/CD: el parser `qwen3_coder` permite invocar funciones desde el modelo, integrarlo con herramientas de build o de gestion de incidencias y encadenar llamadas.
-- Evaluacion y banco de pruebas de hardware Tenstorrent Blackhole: el bundle sirve como referencia reproducible (memoria por chip medida: 24,90 de 30,83 GiB asignados tras el warmup de prefill) para comparar aceleradores no-GPU frente a GPU en cargas de contexto largo.
-- Razonamiento sobre multiples repositorios relacionados: caso documentado de analisis conjunto de `tt-model-manager` y `tenstorrent/skills` para determinar si un modelo puede desplegarse con ellos.
-- Generacion offline por lotes con prompts largos: con `--ignore-eos` y lotes de 128/1024 tokens de salida se alcanzan 160 tok/s agregados a 4 usuarios, util para resumen o extraccion masiva sobre documentos largos en ingles.
-- Base para desarrollo de tecnicas de decodificacion especulativa: el bundle integra DFlash2 y permite reproducir las mediciones de velocidad (86,9 tok/s por usuario a 1 usuario en 20 prompts de coding) frente a la build fuente (85,9 tok/s).
+- Analisis de repositorios de codigo: el autor verifico de forma informal que el modelo puede leer un directorio de proyecto, responder preguntas sobre el y razonar sobre dos repositorios (`tt-model-manager` y `tenstorrent/skills`); encaja por su contexto de 262.144 tokens para volcar arboles de proyecto completos.
+- Recuperacion sobre documentos muy largos: con prompts de hasta 255.924 tokens y passkey retrieval correcto, es adecuado para preguntas sobre manuales, expedientes o bases de codigo extensas en una sola pasada.
+- Asistentes de codigo en modo greedy: los 20 prompts de codigo de SPEED-Bench corrieron a 86,9 tok/s por usuario con 1 usuario y 57,2 con 4 (190,7 agregados), suficiente para autocompletado y generacion de fragmentos en flujos interactivos.
+- Servicio interno multiusuario ligero: el bundle admite hasta 4 usuarios concurrentes con un throughput agregado de 104 tok/s en ISL/OSL 128/128 y 123 tok/s en 1.024/128, apropiado para equipos pequenos sobre hardware Tenstorrent.
+- Evaluacion de plataformas Tenstorrent: sirve como referencia reproducible (comandos `tt-model pull` y `tt-model serve`) para medir el rendimiento de Blackhole con vLLM y decodificacion especulativa.
+- Procesamiento por lotes de prompts cortos: en ISL/OSL 128/128 alcanza 46,8 tok/s con un usuario y 104 tok/s con cuatro, util para clasificacion o extraccion sobre entradas breves.
+- Tool calling en pipelines de agentes: los parsers `qwen3_coder` y `qwen3` permiten integrarlo en orquestadores que esperan el formato OpenAI, con la advertencia de que la generacion es determinista.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido sobre la build equivalente del arbol fuente (no sobre el bundle empaquetado), con `vllm bench serve`, `/v1/completions`, prompts aleatorios de exactamente ISL tokens, `--ignore-eos` y temperatura 0. `t/s` es el total agregado de tokens de salida por segundo; `(t/s/u)` es por usuario, calculado como OSL dividido por la latencia media extremo a extremo, por lo que incluye el prefill. Medias de 2 a 8 peticiones; `-` indica que el pool no admite esa concurrencia.
+Rendimiento medido sobre la build equivalente desde arbol de fuentes (no sobre el bundle empaquetado), con `vllm bench serve`, `/v1/completions`, prompts aleatorios de exactamente ISL tokens, `--ignore-eos` y temperatura 0. `t/s` es el total agregado de tokens de salida por segundo; `(t/s/u)` es por usuario e incluye prefill.
 
 | ISL / OSL | 1 usuario | 2 usuarios | 4 usuarios |
 |---|---|---|---|
@@ -65,62 +66,57 @@ Rendimiento medido sobre la build equivalente del arbol fuente (no sobre el bund
 | 65.536 / 128 | 6,5 (6,5) | 6,8 (3,4) | - |
 | 131.072 / 128 | 2,8 (2,8) | - | - |
 | 200.000 / 128 | 1,6 (1,6) | - | - |
-| 128 / 1.024 | 68,3 (68,3) | 103 (51,5) | 160 (40,1) |
-| 8.192 / 1.024 | 69,0 (69,0) | 107 (53,6) | 146 (36,5) |
 
-Recuperacion de passkey sobre el servidor empaquetado (un intento por caso):
+Passkey retrieval en el servidor empaquetado (un intento por caso):
 
-| Tokens de prompt | Passkey recuperado | Tiempo de pared (prefill + 24 tokens) |
+| Tokens de prompt | Passkey recuperado | Tiempo total (prefill + 24 tokens) |
 |---|---|---|
-| 2.075 | Si | 5 s |
-| 13.321 | Si | 8 s |
-| 132.784 | Si | 46 s |
-| 255.924 | Si | 111 s |
+| 2.075 | si | 5 s |
+| 13.321 | si | 8 s |
+| 132.784 | si | 46 s |
+| 255.924 | si | 111 s |
 
-Otras mediciones relevantes: los 20 primeros prompts de coding de SPEED-Bench dieron 86,9 tok/s por usuario a 1 usuario y 57,2 a 4 usuarios (190,7 agregados) sobre el bundle empaquetado, frente a 85,9 y 55,9 en la build fuente con identico recuento de tokens de salida (8.827). Los 20 primeros prompts de coding medidos en el servidor recien levantado corrieron a 87,2 tok/s por usuario a 1 usuario. La tabla de TTFT en milisegundos y TPOT en milisegundos esta truncada en la informacion proporcionada: no disponible. HumanEval y la rejilla completa de benchmarks no se verificaron sobre el bundle; solo se menciona "una pequena comprobacion de pass@1" sin resultados numericos. No se han publicado resultados de MMLU, GSM8K u otros benchmarks estandar en la informacion disponible.
+Otras cifras verificadas en el bundle: 87,2 tok/s por usuario con 1 usuario en los primeros 20 prompts de codigo; 86,9 tok/s por usuario con 1 usuario y 57,2 con 4 (190,7 agregados) en los 20 prompts de SPEED-Bench, con 8.827 tokens de salida identicos a la build de fuentes. Arranque hasta `Application startup complete` en unos 30 minutos, dominado por compilacion en frio de kernels. HumanEval y la rejilla completa no se verificaron sobre el bundle.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: 2 chips Blackhole de una misma placa de clase p300 (mesh P150x2), con firmware bundle 19.15.0 y tt-kmd 2.11.0. No es ejecutable en GPU convencionales ni en CPU.
-- Memoria por chip tras el warmup de prefill: 24,90 GiB asignados de 30,83 GiB totales, 5,93 GiB libres por chip.
-- Almacenamiento: aproximadamente 60 GB para pesos, mas decenas de GB para caches. La primera ejecucion en una maquina limpia descarga unos 54 GB y convierte los pesos antes de la fase de compilacion.
-- Requisitos de host: two Blackhole chips de la misma placa con firmware y driver, hugepages de 1G montadas en `/dev/hugepages-1G`, toolchain SFPI en `/opt/tenstorrent/sfpi` y acceso de red para la instalacion.
-- Tiempo de arranque: la compilacion en frio de kernels hace que el primer arranque tarde unos 25 minutos; arranques posteriores desde el Hub, unos 30 minutos desde el lanzamiento.
-- No cabe en GPU de consumo: el artefacto depende de aceleradores Tenstorrent. La aplicabilidad a RTX 4090, A100 o H100 no esta documentada en la informacion proporcionada.
-- Opciones de despliegue: `tt-model pull episod/qwen3.8-27b-dflash2-p300` y `tt-model serve episod/qwen3.8-27b-dflash2-p300`, que arranca un servidor compatible con OpenAI (identificador de modelo `Qwen/Qwen3.8-27B`) escuchando en el puerto 20000, no en el 8000 por defecto. Backend vLLM 0.26.0. El bundle construye su propio entorno virtual (`install.sh`: interprete, `ttnn`, `tt-metal-models`, vLLM para target vacio y el plugin).
-- Latencia y throughput: ver la tabla de la seccion anterior. Como referencia de latencia de prefill, 46 segundos para 132.784 tokens y 111 segundos para 255.924 tokens, en ambos casos incluyendo 24 tokens de decodificacion.
+- Dos chips Blackhole de la misma placa p300-class (mesh P150x2), TP=2, FABRIC_1D; firmware 19.15.0 y tt-kmd 2.11.0.
+- Memoria por chip: 24,90 GiB asignados de 30,83 GiB tras el warmup de prefill; 5,93 GiB libres.
+- Host con hugepages de 1G montadas en `/dev/hugepages-1G` y toolchain SFPI en `/opt/tenstorrent/sfpi`.
+- Disco: unos 60 GB para pesos mas decenas de GB para caches; la primera ejecucion descarga aproximadamente 54 GB y convierte los pesos antes de compilar.
+- No cabe en GPU de consumo: no hay soporte para RTX 4090 ni similares; el bundle depende de ttnn y tt-metal, no de CUDA.
+- Despliegue mediante `tt-model pull` y `tt-model serve` (servidor compatible con OpenAI en el puerto 20000); incluye vLLM 0.26.0 compilado para target vacio y el plugin correspondiente.
+- Throughput de referencia: 86,9 tok/s por usuario con 1 usuario y 190,7 tok/s agregados con 4 en SPEED-Bench (20 prompts).
+- Existe un hermano mono-chip con contexto de 16K: `episod/qwen3.8-27b-dflash2-p150`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware / despliegue | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Hardware | Licencia | Notas |
 |---|---|---|---|---|---|
-| episod/qwen3.8-27b-dflash2-p300 | 27 000 millones (modelo base) | 262.144 tokens | 2 chips Blackhole de una placa p300, TP=2, vLLM + DFlash2 | Apache 2.0 | Publicado en Hugging Face; bundle beta no soportado |
-| episod/qwen3.8-27b-dflash2-p150 | 27 000 millones (modelo base) | 16.384 tokens | 1 chip Blackhole (variante p150), mismo stack DFlash2 | Apache 2.0 | Publicado en Hugging Face |
-| Qwen/Qwen3.8-27B (modelo base) | 27 000 millones (segun denominacion) | 262.144 tokens | No especificado en la informacion proporcionada | No disponible en la informacion proporcionada | Publicado en Hugging Face |
-| incoai/Qwen3.8-27B-DFlash2 | No disponible (modelo drafter) | No disponible | Drafter de decodificacion especulativa | No disponible en la informacion proporcionada | Publicado en Hugging Face |
+| episod/qwen3.8-27b-dflash2-p300 | 27B | 262.144 | 2 chips Blackhole (p300) | Apache 2.0 | Greedy, DFlash2, hasta 4 usuarios |
+| episod/qwen3.8-27b-dflash2-p150 | 27B | 16.384 | 1 chip Blackhole (p150) | Apache 2.0 | Hermano mono-chip del mismo autor |
+| Qwen/Qwen3.8-27B | 27B | No disponible en la informacion | GPU convencional | No disponible en la informacion | Modelo base de referencia |
 
-No se dispone de comparativas con alternativas de la misma categoria en hardware GPU (por ejemplo despliegues de Qwen3.8-27B en vLLM sobre A100 o H100): no disponible. La comparacion directa entre el bundle p300 y su hermano p150 se limita al numero de chips y a la ventana de contexto (262.144 frente a 16.384 tokens); no se han publicado cifras de rendimiento del p150 en la informacion proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que no se incluye comparacion de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Bundle en formato `tt-model` v6 thin, marcado explicitamente como beta y no soportado: los flags y la disposicion pueden cambiar sin aviso.
-- No revisado ni respaldado por nadie aparte de su autor. Las mediciones son de una sola persona y en una unica maquina.
-- Decodificacion estrictamente greedy: no se admiten temperatura ni controles de muestreo, lo que limita tareas creativas o que requieran diversidad de salidas.
-- Solo ingles (`language: en`). No hay soporte multilingue documentado.
-- Vision desactivada en este bundle.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad, MMLU, GSM8K ni mecanismos de mitigacion. La unica comprobacion de calidad de codigo es una prueba informal con `qwencode` y un pass@1 sin cifras publicadas.
-- Sesgos: no hay informacion sobre composicion del dataset de entrenamiento ni analisis de sesgos del modelo base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia y condiciones del modelo base Qwen/Qwen3.8-27B y del drafter `incoai/Qwen3.8-27B-DFlash2` deben verificarse por separado; no se detallan en la informacion proporcionada.
-- La primera ejecucion en una maquina limpia requiere descargar unos 54 GB y convertir pesos; las corridas documentadas reutilizaron caches de tensores ttnn y de Hugging Face ya existentes (`TT_CACHE_PATH` / `HF_HOME`), por lo que el camino limpio no quedo verificado.
-- No verificado en el bundle: HumanEval, la rejilla completa de rendimiento y cualquier host distinto del descrito. Las cifras de throughput corresponden a la build del arbol fuente, no al bundle empaquetado.
-- Latencia de prefill muy alta en contextos extremos (111 s para 255.924 tokens), lo que descarta su uso interactivo con prompts de ese tamano.
-- Estabilidad de produccion no garantizada: `tt-model serve` usa un puerto no estandar (20000) y el stack depende de versiones concretas de firmware y driver.
+- Formato beta y sin soporte: el bundle `tt-model` v6 thin puede cambiar de flags y de estructura; el autor indica que no ha sido revisado ni respaldado por terceros.
+- Decodificacion solo greedy: temperatura, top-p y semilla no se respetan de forma efectiva; con el drafter activo solo se muestrea el primer token, por lo que no debe confiarse en esos parametros.
+- Vision deshabilitada en este bundle.
+- Solo se declara ingles; el rendimiento en castellano no esta documentado.
+- Verificacion incompleta: HumanEval, la rejilla completa de rendimiento, la conversion de pesos en frio y la descarga desde cero no se probaron sobre el bundle; los numeros de la rejilla provienen de la build de fuentes.
+- La prueba con qwencode fue un ensayo informal de una sola persona, sin versiones de herramientas ni prompts registrados; no se evaluaron sesiones largas de edicion multi-paso.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; deben asumirse los del modelo base Qwen3.8-27B.
+- Dependencia de hardware especifico: requiere chips Blackhole de la misma placa, firmware y driver concretos; no es portable a GPU convencional.
+- Primer arranque lento: unos 25-30 minutos por compilacion en frio de kernels, mas la descarga y conversion inicial de pesos.
+- El servidor escucha en el puerto 20000, no en el 8000 habitual.
+- Uso comercial: la licencia Apache 2.0 del bundle lo permite, pero conviene verificar la licencia del modelo base y del drafter por separado.
 
 ## Enlaces
 
-- Hugging Face del bundle: https://huggingface.co/episod/qwen3.8-27b-dflash2-p300
-- Bundle hermano de un solo chip (16K de contexto): https://huggingface.co/episod/qwen3.8-27b-dflash2-p150
+- Bundle en Hugging Face: https://huggingface.co/episod/qwen3.8-27b-dflash2-p300
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Drafter de decodificacion especulativa: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
-- Repositorios mencionados en la model card: `tt-model-manager` y `tenstorrent/skills` (sin URL directa en la informacion proporcionada)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales relevantes en los resultados de busqueda web proporcionados.
+- Drafter DFlash2: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
+- Hermano mono-chip 16K: https://huggingface.co/episod/qwen3.8-27b-dflash2-p150
+- Resultados de busqueda web: no se han encontrado enlaces tecnicos relevantes (los resultados corresponden a un gimnasio homonimo, sin relacion con el modelo).

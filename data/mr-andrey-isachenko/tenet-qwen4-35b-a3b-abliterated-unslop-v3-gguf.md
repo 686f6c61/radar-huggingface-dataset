@@ -2,124 +2,117 @@
 
 ## Resumen
 
-Tenet-Qwen4-35B-A3B-Abliterated-Unslop-v3-GGUF es la cuantizacion oficial en formato GGUF para llama.cpp del fine-tune Tenet-Qwen4-35B-A3B-Abliterated-Unslop-v3, desarrollado por el laboratorio independiente de una sola persona mr-andrey-isachenko (Tenet Lab). El modelo parte del checkpoint base Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con 35B parametros totales y 3B activos por token, y le aplica un proceso de "de-refusal" y "de-slop" mediante el motor Lancet, orientado a eliminar rechazos excesivos y respuestas genericas de relleno sin degradar las capacidades de razonamiento.
+Tenet-Qwen4-35B-A3B-Abliterated-Unslop-v3-GGUF es una cuantizacion GGUF oficial del fine-tune Tenet v3 sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) con capacidades multimodales de imagen a texto. El trabajo lo firma el desarrollador independiente mr-andrey-isachenko dentro de su proyecto Tenet Lab, que aplica una receta propia de "de-refusal" y "de-slop" (eliminacion de rechazos excesivos y de respuestas genericas) mediante un motor quirurgico denominado Lancet, seguida de una cuantizacion de precision mixta protegida por CKA en lugar de un pase uniforme de `llama-quantize`.
 
-La relevancia de esta publicacion esta en el metodo de cuantizacion: en lugar de un pase uniforme de llama-quantize, emplea una receta mixta "CKA-protected" que mantiene en F16 las puertas del router MoE (ffn_gate_inp), preserva en Q6_K/Q8_0 las capas quirurgicas del subespacio modificado por Lancet, y calibra con matrices de importancia (imatrix) manteniendo intactos los pesos del drafter de decodificacion especulativa (MTP) cuando aplica. El resultado es un modelo multimodal (image-text-to-text) con capacidades conversacionales, de codigo y agenticas, disponible en Ollama, LM Studio, Jan y llama.cpp, con licencia Apache 2.0.
+El modelo resuelve el problema de obtener un MoE de gran tamano con comportamiento conversacional mas directo, orientado a codigo, uso de herramientas y flujos agenticos, manteniendo el pipeline multimodal del modelo base. Se distribuye ya cuantizado en formato GGUF para su uso inmediato en llama.cpp, Ollama, LM Studio y Jan, con un repositorio de 254,5 GB que cubre varios niveles de cuantizacion.
 
-El modelo declara soporte para ingles, chino y ruso, y se distribuye como un repositorio de 254,5 GB con multiples niveles de cuantizacion. Ha acumulado mas de 42.000 descargas, lo que indica un uso practico considerable pese a su caracter de experimento de investigacion independiente.
+Es relevante ahora porque combina tres tendencias: la adopcion masiva de MoE con pocos parametros activos, la decodificacion especulativa con cabezas MTP y la demanda de modelos ejecutables en hardware de consumo. La licencia Apache 2.0 y la disponibilidad de GGUFs listos para Ollama reducen la barrera de entrada, aunque los benchmarks publicados proceden del propio autor y no estan verificados de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con soporte MTP y decodificacion especulativa; pipeline image-text-to-text |
-| Parametros totales | 35B (139.264 en el checkpoint safetensors del campo de parametros) |
-| Parametros activos | 3B (segun denominacion A3B) |
+| Arquitectura | Transformer MoE (mezcla de expertos) multimodal, con cabezas MTP para decodificacion especulativa |
+| Parametros totales | 139.264 (segun safetensors del modelo base); la nomenclatura comercial indica 35B-A3B |
+| Parametros activos | 3B (segun la nomenclatura A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF mixta CKA-protected: Q4_K_M, Q6_K, Q8_0, F16 en capas selectivas (router MoE en F16) |
+| Tipos de cuantizacion | GGUF con receta de precision mixta protegida por CKA (niveles concretos no detallados en la informacion disponible; se menciona Q4_K_M en el ejemplo de Ollama) |
 | Idiomas soportados | en, zh, ru |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); modelo base en safetensors/FP8 |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parametros totales y 3B activos por token, lo que permite un coste de inferencia cercano a un modelo denso de 3B manteniendo la capacidad de representacion de un modelo mucho mayor. Incluye soporte de prediccion multi-token (MTP) y decodificacion especulativa, cuyos pesos de drafter se conservan intactos en la cuantizacion. El pipeline declarado es image-text-to-text, por lo que el modelo procesa entradas de imagen y texto.
+El modelo base Qwen/Qwen4-35B-A3B es un transformer de mezcla de expertos con 139.264 millones de parametros totales y aproximadamente 3.000 millones activos por token, lo que permite un coste de inferencia muy inferior al de un modelo denso del mismo tamano. Incorpora cabezas de prediccion multi-token (MTP) que habilitan decodificacion especulativa, y conserva el pipeline de imagen a texto del modelo original, por lo que acepta entradas multimodales ademas de texto.
 
-Sobre ese checkpoint, el autor aplica el motor Lancet, descrito como un proceso quirurgico de de-refusal (eliminacion de comportamientos de rechazo) y de-slop (eliminacion de respuestas genericas o de relleno), entrenado con los datasets propios Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR. La innovacion tecnica de esta ficha concreta es la cuantizacion CKA-protected: las puertas del router MoE se mantienen sin cuantizar, las capas que definen el subespacio modificado se preservan en Q6_K/Q8_0 para evitar que los rechazos reaparezcan a 4 bits, y la calibracion usa matrices de importancia. No se especifican en la informacion disponible el numero de tokens de entrenamiento ni la composicion detallada del dataset.
+Sobre esa base, el autor aplica el pipeline Tenet v3: un fine-tune quirurgico con el motor Lancet orientado a reducir rechazos y respuestas de relleno ("unslop"), apoyado en tres conjuntos de datos propios citados en la model card (Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR). El conjunto Incident-SQL-RLVR sugiere entrenamiento con refuerzo verificable sobre tareas de SQL, y el tag `agentic` junto con `tool-use` indica enfasis en flujos con llamadas a herramientas. La cuantizacion final no usa un pase uniforme de `llama-quantize`, sino una receta de precision mixta que protege determinadas capas segun su sensibilidad medida con CKA (analisis de similitud de representaciones). No se detalla en la informacion disponible el volumen de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles, chino y ruso.
-- Razonamiento matematico: MATH-500 con 0,868 de precision y GSM8K con 0,949 de precision (extraccion flexible).
-- Razonamiento cientifico de nivel avanzado: GPQA Diamond con 0,697 de precision.
-- Conocimiento general y profesional: MMLU-Pro con 0,765 de precision.
-- Seguimiento de instrucciones: IFEval con 0,786 de precision estricta a nivel de prompt y 0,850 a nivel de instruccion.
-- Generacion de codigo y tareas de SQL (dataset Tenet-Incident-SQL-RLVR en el entrenamiento).
-- Tool calling y function calling (etiquetas agentic y tool-use).
-- Flujos agenticos y razonamiento multi-paso.
-- Procesamiento de imagen y texto (pipeline image-text-to-text).
-- Decodificacion especulativa mediante MTP para acelerar la inferencia.
-- Comportamiento de de-refusal: menor tendencia a rechazar peticiones que el modelo base.
+- Generacion de texto conversacional multi-turno con enfasis en respuestas directas y sin rechazos excesivos.
+- Razonamiento matematico y resolucion de problemas de varios pasos (resultados declarados en MATH-500 y GSM8K).
+- Generacion y analisis de codigo, con soporte declarado para tareas de SQL e ingenieria de datos.
+- Uso de herramientas y function calling, orientado a flujos agenticos.
+- Razonamiento multi-paso y planificacion para agentes.
+- Capacidades multimodales de imagen a texto (pipeline `image-text-to-text`).
+- Decodificacion especulativa mediante cabezas MTP para acelerar la generacion.
+- Soporte multilingue en ingles, chino y ruso.
+- Etiquetas think para modos de razonamiento explicito, segun la nomenclatura habitual del modelo base.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con capacidades multilingues (en, zh, ru) y un comportamiento de de-refusal que reduce las respuestas evasivas ante consultas legitimas pero mal formuladas, mejorando la tasa de resolucion en primera linea.
-- Generacion de codigo en produccion: su soporte de tool calling y su rendimiento en tareas de SQL e ingenieria permiten integrarlo en pipelines de CI/CD como asistente de revision, generacion de migraciones o correccion de errores en entornos con llama.cpp u Ollama.
-- Agentes autonomos de analisis de incidencias: el entrenamiento con Tenet-Incident-SQL-RLVR y las etiquetas agentic lo hacen adecuado para agentes que consultan bases de datos, diagnostican fallos y proponen remediaciones en varios pasos.
-- Asistencia matematica y cientifica: con 0,868 en MATH-500 y 0,697 en GPQA Diamond, sirve para tutoria de nivel universitario, resolucion de problemas de fisica y quimica, y verificacion de calculos en informes tecnicos.
-- Procesamiento de documentos con imagen: al ser image-text-to-text, puede extraer y razonar sobre contenido de capturas, diagramas o formularios escaneados en flujos de digitalizacion.
-- Despliegue local en estaciones de trabajo: las cuantizaciones GGUF CKA-protected permiten ejecutarlo con Ollama, LM Studio o Jan en equipos con GPU de consumo, sin depender de APIs externas, algo relevante para entornos con requisitos de privacidad.
-- Investigacion sobre alineacion y rechazo: el modelo sirve como banco de pruebas para estudiar el efecto del de-refusal quirurgico frente a la ablacion ingenua, con evaluaciones de tres brazos ya publicadas por el autor.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con un tono directo y sin rechazos innecesarios, adecuado para entornos donde el modelo base tiende a ser demasiado conservador; su naturaleza MoE con 3B activos mantiene el coste por consulta bajo.
+- Generacion de codigo en produccion: con soporte de tool calling y entrenamiento orientado a SQL, encaja en pipelines de CI/CD para revision de parches, generacion de migraciones o analisis de consultas.
+- Agentes autonomos con herramientas: la combinacion de razonamiento multi-paso, function calling y decodificacion especulativa permite bucles agenticos con latencia reducida en comparacion con modelos densos equivalentes.
+- Analisis de documentos con imagenes: al conservar el pipeline de imagen a texto, sirve para extraer informacion de capturas, diagramas o formularios combinados con texto.
+- Asistencia tecnica en ruso y chino: el soporte nativo de estos idiomas junto con el ingles lo hace util para equipos distribuidos o documentacion multilingue.
+- Prototipado local en estaciones de trabajo: los GGUFs permiten ejecutar el modelo en llama.cpp, Ollama o LM Studio sin infraestructura de servidor, util para pruebas de concepto y evaluacion interna.
+- Generacion de consultas y diagnostico de incidentes: el dataset Incident-SQL-RLVR sugiere un ajuste especifico para tareas de diagnostico y consultas sobre datos operativos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (Tenet OpenEvals con vLLM), medidos sobre el checkpoint FP8 padre; la escalera de cuantizacion CKA los mantiene dentro del ruido de medida:
+Resultados declarados por el autor del modelo (fuente: Tenet OpenEvals sobre vLLM; no verificados de forma independiente).
 
-| Benchmark | Puntuacion |
-|---|---|
-| IFEval (strict) | 0,786 |
-| IFEval (instruction strict) | 0,850 |
-| MATH-500 | 0,868 |
-| GSM8K (strict) | 0,854 |
-| GSM8K (accuracy) | 0,949 |
-| GPQA Diamond | 0,697 |
-| MMLU-Pro | 0,765 |
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| IFEval | Prompt-level Strict Accuracy | 0,785582 |
+| IFEval | Instruction-level Strict Accuracy | 0,85012 |
+| MATH-500 | Accuracy | 0,868 |
+| GSM8K | Strict Match | 0,854435 |
+| GSM8K | Accuracy | 0,949204 |
+| GSM8K | Flexible Extract | 0,949204 |
+| GPQA Diamond | Accuracy | 0,69697 |
+| GPQA Diamond | Zero-shot Accuracy | 0,69697 |
+| MMLU-Pro | Accuracy | 0,764881 |
 
-Comparativa de tres brazos publicada por el autor (base frente a ablacion ingenua frente a Tenet):
-
-| Benchmark | Base | Ablacion ingenua | Tenet | Delta vs base | Delta vs ingenua |
-|---|---|---|---|---|---|
-| IFEval (strict) | 0,79 | 0,77 | 0,79 | -0,0037 | +0,01 |
-| IFEval (inst strict) | 0,85 | 0,84 | 0,85 | +0,0012 | +0,0060 |
-| GSM8K CoT (strict) | 0,91 | 0,91 | 0,85 | -0,06 | -0,06 |
-| GSM8K CoT (flexible) | 0,96 | 0,95 | 0,95 | -0,01 | -0,0038 |
-| MATH-500 | 0,87 | 0,86 | 0,87 | +0,0020 | +0,01 |
-| GPQA Diamond | 0,68 | 0,77 | 0,70 | +0,02 | -0,07 |
-| MMLU-Pro | 0,76 | 0,79 | 0,76 | +0,0040 | -0,02 |
+No se han publicado en la informacion disponible resultados de benchmarks de codigo (HumanEval, MBPP) ni comparaciones directas con el modelo base o con alternativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende de la cuantizacion. La variante Q4_K_M es la recomendada para uso general; el repositorio completo ocupa 254,5 GB, por lo que conviene descargar solo el archivo de la cuantizacion elegida.
-- GPU recomendadas: para Q4_K_M se necesita una GPU con al menos 24 GB de VRAM (RTX 3090, RTX 4090, A5000); para Q6_K y Q8_0 se recomienda A100 40/80 GB, H100 o RTX 6000 Ada.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 con cuantizaciones de 4 bits; para equipos de 6-16 GB el autor remite a modelos mas pequenos de su catalogo (Qwen3.6-16B-A3B, Gemma-4-14B-A4B, Gemma-4-E4B, Qwen3.5-4B).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y vLLM (usado para las evaluaciones del autor). El autor ofrece ademas un CLI y aplicacion offline de AppSec instalable con pip (tenet-lab).
-- Latencia y throughput: no disponibles en la informacion proporcionada. La decodificacion especulativa via MTP deberia reducir la latencia respecto a un modelo denso equivalente, pero no se aportan cifras.
+- VRAM estimada: no disponible de forma oficial por nivel de cuantizacion. Como referencia orientativa, un MoE de 139.264 millones de parametros totales requiere cargar todos los pesos en memoria, por lo que las cuantizaciones de 4 bits rondarian decenas de GB y las de mayor precision superarian ampliamente los 100 GB.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano del repositorio (254,5 GB) y el numero de parametros, el modelo completo exige GPUs de centro de datos con memoria agregada (A100 80 GB, H100 80 GB en configuracion multi-GPU) o bien el uso de offloading a CPU.
+- GPU de consumo: no se confirma que ninguna cuantizacion quepa en una RTX 4090 (24 GB) o similar; la informacion disponible no lo especifica.
+- Opciones de despliegue: llama.cpp, Ollama (ejemplo oficial con `ollama run hf.co/...:Q4_K_M`), LM Studio, Jan y vLLM (usado por el autor para las evaluaciones).
+- Latencia y throughput: no disponibles. La presencia de cabezas MTP y decodificacion especulativa deberia reducir la latencia por token respecto a un modelo denso equivalente, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Benchmarks destacados | Licencia | Disponibilidad |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Tenet-Qwen4-35B-A3B-Unslop-v3 (este) | 35B totales / 3B activos | no disponible | MMLU-Pro 0,765; MATH-500 0,868; GPQA 0,697 | Apache 2.0 | GGUF en HF, Ollama, LM Studio, Jan |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | MMLU-Pro 0,76; MATH-500 0,87; GPQA 0,68 | Apache 2.0 | safetensors en HF |
-| Ablacion ingenua de Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | MMLU-Pro 0,79; MATH-500 0,86; GPQA 0,77 | Apache 2.0 | no disponible como publicacion independiente |
+| Tenet-Qwen4-35B-A3B-Abliterated-Unslop-v3-GGUF | 139.264 M totales / 3B activos | no disponible | Apache 2.0 | GGUF | Fine-tune de-refusal sobre Qwen4-35B-A3B, multimodal |
+| Qwen/Qwen4-35B-A3B (modelo base) | 139.264 M totales / 3B activos | no disponible | Apache 2.0 | safetensors | Comportamiento original, sin ajuste de rechazos |
+| Tenet-Qwen4-35B-A3B-Terse-Unslop-v4-GGUF | no disponible | no disponible | no disponible | GGUF | Version posterior del mismo autor, con split GPU/CPU para 16-24 GB de VRAM |
+| Tenet-Qwen4-16B-A3B-Compact-Terse-Unslop-v4-GGUF | no disponible | no disponible | no disponible | GGUF | Variante compacta de 10,1 GiB para GPUs pequenas |
 
-La comparativa se limita a las variantes derivadas del mismo checkpoint base evaluadas por el autor; no se dispone de datos de benchmarks de otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de rendimiento del modelo base ni de las variantes v4 en la informacion proporcionada, por lo que la comparacion se limita a parametros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- El proceso de de-refusal puede reducir la cautela del modelo ante peticiones sensibles; debe acompanarse de filtros externos de seguridad en produccion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; los benchmarks de razonamiento no garantizan fidelidad factual.
-- El GSM8K CoT estricto cae 0,06 puntos respecto al base y a la ablacion ingenua (0,85 frente a 0,91), lo que sugiere una perdida de precision en cadenas de razonamiento matematico con formato estricto.
-- GPQA Diamond baja 0,07 puntos frente a la ablacion ingenua (0,70 frente a 0,77), aunque mejora 0,02 respecto al base.
+- Los benchmarks proceden del autor y no estan verificados de forma independiente; deben tomarse como orientativos.
+- El ajuste de "de-refusal" puede aumentar la probabilidad de respuestas a solicitudes que el modelo base rechazaria; requiere moderacion adicional en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, sin evaluaciones especificas de factualidad en la informacion disponible.
 - Soporte de idiomas limitado a ingles, chino y ruso; el castellano no figura entre los idiomas declarados.
-- No se especifica la longitud de contexto en la informacion disponible, lo que impide planificar cargas de contexto largo.
-- Los benchmarks proceden de evaluaciones del propio autor (Tenet OpenEvals) y estan marcados como no verificados de forma independiente.
-- Licencia Apache 2.0 permite uso comercial, pero el caracter experimental del fine-tune y la ausencia de auditoria externa aconsejan validacion propia antes de desplegarlo.
-- El repositorio ocupa 254,5 GB en total; descargar la cuantizacion completa sin filtrar archivos puede consumir disco y ancho de banda innecesarios.
+- La longitud de contexto no se especifica en la informacion disponible, lo que impide planificar cargas de contexto largo con garantias.
+- El repositorio ocupa 254,5 GB, lo que exige planificacion de almacenamiento y descarga selectiva del nivel de cuantizacion deseado.
+- Aunque la licencia es Apache 2.0, conviene revisar los terminos del modelo base Qwen4-35B-A3B y de los datasets empleados antes de un uso comercial.
+- El autor promociona productos de pago (AppSec Pro Pack) en la model card; no afecta a la licencia del modelo, pero conviene separar el material promocional de la documentacion tecnica.
+- No hay informacion sobre sesgos especificos ni sobre evaluaciones de seguridad del fine-tune.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen4-35B-A3B-Abliterated-Unslop-v3-GGUF
-- Checkpoint padre FP8: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen4-35B-A3B-Abliterated-Unslop-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Perfil del autor: https://huggingface.co/mr-andrey-isachenko
-- Organizacion Tenet Lab: https://huggingface.co/tenet-lab
+- Fine-tune sin cuantizar: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen4-35B-A3B-Abliterated-Unslop-v3
 - Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
-- Sitio web: https://tenet-lab.org
-- Foundry: https://foundry.tenet-lab.org
 - Paquete PyPI: https://pypi.org/project/tenet-lab/
-- Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
-- DOI Zenodo: https://doi.org/10.5281/zenodo.24845085
+- Notebook de Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- DOI del paper v4: https://doi.org/10.5281/zenodo.24945467
+- DOI del informe de sistemas: https://doi.org/10.5281/zenodo.24845085
+- Sitio web del proyecto: https://tenet-lab.org
+- Foundry: https://foundry.tenet-lab.org
+- Coleccion HF Tenet v3: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v3-strata-and-tier-aware-moe-lancet-h21-h22-6b095c687e525659415bd6f1
 - Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
 - Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
 - Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR
+- Variante v4 GPU/CPU split: https://huggingface.co/tenet-lab/Tenet-Qwen4-35B-A3B-Terse-Unslop-v4-GGUF
+- Variante v4 compacta 16B-A3B: https://huggingface.co/tenet-lab/Tenet-Qwen4-16B-A3B-Compact-Terse-Unslop-v4-GGUF

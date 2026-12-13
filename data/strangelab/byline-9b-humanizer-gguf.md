@@ -2,101 +2,109 @@
 
 ## Resumen
 
-Byline-9B Humanizer GGUF es la versión cuantizada del modelo Byline-9B Humanizer desarrollado por strangelab, un modelo de 8.953.803.264 parámetros (aproximadamente 9B) especializado en reescritura de texto: convierte borradores generados por IA o notas factuales en prosa en inglés que se lee como escrita por una persona. Está construido sobre Qwen/Qwen3.5-9B y distribuido bajo licencia Apache 2.0.
+Byline-9B Humanizer es un modelo de lenguaje de 8.953.803.264 parámetros (aproximadamente 9B) especializado en reescritura de texto y "humanización" de borradores generados por IA. Lo desarrolla el colectivo Strange Lab y se distribuye en formato GGUF cuantizado para su ejecución local mediante llama.cpp, Ollama y LM Studio. El modelo base es strangelab/byline-9b-humanizer, del que esta ficha cubre la versión cuantizada publicada el 10 de diciembre de 2026.
 
-El modelo aborda un problema concreto: el estilo "AI slop" (transiciones sintéticas, clichés, ritmo uniforme) y la pérdida de hechos al reescribir. Su propuesta diferencial es la preservación estricta de hechos, números, fechas, porcentajes, nombres, citas y saltos de párrafo, con verificación explícita en las cuantizaciones Q4_K_M y Q8_0 sobre 20 casos no vistos, incluidos 6 documentos largos de 640 a 1.020 palabras.
+El problema que aborda es concreto: convertir notas, viñetas o borradores con estilo artificial en prosa natural, preservando hechos, cifras y cadenas literales del texto de origen. La model card incide en la "preservación de hechos" como criterio de calidad medible, con pruebas sobre documentos largos. Los tags del repositorio apuntan a una genealogía técnica basada en la familia Qwen 3.5 (etiquetas qwen3.5 y qwen3.5-9b) y a linajes de humanizadores previos (cadence-9b, smaug-humanizer).
 
-Esta ficha cubre la variante GGUF, pensada para ejecución local en llama.cpp, Ollama y LM Studio. Se ofrece en dos cuantizaciones: Q4_K_M (5,68 GB, recomendada) y Q8_0 (9,53 GB, casi sin pérdida). El modelo está orientado exclusivamente al inglés y requiere desactivar el modo de razonamiento (etiquetas think) en la inferencia.
+La relevancia actual reside en su enfoque de despliegue local: dos cuantizaciones (Q4_K_M de 5,68 GB y Q8_0 de 9,53 GB) que caben en equipos de consumo, con licencia Apache 2.0 y compatibilidad con los runners más extendidos. No es un modelo de propósito general, sino una herramienta de estilo orientada a flujos de escritura técnica y editorial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen/Qwen3.5-9B); detalles internos no disponibles |
-| Parametros totales | 8.953.803.264 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la model card; los ejemplos usan `-c 4096` y `num_ctx 8192` |
-| Tipos de cuantizacion | Q4_K_M (5,68 GB) y Q8_0 (9,53 GB) |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer decoder-only (familia Qwen 3.5, segun tags del repositorio; detalles no disponibles) |
+| Parametros totales | 8.953.803.264 (8,95B) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (5,68 GB), Q8_0 (9,53 GB) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp, Ollama, LM Studio) |
+| Formato de pesos | GGUF (safetensors para el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna ni el proceso de entrenamiento. Se sabe que el modelo deriva de Qwen/Qwen3.5-9B (arquitectura transformer) y que la variante publicada aquí es una cuantización del modelo base strangelab/byline-9b-humanizer en BF16. El autor no especifica el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna mas alla de las etiquetas del repositorio, que situan el modelo en la familia Qwen 3.5 con 9B de parametros. Se trata, por tanto, de un transformer decoder-only de aproximadamente 8,95B de parametros, del que no se especifican capas, dimensiones ocultas ni mecanismos de atencion concretos. El modelo base es strangelab/byline-9b-humanizer, y esta publicacion es una cuantizacion del mismo (base_model_relation: quantized).
 
-La innovación declarada es de comportamiento, no de arquitectura: el modelo está ajustado para reescritura con preservación factual y ritmo humano, con métricas propias de evaluación (Slop Index, tasa de errores graves, preservación de literales). La model card indica que la cuantización mantiene estabilidad en prompts largos: 0/20 cambios de script o idioma, 0/20 caracteres Unicode invisibles y 35/35 cadenas literales requeridas preservadas en Q4_K_M y Q8_0. Se recomienda desactivar el modo de razonamiento (`--reasoning-budget 0` o `--think=false`).
+No se han publicado en la informacion disponible datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. La model card menciona comparaciones contra "Cadence, Smaug y Qwen" en el benchmark BF16 del modelo original, lo que sugiere un proceso de ajuste orientado a estilo de escritura, pero no se detalla la metodologia. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. Un detalle operativo relevante: el autor recomienda ejecutar con el modo de pensamiento desactivado (etiquetas think desactivadas), ya que en sus pruebas el modo por defecto superaba los tres minutos de latencia.
 
 ## Capacidades
 
-- Reescritura de borradores generados por IA hacia prosa natural en inglés ("humanizer", "anti-slop").
-- Conversión de notas factuales a prosa ("notes-to-prose").
-- Transferencia de estilo y variación de cadencia y longitud de frase.
-- Preservación de hechos, números, fechas, porcentajes, unidades, nombres, organizaciones, citas, salvedades, excepciones y saltos de párrafo.
-- Generación de texto conversacional en inglés.
-- Ejecución local con API compatible con OpenAI mediante `llama-server`.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni matemáticas avanzadas.
+- Reescritura de texto: transforma borradores generados por IA en prosa con cadencia mas natural, segun el proposito declarado del modelo.
+- Conversion de notas a prosa: convierte listas de vinetas o apuntes en parrafos cohesionados, como muestra el ejemplo de la model card con las notas de NeuralNote.
+- Preservacion de hechos: mantiene cifras, tamanos y cadenas literales del texto fuente (35/35 cadenas requeridas preservadas en las pruebas del autor).
+- Transferencia de estilo: ajusta registro y tono del texto de entrada.
+- Escritura tecnica: orientado a documentacion y textos tecnicos segun los tags del repositorio.
+- Asistente de escritura conversacional: soporta interaccion de tipo chat para tareas de redaccion.
+- Generacion de texto en ingles exclusivamente; no se declara soporte multilingue.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Reescritura de borradores de IA en local: se pasa un texto generado por un LLM y el modelo lo reescribe con ritmo humano, útil para editores que quieren evitar el estilo sintético sin enviar contenido a la nube.
-- Conversión de notas a prosa periodística o documental: a partir de viñetas factuales, el modelo produce párrafos manteniendo cada cifra, fecha y nombre, adecuado para informes y notas de prensa.
-- Edición de textos técnicos con preservación de literales: gracias a la verificación de 35/35 cadenas literales en Q4_K_M y Q8_0, sirve para reescribir documentación donde términos y cifras no pueden alterarse.
-- Pipeline de publicación con API local: `llama-server` expone una API compatible con OpenAI en el puerto 8080, lo que permite integrar la reescritura en flujos editoriales automatizados.
-- Procesamiento por lotes en estaciones de trabajo: con Q4_K_M (5,68 GB) cabe en GPUs de 8 GB o en Macs con Apple Silicon, lo que permite reescribir lotes de documentos sin infraestructura dedicada.
-- Corrección de estilo en documentación de producto: el modelo elimina transiciones sintéticas y relleno, manteniendo salvedades y excepciones, útil para manuales y guías.
-- Prototipado de herramientas de escritura: al ejecutarse en Ollama o LM Studio, se puede probar en local una función de reescritura antes de integrarla en un producto.
+- Reescritura de borradores generados por IA: el modelo recibe un texto producido por otro modelo y lo reescribe con un estilo mas humano, preservando las cifras y terminos tecnicos originales, gracias al enfasis del entrenamiento en preservacion de hechos.
+- Conversion de notas de reunion en parrafos: a partir de vinetas con decisiones, cifras y responsables, el modelo genera un parrafo corrido para circulacion interna, manteniendo los valores numericos (validado en 19/20 salidas Q4 sin numeros faltantes).
+- Documentacion tecnica local: redaccion y pulido de READMEs, guias y notas de version ejecutando el modelo en la propia maquina, sin enviar contenido propietario a servicios externos, gracias a su formato GGUF y su licencia Apache 2.0.
+- Edicion editorial asistida: un editor puede reescribir parrafos manteniendo cifras y citas literales del original, con la ventaja de que el modelo preserva las cadenas requeridas en documentos largos (35/35 en las pruebas del autor).
+- Integracion en herramientas de escritura de escritorio: la model card documenta su uso con Writing Tools en Mac mediante un preset de Ollama, con una mediana de 4,0 segundos por llamada en 12 invocaciones sobre un Mac con chip M4.
+- Pipeline de publicacion con revision de estilo: como paso intermedio entre la generacion automatica de contenido y la revision humana, para homogeneizar el tono de articulos o entradas de blog antes de su publicacion.
+- Prototipado de asistentes de redaccion offline: desarrolladores que necesiten un asistente de reescritura en entornos sin conectividad o con requisitos de privacidad estrictos pueden desplegarlo con Ollama o llama.cpp en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son comparaciones internas del autor (formato victorias-derrotas-empates) entre el modelo BF16 original y alternativas, no benchmarks estándar como MMLU o HumanEval:
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
-| Comparacion | Resultado global | Voz humana | Errores graves | Notes-to-prose | Slop Index |
-|---|---|---|---|---|---|
-| Vs. abacusai/Smaug-Humanizer (12B) | 88-4-0 (95,7%) | 93-0 | 22 vs 79 (-72%) | 16-0 | no disponible |
-| Vs. abhisheke203/cadence-9b (9B) | 77-12-0 (86,5%) | 92-0 | 26 vs 52 (-50%) | 16-0 (0 vs 11 graves) | 2,88 vs 3,65 |
-| Vs. Qwen/Qwen3.5-9B base | 69-15-0 (82,1%) | 87-3 | 26 vs 31 | no disponible | 2,88 vs 11,29 (-75%) |
+| Metrica | Q4_K_M | Q8_0 |
+|---|---|---|
+| Tamano de pesos (GB) | 5,68 | 9,53 |
+| Cadenas requeridas preservadas en seis textos largos | 35/35 (100%) | 35/35 (100%) |
+| Salidas sin numeros del origen faltantes (sobre 20) | 19/20 (95,0%) | 18/20 (90,0%) |
+| Deriva de guion (script drift, sobre 20) | 0/20 | No disponible en la informacion proporcionada |
+| Ajuste de maquetacion (layout OK, sobre 18 reescrituras) | 94,4% | No disponible en la informacion proporcionada |
 
-Datos de cuantización (20 casos no vistos, incluidos 6 documentos de 640-1.020 palabras):
+Prueba de integracion con Writing Tools 6.1 sobre Ollama 0.40.22, Q4, Mac con chip M4:
 
-| Fichero | Tamano | RAM/VRAM | Deriva de script | Literales conservados | Numeros OK | Layout OK |
-|---|---|---|---|---|---|---|
-| Q4_K_M | 5,68 GB | ~7-8 GB | 0/20 | 35/35 (100%) | 95,0% | 94,4% |
-| Q8_0 | 9,53 GB | ~11-12 GB | 0/20 | 35/35 (100%) | 90,0% | 94,4% |
+| Metrica | Valor |
+|---|---|
+| Llamadas al preset que devolvieron texto en menos de 25 s | 12/12 |
+| Mediana de tiempo por llamada al preset (incluye primeras cargas) | 4,0 s |
+| Llamadas con configuracion por defecto completadas | 0/1 (timeout a los 25 s) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor advierte que la comprobacion de numeros solo detecta valores ausentes, no si un valor sigue describiendo el concepto correcto. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: ~7-8 GB para Q4_K_M y ~11-12 GB para Q8_0.
-- Cabe en GPUs de consumo de 8 GB o más (por ejemplo, RTX 3060/4060 de 8 GB con Q4_K_M) y en Macs con Apple Silicon.
-- GPU profesionales (A100, H100) no son necesarias para estas cuantizaciones; el modelo está pensado para ejecución local.
-- Despliegue: llama.cpp (`llama-cli`, `llama-server` con API compatible con OpenAI), Ollama (`ollama run --think=false hf.co/strangelab/byline-9b-humanizer-GGUF:Q4_K_M`) y LM Studio.
-- Parámetros de muestreo recomendados: temperatura 0,70, top-p 0,95, min-p 0,05, repeat-penalty 1,02, contexto 8192 en Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: aproximadamente 7-8 GB para Q4_K_M y en torno a 10-11 GB para Q8_0 (el autor indica que la tabla de memoria es aproximada y depende del contexto y la configuracion del runtime).
+- GPU recomendadas: no se especifican modelos concretos en la informacion disponible; por tamano, Q4_K_M encaja en GPUs de consumo con 8 GB o mas de VRAM y Q8_0 en GPUs de 12 GB o mas.
+- Cabe en GPU de consumo: si, con Q4_K_M en tarjetas de 8 GB (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 3070) y con Q8_0 en tarjetas de 12 GB o mas (RTX 4070, RTX 4080, RTX 4090).
+- Opciones de despliegue: Ollama (comando documentado con la etiqueta hf.co/strangelab/byline-9b-humanizer-GGUF:Q4_K_M), llama.cpp, LM Studio y cualquier runner compatible con GGUF.
+- Latencia y throughput: en las pruebas del autor sobre un Mac con chip M4 y Ollama 0.40.22, mediana de 4,0 segundos por llamada con el preset de Writing Tools (12/12 completadas en menos de 25 s); con la configuracion por defecto y el modo de pensamiento activo, la ejecucion supero los tres minutos. El autor recomienda desactivar el modo de pensamiento (etiquetas think desactivadas) para evitar latencias altas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (segun autor) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Byline-9B Humanizer | 9B | no disponible | Referencia; Slop Index 2,88 | Apache 2.0 | GGUF en HF |
-| abacusai/Smaug-Humanizer | 12B | no disponible | Pierde 88-4-0 frente a Byline | no disponible | HF |
-| abhisheke203/cadence-9b | 9B | no disponible | Pierde 77-12-0; Slop Index 3,65 | no disponible | HF |
-| Qwen/Qwen3.5-9B (base) | 9B | no disponible | Pierde 69-15-0; Slop Index 11,29 | no disponible | HF |
+| Byline-9B Humanizer GGUF | 8,95B | No disponible | Humanizacion y reescritura con preservacion de hechos | Apache 2.0 | GGUF en Hugging Face |
+| Cadence-9B | No disponible en la informacion proporcionada | No disponible | Humanizacion (referencia del benchmark del autor) | No disponible | No disponible |
+| Smaug-humanizer | No disponible en la informacion proporcionada | No disponible | Humanizacion (referencia del benchmark del autor) | No disponible | No disponible |
+| Qwen 3.5 9B | No disponible en la informacion proporcionada | No disponible | Modelo generalista (familia base) | No disponible | No disponible |
+
+La informacion proporcionada solo menciona Cadence, Smaug y Qwen como referencias de comparacion en el benchmark BF16 del modelo original, sin ofrecer sus especificaciones ni resultados numericos. No es posible, por tanto, establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se documenta capacidad multilingüe.
-- Requiere desactivar el modo de razonamiento (etiquetas think); con razonamiento activo el comportamiento no está validado.
-- Diseñado para reescritura, no como modelo generalista: no se documentan tool calling, agentes, visión ni matemáticas.
-- Riesgo de alucinación: aunque el autor reporta preservación de literales, la generación de prosa libre puede introducir detalles no presentes en la fuente; conviene revisar la salida en contextos críticos.
-- Las métricas de rendimiento son evaluaciones internas del autor, no benchmarks independientes.
-- La longitud de contexto real no está documentada; los ejemplos usan 4096 y 8192 tokens.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones heredadas del modelo base Qwen/Qwen3.5-9B para uso comercial.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación de la comunidad.
+- Idioma: el modelo solo declara soporte de ingles; no se garantiza un rendimiento adecuado en castellano ni en otros idiomas.
+- Verificacion de hechos incompleta: la comprobacion de numeros del autor detecta valores ausentes, pero no si un valor conservado sigue describiendo el concepto correcto; la preservacion semantica no esta garantizada.
+- Alucinacion: como todo modelo generativo, puede introducir contenido no presente en el texto fuente; el autor no publica metricas de fidelidad semantica.
+- Resultados no verificados: todas las cifras de benchmarks proceden del propio autor y estan marcadas como no verificadas en el model-index.
+- Latencia con modo de pensamiento: el modo por defecto puede superar los tres minutos por peticion; es necesario desactivar el modo de pensamiento (etiquetas think desactivadas) para uso interactivo.
+- Contexto: no se publica la longitud de contexto soportada, lo que impide planificar su uso con documentos de gran extension.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento no estan documentados en detalle; conviene revisar la ficha del modelo base antes de un despliegue en produccion.
+- Especializacion: no es un modelo de proposito general; su uso para razonamiento, codigo o matematicas no esta respaldado por la informacion disponible.
+- Madurez: el repositorio tiene 0 likes y fue creado en diciembre de 2026, por lo que la comunidad de usuarios y el soporte son limitados.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/strangelab/byline-9b-humanizer-GGUF
-- Modelo base (BF16): https://huggingface.co/strangelab/byline-9b-humanizer
-- Modelo original de referencia: Qwen/Qwen3.5-9B (enlace no incluido en la model card)
+- Repositorio Hugging Face (GGUF): https://huggingface.co/strangelab/byline-9b-humanizer-GGUF
+- Modelo base: https://huggingface.co/strangelab/byline-9b-humanizer
+- Modelo relacionado (Stet GGUF): https://huggingface.co/strangelab/stet-9b-GGUF
+- Datos de pruebas de Writing Tools: https://huggingface.co/strangelab/byline-9b-humanizer-GGUF/blob/main/writing-tools.json
+- Fuente del ejemplo de la model card (NeuralNote): https://github.com/DamRsn/NeuralNote/blob/c24e34beba602a9628951b9400b33f41577e462a/README.md

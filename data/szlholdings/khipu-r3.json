@@ -5,7 +5,7 @@
   "author": "SZLHOLDINGS",
   "url": "https://huggingface.co/SZLHOLDINGS/khipu-r3",
   "created_at": "2026-08-29T16:55:03.000Z",
-  "updated_at": "2026-11-27T05:19:30.000Z",
+  "updated_at": "2026-12-12T16:17:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

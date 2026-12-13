@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Chinese-Novel-Humanizer-12B-GGUF",
   "created_at": "2026-12-12T06:00:04.000Z",
-  "updated_at": "2026-12-12T06:10:29.000Z",
+  "updated_at": "2026-12-12T08:08:43.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "reinforcement-learning",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1389,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",

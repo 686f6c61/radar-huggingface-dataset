@@ -2,87 +2,86 @@
 
 ## Resumen
 
-EvoState es un modelo de prediccion espaciotemporal para campos fisicos desarrollado por el autor anonimo `anon-iclr27-review`, presumiblemente en el contexto de una revision para ICLR 2027. El modelo codifica fotogramas fisicos en tres estados latentes jerarquicos (Fine, Middle y Coarse), evoluciona sus historias de forma conjunta y decodifica los campos futuros unicamente desde el estado Fine. Los pesos publicados acompanan a una release de codigo anonima y a un catalogo de experimentos denominado R1.
+EvoState es un modelo de aprendizaje automatico orientado a la prediccion espacio-temporal de campos fisicos, desarrollado por el equipo anonimo de revision de ICLR (identificador `anon-iclr27-review`). No es un modelo de lenguaje: se trata de un sistema neuronal que codifica fotogramas o instantaneas de un campo fisico en tres estados latentes jerarquicos (Fine, Middle y Coarse), evoluciona conjuntamente sus historiales y decodifica los campos futuros a partir del estado Fine. Resuelve el problema de la prediccion a largo plazo de sistemas fisicos simulados, un area donde los modelos puramente autorregresivos acumulan error.
 
-El repositorio contiene exclusivamente diccionarios de tensores (sin optimizador, rutas de ejecucion ni metadatos de entrenamiento), organizados por familias de experimentos sobre dos datasets oficiales de The Well: shear-flow v2 y turbulent radiative layer 2D (TRL2D). Se trata de un modelo de investigacion orientado a simulacion fisica y forecasting de campos, no a generacion de lenguaje, por lo que sus capacidades difieren sustancialmente de las de un LLM convencional.
+El modelo se publica junto a un catalogo de experimentos (R1) y un conjunto de pesos de la particion v1, con arquitecturas especificas para dos familias de datos: flujo cortante periodico (shear flow) y capa radiativa turbulenta 2D (TRL2D). La relevancia actual radica en que aborda la prediccion de dinamicas fisicas con estados latentes multiescala y reglas de escritura de memoria (carry write-back) que permiten extender el horizonte de prediccion sin reentrenar.
 
-La relevancia actual radica en su enfoque de estados latentes multi-escala para dinamica fisica, un area activa en el aprendizaje cientifico automatico. La informacion publica es muy limitada: no se especifican parametros totales, contexto, benchmarks numericos ni detalles de arquitectura mas alla de la descripcion del pipeline de estados.
+El repositorio ocupa 3,6 GB e incluye pesos en formato PyTorch (`.pt`), un manifiesto con hashes SHA256 y configuraciones de evaluacion. La licencia es MIT y el idioma declarado es ingles. No se dispone de informacion sobre el numero de parametros, la longitud de contexto en tokens ni datos de benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (codificador de fotogramas a estados latentes Fine/Middle/Coarse con evolucion conjunta de historias y decodificacion desde Fine) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se describe como MoE) |
-| Longitud de contexto | no disponible (opera con 4 fotogramas observados en EvoState) |
-| Tipos de cuantizacion | no disponible (pesos en formato tensor state dict de PyTorch) |
-| Idiomas soportados | en (segun tags del repositorio) |
+| Arquitectura | No disponible (sistema neuronal con estados latentes jerarquicos Fine/Middle/Coarse y evolucion de historiales) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (opera con cuatro fotogramas observados) |
+| Tipos de cuantizacion | No disponible (pesos en precision original PyTorch) |
+| Idiomas soportados | Ingles (documentacion y metadatos) |
 | Licencia | MIT |
-| Formato de pesos | tensor state dict de PyTorch (cargables con `evostate.models.system.load_tensor_state`) |
+| Formato de pesos | PyTorch (`.pt`, state dictionaries de tensores) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se describe como un sistema que codifica fotogramas fisicos en tres niveles de representacion latente (Fine, Middle y Coarse), evoluciona conjuntamente las historias de dichos estados y lee los campos futuros desde el nivel Fine. No se proporcionan detalles sobre el tipo de bloque neuronal (transformer, SSM, convolucional, etc.), el numero de capas, la dimension de los latentes ni la composicion exacta del dataset de entrenamiento mas alla de los dos datasets oficiales de The Well empleados.
+EvoState emplea una arquitectura de estados latentes multiescala. Cada fotograma fisico se codifica en tres representaciones: Fine, Middle y Coarse. Los historiales de estos estados se evolucionan de forma conjunta y la prediccion de campos futuros se lee exclusivamente desde el estado Fine. El modelo incluye un encoder compartido, un readout Fine y ficheros de transicion inicial, ademas de ficheros de normalizacion fisica y latente asociados a cada conjunto de pesos.
 
-Respecto a los datos, se utilizan shear-flow v2 (periodico en ambos ejes espaciales almacenados) y turbulent radiative layer 2D (periodico en x y abierto en y). EvoState emplea cuatro fotogramas observados como entrada. El repositorio incluye variantes con distintas configuraciones de supervision (C+, C0, R0, N0), condiciones de holdout (`tcool-0.32` y `tcool-3.16`) y comparaciones con el modelo Walrus (SF e220, TRL main, tcool0.32). No se especifica si hubo RLHF, DPO ni el numero de tokens o muestras de entrenamiento.
+El entrenamiento se organiza en etapas: una Stage A (encoder EMA con 112.000 actualizaciones en la variante v1) y una Stage C (readout Fine con 56.000 actualizaciones). Se documentan variantes con reglas de escritura de memoria (carry write-back) a distintos presupuestos de ventanas de entrenamiento (54.208, 108.416, 162.624 y 216.832), variantes de recomputo por paso, variantes solo Fine y una variante con perdida auxiliar (reference-ep7) que incorpora terminos de ranking y relativos a persistencia. Los datos provienen de los conjuntos oficiales The Well shear-flow v1 y v2 y turbulent radiative layer2D. El flujo cortante es periodico en ambos ejes espaciales; TRL2D tiene x periodica e y abierta. EvoState usa cuatro fotogramas observados, frente a los seis en entrenamiento y cuatro en evaluacion de Walrus SF.
 
 ## Capacidades
 
-- Prediccion espaciotemporal de campos fisicos 2D sobre los datasets shear-flow v2 y turbulent radiative layer 2D.
-- Codificacion multi-escala en estados latentes Fine, Middle y Coarse con evolucion conjunta de sus historias.
-- Decodificacion de campos futuros desde el estado Fine.
-- Evaluacion de forecasts largos y de robustez frente a corrupciones, segun se describe en `R1.md`.
-- Comparacion controlada con el modelo Walrus bajo configuraciones equivalentes de frames (cuatro en evaluacion para EvoState y Walrus TRL; seis en entrenamiento para Walrus SF).
-- Soporte de condiciones de holdout para estudiar generalizacion fuera de la distribucion de entrenamiento.
-- No se documentan capacidades de generacion de texto, codigo, vision general, tool calling, agentes ni multilingue mas alla del ingles en los tags.
+- Prediccion espacio-temporal de campos fisicos simulados a partir de cuatro fotogramas observados.
+- Codificacion jerarquica en estados latentes Fine, Middle y Coarse con evolucion conjunta de historiales.
+- Prediccion a largo plazo mediante reglas de carry write-back y recomputo por paso.
+- Evaluacion en dos familias de datos: flujo cortante periodico y capa radiativa turbulenta 2D.
+- Variantes de inferencia con reemplazo en tiempo de inferencia (variante reference-ep7).
+- Control de curriculum con horizontes cortos (carry-short-ep1, recompute-short-ep1).
+- No dispone de soporte de tool calling, agentes, vision general, audio ni modo de razonamiento textual.
 
 ## Casos de uso
 
-- Simulacion de flujos de cizalladura: el modelo puede predecir la evolucion de campos de shear-flow v2 a partir de cuatro fotogramas observados, util para estudiar dinamicas periodicas en dominios academicos de mecanica de fluidos.
-- Prediccion de capas radiativas turbulentas 2D: aplicable a la modelizacion de transporte radiativo en dominios con frontera periodica en x y abierta en y, como en estudios de astrofisica o climatizacion simplificada.
-- Benchmarking de modelos de aprendizaje cientifico: sirve como referencia reproducible frente a Walrus en tareas de forecasting fisico con configuraciones de frames y normalizacion controladas.
-- Investigacion en representaciones latentes jerarquicas: permite analizar como afecta la separacion Fine/Middle/Coarse a la calidad del forecast y a la estabilidad a largo plazo.
-- Estudio de generalizacion fuera de distribucion: las variantes de holdout (`tcool-0.32`, `tcool-3.16`) permiten evaluar el comportamiento del modelo cuando se excluye una condicion fisica del entrenamiento.
-- Reproducibilidad de experimentos R1: el `MANIFEST.json` con SHA256 y tamanos exactos facilita la verificacion de pesos en pipelines de evaluacion cientifica.
+- Prediccion de flujo cortante en simulaciones de mecanica de fluidos: el modelo evoluciona estados latentes a partir de cuatro fotogramas y genera campos futuros, util para acelerar estudios parametricos de turbulencia periodica.
+- Modelado de capas radiativas turbulentas 2D: adecuado para simulaciones astrofisicas o de transferencia radiativa donde se requiere predecir la evolucion del campo con x periodica e y abierta.
+- Evaluacion comparativa de modelos de prediccion fisica: el repositorio incluye un catalogo de experimentos (R1) y paneles de validacion de 336 ventanas que permiten reproducir comparaciones pareadas frente a Walrus.
+- Investigacion en aprendizaje de dinamicas latentes: los pesos de las variantes carry, recompute y fineonly permiten estudiar el efecto de distintas reglas de memoria en el horizonte de prediccion.
+- Generacion de datos sinteticos para aumento de datasets fisicos: los campos predichos pueden complementar simulaciones costosas en regimenes de interes.
+- Reproducibilidad de articulos cientificos: el manifiesto con SHA256 y los digests de descarga permiten verificar la integridad de los pesos en revisiones por pares.
+- Desarrollo de surrogates para simulacion numerica: integrable en pipelines de PyTorch para sustituir solvers costosos en exploraciones de parametros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona comparaciones pareadas frente a Walrus (SF e220, TRL main, tcool0.32 y tcool3.16) y una tabla de comparacion en el paper, pero no se incluyen cifras numericas en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,6 GB, lo que sugiere que los pesos caben holgadamente en GPUs de consumo, pero no se confirma el pico de memoria en ejecucion.
-- GPU recomendadas: no disponible. Por el tamano del repositorio, es plausible su ejecucion en GPUs consumer (por ejemplo, RTX 3060 o superiores), si bien no se documenta.
-- Cabe en consumer GPU: probablemente si, dado el tamano de 0,6 GB, aunque no se especifica.
-- Opciones de despliegue: carga mediante `evostate.models.system.load_tensor_state` con el modulo A/B/C correspondiente; scripts `scripts/evaluate_r1.py` y `scripts/evaluate_walrus.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa 3,6 GB, pero incluye multiples variantes y configuraciones, por lo que el peso de un unico checkpoint es menor.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; al ser pesos PyTorch de un modelo de investigacion sin cuantizacion publicada, se requiere evaluacion directa.
+- Opciones de despliegue: carga mediante `evostate.models.system.load_tensor_state` del codigo companero; los ficheros de transicion v1 cargan tambien con `scripts/evaluate.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / frames | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EvoState | no disponible | 4 frames observados | Forecasting fisico 2D (shear-flow, TRL2D) | MIT | Pesos en HF (repo 0,6 GB) |
-| Walrus SF e220 | no disponible | 6 frames entrenamiento / 4 evaluacion | Forecasting fisico (shear-flow) | no disponible en la informacion | Configuracion referenciada en el repo |
-| Walrus TRL main | no disponible | 4 frames | Forecasting fisico (TRL2D) | no disponible en la informacion | Configuracion referenciada en el repo |
+| EvoState | No disponible | 4 fotogramas observados | No disponible | MIT | Pesos en HF (repo anonimo) |
+| Walrus-SF-140M | 140M (hidden 768, 12 bloques) | 6 fotogramas en entrenamiento, 4 en evaluacion | No disponible | No disponible | Pesos en el mismo repositorio |
+| Walrus TRL | No disponible | 4 fotogramas | No disponible | No disponible | Pesos en el mismo repositorio |
 
-No se dispone de datos de rendimiento numerico para establecer una comparacion cuantitativa entre EvoState y Walrus.
+La comparacion directa con otros modelos de prediccion fisica fuera de este repositorio no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Informacion publica muy limitada: no se detallan parametros, arquitectura interna, datos de entrenamiento ni resultados de benchmarks.
-- Modelo de investigacion anonimo: los pesos acompanan a una revision de ICLR 2027, por lo que su API, configuraciones y resultados pueden cambiar.
-- Alcance restringido a dos datasets fisicos 2D (shear-flow v2 y TRL2D); no se documenta generalizacion a otros dominios.
-- Requiere el entorno de codigo companero y configuraciones especificas (`configs/shear_flow_v2.json`, `configs/r1/tau4-*.json`); no es un modelo plug-and-play.
-- La variante R+ esta pendiente de recuperacion de su checkpoint congelado, y Walrus tcool3.16 esta anunciada para antes del 18 de noviembre, lo que indica que el catalogo no esta completo.
-- Riesgo de alucinacion no aplica en el sentido de LLM, pero si existe riesgo de forecasts fisicamente inconsistentes fuera de la distribucion de entrenamiento; no cuantificado.
-- Licencia MIT permite uso comercial, pero la ausencia de documentacion sobre sesgos, robustez y validacion en produccion desaconseja su uso fuera de contextos de investigacion sin evaluacion adicional.
-- Idioma documentado: solo ingles en los tags; no se especifica soporte multilingue.
+- Modelo de investigacion anonimo sometido a revision (ICLR); los pesos pueden cambiar o retirarse tras el proceso de revision.
+- No es un modelo de lenguaje: no genera texto, codigo ni mantiene conversaciones.
+- Entrenado exclusivamente sobre dos familias de datos fisicos (shear flow y TRL2D); no generaliza a otros dominios sin reentrenamiento.
+- Los pesos de la particion v1 no son intercambiables con los de v2: cada encoder y readout difiere y las constantes de normalizacion son distintas.
+- Requiere el entorno de codigo companero y las configuraciones especificas por variante; no hay pipeline de Hugging Face ni API estandar.
+- Riesgo de acumulacion de error en predicciones a muy largo plazo, mitigado parcialmente por las reglas de carry y recomputo pero no eliminado.
+- No se documentan sesgos, pero al ser un modelo fisico entrenado con simulaciones, hereda las limitaciones y sesgos de los datasets The Well.
+- Licencia MIT permite uso comercial, pero la ausencia de benchmarks publicos y de validacion externa desaconseja su uso en produccion sin evaluacion propia.
+- Idioma de documentacion en ingles; no hay soporte multilingue declarado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/anon-iclr27-review/evostate
-- Repositorio de codigo companero: no disponible (referenciado como "companion code release" sin URL en la informacion)
-- `R1.md` (comandos de entrenamiento/evaluacion y comparaciones): no disponible como enlace directo
-- Paper: no disponible (revision anonima para ICLR 2027)
-- The Well (datasets shear-flow v2 y TRL2D): no disponible como enlace en la informacion
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

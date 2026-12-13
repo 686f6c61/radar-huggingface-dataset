@@ -2,81 +2,83 @@
 
 ## Resumen
 
-SnapKitty Parallel Swarm Computation es un proyecto de visualización interactiva que ejecuta cinco algoritmos computacionales en paralelo y los representa gráficamente en tiempo real. No se trata de un modelo de inteligencia artificial ni de un sistema de aprendizaje automático, sino de una pieza de investigación y arte algorítmico que integra máquinas virtuales, demostraciones formales y simulaciones físicas. El autor, Jessica Westerhoff, lo publica bajo el nombre de usuario Snapkitty en Hugging Face, con licencia Apache-2.0 para el código del espacio y licencias múltiples (BSL-1.1, AGPL-3.0, MPL-2.0) para el núcleo de investigación.
+Snapkitty-algo-art es un artefacto de investigación publicado en Hugging Face por el autor Snapkitty (atribuido en la citación a Jessica Westerhoff / Snapkitty Collective LLC). No es un modelo de lenguaje: es una aplicación Gradio (SDK 6.0.0, `app.py`) que visualiza la ejecución paralela de cinco procesos computacionales denominados "swarms". El repositorio combina arte algorítmico generado a partir de trazas de ejecución reales con material de verificación formal en Lean 4, un intérprete SUBLEQ y una implementación de gobernanza ICP-DAG.
 
-El proyecto destaca por su enfoque en la transparencia computacional: cada elemento visual se deriva de un valor computacional real, y los benchmarks se marcan explícitamente como "no disponibles" cuando no existen datos. Incluye una máquina SUBLEQ implementada en Rust/WASM, un formato de "Resonance Words" basado en campos finitos, un grafo acíclico dirigido para gobernanza (ICP-DAG), una simulación clásica de anyones de Fibonacci y demostraciones formales en Lean 4 con cero "sorry". La aplicación se despliega como un espacio Gradio con cuatro vistas: enjambres paralelos en 3D, arte algorítmico, tablas de investigación y documentación del mapeo visual.
+El interés técnico reside en su planteamiento de trazabilidad: cada propiedad visual (ángulo, radio, color) se mapea de forma documentada a un valor computacional concreto, según el fichero `SWARM_VISUALIZATION.md`. Los cinco swarms cubren aritmética en campos de Galois GF(2⁶⁴−2³²+1), atención basada en SUBLEQ, un grafo de gobernanza EVIDENCE→CLAIM→PROOF→DECISION→EXECUTION, fusión de anyones de Fibonacci (simulación clásica) y álgebra de Jordan con una demostración en Lean 4 sin `sorry`.
 
-## Especificaciones tecnicas
+Es relevante como pieza de investigación reproducible y como ejemplo de comunicación de arquitecturas computacionales mediante visualización, no como modelo generativo. La model card declara explícitamente que no se reclama ventaja cuántica y que los benchmarks no ejecutados se marcan como "unavailable". El repositorio no registra descargas ni likes en el momento de la consulta.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No aplica (no es un modelo de redes neuronales; es un sistema de visualización de algoritmos paralelos) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (interfaz en ingles, segun la model card) |
-| Licencia | Apache-2.0 (codigo del espacio); BSL-1.1 / AGPL-3.0 / MPL-2.0 (nucleo de investigacion) |
-| Formato de pesos | No disponible (no hay pesos; el proyecto incluye codigo fuente en Rust, Lean, MUMPS, ASP y archivos de visualizacion) |
+| Arquitectura | Aplicación Gradio con cinco módulos computacionales (campos GF(2⁶⁴−2³²+1), máquina SUBLEQ de 256 celdas, grafo ICP-DAG, simulación clásica de anyones de Fibonacci, álgebra de Jordan) |
+| Parámetros totales | no disponible (no es un modelo neuronal) |
+| Parámetros activos | no aplica |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (no aplica) |
+| Idiomas soportados | no disponible (la interfaz opera sobre texto de entrada, sin lista de idiomas declarada) |
+| Licencia | AGPL-3.0, con licencia comercial propietaria alternativa de Snapkitty Collective LLC |
+| Formato de pesos | no aplica; el repositorio contiene código (JavaScript, Rust/WASM, MUMPS, ASP, Lean 4) y una app Gradio |
 
 ## Arquitectura y entrenamiento
 
-No existe una arquitectura de red neuronal ni un proceso de entrenamiento. El proyecto se compone de cinco "enjambres" computacionales independientes que se ejecutan en paralelo y se visualizan conjuntamente:
+No hay entrenamiento ni pesos neuronales. La aplicación ejecuta cinco algoritmos deterministas en paralelo sobre una línea temporal compartida y expone cuatro vistas: "Parallel Swarms" (visualización 3D con inspección de estado por nodo), "Algorithmic Art" (mandala radial, constelación de bits de 64 bits y análisis de convergencia), "Research" (tablas de cómputo en bruto y estadísticas) y "Visual Mapping" (documentación del mapeo valor computacional a propiedad visual).
 
-- **Resonance Words**: utiliza elementos de un campo finito GF(2⁶⁴−2³²+1) y enrutamiento por retícula.
-- **SUBLEQ Attention**: una máquina de memoria entera de 256 celdas con operaciones de resta y salto condicional (SUBLEQ), que simula un mecanismo de atención.
-- **ICP-DAG**: un grafo acíclico dirigido que modela gobernanza mediante la secuencia EVIDENCIA→RECLAMACIÓN→PRUEBA→DECISIÓN→EJECUCIÓN.
-- **Fibonacci Anyons**: simulación clásica de la fusión de anyones τ⊗τ=1⊕τ, sin hardware cuántico.
-- **Jordan Algebra**: demostración formal en Lean 4 de una propiedad de punto fijo, con cero "sorry".
-
-El estado de investigación indica que la máquina SUBLEQ, el formato Resonance Word, el ICP-DAG, el teorema de entropía y la prueba de Jordan están implementados, mientras que los axiomas de pentágono/hexágono y los benchmarks de SUBLEQ frente a softmax o de tasa de alucinación están pendientes o no se han ejecutado.
+Los componentes declarados como implementados son el intérprete SUBLEQ en Rust/WASM, el formato Resonance Word (con una corrección de bug aplicada), ICP-DAG en MUMPS y ASP, el teorema de entropía en Lean 4 con cero `sorry`, la demostración de Jordan en Lean 4 con cero `sorry` y la simulación clásica de anyones de Fibonacci. Los axiomas pentágono/hexágono están vacíos en Lean y los benchmarks SUBLEQ frente a softmax y de tasa de alucinación no se han ejecutado.
 
 ## Capacidades
 
-- Visualización en 3D de cinco procesos computacionales ejecutándose en paralelo sobre una línea temporal compartida, con inspección de estados individuales.
-- Generación de arte algorítmico a partir de la ejecución real: mandalas radiales, constelaciones de bits y análisis de convergencia.
-- Simulación clásica de anyones de Fibonacci, sin pretensión de ventaja cuántica.
-- Demostraciones formales verificadas en Lean 4 (teorema de entropía y prueba de Jordan) con cero "sorry".
-- Implementación de una máquina SUBLEQ en Rust/WASM, ejecutable en navegador.
-- Documentación explícita del mapeo entre valores computacionales y propiedades visuales (archivo `SWARM_VISUALIZATION.md`).
-- Interfaz interactiva mediante Gradio, con cuatro vistas diferenciadas.
+- Visualización 3D interactiva de cinco procesos computacionales sobre una línea temporal común, con inspección del estado exacto de cada nodo.
+- Generación de arte algorítmico determinista en tres estilos (mandala radial, constelación de bits, análisis de convergencia) derivado de las trazas de ejecución.
+- Ejecución de una máquina SUBLEQ de 256 celdas con semántica de resta y salto condicional.
+- Aritmética en el campo primo GF(2⁶⁴−2³²+1) con enrutamiento por retículos para el módulo Resonance Words.
+- Modelado de gobernanza mediante grafo ICP-DAG con etapas EVIDENCE, CLAIM, PROOF, DECISION y EXECUTION.
+- Simulación clásica de fusión de anyones de Fibonacci (τ⊗τ = 1⊕τ).
+- Verificación formal en Lean 4 de dos propiedades (entropía y álgebra de Jordan) sin `sorry`.
+- No soporta tool calling, function calling, agentes, razonamiento multi-turno ni capacidades multilingües en el sentido de un LLM.
 
 ## Casos de uso
 
-- **Educación en computación teórica**: permite a estudiantes visualizar conceptos como máquinas SUBLEQ, campos finitos, álgebra de Jordan o anyones de Fibonacci, al observar su ejecución paso a paso en un entorno gráfico.
-- **Investigación en verificación formal**: las demostraciones en Lean 4 sirven como ejemplo de pruebas matemáticas asistidas por ordenador, y el proyecto documenta el estado de cada componente (implementado, pendiente, vacío).
-- **Arte generativo algorítmico**: los tres estilos artísticos (mandala radial, constelación de bits, análisis de convergencia) se generan a partir de datos reales de ejecución, lo que permite crear obras visuales basadas en procesos computacionales.
-- **Prototipado de sistemas de gobernanza**: el ICP-DAG modela un flujo de decisión (evidencia→reclamación→prueba→decisión→ejecución) que podría adaptarse a sistemas de votación o gestión de propuestas en organizaciones descentralizadas.
-- **Estudio de mecanismos de atención alternativos**: la simulación SUBLEQ Attention ofrece un contraste con la atención basada en softmax, aunque el benchmark comparativo aún no se ha ejecutado.
-- **Divulgación científica**: la visualización comunica la arquitectura de sistemas complejos de forma accesible, sin afirmar rendimientos no verificados.
+- Docencia de arquitecturas computacionales: la vista "Visual Mapping" permite mostrar a estudiantes cómo un valor de estado se convierte en una propiedad geométrica concreta, con la traza como fuente de verdad.
+- Investigación en verificación formal: los ficheros Lean 4 con cero `sorry` sirven como punto de partida para extender demostraciones sobre entropía y álgebra de Jordan en un proyecto reproducible.
+- Prototipado de arte generativo determinista: los tres estilos de "Algorithmic Art" se generan a partir de la ejecución, de modo que una misma entrada produce siempre la misma obra, lo que facilita su uso en instalaciones y publicaciones.
+- Estudio de máquinas SUBLEQ: el intérprete en Rust/WASM y las trazas exportables permiten analizar el comportamiento de una arquitectura de conjunto de instrucciones mínima sin hardware dedicado.
+- Comunicación científica de simulaciones cuánticas clásicas: la model card distingue explícitamente simulación clásica de ventaja cuántica, lo que lo hace utilizable como ejemplo de integridad científica en divulgación.
+- Auditoría de pipelines de gobernanza: el grafo ICP-DAG con etapas EVIDENCE→DECISION puede emplearse como maqueta visual para discutir trazabilidad de decisiones en sistemas de IA.
+- Base para demos interactivas en Gradio: al ser una app Gradio 6.0.0 con `app.py`, se puede desplegar en Hugging Face Spaces o en infraestructura propia para talleres y exposiciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que los benchmarks de "SUBLEQ vs softmax" y de "tasa de alucinación" no se han ejecutado, y que los datos de rendimiento se marcan como "unavailable" cuando no existen. No se proporcionan métricas de latencia, throughput ni precisión.
+No se han publicado resultados de benchmarks en la información disponible. La propia model card marca como no ejecutados el benchmark SUBLEQ frente a softmax y el de tasa de alucinación, e indica que las métricas sin datos se etiquetan como "unavailable".
 
 ## Requisitos de hardware
 
-- No requiere GPU ni hardware especializado para la inferencia, ya que no es un modelo de aprendizaje automático.
-- La aplicación se ejecuta como un espacio Gradio, por lo que puede desplegarse en un servidor estándar o en la propia infraestructura de Hugging Face Spaces.
-- La máquina SUBLEQ está compilada a WASM, por lo que se ejecuta en el navegador del cliente sin necesidad de recursos de servidor adicionales.
-- El consumo de memoria es bajo, limitado a los estados de los cinco algoritmos y a la representación visual (probablemente menos de 1 GB en un servidor típico).
-- No se especifican requisitos de CPU, pero al ser una visualización interactiva, se recomienda un procesador moderno con soporte WebGL para la vista 3D.
+- No requiere GPU: la carga computacional es la de una app Gradio con JavaScript en cliente y módulos Rust/WASM, MUMPS, ASP y Lean 4.
+- Despliegue típico en CPU; un contenedor con Python y Gradio 6.0.0 es suficiente para servir la interfaz.
+- Cabe en cualquier equipo de consumo; no se dispone de cifras de latencia ni throughput publicadas.
+- Opciones de despliegue: Hugging Face Spaces (SDK Gradio), ejecución local mediante `app.py`, o contenedor propio.
+- Para reproducir las demostraciones Lean 4 se necesita una toolchain de Lean 4 independiente, no incluida en los requisitos de la app.
 
 ## Comparativa con modelos similares
 
-No disponible. Este proyecto no pertenece a la categoría de modelos de lenguaje o de IA generativa, por lo que no existen alternativas comparables en el mismo espacio. Podría compararse con otras visualizaciones de algoritmos o con proyectos de arte generativo, pero no se dispone de datos objetivos para establecer una comparación técnica.
+No disponible. No se han identificado en la información proporcionada artefactos comparables de la misma categoría (visualización de cómputo paralelo con verificación formal); las alternativas habituales serían herramientas de visualización genéricas o entornos de demostración formal, pero no se dispone de datos para comparar parámetros, contexto, rendimiento ni disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, no razona ni procesa lenguaje natural. Cualquier expectativa en ese sentido es incorrecta.
-- La simulación de anyones de Fibonacci es clásica; no hay ventaja cuántica ni hardware cuántico involucrado.
-- Los benchmarks de rendimiento (SUBLEQ vs softmax, tasa de alucinación) no se han ejecutado, por lo que no hay evidencia de superioridad o utilidad práctica frente a otros mecanismos de atención.
-- La licencia del núcleo de investigación es múltiple (BSL-1.1, AGPL-3.0, MPL-2.0), lo que puede imponer restricciones adicionales al uso comercial o a la modificación del código fuente.
-- Se menciona una patente pendiente ("Patent Pending — Bel Esprit D'Accord Irrevocable Trust"), lo que podría afectar a la libertad de uso en ciertos contextos.
-- La documentación indica que los axiomas de pentágono/hexágono están vacíos en Lean, lo que sugiere que la verificación formal no está completa para todos los componentes.
-- La interfaz está en inglés; no se especifica soporte multilingüe.
+- No es un modelo de lenguaje: no genera texto, no razona y no admite prompts conversacionales; la entrada de texto solo alimenta los cinco swarms.
+- La simulación de anyones es clásica; no hay hardware cuántico ni se reclama ventaja cuántica.
+- Los axiomas pentágono/hexágono están vacíos en Lean, por lo que la cobertura de verificación formal es parcial.
+- Los benchmarks de rendimiento y de tasa de alucinación no se han ejecutado; cualquier afirmación de rendimiento carece de respaldo empírico.
+- La licencia AGPL-3.0 impone obligaciones de compartición de código fuente, incluido el uso en red; el uso comercial propietario requiere una licencia aparte de Snapkitty Collective LLC.
+- El repositorio no declara idiomas soportados ni pipeline, y registra cero descargas y cero likes, por lo que no hay evidencia de uso en producción.
+- Riesgo de interpretación errónea: la visualización comunica la arquitectura, no demuestra rendimiento, tal como advierte la propia model card.
 
 ## Enlaces
 
-- [Hugging Face: Snapkitty/snapkitty-algo-art](https://huggingface.co/Snapkitty/snapkitty-algo-art)
-- No se han encontrado otros enlaces relevantes en la búsqueda web (los resultados obtenidos corresponden a noticias sobre subsidios en Egipto, sin relación con el proyecto).
+- Hugging Face: https://huggingface.co/Snapkitty/snapkitty-algo-art
+- Licencia AGPL-3.0 referenciada en el repositorio: fichero `LICENSE`
+- Documentación del mapeo visual: `SWARM_VISUALIZATION.md` (en el repositorio)
+- Contacto para licencia comercial: A.parr@belespritdaccord.uk
+- Cita del autor: Westerhoff, Jessica (2026), "SnapKitty: Parallel Swarm Computation Visualization"
+- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos distintos de la propia página de Hugging Face.

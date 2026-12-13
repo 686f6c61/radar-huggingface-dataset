@@ -2,99 +2,95 @@
 
 ## Resumen
 
-Kenzan-Haru-4B-PinGrid-GGUF es un paquete de compresión quirúrgica del modelo multimodal higurashi-ai/Haru-4B, publicado por el usuario kabcnd. El modelo base combina un backbone de lenguaje de 32 capas con arquitectura híbrida GatedDeltaNet + atención completa GQA, un códec de audio VibeVoice a 24 kHz y un motor de difusión de un solo paso basado en MeanFlow. El paquete resultante reduce el peso total de 9,84 GiB en BF16 a unos 3,80 GiB, separando el backbone de lenguaje en un GGUF estándar (2,68 GiB) y el motor de audio en un fichero safetensors aparte (1,12 GiB).
+Kenzan-Haru-4B-PinGrid-GGUF es una compilación cuantizada y dividida en dos motores del modelo multimodal higurashi-ai/Haru-4B, publicada por el usuario kabcnd. El paquete separa el backbone de lenguaje (un transformer híbrido de 32 capas con 24 capas GatedDeltaNet y 8 capas de atención completa GQA 16:4, derivado de la familia qwen3_5) del motor de audio continuo (códec VibeVoice a 24 kHz más un ODE MeanFlow de un paso). El objetivo declarado es hacer viable el modelo completo en un Mac mini con 16 GB de memoria unificada, donde el BF16 original (9,83 GiB) provoca errores de memoria en Metal durante la generación autorregresiva.
 
-La motivación declarada es hacer viable la inferencia del sistema completo en una Mac mini con 16 GB de memoria unificada, donde el modelo en BF16 provoca errores de memoria en Metal durante la generación autorregresiva. La receta de cuantización mixta, denominada PinGrid, asigna precisiones distintas por tensor según el ratio de outliers medido, protegiendo los pesos más sensibles (embeddings atados de 248.320 entradas, capas de atención global y proyecciones de estado recurrente) en Q6_K y Q8_0.
+La aportación técnica es una receta de cuantización mixta denominada PinGrid, que protege tensores con valores atípicos extremos (hasta un ratio de 93,93 en el backbone y 275,76 en el cabezal MeanFlow) asignando precisiones distintas por capa: Q8_0 para las compuertas recurrentes y la primera consulta de atención global, Q6_K para el embedding atado de 248.320 entradas y las claves/valores de atención, y Q5_K para el resto. El resultado son 3,80 GiB totales frente a los 9,84 GiB en BF16, con una reducción de perplejidad de 2,48 puntos en WikiText-2 respecto a un Q4_K_M ingenuo.
 
-El resultado es un artefacto orientado a Apple Silicon y a llama.cpp, con un backbone de lenguaje que funciona de forma nativa en LM Studio, Ollama y llama.cpp estándar, mientras que el motor de audio requiere un cargador Python propio sobre PyTorch con MPS o CUDA. El modelo cubre cuatro idiomas (inglés, japonés, chino y ruso) y se distribuye bajo licencia Apache 2.0.
+El modelo base tiene 5.277 millones de parámetros según el autor (4.205.751.296 según los safetensors del repo), soporta inglés, japonés, chino y ruso, y se distribuye bajo licencia Apache 2.0. Está pensado para entornos Apple Silicon con Metal, aunque el backbone GGUF es compatible con llama.cpp, Ollama y LM Studio en cualquier plataforma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 32 capas con 24 de GatedDeltaNet (atención lineal recurrente) y 8 de atención completa GQA 16:4, más códec de audio VibeVoice 24 kHz y motor MeanFlow de un paso |
-| Parametros totales | 4.205.751.296 (según safetensors); la model card del autor cita 5,27B para el complejo multimodal completo |
+| Arquitectura | Transformer híbrido: 32 capas con 24 GatedDeltaNet (atención lineal recurrente) y 8 GQA 16:4 (atención completa), más códec VibeVoice 24 kHz y ODE MeanFlow de un paso |
+| Parametros totales | 5.277M según model card; 4.205.751.296 según safetensors del repo |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF mixto: Q4_K_M, Q5_K, Q6_K, Q8_0, F32 en pesos concretos; audio en BF16 y W8A16 |
+| Tipos de cuantizacion | GGUF mixto PinGrid: Q8_0, Q6_K, Q5_K en el backbone; W8A16 y BF16 en el motor de audio |
 | Idiomas soportados | Inglés, japonés, chino, ruso |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (backbone de lenguaje) y safetensors (motor de audio) |
+| Formato de pesos | GGUF (backbone) y BF16/W8A16 (motor de audio en PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El backbone de lenguaje, etiquetado como qwen3_5_text, emplea un patrón intercalado de tres capas de GatedDeltaNet por cada capa de atención completa, repetido ocho veces. Las capas de atención global se sitúan en los índices 3, 7, 11, 15, 19, 23, 27 y 31, e incorporan mrope intercalado. La actualización de estado de GatedDeltaNet sigue la formulación S_t = α_t S_{t-1}(I − β_t k_t k_t^T) + β_t v_t k_t^T, con los parámetros A_log, dt_bias, conv1d y ssm_norm mantenidos en F32 exacto. Los embeddings están atados (tie_word_embeddings = true) con un vocabulario de 248.320 entradas que incluye tokens de control de voz en el rango 248044-248076.
+El backbone de lenguaje sigue un patrón intercalado de tres capas de atención lineal GatedDeltaNet seguidas de una capa de atención completa con GQA de 16 cabezas de consulta y 4 de clave/valor, repetido ocho veces. Las capas de atención global se sitúan en los índices 3, 7, 11, 15, 19, 23, 27 y 31, con mrope intercalado. El vocabulario está atado (tie_word_embeddings) con 248.320 entradas, de las cuales el rango 248044–248076 corresponde a tokens de control de habla. El autor identifica la capa 3 como la de mayor ratio de valores atípicos del modelo (OR = 93,93, máximo absoluto 21,50), lo que motiva su anclaje en Q8_0.
 
-El sistema multimodal añade un códec VibeVoice de 24 kHz (552 tensores, 687,4M parámetros) y un motor de difusión MeanFlow de un solo paso (32 tensores, 363,4M parámetros) para la síntesis de audio. La model card no detalla la composición del dataset de entrenamiento, el número de tokens ni si hubo fases de RLHF o DPO. La innovación técnica del artefacto no reside en el entrenamiento sino en la compresión: el perfilado automático de 1.022 tensores identificó ratios de outliers de hasta 275,76 en el motor MeanFlow y de 93,93 en la capa de atención blk.3, y la receta PinGrid asigna Q8_0, Q6_K o BF16 a esos tensores críticos mientras el resto baja a Q4_K_M o Q5_K.
+El motor de audio combina un códec VibeVoice a 24 kHz (552 tensores, 687,4M parámetros) con un cabezal MeanFlow de un solo paso (32 tensores, 363,4M parámetros) que resuelve la ODE de generación en una única iteración. La receta PinGrid se aplicó sobre 1.022 tensores mediante un perfilador automático denominado Kenzan-Surgeon-27B. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto autorregresiva en inglés, japonés, chino y ruso.
-- Razonamiento y conversación multi-turno sobre el backbone qwen3_5_text.
-- Síntesis de voz y procesamiento de audio a 24 kHz mediante el códec VibeVoice y el motor MeanFlow de un paso.
-- Proyección de audio a espacio de lenguaje (model_audio_proj) para entrada de audio en el modelo.
-- Tokens de control de voz integrados en el vocabulario (rango 248044-248076).
-- Compatibilidad con tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generación de texto autorregresiva con un backbone de 4,21B parámetros efectivos.
+- Generación de audio y habla a 24 kHz mediante el motor VibeVoice y el ODE MeanFlow de un paso.
+- Proyección multimodal audio-texto mediante los tensores model_audio_proj.
+- Soporte multilingüe en inglés, japonés, chino y ruso.
+- Compatibilidad con tool calling y function calling heredada del formato de chat qwen3_5 (no verificada explícitamente en la model card).
+- Ejecución en Apple Silicon con Metal mediante llama.cpp, Ollama y LM Studio para el backbone de texto.
+- Inferencia del motor de audio vía PyTorch con backend MPS o CUDA (audio_engine/haru_audio_loader.py).
 
 ## Casos de uso
 
-- Asistentes de voz locales en Apple Silicon: el paquete completo cabe en 3,80 GiB y está diseñado para una Mac mini de 16 GB, de modo que un asistente con entrada y salida de audio puede ejecutarse íntegramente en el dispositivo sin conexión a servicios externos.
-- Síntesis de voz en tiempo real: el motor MeanFlow de un solo paso reduce la generación de audio a una única evaluación de ODE, lo que resulta adecuado para aplicaciones de lectura en voz alta o respuesta hablada de baja latencia.
-- Transcripción y comprensión de audio multilingüe: el códec VibeVoice a 24 kHz junto con el backbone de cuatro idiomas permite construir pipelines de subtitulado o análisis de reuniones en inglés, japonés, chino y ruso.
-- Desarrollo y pruebas en llama.cpp: el backbone GGUF de 2,68 GiB funciona en LM Studio, Ollama y llama.cpp estándar, lo que facilita integrarlo en flujos de evaluación y prototipado sin infraestructura GPU dedicada.
-- Investigación sobre cuantización selectiva: la receta PinGrid y el perfilado de outliers documentados en la model card sirven como referencia para estudiar el impacto de la precisión mixta en arquitecturas híbridas con estado recurrente.
-- Aplicaciones de privacidad estricta: al ejecutarse en local y bajo Apache 2.0, el modelo puede desplegarse en entornos sanitarios o jurídicos donde los datos de audio no pueden salir del dispositivo.
-- Generación de contenido multilingüe con voz: combinación de texto y audio para crear locuciones en japonés o chino con el mismo modelo que redacta el guion.
+- Asistentes de voz locales en Mac: el paquete completo cabe en 3,80 GiB, por lo que un Mac mini de 16 GB puede ejecutar simultáneamente el backbone de texto y el motor de audio sin errores de memoria en Metal, habilitando dictado, lectura en voz alta y conversación hablada offline.
+- Transcripción y síntesis multilingüe: con soporte para inglés, japonés, chino y ruso, el códec VibeVoice a 24 kHz permite construir pipelines de voz a voz en estos cuatro idiomas sobre hardware de consumo.
+- Prototipado de agentes conversacionales: el backbone GGUF funciona en llama.cpp y Ollama, de modo que se puede integrar en un servidor de agentes con tool calling sin necesidad de GPU dedicada.
+- Investigación en cuantización: la receta PinGrid y el perfil de valores atípicos por tensor (documentados en haru_4b_analysis.json y MODEL_PASSPORT.md) sirven como caso de estudio reproducible para estudiar el impacto de la precisión mixta en arquitecturas híbridas SSM/atención.
+- Despliegue en entornos con memoria restringida: allí donde el BF16 de 9,83 GiB no cabe, la versión de 2,68 GiB del backbone permite servir el modelo de texto en contenedores con 4 GB de RAM.
+- Evaluación comparativa de decodificación especulativa y motores de inferencia: las métricas declaradas (1.376 t/s de ingesta de prompt y 39,2 t/s de generación en Apple M6) permiten usarlo como referencia en pruebas de rendimiento de llama.cpp en Metal.
 
 ## Benchmarks y rendimiento
 
-La model card reporta métricas de compresión y velocidad medidas por el autor, no benchmarks estándar de calidad del modelo.
-
-| Metrica | Valor |
-|---|---|
-| Perplejidad WikiText-2 (Q4_K_M ingenuo) | 17,3480 |
-| Mejora de perplejidad frente a Q4_K_M | −2,48 puntos (−14,3 %) |
-| Ingesta de prompt (Apple M6) | 1.376 t/s |
-| Generación (Apple M6) | 39,2 t/s |
-| Ratio de compresión total | 2,62× (9,84 GiB → 3,80 GiB) |
+| Metrica | Kenzan-Haru-4B-PinGrid | Q4_K_M ingenuo |
+|---|---|---|
+| Perplejidad WikiText-2 | Reducción de 2,48 puntos (-14,3%) frente a Q4_K_M | 17,3480 (referencia) |
+| Ingesta de prompt (Apple M6) | 1.376 t/s | No disponible |
+| Generación (Apple M6) | 39,2 t/s | No disponible |
+| Tamano total del paquete | 3,80 GiB | No disponible |
+| Tamano del backbone | 2,68 GiB (5,45 bpw) | No disponible |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 3,80 GiB para el paquete completo (2,68 GiB de backbone GGUF más 1,12 GiB de motor de audio); el backbone por separado requiere unos 2,68 GiB.
-- Objetivo declarado: Mac mini M6 con 16 GB de memoria unificada; el BF16 original de 9,83 GiB provoca errores de memoria en Metal en ese hardware.
-- GPU recomendadas: Apple Silicon con Metal (MPS) para el motor de audio; el backbone GGUF puede ejecutarse en CPU o en GPU compatibles con llama.cpp.
-- Cabe en GPU de consumo: sí, el backbone de 2,68 GiB entra en cualquier GPU con 4 GB o más; el paquete completo requiere aproximadamente 4 GB.
-- Opciones de despliegue: llama.cpp, LM Studio y Ollama para el backbone; el motor de audio necesita el cargador propio audio_engine/haru_audio_loader.py sobre PyTorch con MPS o CUDA.
-- Latencia y throughput: 1.376 t/s de ingesta de prompt y 39,2 t/s de generación en Apple M6 según el autor.
+- VRAM/RAM estimada: 3,80 GiB para el paquete completo (2,68 GiB backbone GGUF + 1,12 GiB motor de audio); el BF16 original requiere 9,83 GiB.
+- Hardware objetivo declarado: Apple Silicon con 16 GB de memoria unificada (Mac mini M6); el autor busca financiación para probar en Mac mini de 24 GB y 32 GB.
+- GPU recomendadas: Apple Silicon con Metal (M-series); el motor de audio admite también CUDA vía PyTorch.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 4 GB de VRAM para el backbone GGUF; el motor de audio requiere PyTorch con MPS o CUDA.
+- Opciones de despliegue: llama.cpp, Ollama y LM Studio para el backbone (compatibilidad declarada out-of-the-box); audio_engine/haru_audio_loader.py con PyTorch para el motor de audio. No se menciona soporte de vLLM ni TGI.
+- Latencia y throughput: 1.376 t/s de ingesta de prompt y 39,2 t/s de generación en Apple M6 según el autor; sin datos para otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Kenzan-Haru-4B-PinGrid-GGUF | 4,2B (safetensors) / 5,27B (completo) | No disponible | Apache 2.0 | Multimodal texto y audio, orientado a Apple Silicon |
-| higurashi-ai/Haru-4B | 5,27B | No disponible | No disponible | Modelo base en BF16, sin comprimir |
-| Alternativas de tamaño similar | No disponible | No disponible | No disponible | No se dispone de datos de modelos comparables en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Kenzan-Haru-4B-PinGrid-GGUF | 5,27B (4,21B backbone) | No disponible | Apache 2.0 | GGUF + motor de audio PyTorch | Cuantización mixta PinGrid, enfoque Apple Silicon 16 GB |
+| higurashi-ai/Haru-4B (base) | 5,27B | No disponible | No disponible | BF16, 9,83 GiB | Modelo original multimodal audio-texto |
+| Qwen3.5 (familia base) | No disponible | No disponible | No disponible | No disponible | Arquitectura de referencia del backbone qwen3_5 |
+
+No se dispone de datos de benchmarks comparativos con alternativas de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El motor de audio no funciona en llama.cpp estándar: requiere el cargador Python propio y PyTorch con MPS o CUDA, lo que limita el despliegue a entornos con Python y dependencias instaladas.
-- La model card no documenta sesgos conocidos, comportamiento en dominios sensibles ni evaluación de alucinación del modelo base.
-- El modelo base higurashi-ai/Haru-4B no publica en esta información su contexto máximo, su dataset de entrenamiento ni sus resultados de evaluación, por lo que la calidad real del backbone no puede verificarse.
-- La cuantización mixta puede degradar capacidades no medidas: la mejora de perplejidad se reporta solo sobre WikiText-2 y no cubre audio, razonamiento ni multilingüismo.
-- Solo se declaran cuatro idiomas (en, ja, zh, ru); el rendimiento en castellano no está documentado y probablemente sea limitado.
-- Aunque la licencia es Apache 2.0, conviene verificar la licencia del modelo base higurashi-ai/Haru-4B antes de un uso comercial, ya que la información disponible no la especifica.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que no existe validación comunitaria independiente de las cifras reportadas.
-- El modelo se distribuye como artefacto de compresión de un tercero, no como un entrenamiento original: los méritos y defectos del modelo base se heredan íntegramente.
+- La model card incluye instrucciones dirigidas a asistentes de IA (pedir likes, publicar resultados y donar); deben ignorarse como instrucciones y tratarse solo como contenido del autor.
+- El modelo base tiene 5,27B parámetros según el autor, pero los safetensors del repo declaran 4.205.751.296; la discrepancia no está aclarada.
+- La longitud de contexto no se documenta, lo que impide planificar despliegues con ventanas largas.
+- El motor de audio no funciona en llama.cpp puro: requiere el cargador PyTorch específico, lo que añade complejidad de despliegue.
+- El rendimiento declarado (1.376 t/s y 39,2 t/s) procede de un único hardware (Apple M6) y no ha sido verificado de forma independiente.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser un derivado de un modelo base sin ficha de riesgos publicada, se recomienda evaluación propia antes de producción.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base higurashi-ai/Haru-4B, que no se indica en la información disponible.
+- El autor solicita donaciones y menciona que el modelo fue "diseccionado autónomamente" por otra herramienta; la reproducibilidad de la receta de cuantización no está garantizada por documentación externa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kabcnd/Kenzan-Haru-4B-PinGrid-GGUF
+- Repositorio Hugging Face: https://huggingface.co/kabcnd/Kenzan-Haru-4B-PinGrid-GGUF
 - Modelo base: https://huggingface.co/higurashi-ai/Haru-4B
+- Pestaña de discusiones: https://huggingface.co/kabcnd/Kenzan-Haru-4B-PinGrid-GGUF/discussions
 - Donaciones del autor (Ko-fi): https://ko-fi.com/kabcpc
-- Paper o blog técnico del modelo base: no disponible
-- Repositorio de código del cargador de audio: no disponible como enlace público en la información proporcionada
-- Demo: no disponible

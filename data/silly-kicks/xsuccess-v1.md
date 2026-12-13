@@ -2,91 +2,97 @@
 
 ## Resumen
 
-xsuccess-v1 (variante `default`, etiquetada TF-61) no es un modelo de lenguaje, sino un modelo tabular de probabilidad de finalización de acciones en fútbol. Estima `P(success | contexto previo a la acción)` sobre todos los tipos de acción con balón del formato SPADL, con un XGBoost calibrado mediante regresión isotónica. Lo desarrolla el autor `silly-kicks` y se distribuye como parte del paquete Python `silly_kicks`, cargable con `silly_kicks.xsuccess.XSuccessModel.bundled()`.
+xSuccess v1 es un modelo de calibración de probabilidad de éxito de acciones de fútbol, desarrollado por el usuario silly-kicks y publicado en Hugging Face. No se trata de un modelo de lenguaje ni de una red neuronal profunda: es un clasificador XGBoost calibrado que estima `P(success | pre-action context)` para todos los tipos de acción con balón del formato SPADL (pases, regates, tiros, entradas, despejes, etc.). Su propósito es servir como componente interno del pipeline VAEP (Valuing Actions by Estimating Probabilities) para corregir el sesgo de resultado (outcome bias) en la valoración de acciones.
 
-Su relevancia es metodológica: se diseña como componente "end-blind" (ciego al resultado final) para el cálculo de VAEP ajustado. En modelos de acción tradicionales, usar la geometría del punto final de la acción reintroduce el sesgo de resultado (`outcome bias`) que VAEP pretende eliminar, porque en una acción fallida el punto final de SPADL es precisamente el punto de intercepción o de pérdida. Este modelo consume únicamente geometría anclada al inicio, tipo de acción, parte del cuerpo y tiempo, y se integra en `VAEP.rate_adjusted`.
+La innovación central es su diseño "end-blind": las características de entrada se limitan a geometría anclada al punto de inicio, tipo de acción, parte del cuerpo y tiempo, excluyendo deliberadamente la posición final realizada de la acción. La razón es que, en una acción fallida, el final registrado en SPADL coincide con el punto de intercepción o pérdida, por lo que un modelo que usara esa información estaría haciendo una postdicción que reintroduciría exactamente el sesgo que VAEP_adjusted intenta eliminar. El modelo se entrenó sobre 3.961 partidos de StatsBomb Open Data (7.974.436 filas de acciones con balón) y reporta un AUC de 0,895 en validación cruzada agrupada por partido.
 
-El corpus de entrenamiento son 3.961 partidos de `statsbomb-open` (79 competiciones con sus temporadas asociadas), con 7.974.436 filas de acciones con balón. El paquete se publica como booster JSON sin pickle, con envoltorio de metadatos y SHA256, contrato de features y sonda de quiralidad, y carga fail-closed. La ficha de Hugging Face no declara licencia, idiomas ni pipeline.
+El modelo se distribuye como un bundle con booster en formato JSON (sin pickle), metadatos, contrato de características, sonda de quiralidad y envoltorio SHA256, con carga fail-closed. Está pensado para ser consumido programáticamente a través de `silly_kicks.xsuccess.XSuccessModel.bundled()` y no como un modelo generativo de propósito general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | XGBoost (gradiente boosting sobre árboles de decisión) con calibración isotónica |
-| Parámetros totales | no disponible (no es una red neuronal; número de árboles y profundidad no declarados) |
-| Parámetros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (modelo tabular sobre features puntuales por acción) |
-| Tipos de cuantización | no aplicable (no hay pesos en coma flotante cuantizables; se sirve booster JSON) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | XGBoost (gradient boosting de árboles) con calibración isotónica |
+| Parametros totales | no disponible (número de árboles y profundidad no publicados) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo tabular por acción; no hay ventana de contexto textual) |
+| Tipos de cuantizacion | no disponible (no aplica a modelos de árboles; se sirven en formato booster JSON) |
+| Idiomas soportados | no disponible (modelo numérico/categórico, sin interfaz de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | booster JSON sin pickle + metadata + envoltorio SHA256, con contrato de features y sonda de quiralidad |
+| Formato de pesos | Booster JSON de XGBoost empaquetado en un bundle con metadatos, contrato de características y envoltorio SHA256 (sin pickle) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador XGBoost (Chen y Guestrin, 2016) entrenado sobre features ancladas exclusivamente al inicio de la acción: geometría inicial, tipo de acción, parte del cuerpo y variables temporales. En el ajuste se aplica calibración isotónica sobre la salida del booster; en servicio se emplea una implementación de isotónica en numpy puro, de modo que no hay dependencia de sklearn en tiempo de ejecución. La etiqueta es SPADL `result_id == success`, y se conservan todos los tipos de acción con balón, incluidas las estructuralmente unilaterales como `clearance` o `bad_touch`, para que el modelo aprenda su tasa base propia.
+El modelo es un XGBoost calibrado. En el ajuste se aplica calibración isotónica junto con XGBoost; en el servicio se usa XGBoost más isotónica implementada en numpy puro, de modo que no hay dependencia de scikit-learn en tiempo de ejecución. La etiqueta se construye como `result_id == success` en SPADL, reteniendo todos los tipos de acción con balón (incluidos los estructuralmente unilaterales, como despejes o malos controles, cuya tasa base aprende el modelo).
 
-La decisión de diseño central es el carácter end-blind: nunca se usan las coordenadas del final realizado de la acción. En una acción fallida, el final SPADL coincide con el punto de intercepción o de pérdida, por lo que un modelo que lo utilizara estaría haciendo una postdicción y reinyectando el sesgo que `VAEP.rate_adjusted` elimina. Esta propiedad está protegida por un test de invariancia a la localización del final. El entrenamiento usa GroupKFold agrupado por partido para reportar métricas fuera de muestra. La política de valores ausentes es estricta: una feature no finita produce probabilidad NaN, nunca un valor fabricado. La procedencia queda registrada en `metrics.json` con el commit de entrenamiento `12e5677e7301a7201c6c5c18160ef6a655bb5f23` y el estado del árbol (limpio para el bundle). Se citan como atribuciones el trabajo de Paul, Klemp y Memmert (2025), "Beyond Outcome Bias", y XGBoost.
+El corpus de entrenamiento son 3.961 partidos de StatsBomb Open Data correspondientes a múltiples competiciones y temporadas (competiciones 2, 7, 9, 11, 12, 16, 35, 37, 43, 44, 49, 53, 55, 72, 81, 87, 116, 131, 135, 182, 223, 1238, 1267 y 1470), totalizando 7.974.436 filas de acciones con balón. La validación se realizó con GroupKFold agrupado por partido, obteniendo AUC 0,895 y Brier 0,084 frente a una tasa base de 0,835. El bundle registra el commit de entrenamiento `12e5677e7301a7201c6c5c18160ef6a655bb5f23` y el estado del árbol (limpio para el bundle). Como salvaguarda de corrección, el modelo incluye un test de invariancia a la ubicación final de la acción que verifica el diseño end-blind.
 
 ## Capacidades
 
-- Estimación de probabilidad de finalización exitosa para cualquier acción con balón de SPADL, condicionada únicamente al contexto previo.
-- Salida calibrada (isotónica), apta para agregarse en métricas de valoración de jugadores.
-- Cobertura de todos los tipos de acción con balón, incluidas categorías de baja tasa base como despejes y malos controles.
-- Integración directa como componente de `VAEP.rate_adjusted` para producir VAEP ajustado por tasa en lugar de VAEP con sesgo de resultado.
-- Carga fail-closed: si el bundle no supera el contrato de features, la sonda de quiralidad o el envoltorio SHA256, la carga falla en lugar de degradar silenciosamente.
-- Determinismo y reproducibilidad: artefacto sin pickle, con JSON de booster y metadatos versionados.
-- Propagación explícita de incertidumbre por dato ausente (NaN) en lugar de imputación.
-- No soporta tool calling, agentes, generación de texto, visión, audio ni razonamiento multi-paso: no es un modelo generativo.
+- Estimación de probabilidad de éxito para todos los tipos de acción con balón en SPADL: pases, conducciones, regates, tiros, entradas, despejes, controles, etc.
+- Calibración probabilística por tipo de acción, con métricas de fiabilidad y calibración en la media registradas en `metrics.json`.
+- Diseño end-blind verificado por test de invariancia: no utiliza la ubicación final de la acción.
+- Política de valores faltantes: una característica no finita produce probabilidad NaN, nunca un valor fabricado.
+- Integración con el pipeline VAEP a través de `VAEP.rate_adjusted` para eliminar el sesgo de resultado.
+- Carga fail-closed con contrato de características, sonda de quiralidad y envoltorio SHA256.
+- Sin dependencia de scikit-learn en tiempo de servicio (isotónica en numpy puro).
+- No soporta tool calling, agentes, generación de texto, visión, audio ni capacidades multilingües.
 
 ## Casos de uso
 
-- Valoración de jugadores en analítica de fútbol: alimentar `VAEP.rate_adjusted` con probabilidades de finalización libres de sesgo de resultado, de forma que un pase arriesgado e interceptado no se penalice dos veces (una por la pérdida y otra por la métrica de finalización).
-- Modelos de posesión y progresión: usar la probabilidad calibrada como peso por acción en cadenas de pases para estimar el valor esperado de secuencias sin que el resultado final de la jugada contamine el cálculo.
-- Reclutamiento y comparación entre ligas: al ser un modelo tabular con features normalizadas respecto del inicio de la acción, permite comparar tasas de finalización ajustadas por contexto entre competiciones y temporadas del corpus StatsBomb.
-- Evaluación de decisiones de pase: calcular la diferencia entre la probabilidad de éxito de la acción elegida y la de alternativas disponibles en el mismo estado previo, útil en informes tácticos.
-- Investigación en sesgo de resultado: servir como implementación de referencia end-blind frente a modelos que sí usan el punto final, para cuantificar el sesgo introducido.
-- Auditoría y reproducibilidad de pipelines analíticos: el bundle con SHA256, contrato de features y carga fail-closed permite verificar que un despliegue en producción usa exactamente el artefacto entrenado.
-- Detección de anomalías de datos: la política de NaN ante features no finitas convierte entradas corruptas de tracking o eventos en señales visibles en lugar de predicciones silenciosamente erróneas.
+- Valoración de acciones en análisis de rendimiento: el modelo proporciona la probabilidad de éxito previa a la acción que VAEP.rate_adjusted necesita para calcular el valor ajustado de cada acción, permitiendo comparar jugadores sin que el resultado observado contamine la evaluación.
+- Scouting y comparación de jugadores: al eliminar el sesgo de resultado, las métricas derivadas permiten comparar la calidad de las decisiones de jugadores en contextos de equipo distintos, donde la tasa de éxito bruta favorece a quienes juegan en equipos fuertes.
+- Modelado de riesgos en la toma de decisiones: la probabilidad calibrada por tipo de acción permite estimar la dificultad intrínseca de un pase o regate según geometría, parte del cuerpo y tiempo, útil para analizar la agresividad de un jugador.
+- Investigación académica sobre sesgo de resultado: sirve como implementación de referencia reproducible del enfoque de Paul/Klemp/Memmert 2025, con procedencia registrada y artefactos verificables.
+- Construcción de pipelines de datos de fútbol: al distribuirse como booster JSON sin pickle y con carga fail-closed, se integra en entornos de producción con requisitos de seguridad y reproducibilidad.
+- Análisis de tipos de acción unilaterales: el modelo aprende la tasa base de acciones como despejes o malos controles, permitiendo contextualizar su éxito esperado en lugar de tratarlos como errores uniformes.
+- Evaluación de modelos de finalización alternativos: el test de invariancia end-blind y las métricas por tipo sirven como referencia para validar que otros modelos no reintroduzcan información del resultado.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor | Condiciones |
-|---|---|---|
-| AUC | 0,895 | GroupKFold agrupado por partido, out-of-fold, sobre 7.974.436 filas de acciones con balón |
-| Brier score | 0,084 | Mismas condiciones |
-| Tasa base de éxito | 0,835 | Mismas condiciones |
+| Metrica | Valor |
+|---|---|
+| AUC (GroupKFold por partido, out-of-fold) | 0,895 |
+| Brier score | 0,084 |
+| Tasa base de éxito | 0,835 |
+| Partidos de entrenamiento | 3.961 |
+| Filas de acciones con balón | 7.974.436 |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos de finalización ni valores numéricos de calibración por tipo de acción; el autor indica que la fiabilidad por tipo y la calibración global ("calibration-in-the-large") están en `metrics.json`, pero los valores concretos no se detallan en la model card.
+No se han publicado resultados comparativos frente a otros modelos de finalización de acciones en la información disponible. Las métricas de fiabilidad por tipo de acción y la calibración en la media se encuentran en `metrics.json`, pero sus valores no se detallan en la información proporcionada.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo es un booster XGBoost con post-proceso isotónico en numpy puro, por lo que no requiere GPU.
-- VRAM estimada: no aplicable; el consumo relevante es de memoria RAM, no declarado en la información disponible.
-- GPU recomendadas: no aplicable. No hay soporte ni necesidad de CUDA para la inferencia del artefacto publicado.
-- Compatibilidad con GPU de consumo: no aplicable en el sentido habitual; cualquier equipo que ejecute Python y numpy es suficiente.
-- Opciones de despliegue: paquete `silly_kicks` (`silly_kicks.xsuccess.XSuccessModel.bundled()`), integrable en pipelines de Python. No se declara soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
-- Dependencias en tiempo de servicio: XGBoost y numpy; sin sklearn en el camino de servicio.
+- VRAM estimada para inferencia: no disponible; al ser un modelo de árboles XGBoost, la inferencia se ejecuta en CPU y no requiere GPU.
+- GPU recomendadas: no aplica; no se requiere GPU para servir el modelo.
+- Cabe en GPU consumer: no aplica (no usa GPU).
+- Opciones de despliegue: carga mediante `silly_kicks.xsuccess.XSuccessModel.bundled()` con el booster JSON y la isotónica en numpy; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles. El tamaño del booster y el número de árboles no se publican, por lo que no es posible estimar el coste de inferencia.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye resultados comparativos frente a alternativas de la misma categoría (por ejemplo, modelos de finalización de acción basados en el punto final, u otros componentes de marcos tipo VAEP). Lo único comparable dentro del propio artefacto es la tasa base de éxito (0,835) frente al AUC de 0,895 y el Brier de 0,084 reportados, todos ellos bajo el mismo esquema de validación agrupada por partido.
+| Modelo | Tipo | Enfoque | Metricas publicadas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| xSuccess v1 (silly-kicks) | XGBoost calibrado | End-blind, todos los tipos de acción | AUC 0,895; Brier 0,084 | no disponible | Hugging Face |
+| Modelos VAEP originales (Decroos et al.) | Probabilístico / gradient boosting | Basados en SPADL, con posible uso del resultado | no disponible en esta ficha | no disponible | Repositorios académicos |
+| Paul/Klemp/Memmert 2025 | Metodología de referencia | Corrección de sesgo de resultado | no disponible en esta ficha | no disponible | Publicación académica |
+
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con alternativas concretas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: al no especificarse licencia en la ficha de Hugging Face, no hay autorización explícita para uso comercial; conviene contactar con el autor antes de integrarlo en producción.
-- Es un modelo tabular de un dominio muy concreto (eventos SPADL de StatsBomb): no generaliza a otros formatos de datos ni a otras tareas.
-- Dependencia del esquema de features: cualquier cambio en la definición de las features de entrada rompe el contrato y provoca fallo de carga (fail-closed), lo cual es deseable pero exige versionado estricto en producción.
-- Sesgo de cobertura del corpus: los datos provienen de competiciones disponibles en `statsbomb-open`, con el desequilibrio de ligas, géneros y épocas que ello implica; no se declara ningún reajuste por dominio.
-- Riesgo de mala calibración en tipos de acción raros: el propio autor señala que algunos tipos son estructuralmente unilaterales y el modelo aprende su tasa base, lo que implica pocas señales de discriminación en esas categorías.
-- Valores ausentes: la salida puede ser NaN por diseño; cualquier consumidor posterior debe manejar explícitamente ese caso y no tratarlo como cero.
-- Ausencia de benchmarks comparativos publicados: no se puede afirmar superioridad frente a alternativas sin datos.
-- Sesgo de selección temporal: el corpus abarca temporadas concretas de StatsBomb Open Data; los cambios de estilo de juego posteriores no están representados.
-- No es un modelo de lenguaje: no admite prompts, instrucciones en lenguaje natural ni generación de texto, por lo que muchas expectativas habituales de una ficha de Hugging Face no aplican.
+- No es un modelo de lenguaje: no genera texto, no razona en lenguaje natural y no admite instrucciones; cualquier uso fuera del pipeline VAEP/SPADL requiere adaptación.
+- Depende del esquema SPADL y de StatsBomb Open Data; su validez fuera de esas competiciones y formatos de datos no está demostrada.
+- El diseño end-blind es una decisión de corrección, no una limitación, pero implica que el modelo no puede aprovechar información del final de la acción aunque estuviera disponible legítimamente en otros contextos.
+- Las probabilidades son NaN ante características no finitas; los pipelines consumidores deben manejar explícitamente ese caso.
+- La licencia no está especificada en la información disponible, por lo que no puede confirmarse el uso comercial.
+- No se publican el número de árboles, la profundidad ni el tamaño del booster, lo que dificulta estimar coste y latencia.
+- El sesgo del modelo está acotado al sesgo presente en StatsBomb Open Data; no se documentan análisis de sesgo por competición, género o región.
+- La validación es out-of-fold por partido, pero no se reportan resultados en un conjunto de test externo independiente.
+- El autor y el repositorio tienen cero descargas y cero likes, sin historial de mantenimiento verificable.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/silly-kicks/xsuccess-v1
-- Referencia citada por el autor: Paul, Klemp y Memmert (2025), "Beyond Outcome Bias" (no se proporciona URL en la información disponible)
-- Referencia citada por el autor: Chen y Guestrin (2016), XGBoost (no se proporciona URL en la información disponible)
-- Búsqueda web: los resultados devueltos corresponden a definiciones de diccionario y páginas municipales de la palabra "silly" (Cambridge Dictionary, Merriam-Webster, WordReference, Reverso, sitio de la comuna de Silly), sin relación con el modelo; no se han encontrado enlaces técnicos relevantes.
+- Referencia metodológica: Paul/Klemp/Memmert 2025, "Beyond Outcome Bias" (no se proporciona URL en la información disponible)
+- XGBoost (Chen & Guestrin 2016): referencia citada en NOTICE, sin URL en la información disponible
+- Repositorio `silly_kicks` (paquete Python): no se proporciona URL en la información disponible

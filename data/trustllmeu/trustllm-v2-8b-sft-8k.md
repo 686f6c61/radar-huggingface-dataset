@@ -2,95 +2,94 @@
 
 ## Resumen
 
-TrustLLM v2 8B SFT 8k es un modelo de lenguaje de tipo Mixture of Experts (MoE) publicado por TrustLLMeu, una iniciativa de investigación orientada a modelos multilingües para lenguas nórdicas y germánicas. Se trata de un ajuste supervisado (SFT) construido sobre el modelo base TrustLLMeu/trustllm-v2-8b-midtrain-sft, con 7.191.266.752 parámetros totales según los pesos en safetensors del repositorio. La ficha lo etiqueta como long-context, MoE y multilingüe.
+TrustLLM v2 8B SFT 8K es un modelo de generacion de texto de arquitectura Mixture of Experts (MoE) con 7.191 millones de parametros totales, desarrollado por el equipo TrustLLMeu en el marco del proyecto TrustLLM. Se distribuye como un ajuste supervisado (SFT) sobre el modelo intermedio `trustllm-v2-8b-midtrain-sft`, orientado a conversacion y con una ventana de contexto extendida de 8K tokens, segun indica su nombre. El modelo esta disenado especificamente para lenguas nordicas y germánicas minoritarias o de menor representacion: ingles, islandes, feroes, noruego (bokmal y nynorsk), sueco, danes, neerlandes y aleman.
 
-El modelo cubre nueve idiomas: inglés, islandés, feroés, noruego bokmål, noruego nynorsk, sueco, danés, neerlandés y alemán. Su objetivo es servir como base abierta para investigación en lenguas de bajos recursos del ámbito nórdico, donde los modelos comerciales ofrecen cobertura limitada. El entrenamiento de instrucciones se apoya en el conjunto allenai/Dolci-Instruct-SFT y en wikimedia/wikipedia.
+La relevancia de este modelo radica en su enfoque en cobertura linguistica europea de bajos recursos, un nicho habitualmente desatendido por los grandes laboratorios. La etiqueta `OptMoE` y el uso de `custom_code` sugieren una implementacion MoE propia que requiere cargar codigo remoto con `trust_remote_code=True`. El acceso esta restringido (gated) y la licencia es exclusivamente de investigacion, lo que limita su uso comercial.
 
-Es relevante porque combina una arquitectura MoE con contexto largo y cobertura multilingüe, pero su licencia está restringida a investigación y el acceso en Hugging Face está limitado (gated), por lo que requiere aceptar condiciones antes de la descarga. No se han publicado datos de benchmarks ni cifras oficiales de contexto, parámetros activos o cuantizaciones en la información disponible.
+No se dispone de informacion publica sobre el numero de parametros activos por token, el volumen de tokens de entrenamiento ni resultados de benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (etiqueta OptMoE, con custom_code) |
-| Parametros totales | 7.191.266.752 (~7,19B) |
+| Arquitectura | Mixture of Experts (OptMoE), transformer con codigo personalizado |
+| Parametros totales | 7.191.266.752 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (etiquetado como long-context) |
-| Tipos de cuantizacion | no disponible (solo se listan pesos safetensors; sin variantes GGUF, AWQ o GPTQ) |
+| Longitud de contexto | 8.192 tokens (segun nombre del modelo; no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan GGUF ni cuantizaciones oficiales) |
 | Idiomas soportados | en, is, fo, nb, nn, sv, da, nl, de |
-| Licencia | research-only (licencia "other" en Hugging Face) |
+| Licencia | research-only (other) |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 28,8 GB |
+| Modelo base | TrustLLMeu/trustllm-v2-8b-midtrain-sft |
+| Acceso | restringido (gated) |
+| Libreria | transformers con `custom_code` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una mezcla de expertos (MoE) identificada con la etiqueta OptMoE y publicada con código personalizado (custom_code), lo que implica que la carga del modelo requiere confiar en la implementación incluida en el repositorio y no en una clase estándar de transformers. La información disponible no detalla el número de expertos, el enrutador, los parámetros activos por token ni la dimensión de la ventana de atención, aunque el modelo se marca como long-context.
+El modelo emplea una arquitectura de tipo Mixture of Experts etiquetada como `OptMoE`, implementada mediante codigo personalizado que debe cargarse con `trust_remote_code=True`. Con 7.191 millones de parametros totales, el reparto de expertos y el numero de parametros activos por token no estan documentados en la informacion disponible. El nombre del checkpoint (`8b-sft-8k`) sugiere una ventana de contexto de 8K tokens, si bien la model card no confirma este dato de forma explicita.
 
-El modelo parte de TrustLLMeu/trustllm-v2-8b-midtrain-sft (fase de midtraining) y se somete después a un ajuste supervisado (SFT) de instrucciones. Los conjuntos de datos citados son allenai/Dolci-Instruct-SFT para la fase de instrucciones y wikimedia/wikipedia para datos de conocimiento enciclopédico. No se especifica el número total de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO posteriores.
+El entrenamiento parte de un checkpoint intermedio (`trustllm-v2-8b-midtrain-sft`) y aplica un ajuste supervisado (SFT) sobre el dataset `allenai/Dolci-Instruct-SFT`, complementado con datos de `wikimedia/wikipedia`. No se especifica el volumen total de tokens, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO posteriores al SFT. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline text-generation, etiqueta conversational).
-- Ajuste a instrucciones (SFT) sobre el modelo base de midtraining.
-- Soporte multilingüe en nueve idiomas nórdicos y germánicos (inglés, islandés, feroés, noruego bokmål, noruego nynorsk, sueco, danés, neerlandés y alemán).
-- Contexto largo según la etiqueta long-context, aunque sin cifra oficial publicada.
-- Razonamiento y generación de código, matemáticas o visión: no disponible en la información proporcionada.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte explícito de agentes o multi-step reasoning: no disponible.
-- Modo thinking o razonamiento extendido: no disponible.
+- Generacion de texto conversacional multi-turno, orientada a tareas de instruccion.
+- Razonamiento basico y respuesta a preguntas en las nueve lenguas declaradas.
+- Cobertura multilingue de lenguas nordicas (islandes, feroes, noruego bokmal y nynorsk, sueco, danes) junto con neerlandes, aleman e ingles.
+- Soporte de contexto extendido de hasta 8K tokens (segun denominacion del modelo).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
+- No se documenta modo thinking, vision ni audio.
+- No se documentan capacidades de generacion de codigo o matematicas de forma especifica.
 
 ## Casos de uso
 
-- Investigación académica en procesamiento del lenguaje natural para lenguas nórdicas: el modelo cubre islandés, feroés, noruego (bokmål y nynorsk), sueco y danés, idiomas infrarrepresentados en modelos abiertos, lo que permite experimentar con generación y evaluación en estos idiomas.
-- Evaluación de confiabilidad y sesgos en modelos MoE: al ser un modelo de investigación con licencia restringida, es adecuado para medir alucinación, sesgo y comportamiento en contextos controlados.
-- Generación de texto multilingüe asistida: puede emplearse para redactar o resumir contenido en neerlandés, alemán o sueco dentro de entornos de investigación, siempre que se respete la licencia.
-- Prototipado de asistentes conversacionales para lenguas nórdicas: la etiqueta conversational y el ajuste SFT lo hacen apto para pruebas de diálogo multi-turno en fase de experimentación.
-- Experimentos con prompts largos: la etiqueta long-context permite probar tareas de resumen o recuperación sobre documentos extensos, aunque la longitud exacta no está publicada.
-- Comparativas de arquitecturas MoE: sirve como referencia para estudiar el equilibrio entre parámetros totales y rendimiento en modelos de mezcla de expertos de tamaño medio.
-- Fine-tuning posterior en investigación: al ser un modelo base SFT, puede reajustarse para tareas concretas de dominio en contextos académicos.
+- Atencion al cliente en lenguas nordicas: el modelo puede gestionar conversaciones multi-turno en islandes, feroes o noruego, idiomas con escasa cobertura en modelos comerciales, aprovechando su ventana de 8K tokens para mantener contexto de la conversacion.
+- Traduccion y adaptacion linguistica entre lenguas germanicas: util para pipelines de traduccion de aleman o neerlandes hacia lenguas nordicas minoritarias, donde los modelos generalistas rinden peor.
+- Generacion de contenido editorial en lenguas de bajos recursos: redaccion asistida de articulos o resumenes en sueco, danes o noruego nynorsk para medios o administraciones publicas.
+- Investigacion linguistica computacional: evaluacion de modelos MoE en lenguas de bajos recursos, comparando calidad y eficiencia frente a arquitecturas densas equivalentes.
+- Prototipado de asistentes conversacionales regionales: despliegue experimental de chatbots para servicios publicos en Escandinavia e Islandia, siempre en entornos de investigacion dada la licencia.
+- Resumen de documentos largos: con 8K tokens de contexto, puede resumir informes o articulos de Wikipedia en las lenguas soportadas, un caso alineado con el dataset de entrenamiento.
+- Fine-tuning posterior para dominios especificos: al ser un checkpoint SFT sobre una base intermedia, sirve como punto de partida para ajustes en dominios verticales dentro de las lenguas cubiertas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (cálculo a partir de 7,19B parámetros, sin datos oficiales): entorno de 14,4 GB en BF16/FP16, unos 7,2 GB en INT8 y aproximadamente 3,6 GB en INT4.
-- GPU recomendadas: A100 (40/80 GB), H100 o cualquier GPU con 24 GB o más para BF16. Una RTX 4090 (24 GB) es suficiente para BF16 del modelo completo.
-- GPU de consumo: cabe en tarjetas con 16-24 GB (RTX 4080, 4090, RTX 3090) en BF16, y en GPUs de 8-12 GB si se aplica cuantización a 8 o 4 bits, siempre que el runtime lo permita.
-- Consideración MoE: en arquitecturas de mezcla de expertos, si todos los expertos deben residir en memoria, el consumo se aproxima al de los parámetros totales; si el runtime permite descarga selectiva, el consumo efectivo puede reducirse.
-- Opciones de despliegue: transformers (librería declarada, requiere custom_code del repositorio). vLLM, llama.cpp, Ollama o TGI no están confirmados en la información disponible, y no se ofrecen pesos GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision completa (FP16/BF16): aproximadamente 14-15 GB solo para pesos, mas overhead de activaciones y cache KV, lo que situa el requisito realista en torno a 18-24 GB para contextos moderados.
+- En cuantizacion de 8 bits: alrededor de 8-9 GB de pesos; en 4 bits, en torno a 4-5 GB, aunque no se distribuyen cuantizaciones oficiales y habria que generarlas.
+- GPU recomendadas: A100 40GB o H100 para produccion con contexto completo de 8K y lote grande; RTX 4090 (24 GB) viable en FP16 para inferencia individual.
+- Cabe en GPU de consumo: si, en RTX 4090 o RTX 3090 en FP16 con contexto moderado; en GPUs de 12-16 GB requeriria cuantizacion.
+- Opciones de despliegue: transformers con `trust_remote_code=True` es la via documentada; vLLM, llama.cpp, Ollama o TGI no estan confirmados y dependerian del soporte del codigo personalizado OptMoE.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Acceso |
+| Modelo | Parametros totales | Contexto | Idiomas | Licencia | Acceso |
 |---|---|---|---|---|---|
-| TrustLLMeu/trustllm-v2-8b-sft-8k | 7,19B (MoE) | no disponible | no disponible | research-only | gated |
-| TrustLLMeu/trustllm-v2-8b-midtrain-sft | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| TrustLLM v2 8B SFT 8K | 7,19B (MoE) | 8K (segun nombre) | 9 lenguas germanicas/nordicas | research-only | gated |
+| Modelos densos de ~7-8B (p. ej. familia Llama o Mistral) | ~7-8B | 8K-128K segun version | mayoritariamente ingles y multilingue amplio | variable (a menudo permisiva) | abierto o gated |
+| Modelos nordicos especializados (p. ej. familia NorGPT o GPT-SW3) | variable | variable | lenguas nordicas | variable | variable |
 
-No se dispone de datos de rendimiento del modelo ni de comparativas publicadas con alternativas de la misma categoría en la información proporcionada.
+No se dispone de datos de rendimiento comparativo para TrustLLM v2 8B SFT 8K en la informacion proporcionada, por lo que la comparativa se limita a parametros, contexto, cobertura linguistica y licencia.
 
 ## Limitaciones y advertencias
 
-- Licencia restringida a investigación (research-only): el uso comercial no está permitido según la etiqueta de licencia.
-- Acceso limitado (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual ni de tasas de alucinación.
-- Sesgos conocidos: no disponibles; al entrenarse con Dolci-Instruct-SFT y Wikipedia, puede heredar sesgos de estas fuentes.
-- Cobertura de idiomas: limitada a nueve lenguas; no se detalla el soporte de otras lenguas ni el equilibrio entre idiomas.
-- Longitud de contexto: la etiqueta long-context no va acompañada de una cifra oficial, por lo que no puede garantizarse un tamaño concreto de ventana.
-- Arquitectura personalizada: el uso de custom_code implica dependencia del código del repositorio, con el consiguiente riesgo de compatibilidad con versiones de transformers u otros runtimes.
-- Datos incompletos: no se especifican parámetros activos, número de expertos, tokens de entrenamiento ni alineación posterior (RLHF/DPO), lo que dificulta la evaluación en producción.
-- Sin benchmarks publicados: no hay evidencias cuantitativas de calidad que respalden su uso fuera de investigación.
+- Licencia exclusivamente de investigacion (`research-only`): prohibido el uso comercial sin autorizacion expresa del autor.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar.
+- Requiere `trust_remote_code=True` por el codigo personalizado OptMoE, lo que implica ejecutar codigo no auditado y revisar su seguridad antes de desplegar.
+- Riesgo de alucinacion no cuantificado; no hay benchmarks publicados que permitan estimar su fiabilidad.
+- Cobertura linguistica limitada a nueve lenguas; el rendimiento fuera de ellas es incierto.
+- No se documentan mitigaciones de sesgo ni evaluaciones de seguridad.
+- Numero de parametros activos y volumen de entrenamiento desconocidos, lo que dificulta estimar coste real de inferencia y calidad.
+- Sin cuantizaciones oficiales ni integracion confirmada en motores de inferencia populares, lo que complica el despliegue en produccion.
+- Actividad minima en el repositorio (1 descarga, 0 likes), lo que sugiere ausencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TrustLLMeu/trustllm-v2-8b-sft-8k
 - Modelo base: https://huggingface.co/TrustLLMeu/trustllm-v2-8b-midtrain-sft
-- Dataset de instrucciones: https://huggingface.co/datasets/allenai/Dolci-Instruct-SFT
-- Dataset enciclopédico: https://huggingface.co/datasets/wikimedia/wikipedia
-- Artículo "TrustLLM: Trustworthiness in Large Language Models" (referencia a un marco de evaluación de confiabilidad de un grupo distinto; no describa directamente este modelo): https://arxiv.org/html/2401.05561v2
-- Repositorio awesome-ai-security (recopilatorio de seguridad en IA, sin relación directa con este modelo): https://github.com/gmh5225/awesome-ai-security
-- Actas de NeurIPS 2026 (referencia genérica, sin ficha específica del modelo): https://neurips.cc/Downloads/2026
-- AsFT: Anchoring Safety During LLM Fine-Tuning (paper sobre seguridad en fine-tuning, contexto general): https://openreview.net/pdf?id=96UEsasTfE
-- Using Large Language Models for Goal-Oriented Dialogue Systems (artículo general sobre diálogo, contexto general): https://www.mdpi.com/2076-3417/15/9/4687
+- Dataset de SFT: https://huggingface.co/datasets/allenai/Dolci-Instruct-SFT
+- Dataset de Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia

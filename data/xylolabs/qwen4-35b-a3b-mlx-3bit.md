@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MLX-3bit es una cuantización de 3 bits en formato MLX del modelo Qwen/Qwen4-35B-A3B, publicada por Xylolabs para ejecución local en Apple Silicon. El modelo base es un transformer híbrido de atención lineal y atención dispersa (sparse attention) con arquitectura MoE, desarrollado por el equipo Qwen (Alibaba), orientado a cargas agénticas de largo horizonte y a un contexto nativo de hasta 1.000.000 de tokens. La versión de Xylolabs elimina el codificador de visión y el módulo MTP del modelo original, por lo que es estrictamente texto.
+Qwen4-35B-A3B-MLX-3bit es una cuantizacion a 3 bits en formato MLX del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por Xylolabs para ejecucion en Apple Silicon. El modelo base es un transformer de tipo mixture-of-experts (MoE) con arquitectura hibrida de atencion lineal y atencion dispersa, disenado para inferencia eficiente en secuencias largas. Esta version elimina el codificador de vision y el modulo MTP del modelo original, por lo que es exclusivamente de texto.
 
-El interés de esta ficha está en que permite ejecutar un MoE de gran tamaño en un Mac con memoria unificada moderada: el archivo pesa 27,8 GB y, según la model card, encaja en equipos de 48 GB o más con ventanas de contexto de 32K a 256K según la máquina. El precio a pagar es una pérdida de fidelidad respecto al BF16 medible en divergencia KL, con una concordancia top-1 del 86,54% en WikiText-2 y del 86,83% en el conjunto held-out, claramente inferior a las variantes de 4, 6 y 8 bits del mismo autor.
+La cuantizacion reduce el peso de 55.518.000.128 parametros totales a un repositorio de 27,8 GB, lo que permite ejecutar el modelo en equipos con memoria unificada de 48 GB o superior, como un MacBook Pro o un Mac mini con chip M4/M5 Max. Es relevante para desarrolladores que quieren desplegar localmente un modelo de gran tamano en hardware de consumo Apple sin depender de GPUs dedicadas ni de servicios en la nube.
 
-La licencia Apache 2.0 y el formato safetensors MLX lo hacen apto para uso comercial, aunque la calidad degradada en 3 bits obliga a validar tareas sensibles antes de llevarlo a producción.
+El modelo conserva la licencia Apache 2.0 del original y se distribuye con la libreria MLX, lo que lo hace adecuado para prototipado, experimentacion y despliegues locales en macOS. La ventana de contexto nativa del modelo base es de hasta 1.000.000 de tokens, aunque en esta cuantizacion el contexto practico depende de la memoria disponible: 32K en equipos de 48-64 GB y hasta 256K en un Mac Studio M5 Ultra con 256 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE con atención lineal + atención dispersa y n-gram embeddings (Qwen4) |
-| Parametros totales | 55.518.000.128 (según safetensors); el nombre comercial indica 35B-A3B |
-| Parametros activos | 3B (según denominación A3B del modelo base) |
-| Longitud de contexto | 1.000.000 de tokens nativo en el modelo base; en esta cuantización la model card indica 32K, 128K o 256K según la memoria del equipo |
-| Tipos de cuantizacion | 3 bits (MLX); el autor publica además variantes de 4, 6 y 8 bits |
-| Idiomas soportados | no disponible (la model card no detalla la lista; el conjunto de evaluación held-out incluye coreano, código y prosa) |
+| Arquitectura | Transformer MoE con atencion hibrida (lineal + dispersa), n-gram embeddings |
+| Parametros totales | 55.518.000.128 |
+| Parametros activos | no disponible (el nombre indica A3B, es decir, aproximadamente 3B activos, pero no se confirma en la informacion proporcionada) |
+| Longitud de contexto | 1.000.000 de tokens nativa en el modelo base; en esta cuantizacion, 32K con 48-64 GB de memoria unificada, 128K con 128 GB y 256K con 256 GB |
+| Tipos de cuantizacion | 3 bits (MLX); la familia Xylolabs ofrece tambien 4, 6 y 8 bits |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), librería mlx |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea la arquitectura Qwen4, que combina atención lineal con atención dispersa para reducir el coste de caché y acelerar la inferencia en secuencias largas, e incorpora n-gram embeddings para mejorar la calidad sin incrementar el coste computacional ni la memoria del acelerador. Es un MoE con aproximadamente 3B de parámetros activos sobre un total de 55,5B almacenados, lo que explica la relación entre tamaño en disco y velocidad de decodificación. El contexto nativo alcanza 1.000.000 de tokens. La model card del modelo base menciona post-entrenamiento, pero no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO.
+El modelo base Qwen4-35B-A3B emplea una arquitectura hibrida que combina atencion lineal con atencion dispersa, disenada para reducir la huella de cache y acelerar la inferencia en secuencias largas. Incorpora n-gram embeddings, que mejoran la calidad del modelo sin incrementar el coste computacional ni la memoria del acelerador. Es un modelo MoE, lo que implica que solo una fraccion de los parametros se activa por token, si bien el dato exacto de parametros activos no se detalla en la informacion disponible. El modelo original incluye un codificador de vision y un modulo MTP (multi-token prediction), ambos omitidos en esta cuantizacion de texto.
 
-La contribución de Xylolabs es exclusivamente de cuantización: convirtió los pesos de texto a MLX y los cuantizó a 3 bits, omitiendo el codificador de visión y el módulo MTP. La evaluación de fidelidad se realizó en mlx-lm contra la referencia BF16 sobre WikiText-2 (80 chunks), un conjunto de chat (40 chunks) y un held-out de coreano, código y prosa (40 chunks), reportando divergencia KL y concordancia top-1.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La model card del modelo base menciona mejoras en eficiencia de tokens, capacidad agentica de largo horizonte y generacion de codigo para entregables visuales y creativos, pero no detalla el proceso de entrenamiento. La cuantizacion de Xylolabs se realizo convirtiendo los pesos de texto a MLX y aplicando cuantizacion a 3 bits, con evaluacion de divergencia KL frente a la referencia BF16 en WikiText-2, Chat y un conjunto reservado de coreano, codigo y prosa.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno.
-- Razonamiento con niveles de esfuerzo de pensamiento (la model card del base menciona "thinking" más conciso y niveles mejor separados); las etiquetas think se gestionan en el prompt del modelo base.
-- Generación de código, incluido código para entregables visuales y creativos (frontend, modelado 3D, desarrollo de juegos con herramientas profesionales) según el modelo base.
-- Capacidades agénticas de largo horizonte y razonamiento multi-paso.
-- Soporte de tool calling y function calling heredado del modelo base (compatible con Transformers, vLLM, SGLang y TokenSpeed en su formato original).
-- Capacidades multilingües: no detalladas en la información disponible; el held-out de evaluación incluye coreano.
-- Sin visión ni audio: esta cuantización omite explícitamente el codificador de visión.
+- Generacion de texto conversacional y de proposito general.
+- Razonamiento de multiples pasos y capacidad agentica de largo horizonte, segun las mejoras declaradas del modelo base.
+- Generacion de codigo, incluido desarrollo frontend, modelado 3D y desarrollo de videojuegos con herramientas profesionales.
+- Soporte de tool calling / function calling (el modelo base se sirve en Qwen Cloud con herramientas integradas oficiales).
+- Modo de razonamiento con niveles de esfuerzo configurables (etiquetas think), segun la model card del modelo base.
+- Capacidades multilingues: no se detalla la lista de idiomas, pero la evaluacion incluye un conjunto reservado de coreano.
+- Capacidad de texto unicamente: esta cuantizacion omite el codificador de vision, por lo que no procesa imagenes.
+- Ventana de contexto larga: hasta 1.000.000 de tokens en el modelo base, limitada por la memoria del hardware en esta version.
 
 ## Casos de uso
 
-- Asistencia de código en local sobre Mac: el modelo puede autocompletar y refactorizar en un Mac Studio o MacBook Pro con 48 GB o más, aprovechando los 3B de parámetros activos para una decodificación ágil sin depender de la nube.
-- Agentes de automatización de tareas largas: con ventanas de 128K o 256K en equipos de 128-256 GB, puede mantener el estado de un flujo agéntico de varios pasos con tool calling, adecuado para pipelines de CI/CD o gestión de incidencias.
-- Procesamiento de documentación extensa: análisis y resumen de contratos, informes o bases de código que quepan en 32K-256K tokens, con la ventaja de que los datos no salen del equipo.
-- Prototipado y evaluación de arquitecturas MoE: investigadores que necesiten probar el comportamiento de un MoE de 55B con 3B activos en hardware de consumo pueden usar esta cuantización como banco de pruebas barato.
-- Generación de texto creativo y prose en local: adecuado para borradores y variaciones donde la fidelidad exacta al BF16 no es crítica, dado el top-1 del 86,83% en el held-out.
-- Chat de soporte interno con contexto medio: conversaciones multi-turno de hasta 32K tokens en un Mac mini o MacBook Pro de 48 GB, con la salvedad de validar respuestas en dominios regulados.
-- Desarrollo de frontend y prototipos de juego: el modelo base destaca en entregables visuales y creativos; en esta cuantización se puede usar para generar esbozos de código de interfaz antes de revisarlos en un entorno con el modelo completo.
+- Asistente de desarrollo local en macOS: el modelo puede ejecutarse en un MacBook Pro con 48 GB de memoria unificada y generar codigo, explicar fragmentos o revisar cambios sin enviar datos a la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Prototipado de agentes autonomos: gracias a su capacidad agentica de largo horizonte y a la ventana de contexto extendida (hasta 256K en un Mac Studio M5 Ultra), se puede usar para tareas de varios pasos que requieren mantener estado durante sesiones largas.
+- Generacion de codigo frontend y creativo: el modelo base declara mejoras en desarrollo frontend, modelado 3D y videojuegos, por lo que esta cuantizacion sirve para generar componentes, scripts y prototipos en un flujo de trabajo local.
+- Automatizacion de documentacion tecnica: con 32K de contexto en equipos de 48-64 GB, puede resumir repositorios, generar READMEs o extraer APIs de archivos de codigo extensos.
+- Analisis de textos largos: la ventana de contexto nativa de 1M de tokens permite procesar libros, informes o transcripciones completas, aunque en la practica el limite lo marca la memoria del equipo (32K-256K).
+- Chat de atencion al cliente autoalojado: el modelo puede gestionar conversaciones multi-turno con tool calling para consultar bases de datos o sistemas internos, desplegado en un Mac Studio como servidor local.
+- Experimentacion e investigacion: al ser una cuantizacion de 3 bits con licencia Apache 2.0, es util para estudiar el impacto de la cuantizacion agresiva en la calidad (divergencia KL, acuerdo top-1) sin necesidad de GPUs dedicadas.
 
 ## Benchmarks y rendimiento
 
-Datos de fidelidad de cuantización publicados por el autor (mlx-lm frente a BF16):
+La model card de Xylolabs incluye metricas de fidelidad de cuantizacion frente a la referencia BF16, medidas en mlx-lm sobre WikiText-2 (80 fragmentos), Chat (40 fragmentos) y un conjunto reservado de coreano, codigo y prosa (40 fragmentos):
 
 | Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | Held-out KL | top-1 | 7-Q check |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| MLX-8bit | 59,35 GB | 0,026875 | 93,37% | 0,012320 | 0,027814 | 94,05% | 7/7 |
-| MLX-6bit | 46,17 GB | 0,029675 | 93,21% | 0,015203 | 0,033112 | 93,65% | 7/7 |
-| MLX-4bit | 34,81 GB | 0,053613 | 90,36% | 0,031849 | 0,063852 | 91,72% | 6/7 |
-| MLX-3bit | 27,76 GB | 0,116015 | 86,54% | 0,066542 | 0,156930 | 86,83% | 6/7 |
+| Xylolabs MLX-8bit | 59,35 GB | 0,026875 | 93,37% | 0,012320 | 0,027814 | 94,05% | 7/7 |
+| Xylolabs MLX-6bit | 46,17 GB | 0,029675 | 93,21% | 0,015203 | 0,033112 | 93,65% | 7/7 |
+| Xylolabs MLX-4bit | 34,81 GB | 0,053613 | 90,36% | 0,031849 | 0,063852 | 91,72% | 6/7 |
+| Xylolabs MLX-3bit | 27,76 GB | 0,116015 | 86,54% | 0,066542 | 0,156930 | 86,83% | 6/7 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: el archivo ocupa 27,8 GB; se recomienda al menos 48 GB de memoria unificada para dejar margen a la caché KV y al sistema.
-- Equipos según la model card: MacBook Pro o Mac mini M4/M5 Max con 48 GB (contexto 32K); MacBook Pro o Mac Studio M4/M5 Max con 64 GB (32K); Mac Studio M5 Max con 128 GB (128K); Mac Studio M5 Ultra con 256 GB (256K).
-- GPU dedicadas: no aplica, es un formato MLX para Apple Silicon; no se ejecuta en CUDA sin reconversión.
-- Despliegue: mlx-lm (requiere mlx >= 0.32.5 y soporte Qwen4, PR #2140). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria unificada estimada: 27,8 GB para los pesos en 3 bits; se recomienda al menos 48 GB de memoria unificada para dejar margen a la cache KV y al contexto.
+- Hardware Apple Silicon recomendado: MacBook Pro o Mac mini con M4/M5 Max y 48 GB (contexto de 32K); MacBook Pro o Mac Studio con M4/M5 Max y 64 GB (32K); Mac Studio M5 Max con 128 GB (128K); Mac Studio M5 Ultra con 256 GB (256K).
+- No cabe en GPUs de consumo con menos de 24 GB de VRAM, y al ser formato MLX esta pensado para Apple Silicon, no para CUDA.
+- Opciones de despliegue: mlx-lm (requiere mlx >= 0.32.5 y la PR #2140 de mlx-lm con soporte para Qwen4); comando de ejemplo: `mlx_lm.generate --model Xylolabs/Qwen4-35B-A3B-MLX-3bit --prompt "Hello"`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs Qwen4-35B-A3B-MLX-3bit | 55,5B totales, 3B activos | 32K-256K según equipo (1M nativo en el base) | MLX safetensors, Apple Silicon | Apache 2.0 | Hugging Face, 1083 descargas |
-| Xylolabs Qwen4-35B-A3B-MLX-4bit | 55,5B totales, 3B activos | no disponible | MLX safetensors, Apple Silicon | Apache 2.0 | Hugging Face, 34,81 GB |
-| Qwen/Qwen4-35B-A3B (BF16) | 55,5B totales, 3B activos | 1.000.000 tokens | Transformers, vLLM, SGLang, TokenSpeed | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Xylolabs/Qwen4-35B-A3B-MLX-3bit | 55,5B totales (MoE) | 1M nativo; 32K-256K segun memoria | Apache 2.0 | Hugging Face, formato MLX |
+| Xylolabs/Qwen4-35B-A3B-MLX-4bit | 55,5B totales (MoE) | 1M nativo; limitado por memoria | Apache 2.0 | Hugging Face, formato MLX |
+| Qwen/Qwen4-35B-A3B (base) | 55,5B totales (MoE) | 1M | Apache 2.0 | Hugging Face, transformers/vLLM/SGLang |
 
-La comparativa se limita a variantes del mismo modelo porque no se dispone de datos de benchmarks que permitan contrastarlo con otros MoE de tamaño similar.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 3 bits degrada la fidelidad de forma notable: KL de 0,116 en WikiText-2 frente a 0,027 en 8 bits, y top-1 del 86,54% frente al 93,37%.
-- El "7-Q check" cae a 6/7, lo que indica que al menos una de las siete preguntas de control no se responde correctamente.
-- El modelo es solo texto: se ha eliminado el codificador de visión, por lo que no admite entradas de imagen.
-- Se ha omitido el módulo MTP, lo que puede afectar a técnicas de decodificación especulativa del modelo original.
-- No se detalla la lista de idiomas soportados; el rendimiento fuera de inglés, chino y coreano no está verificado.
-- Riesgo de alucinación inherente a los modelos generativos, agravado por la pérdida de precisión de la cuantización.
-- No hay datos publicados de benchmarks de tareas, sesgos ni evaluaciones de seguridad para esta variante.
-- Requiere mlx-lm con soporte Qwen4 (PR #2140 aún no fusionado en la información disponible), lo que implica instalar desde una rama de desarrollo.
-- Aunque la licencia Apache 2.0 permite uso comercial, conviene validar el comportamiento en dominios regulados antes de desplegarlo.
+- La cuantizacion a 3 bits degrada la fidelidad respecto a BF16: la divergencia KL en WikiText-2 es de 0,116015 y el acuerdo top-1 baja al 86,54%, frente al 93,37% del 8 bits. Puede producir mas errores en tareas sensibles a la precision.
+- El modelo es solo de texto: se han omitido el codificador de vision y el modulo MTP, por lo que no procesa imagenes ni aprovecha la prediccion multi-token.
+- La ventana de contexto practica esta limitada por la memoria del hardware: 32K en equipos de 48-64 GB, muy por debajo del 1M nativo del modelo base.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de sesgos en la informacion disponible.
+- La lista de idiomas soportados no esta disponible; la evaluacion incluye coreano, pero no se detalla la cobertura multilingue.
+- Requiere mlx >= 0.32.5 y una version de mlx-lm con soporte para Qwen4 (PR #2140), lo que puede implicar inestabilidad al usar una rama de desarrollo.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar los terminos del modelo base y las condiciones de la cuantizacion.
+- Al estar orientado a Apple Silicon, no es desplegable en GPUs NVIDIA con vLLM, SGLang o TGI sin reconvertir los pesos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-MLX-3bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del autor (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Pull request de soporte Qwen4 en mlx-lm: https://github.com/ml-explore/mlx-lm/pull/2140
+- Repositorio de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- mlx-lm (PR #2140): https://github.com/ml-explore/mlx-lm/pull/2140
 - Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- Servicio Qwen Cloud para el modelo base: https://www.qwencloud.com/models/qwen4-35b-a3b
-- BENCHMARKS.md del repositorio: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-MLX-3bit/blob/main/BENCHMARKS.md
-- CSV de precisión por tamaño: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-MLX-3bit/blob/main/accuracy-by-size.csv
+- Qwen Cloud, modelo qwen4-35b-a3b: https://www.qwencloud.com/models/qwen4-35b-a3b
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-MLX-3bit/blob/main/BENCHMARKS.md
+- accuracy-by-size.csv: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-MLX-3bit/blob/main/accuracy-by-size.csv

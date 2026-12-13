@@ -5,23 +5,15 @@
   "author": "jsuheb",
   "url": "https://huggingface.co/jsuheb/Qwen3-4B-Instruct-2507-claude-Distilled-heretic",
   "created_at": "2026-12-12T05:52:37.000Z",
-  "updated_at": "2026-12-12T06:04:46.000Z",
+  "updated_at": "2026-12-13T08:34:42.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
   "library": "transformers",
   "languages": [],
   "tags": [
-    "transformers",
     "safetensors",
     "qwen3",
-    "text-generation",
-    "conversational",
-    "dataset:Norquinal/claude_multi_instruct_30k",
-    "base_model:thewallran/Qwen3-4B-Instruct-2507-heretic",
-    "base_model:finetune:thewallran/Qwen3-4B-Instruct-2507-heretic",
-    "text-generation-inference",
-    "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
@@ -36,7 +28,7 @@
   "formats": [
     "safetensors"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": true,
   "disabled": false,
   "removed": false,

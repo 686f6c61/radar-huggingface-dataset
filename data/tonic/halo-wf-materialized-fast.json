@@ -5,7 +5,7 @@
   "author": "Tonic",
   "url": "https://huggingface.co/Tonic/halo-wf-materialized-fast",
   "created_at": "2026-12-12T09:41:44.000Z",
-  "updated_at": "2026-12-12T09:57:05.000Z",
+  "updated_at": "2026-12-12T14:41:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

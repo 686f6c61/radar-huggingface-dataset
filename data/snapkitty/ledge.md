@@ -2,75 +2,90 @@
 
 ## Resumen
 
-El repositorio `Snapkitty/ledge` no corresponde a un modelo de inteligencia artificial, sino a una biblioteca de software open source denominada LEDGE, descrita como una "cadena de auditoría soberana" (Sovereign Audit Chain) implementada en Rust. Su propósito es proporcionar un mecanismo de sellado criptográfico de eventos mediante una cadena de hashes SHA-256 encadenados y un árbol de Merkle, de modo que cualquier modificación en un evento sea detectable de forma inmediata y matemáticamente demostrable. El proyecto se presenta como una solución para auditar decisiones de sistemas de IA, transacciones financieras y cumplimiento normativo, ante la creciente necesidad de probar la integridad de los registros en entornos empresariales.
+Ledge es una biblioteca de cadena de auditoría soberana (sovereign audit chain) desarrollada por Snapkitty, publicada en Hugging Face bajo el identificador `Snapkitty/ledge`. No se trata de un modelo de inteligencia artificial en el sentido estricto: es una herramienta de desarrollador escrita en Rust con bindings para TypeScript/JavaScript (WASM) y Rust, cuyo propósito es sellar criptográficamente cada evento de un sistema —incluidas decisiones tomadas por agentes de IA— de forma que cualquier manipulación posterior sea matemáticamente detectable mediante hashes SHA-256 encadenados y un árbol de Merkle.
 
-La biblioteca está disponible para Rust, TypeScript/JavaScript (vía WASM) y npm, y se distribuye bajo licencia MIT. No se trata de un modelo con parámetros, contexto o capacidades de generación de texto; por tanto, los apartados técnicos relativos a arquitectura de red neuronal, entrenamiento o benchmarks no son aplicables y se indicarán como "no disponible".
+El problema que resuelve es la falta de prueba de integridad en los registros de auditoría convencionales: una fila de base de datos, un fichero de log o un objeto en S3 pueden modificarse sin dejar rastro verificable. Ledge construye una cadena donde cada sello depende del anterior, de modo que alterar un solo byte invalida todos los sellos posteriores y cambia la raíz de Merkle. La verificación es independiente y no requiere confiar en el operador del sistema.
+
+La relevancia actual del proyecto, según su propia model card, se enmarca en el auge de la gobernanza de IA, el cumplimiento del RGPD, la entrada en vigor de MiCA en el primer trimestre de 2027 y el mercado de cumplimiento SOX. El repositorio no contiene pesos de modelo, tokenizador ni pipeline de inferencia; la información disponible no permite clasificarlo como modelo de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cadena de hashes SHA-256 encadenados con árbol de Merkle (no es un modelo de IA) |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible (no aplica) |
-| Licencia | MIT |
-| Formato de pesos | no disponible (no aplica; se distribuye como crate de Rust y paquete npm/WASM) |
+| Arquitectura | No aplica (biblioteca de cadena de hashes SHA-256 con árbol de Merkle; no es un modelo neuronal) |
+| Parametros totales | No disponible (no es un modelo de IA) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | No disponible (la documentación y la API están en inglés) |
+| Licencia | AGPL-3.0 (la model card menciona también MIT en el banner y en el texto, lo que constituye una contradicción) |
+| Formato de pesos | No aplica (código fuente Rust, paquete npm y crate de Rust; sin safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-LEDGE no es un modelo entrenado, sino un protocolo de sellado de eventos. Su arquitectura consiste en una cadena lineal de sellos, donde cada sello se calcula como `SHA256(prev_seal || payload_json || timestamp_ms || index)`, partiendo de un hash génesis fijo. Adicionalmente, se construye un árbol de Merkle sobre todos los sellos para obtener una huella raíz única que resume toda la historia. Cualquier alteración en un evento rompe todos los sellos posteriores y cambia la raíz de Merkle, lo que permite detectar manipulaciones de forma total y verificable por cualquier parte sin necesidad de confianza central.
+No hay arquitectura de red neuronal ni proceso de entrenamiento. Ledge implementa una cadena de sellos criptográficos: el sello de cada evento se calcula como `SHA256(prev_seal_bytes || payload_json || timestamp_ms || index)`, con un hash génesis constante `SHA256("LEDGE_GENESIS:SOVEREIGN_CHAIN_INIT")`. Sobre el conjunto de sellos se construye un árbol binario de Merkle cuyo nodo raíz actúa como huella única de toda la historia de eventos. La verificación recorre la cadena y reporta todos los enlaces rotos, no solo el primero.
 
-No existe fase de entrenamiento ni datos de entrenamiento asociados. El proyecto se centra en la implementación de un algoritmo criptográfico determinista y en su disponibilidad como librería para integración en sistemas de auditoría.
+La implementación principal está en Rust, con una capa WASM que expone funciones sin estado (`ledge_genesis`, `ledge_seal`, `ledge_verify`, `ledge_merkle_root`) para su uso desde JavaScript y TypeScript. El protocolo es abierto y sin secretos: cualquier tercero puede verificar una cadena de forma independiente. No consta información sobre datasets, RLHF, DPO ni innovaciones de inferencia, porque no aplican.
 
 ## Capacidades
 
-- Sellado de eventos arbitrarios en formato JSON con timestamp e índice.
-- Verificación de integridad de toda la cadena, reportando todos los enlaces rotos.
-- Cálculo de la raíz de Merkle como huella digital de la historia completa.
-- API en Rust (`LedgeChain`) y funciones estáticas en WASM/JavaScript (`ledge_seal`, `ledge_verify`, `ledge_merkle_root`).
-- Detección de manipulación: si se modifica cualquier byte de un evento, la verificación falla y se indica el índice del evento alterado.
-- Protocolo abierto y sin secretos: cualquier parte puede verificar una cadena de forma independiente.
+- Sellado criptográfico de eventos arbitrarios serializables en JSON, con marca temporal en milisegundos e índice de posición.
+- Verificación completa de integridad de la cadena, con informe de todos los fallos detectados.
+- Cálculo de raíz de Merkle hexadecimal que resume toda la historia de eventos.
+- Detección instantánea de manipulación: modificar el payload de un evento invalida ese sello y todos los posteriores.
+- API dual: objetos con estado en Rust (`LedgeChain`) y funciones sin estado en WASM/JavaScript.
+- Distribución mediante npm (`@snapkitty/ledge`) y crate de Rust (`ledge = "0.1"`).
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni capacidades multilingües, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Auditoría de decisiones de IA: sellar cada decisión tomada por un modelo (por ejemplo, aprobación de pagos) para poder demostrar posteriormente qué ocurrió y que no fue alterado.
-- Cumplimiento normativo (GDPR, SOX, MiCA): generar registros inmutables de acciones de sistemas automatizados para satisfacer requisitos de trazabilidad y evidencia ante reguladores.
-- Registro de transacciones financieras: sellar cada operación en una cadena para detectar fraudes o modificaciones internas.
-- Trazabilidad en pipelines de CI/CD: sellar cada despliegue o cambio de configuración para auditar el historial de producción.
-- Verificación de integridad de logs: sustituir logs mutables por una cadena sellada que permita comprobar que no se han reescrito.
-- Prueba de no repudio: al sellar eventos con timestamp, se puede demostrar que un evento existía en un momento dado y que no ha sido modificado.
+- Auditoría de decisiones de agentes de IA: cada decisión (por ejemplo, aprobación de un pago) se sella con su payload y marca temporal, de modo que un auditor externo puede verificar que el registro no se ha alterado desde su creación.
+- Trazabilidad de despliegues en producción: sellar referencias de commit, entorno y agente responsable permite reconstruir y probar la secuencia exacta de despliegues ante una investigación post-incidente.
+- Cumplimiento normativo financiero: la cadena de sellos proporciona evidencia verificable de integridad para requisitos tipo SOX o MiCA, sin depender de la buena fe del operador del sistema.
+- Registro de transacciones de alto valor: en plataformas de pagos, sellar importe, proveedor y motivo de aprobación permite demostrar que los datos originales no fueron reescritos.
+- Verificación por terceros: al ser un protocolo abierto sin secretos, un regulador o cliente puede recalcular los hashes y la raíz de Merkle con las funciones WASM sin acceso al sistema original.
+- Integración en pipelines de CI/CD: el paquete npm permite incorporar el sellado en flujos de TypeScript/JavaScript existentes, y el crate en servicios backend Rust, sin introducir infraestructura adicional.
+- Detección de manipulación en registros existentes: la función `ledge_verify` puede ejecutarse periódicamente sobre cadenas almacenadas y alertar de cualquier enlace roto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Al no ser un modelo de IA, no existen métricas como MMLU, HumanEval o GSM8K. El rendimiento de la biblioteca dependerá del coste computacional de los hashes SHA-256 y del tamaño de la cadena, pero no se proporcionan datos concretos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Al ser una librería de software, no requiere GPU ni VRAM. Funciona en cualquier CPU con soporte para Rust o WASM.
-- Para integraciones en producción, se recomienda un servidor estándar con suficiente memoria para mantener la cadena en RAM si se usa la API en memoria, o persistencia en disco para cadenas largas.
-- Opciones de despliegue: integración directa en aplicaciones Rust, Node.js o navegador vía WASM. No requiere infraestructura especializada.
-- Latencia y throughput: no disponibles; dependerán del volumen de eventos y de la implementación concreta.
+- No requiere GPU: es una biblioteca de hashing SHA-256 y construcción de árboles de Merkle, ejecutable en CPU.
+- VRAM estimada: no aplica.
+- GPU recomendadas: no aplica.
+- Cabe en cualquier equipo de desarrollo convencional; el coste dominante es el hashing SHA-256, proporcional al número y tamaño de los eventos.
+- Opciones de despliegue: como dependencia Rust (`cargo`), como paquete npm con WASM en navegador o Node.js, o embebido en servicios backend.
+- Latencia y throughput: no disponibles en la información proporcionada; dependen del volumen de eventos y del hardware.
 
 ## Comparativa con modelos similares
 
-No disponible. LEDGE no es un modelo de IA y no tiene equivalentes directos en el ámbito de modelos de lenguaje. Como herramienta de auditoría, podría compararse con blockchains o bases de datos inmutables, pero no se dispone de datos objetivos para una comparación cuantitativa.
+| Herramienta | Enfoque | Estructura de integridad | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Ledge | Cadena de auditoría para decisiones de IA y sistemas | SHA-256 encadenado + árbol de Merkle | AGPL-3.0 (con mención contradictoria a MIT) | npm y crates.io |
+| Trillian (Google) | Log de transparencia verificable | Árbol de Merkle | Apache-2.0 | Open source |
+| Immudb | Base de datos inmutable con verificación criptográfica | Árbol de Merkle con pruebas de inclusión | BSL 1.1 | Open source |
+| Amazon QLDB | Libro mayor gestionado con historial verificable | Cadena de hashes y digest | Servicio propietario | Servicio en la nube |
+
+La comparación se ofrece a título orientativo por categoría funcional; no se dispone de datos de rendimiento comparativos de Ledge en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, no razona ni procesa lenguaje. Cualquier uso como modelo de lenguaje es inapropiado.
-- La seguridad depende de la correcta implementación del protocolo y de la gestión de las claves (aunque no usa claves, la integridad depende de que el código no sea comprometido).
-- La cadena crece linealmente con el número de eventos; para volúmenes muy altos puede requerir estrategias de almacenamiento y poda.
-- La licencia MIT permite uso comercial, pero el proyecto parece estar en fase inicial (versión 0.1) y no se garantiza estabilidad de API.
-- No se proporcionan garantías de soporte ni mantenimiento a largo plazo.
-- La verificación de integridad solo es válida si el software de verificación no ha sido manipulado; se asume un entorno de confianza para el verificador.
+- La licencia es ambigua: el campo de licencia y el badge indican AGPL-3.0, mientras que el banner y el texto de la model card mencionan MIT. Debe aclararse antes de cualquier uso comercial, dado que AGPL-3.0 impone obligaciones de copyleft sobre el software que se distribuya o se ofrezca como servicio en red.
+- El proyecto se publica en Hugging Face pero no contiene pesos, tokenizador ni pipeline; quien busque un modelo de lenguaje no encontrará aquí un modelo utilizable.
+- Las cifras de mercado de la model card (crecimiento de búsquedas, multas, tamaño de mercado) son afirmaciones del autor sin fuente verificable; no deben citarse como datos contrastados.
+- La cadena de sellos garantiza integridad y orden, pero no confidencialidad: los payloads se almacenan en claro dentro de los eventos y son visibles para quien tenga acceso a la cadena.
+- No consta gestión de claves, firma asimétrica ni autenticación de autor; la verificación prueba que los datos no cambiaron, no quién los creó.
+- No hay información sobre auditorías de seguridad externas del código criptográfico.
+- El proyecto tiene cero descargas y cero likes en el momento de la consulta, y la versión publicada es 0.1, lo que sugiere un estado temprano y sin validación comunitaria.
+- No se dispone de información sobre sesgos, alucinaciones ni limitaciones de idioma, al no ser un modelo de lenguaje.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Snapkitty/ledge
-- Crates.io: https://crates.io/crates/ledge
-- npm: https://www.npmjs.com/package/@snapkitty/ledge
-- GitHub Actions (CI): https://github.com/SNAPKITTYWEST/ledge/actions
-- Repositorio GitHub (referenciado en la model card): https://github.com/SNAPKITTYWEST/ledge
+- Crate de Rust: https://crates.io/crates/ledge
+- Paquete npm: https://www.npmjs.com/package/@snapkitty/ledge
+- Repositorio y CI: https://github.com/SNAPKITTYWEST/ledge/actions
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/ledge

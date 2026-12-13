@@ -2,118 +2,101 @@
 
 ## Resumen
 
-jee-solver-experimental-mlx-adapters es un repositorio de adaptadores LoRA experimentales creado por el usuario OmTheLast, entrenados sobre el modelo cuantizado a 4 bits mlx-community/Qwen3.5-9B-4bit (derivado del upstream Qwen/Qwen3.5-9B). No se trata de un modelo independiente ni de un solver de examen validado: el propio autor lo describe como un archivo de investigacion cuyo objetivo es documentar la progresion real de cinco adaptadores, incluidas las regresiones, en la tarea de resolver preguntas del examen indio JEE (matematicas, fisica y quimica). El repositorio ocupa 0,0 GB porque solo contiene los tensores LoRA entrenables, configuraciones y codigo auxiliar; los pesos del modelo base no se duplican.
+Jee-solver-experimental-mlx-adapters es un archivo de investigación publicado por el usuario OmTheLast que contiene cinco adaptadores LoRA entrenados sobre la versión cuantizada a 4 bits del modelo Qwen3.5-9B para MLX (mlx-community/Qwen3.5-9B-4bit). El objetivo del proyecto es explorar si un ajuste fino ligero puede mejorar la resolución de problemas del examen de ingreso a ingeniería indio (JEE), cubriendo matemáticas, física y química. El autor declara explícitamente que ningún checkpoint de esta serie ha sido promovido como un solucionador mejorado: es un archivo de progresión experimental, incluidas las regresiones.
 
-Tecnicamente, cada adaptador es un LoRA de rango 4 aplicado sobre las ultimas capas MLP del modelo de lenguaje, con el encoder de vision y los pesos base congelados durante el entrenamiento. El pipeline declarado es image-text-to-text, lo que indica que el sistema base procesa imagenes (enunciados con diagramas) ademas de texto. Los adaptadores son especificos de MLX-VLM y no son adaptadores PEFT estandar, por lo que solo se cargan en entornos Apple Silicon compatibles con la libreria MLX.
+El modelo base es un transformer multimodal de 9.000 millones de parámetros con capacidades de imagen-texto-a-texto (pipeline image-text-to-text), lo que permite procesar enunciados con figuras o diagramas. Los adaptadores son específicos de MLX-VLM, no adaptadores PEFT estándar, y el codificador visual y los pesos base permanecieron congelados durante todo el entrenamiento. El repositorio no aloja el modelo base: solo los tensores LoRA entrenables, la configuración del adaptador y scripts de carga local para Apple Silicon.
 
-Su relevancia actual es metodologica mas que de rendimiento: la model card documenta de forma explicita que ninguna de las cinco variantes supero el criterio de promocion predefinido (una mejora de respuestas que no degradase la calidad de procedimiento por debajo de 21/24 en la muestra de desarrollo). Es, por tanto, un ejemplo de publicacion de resultados negativos y de disciplina de seleccion de checkpoints, no una herramienta lista para produccion.
+La relevancia de esta ficha es doble: por un lado, documenta un caso de estudio metodológico sobre evaluación rigurosa de adaptadores (reglas de selección congeladas, umbrales predeclarados, separación entre selección local y promoción); por otro, sirve como referencia práctica para quien quiera reproducir el flujo de carga de adaptadores LoRA sobre MLX-VLM en un Mac con Apple Silicon. La licencia Apache-2.0 del modelo base se mantiene, aunque el paquete contiene únicamente adaptadores y código auxiliar.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA sobre transformer multimodal (image-text-to-text); encoder de vision congelado |
-| Parametros totales | 9B en el modelo base (segun denominacion Qwen3.5-9B); los adaptadores anaden solo tensores LoRA de rango 4, no disponible el recuento exacto |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Base en 4 bits MLX (mlx-community/Qwen3.5-9B-4bit); los adaptadores se distribuyen en safetensors sin cuantizar |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text) con adaptadores LoRA sobre Qwen3.5-9B; el codificador visual y los pesos base permanecen congelados |
+| Parametros totales | 9.000 millones (modelo base); los adaptadores LoRA son de rango 4 y ocupan un espacio reducido |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (la evaluación usó un límite de 4.096 tokens de salida) |
+| Tipos de cuantizacion | base en 4 bits (MLX); los adaptadores se distribuyen en safetensors sin cuantizar |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | adapters/*/adapter.safetensors (LoRA) + jee_adapter.json (configuracion propia del proyecto, no PEFT) |
-| Modelo base | mlx-community/Qwen3.5-9B-4bit, revision 8b2b98c00a6b4d291155e4890773ca8f769aee53 |
-| Pipeline | image-text-to-text |
-| Libreria | mlx (MLX 0.32.2 y MLX-VLM 0.7.1 en el entorno probado) |
-| Tamano del repositorio | 0,0 GB |
-| Fecha de creacion | 2026-09-22 |
+| Formato de pesos | safetensors (adapter.safetensors) más configuración JSON propia del proyecto (jee_adapter.json), no compatible con PEFT estándar |
 
 ## Arquitectura y entrenamiento
 
-El punto de partida es Qwen3.5-9B en su cuantizacion de 4 bits para MLX, un modelo multimodal que acepta imagen y texto como entrada. Sobre el se entrenaron cinco adaptadores LoRA de rango 4, aplicados en distintos alcances: la serie reliable01 adapto las tres ultimas capas MLP del modelo de lenguaje durante 30, 60 y 90 pasos; la variante coverage16 amplio el alcance a las 16 ultimas capas con 60 pasos; y data60 mantuvo las tres capas pero amplio los datos a 60 familias de preguntas. El encoder de vision y el resto de los pesos permanecieron congelados en todos los experimentos.
+El modelo base es un transformer multimodal de Qwen3.5 con 9.000 millones de parámetros, cuantizado a 4 bits para su ejecución en MLX. Sobre él se entrenaron cinco adaptadores LoRA de rango 4 aplicados a capas MLP seleccionadas del modelo de lenguaje; el codificador visual y el resto de pesos permanecieron congelados. La configuración exacta del alcance, rango y escala de cada adaptador se recoge en el archivo jee_adapter.json, que es específico de MLX-VLM y no sigue el formato PEFT.
 
-Los datos de entrenamiento consisten en 30 o 60 familias de preguntas de JEE revisadas por la fuente y equilibradas entre los niveles Main y Advanced, cubriendo matematicas, fisica y quimica. El autor indica explicitamente que las preguntas y soluciones originales del examen no se incluyen en la release, asi que no es posible reproducir el entrenamiento a partir del repositorio. No se menciona uso de RLHF, DPO ni decodificacion especulativa. La innovacion tecnica destacable es metodologica: un conjunto de validacion fijo de 12 preguntas (Validation01) con semilla 0, temperatura 0, tope de 4096 tokens de salida y limite de 240 segundos, junto con un criterio de promocion declarado de antemano que ninguna variante de esta serie logro superar.
-
-Las variantes se detuvieron en sus puertas de decision. El autor advierte que la muestra de 12 preguntas es demasiado pequena para sostener cualquier afirmacion amplia de precision, y que un adaptador seleccionado localmente en una ejecucion anterior (step 60) quedo empatado con la base sin adaptar en una evaluacion posterior de 29 preguntas.
+Los datos de entrenamiento consistieron en 30 o 60 familias de preguntas de JEE revisadas por el autor, repartidas entre matemáticas, física y química y equilibradas entre los niveles Main y Advanced. No se especifica el número de tokens ni la composición detallada del dataset. La evaluación se realizó sobre una porción de desarrollo de 12 preguntas (Validation01) con semilla 0, temperatura 0, límite de 4.096 tokens de salida y un plazo de 240 segundos. Las variantes exploradas incluyen reliable01 (30 familias, 3 capas, pasos 30/60/90), coverage16 (30 familias, 16 capas, paso 60) y data60 (60 familias, 3 capas, paso 60). No se empleó RLHF ni DPO; el ajuste es supervisado mediante LoRA.
 
 ## Capacidades
 
-- Generacion de texto y resolucion de problemas de matematicas, fisica y quimica del temario JEE, con salida de respuesta final y desarrollo de procedimiento.
-- Entrada multimodal imagen-texto: el pipeline declarado es image-text-to-text, por lo que la base puede procesar enunciados con diagramas, aunque el autor senala que la lectura de diagramas sigue fallando en algunas preguntas.
-- Razonamiento multi-paso limitado: la model card reconoce fallos en descomposicion de problemas, calculo, verificacion, manejo de convenciones y compromiso con la respuesta final.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes: no disponible; el autor senala que un solver de cara al estudiante requeriria un harness probado de descomposicion, calculo, verificacion y parada que no forma parte de esta release.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales: modo thinking, audio u otras no disponibles.
-- Modo de uso principal: carga local de un adaptador concreto mediante load_mlx.py sobre Apple Silicon.
+- Generación de texto y razonamiento multimodal: procesa enunciados de imagen y texto combinados, adecuado para problemas con diagramas o figuras.
+- Resolución de problemas de matemáticas, física y química de nivel JEE, con respuestas finales estrictas y puntuación de procedimiento.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita; el modelo base puede razonar, pero los adaptadores no han sido validados para flujos agénticos.
+- Capacidades multilingües: no disponibles en la información proporcionada; el entrenamiento se centró en preguntas de JEE en inglés.
+- Capacidad especial: modo de razonamiento del modelo base Qwen3.5 (etiquetas think), no evaluado de forma específica en los adaptadores.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de ajuste fino: cargar un adaptador con load_mlx.py sobre la revision fijada del modelo base y verificar los hashes de SHA256SUMS para confirmar que los resultados de la tabla de desarrollo son reproducibles en una maquina Apple Silicon concreta.
-- Investigacion sobre metodologia de evaluacion de LoRA: el repositorio documenta criterios de promocion declarados de antemano, puertas de decision y resultados negativos, lo que lo convierte en material util para estudiar como se disenan y se fallan protocolos de seleccion de checkpoints.
-- Estudio de curriculos de entrenamiento en dominios cientificos: comparar las ramas reliable01 (30 familias, 3 capas), coverage16 (30 familias, 16 capas) y data60 (60 familias, 3 capas) permite analizar el efecto del alcance de adaptacion frente al volumen de datos en un presupuesto de computo minimo.
-- Desarrollo de harnesses de evaluacion para examenes: el formato de salida (respuestas estrictas, puntos de procedimiento, topes de tokens) sirve como referencia para construir un evaluador propio de problemas de fisica y matematicas, incluida la metrica de respuestas truncadas por presupuesto de tokens.
-- Prototipado educativo local en Mac: sobre un Mac con Apple Silicon, un desarrollador puede ejecutar el adaptador para estudiar el comportamiento del modelo ante enunciados de nivel JEE sin enviar datos a servicios externos.
-- Analisis del compromiso precision-procedimiento: el caso coverage16 (8/12 respuestas estrictas pero 14/24 puntos de procedimiento) es un ejemplo concreto para estudiar como la adaptacion amplia puede mejorar la respuesta final a costa de degradar el desarrollo del razonamiento.
-- Auditoria de artefactos publicados: revisar release.json, SHA256SUMS y jee_adapter.json permite practicar la verificacion de procedencia de adaptadores no estandar antes de integrarlos en cualquier flujo.
+- Investigación sobre ajuste fino eficiente: el repositorio permite reproducir el entrenamiento de adaptadores LoRA de rango 4 sobre un modelo de 9B cuantizado a 4 bits en MLX, útil para estudiar el impacto del alcance de capas y del número de familias de datos.
+- Evaluación metodológica de checkpoints: sirve como ejemplo de diseño de reglas de selección congeladas y umbrales predeclarados, útil para equipos que necesiten evitar la selección oportunista de checkpoints.
+- Tutoría de problemas de JEE en local: un Mac con Apple Silicon puede cargar el modelo base y un adaptador para generar explicaciones paso a paso de problemas de matemáticas, física y química, sin depender de una API externa.
+- Prototipado de asistentes educativos multimodales: el pipeline image-text-to-text permite procesar fotografías de enunciados con figuras, un escenario habitual en exámenes de ingeniería.
+- Reproducción de entornos MLX-VLM: el script load_mlx.py y las comprobaciones de nombres y formas de tensores sirven para validar la compatibilidad de adaptadores en versiones concretas de MLX (0.32.2) y MLX-VLM (0.7.1).
+- Docencia e investigación sobre evaluación de LLM: la tabla de progresión con regresiones y el historial de experimentos son material útil para cursos sobre evaluación rigurosa de modelos.
+- Despliegue web experimental: la conversión a ONNX WebGPU publicada en un repositorio separado permite probar el modelo base y los adaptadores en navegador, aunque el soporte móvil no está verificado.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son internos, proceden de la rebanada de desarrollo Validation01 de 12 preguntas y no constituyen un benchmark publico. Todas las filas usan las mismas condiciones de inferencia: semilla 0, temperatura 0, tope de 4096 tokens de salida y limite de 240 segundos. Los puntos de procedimiento son valoraciones del coordinador (valido=2, parcial=1, invalido=0), no certificacion de expertos externos. "Tope" indica una salida detenida por el limite de 4096 tokens. Las puntuaciones corresponden a respuestas finales estrictas.
+Los resultados proceden de una porción de desarrollo de 12 preguntas (Validation01) con semilla 0, temperatura 0, límite de 4.096 tokens de salida y plazo de 240 segundos. La puntuación de procedimiento es una valoración del coordinador (válido=2, parcial=1, inválido=0), no una certificación externa. Las puntuaciones de respuestas son estrictas.
 
-| Condicion | Exposicion de entrenamiento | Respuestas estrictas | Puntos de procedimiento | Topes de tokens |
+| Condición | Exposición de entrenamiento | Respuestas estrictas | Puntos de procedimiento | Límites de tokens |
 |---|---|---:|---:|---:|
-| Base sin modificar | — | 7/12 | 17/24 | 5 |
-| reliable01-step030 | 30 familias, 3 capas, paso 30 | 7/12 | 16/24 | 4 |
-| reliable01-step060 | 30 familias, 3 capas, paso 60 | 7/12 | 18/24 | 5 |
-| reliable01-step090 | 30 familias, 3 capas, paso 90 | 7/12 | 17/24 | 5 |
-| coverage16-step060 | 30 familias, 16 capas, paso 60 | 8/12 | 14/24 | 2 |
-| data60-step060 | 60 familias, 3 capas, paso 60 | 7/12 | 16/24 | 5 |
+| Base sin cambios | — | 7/12 | 17/24 | 5 |
+| reliable01-step030 | 30 familias · 3 capas · paso 30 | 7/12 | 16/24 | 4 |
+| reliable01-step060 | 30 familias · 3 capas · paso 60 | 7/12 | 18/24 | 5 |
+| reliable01-step090 | 30 familias · 3 capas · paso 90 | 7/12 | 17/24 | 5 |
+| coverage16-step060 | 30 familias · 16 capas · paso 60 | 8/12 | 14/24 | 2 |
+| data60-step060 | 60 familias · 3 capas · paso 60 | 7/12 | 16/24 | 5 |
 
-Contexto adicional proporcionado por el autor: el umbral declarado de antemano era 21/24 en puntos de procedimiento para aceptar un empate en respuestas, y ninguna variante lo alcanzo. La rama coverage16 logro 8/12 respuestas y solo 2 topes, pero cayo a 14/24 en procedimiento. En una ejecucion controlada anterior se selecciono un adaptador de paso 60 dentro de esa ejecucion, pero su evaluacion posterior de 29 preguntas empató con la base sin modificar. La busqueda web realizada no devolvio ningun resultado relevante sobre este modelo: los resultados obtenidos eran paginas de cadenas de pizzerias y no guardan relacion con la ficha.
+Ningún adaptador superó el umbral predeclarado de 21/24 en puntos de procedimiento para desempatar con la base en respuestas. La muestra de 12 preguntas es demasiado pequeña para sostener afirmaciones amplias de precisión. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Entorno obligatorio: MLX y MLX-VLM sobre Apple Silicon. El entorno probado por el autor es MLX 0.32.2 y MLX-VLM 0.7.1; al ser adaptadores especificos de MLX-VLM y no adaptadores PEFT estandar, no son portables directamente a otros runtimes.
-- VRAM/memoria unificada estimada: el modelo base son 9B parametros en cuantizacion de 4 bits, lo que situa los pesos en aproximadamente 5-6 GB; hay que sumar el coste del encoder de vision, la cache KV y el tope de 4096 tokens de salida. No disponible una cifra oficial del autor.
-- GPU recomendadas: no disponible. No se documenta uso en A100, H100 ni RTX 4090; de hecho, esos entornos no son compatibles con MLX sin una conversion previa de los adaptadores, que el autor no proporciona.
-- Cabe en hardware de consumo: si se dispone de un Mac con Apple Silicon y memoria unificada suficiente (el propio autor indica que no se ha demostrado despliegue local en navegador ni en telefono con estos artefactos de 9B).
-- Opciones de despliegue: unicamente carga local mediante load_mlx.py. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y la pagina del Hub no aloja endpoint de inferencia interactivo.
-- Latencia y throughput: no disponibles. Si se documenta el limite de 240 segundos por pregunta y topes de 4096 tokens de salida, con 5 de 12 preguntas truncadas en el caso base y 2 de 12 en coverage16.
-- Almacenamiento: el repositorio ocupa 0,0 GB, pero la descarga del modelo base cuantizado desde el Hub es necesaria para cualquier ejecucion.
+- VRAM estimada: el modelo base de 9B en 4 bits requiere aproximadamente 5-6 GB de memoria unificada, más overhead del runtime MLX y del codificador visual; los adaptadores añaden un consumo despreciable.
+- GPU recomendadas: Apple Silicon con memoria unificada suficiente (el autor verificó en un Mac de 64 GiB); no se proporcionan datos para A100, H100 o RTX 4090, ya que el paquete es específico de MLX.
+- Compatibilidad con GPU de consumo: sí, en Macs con Apple Silicon; no está pensado para GPUs NVIDIA de consumo en su formato actual.
+- Opciones de despliegue: MLX y MLX-VLM en local (versiones probadas MLX 0.32.2 y MLX-VLM 0.7.1); conversión separada a ONNX Runtime WebGPU para navegador; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la evaluación usó un plazo de 240 segundos por pregunta y un límite de 4.096 tokens de salida.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre otros adaptadores o solvers de JEE comparables en la documentacion proporcionada. La unica comparacion con datos es contra el propio modelo base sin adaptar, que forma parte del mismo repositorio.
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Jee-solver-experimental-mlx-adapters | 9B (base) + LoRA rango 4 | no disponible | imagen-texto-a-texto | Apache-2.0 | Adaptadores en Hugging Face; base en mlx-community |
+| Qwen3.5-9B (base sin cambios) | 9B | no disponible | imagen-texto-a-texto | Apache-2.0 | Hugging Face (Qwen/Qwen3.5-9B) |
+| Qwen3.5-9B-4bit (MLX) | 9B | no disponible | imagen-texto-a-texto | Apache-2.0 | Hugging Face (mlx-community) |
 
-| Sistema | Parametros | Contexto | Respuestas estrictas (Validation01) | Procedimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| jee-solver-experimental (coverage16-step060) | 9B + LoRA rango 4 | No disponible | 8/12 | 14/24 | Apache-2.0 | Repositorio Hugging Face, requiere base MLX 4-bit |
-| jee-solver-experimental (reliable01-step060) | 9B + LoRA rango 4 | No disponible | 7/12 | 18/24 | Apache-2.0 | Repositorio Hugging Face, requiere base MLX 4-bit |
-| mlx-community/Qwen3.5-9B-4bit (base sin modificar) | 9B | No disponible | 7/12 | 17/24 | Apache-2.0 | Hugging Face |
-| Otros solvers de JEE comparables | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un producto fiable para responder examenes. El autor lo declara explicitamente: es un registro de investigacion experimental, no un solver de JEE validado.
-- Ningun checkpoint de esta serie fue promovido. La regla de seleccion congelada no elevo ninguna variante por encima del criterio declarado, y las ramas mas recientes se detuvieron en sus puertas de decision.
-- La muestra de validacion tiene 12 preguntas y se reutilizo para inspeccionar y seleccionar checkpoints, por lo que no sirve como evidencia independiente de rendimiento general en JEE.
-- Los puntos de procedimiento son valoraciones del coordinador, no certificacion de expertos externos. La certificacion por expertos de materia y las pruebas de generalizacion mas amplias siguen pendientes.
-- Fallos reconocidos: lectura de diagramas, razonamiento multi-paso, compromiso con la respuesta final y gestion del presupuesto de tokens. Una respuesta final parseable puede seguir siendo incorrecta.
-- Riesgo de alucinacion: no cuantificado explicitamente, pero se deriva de los fallos de razonamiento y calculo reconocidos en la model card.
-- Sesgos conocidos: no disponibles. Los datos de entrenamiento son 30 o 60 familias de preguntas de JEE equilibradas entre Main y Advanced, lo que limita fuertemente la cobertura tematica y linguistica.
-- Limitaciones de idioma: no disponibles. No se declara lista de idiomas soportados.
-- Restricciones de licencia: Apache-2.0, tanto para los adaptadores como para el modelo base segun los avisos de las paginas correspondientes. No se declaran restricciones adicionales de uso comercial.
-- Portabilidad: los adaptadores son especificos de MLX-VLM y no son adaptadores PEFT estandar. No se pueden cargar en frameworks habituales de inferencia sin trabajo de conversion no documentado.
-- Los pesos del modelo base no se incluyen en el repositorio y hay que descargarlos aparte; hay que respetar la revision fijada (8b2b98c00a6b4d291155e4890773ca8f769aee53) para reproducir resultados.
-- Ausencia de datos sensibles: no se incluyen imagenes o textos de preguntas, respuestas, material de revision privado ni interacciones de usuario. Esto implica que el entrenamiento no es reproducible a partir de la release.
-- No se ha demostrado despliegue local en navegador ni en telefono con estos artefactos de 9B.
-- La busqueda web realizada no arrojo ninguna fuente independiente, publicacion o evaluacion externa sobre este repositorio.
+- Ningún checkpoint de esta serie ha sido promovido como solucionador de JEE validado; los cinco adaptadores son experimentales y el autor recomienda no elegir uno solo porque una métrica parezca mejor.
+- La muestra de evaluación es de 12 preguntas, insuficiente para sostener afirmaciones generales de precisión; además, se usó repetidamente para seleccionar checkpoints, por lo que no constituye evidencia independiente.
+- Los adaptadores son específicos de MLX-VLM y no son compatibles con PEFT estándar; requieren el modelo base fijado en la revisión 8b2b98c00a6b4d291155e4890773ca8f769aee53.
+- El codificador visual y los pesos base permanecieron congelados, por lo que los errores de imagen del modelo original persisten.
+- No se incluyen preguntas originales del examen ni soluciones; el repositorio contiene solo tensores LoRA, configuración y código auxiliar.
+- La certificación por expertos de las materias y las pruebas de generalización más amplias están pendientes.
+- El soporte para móviles en la versión web no está verificado; la verificación de escritorio se hizo en un Mac de 64 GiB.
+- Riesgo de alucinación y sesgos: no se documentan análisis específicos; al tratarse de un modelo base de propósito general, persisten los sesgos del preentrenamiento.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no garantiza idoneidad para producción educativa sin validación adicional.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/OmTheLast/jee-solver-experimental-mlx-adapters
-- Modelo base cuantizado en MLX: https://huggingface.co/mlx-community/Qwen3.5-9B-4bit
-- Modelo upstream original: https://huggingface.co/Qwen/Qwen3.5-9B
-- Script de carga local: load_mlx.py (incluido en el repositorio)
+- Hugging Face: https://huggingface.co/OmTheLast/jee-solver-experimental-mlx-adapters
+- Modelo base MLX: https://huggingface.co/mlx-community/Qwen3.5-9B-4bit
+- Modelo base upstream: https://huggingface.co/Qwen/Qwen3.5-9B
+- Pesos y comprobaciones para navegador (ONNX WebGPU): https://huggingface.co/OmTheLast/LlamaJEE-9B-ONNX-WebGPU
+- Demo web: https://ompatnaik.com/llamajee/
 - Historial de experimentos: EXPERIMENT_HISTORY.md (incluido en el repositorio)
-- Ficheros de procedencia y verificacion: release.json, SHA256SUMS y history.csv (incluidos en el repositorio)
-- Papers, blogs, repositorios o demos adicionales: no disponibles; la busqueda web no devolvio resultados relacionados con el modelo.
+- Script de carga local: load_mlx.py (incluido en el repositorio)

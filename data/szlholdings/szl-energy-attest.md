@@ -2,90 +2,83 @@
 
 ## Resumen
 
-`szl-energy-attest` no es un modelo de inteligencia artificial generativa, sino un artefacto de software para la atestación de energía en entornos de computación gobernada. Desarrollado por SZL Holdings, este repositorio proporciona un mecanismo para registrar recibos de energía verificables durante ejecuciones de inferencia, basados en mediciones reales de NVML (joules) o, en su ausencia, un valor `null` honesto etiquetado como `UNAVAILABLE`. Su propósito es aportar transparencia y trazabilidad al consumo energético de cargas de trabajo de IA, un aspecto cada vez más relevante para auditorías de sostenibilidad y cumplimiento normativo.
+SZLHOLDINGS/szl-energy-attest es un repositorio alojado en Hugging Face por la organizacion SZLHOLDINGS, etiquetado como parte de su "estate" interno bajo las categorias szl-estate, estate y tooling. Segun la propia model card, no se trata de un modelo entrenado ni de pesos de red neuronal, sino de un repositorio de herramientas operativas (tooling) del ecosistema interno del autor. La auditoria interna del 6 de diciembre de 2026 (receipt LAP105) confirma que el arbol recursivo del repositorio contiene 10 ficheros y ningun fichero de pesos de modelo.
 
-El sistema genera recibos encadenados con hash SHA-256 a prueba de manipulaciones, e incluye etiquetas de tipo de energía (`MEASURED`, `REPORTED`, `UNAVAILABLE`) para distinguir entre mediciones directas, contextos externos y ausencia de medidor. Además, integra una superficie de firma DSSE/ECDSA-P256 para recibos firmados y declara una doctrina formal con 8 fórmulas verificadas (F1, F4, F7, F11, F12, F18, F19, F22). El repositorio en Hugging Face actúa como espejo de publicación del código fuente canónico alojado en GitHub.
+El repositorio tiene licencia Apache 2.0, un tamano declarado de 0.0 GB y cero descargas en el momento de la auditoria, algo que el propio autor describe como esperado al tratarse de un artefacto interno de linaje, tooling o canary. No se declara pipeline, idiomas soportados, arquitectura ni parametros, lo que es coherente con la ausencia de pesos.
 
-Aunque no es un modelo de lenguaje, su relevancia radica en que proporciona la infraestructura de medición y atestación necesaria para sistemas de IA gobernada, complementando otros componentes del ecosistema SZL Holdings como el servidor MCP y los recibos de gobernanza. Está publicado bajo licencia Apache 2.0.
+Por tanto, esta ficha documenta un artefacto de gobernanza y procedencia (provenance-governed) mas que un modelo de IA utilizable. Su relevancia es limitada para desarrolladores externos: sirve como ejemplo de repositorio de trazabilidad interna y no como candidato para inferencia, fine-tuning o despliegue en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (artefacto de software, no un modelo de IA) |
-| Parametros totales | No aplica |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | No disponible (el repositorio no declara idiomas; documentacion en ingles) |
+| Arquitectura | no disponible (no es un modelo entrenado; repositorio de tooling) |
+| Parametros totales | no disponible (0 ficheros de pesos en la auditoria) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No aplica (codigo fuente Python, no pesos de modelo) |
+| Formato de pesos | no disponible (no se encontraron ficheros de pesos) |
+
+Otros datos del repositorio: 10 ficheros en total, tamano del repo 0.0 GB, creado el 26 de noviembre de 2026 y actualizado el 12 de diciembre de 2026, con 0 descargas y 0 likes en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-Este artefacto no sigue una arquitectura de red neuronal ni ha sido entrenado con datos. Se trata de un paquete de software (probablemente Python) que implementa una libreria de medicion de energia y generacion de recibos. Su diseño se basa en:
+No hay arquitectura de red neuronal que describir. La model card indica explicitamente que se trata de un "estate tooling repository" con ficheros operativos y no de un modelo entrenable. La auditoria recursiva del arbol de ficheros no encontro ningun fichero de pesos, lo que descarta la existencia de un transformer, MoE, SSM o arquitectura hibrida en este repositorio.
 
-- Integración con NVML para obtener lecturas de energía de GPUs compatibles.
-- Construcción de recibos encadenados mediante SHA-256, donde cada recibo referencia al anterior, garantizando integridad.
-- Etiquetado tipado de energía: `MEASURED` (medidor activo), `REPORTED` (contexto externo) y `UNAVAILABLE` (sin medidor, registrado como `null`).
-- Soporte opcional de firma DSSE/ECDSA-P256 para recibos firmados.
-- Una "doctrina" que distingue entre agregación Lambda-Spine (advisory, no teorema) y fórmulas verificadas formalmente (8 en total).
-
-No hay datos de entrenamiento, ni tokens, ni proceso de RLHF/DPO. La "innovación técnica" reside en su enfoque de atestación energética honesta: nunca fabrica un joule, sino que reporta la ausencia de medidor explícitamente.
+Tampoco se documentan datos de entrenamiento, numero de tokens, composicion del dataset, procesos de RLHF o DPO, ni innovaciones tecnicas de inferencia. La unica informacion de proceso es de gobernanza: la card fue generada por la auditoria "LAP105 estate-wide model audit" del 6 de diciembre de 2026, con receipt en SZLHOLDINGS/wave-logs (ruta mesh/2026-12-06/ouroboros/lap105-model-audit/), y el activo se declara "provenance-governed" bajo la doctrina "measured truth".
 
 ## Capacidades
 
-- Medición de energía GPU en tiempo real mediante NVML (joules consumidos).
-- Cálculo de tokens por joule para ejecuciones de inferencia.
-- Generación de recibos con cadena de hash SHA-256, a prueba de manipulaciones.
-- Etiquetado tipado de energía (`MEASURED`, `REPORTED`, `UNAVAILABLE`) para distinguir fuentes.
-- Firma opcional de recibos con DSSE/ECDSA-P256 (a través del módulo `szl-receipt`).
-- Integración con el ecosistema SZL Holdings: servidor MCP, colecciones de evidencia y recibos en Hugging Face.
-- Absorción de la superficie del deprecado `governed-inference-meter`.
-
-No incluye capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes. Es una herramienta de medición y atestación, no un modelo de IA.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No se declara soporte de tool calling ni function calling a nivel de modelo.
+- No se declara soporte de agentes ni razonamiento multi-paso.
+- No se declaran capacidades multilingues.
+- No se declaran capacidades especiales (modo thinking, vision, audio).
+- El repositorio, como artefacto de tooling, podria contener scripts o ficheros operativos internos, pero su contenido funcional no se detalla en la informacion disponible.
 
 ## Casos de uso
 
-- Auditoría energética de cargas de inferencia: el sistema registra el consumo real de energía de cada ejecución, permitiendo a organizaciones verificar el cumplimiento de objetivos de eficiencia o normativas de sostenibilidad.
-- Gobernanza de IA en producción: los recibos atestiguados sirven como evidencia para demostrar que un sistema de IA operó dentro de límites energéticos acordados, útil para contratos de servicio o acuerdos de nivel.
-- Cumplimiento normativo: ante regulaciones que exijan transparencia en el impacto ambiental de la IA, estos recibos proporcionan un registro auditable y a prueba de manipulaciones.
-- Optimización de costes operativos: al conocer los joules consumidos por token, los equipos pueden comparar la eficiencia de diferentes modelos o configuraciones de hardware y ajustar sus despliegues.
-- Investigación en eficiencia de modelos: los datos de energía medidos pueden alimentar estudios académicos sobre la huella de carbono de la IA, con la ventaja de que las mediciones son verificables.
-- Integración en pipelines MCP: al formar parte del ecosistema SZL Holdings, puede conectarse con servidores MCP para que agentes de IA reporten su consumo energético de forma estandarizada.
+- Trazabilidad de activos internos: el repositorio puede servir como registro de linaje y procedencia dentro del estate de SZLHOLDINGS, con receipt de auditoria verificable en SZLHOLDINGS/wave-logs.
+- Auditoria de inventario de modelos: util como ejemplo de repositorio canary o placeholder que ha sido sustituido por una card unificada tras una auditoria estate-wide.
+- Gobernanza de repositorios en Hugging Face: sirve para documentar el patron de una card generada automaticamente por un proceso de auditoria (LAP105) que reemplaza stubs o texto placeholder.
+- Referencia de cumplimiento de licencia: al estar bajo Apache 2.0, puede citarse como ejemplo de como declarar licencia y tags de gobernanza en repositorios internos.
+- Formacion interna: puede usarse como caso de estudio de "repositorio sin pesos" para equipos que necesiten distinguir entre artefactos de modelo y artefactos de tooling.
+- Verificacion de integridad de repositorio: el conteo de ficheros (10) y la ausencia de pesos documentada en la auditoria permiten validar que el repo no contiene artefactos binarios pesados.
+
+No se identifican casos de uso de inferencia, generacion, clasificacion ni ninguna tarea de machine learning, porque no hay modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Este artefacto no es un modelo de IA y no tiene métricas de rendimiento tipo MMLU, HumanEval o GSM8K. Su rendimiento se mediría en términos de precisión de las lecturas NVML y overhead de generación de recibos, pero no se proporcionan dichos datos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Requiere una GPU compatible con NVML (NVIDIA) para realizar mediciones de energía; sin ella, el sistema registra `UNAVAILABLE` de forma honesta.
-- No se especifican requisitos mínimos de VRAM ni de GPU concretas en la documentación disponible.
-- Al ser un paquete de software ligero, no debería requerir hardware especial más allá de la GPU a medir y un entorno Python.
-- Opciones de despliegue: se puede ejecutar como biblioteca integrada en pipelines existentes, o como componente de un servidor MCP. No se mencionan soportes para vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo de inferencia.
+- VRAM estimada para inferencia: no aplica (no hay pesos de modelo).
+- GPU recomendadas: no aplica.
+- Compatibilidad con GPU de consumo: no aplica.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplica, al no existir artefacto de modelo.
 - Latencia y throughput: no disponibles.
+
+El unico requisito material es el espacio en disco para 10 ficheros operativos, con un tamano de repositorio declarado de 0.0 GB.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe una categoría estándar de "modelos" comparable para este artefacto. Es una herramienta específica de SZL Holdings sin equivalentes conocidos en el ecosistema de modelos de IA. Se podría comparar con otras soluciones de medición de energía (como `pynvml` o `nvtop`), pero ninguna ofrece recibos atestiguados con encadenado hash y firma DSSE.
+No disponible. No existen modelos comparables porque este repositorio no es un modelo de IA, sino un artefacto de tooling y gobernanza interno. Cualquier comparacion con modelos de lenguaje, vision o audio seria categoricamente incorrecta.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, no razona ni procesa lenguaje. No debe utilizarse como sustituto de un LLM.
-- Dependencia de hardware NVIDIA: las mediciones requieren NVML; en GPUs de otros fabricantes o sin soporte, solo se obtiene `UNAVAILABLE`.
-- La agregación Lambda-Spine se declara como "Conjecture 1" (advisory) y no como un teorema verificado; no debe tomarse como prueba formal.
-- Los recibos sin firmar se etiquetan como `UNSIGNED`; la firma requiere integración con `szl-receipt` y gestión de claves.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las dependencias y el código fuente para cumplir con la atribución requerida.
-- El repositorio tiene 0 descargas y 0 likes en Hugging Face; es un proyecto de alcance limitado y posiblemente en fase temprana de adopción.
-- No se proporcionan garantías de soporte ni mantenimiento a largo plazo.
+- No es un modelo utilizable: no contiene pesos ni pipeline, por lo que no puede realizar inferencia.
+- Cero descargas y cero likes no deben interpretarse como indicador de calidad; el autor lo atribuye a su naturaleza de artefacto interno.
+- La model card es generada automaticamente por un proceso de auditoria (LAP105) y sustituye el contenido original; el README original, si existia, se conserva debajo pero no se detalla en la informacion disponible.
+- No se declaran idiomas soportados, sesgos, riesgos de alucinacion ni limitaciones de contexto porque no hay modelo.
+- La licencia Apache 2.0 permite uso comercial del contenido del repositorio, pero al no haber modelo no hay implicaciones de uso comercial de inferencia.
+- Para produccion, este repositorio no debe incluirse en pipelines de despliegue de modelos; su funcion es de trazabilidad y gobernanza.
+- La fecha de creacion (2026-11-26) y la de auditoria (2026-12-06) son futuras respecto a la fecha habitual de consulta; conviene verificar la vigencia de los receipts en SZLHOLDINGS/wave-logs.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-energy-attest
-- Repositorio en GitHub (fuente canónica): https://github.com/szl-holdings/szl-energy-attest
-- Colección de evidencia y recibos en Hugging Face: https://huggingface.co/collections/SZLHOLDINGS/evidence-and-receipts
-- Colección de verificación formal y gobernanza: https://huggingface.co/collections/SZLHOLDINGS/szl-holdings-formal-verification-governance-receipts
-- Portal de desarrolladores de SZL Holdings: https://holdings.a-11-oy.com/docs-site/developers/
-- Producto: https://a-11-oy.com
-- Pruebas: https://a11oy.net
+- Receipt de auditoria citado en la card: SZLHOLDINGS/wave-logs, ruta mesh/2026-12-06/ouroboros/lap105-model-audit/
+- No se han encontrado en la informacion disponible papers, blogs, repositorios de codigo ni demos adicionales.

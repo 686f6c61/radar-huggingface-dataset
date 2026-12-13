@@ -34,39 +34,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "4-digit addition (chain-of-thought)",
-      "dataset": "generated addition (held-out, n=5000)",
-      "metric": "exact match",
-      "value": 1
-    }
-  ],
-  "sources": [
-    {
-      "title": "Brother Gets Adopted Sister Pregnant Short Film | IMDb",
-      "url": "https://www.imdb.com/video/vi879806745/",
-      "snippet": "A short film exploring the complex relationship between a brother and his adopted sister, leading to unexpected consequences."
-    },
-    {
-      "title": "Sister and brother sleeping together in bed at night",
-      "url": "https://www.istockphoto.com/video/sister-and-brother-sleeping-together-in-bed-at-night-gm1866834701-552804469?msockid=32bb2ab132af646c22b83d5f33296575",
-      "snippet": "Get powerful, Sister And Brother Sleeping Together In Bed At Night pre-shot video to fit your next project or storyboard."
-    },
-    {
-      "title": "Brother Fingers Sister Stock Videos and Footage",
-      "url": "https://www.istockphoto.com/videos/brother-fingers-sister?msockid=32bb2ab132af646c22b83d5f33296575",
-      "snippet": "Find Brother Fingers Sister stock video, 4K footage, and other HD footage from iStock. Get higher quality Brother Fingers Sister …"
-    },
-    {
-      "title": "Brother / Sister Weekend : The Sex Talk - BuzzFeed",
-      "url": "https://www.buzzfeed.com/watch/video/26824",
-      "snippet": "See the full credits. When your older sister treats you like an adult for the first time you might end up talking about some things you …"
-    },
-    {
-      "title": "Older Bro BLACKMAILS His SISTER, He Instantly Regrets It - IMDb",
-      "url": "https://www.imdb.com/video/vi1432404761/",
-      "snippet": "Older Bro BLACKMAILS His SISTER, He Instantly Regrets It (2022) TV-14 | Comedy, Drama, Family Older Bro BLACKMAILS His …"
-    }
-  ]
+  "benchmarks": [],
+  "sources": []
 }

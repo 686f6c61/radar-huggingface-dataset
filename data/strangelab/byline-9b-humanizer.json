@@ -71,6 +71,103 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 93 paired IDs per opponent after retaining the last row per ID. Blind AI judge in both orders.",
+      "metric": "Overall vs Cadence-9B — wins (count)",
+      "value": 77
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 93 paired IDs per opponent after retaining the last row per ID. Blind AI judge in both orders.",
+      "metric": "Overall vs Cadence-9B — losses (count)",
+      "value": 12
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 93 paired IDs per opponent after retaining the last row per ID. Blind AI judge in both orders.",
+      "metric": "Overall vs Cadence-9B — ties (count)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 93 paired IDs per opponent after retaining the last row per ID. Blind AI judge in both orders.",
+      "metric": "Overall vs Cadence-9B — order disagreements (count)",
+      "value": 4
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 93 paired IDs per opponent after retaining the last row per ID. Blind AI judge in both orders.",
+      "metric": "Overall vs Smaug-Humanizer 12B — wins (count)",
+      "value": 88
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 93 paired IDs per opponent after retaining the last row per ID. Blind AI judge in both orders.",
+      "metric": "Overall vs Smaug-Humanizer 12B — losses (count)",
+      "value": 4
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 93 paired IDs per opponent after retaining the last row per ID. Blind AI judge in both orders.",
+      "metric": "Overall vs Smaug-Humanizer 12B — ties (count)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 93 paired IDs per opponent after retaining the last row per ID. Blind AI judge in both orders.",
+      "metric": "Overall vs Smaug-Humanizer 12B — order disagreements (count)",
+      "value": 1
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 93 paired IDs per opponent after retaining the last row per ID. Blind AI judge in both orders.",
+      "metric": "Overall vs stock Qwen3.5-9B — wins (count)",
+      "value": 69
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 93 paired IDs per opponent after retaining the last row per ID. Blind AI judge in both orders.",
+      "metric": "Overall vs stock Qwen3.5-9B — losses (count)",
+      "value": 15
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 93 paired IDs per opponent after retaining the last row per ID. Blind AI judge in both orders.",
+      "metric": "Overall vs stock Qwen3.5-9B — ties (count)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 93 paired IDs per opponent after retaining the last row per ID. Blind AI judge in both orders.",
+      "metric": "Overall vs stock Qwen3.5-9B — order disagreements (count)",
+      "value": 9
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 93 paired IDs per opponent after retaining the last row per ID. Blind AI judge in both orders.",
+      "metric": "Factual accuracy vs stock Qwen3.5-9B — wins (count)",
+      "value": 31
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 93 paired IDs per opponent after retaining the last row per ID. Blind AI judge in both orders.",
+      "metric": "Factual accuracy vs stock Qwen3.5-9B — losses (count)",
+      "value": 46
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 93 paired IDs per opponent after retaining the last row per ID. Blind AI judge in both orders.",
+      "metric": "Factual accuracy vs stock Qwen3.5-9B — ties (count)",
+      "value": 10
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 93 paired IDs per opponent after retaining the last row per ID. Blind AI judge in both orders.",
+      "metric": "Factual accuracy vs stock Qwen3.5-9B — order disagreements (count)",
+      "value": 6
+    }
+  ],
   "sources": []
 }

@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SeekGirl:FogⅠ礼物攻略全角色喜好物品列表_百度知道",
-      "url": "https://zhidao.baidu.com/question/2212997835250086068.html",
-      "snippet": "Apr 18, 2023 · SeekGirl:FogⅠ礼物攻略全角色喜好物品列表Seek Girl:FogⅠ送礼物攻略,在游戏中每名角色的喜好物品都不尽相同。下 …"
-    },
-    {
-      "title": "vfp中怎么使用find，seek命令_百度知道",
-      "url": "https://zhidao.baidu.com/question/343046593.html",
-      "snippet": "vfp中怎么使用find，seek命令一.find命令:格式:find 字符串说明: (1).该命令用于已建立索引且索引已打开的情况，执行该命令将使用索 …"
-    },
-    {
-      "title": "知乎",
-      "url": "https://www.zhihu.com/en/answer/3421323381",
-      "snippet": "There are many complex reasons, and if AV is seen as a threshold to enter the entertainment industry and other high-income jobs, it …"
-    },
-    {
-      "title": "动态规划的最优子结构问题，有什么样的问题它不满足最优子结构？",
-      "url": "https://www.zhihu.com/question/52165201",
-      "snippet": "Oct 31, 2016 · 但是，对于最优路径上 -4 这个点，最优路径从起点到该点的部分，却不是从起点到该点的所有路径中，数字总和的绝 …"
-    },
-    {
-      "title": "seek to加 do 还是doingseek to 跟seek for有什么区别_百度知道",
-      "url": "https://zhidao.baidu.com/question/2014987676166218348.html",
-      "snippet": "seek to加 do，seek to 跟seek for的区别是：表达的意思不同、用法不同 一、意思不同 1、seek to 的意思是：设法; 企图，试图 例 …"
-    }
-  ]
+  "sources": []
 }

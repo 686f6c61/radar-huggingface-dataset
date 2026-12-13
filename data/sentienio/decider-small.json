@@ -5,7 +5,7 @@
   "author": "SentienIO",
   "url": "https://huggingface.co/SentienIO/decider-small",
   "created_at": "2026-12-11T19:31:23.000Z",
-  "updated_at": "2026-12-12T02:22:37.000Z",
+  "updated_at": "2026-12-12T05:17:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 20,
   "trending_score": 0,
   "parameters": 82120707,
   "parameters_human": "82.1M",

@@ -2,91 +2,94 @@
 
 ## Resumen
 
-YOLO11s_COCO es un modelo de deteccion de objetos derivado de YOLO11 Small (Ultralytics), optimizado por Blaize-AI para su despliegue en aceleradores de IA Blaize Xplorer mediante el SDK Picasso. No se trata de un modelo de lenguaje, sino de un detector convolucional de una sola etapa entrenado sobre COCO 2017 y compilado a un formato propietario `.bm` que se ejecuta sobre el Graph Streaming Processor (GSP) de Blaize, una arquitectura orientada a inferencia en el borde con enfasis en eficiencia energetica y baja latencia.
+YOLO11s_COCO es una adaptación del detector de objetos YOLO11s de Ultralytics, optimizada por Blaize-AI para su despliegue sobre aceleradores de IA Blaize Xplorer mediante el SDK Picasso. No se trata de un modelo de lenguaje, sino de un modelo de visión por computador para detección de objetos, entrenado sobre el dataset COCO 2017 y exportado en formato propietario `.bm` compatible con el hardware GSP (Graph Streaming Processor) de Blaize.
 
-El repositorio distribuye cuatro variantes de cuantizacion e resolucion de entrada (416×256, 416×416, 640×384 y 640×640), todas con cuantizacion AMP (mezcla de INT8 y BF16). El modelo original esta en PyTorch y procede del repositorio de Ultralytics; Blaize no ha modificado el codigo fuente, solo ha realizado optimizaciones especificas para su hardware.
+La relevancia de este repositorio reside en que empaqueta la misma arquitectura YOLO11s en cuatro variantes de cuantización y resolución de entrada (AMP, INT8 y BF16 según la model card), lo que permite ajustar el equilibrio entre precisión y velocidad de inferencia en entornos de borde. El tamaño del repositorio es de 0,1 GB, coherente con un modelo pequeño de detección.
 
-Su relevancia es acotada: no es un modelo de proposito general ni ejecutable en GPUs convencionales, sino un artefacto de despliegue para el ecosistema hardware/software de Blaize. Resulta util unicamente si se dispone de un acelerador Xplorer y del SDK Picasso.
+El modelo no incluye pesos en formatos estándar como safetensors o GGUF, sino artefactos binarios para el SDK Picasso, por lo que su uso está restringido al ecosistema hardware de Blaize. La licencia declarada es AGPL-3.0, heredada del modelo original de Ultralytics.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN de deteccion de objetos de una etapa (YOLO11 Small, Ultralytics) |
+| Arquitectura | YOLO11s (detector de objetos, familia YOLO11) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | INT8, BF16, AMP (mezcla INT8/BF16) |
-| Idiomas soportados | no aplica |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantizacion | AMP (mezcla INT8/BF16), INT8, BF16 |
+| Idiomas soportados | no aplica (modelo de visión) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | `.bm` (formato propietario Blaize); modelo original en PyTorch |
+| Formato de pesos | `.bm` (Blaize model, propietario del SDK Picasso) |
+
+Resoluciones de entrada disponibles en el repositorio:
+
+| Variante | Cuantizacion | Resolucion (W×H) | Fichero |
+|---|---|---|---|
+| YOLO11s_COCO_amp_416_256 | AMP | 416×256 | `YOLO11s_COCO_amp_416_256.bm` |
+| YOLO11s_COCO_amp_416_416 | AMP | 416×416 | `YOLO11s_COCO_amp_416_416.bm` |
+| YOLO11s_COCO_amp_640_384 | AMP | 640×384 | `YOLO11s_COCO_amp_640_384.bm` |
+| YOLO11s_COCO_amp_640_640 | AMP | 640×640 | `YOLO11s_COCO_amp_640_640.bm` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es YOLO11 Small de Ultralytics, un detector de objetos de una etapa basado en una red troncal convolucional y un cabezal de prediccion densa que produce cajas delimitadoras y clases en una sola pasada. La variante "s" corresponde al tamano pequeno de la familia YOLO11. El entrenamiento se realizo sobre el dataset COCO 2017 (licencia CC-BY-4.0), con 80 clases de objetos. No se dispone de informacion sobre el numero de tokens, composicion exacta del dataset ni tecnicas de ajuste fino empleadas por Ultralytics en la informacion proporcionada.
+La arquitectura subyacente es YOLO11s, la variante "small" de la familia YOLO11 de Ultralytics, un detector de objetos de una sola etapa basado en redes convolucionales con cuello de botella y cabezas de detección. La model card no detalla la composición interna de la red, el número de parámetros ni innovaciones específicas de atención; únicamente identifica el framework original (PyTorch), la versión (11.0) y la fuente (repositorio de Ultralytics).
 
-La aportacion de Blaize-AI consiste en la compilacion y optimizacion del grafo del modelo para el GSP, un procesador de flujo de grafos que ejecuta operaciones en un diseno basado en grafos para reducir latencia y consumo. El resultado se empaqueta en archivos `.bm` que solo se cargan mediante el SDK Picasso. Las variantes AMP combinan capas en INT8 (con escalado de punto fijo) y BF16 para equilibrar precision y velocidad; el repositorio tambien menciona variantes puras INT8 y BF16 como metodos de cuantizacion disponibles, aunque los archivos publicados son todos AMP.
+El entrenamiento se realizó sobre COCO 2017 (licencia CC-BY-4.0), el conjunto de referencia para detección de objetos con 80 categorías. Blaize no ha modificado el código fuente del modelo, según declara, sino que ha realizado optimizaciones específicas de hardware para que el modelo sea compatible con sus aceleradores GSP. No se especifican en la información disponible el número de tokens (no aplica), épocas, técnicas de aumento de datos ni si hubo ajuste fino adicional tras la conversión.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes con 80 clases de COCO (personas, vehiculos, animales, objetos cotidianos).
-- Prediccion de cajas delimitadoras y etiquetas de clase en una sola pasada.
-- Ejecucion en hardware de borde Blaize Xplorer mediante el SDK Picasso.
-- Cuatro resoluciones de entrada precompiladas: 416×256, 416×416, 640×384 y 640×640.
-- Inspeccion del modelo mediante la utilidad `blaize-modeltool`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
-- No incluye vision-lenguaje ni generacion de texto; es exclusivamente vision por computador.
+- Detección de objetos en imágenes sobre las 80 categorías de COCO 2017.
+- Inferencia optimizada para aceleradores Blaize Xplorer con el SDK Picasso.
+- Cuatro configuraciones de resolución de entrada (416×256, 416×416, 640×384, 640×640) para adaptar el coste computacional.
+- Tres esquemas de cuantización (AMP, INT8, BF16) que permiten priorizar velocidad o precisión.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un modelo puramente visual.
+- No dispone de capacidades multilingües ni de procesamiento de audio.
 
 ## Casos de uso
 
-- Deteccion de personas y vehiculos en videovigilancia en el borde: la variante 640×640 AMP permite procesar fotogramas en un acelerador Xplorer sin enviar video a la nube, reduciendo latencia y ancho de banda.
-- Conteo de objetos en lineas de produccion industrial: la resolucion 416×256 reduce el coste computacional para inspeccionar piezas en cintas transportadoras con requisitos de tiempo real.
-- Analisis de aforo en espacios publicos: el modelo detecta personas y permite estimar ocupacion en camaras fijas desplegadas con hardware de bajo consumo.
-- Deteccion de obstaculos en robots moviles o drones: la baja latencia del GSP y las variantes de resolucion reducida facilitan la integracion en bucles de control embebidos.
-- Monitorizacion de trafico en ciudades: deteccion de coches, motos, autobuses y camiones en camaras urbanas con inferencia local en el dispositivo.
-- Inspeccion agricola: deteccion de frutos, plagas o animales en imagenes capturadas por dispositivos de campo con conectividad limitada.
-- Preprocesado para pipelines de analitica de video: el modelo actua como primer filtro de deteccion antes de etapas mas costosas ejecutadas en servidor.
+- Detección de objetos en tiempo real en dispositivos de borde: el modelo está optimizado para el acelerador Blaize Xplorer, lo que permite ejecutar inferencia de baja latencia en cámaras o gateways sin depender de la nube.
+- Videovigilancia y analítica de escenas: con la variante 640×640 se obtiene la mayor resolución de entrada para detectar objetos pequeños en flujos de vídeo, mientras que 416×256 reduce el coste por fotograma en despliegues de muchos canales.
+- Automoción y robótica embebida: la cuantización INT8 y las resoluciones reducidas encajan en presupuestos de potencia estrictos típicos de sistemas embebidos con acelerador GSP.
+- Inspección industrial: detección de defectos o presencia de piezas en líneas de producción usando la variante BF16 cuando se requiere mayor precisión numérica.
+- Análisis de imágenes en el borde para ciudades inteligentes: conteo de vehículos o peatones en cámaras urbanas con procesamiento local y sin enviar vídeo a servidores.
+- Prototipado con el SDK Picasso: el comando `blaize-modeltool info` permite inspeccionar los artefactos `.bm`, útil para validar pipelines de despliegue antes de producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de mAP, latencia ni throughput para ninguna de las variantes.
 
 ## Requisitos de hardware
 
-- Requiere un acelerador de IA Blaize Xplorer; no se ejecuta en GPU convencional ni en CPU con los archivos `.bm` publicados.
-- El SDK Picasso debe estar instalado y configurado para cargar los modelos.
-- VRAM estimada: no aplica (hardware dedicado, no GPU).
-- GPU recomendadas: no aplica; el modelo esta compilado exclusivamente para GSP.
-- Compatibilidad con GPU de consumo: no.
-- Opciones de despliegue: SDK Picasso de Blaize y la utilidad `blaize-modeltool`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un detector de objetos).
-- Latencia y throughput estimados: no disponibles.
+- Hardware objetivo: acelerador Blaize Xplorer (arquitectura GSP). El modelo no está pensado para ejecutarse en GPU convencionales.
+- VRAM estimada: no disponible; el modelo se ejecuta sobre memoria del acelerador, no sobre VRAM de GPU.
+- GPU recomendadas: no aplica; no se documenta soporte para A100, H100, RTX 4090 ni otras GPU.
+- Compatibilidad con GPU de consumo: no disponible; los artefactos `.bm` son propietarios y no se distribuyen pesos en safetensors ni GGUF.
+- Opciones de despliegue: SDK Picasso de Blaize y la utilidad `blaize-modeltool`. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrada | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| YOLO11s_COCO (Blaize) | no disponible | no aplica | 416×256 a 640×640 | AGPL-3.0 | Solo Blaize Xplorer + Picasso SDK |
-| YOLO11s (Ultralytics, original) | no disponible en la informacion | no aplica | configurable | AGPL-3.0 / licencia enterprise | PyTorch, ONNX, TensorRT, etc. |
-| YOLOv8s (Ultralytics) | no disponible en la informacion | no aplica | configurable | AGPL-3.0 / licencia enterprise | PyTorch, ONNX, TensorRT, etc. |
-| SSD MobileNet (referencia generica) | no disponible en la informacion | no aplica | configurable | variable | multi-framework |
+| YOLO11s_COCO (Blaize-AI) | no disponible | no aplica | `.bm` | AGPL-3.0 | Blaize Xplorer (GSP) |
+| YOLO11s (Ultralytics, original) | no disponible en esta ficha | no aplica | PyTorch, ONNX, etc. | AGPL-3.0 / licencia enterprise | GPU, CPU, edge |
+| YOLOv8s (Ultralytics) | no disponible en esta ficha | no aplica | PyTorch, ONNX, etc. | AGPL-3.0 / licencia enterprise | GPU, CPU, edge |
 
-La comparativa se limita a senalar que el modelo de Blaize es una compilacion especifica de YOLO11s para su hardware; el original de Ultralytics es portable a multiples backends, mientras que esta version queda restringida al ecosistema Blaize. No se dispone de datos de precision (mAP) ni de latencia para comparar numericamente.
+La comparación se limita a la familia YOLO por categoría de tarea; no se dispone de datos de rendimiento para establecer diferencias cuantitativas entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Modelo de vision, no de lenguaje: no genera texto, no razona y no soporta conversacion ni tool calling.
-- Restringido al hardware Blaize Xplorer y al SDK Picasso; inutilizable en GPUs o CPUs convencionales.
-- Licencia AGPL-3.0: el uso comercial en servicios en red puede obligar a liberar el codigo fuente; Ultralytics ofrece una licencia enterprise alternativa para el modelo original.
-- El modelo original YOLO11s puede tener sesgos derivados de COCO 2017 (clases desequilibradas, sesgos geograficos y demograficos en las imagenes).
-- Riesgo de falsos positivos y negativos inherente a la deteccion de objetos; no se han publicado metricas de precision para estas variantes cuantizadas.
-- La cuantizacion AMP puede degradar ligeramente la precision respecto al modelo en punto flotante original; no se documenta el impacto exacto.
-- Blaize declara que no revisa ni avala el modelo de terceros y no ofrece garantias sobre su funcionamiento ni sobre infraccion de derechos de propiedad intelectual.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere escasa validacion comunitaria.
-- No se dispone de informacion sobre el numero de parametros ni sobre el rendimiento real en el GSP.
+- El modelo solo es utilizable con hardware Blaize Xplorer y el SDK Picasso; no hay pesos en formatos estándar para inferencia en GPU o CPU convencionales.
+- La licencia AGPL-3.0 impone obligaciones de copyleft para uso en red y puede requerir licencia comercial de Ultralytics para determinados despliegues.
+- Blaize declara explícitamente que no revisa, aprueba ni respalda el modelo original, y no ofrece garantías sobre el contenido de terceros.
+- No se documentan sesgos del dataset COCO 2017 ni limitaciones de dominio; como todo detector entrenado en COCO, su precisión puede degradarse fuera de las 80 categorías y en condiciones de iluminación u oclusión no representadas.
+- Riesgo de falsos positivos y negativos inherente a la detección de objetos; no se aportan métricas de mAP para evaluar la magnitud.
+- No se especifican requisitos de versión del SDK Picasso ni del firmware del acelerador, lo que puede complicar la reproducibilidad.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validación por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Blaize-AI/YOLO11s_COCO
-- Repositorio original de Ultralytics: https://www.github.com/ultralytics/ultralytics
+- Modelo original (Ultralytics): https://www.github.com/ultralytics/ultralytics
 - Dataset COCO: https://cocodataset.org
 - Blaize: https://www.blaize.com

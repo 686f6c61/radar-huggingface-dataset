@@ -2,91 +2,95 @@
 
 ## Resumen
 
-Perch v2 Models es un paquete de despliegue del clasificador bioacústico Perch v2 de Google Research, distribuido en formato ONNX por el usuario tphakala. El modelo original es una red EfficientNet-B3 entrenada para clasificar vocalizaciones de aves entre aproximadamente 15.000 especies, con un cabezal de clasificación de unos 91M de parámetros y un extractor de embeddings de unos 12M. Este repositorio no reentrena el modelo: lo convierte a ONNX, elimina la etapa DFT sustituyéndola por operaciones MatMul y genera recortes regionales del cabezal de clasificación.
+Perch v2 Models es un paquete de despliegue del clasificador bioacústico Perch v2 de Google Research, convertido a ONNX y publicado por el desarrollador tphakala. El modelo original es una red EfficientNet-B3 entrenada para identificar vocalizaciones de aves entre aproximadamente 15.000 especies, con unos 12 millones de parámetros en el extractor de embeddings y unos 91 millones en la cabeza de clasificación. Este repositorio no reentrena el modelo, sino que ofrece variantes optimizadas para inferencia y un catálogo de "tiles" regionales.
 
-La aportación principal es la creación de un catálogo de modelos regionales. Cada recorte restringe el clasificador a las especies plausibles en una zona geográfica concreta, seleccionadas mediante el filtro de rango BirdNET Geomodel v3.0. Como el cabezal de clasificación representa alrededor del 88% del coste computacional, reducir de 14.795 clases a entre 400 y 3.500 según la región disminuye de forma drástica el uso de memoria y el coste por inferencia. Los recortes son bit-exactos respecto al modelo completo en las especies que conservan.
+La aportación principal es doble. Por un lado, incluye conversiones ONNX con una optimización que sustituye la DFT por una operación MatMul (`no_dft`), lo que acelera la inferencia en CPU con ONNX Runtime. Por otro, ofrece slices regionales generados con el filtro de rango BirdNET Geomodel v3.0, que recortan el conjunto de clases a las especies plausibles en cada región geográfica, reduciendo drásticamente el coste de memoria y cómputo en dispositivos con recursos limitados.
 
-Esto resulta relevante para despliegues de detección de aves en tiempo real sobre hardware limitado, como Raspberry Pi, teléfonos o placas SBC, donde ejecutar el modelo completo de forma continua es inviable. El repositorio ofrece variantes en FP32 con DFT, FP32 sin DFT (optimizada para OpenVINO) e INT8 parcial para ARM, cubriendo tanto GPUs como CPUs de bajo consumo.
+Es relevante ahora porque permite ejecutar detección de aves en tiempo real en teléfonos, Raspberry Pi y otras placas de una sola placa, donde el modelo completo de 14.795 clases resulta demasiado costoso. Los tiles regionales son numéricamente idénticos (bit-exact) al modelo completo en las especies que conservan, de modo que la única diferencia es que no emiten especies fuera de la región.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | EfficientNet-B3 (clasificador de audio bioacústico) |
-| Parámetros totales | ~103M (aproximadamente 12M de embeddings + 91M de clasificación) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de clasificación de audio, no generativo) |
-| Tipos de cuantización | FP32, FP32 sin DFT (no_dft), INT8 parcial (solo MatMul) para ARM |
-| Idiomas soportados | no disponible (no aplica; clasificación de audio) |
+| Arquitectura | EfficientNet-B3 (extractor de embeddings + cabeza de clasificación) |
+| Parametros totales | ~12 M (embeddings) + ~91 M (clasificación) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio, no de texto) |
+| Tipos de cuantizacion | FP32 con DFT, FP32 sin DFT (`no_dft`), INT8 parcial solo MatMul (`int8_arm`, retirada) |
+| Idiomas soportados | no disponible (clasificación de audio, sin idioma) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (`.onnx`) con ficheros de etiquetas `.txt` e índices `.txt` |
+| Clases (modelo completo) | 14.795 |
+| Clases (tiles regionales) | desde ~455 (Azores) hasta ~3.500 (Neotrópico) |
+| Tamaño del repo | 9,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Perch v2 de Google Research, una EfficientNet-B3 adaptada a clasificación de audio bioacústico. La arquitectura consta de un extractor de embeddings de aproximadamente 12M de parámetros y un cabezal de clasificación de unos 91M de parámetros que produce logits sobre 14.795 clases. La conversión a ONNX y la optimización que reemplaza la DFT por operaciones MatMul (variante `no_dft`) fueron realizadas por justinchuby. Las etiquetas provienen de cgeorgiaw/Perch y siguen la taxonomía de iNaturalist.
+El modelo subyacente es Perch v2 de Google Research, una CNN EfficientNet-B3 adaptada a clasificación de audio bioacústico. La entrada de audio se transforma en un espectrograma y la red produce un embedding de unos 12 millones de parámetros que alimenta una cabeza de clasificación de unos 91 millones de parámetros; esta cabeza concentra aproximadamente el 88 % del coste del modelo, lo que explica el interés de recortar el número de clases.
 
-No se dispone en la información proporcionada de detalles sobre el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o ajuste fino supervisado. La innovación técnica destacable de este repositorio no está en el entrenamiento, sino en la ingeniería de despliegue: la eliminación de la DFT para facilitar la ejecución en OpenVINO, la cuantización parcial INT8 limitada a las MatMul para ARM, y la generación de recortes regionales del cabezal de clasificación guiados por el filtro de rango BirdNET Geomodel v3.0. Cada recorte conserva la exactitud numérica del modelo completo sobre las especies incluidas.
+Este repositorio no documenta el proceso de entrenamiento original (número de tokens de audio, composición del dataset, uso de RLHF/DPO u otras técnicas). Lo que sí describe es el post-procesado: conversión a ONNX y una optimización que elimina la DFT sustituyéndola por una multiplicación matricial, atribuida a justinchuby. Las etiquetas provienen de cgeorgiaw/Perch con taxonomía de iNaturalist. Los slices regionales se construyen seleccionando especies mediante el filtro de rango BirdNET Geomodel v3.0 y conservando además todas las clases no silvestres (los 198 eventos sonoros de FSD50K, humanos y animales domésticos, de granja y de compañía), que no cuentan para el límite de especies.
 
 ## Capacidades
 
-- Clasificación de vocalizaciones de aves entre hasta 14.795 clases en el modelo completo.
-- Clasificación de eventos sonoros de FSD50K (198 clases) incluidos en los recortes regionales.
-- Núcleo cosmopolita de 27 especies presente en todos los recortes regionales.
-- Inferencia en tiempo real sobre audio en streaming, adecuada para detección continua.
-- Despliegue en GPU (CUDA/TensorRT), CPU Intel (OpenVINO), ARM y Raspberry Pi.
-- Recortes regionales bit-exactos respecto al modelo completo en las especies conservadas.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso.
-- No dispone de capacidades multilingües ni de visión.
+- Clasificación de audio bioacústico: identifica vocalizaciones de aves entre unas 15.000 especies en el modelo completo.
+- Detección de eventos sonoros no aviares: 198 clases de FSD50K, humanos y animales domésticos, de granja y de compañía.
+- Inferencia en tiempo real sobre flujo de audio continuo, especialmente con los tiles regionales.
+- Despliegue en CPU mediante ONNX Runtime con la variante `no_dft`.
+- Aceleración en GPU (CUDA, TensorRT) y OpenVINO con las variantes FP32.
+- Resultados bit-exact respecto al modelo completo en las clases conservadas por cada tile regional.
+- Metadatos por tile (`metadata.json`) con recuento de clases, países cubiertos y grupo continental, aptos para reconstruir catálogos de forma programática.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un clasificador de audio, no un modelo generativo.
 
 ## Casos de uso
 
-- Detección de aves en tiempo real en Raspberry Pi: usando la variante `_int8_arm` de un recorte regional (por ejemplo, `iberia` con 856 clases y 45,9 MB), el modelo cabe en placas de bajo consumo y puede procesar audio continuo sin agotar la RAM ni la CPU.
-- Monitorización acústica pasiva en campo: un recorte como `central-europe` (873 clases, 70,8 MB en FP32) permite desplegar estaciones de escucha autónomas que registran especies presentes en la zona sin cargar las 14.795 clases del modelo completo.
-- Aplicaciones móviles de identificación de aves: la variante INT8 ARM de un recorte local reduce el tamaño a decenas de MB, lo que hace viable la inferencia en el dispositivo sin conexión a un servidor.
-- Investigación ecológica y seguimiento de biodiversidad: el catálogo regional permite seleccionar el recorte adecuado para cada zona de estudio, con la garantía de que los resultados son idénticos al modelo completo para las especies cubiertas.
-- Despliegue en OpenVINO sobre CPU Intel: la variante `_no_dft_fp32` está optimizada para OpenVINO y permite ejecutar el modelo en portátiles o servidores sin GPU dedicada.
-- Integración en pipelines de bioacústica con GPU: la variante `_fp32` con DFT es adecuada para CUDA/TensorRT cuando se necesita el modelo completo o un recorte amplio como `western-palearctic` (1.599 clases, 88,7 MB).
-- Clasificación de eventos sonoros ambientales: los recortes incluyen 198 clases de FSD50K, lo que permite detectar sonidos no aviares junto con las especies de la región.
+- Monitorización de aves siempre activa en Raspberry Pi: usar un tile regional (por ejemplo `iberia`, 868 clases, 70,7 MB) con la variante `no_dft` para que la inferencia siga el flujo de audio en vivo sin agotar CPU ni RAM.
+- Estaciones de campo con batería limitada: el tile recorta el coste de la cabeza de clasificación, que es el 88 % del modelo, dejando margen para el resto de la aplicación en placas de una sola placa.
+- Aplicaciones móviles de identificación de aves: embeber el tile de la región del usuario en lugar del modelo completo de 409 MB reduce el tamaño y el consumo por inferencia.
+- Vigilancia de biodiversidad por país o continente: desplegar el tile correspondiente y agregar detecciones, sabiendo que las especies fuera de rango no se emitirán por diseño.
+- Detección de eventos sonoros no aviares: aprovechar las 198 clases de FSD50K y las clases de humanos y animales domésticos incluidas en todos los tiles de build 2 o posterior.
+- Investigación acústica en servidor con GPU: usar `perch_v2_fp32.onnx` (con DFT) sobre CUDA o TensorRT cuando se necesita el conjunto completo de 14.795 clases sin restricción geográfica.
+- Integración en pipelines ONNX Runtime existentes: la variante `no_dft_fp32` está pensada para ONNX Runtime en cualquier CPU y también para GPU CUDA y OpenVINO; OpenVINO en CPU solo a f32.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Modelo completo en FP32: aproximadamente 409 MB en disco; requiere GPU con al menos 1-2 GB de VRAM libre para inferencia cómoda.
-- Modelo completo sin DFT en FP32: aproximadamente 413 MB; optimizado para OpenVINO en CPU Intel y también ejecutable en ORT/CUDA.
-- Modelo completo INT8 ARM: aproximadamente 131 MB; pensado para CPU ARM y Raspberry Pi con RAM limitada.
-- Recortes regionales: entre 59,8 MB y 88,7 MB en FP32 y entre 43,2 MB y 50,5 MB en INT8 ARM, según la región.
-- Cabe en GPUs de consumo como RTX 4090, RTX 3060 y similares, así como en placas Raspberry Pi y SBC.
-- Opciones de despliegue: ONNX Runtime (CPU/GPU), TensorRT, OpenVINO, y ejecución en ARM mediante la variante INT8.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Modelo completo FP32: 409 MB (con DFT) y 413 MB (`no_dft`); requiere memoria suficiente para cargar la cabeza de 14.795 clases.
+- Variante INT8 parcial (`int8_arm`): 131 MB, retirada el 2026-11-15 y conservada solo para instalaciones existentes.
+- Tiles regionales: entre 60,5 MB (Azores) y 89,5 MB (Paleártico occidental) en FP32 sin DFT; el Neotrópico, con hasta ~3.500 clases, queda por encima de ese rango.
+- GPU recomendadas: CUDA y TensorRT para la variante FP32 con DFT; también CUDA y OpenVINO GPU con `no_dft`.
+- CPU: ONNX Runtime con `no_dft_fp32` es la opción recomendada; OpenVINO en CPU solo admite f32.
+- Consumer GPU: no se especifican modelos concretos ni VRAM mínima; el tamaño de los ficheros (decenas o cientos de MB) sugiere que cabe en GPUs de consumo, pero el dato no está confirmado en la información disponible.
+- Despliegue: ONNX Runtime (principal), TensorRT, OpenVINO. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Clases | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Perch v2 (este repo) | ~103M | 14.795 (completo) / 400-3.500 (regional) | no aplica | Apache 2.0 | ONNX | Hugging Face |
-| Perch original (cgeorgiaw/Perch) | no disponible | no disponible | no aplica | no disponible | no disponible | Hugging Face |
-| BirdNET | no disponible | no disponible | no aplica | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Clases | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Perch v2 (este repo) | ~103 M (12 M + 91 M) | 14.795 (completo); 455–3.500 por tile | ONNX | Apache 2.0 | Variantes regionales bit-exact; optimización `no_dft` |
+| cgeorgiaw/Perch (modelo base de etiquetas) | no disponible | no disponible | no disponible | no disponible | Origen de las etiquetas con taxonomía iNaturalist |
+| BirdNET Geomodel v3.0 | no disponible | no disponible | no disponible | no disponible | Usado aquí como filtro de rango, no como clasificador comparable directo |
 
-No se dispone de datos suficientes en la información proporcionada para comparar parámetros, contexto o rendimiento con alternativas como BirdNET más allá de su mención como fuente del filtro de rango geográfico.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los recortes regionales solo emiten especies dentro de la región seleccionada; especies fuera de rango no se detectarán aunque estén presentes en el audio.
-- La selección de especies por región depende del filtro BirdNET Geomodel v3.0 y puede no cubrir aves divagantes o introducidas fuera de su rango modelado.
-- El modelo está especializado en aves y un conjunto limitado de eventos FSD50K; no es un clasificador general de audio.
-- No se han publicado métricas de precisión, recall ni tasas de falsos positivos en la información disponible, lo que dificulta evaluar el rendimiento en producción.
-- Riesgo de confusión entre especies con vocalizaciones similares, especialmente en regiones con alta diversidad como el Neotrópico.
-- La licencia Apache 2.0 permite uso comercial, pero se debe mantener la atribución a Google Research, justinchuby y cgeorgiaw según corresponda.
-- No apto para tareas de generación de texto, razonamiento, código, visión ni agentes.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica que no ha sido validado por la comunidad; conviene verificar la integridad de los archivos antes de usarlo en producción.
+- Modelo especializado en audio bioacústico: no genera texto ni código y no sirve para tareas de lenguaje.
+- Los tiles regionales solo emiten especies plausibles en su región; una especie fuera de rango nunca se detectará aunque esté presente (por ejemplo, un ave exótica o divagante).
+- Los tiles de build 1 pueden carecer de las clases de animales domésticos y humanos hasta que se reconstruyan; conviene usar build 2 o posterior.
+- La variante `int8_arm` está retirada desde el 2026-11-15; no debe usarse en instalaciones nuevas.
+- OpenVINO en CPU solo funciona con precisión f32; no se debe esperar INT8 en esa ruta.
+- No se documentan sesgos, tasas de alucinación ni métricas de precisión/recall en la información disponible.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la atribución a Google Research, justinchuby y cgeorgiaw según los términos de cada componente.
+- El repositorio ocupa 9,5 GB por la acumulación de variantes y tiles; la descarga selectiva de ficheros es recomendable.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tphakala/Perch-v2-Models
-- Modelo base en Hugging Face: https://huggingface.co/cgeorgiaw/Perch
-- Conversión ONNX de referencia: https://huggingface.co/justinchuby/Perch-onnx
-- Modelo Perch v2 de Google en Kaggle: https://www.kaggle.com/models/google/bird-vocalization-classifier/
-- BirdNET Geomodel v3.0: https://github.com/birdnet-team/geomodel
+- Repositorio en Hugging Face: https://huggingface.co/tphakala/Perch-v2-Models
+- Modelo base de etiquetas: https://huggingface.co/cgeorgiaw/Perch
+- Conversión ONNX original: https://huggingface.co/justinchuby/Perch-onnx
+- Perch v2 de Google Research (Kaggle): https://www.kaggle.com/models/google/bird-vocalization-classifier/
+- BirdNET Geomodel (filtro de rango): https://github.com/birdnet-team/geomodel

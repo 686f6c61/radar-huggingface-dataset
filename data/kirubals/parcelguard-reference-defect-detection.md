@@ -2,114 +2,93 @@
 
 ## Resumen
 
-ParcelGuard es un pipeline experimental de detección de anomalías visuales guiado por referencias, publicado por el usuario KirubaLS en Hugging Face bajo el identificador `KirubaLS/parcelguard-reference-defect-detection`. No es un modelo generativo ni un transformer: se trata de un sistema de inspección visual que compara una imagen de consulta (producto a evaluar) con una o varias imágenes de referencia consideradas correctas, extrae características espaciales intermedias de un backbone ResNet18 y calcula mapas de distancia coseno posición a posición. El resultado es una puntuación de anomalía (percentil 95 de las distancias mínimas entre referencias) y una decisión binaria provisional acompañada de un mapa de calor superpuesto.
+ParcelGuard es un sistema experimental de deteccion de anomalias visuales guiado por referencias, orientado a la inspeccion de productos y paquetes. Lo desarrolla el usuario de Hugging Face KirubaLS y se publica como un artefacto de clasificacion de imagenes dentro del pipeline `image-classification`. A diferencia de un modelo generativo, no se trata de una red neuronal entrenada de extremo a extremo, sino de un pipeline que reutiliza un backbone ResNet18 preentrenado para extraer caracteristicas espaciales y comparar la imagen de consulta con una o varias imagenes de referencia.
 
-El problema que aborda es el control de calidad visual en entornos industriales y logísticos, donde no siempre se dispone de un clasificador supervisado entrenado con miles de ejemplos defectuosos. El enfoque *reference-guided* permite definir "lo normal" con unas pocas imágenes por producto y detectar desviaciones por comparación directa. El repositorio incluye el artefacto del backbone (`parcelguard_resnet18_layer2.pt`) y un clasificador basado en dos características guardado con joblib, conservado para experimentos de features.
+El enfoque es de tipo *few-shot* o *reference-guided*: en lugar de aprender una frontera de decision sobre miles de ejemplos de defectos, el sistema mide distancias de coseno entre los mapas de caracteristicas de la consulta y los de las referencias, toma la distancia minima por localizacion y calcula un score de anomalia basado en el percentil 95. Ese score se compara con un umbral exploratorio de 0,70 para emitir una decision provisional (defectuoso o normal) junto con un mapa de calor de anomalias.
 
-La relevancia de esta ficha es acotada: el propio autor la marca como experimental, con una muestra de 100 imágenes de consulta, umbral exploratorio de 0,70 no validado en un conjunto de test independiente y una licencia de redistribución no establecida (`license: other`). Los resultados publicados (ROC-AUC de 0,684 con la puntuación P95) deben interpretarse como una prueba de concepto, no como un modelo listo para producción.
+La relevancia actual es limitada y de caracter exploratorio: el repositorio ocupa 0,0 GB, no tiene descargas y el autor reconoce explicitamente que el sistema no esta validado en produccion ni sobre un conjunto de test independiente. Los resultados reportados (balanced accuracy ~0,594 y ROC-AUC ~0,607 con un clasificador de dos caracteristicas; ROC-AUC ~0,684 con el score P95) proceden de una muestra de 100 imagenes y no permiten recomendar su uso fuera de experimentacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN preentrenada (ResNet18) usada como extractor de características espaciales de la capa `layer2`, con comparación por distancia coseno y agregación por percentil 95; no es un transformer ni un modelo de lenguaje |
-| Parámetros totales | no disponible (el repositorio no publica recuento de parámetros del backbone ni del clasificador joblib) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica ni disponible; la entrada es una imagen redimensionada y normalizada para ResNet18, sin que la model card especifique la resolución exacta |
-| Tipos de cuantización | no disponible; no se publican versiones cuantizadas (FP16, INT8, GGUF u otras) |
-| Idiomas soportados | no aplica (modelo de visión); no disponible |
-| Licencia | `other`: la licencia de redistribución del modelo no ha sido establecida de forma independiente por el autor. El dataset subyacente (Amazon Kaputt) es CC BY-NC-ND 4.0 |
-| Formato de pesos | PyTorch `.pt` para el backbone (`parcelguard_resnet18_layer2.pt`) y `.joblib` para el clasificador basado en features |
-| Pipeline declarado | `image-classification` |
-| Tamaño del repositorio | 0,0 GB según metadatos de Hugging Face |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación / actualización | 2026-10-27 / 2026-10-27 |
+| Arquitectura | Pipeline de comparacion de caracteristicas sobre backbone ResNet18 (extraccion en `layer2`), con distancia de coseno y umbral sobre percentil 95 |
+| Parametros totales | No disponible (se reutiliza un ResNet18 preentrenado; no se especifica el numero de parametros del artefacto) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de vision, sin ventana de contexto textual) |
+| Tipos de cuantizacion | No disponible (artefactos en `.pt` y `.joblib`; no se documentan cuantizaciones) |
+| Idiomas soportados | No disponible (no procesa texto) |
+| Licencia | `other` (el autor indica que la licencia de redistribucion no se ha establecido de forma independiente; el dataset Amazon Kaputt es CC BY-NC-ND 4.0) |
+| Formato de pesos | Artefacto PyTorch `parcelguard_resnet18_layer2.pt` y clasificador `joblib`; no se publican safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El pipeline descrito en la model card consta de ocho pasos: carga de la imagen de consulta y de las referencias; redimensionado y normalización para ResNet18; extracción de características espaciales intermedias (capa `layer2`); comparación de las características de la consulta contra cada referencia en las posiciones correspondientes; selección de la distancia mínima entre referencias para cada ubicación; cálculo del percentil 95 de las puntuaciones de anomalía; comparación con un umbral exploratorio de 0,70; y devolución de la etiqueta predicha junto con la superposición del mapa de calor. Se trata, por tanto, de un método de *feature embedding + nearest reference distance*, en la línea de las técnicas de detección de anomalías sin entrenamiento supervisado denso, pero sin las fases de modelado de distribución (memory bank, Gaussian fitting) que usan aproximaciones más consolidadas.
+La arquitectura no es un transformer ni un modelo entrenado de nuevo: es un pipeline de vision por comparacion. Se carga una imagen de consulta y una o varias imagenes de referencia, se redimensionan y normalizan segun los requisitos de ResNet18, y se extraen caracteristicas espaciales intermedias de la capa `layer2`. Despues se compara la consulta contra cada referencia en las localizaciones correspondientes, se toma la distancia minima entre referencias por localizacion, se calcula el percentil 95 del mapa de distancias como score de anomalia y se contrasta con un umbral exploratorio de 0,70. La salida incluye una etiqueta predicha y un mapa de calor superpuesto.
 
-No se documenta ningún proceso de entrenamiento o ajuste fino del backbone: ResNet18 actúa como extractor congelado y el único componente ajustado es un clasificador de dos características, retenido para experimentos y no utilizado por el predictor actual de imagen cruda. No hay información sobre volumen de tokens, composición de dataset de entrenamiento, RLHF, DPO ni innovaciones de decodificación (no procede). La validación experimental se realizó sobre una muestra de 100 imágenes de consulta con validación cruzada estratificada de cinco pliegues, y el umbral de 0,70 se eligió mediante diagnósticos exploratorios, sin validación en un conjunto reservado.
+No se documenta un entrenamiento supervisado con numero de tokens, composicion de dataset ni fases de RLHF o DPO, ya que no aplica. El unico componente con ajuste es un clasificador de dos caracteristicas retenido para experimentos basados en caracteristicas, mientras que el predictor de imagen cruda actual usa directamente el score P95. El dataset de desarrollo es Amazon Kaputt, con licencia CC BY-NC-ND 4.0, y las imagenes originales no se incluyen en el repositorio. No se describe ninguna innovacion tecnica como decodificacion especulativa o atencion lineal, por tratarse de un pipeline de vision clasico.
 
 ## Capacidades
 
-- Detección de anomalías visuales guiada por una o varias imágenes de referencia, devolviendo etiqueta predicha (NORMAL / DEFECTUOSO) y puntuación de anomalía.
-- Extracción de características espaciales con ResNet18 (`layer2`), lo que permite comparaciones posición a posición entre imagen de consulta y referencias.
-- Generación de mapas de calor de anomalía superpuestos sobre la imagen original, útiles como estimación visual y no como máscara de segmentación verificada.
-- Agregación multi-referencia mediante distancia mínima por ubicación, lo que aporta cierta tolerancia a variaciones entre referencias válidas.
-- Puntuación robusta basada en el percentil 95 de las distancias, menos sensible a picos puntuales que un máximo global.
-- Inferencia a partir de rutas de imagen (el predictor no requiere features precalculadas).
-- Clasificador basado en dos características (artefacto joblib) disponible para experimentación.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües, de texto, de audio ni de vídeo.
-- No dispone de modo *thinking* ni de decodificación especulativa.
+- Deteccion de anomalias visuales por comparacion con imagenes de referencia, devolviendo una etiqueta provisional y un mapa de calor.
+- Extraccion de caracteristicas espaciales con ResNet18 en la capa `layer2`.
+- Comparacion multi-referencia mediante distancia de coseno y agregacion por minimo.
+- Calculo de score de anomalia por percentil 95 y aplicacion de un umbral fijo de 0,70.
+- Generacion de superposicion visual (heatmap) para inspeccion humana.
+- Clasificacion binaria provisional (defectuoso o normal) a partir del score.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No dispone de modo *thinking*, vision generativa, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Inspección de embalajes en línea de envasado: con una o varias fotos de referencia por SKU capturadas en la misma posición de cámara, el sistema compara cada unidad y genera una puntuación de anomalía que permite desviar los casos dudosos a revisión manual. Adecuado porque el método no requiere ejemplos defectuosos etiquetados, que suelen ser escasos.
-- Pre-filtro en pipelines de visión industrial: colocado antes de un inspector humano o de un modelo supervisado más costoso, reduce el volumen de imágenes que llegan a la siguiente etapa. Encaja por su bajo coste computacional al usar solo `layer2` de ResNet18.
-- Control de calidad con vista fija y producto estandarizado: comparación de piezas individuales contra un patrón fotográfico en aplicaciones donde la orientación y la iluminación están controladas, que es la condición para la que el método está diseñado.
-- Generación de evidencias visuales para operarios: el mapa de calor superpuesto sirve como apoyo explicativo en la interfaz de revisión, señalando regiones con mayor distancia respecto a la referencia (con la advertencia de que puede resaltar reflejos, embalaje o desalineaciones).
-- Baseline de investigación y comparación de métodos: útil como referencia simple frente a métodos de detección de anomalías más elaborados (PatchCore, PaDiM, EfficientAD) sobre el dataset Amazon Kaputt, dado que el repositorio incluye configuración, entorno y artefactos de evaluación reproducibles.
-- Prototipado rápido de casos de uso de inspección: al no requerir entrenamiento del backbone ni un conjunto supervisado, permite validar en horas si un problema de defectos es abordable por comparación con referencias antes de invertir en un modelo específico.
-- Docencia y experimentación reproducible: los ficheros `requirements.txt`, `environment.json`, `pipeline_config.json` y los JSON/CSV de evaluación permiten reproducir el pipeline y discutir sus limitaciones metodológicas.
+- Inspeccion de paquetes en linea de envasado: comparar cada unidad contra una referencia de producto correcto y generar un heatmap para que un operario revise las desviaciones. Es adecuado solo como cribado exploratorio, dado el umbral no validado.
+- Control de calidad en almacen: usar varias imagenes de referencia del mismo SKU para tolerar variaciones de iluminacion y orientacion, aprovechando la agregacion por distancia minima entre referencias.
+- Preetiquetado asistido para anotacion: el mapa de calor puede servir de pista inicial para que anotadores humanos marquen posibles defectos, aunque el autor advierte que no son mascaras de segmentacion verificadas.
+- Prototipado rapido de un sistema de vision: al reutilizar ResNet18 y no requerir entrenamiento, permite montar una demo de deteccion por referencia en pocas horas.
+- Investigacion academica sobre deteccion de anomalias few-shot: util como linea base reproducible con los artefactos JSON/CSV incluidos.
+- Deteccion de diferencias de packaging o etiquetado: comparar la consulta con la referencia para detectar cambios de texto, color o disposicion, siempre con revision humana.
+- Filtrado previo en pipelines de datos: descartar imagenes claramente normales antes de un modelo mas costoso, aceptando el riesgo de falsos negativos documentado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MVTec AD u otros) en la información disponible. Los únicos datos son resultados exploratorios internos sobre una muestra de 100 imágenes de consulta:
+Los unicos datos publicados por el autor son exploratorios, sobre una muestra de 100 imagenes de consulta:
 
-| Evaluación | Método | Métrica | Valor |
-|---|---|---|---|
-| Validación cruzada estratificada de 5 pliegues | Clasificador de dos características | Balanced accuracy | ~0,594 |
-| Validación cruzada estratificada de 5 pliegues | Clasificador de dos características | ROC-AUC | ~0,607 |
-| Comparación exploratoria | Puntuación P95 de anomalía | ROC-AUC | ~0,684 |
+| Metrica | Resultado | Condiciones |
+|---|---|---|
+| Balanced accuracy | ~0,594 | Clasificador de dos caracteristicas, validacion cruzada estratificada de 5 pliegues |
+| ROC-AUC (clasificador) | ~0,607 | Clasificador de dos caracteristicas, validacion cruzada estratificada de 5 pliegues |
+| ROC-AUC (score P95) | ~0,684 | Comparacion exploratoria |
+| Umbral de decision | 0,70 | Seleccionado en diagnosticos exploratorios, sin validacion en conjunto held-out |
 
-El umbral de decisión de 0,70 se seleccionó mediante diagnósticos exploratorios de umbral y no ha sido validado en un conjunto independiente. No se declara ningún resultado sobre test reservado.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparaciones con otros sistemas de deteccion de anomalias.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Por la naturaleza del backbone (ResNet18 evaluado en su capa `layer2`, con features de baja profundidad y resolución reducida), la huella de memoria es muy inferior a la de un modelo de lenguaje; la inferencia es viable en CPU.
-- GPU recomendadas: no se especifican. Cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4090) es sobredimensionada para este pipeline; una GPU integrada o CPU puede bastar para lotes pequeños.
-- Cabe en GPU consumer: sí, con margen amplio, aunque el repositorio no publica requisitos ni mediciones.
-- Opciones de despliegue: el autor remite a `src/predict.py` con PyTorch; no se documentan integraciones con vLLM, TGI ni Ollama (no procede, al no ser un LLM). `llama.cpp` tampoco aplica. Un servido vía FastAPI o TorchServe envolviendo el predictor es una opción de integración, no documentada en el repositorio.
-- Latencia y throughput: no disponibles. La model card no incluye mediciones de tiempo de inferencia ni de imágenes por segundo.
-- Almacenamiento: el repositorio ocupa 0,0 GB según metadatos, coherente con un backbone ResNet18 y un clasificador joblib de pequeño tamaño.
+- VRAM estimada para inferencia: no disponible de forma oficial; al tratarse de un ResNet18 en inferencia, la huella es reducida y cabe en GPUs de consumo, pero no se documentan cifras.
+- GPU recomendadas: no disponible; cualquier GPU con soporte CUDA suficiente para ResNet18 deberia servir, aunque no se especifica.
+- Cabe en GPU de consumo: previsiblemente si (ResNet18 es un modelo ligero), pero no confirmado por el autor.
+- Opciones de despliegue: el autor remite a `src/predict.py` con el artefacto `parcelguard_resnet18_layer2.pt`; no se documenta integracion con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de pipeline).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos numéricos verificados de los modelos alternativos en la información proporcionada, por lo que la comparación es cualitativa.
-
-| Modelo | Enfoque | Backbone | Requiere entrenamiento | Referencias múltiples | Licencia | Métricas publicadas |
-|---|---|---|---|---|---|---|
-| ParcelGuard (este modelo) | Distancia coseno a referencias + P95, umbral 0,70 | ResNet18, capa `layer2` | No (backbone congelado, clasificador de 2 features) | Sí, mínimo por ubicación | `other` (no establecida); dataset CC BY-NC-ND 4.0 | ROC-AUC ~0,684 (P95), balanced accuracy ~0,594 (clasificador), n=100 |
-| PatchCore (familia de métodos *memory bank*) | Vecindad en un banco de parches de características normales | Redes preentrenadas tipo WideResNet | No supervisado, solo imágenes normales | No aplica (banco de parches) | no disponible en esta ficha | no disponible en esta ficha |
-| PaDiM (modelado gaussiano por parche) | Distribuciones multivariantes por posición espacial | Redes preentrenadas tipo ResNet18 | No supervisado, solo imágenes normales | No aplica | no disponible en esta ficha | no disponible en esta ficha |
-| EfficientAD | Destilación de características con estudiante profesor | CNN ligera propia | Entrenamiento sobre imágenes normales | No aplica | no disponible en esta ficha | no disponible en esta ficha |
-
-Diferencias relevantes: ParcelGuard es el único de los cuatro que formula la detección como comparación explícita contra imágenes de referencia concretas (apto para catálogos con múltiples vistas o SKU), mientras que los otros modelan la distribución de normalidad de un único producto. Ninguno de los tres alternativos tiene métricas reproducidas aquí, y sus resultados publicados en MVTec AD no son directamente comparables con la muestra de 100 imágenes de Amazon Kaputt empleada por este modelo.
+No disponible. La informacion proporcionada no incluye comparaciones con otros sistemas de deteccion de anomalias por referencia (por ejemplo, PatchCore, PaDiM o SPADE), ni datos que permitan establecer una comparativa rigurosa de parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Muestra pequeña y posible sesgo de selección: los resultados se obtuvieron sobre 100 imágenes de consulta, sin conjunto de test independiente; el autor no reclama ningún resultado en *held-out*.
-- Umbral no validado: el valor 0,70 se eligió en diagnósticos exploratorios y no se ha comprobado en datos separados; su calibración en producción es desconocida.
-- Falso negativo documentado: una muestra defectuosa demostrada fue clasificada como NORMAL con el umbral 0,70.
-- Mapas de calor poco específicos: pueden resaltar embalaje, reflejos, textura y diferencias de alineación en lugar de defectos reales.
-- Los mapas de calor son estimaciones de anomalía, no máscaras de segmentación de defectos verificadas.
-- La comparación espacial no maneja de forma robusta distintas vistas del producto; cambios de pose, escala o ángulo degradan la distancia posición a posición.
-- Sin entrenamiento supervisado: no hay ajuste con ejemplos defectuosos, por lo que la sensibilidad a defectos sutiles o poco representados en las referencias es limitada.
-- Idiomas y texto: no aplica, pero implica que no puede generar informes ni explicaciones textuales de la decisión.
-- Licencia del modelo no establecida (`license: other`): el autor indica explícitamente que no es una conclusión legal y que debe revisarse antes de redistribuir o usar comercialmente.
-- Restricción del dataset: Amazon Kaputt es CC BY-NC-ND 4.0, lo que excluye el uso comercial y las obras derivadas; las imágenes originales no se incluyen en el repositorio, pero las obligaciones de licencia aplican al modelo y artefactos derivados.
-- Estado experimental: el proyecto no está validado para producción y el propio autor lo etiqueta como `experimental`.
-- Sin métricas de latencia, throughput ni consumo de memoria publicadas, lo que impide dimensionar un despliegue sin pruebas propias.
-- Sin versionado de modelo, sin ficha de sesgos y sin documentación de calibración por tipo de producto.
+- Muestra de datos pequena (100 imagenes) con posible sesgo de seleccion; los resultados no son concluyentes.
+- Una muestra defectuosa demostrada fue clasificada como NORMAL con el umbral 0,70, lo que evidencia falsos negativos.
+- Los heatmaps pueden resaltar embalaje, reflejos, textura y diferencias de alineacion, no solo defectos reales.
+- Los heatmaps son estimaciones de anomalia, no mascaras de segmentacion de defectos verificadas.
+- La comparacion espacial no maneja de forma robusta distintas vistas del producto.
+- No se reclama ningun resultado sobre un conjunto de test independiente.
+- Proyecto experimental, no validado en produccion.
+- Licencia `other`: la licencia de redistribucion no esta establecida de forma independiente; el autor no ofrece una conclusion legal.
+- El dataset Amazon Kaputt es CC BY-NC-ND 4.0, lo que restringe el uso comercial y la redistribucion; revisar obligaciones antes de cualquier uso comercial.
+- No se incluyen las imagenes originales del dataset en el repositorio.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y falsos negativos en la clasificacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/KirubaLS/parcelguard-reference-defect-detection
-- Predictor de imagen cruda: `src/predict.py` (incluido en el repositorio de Hugging Face)
-- Artefacto del backbone: `parcelguard_resnet18_layer2.pt` (incluido en el repositorio)
-- Artefactos de reproducibilidad: `requirements.txt`, `environment.json`, `pipeline_config.json`, ficheros JSON/CSV de evaluación (incluidos en el repositorio)
-- Dataset Amazon Kaputt: referencia citada en la model card, sin URL incluida en la información proporcionada; consultar sus términos CC BY-NC-ND 4.0
-- Paper, blog, repositorio de código independiente o demo: no disponibles en la información proporcionada
+- Hugging Face: https://huggingface.co/KirubaLS/parcelguard-reference-defect-detection
+- Dataset Amazon Kaputt (referenciado por el autor, no enlazado en la model card): no disponible
+- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada

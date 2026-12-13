@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Towards Understanding Distilled Reasoning Models: A Representational ...",
-      "url": "https://arxiv.org/html/2503.03730v1",
-      "snippet": "Abstract In this paper, we investigate how model distillation impacts the development of reasoning features in large language models (LLMs). To explore this, we train a crosscoder on Qwen-series models and their fine-tuned variants. Our results suggest that the crosscoder learns features corresponding to various types of reasoning, including self-reflection and computation verification ..."
-    },
-    {
-      "title": "TowardsUnderstandingDistilledReasoningModels: ARep ...",
-      "url": "https://arxiv.org/pdf/2503.03730v1",
-      "snippet": "Abstract In this paper, we investigate how model distillation impacts the development of reasoning features in large language models (LLMs). To explore this, we train a crosscoder on Qwen-series models and their fine-tuned variants. Our results suggest that the crosscoder learns features corresponding to various types of reasoning, including self-reflection and computa-tion verification ..."
-    },
-    {
-      "title": "(PDF) Towards Understanding Distilled Reasoning Models: A ...",
-      "url": "https://www.researchgate.net/publication/389616681_Towards_Understanding_Distilled_Reasoning_Models_A_Representational_Approach",
-      "snippet": "In this paper, we investigate how model distillation impacts the development of reasoning features in large language models (LLMs). To explore this, we train a crosscoder on Qwen-series models and ..."
-    },
-    {
-      "title": "T Understanding Distilled Reasoning M : a Representational Approach",
-      "url": "https://openreview.net/pdf?id=UYZCcnwgc4",
-      "snippet": "ABSTRACT In this paper, we investigate how model distillation impacts the development of reasoning features in large language models (LLMs). To explore this, we train a crosscoder on Qwen-series models and their fine-tuned variants. Our results sug-gest that the crosscoder learns features corresponding to various types of reason-ing, including self-reflection and computation verification ..."
-    },
-    {
-      "title": "Artificial intelligence, conceptions of distillation and the reframing ...",
-      "url": "https://journals.sagepub.com/doi/10.1177/20539517261442383",
-      "snippet": "Abstract This article, which takes a specific example in order to look at how concepts shape developments in AI models, claims that the deployment of the concept of distillation is facilitating a particular reframing of reasoning within artificial intelligence."
-    }
-  ]
+  "sources": []
 }

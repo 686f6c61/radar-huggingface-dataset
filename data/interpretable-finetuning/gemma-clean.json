@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Startseite - Hochschule für Musik und Tanz Köln",
-      "url": "https://www.hfmt-koeln.de/",
-      "snippet": "Die Hochschule für Musik und Tanz Köln gehört zu den weltweit führenden künstlerischen Ausbildungseinrichtungen und zählt mit …"
-    },
-    {
-      "title": "Homepage der Hochschule für Musik und Tanz Köln - Hochschule für …",
-      "url": "https://www.hfmt-koeln.de/hochschule/",
-      "snippet": "Die Hochschule für Musik und Tanz Köln gehört zu den weltweit führenden künstlerischen Ausbildungseinrichtungen und zählt mit …"
-    },
-    {
-      "title": "Hochschule für Musik und Tanz Köln - Wikipedia",
-      "url": "https://de.wikipedia.org/wiki/Hochschule_f%C3%BCr_Musik_und_Tanz_K%C3%B6ln",
-      "snippet": "Die Hochschule für Musik und Tanz Köln ist eine der größten Musikhochschulen Europas und befindet sich in der Kölner Altstadt …"
-    },
-    {
-      "title": "Hochschule für Musik und Tanz Köln - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Hochschule_f%C3%BCr_Musik_und_Tanz_K%C3%B6ln",
-      "snippet": "The Hochschule für Musik und Tanz Köln provides undergraduate and graduate degree programs in the fields of music and dance. …"
-    },
-    {
-      "title": "Aktuelles - Hochschule für Musik und Tanz Köln",
-      "url": "https://www.hfmt-koeln.de/aktuelles/",
-      "snippet": "Jun 2, 2026 · Sie finden alle Bekannt­machungen auf folgender Seite."
-    }
-  ]
+  "sources": []
 }

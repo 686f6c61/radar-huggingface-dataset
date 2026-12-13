@@ -2,11 +2,11 @@
 
 ## Resumen
 
-LSTA es un repositorio alojado en Hugging Face por el usuario springlake49, publicado bajo licencia MIT y con un tamaño aproximado de 0,3 GB. En el momento de la consulta registra 0 descargas y 0 likes, no declara pipeline de inferencia, no especifica idiomas soportados y su model card se limita al bloque de metadatos con la licencia, sin texto descriptivo alguno.
+LSTA es un modelo publicado en Hugging Face por el usuario springlake49 bajo licencia MIT. La model card asociada no contiene ninguna descripcion tecnica: unicamente declara la licencia, sin informacion sobre arquitectura, tamano, datos de entrenamiento ni capacidades. El repositorio ocupa 0,8 GB, lo que sugiere un modelo de pequeno o medio tamano, pero no permite determinar con precision el numero de parametros ni el formato de los pesos.
 
-La información disponible no permite identificar la arquitectura, el número de parámetros, la longitud de contexto ni el formato de pesos del artefacto. Tampoco hay datos sobre datos de entrenamiento, proceso de alineamiento o capacidades declaradas. Se trata, por tanto, de un repositorio sin documentación técnica publicada, lo que impide cualquier evaluación reproducibile.
+El modelo no cuenta con descargas ni likes en el momento de la consulta, y no esta asociado a ningun pipeline declarado en la plataforma. Se desconoce si se trata de un modelo de lenguaje, de un adaptador, de pesos parciales o de otro tipo de artefacto. La ausencia de documentacion impide verificar su proposito, su rendimiento o su idoneidad para tareas concretas.
 
-Las búsquedas web realizadas con la sigla LSTA devuelven resultados que no guardan relación con este repositorio: LST-AI (ensemble de deep learning para segmentación en imagen médica), LSTA-Swin (red neuronal espacio-temporal para predicción de ENSO) y LSTA como ticker bursátil de Lisata Therapeutics. Ninguno de ellos es atribuible al modelo alojado en Hugging Face. Su relevancia actual es, por consiguiente, nula para producción mientras no se publique documentación que acredite qué contiene el repositorio.
+Por todo ello, esta ficha se limita a recoger los metadatos disponibles y marca explicitamente como "no disponible" cualquier dato que no pueda contrastarse. No se recomienda su uso en entornos de produccion sin una evaluacion previa por parte del usuario.
 
 ## Especificaciones tecnicas
 
@@ -14,81 +14,64 @@ Las búsquedas web realizadas con la sigla LSTA devuelven resultados que no guar
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se puede confirmar si es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio de 0,3 GB no especifica safetensors, GGUF ni otros formatos) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe arquitectura, número de tokens de entrenamiento, composición del dataset ni si se aplicaron técnicas de alineamiento como RLHF, DPO o SFT. Tampoco se documentan innovaciones técnicas de inferencia (decodificación especulativa, atención lineal, atención con ventana deslizante u otras).
+No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM, hibrida u otra), ni sobre el numero de tokens de entrenamiento, la composicion del dataset o las tecnicas de alineacion empleadas (RLHF, DPO, SFT). La model card no incluye ninguna seccion tecnica ni referencias a papers o blogs de entrenamiento.
 
-El único dato dimensional es el tamaño del repositorio, 0,3 GB, que no permite inferir la arquitectura: un repositorio de ese tamaño puede contener pesos de un modelo pequeño, pesos cuantizados de un modelo mayor, adaptadores, código o conjuntos de datos auxiliares. Cualquier afirmación sobre la arquitectura sería especulativa.
+El unico dato estructural disponible es el tamano del repositorio, 0,8 GB, que es compatible con pesos en precision reducida de un modelo de pocos miles de millones de parametros o con un adaptador de mayor tamano, pero esta inferencia no puede confirmarse sin inspeccionar los archivos del repositorio.
 
 ## Capacidades
 
-- Generación de texto: no documentada.
-- Razonamiento, código y matemáticas: no documentados.
-- Soporte de tool calling o function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas (el campo de idiomas está vacío).
-- Capacidades especiales (modo thinking, visión, audio): no documentadas.
-- Modo de despliegue previsto: no documentado; no se declara `pipeline` en la ficha de Hugging Face.
+- No se han documentado capacidades de generacion de texto, razonamiento, codigo, matematicas o vision.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte para flujos de agentes o razonamiento multi-paso.
+- No se especifican capacidades multilingues ni idiomas cubiertos.
+- No se mencionan modos especiales como thinking mode, vision o audio.
 
 ## Casos de uso
 
-No disponible. Sin documentación sobre arquitectura, licencia de uso efectiva, contexto o idiomas, no es posible recomendar casos de uso concretos ni justificar su idoneidad. Los escenarios siguientes se enumeran únicamente a título ilustrativo y **carecen de cualquier respaldo documental**; solo serían aplicables si se confirmase que el repositorio contiene un modelo de lenguaje utilizable:
+No es posible recomendar casos de uso concretos sin informacion verificable sobre la arquitectura, el entrenamiento y las capacidades del modelo. Cualquier aplicacion practica requeriria, como minimo, los siguientes pasos previos por parte del usuario:
 
-- Generación de texto asistida: requeriría confirmar que el artefacto es un modelo causal o seq2seq y conocer su contexto máximo.
-- Clasificación o extracción de información: requeriría verificar que los pesos cargan correctamente con una librería estándar (transformers, vLLM, llama.cpp).
-- Integración en pipelines RAG: dependería de la ventana de contexto, dato no publicado.
-- Despliegue en edge o local: exigiría conocer el número de parámetros y el formato de pesos.
-- Fine-tuning sobre dominio propio: exigiría verificar la compatibilidad de la licencia MIT con el uso previsto y la existencia de pesos base.
-- Evaluación comparativa interna: requeriría una model card con benchmarks reproducibles.
-
-En todos los casos, el paso previo imprescindible es inspeccionar el contenido del repositorio y contactar con el autor.
+- Inspeccionar los archivos del repositorio para identificar el formato de pesos y el tokenizador.
+- Ejecutar una evaluacion basica de generacion de texto para confirmar que el modelo es funcional.
+- Verificar la coherencia del tokenizador con los pesos cargados.
+- Medir el consumo de memoria en inferencia para determinar el hardware necesario.
+- Evaluar la calidad en las tareas objetivo antes de considerar su integracion.
+- Revisar que la licencia MIT se aplique efectivamente a todos los componentes distribuidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No constan datos de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluación. Los resultados de búsqueda web con la sigla LSTA corresponden a proyectos sin relación (imagen médica, predicción climática y análisis bursátil) y no deben atribuirse a este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se conoce el número de parámetros ni el formato de pesos.
+- VRAM estimada para inferencia: no disponible; depende del numero de parametros y de la cuantizacion, datos ambos desconocidos.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable con la información publicada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no documentadas. No se declara `pipeline` ni formato de pesos compatible con estos motores.
-- Latencia y throughput estimados: no disponibles.
-- Referencia aritmética meramente orientativa: si el repositorio contuviese 0,3 GB de pesos en FP16, equivaldrían aproximadamente a 150 millones de parámetros y cabrían en cualquier GPU de consumo con 6 GB o más de VRAM. Esta cifra es una hipótesis de cálculo, no un dato confirmado: el repositorio podría contener pesos cuantizados, adaptadores, código o datos.
+- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano del modelo.
+- Opciones de despliegue: no disponible; no se ha confirmado que los pesos sean compatibles con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado alternativas comparables porque se desconoce la categoría del modelo (tamaño, arquitectura y tarea). A continuación se recogen los homónimos encontrados en la búsqueda web, ninguno de ellos relacionado con este repositorio:
-
-| Nombre | Descripción | Relación con LSTA |
-|---|---|---|
-| LST-AI (CompImg) | Ensemble de deep learning en Python para segmentación en imagen médica | Ninguna, coincidencia de sigla |
-| LSTA-Swin | Red espacio-temporal para predicción de ENSO (Springer) | Ninguna, coincidencia de sigla |
-| Lisata Therapeutics (LSTA) | Ticker bursátil analizado por Danelfin | Ninguna, coincidencia de ticker |
+No disponible. La falta de datos sobre parametros, contexto y arquitectura impide establecer una comparacion fundamentada con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripción de arquitectura, entrenamiento, datos ni uso previsto.
-- Imposibilidad de evaluar sesgos: sin información sobre el dataset de entrenamiento no se puede caracterizar ningún sesgo.
-- Riesgo de alucinación: indeterminable sin conocer el modelo subyacente.
-- Idiomas: el campo de idiomas está vacío; no se puede garantizar soporte de castellano.
-- Licencia: se declara MIT en los metadatos, lo que en principio permitiría uso comercial, pero la licencia no acredita la procedencia de los pesos ni de los datos de entrenamiento. Conviene verificar que el autor tiene derechos para licenciar el contenido y que no se ha entrenado con datos con restricciones.
-- Riesgo de suplantación o artefacto vacío: con 0 descargas, 0 likes y ausencia de documentación, es plausible que el repositorio sea una prueba, un experimento abandonado o un contenedor sin pesos utilizables. No se recomienda su uso en producción sin inspección previa.
-- Fechas: el repositorio figura como creado el 2026-09-25 y actualizado el 2026-09-25, datos que deben tratarse como los publicados por la plataforma.
-- Reproducibilidad: sin versión de pesos, hash ni configuración de inferencia, no es posible reproducir ningún resultado.
+- Ausencia total de model card tecnica: no hay informacion sobre entrenamiento, datos, sesgos o evaluaciones.
+- Riesgo elevado de alucinacion y de comportamiento impredecible al no conocerse el proceso de alineacion.
+- Imposibilidad de verificar los idiomas soportados ni la calidad en castellano.
+- La licencia MIT permite uso comercial, pero el usuario debe confirmar que el autor tiene derechos sobre todos los componentes distribuidos.
+- Cero descargas y cero likes: no existe evidencia de uso por parte de la comunidad ni de validacion externa.
+- El repositorio podria contener pesos incompletos, adaptadores o artefactos no funcionales; conviene inspeccionar los archivos antes de cualquier despliegue.
+- No apto para produccion sin una evaluacion tecnica previa y sin auditoria de seguridad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/springlake49/LSTA
-- LST-AI (GitHub, sin relación confirmada): https://github.com/CompImg/LST-AI
-- LSTA-Swin (Springer, sin relación confirmada): https://link.springer.com/article/10.1007/s00382-026-08210-3
-- Lisata Therapeutics, LSTA (Danelfin, sin relación confirmada): https://danelfin.com/stock/LSTA
-- LLM Leaderboard (referencia general, no contiene datos de este modelo): https://llm-stats.com/leaderboards/llm-leaderboard
-- AI Model Detector (referencia general, no relacionada): https://promptshotai.com/tools/ai-model-detector

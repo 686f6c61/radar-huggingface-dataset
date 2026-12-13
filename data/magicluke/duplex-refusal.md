@@ -2,101 +2,82 @@
 
 ## Resumen
 
-MagicLuke/duplex-refusal es un adaptador LoRA publicado en Hugging Face con la libreria PEFT, desarrollado por el usuario independiente MagicLuke sobre el modelo base nvidia/personaplex-7b-v1. Segun las etiquetas del repositorio, el adaptador esta orientado a reforzar el comportamiento de rechazo (refusal) dentro de un modelo de voz full-duplex, es decir, un sistema capaz de escuchar y hablar de forma simultanea, no por turnos. El repositorio ocupa 0,8 GB, el acceso esta restringido y la licencia declarada es «personaplex-derivative», con la etiqueta generica «other» en Hugging Face.
+MagicLuke/duplex-refusal es un adaptador LoRA (PEFT) construido sobre el modelo base nvidia/personaplex-7b-v1, un modelo de 7 mil millones de parametros orientado a interaccion de voz full-duplex. El adaptador esta disenado especificamente para entrenar y evaluar comportamientos de rechazo (refusal) en conversaciones de voz simultaneas, es decir, la capacidad del sistema de declinar peticiones inapropiadas, peligrosas o fuera de politica mientras mantiene el flujo de una conversacion hablada en tiempo real.
 
-La relevancia de esta publicacion es limitada pero concreta: los modelos de voz full-duplex son una categoria reciente y la alineacion de seguridad en ese formato (cuando el modelo puede ser interrumpido, solapado o conducido por audio en tiempo real) esta mucho menos explorada que en los modelos de texto. Un adaptador que modula el rechazo en ese contexto es un objeto de estudio razonable para investigacion en seguridad de sistemas conversacionales por voz.
+La relevancia de este adaptador reside en su enfoque: la mayoria de los estudios de refusal se han centrado en texto, mientras que el rechazo en modulaciones de voz full-duplex presenta desafios propios (solapamiento de turnos, latencia, prosodia y coherencia conversacional). El adaptador se distribuye como pesos LoRA sobre el modelo base, con un repositorio de 24,8 GB que incluye tanto los pesos del adaptador como, presumiblemente, material auxiliar de entrenamiento o evaluacion.
 
-Ahora bien, la ficha que sigue esta fuertemente condicionada por la ausencia de informacion: el repositorio no publica model card con detalles de entrenamiento, no declara idiomas, no incluye resultados de evaluacion y acumula cero descargas. Todo lo que no consta en los metadatos se marca explicitamente como no disponible.
+El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia es una licencia derivada de PersonaPlex, lo que impone restricciones adicionales al uso comercial. No hay descargas ni likes registrados en el momento de la consulta, lo que sugiere un proyecto reciente o de circulacion limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre nvidia/personaplex-7b-v1. Arquitectura del modelo base: no disponible en la informacion proporcionada |
-| Parametros totales | No disponible para el adaptador. El nombre del modelo base (personaplex-7b-v1) sugiere del orden de 7.000 millones de parametros en el base |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible. No se publican pesos cuantizados en el repositorio (solo el adaptador, 0,8 GB) |
-| Idiomas soportados | No disponibles |
-| Licencia | personaplex-derivative (etiqueta «other» en Hugging Face); acceso restringido, requiere aceptar condiciones |
-| Formato de pesos | Adaptador PEFT/LoRA (libreria declarada: peft). Formato de fichero concreto: no disponible |
-| Modelo base | nvidia/personaplex-7b-v1 |
-| Tamano del repositorio | 0,8 GB |
-| Modalidad declarada | Voz full-duplex (etiquetas: full-duplex, speech) |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-15 (fecha declarada en Hugging Face) |
-| Ultima actualizacion | 2026-09-15 |
+| Arquitectura | LoRA (PEFT) sobre transformer full-duplex de voz (nvidia/personaplex-7b-v1) |
+| Parametros totales | 7B en el modelo base; parametros del adaptador no disponibles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | personaplex-derivative (licencia derivada de PersonaPlex) |
+| Formato de pesos | safetensors (formato propio de PEFT; repo de 24,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto publicado es un adaptador LoRA, no un modelo completo: se aplica sobre nvidia/personaplex-7b-v1 mediante la libreria peft y modifica el comportamiento del base sin reentrenarlo por completo. Las etiquetas del repositorio delimitan el dominio de especializacion en tres ejes: «full-duplex» y «speech» (el sustrato es un modelo de voz simultanea) y «refusal» junto con «instruction-following» (el objetivo declarado es modular la negativa del sistema ante determinadas peticiones, presumiblemente en un contexto conversacional hablado).
+El adaptador se implementa como LoRA sobre nvidia/personaplex-7b-v1, un modelo de voz full-duplex de 7B parametros. La arquitectura subyacente es un transformer adaptado a procesamiento de audio y habla en tiempo real, con capacidad de escuchar y hablar simultaneamente (full-duplex). El adaptador congela los pesos del modelo base e inyecta matrices de bajo rango en las capas seleccionadas, lo que permite ajustar el comportamiento de rechazo sin reentrenar el modelo completo.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otra tecnica de alineacion, ni sobre hiperparametros del ajuste LoRA (rango, alpha, modulos objetivo). Tampoco se documenta ninguna innovacion tecnica especifica del adaptador, ni existe paper, blog o informe tecnico asociado en la informacion disponible. Las caracteristicas arquitectonicas del modelo base (mecanismo de atencion, codec de audio, estrategia de streaming full-duplex) no estan descritas en la informacion proporcionada y, por tanto, no se afirman aqui.
+No se dispone de informacion detallada sobre el dataset de entrenamiento del adaptador (numero de ejemplos, composicion, proporciones de casos de rechazo frente a casos normales), ni sobre si se empleo RLHF, DPO u otra tecnica de alineamiento. La etiqueta arxiv:2503.04721 apunta al paper asociado al modelo base PersonaPlex, no necesariamente al adaptador. Tampoco se documentan innovaciones tecnicas especificas del adaptador mas alla del uso de PEFT/LoRA para modificar el comportamiento conversacional de un modelo de voz.
 
 ## Capacidades
 
-- Interaccion de voz full-duplex: la etiqueta «full-duplex» indica que el modelo base opera en un regimen de escucha y habla simultaneas, no por turnos estrictos. El adaptador hereda esa capacidad del base.
-- Modulacion del rechazo: la etiqueta «refusal» apunta a que el adaptador altera la tendencia del modelo a negarse a responder o ejecutar determinadas peticiones.
-- Seguimiento de instrucciones: la etiqueta «instruction-following» sugiere que el ajuste se realiza sobre el comportamiento de obediencia a instrucciones, aunque no se especifica en que formato (texto, audio o ambos).
-- Generacion de texto: no consta de forma explicita.
-- Razonamiento, matematicas y codigo: no consta.
-- Tool calling / function calling: no consta.
-- Comportamiento agentico y razonamiento multi-paso: no consta.
-- Capacidades multilingues: no disponibles; el repositorio no declara idiomas.
-- Modo de pensamiento (thinking), vision o audio adicional: no consta, mas alla de la modalidad de voz indicada por las etiquetas.
+- Generacion y procesamiento de voz full-duplex: el modelo base puede escuchar y responder simultaneamente, propio de conversaciones habladas naturales.
+- Comportamiento de rechazo (refusal): el adaptador esta entrenado para declinar peticiones inapropiadas o peligrosas durante el flujo conversacional.
+- Seguimiento de instrucciones (instruction-following): etiqueta explicita del repositorio.
+- Conversacion multi-turno en modalidad de voz: heredada del modelo base PersonaPlex.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles.
+- Modo thinking, vision o audio adicional: no disponible mas alla de la modalidad de voz del modelo base.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion en voz en tiempo real: el adaptador permite estudiar como se comporta el rechazo cuando la interaccion es full-duplex y el usuario puede interrumpir o solapar turnos, un escenario que los modelos de texto no cubren.
-- Evaluacion de resistencia a jailbreaks por audio: al modificar la tendencia al rechazo, sirve como sujeto de pruebas para medir si un atacante puede eludir las negativas mediante habla sintetizada, ruido o solapamiento de turnos.
-- Capa de seguridad en prototipos de asistentes telefonicos: un adaptador de rechazo puede aplicarse sobre el base para endurecer respuestas en dominios sensibles antes de desplegar un piloto de atencion telefonica, siempre que se valide previamente su tasa de falsos rechazos.
-- Generacion de datos de preferencia sobre rechazo: las respuestas del modelo con y sin adaptador pueden usarse para construir pares de comparacion destinados a entrenar tecnicas de alineacion (DPO, RLHF) en el dominio de la voz.
-- Estudio comparativo de adaptadores frente a ajuste completo: con 0,8 GB de adaptador y un base de ~7.000 millones, es un caso practico para medir cuanto comportamiento de seguridad se puede inyectar con un coste de almacenamiento reducido.
-- Analisis de sobre-rechazo: util para cuantificar si el ajuste provoca que el modelo decline peticiones legitimas, un riesgo habitual en adaptadores especializados en negativas.
-- Docencia y experimentacion con PEFT: sirve como ejemplo minimo de adaptador LoRA sobre un modelo de modalidad no textual para practicar carga, fusion y despliegue con la libreria peft.
-
-En todos los casos debe tenerse en cuenta que no existe ninguna evaluacion publicada que respalde estas aplicaciones; son usos plausibles derivados de las etiquetas, no capacidades verificadas.
+- Investigacion en seguridad conversacional de voz: el adaptador permite estudiar como un modelo full-duplex gestiona rechazos en tiempo real, incluyendo el solapamiento de turnos y la prosodia del rechazo. Es adecuado porque aisla la variable de refusal sobre un modelo base conocido.
+- Evaluacion de alineamiento en asistentes de voz: se puede usar para medir la tasa de rechazo correcto frente a falsos positivos en peticiones benignas, comparando con el modelo base sin adaptador.
+- Prototipado de asistentes telefonicos con filtros de seguridad: en un entorno controlado, el adaptador puede probarse como capa de rechazo en sistemas de atencion al cliente por voz, aunque su licencia restringe el uso comercial.
+- Benchmark academico de refusal multimodal: sirve como referencia para papers que estudien la transferencia de comportamientos de rechazo del texto al habla.
+- Pruebas de robustez ante jailbreaks hablados: el adaptador permite generar respuestas de rechazo y analizar su consistencia ante variaciones de entonacion, ritmo o ruido.
+- Docencia y demostraciones de PEFT sobre modelos de voz: por su tamano (adaptador LoRA sobre 7B), es un ejemplo practico de ajuste eficiente de un modelo de habla para una tarea de alineamiento concreta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de evaluacion, no hay paper asociado y la busqueda web realizada no ha devuelto ninguna fuente tecnica sobre el modelo (los resultados obtenidos corresponden a paginas de ayuda de YouTube, Gmail y Zhihu, sin relacion con el modelo).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamano del adaptador: 0,8 GB en disco, segun el tamano del repositorio. Es el unico dato de recursos confirmado.
-- Modelo base: el nombre personaplex-7b-v1 sugiere ~7.000 millones de parametros. Estimacion aritmetica orientativa (no confirmada por el autor): en torno a 14 GB de VRAM en bf16/fp16, unos 8 GB en int8 y unos 4-5 GB en int4, sin contar los componentes adicionales de audio que pueda requerir el pipeline de voz.
-- GPU recomendadas: para el base en precision completa, A100 40/80 GB, H100 o L40S. Para el base en bf16 con margen ajustado, RTX 4090 o RTX 3090 (24 GB).
-- Cabe en GPU de consumo: si, previsiblemente, aplicando cuantizacion al modelo base; el adaptador LoRA anade un coste de VRAM despreciable frente al base. Esta afirmacion no esta verificada por el autor.
-- Opciones de despliegue: transformers junto con peft es la via natural para cargar el adaptador. vLLM soporta adaptadores LoRA, aunque la compatibilidad con un modelo de voz full-duplex no esta confirmada. llama.cpp u Ollama no son aplicables directamente porque no se publican pesos GGUF del adaptador ni del base fusionado.
-- Latencia y throughput: no disponibles. Cualquier uso en modo full-duplex exige streaming de baja latencia, requisito que no puede evaluarse con la informacion publicada.
-- Nota de acceso: el repositorio esta restringido, por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
+- VRAM estimada para inferencia: al tratarse de un modelo base de 7B en formato safetensors, la inferencia en precision completa (fp16/bf16) requiere aproximadamente 14-16 GB de VRAM solo para los pesos, mas overhead de activaciones y audio. El adaptador LoRA anade una cantidad marginal.
+- Cuantizacion: no se documentan versiones GGUF ni cuantizaciones oficiales; seria necesario convertir el modelo base y fusionar el adaptador.
+- GPU recomendadas: A100 40/80 GB o H100 para despliegue en produccion con procesamiento de audio en tiempo real; RTX 4090 (24 GB) podria ser suficiente para inferencia en fp16 con batch pequeno.
+- Cabe en GPU de consumo: previsiblemente en RTX 4090 y, con cuantizacion, en GPUs de 12-16 GB, aunque no hay confirmacion oficial.
+- Opciones de despliegue: no disponible para el adaptador; el modelo base PersonaPlex requeriria su propio stack (probablemente PyTorch + librerias de audio), no se documenta soporte de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MagicLuke/duplex-refusal | Adaptador LoRA sobre base de ~7.000 M (base no confirmado) | No disponible | Sin benchmarks publicados | personaplex-derivative (acceso restringido) | Gated en Hugging Face, 0 descargas |
-| nvidia/personaplex-7b-v1 (modelo base) | ~7.000 M segun denominacion | No disponible | No disponible en la informacion proporcionada | No disponible | No disponible |
-| Otros adaptadores de rechazo para modelos de voz full-duplex | No disponible | No disponible | No disponible | No disponible | No se han identificado alternativas equivalentes en la informacion disponible |
-
-No se dispone de datos suficientes para establecer una comparativa tecnica con alternativas de la misma categoria. La informacion proporcionada no incluye modelos comparables con especificaciones verificables.
+No disponible. No se han identificado en la informacion proporcionada adaptadores comparables de refusal sobre modelos de voz full-duplex, ni se dispone de datos de rendimiento para comparar con alternativas como adaptadores de refusal sobre modelos de texto (p. ej., Llama Guard o adaptadores LoRA de seguridad) o modelos de voz duplex como Moshi.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card con detalles de entrenamiento, datos, hiperparametros ni metodologia de evaluacion.
-- Sin validacion empirica: cero descargas y cero likes, y ningun benchmark publicado. No hay evidencia de que el adaptador funcione segun lo que sugieren sus etiquetas.
-- Riesgo de sobre-rechazo: los ajustes orientados a reforzar la negativa tienden a degradar la utilidad del modelo, haciendo que decline peticiones legitimas. No hay datos que permitan cuantificar este riesgo aqui.
-- Alucinacion: al ser un adaptador sobre un modelo generativo, hereda el riesgo de alucinacion del base, cuya magnitud no esta documentada.
-- Idiomas: no se declaran idiomas soportados, por lo que no puede asegurarse el comportamiento en castellano ni en ninguna otra lengua.
-- Contexto: se desconoce la ventana de contexto efectiva, tanto del base como del adaptador.
-- Licencia: «personaplex-derivative» es una licencia de tipo «other» definida por el autor del modelo base. Las condiciones de uso comercial dependen de los terminos de nvidia/personaplex-7b-v1 y de la licencia derivada; no se pueden determinar a partir de la informacion disponible. Debe revisarse antes de cualquier uso en produccion.
-- Acceso restringido: el repositorio exige aceptar condiciones en Hugging Face, lo que puede limitar su uso en entornos automatizados o de investigacion con requisitos de reproducibilidad inmediata.
-- Empaquetado incompleto: solo se publica el adaptador; no hay pesos fusionados, GGUF ni versiones cuantizadas, lo que complica el despliegue fuera del ecosistema transformers/peft.
-- Fecha de publicacion inusual: los metadatos indican 2026-09-15, dato que conviene verificar en el repositorio por si se trata de un error de registro.
-- Compatibilidad incierta con motores de inferencia: no hay evidencia de que el adaptador funcione con vLLM, TGI u otros servidores de alto rendimiento en un pipeline de voz full-duplex.
+- Acceso restringido: el repositorio es gated; es necesario aceptar las condiciones en Hugging Face antes de descargar.
+- Licencia derivada de PersonaPlex: las restricciones de la licencia original se aplican al adaptador; el uso comercial puede estar limitado o requerir condiciones adicionales. Verificar antes de cualquier despliegue en produccion.
+- Sin datos de evaluacion publicados: no hay benchmarks que respalden la eficacia del adaptador en tasas de rechazo, falsos positivos o latencia.
+- Riesgo de sobre-rechazo: al especializarse en refusal, el adaptador puede declinar peticiones benignas, degradando la utilidad conversacional.
+- Riesgo de alucinacion y respuestas incoherentes: inherente a los modelos de 7B, agravado en modalidad de voz full-duplex por el solapamiento de turnos.
+- Idiomas no documentados: no se especifica que lenguas cubre el adaptador; probablemente herede las del modelo base, sin garantia.
+- Sesgos: no se documentan analisis de sesgo; los comportamientos de rechazo pueden variar segun el acento, el genero o el registro del hablante.
+- Madurez del proyecto: cero descargas y cero likes en el momento de la consulta; no hay evidencia de validacion por la comunidad.
+- Repositorio de 24,8 GB: el tamano sugiere que incluye mas que el adaptador LoRA; revisar el contenido antes de asumir que solo contiene pesos del adaptador.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/MagicLuke/duplex-refusal
+- Modelo en Hugging Face: https://huggingface.co/MagicLuke/duplex-refusal
 - Modelo base: https://huggingface.co/nvidia/personaplex-7b-v1
-- Paper, blog tecnico, repositorio de codigo o demo: no disponibles. La busqueda web realizada no ha devuelto ninguna fuente relacionada con el modelo; los unicos resultados obtenidos fueron paginas de ayuda de YouTube, Gmail y la comunidad Zhihu, sin vinculacion con este artefacto.
+- Paper de referencia (modelo base): https://arxiv.org/abs/2503.04721

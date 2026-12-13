@@ -2,103 +2,106 @@
 
 ## Resumen
 
-C-RADIOv3 y C-RADIOv4 son familias de Vision Transformers aglomerativos desarrollados por NVIDIA (v3 en 2025, v4 en 2026) y distribuidos en este repositorio por el proyecto fastforks. El modelo resuelve la extraccion de caracteristicas visuales densas y globales: dado un unico imagen RGB de entrada, produce tokens de parche (dense patch features) y un embedding pooled de imagen, lo que lo hace util como backbone para tareas de vision por computador aguas abajo. Su relevancia radica en que destila el conocimiento de varios profesores de referencia (CLIP, SigLIP 2, DINOv2, DINOv3 y SAM) en un unico ViT con licencia comercial.
+C-RADIO es una familia de modelos de visión (ViT aglomerativos) desarrollada por NVIDIA, publicada entre 2025 y 2026, que se distribuye aquí a través del repositorio de solo tarjeta `fastforks/c-radio`. No se trata de un modelo de lenguaje, sino de un backbone de extracción de características visuales: recibe una imagen RGB y devuelve tanto tokens densos por parche como un embedding resumen de la imagen completa. La versión v3 se destila de tres profesores (CLIP, SigLIP 2, DINOv2 y SAM), mientras que la v4 lo hace a partir de SigLIP 2-g, DINOv3-7B y SAM 3.
 
-La innovacion principal es la destilacion aglomerativa multi-profesor: la version v3 combina tres profesores (SigLIP 2, DINOv2 y SAM) y la v4 combina dos (SigLIP 2-g, DINOv3-7B y SAM 3), segun la variante. El modelo opera con patch de 16 pixeles y acepta imagenes de cualquier tamano hasta 2048 px, manteniendo tanto caracteristicas densas por parche como un resumen global. Esta disponible en tamanos ViT-B, L, H, g y SO400M.
+La relevancia de este repositorio es doble. Por un lado, agrupa en un único punto de acceso las variantes ViT-B, L, H, g y SO400M con verificación SHA-256 de los pesos originales de NVIDIA. Por otro, documenta el rendimiento de tres backends (`portable`, `kernels` y el original) en una GPU de consumo (RTX 5060 Ti de 16 GB), con mejoras de velocidad de hasta 4,2x y reducciones de memoria de hasta 3x respecto a la implementación de referencia.
 
-Este repositorio concreto (fastforks/c-radio) no aloja pesos: es unicamente una model card que documenta las variantes, sus enlaces a los pesos originales de NVIDIA y los hashes SHA-256 para verificacion. El codigo de fastforks descarga los pesos de los repositorios del autor y los valida, ofreciendo dos backends de ejecucion (`portable` y `kernels`).
+El modelo base usa parches de 16 píxeles y admite entradas de cualquier tamaño hasta 2048 px (probado hasta 3000x4000), lo que lo hace adecuado para tareas de visión densa donde la resolución importa. La licencia NVIDIA Open Model License permite uso comercial, aunque el código de este repositorio se publica bajo Apache-2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) aglomerativo, patch 16 |
-| Parametros totales | no disponible (variantes ViT-B, L, H, g, SO400M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada de imagen de cualquier H x W >= 1, hasta 2048 px) |
-| Tipos de cuantizacion | fp16 (probado); otras no disponibles |
-| Idiomas soportados | no aplica (modelo de vision, sin capacidades de texto) |
-| Licencia | NVIDIA Open Model License (permite uso comercial) |
-| Formato de pesos | safetensors |
+| Arquitectura | Vision Transformer (ViT) aglomerativo con parche 16, tokens densos y embedding resumen |
+| Parámetros totales | no disponible (variantes ViT-B, L, H, g y SO400M) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entrada de imagen de cualquier H x W >= 1, probado hasta 3000x4000 |
+| Tipos de cuantización | fp16 (probado); fp32 en la implementación original; otras no disponibles |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de texto) |
+| Licencia | NVIDIA Open Model License (pesos); Apache-2.0 (código del repositorio) |
+| Formato de pesos | safetensors (pesos originales de NVIDIA, no alojados en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Vision Transformer con patch de 16 pixeles que produce simultaneamente tokens densos por parche y un embedding pooled de imagen. La familia v3 se destila de tres profesores: DFN CLIP ViT-H/14, SigLIP 2 (So400m, o g para la variante H), DINOv2-g y SAM ViT-H. La familia v4 se destila de SigLIP 2-g, DINOv3-7B y SAM 3. El entrenamiento utiliza el dataset NV-CC-Img-Text-Dataset de NVIDIA, con 700 millones de imagenes web, que no ha sido publicado. No se dispone de informacion sobre el numero exacto de tokens de entrenamiento ni sobre el uso de RLHF o DPO (no aplicable a un extractor de caracteristicas).
+La familia C-RADIO emplea una arquitectura ViT con parche de 16 píxeles que produce simultáneamente `last_hidden_state` (tokens densos por parche), `pooler_output` (embedding resumen de la imagen) y `hidden_states`. El entrenamiento es de tipo aglomerativo por destilación: la v3 destila de tres profesores (DFN CLIP ViT-H/14, SigLIP 2, DINOv2-g y SAM ViT-H), mientras que la v4 lo hace de SigLIP 2-g, DINOv3-7B y SAM 3. Los datos de entrenamiento son el NV-CC-Img-Text-Dataset de NVIDIA (700 millones de imágenes web), que no se distribuye públicamente.
 
-La innovacion tecnica destacable es la aglomeracion de profesores heterogeneos (contrastivos como CLIP/SigLIP, auto-supervisados como DINO, y de segmentacion como SAM) en un unico backbone, ademas de la capacidad de procesar imagenes de resolucion arbitraria con redimensionado o padding interno. El repositorio fastforks implementa dos backends: `portable` (basado en el VisionTransformer de timm) y `kernels` (kernels optimizados), con aceleraciones de hasta 4,2x frente a la implementacion original en fp32.
+La innovación práctica del repositorio `fastforks` no está en el modelo, sino en la implementación: ofrece tres backends (original, `portable` y `kernels`) que reproducen el comportamiento del código de NVIDIA usando la VisionTransformer de timm más un recorrido propio, sin vendorizar código de NVIDIA. El backend `kernels` aplica kernels optimizados para CUDA y logra aceleraciones de 2,3x a 4,2x sobre el original, con una reducción de memoria pico de aproximadamente 3x en las variantes grandes.
 
 ## Capacidades
 
-- Extraccion de caracteristicas visuales densas (tokens por parche) y globales (pooled embedding) a partir de una imagen RGB.
-- Salidas multiples: `last_hidden_state`, `pooler_output` y `hidden_states`.
-- Procesamiento de imagenes de cualquier tamano H x W >= 1, con redimensionado o padding interno, hasta 2048 px.
-- Doble backend de ejecucion: `portable` y `kernels`, con aceleracion significativa en el segundo.
-- Verificacion de integridad de pesos mediante SHA-256.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es exclusivamente un extractor de caracteristicas de imagen.
-- No tiene capacidades multilingues ni de audio.
+- Extracción de características visuales densas: devuelve un token por parche de 16x16 píxeles, útil para segmentación, detección y tareas densas.
+- Embedding resumen de imagen completa (`pooler_output`) para clasificación, recuperación o búsqueda por similitud.
+- Soporte de resolución variable: cualquier H x W >= 1, con redimensionado o padding interno; probado hasta 3000x4000.
+- Compatibilidad con tres backends de ejecución: `original`, `portable` y `kernels`.
+- Verificación de integridad de pesos mediante SHA-256 contra los ficheros originales de NVIDIA.
+- No soporta tool calling, agentes, generación de texto, razonamiento ni capacidades multilingües: es exclusivamente un modelo de visión.
 
 ## Casos de uso
 
-- Busqueda visual y recuperacion de imagenes: el embedding pooled de imagen permite indexar y comparar imagenes por similitud en un espacio vectorial, adecuado por su resumen global y su capacidad de procesar resoluciones variables.
-- Segmentacion y deteccion aguas abajo: los tokens densos por parche sirven como entrada a cabezas de segmentacion o deteccion, aprovechando la destilacion de SAM en el entrenamiento.
-- Clasificacion de imagenes con pocos datos: el backbone congelado y sus caracteristicas de alta calidad permiten entrenar clasificadores lineales o con pocos ejemplos sobre el pooled output.
-- Vision por computador en pipelines de produccion: la licencia comercial de NVIDIA Open Model License y la verificacion SHA-256 facilitan su integracion en entornos industriales con requisitos de trazabilidad.
-- Procesamiento de imagenes de alta resolucion: la capacidad de aceptar hasta 2048 px y de manejar tamanos arbitrarios lo hace util para imagenes medicas, satelitales o de inspeccion industrial, con consumo de memoria controlado (por ejemplo, 1,7 GiB pico para v3-b a 3000x4000 en fp16).
-- Destilacion de modelos propios: al ser un backbone destilado de multiples profesores, puede emplearse como profesor o alumno en pipelines de destilacion para tareas visuales especificas.
-- Extraccion de caracteristicas para sistemas de recomendacion visual: el embedding de imagen permite construir representaciones vectoriales de productos o contenido para motores de recomendacion.
+- Segmentación semántica y detección de objetos: los tokens densos por parche permiten alimentar cabezas de segmentación o detección sin necesidad de un backbone adicional, aprovechando la destilación desde SAM y DINOv2.
+- Búsqueda y recuperación de imágenes: el `pooler_output` sirve como embedding de imagen para índices vectoriales en sistemas de búsqueda visual o deduplicación de catálogos.
+- Clasificación de imágenes de alta resolución: al admitir entradas de hasta 3000x4000, se puede usar en inspección industrial o imágenes médicas donde el detalle fino es crítico.
+- Preprocesamiento para pipelines multimodal: las características visuales pueden alimentar un LLM o un modelo de captioning como extractor congelado.
+- Control de calidad en producción: con el backend `kernels` y una RTX 5060 Ti de 16 GB, se puede desplegar la variante v3-b con 1,36 ms por imagen a 224x224, adecuado para líneas de inspección en tiempo real.
+- Investigación en destilación y representaciones visuales: la familia v3/v4 permite comparar el efecto de distintos profesores (CLIP, SigLIP 2, DINOv2, SAM 3) sobre las mismas arquitecturas.
+- Análisis de imágenes satelitales o aéreas: la resolución variable y el bajo consumo de memoria de la variante v3-b (1,7 GiB pico a 3000x4000) facilitan el procesamiento de teselas grandes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precision (MMLU, HumanEval, etc.) en la informacion disponible, ya que no aplican a un extractor de caracteristicas. Si se documentan metricas de velocidad y memoria en la model card:
+No se han publicado resultados de benchmarks de calidad (MMLU, ImageNet, etc.) en la información disponible. Sí se documentan métricas de velocidad y memoria medidas en una RTX 5060 Ti de 16 GB con entradas sintéticas de 224x224:
 
-| Modelo | Tiempo 224x224 (ms, kernels) | Aceleracion vs original | Memoria pico (MiB, kernels) | Memoria pico a 3000x4000 (GiB, fp16) |
-|---|---|---|---|---|
-| c-radio-v3-b | 1,36 | 4,2x | 214 / 248 | 1,7 |
-| c-radio-v3-g | 10,7 | 2,8x | 2263 / 2310 | 4,8 |
-| c-radio-v3-h | 7,43 | 2,3x | 1286 / 1308 | 3,5 |
-| c-radio-v3-l | 3,28 | 3,3x | 645 / 706 | 2,5 |
-| c-radio-v4-h | 7,41 | 2,3x | 1289 / 1308 | 3,4 |
-| c-radio-v4-so400m | 4,25 | 2,7x | 864 / 908 | 2,7 |
+| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB) |
+|---|---|---|---|---|---|
+| c-radio-v3-b | 6,31 | 3,04 | 1,36 | 4,2x | 217 / 246 |
+| c-radio-v3-g | 58,0 | 14,6 | 10,7 | 2,8x | 2266 / 2308 |
+| c-radio-v3-h | 34,5 | 8,90 | 7,43 | 2,3x | 1289 / 1308 |
+| c-radio-v3-l | 16,8 | 5,53 | 3,28 | 3,3x | 648 / 686 |
+| c-radio-v4-h | no disponible | 8,91 | 7,40 | 2,3x | 1286 / 1308 |
+| c-radio-v4-so400m | no disponible | 6,22 | 4,14 | 2,8x | 861 / 906 |
+
+Memoria pico a 3000x4000 en fp16 (portable, RTX 5060 Ti 16 GB): v3-b 1,7 GiB asignados / 2,0 reservados; v3-g 4,8 / 5,4; v3-h 3,5 / 3,9; v3-l 2,5 / 2,8; v4-h 3,4 / 4,0; v4-so400m 2,7 / 3,3.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: desde 214 MiB (v3-b a 224x224 en fp16 con backend kernels) hasta 2263 MiB (v3-g en las mismas condiciones). Para imagenes de 3000x4000, el pico oscila entre 1,7 GiB (v3-b) y 4,8 GiB (v3-g).
-- GPU recomendadas: el autor probo en una RTX 5060 Ti de 16 GB. Para produccion a alta resolucion con las variantes mayores (v3-g, v4-h) se recomienda al menos 8-16 GB de VRAM; para variantes pequenas basta con GPUs consumer de 6-8 GB.
-- Cabe en GPU consumer: si, todas las variantes caben en GPUs consumer modernas, incluso a resoluciones de hasta 3000x4000 con las variantes pequenas y medianas.
-- Opciones de despliegue: el repositorio fastforks con backends `portable` (timm) y `kernels`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un extractor de vision).
-- Latencia y throughput: tiempos de 1,36 ms (v3-b) a 10,7 ms (v3-g) por imagen 224x224 en backend kernels; el arranque y primera llamada se documentan en la model card pero el contenido esta truncado en la informacion disponible.
+- VRAM estimada: desde 217 MiB (v3-b, 224x224, portable) hasta 2,3 GiB (v3-g, 224x224, portable); a 3000x4000, entre 1,7 y 4,8 GiB según variante.
+- GPU recomendadas: RTX 5060 Ti 16 GB es la GPU de referencia probada; cualquier GPU con al menos 6 GB de VRAM puede ejecutar las variantes pequeñas. Para las variantes g y h a alta resolución se recomienda 8 GB o más.
+- Cabe en GPU de consumo: sí, todas las variantes probadas caben en una RTX 5060 Ti de 16 GB, incluso a 3000x4000.
+- Opciones de despliegue: el repositorio `fastforks` con backends `portable` y `kernels`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de visión).
+- Latencia y throughput: 1,36 ms por imagen a 224x224 con kernels en v3-b; 10,7 ms en v3-g. El tiempo de carga y primera llamada está documentado en la model card pero truncado en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| C-RADIOv3/v4 (este) | ViT-B, L, H, g, SO400M | imagen hasta 2048 px | NVIDIA Open Model License (comercial) | pesos en repos de NVIDIA, card en fastforks |
-| CLIP ViT-H/14 | ViT-H | imagen fija (224/336 px tipico) | licencia MIT (segun variante) | ampliamente disponible |
-| DINOv2-g | ViT-g | imagen fija | Apache 2.0 | ampliamente disponible |
-| SigLIP 2 (So400m) | ViT-SO400M | imagen fija | Apache 2.0 | ampliamente disponible |
+| Modelo | Tipo | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| C-RADIO (v3/v4) | ViT aglomerativo | no disponible (B/L/H/g/SO400M) | hasta 2048 px, probado 3000x4000 | NVIDIA Open Model License | Pesos en repos de NVIDIA; tarjeta en fastforks |
+| DINOv2 | ViT auto-supervisado | ViT-S/B/L/g | resolución fija típica 518 px | Apache-2.0 (código), licencia propia de pesos | Hugging Face |
+| SigLIP 2 | ViT + texto | So400m y otros | resolución variable | Apache-2.0 / licencia propia | Hugging Face |
+| CLIP (DFN) | ViT + texto | ViT-H/14 y otros | 224 px típico | MIT (código), pesos con condiciones | Hugging Face |
 
-La ventaja de C-RADIO frente a estos profesores individuales es la combinacion de sus capacidades en un unico backbone con licencia comercial explicita y soporte de resolucion arbitraria. No se dispone de datos de benchmarks comparativos de precision en la informacion proporcionada.
+C-RADIO se diferencia por combinar destilación de varios profesores en un único backbone y por admitir resoluciones muy altas con memoria contenida. DINOv2 y SigLIP 2 son alternativas más establecidas y con más benchmarks públicos, pero no ofrecen la misma flexibilidad de resolución ni la verificación de integridad de pesos de este repositorio.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, codigo ni razonamiento; su unico cometido es la extraccion de caracteristicas visuales.
-- El dataset de entrenamiento (NV-CC-Img-Text-Dataset, 700 M imagenes web) no es publico, lo que limita la auditoria de sesgos y la reproducibilidad.
-- Los datos de entrenamiento de los profesores (CLIP, SigLIP 2, DINOv2, DINOv3, SAM) no se transfieren como terminos, por lo que las obligaciones de sus licencias originales deben revisarse por separado.
-- La model card indica que el paquete es de uso experimental ("Tier: experimental") y que las cadenas de licencia del codigo original deben comprobarse antes de cualquier otro uso.
-- Este repositorio no aloja pesos: depende de la disponibilidad de los repositorios de NVIDIA y de la verificacion SHA-256.
-- No se documentan sesgos especificos ni tasas de alucinacion (no aplica al no ser generativo), pero al ser un extractor visual puede heredar sesgos de representacion de los datos web de entrenamiento.
-- El uso comercial esta permitido por la NVIDIA Open Model License, pero se recomienda revision legal de los terminos completos antes de produccion.
+- Este repositorio no contiene pesos: solo la tarjeta del modelo. Es necesario descargar los ficheros originales de NVIDIA y verificar el SHA-256.
+- No se han publicado benchmarks de calidad en la información disponible; no se puede evaluar su rendimiento frente a DINOv2 o SigLIP 2 sin pruebas propias.
+- El modelo es exclusivamente visual: no procesa texto, no genera lenguaje y no soporta tool calling ni agentes.
+- Los datos de entrenamiento (NV-CC-Img-Text-Dataset, 700 M imágenes) no se distribuyen, lo que limita la auditoría de sesgos y la reproducibilidad.
+- Riesgo de sesgos heredados de los profesores (CLIP, SigLIP 2, DINOv2, SAM) y de los datos web de NVIDIA; no se documentan evaluaciones de sesgo.
+- La licencia NVIDIA Open Model License permite uso comercial según la model card, pero el repositorio se marca como "research-use package"; conviene revisar los términos antes de producción.
+- El backend `kernels` requiere CUDA y está probado en una única GPU (RTX 5060 Ti); el rendimiento en otras arquitecturas no está documentado.
+- La información sobre tiempos de carga y primera llamada está truncada en la tarjeta, por lo que no se puede dar una cifra fiable de latencia en frío.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/fastforks/c-radio
-- Codigo fastforks: https://github.com/kleinicke/fastforks
-- Kernels: https://huggingface.co/fastforks/kernels
-- Pesos originales v3-B: https://huggingface.co/nvidia/C-RADIOv3-B
-- Pesos originales v3-H: https://huggingface.co/nvidia/C-RADIOv3-H
-- Pesos originales v3-L: https://huggingface.co/nvidia/C-RADIOv3-L
-- Pesos originales v3-g: https://huggingface.co/nvidia/C-RADIOv3-g
-- Pesos originales v4-H: https://huggingface.co/nvidia/C-RADIOv4-H
-- Pesos originales v4-SO400M: https://huggingface.co/nvidia/C-RADIOv4-SO400M
-- Licencia (evidencia v3-B): https://huggingface.co/nvidia/C-RADIOv3-B/blob/44653a0482cf460bb4f12595fc3cc3dfecc403d1/README.md
-- Licencia (evidencia v4-SO400M): https://huggingface.co/nvidia/C-RADIOv4-SO400M/blob/c0457f5dc26ca145f954cd4fc5bb6114e5705ad8/README.md
+- Código de fastforks: https://github.com/kleinicke/fastforks
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
+- Pesos originales C-RADIOv3-B: https://huggingface.co/nvidia/C-RADIOv3-B
+- Pesos originales C-RADIOv3-H: https://huggingface.co/nvidia/C-RADIOv3-H
+- Pesos originales C-RADIOv3-L: https://huggingface.co/nvidia/C-RADIOv3-L
+- Pesos originales C-RADIOv3-g: https://huggingface.co/nvidia/C-RADIOv3-g
+- Pesos originales C-RADIOv4-H: https://huggingface.co/nvidia/C-RADIOv4-H
+- Pesos originales C-RADIOv4-SO400M: https://huggingface.co/nvidia/C-RADIOv4-SO400M
+- Evidencia de licencia (v3-B): https://huggingface.co/nvidia/C-RADIOv3-B/blob/44653a0482cf460bb4f12595fc3cc3dfecc403d1/README.md
+- Evidencia de licencia (v4-SO400M): https://huggingface.co/nvidia/C-RADIOv4-SO400M/blob/c0457f5dc26ca145f954cd4fc5bb6114e5705ad8/README.md
+- Hashes completos en card.toml: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/features/models/c_radio/card.toml

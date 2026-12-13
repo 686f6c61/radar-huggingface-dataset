@@ -2,103 +2,102 @@
 
 ## Resumen
 
-VLA-HAND baselines es un repositorio de checkpoints publicado por MIT-Media-Lab que reúne dos líneas base externas (VITRA y SmolVLA) entrenadas y evaluadas dentro del proyecto VLA-HAND frente al modelo de referencia denominado V4. No se trata de un modelo único, sino de un paquete de pesos de dos políticas vision-language-action (VLA) orientadas a la estimación de pose de mano y a la manipulación robótica, acompañadas de sus configuraciones de entrenamiento y de las estadísticas de normalización usadas.
+VLA-HAND baselines es un repositorio de checkpoints publicado por MIT-Media-Lab que reúne los dos modelos de referencia externos utilizados en el proyecto VLA-HAND, un trabajo centrado en visión-lenguaje-acción (VLA) aplicado a la manipulación robótica con manos. No se trata de un modelo único, sino de un paquete con dos arquitecturas distintas entrenadas y evaluadas bajo el mismo protocolo experimental: VITRA (PaliGemma2-3B con cabeza de acción DiT/DDPM) y SmolVLA (SmolVLM2-500M con política `SmolVLAPolicy` de LeRobot). Ambos se entrenaron sobre los mismos tres dominios (GigaHands, OakInk2 y TACO), con los mismos splits y estadísticas de normalización, lo que permite una comparación controlada.
 
-La primera línea base, `vitra_original/`, parte de `VITRA-VLA/VITRA-VLA-3B` y combina un backbone PaliGemma2-3B con una cabeza de acción DiT/DDPM que predice ángulos articulares MANO; se entrenó durante 10.000 pasos. La segunda, `smolvla_official/`, usa la `SmolVLAPolicy` de LeRobot inicializada desde SmolVLM2-500M y predice una pose de mano de 21 keypoints, con 18.000 pasos de entrenamiento. Ambos checkpoints se seleccionaron por mínima pérdida de validación y se evaluaron con los mismos tres dominios (GigaHands, OakInk2 y TACO), los mismos splits y el mismo protocolo de test que V4.
+El interés del repositorio es fundamentalmente metodológico y de reproducibilidad: publica los checkpoints con menor pérdida de validación de cada baseline, junto con sus configuraciones de entrenamiento y estadísticas de normalización, además de adaptaciones posteriores (T-ReX humano completo, adaptación Tachin y una réplica del editor táctil EgoTouch). El tamaño del repositorio es de 47,6 GB, lo que refleja que contiene pesos completos de varios modelos, no solo un checkpoint aislado.
 
-Su relevancia es metodológica: ofrece una comparación reproducible, con protocolo y normalización compartidos, entre dos arquitecturas VLA de escala muy distinta (500M y 3B de inicialización) aplicadas a una misma tarea de pose de mano. El repositorio ocupa 44,2 GB, no tiene descargas ni likes en el momento de la consulta y su licencia es mixta, lo que condiciona su reutilización.
+La relevancia actual radica en que ofrece una base de comparación abierta para investigación en VLA robótico con estimación de pose de mano, un área donde los resultados rara vez son reproducibles por falta de checkpoints y protocolos detallados. La licencia es mixta: SmolVLA bajo Apache-2.0 y VITRA bajo los términos de uso de Gemma.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dos líneas base: VITRA (backbone PaliGemma2-3B + cabeza de acción DiT/DDPM) y SmolVLA (`SmolVLAPolicy` de LeRobot sobre SmolVLM2-500M) |
-| Parametros totales | No disponible como cifra agregada. Inicializaciones declaradas: PaliGemma2-3B (VITRA) y SmolVLM2-500M (SmolVLA); no se detalla el número de parámetros entrenables de cada cabeza de acción |
-| Parametros activos | No aplica (no se describe ninguna arquitectura MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los pesos se distribuyen en `best.pt` sin indicación de cuantización) |
-| Idiomas soportados | No disponible |
-| Licencia | Mixta: VITRA bajo Gemma Terms of Use (ver `vitra_original/NOTICE.md`); SmolVLA bajo Apache-2.0 |
-| Formato de pesos | `.pt` (`torch.save` con claves `step`, `model`, `config`, `val`, `action_mean` y `action_std`); no incluye estado del optimizador |
+| Arquitectura | Dos baselines: VITRA (PaliGemma2-3B + cabeza de acción DiT/DDPM) y SmolVLA (SmolVLM2-500M + `SmolVLAPolicy` de LeRobot) |
+| Parametros totales | VITRA: aproximadamente 3B (backbone PaliGemma2-3B); SmolVLA: aproximadamente 500M (backbone SmolVLM2-500M) |
+| Parametros activos | no disponible (no son modelos MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (checkpoints `best.pt` en precisión de entrenamiento) |
+| Idiomas soportados | no disponible |
+| Licencia | Mixta: SmolVLA Apache-2.0; VITRA bajo Gemma Terms of Use (ver `vitra_original/NOTICE.md`) |
+| Formato de pesos | `best.pt` (`torch.save` con `step`, `model` state dict, `config`, `val`, `action_mean`, `action_std`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene dos arquitecturas distintas bajo un protocolo común. VITRA combina un modelo visión-lenguaje PaliGemma2-3B con una cabeza de difusión (DiT/DDPM) que genera acciones en el espacio de ángulos articulares MANO, tras 10.000 pasos de entrenamiento. SmolVLA emplea la implementación `SmolVLAPolicy` de LeRobot sobre un SmolVLM2-500M y produce una pose de mano de 21 keypoints, con 18.000 pasos. En ambos casos el checkpoint publicado es el de menor pérdida de validación, y es el que origina todas las cifras de test reportadas.
+El repositorio contiene dos arquitecturas diferenciadas. VITRA parte de `VITRA-VLA/VITRA-VLA-3B`, un backbone PaliGemma2-3B acoplado a una cabeza de acción basada en Diffusion Transformer (DiT) con muestreo DDPM, que predice ángulos articulares MANO. SmolVLA parte de SmolVLM2-500M y utiliza la implementación `SmolVLAPolicy` de LeRobot, con un espacio de acción de pose de mano de 21 keypoints. Los pasos de entrenamiento fueron 10.000 para VITRA y 18.000 para SmolVLA.
 
-Ambos modelos se entrenaron y evaluaron sobre los mismos tres dominios (GigaHands, OakInk2 y TACO), con los mismos splits, las mismas estadísticas de normalización y el mismo protocolo de test empleado para el modelo V4 del proyecto. Cada checkpoint incorpora `action_mean` y `action_std`, lo que permite reproducir la normalización original. No se documentan en la información disponible el número total de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; tampoco se detallan innovaciones de decodificación o de atención.
-
-El repositorio incluye además dos artefactos relacionados: `model/trex_full_egotouch`, un checkpoint completo de acción humana T-ReX adaptado a EgoTouch sin tacto nativo, con todos los pesos de inferencia, el procesador y código de carga autónomo (formato `human_trex.full.v1`), y `model/tachin_adaptation_20260922`, que contiene checkpoints de SmolVLA, VITRA y HumanTReX seleccionados por validación tras la adaptación Tachin, descritos explícitamente como checkpoints de parámetros entrenados y no como modelos completos autónomos.
+Ambos modelos se entrenaron y evaluaron sobre los mismos tres dominios (GigaHands, OakInk2, TACO), con los mismos splits, estadísticas de normalización y protocolo de test, lo que hace que las cifras sean comparables dentro de sus limitaciones. Se seleccionó, para cada baseline, el checkpoint con menor pérdida de validación, y todos los números de test reportados provienen de ese checkpoint. Los checkpoints incluyen las estadísticas de normalización `action_mean` y `action_std` usadas en entrenamiento, pero no el estado del optimizador. No se detalla en la información disponible la composición exacta de los datasets ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Estimación de pose de mano a partir de entrada visual y lenguaje, en dos variantes de espacio de acción: ángulos articulares MANO (VITRA) y 21 keypoints (SmolVLA).
-- Acción robótica guiada por visión y lenguaje (pipeline `robotics`, etiqueta `vision-language-action`), orientada a la ejecución de políticas de manipulación.
-- Predicción de translación y rotación de muñeca, con la rotación medida en grados geodésicos.
-- Generación de acciones mediante cabeza de difusión en el caso de VITRA (DDPM sobre arquitectura DiT).
-- Aprendizaje por imitación desde demostraciones en tres dominios de interacción mano-objeto (GigaHands, OakInk2, TACO).
-- Adaptación a nuevos dominios mediante ajuste de parámetros entrenados, como ilustra el release de adaptación Tachin.
-- Capacidades multilingües, de tool calling, de agentes o de modo de razonamiento explícito: no disponibles en la información proporcionada. La ficha del repositorio no declara idiomas soportados ni funciones de llamada a herramientas.
+- Predicción de acciones robóticas de mano a partir de observaciones visuales y lenguaje (visión-lenguaje-acción).
+- VITRA: predicción de ángulos articulares MANO, convertibles a pose de mano mediante cinemática directa MANO.
+- SmolVLA: predicción directa de pose de mano de 21 keypoints.
+- Estimación de traslación y rotación de muñeca, y de posición de dedos, en centímetros y grados respectivamente.
+- Entrenamiento y evaluación multi-dominio (GigaHands, OakInk2, TACO).
+- Adaptación a nuevos dominios: se publican checkpoints de adaptación Tachin.
+- Versión ampliada de T-ReX humano (adaptación EgoTouch sin tactile) con procesador y código de carga autónomo.
+- Réplica del editor táctil EgoTouch con cargador estricto y registro de verificación.
+- Soporte de tool calling, agentes, modo thinking, visión general o audio: no disponible / no aplicable (es un modelo de política robótica, no un LLM conversacional).
 
 ## Casos de uso
 
-- Investigación comparativa en políticas VLA: el repositorio permite replicar experimentos frente a una referencia común (V4) con splits, normalización y protocolo de test idénticos, lo que reduce la variabilidad metodológica entre publicaciones.
-- Estimación de pose de mano en entornos de manipulación: SmolVLA, con 21 keypoints y un backbone de 500M, es adecuado para integrarse en bucles de control donde el coste computacional por inferencia es crítico.
-- Reconstrucción de pose con garantías cinemáticas: VITRA predice ángulos articulares MANO, de modo que sus salidas pueden alimentar directamente cinemática directa y motores articulados sin una conversión intermedia a keypoints.
-- Aprendizaje por imitación sobre datos de interacción mano-objeto: los checkpoints se entrenaron en GigaHands, OakInk2 y TACO, por lo que sirven como punto de partida para ajuste fino en tareas de agarre y manipulación con objetos.
-- Transferencia a nuevos dominios: el release de adaptación Tachin documenta el ajuste de parámetros de SmolVLA, VITRA y HumanTReX, lo que resulta útil como plantilla para adaptar una política a un dominio distinto sin reentrenar desde cero.
-- Captura de movimiento de manos sin guantes: el checkpoint `trex_full_egotouch` cubre la adaptación EgoTouch sin tacto nativo, con pesos de inferencia y procesador incluidos, para reconstrucción de acción humana desde vídeo egocéntrico.
-- Evaluación de robustez entre arquitecturas: al compartir protocolo, los dos checkpoints permiten estudiar cómo escala el error al pasar de un backbone de 500M a uno de 3B en la misma tarea.
+- Reproducción de experimentos en investigación VLA: el repositorio permite cargar los checkpoints exactos con los que se generaron las cifras de test, usando `load_pretrained(path)` del paquete correspondiente, lo que facilita replicar resultados publicados.
+- Comparación controlada de arquitecturas: al compartir dominios, splits y normalización, VITRA y SmolVLA pueden compararse directamente en error de traslación y rotación de muñeca, aislando el efecto de la arquitectura.
+- Desarrollo de políticas de manipulación con manos robóticas: SmolVLA, con 500M de parámetros, es adecuado para prototipado rápido en entornos con recursos limitados; VITRA, con 3B, para escenarios donde la predicción de articulaciones MANO sea preferible.
+- Evaluación de estimación de pose de mano: los checkpoints sirven como referencia para medir el error de nuevos métodos en los tres dominios incluidos.
+- Adaptación a un dominio propio: los checkpoints de adaptación Tachin documentan el procedimiento y las dependencias de inicialización congelada, útiles como plantilla para fine-tuning sobre datos nuevos.
+- Investigación en modelos táctiles y de generación de vídeo: el T-ReX humano completo y la réplica del editor EgoTouch ofrecen pesos y código de carga para estudiar representaciones de mano en vídeo.
+- Integración en pipelines de LeRobot: SmolVLA usa `SmolVLAPolicy`, por lo que puede integrarse en el ecosistema LeRobot para entrenamiento y despliegue de políticas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El repositorio sí reporta métricas de test específicas de la tarea, sobre el split de test, con los primeros 8 pasos de control de cada ventana y los tres dominios agrupados. Las unidades son centímetros para translación de muñeca y dedos, y grados geodésicos para rotación de muñeca; valores más bajos indican mejor rendimiento.
+Resultados de test sobre el split de test, primeros 8 pasos de control de cada ventana, tres dominios agrupados. Traslación de muñeca en cm, rotación de muñeca en grados (geodésica), dedos en cm; menor es mejor.
 
-| Modelo | Translación de muñeca (cm) | Rotación de muñeca (grados) | Dedos (cm) |
+| Modelo | Traslación de muñeca | Rotación de muñeca | Dedos |
 |---|---|---|---|
 | SmolVLA | 0,7518 | 3,6235 | 1,0094 |
 | VITRA | 1,0298 | 4,7789 | 1,7933 |
 
-Advertencia publicada por los autores: VITRA predice ángulos articulares, por lo que su error de dedos se mide tras aplicar cinemática directa MANO e incluye un suelo de error de FK que SmolVLA no tiene. Por tanto, las columnas de dedos no son directamente comparables entre ambos modelos.
+Nota: VITRA predice ángulos articulares, por lo que su error de dedos se mide tras cinemática directa MANO e incluye un suelo de FK que SmolVLA no tiene; las columnas de dedos no son directamente comparables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Los autores no publican cifras de memoria ni de latencia.
-- GPU recomendadas: no disponible. Como referencia derivada del tamaño declarado, el backbone PaliGemma2-3B de VITRA implica una huella mayor que el SmolVLM2-500M de SmolVLA; esta observación es una inferencia a partir de los parámetros publicados, no un dato del repositorio.
-- Encaje en GPU de consumo: no disponible. No se documenta ninguna configuración de despliegue en hardware consumer.
-- Opciones de despliegue: los checkpoints son diccionarios `torch.save` sin estado del optimizador y se cargan con el paquete correspondiente mediante `Model` y `load_pretrained(path)`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no son aplicables directamente a políticas de acción con cabeza de difusión. El checkpoint `trex_full_egotouch` incluye código de carga autónomo.
-- Latencia y throughput estimados: no disponible.
-- Tamano del repositorio: 44,2 GB, factor relevante para el almacenamiento y la descarga.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia orientativa, un backbone de 3B en fp16 requiere del orden de 6-8 GB solo para pesos, más la cabeza de difusión y el procesador visual; SmolVLA, con 500M, requiere del orden de 1-2 GB en fp16. Estas cifras son estimaciones, no datos publicados.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, VITRA encaja en GPUs de 16-24 GB (RTX 4090, A10, L4) y SmolVLA en GPUs de 8-12 GB.
+- Cabe en GPU de consumo: previsiblemente sí para SmolVLA en GPUs de 8 GB o más, y para VITRA en GPUs de 16 GB o más; no confirmado por el autor.
+- Opciones de despliegue: carga mediante el paquete correspondiente con `Model` y `load_pretrained(path)`; SmolVLA a través de LeRobot (`SmolVLAPolicy`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-La comparación más directa la constituyen las dos líneas base incluidas en el propio repositorio, ya que comparten dominios, splits, normalización y protocolo de evaluación.
+| Modelo | Parámetros | Espacio de acción | Contexto | Licencia | Resultado (traslación muñeca) |
+|---|---|---|---|---|---|
+| SmolVLA (este repo) | ~500M | 21 keypoints | no disponible | Apache-2.0 | 0,7518 cm |
+| VITRA (este repo) | ~3B | Ángulos MANO | no disponible | Gemma Terms of Use | 1,0298 cm |
+| OpenVLA | no disponible en la información | Acciones discretizadas | no disponible | no disponible | no disponible |
+| RT-2 / RT-X | no disponible en la información | Acciones robóticas | no disponible | no disponible | no disponible |
 
-| Modelo | Inicialización | Espacio de acción | Pasos de entrenamiento | Licencia | Translación muñeca (cm) | Rotación muñeca (grados) | Dedos (cm) |
-|---|---|---|---|---|---|---|---|
-| SmolVLA | SmolVLM2-500M | 21 keypoints de pose de mano | 18.000 | Apache-2.0 | 0,7518 | 3,6235 | 1,0094 |
-| VITRA | `VITRA-VLA/VITRA-VLA-3B` | Ángulos articulares MANO | 10.000 | Gemma Terms of Use | 1,0298 | 4,7789 | 1,7933 |
-
-Frente al modelo de referencia V4 del proyecto, no hay datos públicos en la información disponible sobre su arquitectura, tamaño, licencia ni métricas, más allá de que comparte los tres dominios, splits, estadísticas de normalización y protocolo de test. Los repositorios upstream `VITRA-VLA/VITRA-VLA-3B` y la implementación `SmolVLAPolicy` de LeRobot son alternativas de partida, pero no se dispone de sus cifras comparativas en esta ficha.
+La comparación se limita a los dos baselines del propio repositorio, que comparten protocolo. No se dispone de cifras comparables de otros modelos VLA bajo el mismo protocolo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles. No se documenta ningún análisis de sesgo demográfico, de iluminación, de piel ni de morfología de mano.
-- Riesgo de alucinación: no evaluado en la información disponible. Se trata de modelos de acción motora, no de generación de texto abierto, pero la componente visión-lenguaje puede producir condicionamientos erróneos ante entradas fuera de distribución.
-- La licencia es mixta: VITRA queda sujeta a Gemma Terms of Use y SmolVLA a Apache-2.0. Cualquier uso comercial debe revisar por separado ambas condiciones y el fichero `vitra_original/NOTICE.md`.
-- Los tres dominios de entrenamiento y test son GigaHands, OakInk2 y TACO; no se garantiza generalización fuera de ellos. La adaptación Tachin se publica aparte precisamente por este motivo.
-- Las métricas de dedos de VITRA y SmolVLA no son directamente comparables: el error de VITRA se mide tras cinemática directa MANO e incorpora un suelo de FK.
-- Los checkpoints son selecciones por mínima pérdida de validación, no necesariamente los mejores en test, y no incluyen estado del optimizador, lo que limita reanudar entrenamientos de forma fiel.
-- Las rutas almacenadas en `training_config.json` apuntan a la máquina de entrenamiento original; es necesario reajustarlas para reproducir los experimentos.
-- Los checkpoints de adaptación Tachin son pesos de parámetros entrenados, no modelos completos autónomos, y dependen de inicializaciones congeladas documentadas en el release. No incluyen editor táctil ni resultados completos de test.
-- `trex_full_egotouch` es una adaptación EgoTouch sin tacto, no el T-ReX táctil nativo, y usa el formato `human_trex.full.v1` en lugar del formato de línea base descrito.
-- No se declaran idiomas soportados, longitud de contexto ni tipos de cuantización, lo que complica planificar despliegues en producción.
-- El repositorio no registra descargas ni likes en el momento de la consulta, lo que indica un grado de validación externa todavía bajo.
+- Los checkpoints son específicos del proyecto VLA-HAND y de sus tres dominios; no son modelos generales de propósito.
+- VITRA y SmolVLA tienen espacios de acción distintos (ángulos MANO frente a 21 keypoints), por lo que sus errores de dedos no son directamente comparables.
+- El error de dedos de VITRA incluye un suelo de cinemática directa MANO que SmolVLA no tiene.
+- Los checkpoints no incluyen estado del optimizador, por lo que no permiten reanudar entrenamiento de forma exacta.
+- Las rutas en `training_config.json` apuntan a la máquina de entrenamiento original y deben adaptarse.
+- Los checkpoints de adaptación Tachin son de parámetros entrenados, no modelos completos autónomos, y dependen de inicializaciones congeladas documentadas.
+- El T-ReX humano publicado es la adaptación EgoTouch sin tactile, no el T-ReX táctil nativo.
+- La réplica del editor EgoTouch no es el checkpoint original del paper.
+- Licencia mixta: el uso comercial de VITRA está sujeto a los Gemma Terms of Use; revisar `NOTICE.md` antes de cualquier despliegue.
+- No se dispone de información sobre sesgos, tasas de alucinación o cobertura idiomática, al no ser un modelo de lenguaje conversacional.
+- No se han publicado requisitos de hardware ni latencias en la información disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MIT-Media-Lab/vla-hand-baselines
-- Código de entrenamiento y test (VLA-HAND, commit `baee56f`): https://github.com/kaichen-z/VLA-HAND/tree/Kai_final/yuzhench_distill_editor/baselines
-- Checkpoint de inicialización de VITRA: https://huggingface.co/VITRA-VLA/VITRA-VLA-3B
-- Modelo de referencia V4 del proyecto: no disponible
-- Paper o blog técnico del proyecto VLA-HAND: no disponible
-- Demos: no disponible
+- Hugging Face: https://huggingface.co/MIT-Media-Lab/vla-hand-baselines
+- Código de entrenamiento y test: https://github.com/kaichen-z/VLA-HAND/tree/Kai_final/yuzhench_distill_editor/baselines (commit `baee56f`)
+- Checkpoint T-ReX humano completo: https://huggingface.co/MIT-Media-Lab/vla-hand-baselines/tree/main/model/trex_full_egotouch
+- Checkpoints de adaptación Tachin: https://huggingface.co/MIT-Media-Lab/vla-hand-baselines/tree/main/model/tachin_adaptation_20260922
+- Réplica del editor EgoTouch: https://huggingface.co/MIT-Media-Lab/vla-hand-baselines/tree/main/model/trex_editor_egotouch_replica_20260930
+- Modelo base VITRA: https://huggingface.co/VITRA-VLA/VITRA-VLA-3B

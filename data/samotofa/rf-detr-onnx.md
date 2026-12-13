@@ -2,104 +2,94 @@
 
 ## Resumen
 
-RF-DETR ONNX es un repositorio de exportaciones ONNX (opset 18) de la familia de modelos RF-DETR publicados por Roboflow bajo licencia Apache 2.0. RF-DETR es una arquitectura de deteccion de objetos basada en transformers (DETR, *Detection Transformer*) que incluye variantes para deteccion de cajas delimitadoras y para segmentacion de instancias. Este repositorio, mantenido por el usuario samOTOFA, no entrena ni modifica los pesos originales: se limita a convertirlos a formato ONNX para su uso en entornos de inferencia no-PyTorch, en concreto el proyecto `poly-nlp-java`.
+RF-DETR en formato ONNX es un conjunto de exportaciones del modelo RF-DETR (Real-Time Detection Transformer) desarrollado originalmente por Roboflow y publicado bajo licencia Apache 2.0. Este repositorio, mantenido por el usuario samOTOFA, no introduce pesos nuevos: se limita a convertir los checkpoints oficiales de Roboflow a formato ONNX (opset 18) para facilitar su despliegue en entornos de inferencia que no dispongan de PyTorch, como ONNX Runtime, TensorRT o navegadores mediante WebAssembly/WebGPU.
 
-El interes practico del repositorio radica en que permite ejecutar la familia completa RF-DETR (nano, small, medium y large, en versiones de deteccion y de segmentacion) mediante ONNX Runtime, lo que facilita el despliegue en servicios Java, C++, Rust o cualquier runtime compatible con ONNX sin dependencia de PyTorch. El contrato de entrada y salida esta explicitamente documentado en la model card.
+El paquete cubre ocho variantes: cuatro de detección de objetos (nano, small, medium y large) y cuatro de segmentación de instancias (seg-nano, seg-small, seg-medium y seg-large). RF-DETR es una arquitectura transformer de detección en tiempo real que combina un backbone DINOv2 con un decoder tipo DETR, orientada a sustituir detectores convolucionales clásicos como YOLO en escenarios donde se prioriza precisión y simplicidad de pipeline sobre latencia extrema.
 
-La verificacion de fidelidad numerica reportada por el autor (misma clase detectada, desviacion de score menor o igual a 0,01, IoU de cajas mayor o igual a 0,95 e IoU de mascaras mayor o igual a 0,90 frente a los modelos PyTorch originales) es el dato diferencial de este repositorio, ya que cuantifica la perdida introducida por la exportacion.
+La relevancia de este repositorio es práctica: ofrece artefactos ONNX verificados numéricamente contra los modelos PyTorch originales (misma clase predicha, desviación de score ≤ 0,01, IoU de cajas ≥ 0,95 e IoU de máscaras ≥ 0,90), lo que reduce el riesgo habitual de degradación al exportar modelos de detección. El repositorio ocupa 1,0 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de deteccion (RF-DETR, familia DETR) con variantes de deteccion y de segmentacion de instancias |
-| Parametros totales | no disponible (depende de la variante: nano, small, medium, large) |
+| Arquitectura | Transformer de detección (RF-DETR: backbone DINOv2 + decoder DETR) |
+| Parametros totales | no disponible (varía por variante: nano, small, medium, large) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; procesa imagenes) |
-| Tipos de cuantizacion | no disponible (el repositorio publica pesos ONNX en float32; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (modelo de vision; las etiquetas de clase son las del dataset de entrenamiento de Roboflow) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (el repo publica pesos ONNX en float32; la cuantización sería responsabilidad del usuario) |
+| Idiomas soportados | no disponible (modelo de visión; las clases dependen del dataset de entrenamiento) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX (opset 18) |
 
 ## Arquitectura y entrenamiento
 
-RF-DETR pertenece a la familia DETR, que formula la deteccion de objetos como un problema de prediccion de conjuntos mediante un transformer sobre caracteristicas extraidas de la imagen, evitando componentes como las propuestas de regiones o el *non-maximum suppression* en el pipeline original. El repositorio incluye ocho exportaciones: cuatro de deteccion (nano, small, medium, large) y cuatro de segmentacion de instancias (seg-nano, seg-small, seg-medium, seg-large), todas derivadas de los modelos publicados por Roboflow.
+RF-DETR es un detector transformer de la familia DETR. La arquitectura combina un backbone de extracción de características basado en DINOv2 con un decoder transformer que produce un conjunto fijo de consultas (queries), cada una asociada a una caja y a una distribución de clases. Este diseño elimina la necesidad de anchors y de supresión no máxima (NMS) en la fase final, simplificando el postprocesado. Las variantes `seg-*` añaden una cabeza de segmentación que emite máscaras por instancia en forma de logits.
 
-Este repositorio concreto no aporta entrenamiento propio: los pesos se exportan "sin modificacion" desde los modelos originales de Roboflow con licencia Apache 2.0. La innovacion tecnica documentada es la propia exportacion a ONNX opset 18 con un contrato de entrada/salida fijo y explicitamente definido: entrada `input` de tipo float32 con forma [1, 3, R, R] en RGB, normalizada con media y desviacion estandar de ImageNet, escalado bilineal y division por 255; salidas `dets` [1, Q, 4] con cajas normalizadas en formato (cx, cy, w, h), `labels` [1, Q, C] con logits de clase y, en las variantes de segmentacion, `masks` [1, Q, Hm, Wm] con logits de mascara. Se incluye ademas una metadanea `class_names` como array JSON. No se documentan en la informacion disponible los detalles del dataset de entrenamiento original, el numero de imagenes ni si hubo etapas de ajuste fino especificas.
+Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. El repositorio es exclusivamente un exportador: no documenta el proceso de entrenamiento original, que corresponde a Roboflow. La innovación técnica destacable aquí es la propia exportación: contrato de entrada fijo (`input` float32 [1, 3, R, R], RGB normalizado con media y desviación de ImageNet, redimensionado bilineal) y salidas estables (`dets` [1, Q, 4] con cajas normalizadas cx, cy, w, h; `labels` [1, Q, C] con logits; y `masks` [1, Q, Hm, Wm] para segmentación), además de una metadaneidad `class_names` en formato JSON. La verificación con ONNX Runtime 1.20 garantiza equivalencia funcional con el modelo PyTorch de origen.
 
 ## Capacidades
 
-- Deteccion de objetos con cajas delimitadoras en formato normalizado (cx, cy, w, h) sobre imagenes RGB.
-- Segmentacion de instancias en las variantes `seg-*`, con logits de mascara por consulta.
-- Salida por consultas (*queries*) con logits de clase, lo que requiere aplicar el post-procesado adecuado (sigmoide y umbral) sobre `labels`.
-- Clasificacion multi-clase mediante la dimension C de la salida `labels`, con nombres de clase embebidos como metadanea JSON.
-- Ejecucion en ONNX Runtime 1.20 y previsiblemente en otros runtimes compatibles con ONNX opset 18.
-- Integracion en aplicaciones sin PyTorch (el caso de uso declarado es el proyecto `poly-nlp-java`).
-- Escalado por variantes de tamano (nano, small, medium, large) para ajustar coste computacional y precision.
-- No dispone de capacidades de generacion de texto, razonamiento linguistico, tool calling ni agentes: es un modelo puramente visual.
+- Detección de objetos en imágenes con salida de cajas normalizadas y logits por clase.
+- Segmentación de instancias en las variantes `seg-*`, con máscaras por consulta.
+- Cuatro escalas de modelo (nano, small, medium, large) para ajustar el compromiso precisión/latencia.
+- Inferencia sin PyTorch: ejecutable en ONNX Runtime, TensorRT, OpenVINO o entornos WASM/WebGPU.
+- Metadaneidad `class_names` embebida para mapear índices de clase a etiquetas.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
+- No dispone de modo thinking, visión-lenguaje ni audio.
 
 ## Casos de uso
 
-- Deteccion de objetos en servicios Java: el contrato ONNX documentado permite cargar el modelo con ONNX Runtime para Java y consumir `dets` y `labels` directamente, evitando introducir una dependencia de PyTorch o de Python en el backend.
-- Segmentacion de instancias en pipelines de vision industrial: las variantes `seg-*` devuelven mascaras por instancia utiles para medir areas, contar piezas o separar objetos solapados en imagenes de inspeccion.
-- Preprocesado de imagenes para analitica documental: deteccion de regiones relevantes (figuras, tablas, elementos graficos) antes de pasarlas a un OCR o a un modelo de lenguaje multimodal.
-- Despliegue en entornos edge o embebidos: la variante nano, exportada a ONNX, permite ejecucion en dispositivos con runtime ONNX y recursos limitados, sin necesidad de stack CUDA/PyTorch completo.
-- Moderacion o filtrado visual en aplicaciones web: deteccion de clases de interes en imagenes subidas por usuarios dentro de un servicio que ya utiliza ONNX Runtime para otros modelos.
-- Investigacion y evaluacion comparativa: al ofrecer las cuatro escalas en el mismo formato y contrato, facilita experimentos de compromiso precision/latencia sin cambiar el codigo de integracion.
-- Integracion en aplicaciones moviles o de escritorio multiplataforma mediante runtimes ONNX (ONNX Runtime Mobile, entre otros), al no requerir el ecosistema Python.
+- Despliegue en producción sin PyTorch: integración del ONNX en servicios de inferencia basados en ONNX Runtime o TensorRT, evitando la dependencia del stack de PyTorch y reduciendo el tamaño del contenedor.
+- Detección en el navegador: uso de ONNX Runtime Web o WebGPU para ejecutar las variantes nano o small directamente en cliente, útil en aplicaciones de privacidad donde la imagen no debe salir del dispositivo.
+- Segmentación de instancias en pipelines de visión: las variantes `seg-*` permiten obtener máscaras por objeto para tareas de conteo, medición de áreas o recorte automático.
+- Automatización industrial y control de calidad: detección de defectos o piezas en líneas de producción, eligiendo la variante medium o large según la precisión requerida.
+- Análisis de imágenes en edge devices: exportación a TensorRT o OpenVINO para ejecutar en GPUs de baja potencia o aceleradores integrados.
+- Prototipado rápido en investigación: comparación de las cuatro escalas con un contrato de entrada/salida idéntico, lo que permite intercambiar variantes sin reescribir el código de pre/postprocesado.
+- Integración en aplicaciones móviles: conversión posterior a formatos como Core ML o NNAPI a partir del ONNX, con la ventaja de partir de un artefacto ya verificado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta métricas de fidelidad de la exportacion frente a los modelos PyTorch originales, verificadas con ONNX Runtime 1.20:
-
-| Criterio de verificacion | Resultado reportado |
-|---|---|
-| Coincidencia de clase detectada | Identica al modelo PyTorch original |
-| Desviacion de score | Menor o igual a 0,01 |
-| IoU de cajas delimitadoras | Mayor o igual a 0,95 |
-| IoU de mascaras (variantes seg) | Mayor o igual a 0,90 |
-
-No se proporcionan cifras de mAP, latencia ni throughput para ninguna de las variantes.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio únicamente documenta la verificación de equivalencia con los modelos PyTorch originales (misma clase predicha, desviación de score ≤ 0,01, IoU de cajas ≥ 0,95, IoU de máscaras ≥ 0,90), no métricas de precisión sobre datasets como COCO.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio ocupa 1,0 GB en total e incluye ocho archivos ONNX, por lo que cada variante individual pesa una fraccion de ese total; no se detalla el tamano por archivo.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Al tratarse de un modelo de vision de escala DETR, es esperable que las variantes nano y small quepan en GPUs de consumo, pero no se confirma con datos del repositorio.
-- Compatibilidad con GPU de consumo: no confirmada por el autor.
-- Opciones de despliegue: ONNX Runtime (verificado con la version 1.20); el contrato ONNX estandar permite otros runtimes compatibles con opset 18. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada: no disponible de forma desagregada por variante; el repositorio completo pesa 1,0 GB, por lo que cada archivo ONNX individual es sustancialmente menor.
+- GPU recomendadas: no especificadas por el autor. Por el tamaño del artefacto, las variantes nano y small son candidatas a GPUs de consumo (RTX 3060/4060 en adelante); las variantes medium y large requieren presumiblemente GPUs de mayor capacidad (RTX 4090, A100, H100), aunque no hay datos publicados.
+- Compatibilidad con GPU de consumo: probable para nano y small; no confirmada para medium y large.
+- Opciones de despliegue: ONNX Runtime (versión 1.20 verificada), TensorRT, OpenVINO, ONNX Runtime Web/WebGPU.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Variantes | Formato | Licencia | Contexto / entrada | Notas |
-|---|---|---|---|---|---|---|
-| RF-DETR ONNX (este repositorio) | Deteccion + segmentacion | nano, small, medium, large (+ seg) | ONNX opset 18 | Apache 2.0 | Imagen RGB [1, 3, R, R] | Exportacion verificada numericamente frente a PyTorch |
-| Roboflow/rf-detr-nano y familia | Deteccion + segmentacion | nano a large (+ seg) | PyTorch (formato original) | Apache 2.0 | Imagen RGB | Modelos de origen; requieren stack PyTorch |
-| Otros exportadores ONNX de DETR | Deteccion | Variable | ONNX | Variable | Imagen RGB | No se dispone de datos comparativos verificables en la informacion proporcionada |
+| Modelo | Tipo | Escalas | Formato | Licencia | Contexto |
+|---|---|---|---|---|---|
+| RF-DETR ONNX (este repo) | Detección + segmentación | 4 + 4 | ONNX | Apache 2.0 | No aplica |
+| Roboflow RF-DETR (original) | Detección + segmentación | 4 + 4 | PyTorch | Apache 2.0 | No aplica |
+| YOLOv8 / YOLO11 (Ultralytics) | Detección + segmentación | Múltiples | PyTorch, ONNX, TensorRT | AGPL-3.0 / comercial | No aplica |
+| DETR original (Facebook) | Detección | 1 | PyTorch | Apache 2.0 | No aplica |
 
-No se dispone de datos de rendimiento (mAP, latencia) de este repositorio ni de alternativas comparables en la informacion proporcionada, por lo que la comparativa se limita a formato, licencia y disponibilidad de variantes.
+La comparación con YOLO es la más relevante en la práctica: YOLO ofrece latencias muy bajas y un ecosistema maduro, pero su licencia AGPL-3.0 impone obligaciones copyleft para uso comercial, mientras que RF-DETR es Apache 2.0. No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Repositorio de exportacion, no de desarrollo: no hay entrenamiento propio ni ajuste; cualquier mejora o limitacion del modelo subyacente se hereda de los pesos originales de Roboflow.
-- Ausencia de benchmarks: no se publican cifras de mAP ni de latencia, lo que impide evaluar la calidad de deteccion sin ejecutar los modelos por cuenta propia.
-- Fidelidad aproximada: aunque la verificacion reporta alta coincidencia (score con desviacion hasta 0,01, IoU de cajas desde 0,95, IoU de mascaras desde 0,90), existe una perdida numerica no nula frente al modelo PyTorch original.
-- Contrato de salida con logits: `labels` y `masks` se emiten como logits, por lo que es necesario aplicar sigmoide y umbralizado en el consumidor; un uso incorrecto produce detecciones erroneas.
-- Preprocesado fijo: la entrada exige RGB, division por 255, escalado bilineal y normalizacion ImageNet; desviarse de este pipeline degrada los resultados.
-- Idiomas y clases: la metadanea `class_names` proviene del entrenamiento original de Roboflow; no se documenta que clases cubre ni su cobertura por dominio.
-- Riesgo de sesgo y alucinacion visual: no evaluado en la informacion disponible; como todo detector, puede producir falsos positivos en dominios alejados de sus datos de entrenamiento.
-- Adopcion minima: 0 descargas y 0 likes en el momento de la consulta, sin garantia de mantenimiento continuado por parte del autor del repositorio.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los modelos y datasets originales de Roboflow en caso de uso en produccion.
+- El repositorio no aporta pesos nuevos ni entrenamiento propio: cualquier limitación del modelo original de Roboflow se hereda íntegramente.
+- El autor del repositorio es un tercero, no Roboflow; no hay garantía de mantenimiento ni de actualizaciones.
+- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en producción por parte de la comunidad.
+- Las clases detectables dependen del dataset con el que Roboflow entrenó cada variante; no se documentan en este repositorio.
+- El contrato de entrada exige normalización ImageNet y un tamaño R fijo por modelo; un preprocesado incorrecto degrada las detecciones sin aviso.
+- Riesgo de alucinación: en detección, se traduce en falsos positivos con scores altos; no hay calibración documentada.
+- Sesgos: no documentados; dependen de la distribución del dataset de entrenamiento original.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los modelos Roboflow originales enlazados.
+- No apto para tareas de lenguaje, razonamiento o agentes.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/samOTOFA/rf-detr-onnx
-- Modelo de origen nano: https://huggingface.co/Roboflow/rf-detr-nano
-- Modelo de origen small: https://huggingface.co/Roboflow/rf-detr-small
-- Modelo de origen medium: https://huggingface.co/Roboflow/rf-detr-medium
-- Modelo de origen large: https://huggingface.co/Roboflow/rf-detr-large
-- Modelo de origen seg-nano: https://huggingface.co/Roboflow/rf-detr-seg-nano
-- Modelo de origen seg-small: https://huggingface.co/Roboflow/rf-detr-seg-small
-- Modelo de origen seg-medium: https://huggingface.co/Roboflow/rf-detr-seg-medium
-- Modelo de origen seg-large: https://huggingface.co/Roboflow/rf-detr-seg-large
-- ONNX Runtime: https://onnxruntime.ai/
+- Repositorio Hugging Face: https://huggingface.co/samOTOFA/rf-detr-onnx
+- Modelo original nano: https://huggingface.co/Roboflow/rf-detr-nano
+- Modelo original small: https://huggingface.co/Roboflow/rf-detr-small
+- Modelo original medium: https://huggingface.co/Roboflow/rf-detr-medium
+- Modelo original large: https://huggingface.co/Roboflow/rf-detr-large
+- Modelo original seg-nano: https://huggingface.co/Roboflow/rf-detr-seg-nano
+- Modelo original seg-small: https://huggingface.co/Roboflow/rf-detr-seg-small
+- Modelo original seg-medium: https://huggingface.co/Roboflow/rf-detr-seg-medium
+- Modelo original seg-large: https://huggingface.co/Roboflow/rf-detr-seg-large

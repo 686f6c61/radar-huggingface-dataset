@@ -5,7 +5,7 @@
   "author": "Tonic",
   "url": "https://huggingface.co/Tonic/halo-wf-materialized-v2",
   "created_at": "2026-12-12T10:01:41.000Z",
-  "updated_at": "2026-12-12T10:33:22.000Z",
+  "updated_at": "2026-12-12T14:41:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

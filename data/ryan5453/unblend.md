@@ -2,87 +2,100 @@
 
 ## Resumen
 
-`unblend` es un repositorio de artefactos de modelo para la librería homónima, una herramienta de separación de fuentes de audio musical (stems) diseñada para Python y navegador. El repositorio publica pesos en formato Safetensors y grafos ONNX listos para ejecución en navegador mediante ONNX Runtime Web y WebGPU, con soporte para tres arquitecturas principales: HTDemucs (desarrollada por Meta), BS-RoFormer y Mel-Band RoFormer. Todos los modelos operan a 44.1 kHz y permiten extraer componentes como voz, batería, bajo, guitarra, piano y otros.
+unblend es un repositorio de artefactos de modelos (pesos y grafos ONNX listos para navegador) para la biblioteca de separación de fuentes de audio [unblend](https://github.com/Ryan5453/unblend), desarrollada por Ryan5453. No se trata de un modelo único, sino de una colección de checkpoints que cubren cuatro arquitecturas de separación de fuentes musicales: HTDemucs (Meta), BS-RoFormer, Mel-Band RoFormer y SCNet. Su función es dividir una mezcla musical estéreo a 44,1 kHz en pistas o stems independientes (batería, bajo, voz, otros, y en algunos casos guitarra y piano).
 
-La relevancia de este proyecto radica en su enfoque dual: ofrece una API Python para integración en pipelines de procesado de audio y, al mismo tiempo, proporciona artefactos ONNX optimizados para ejecución en el navegador, lo que permite construir aplicaciones web de edición musical sin necesidad de servidores dedicados. El repositorio incluye verificación de integridad mediante SHA-256 y documentación detallada de uso y exportación. El tamaño total del repositorio es de 10,1 GB, que incluye todos los modelos y variantes.
+El interés del repositorio reside en que unifica modelos dispersos en un único registro con metadatos verificables (tamaños y SHA-256), ofrece exportaciones ONNX para ejecución en el navegador mediante ONNX Runtime Web y WebGPU, y documenta con inusual franqueza el estado legal de cada checkpoint. Varios de los pesos carecen de licencia explícita, lo que condiciona seriamente su uso comercial.
+
+El tamaño del repositorio es de 20,8 GB, lo que refleja la acumulación de variantes FP32 y FP16 en Safetensors y ONNX. La licencia global del repositorio figura como "other", pero cada checkpoint arrastra sus propios términos, que van desde MIT hasta GPL-3.0 o la ausencia total de concesión.
 
 ## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HTDemucs, BS-RoFormer, Mel-Band RoFormer |
-| Parametros totales | no disponible |
+| Arquitectura | Múltiple: HTDemucs (híbrido transformer/convolutional), BS-RoFormer, Mel-Band RoFormer, SCNet |
+| Parametros totales | no disponible (varía por checkpoint) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (audio, ventana temporal no especificada) |
-| Tipos de cuantizacion | FP32, FP16 (solo en variantes ONNX de reduccion de tamano) |
-| Idiomas soportados | no disponible (modelo de audio, sin texto) |
-| Licencia | other (codigo MIT; pesos HTDemucs sin licencia explicita; RoFormer CC-BY-NC-SA-4.0) |
-| Formato de pesos | Safetensors, ONNX (FP32 y FP16) |
+| Longitud de contexto | no disponible (procesamiento por segmentos de audio; no aplica contexto de texto) |
+| Tipos de cuantizacion | FP32 y FP16 (Safetensors y ONNX); no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible (modelo de audio, independiente del idioma) |
+| Licencia | Mixta por checkpoint: MIT, GPL-3.0 y "unlicensed" (ver sección de limitaciones) |
+| Formato de pesos | Safetensors y ONNX (variantes `*_fp32.onnx` y `*_fp16.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio agrupa tres arquitecturas de separación de fuentes. HTDemucs, desarrollada por Alexandre Défossez y Meta, es una red basada en Demucs con una estructura híbrida que combina capas convolucionales y transformadoras. Sus pesos fueron entrenados con el dataset MUSDB18-HQ y material propietario adicional, y se distribuyen en precisión FP16 (la original de Meta). BS-RoFormer y Mel-Band RoFormer son variantes basadas en RoFormer, una arquitectura de transformer con atención lineal, entrenadas para separación de stems específicos. Los pesos de estos dos modelos están etiquetados como CC-BY-NC-SA-4.0 y se distribuyen en FP32.
+El repositorio agrupa cuatro familias arquitectónicas distintas. HTDemucs es un modelo híbrido que combina componentes convolucionales y de atención (transformer) sobre representaciones tiempo-frecuencia; sus pesos originales de Meta se distribuyeron en FP16 y los Safetensors de este repositorio preservan esa precisión, aunque la inferencia puede ejecutarse en FP32 según dispositivo y `dtype`. BS-RoFormer y Mel-Band RoFormer son variantes de RoFormer orientadas a separación de fuentes, con pesos en FP32. SCNet es una arquitectura y framework de entrenamiento independiente, también en FP32.
 
-La innovación principal de `unblend` no está en el entrenamiento, sino en la integración: exporta los modelos a grafos ONNX con dos variantes (FP32 y FP16) para reducir el tamaño de descarga en el navegador. La variante FP16 no realiza cómputo en FP16 nativo; los pesos se almacenan en FP16 y se convierten a FP32 antes de la inferencia para evitar degradación numérica audible en ONNX Runtime Web/WASM. Todos los artefactos están registrados con su tamaño y SHA-256 en el repositorio de GitHub para verificación de integridad.
+No se detalla en la información disponible el número de tokens ni la composición exacta de los datasets de entrenamiento. La model card sí indica que los pesos de HTDemucs se entrenaron sobre MUSDB18-HQ y material propietario adicional. El procesamiento es por segmentos: cada grafo ONNX contiene únicamente la red neuronal, mientras que la STFT previa y la iSTFT posterior se ejecutan en el cliente con parámetros embebidos en los metadatos del archivo y verificados en tiempo de carga. Las exportaciones ONNX se trazan con batch estático, lo que limita su uso a inferencia de un segmento por vez.
 
 ## Capacidades
 
-- Separación de fuentes musicales a 44.1 kHz en stems: voz, batería, bajo, otros, guitarra y piano, según el modelo elegido.
-- Soporte de múltiples arquitecturas: HTDemucs (4 stems, 6 stems y variante fine-tuned), BS-RoFormer (6 stems) y Mel-Band RoFormer (2 stems).
-- Ejecución en Python mediante la librería `unblend` y en navegador a través de un paquete npm con ONNX Runtime Web y WebGPU.
-- Formatos de exportación ONNX FP32 y FP16 para optimizar la transferencia.
-- Verificación de integridad de descargas mediante SHA-256 tanto en Python como en el paquete web.
-- Documentación completa de API y notas de exportación ONNX en el repositorio de GitHub.
+- Separación de fuentes musicales en stems: batería, bajo, voz y "otros"; `htdemucs_6s` y `bs_roformer_sw` añaden guitarra y piano.
+- Procesamiento de audio estéreo a 44,1 kHz.
+- Ejecución en Python mediante la biblioteca `unblend` y en navegador mediante ONNX Runtime Web (WebGPU o WASM como respaldo).
+- Variantes especializadas en voz: `bs_roformer_anvuew` y `melband_roformer_kim` producen únicamente voz y "otros".
+- Ensamblados: `roformer_vocals_ensemble` (voz) y `htdemucs_scnet_ensemble` (cuatro stems), solo en Python.
+- `htdemucs_ft` es un ensamblado de cuatro checkpoints especialistas, también exclusivo de Python.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de texto o visión.
 
 ## Casos de uso
 
-- Creación de pistas de karaoke: extraer la voz de una canción para generar una versión instrumental, usando HTDemucs o BS-RoFormer con salida de stems de voz y otros.
-- Remezcla y producción musical: separar batería, bajo, guitarra y piano para remezclar o aislar elementos en una producción, gracias a la salida de 6 stems de HTDemucs_6s o BS-RoFormer.
-- Restauración de audio: aislar componentes específicos para limpiar grabaciones antiguas o reducir ruido, aunque la separación imperfecta puede introducir artefactos.
-- Análisis musical automático: extraer stems para estudiar la estructura de una canción, por ejemplo, analizar la línea de bajo o la batería por separado.
-- Aplicaciones web de edición de audio: integrar el modelo en el navegador con WebGPU para permitir a usuarios separar stems sin enviar audio a un servidor, aprovechando los artefactos ONNX.
-- Investigación en separación de fuentes: comparar el rendimiento de las arquitecturas HTDemucs y RoFormer en diferentes materiales de audio, usando la API Python y los scripts de verificación.
+- Producción musical y remezclas: extraer stems limpios de una mezcla para reeditar batería o voz sin acceso a las pistas originales; el modelo procesa audio estéreo a 44,1 kHz, la frecuencia estándar de trabajo en estudio.
+- Karaoke y eliminación de voz: `melband_roformer_kim` o `bs_roformer_anvuew` aíslan la pista vocal para generar versiones instrumentales, con la ventaja de su licencia MIT en el primer caso.
+- Aplicaciones web sin servidor: los grafos ONNX permiten ejecutar la separación íntegramente en el navegador del usuario vía WebGPU, evitando subir audio a un backend y reduciendo costes de infraestructura.
+- Herramientas de muestreo y DJ: separar en tiempo casi real pistas de batería y bajo para loops o mashups, usando las variantes FP16 que reducen a la mitad la descarga.
+- Investigación en separación de fuentes: el repositorio sirve como banco de comparación entre cuatro arquitecturas bajo una misma interfaz y con verificación de integridad por SHA-256.
+- Archivado y restauración de grabaciones: aislar voces o instrumentos en material histórico mono o estéreo para su limpieza o remasterización.
+- Pipelines de accesibilidad y subtitulado musical: detectar y separar voces para transcripción automática sobre la pista vocal aislada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas comparativas como SDR (Signal-to-Distortion Ratio) o evaluaciones frente a otros modelos.
+La model card menciona que, sobre MUSDB18-HQ, los archivos FP16 y FP32 obtienen el mismo SDR, y aporta cifras de SNR de las variantes FP16 respecto a FP32 por stem: SCNet en torno a 53-74 dB, `melband_roformer_kim` 45-65 dB, `bs_roformer_sw` 15-50 dB y `bs_roformer_anvuew` unos 37 dB. Los checkpoints FP16 de HTDemucs son idénticos bit a bit a los FP32. No se publican valores absolutos de SDR, SIR ni SAR por modelo en la información disponible.
+
+| Modelo | Variante | SNR FP16 vs FP32 (por stem) | SDR en MUSDB18-HQ |
+|---|---|---|---|
+| htdemucs | fp16 | idéntico bit a bit a fp32 | no disponible |
+| scnet_small / scnet_xl_wide_v5 | fp16 | 53-74 dB | no disponible |
+| melband_roformer_kim | fp16 | 45-65 dB | no disponible |
+| bs_roformer_sw | fp16 | 15-50 dB | no disponible |
+| bs_roformer_anvuew | fp16 | ~37 dB | no disponible |
 
 ## Requisitos de hardware
 
-- No se proporcionan requisitos específicos de VRAM o GPU en la documentación del repositorio.
-- Para inferencia en Python, se recomienda una GPU con soporte CUDA para un rendimiento razonable, aunque el tamaño exacto de memoria depende del modelo y la precisión. Dado que los pesos HTDemucs se distribuyen en FP16, una GPU con al menos 4 GB de VRAM podría ser suficiente para los modelos de 4 stems, pero no hay confirmación oficial.
-- Para inferencia en navegador, la documentación advierte que se requiere memoria sustancial y que puede ser lento en dispositivos no compatibles o con poca memoria. WebGPU es necesario para un rendimiento aceptable.
-- Opciones de despliegue: API Python con la librería `unblend`, paquete npm para navegador, y ejecución de grafos ONNX con ONNX Runtime (Python o Web). No se mencionan integraciones con vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje.
+- VRAM estimada: no disponible de forma explícita; depende del checkpoint y del tamaño de segmento. El repositorio completo ocupa 20,8 GB, pero cada modelo individual es una fracción de esa cifra.
+- Las variantes FP16 de ONNX reducen a la mitad la descarga respecto a FP32, lo que sugiere requisitos de memoria moderados para modelos individuales.
+- GPU de consumo: la ejecución en navegador vía WebGPU funciona en GPUs compatibles; la computación FP16 en WebGPU requiere la extensión `shader-f16`, ausente en algunas GPUs y navegadores, en cuyo caso la biblioteca carga los archivos FP32 o recurre a WASM.
+- Despliegue en servidor: la biblioteca Python `unblend` gestiona la descarga y verificación de pesos; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Dentro del propio repositorio se pueden comparar las arquitecturas incluidas:
+| Modelo | Arquitectura | Stems | Ejecución navegador | Licencia de pesos | Disponibilidad |
+|---|---|---|---|---|---|
+| unblend (htdemucs) | HTDemucs | 4 | Sí | sin licencia | Hugging Face + GitHub |
+| unblend (melband_roformer_kim) | Mel-Band RoFormer | 2 (voz, otros) | Sí | MIT | Hugging Face + GitHub |
+| unblend (bs_roformer_anvuew) | BS-RoFormer | 2 (voz, otros) | Sí | GPL-3.0 | Hugging Face + GitHub |
+| Demucs original (Meta) | HTDemucs | 4 | No | sin licencia sobre pesos | Repositorio demucs (código MIT) |
 
-| Modelo | Stems | Licencia de pesos | Disponibilidad Python | Disponibilidad navegador |
-|---|---|---|---|---|
-| HTDemucs (4 stems) | drums, bass, other, vocals | Sin licencia explicita | Sí | Sí |
-| HTDemucs_ft (4 stems) | drums, bass, other, vocals | Sin licencia explicita | Sí | No |
-| HTDemucs_6s (6 stems) | drums, bass, other, vocals, guitar, piano | Sin licencia explicita | Sí | Sí |
-| BS-RoFormer-SW (6 stems) | bass, drums, other, vocals, guitar, piano | CC-BY-NC-SA-4.0 | Sí | Sí |
-| Mel-Band RoFormer (2 stems) | vocals, other | CC-BY-NC-SA-4.0 | Sí | Sí |
-
-Frente a alternativas externas como Spleeter (Deezer) o Open-Unmix, no se dispone de datos comparativos de rendimiento en este repositorio. La principal diferencia es la orientación a navegador y la variedad de arquitecturas, pero no se pueden establecer comparaciones cuantitativas sin benchmarks publicados.
+La comparación con alternativas externas al repositorio no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La separación de fuentes es imperfecta: puede producir bleed (fugas entre stems), artefactos o pérdida de contenido, dependiendo del material de origen y la arquitectura seleccionada.
-- Los pesos de HTDemucs no tienen una licencia explícita identificada; no se debe asumir que la licencia MIT del código se aplica a los pesos. El uso comercial puede ser riesgoso sin autorización.
-- Los pesos de BS-RoFormer y Mel-Band RoFormer están bajo CC-BY-NC-SA-4.0, lo que prohíbe el uso comercial y exige atribución y compartir bajo la misma licencia si se modifican.
-- La inferencia en navegador requiere memoria sustancial y puede ser lenta en dispositivos con soporte WebGPU limitado o poca RAM.
-- Las variantes ONNX FP16 reducen el tamaño de descarga pero no garantizan menor consumo de memoria en tiempo de ejecución, ya que ONNX Runtime puede materializar constantes FP32 al crear la sesión.
-- No se especifican datos sobre sesgos o comportamiento en idiomas, al tratarse de un modelo de audio sin componente lingüístico.
+- Licencias heterogéneas y en varios casos inexistentes: `htdemucs`, `htdemucs_ft`, `htdemucs_6s`, `bs_roformer_sw`, `scnet_small` y `scnet_xl_wide_v5` no tienen concesión de licencia identificada; no debe asumirse permiso de uso, y menos aún comercial.
+- `bs_roformer_anvuew` es GPL-3.0, con copyleft aplicado a pesos cuya validez legal no está probada; `melband_roformer_kim` es MIT.
+- Los ensamblados (`htdemucs_ft`, `roformer_vocals_ensemble`, `htdemucs_scnet_ensemble`) no pueden exportarse a ONNX y quedan restringidos a Python; además heredan los términos de cada miembro.
+- La ejecución FP16 en WebGPU depende de `shader-f16`; sin ella se degrada a FP32 o WASM, con mayor coste computacional.
+- Los grafos ONNX usan batch estático, lo que impide procesar varios segmentos en paralelo en una sola llamada.
+- Riesgo de artefactos y confusión entre instrumentos en mezclas densas o con instrumentación atípica; no se documentan métricas de sesgo ni evaluaciones fuera de MUSDB18-HQ.
+- No es un modelo de lenguaje: no genera texto, no razona y no admite instrucciones; cualquier expectativa en ese sentido es un error de uso.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validación comunitaria amplia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Ryan5453/unblend
-- Repositorio GitHub (proyecto unblend): https://github.com/Ryan5453/unblend
-- README y guía rápida de Python: https://github.com/Ryan5453/unblend/blob/main/readme.md
-- Referencia de API Python: https://github.com/Ryan5453/unblend/blob/main/api.md
-- Notas de exportación y runtime ONNX: https://github.com/Ryan5453/unblend/blob/main/onnx.md
-- Documentación del paquete npm para navegador: https://github.com/Ryan5453/unblend/blob/main/web/demucs/README.md
+- [Repositorio en Hugging Face](https://huggingface.co/Ryan5453/unblend)
+- [Repositorio GitHub del proyecto](https://github.com/Ryan5453/unblend)
+- [README y guía rápida en Python](https://github.com/Ryan5453/unblend/blob/main/readme.md)
+- [Referencia de la API Python](https://github.com/Ryan5453/unblend/blob/main/api.md)
+- [Notas de exportación ONNX y runtime](https://github.com/Ryan5453/unblend/blob/main/onnx.md)
+- [API del paquete de navegador/npm](https://github.com/Ryan5453/unblend/blob/main/web/unblend/README.md)
+- [Registro de metadatos y licencias](https://github.com/Ryan5453/unblend/blob/main/unblend/metadata.yaml)
+- [Registro de artefactos ONNX del paquete web](https://github.com/Ryan5453/unblend/blob/main/web/unblend/src/model-artifacts.ts)

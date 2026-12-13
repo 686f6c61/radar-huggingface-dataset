@@ -2,68 +2,88 @@
 
 ## Resumen
 
-Snapkitty/snapkitty-papers es un repositorio de Hugging Face que aloja documentación técnica y papers académicos del colectivo SnapKitty, centrados en matemáticas formales, demostración de teoremas y una descomposición completa del mecanismo de atención en puertas NAND. No se trata de un modelo de inteligencia artificial, sino de un conjunto de archivos PDF y fuentes LaTeX que describen resultados teóricos y arquitecturas propietarias. El repositorio fue creado en septiembre de 2026 y no registra descargas ni interacciones. Su relevancia radica en que aborda temas de vanguardia como la verificación formal de teoremas con Lean4 y la reducción de la atención a operaciones lógicas elementales, lo que podría interesar a investigadores en IA interpretable y sistemas de razonamiento automático. Sin embargo, al carecer de pesos, arquitectura o pipeline, no es un modelo desplegable.
+Snapkitty/snapkitty-papers no es un modelo de lenguaje, sino un repositorio de tipo dataset alojado en Hugging Face que recopila articulos de investigacion en matematicas formales del stack SnapKitty / SNAPKITTYWEST. Su contenido son documentos PDF y fuentes LaTeX sobre demostracion de teoremas en Lean 4, descomposicion NAND del mecanismo de atencion y computacion cuantica (compilacion de un retículo 1+1D para φ⁴). El autor es Ahmad Ali Parr, bajo la entidad Snapkitty Collective LLC.
 
-## Especificaciones técnicas
+El repositorio tiene un tamano declarado de 0.0 GB, cero descargas y cero likes en el momento de la consulta, y no expone pipeline de inferencia ni pesos. Por tanto, no dispone de arquitectura, parametros, contexto ni cuantizaciones: cualquier ficha orientada a evaluacion de modelos debe tratar este artefacto como material de referencia cientifica, no como un modelo desplegable.
+
+Su relevancia actual es acotada y de nicho: sirve como fuente primaria para quienes investigan formalizacion en Lean 4, descomposiciones booleanas de atencion o simulaciones cuanticas de retículos, y como ejemplo de publicacion con licencia AGPL-3.0 y opcion de licencia comercial propietaria.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de papers, no un modelo) |
+| Arquitectura | no disponible (no es un modelo; repositorio de PDF y LaTeX) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | sovereign-source-license-v2 |
-| Formato de pesos | no disponible (contiene PDF y LaTeX) |
+| Idiomas soportados | en (ingles) |
+| Licencia | AGPL-3.0; el paper de QFT se declara GPL-3.0-or-later (codigo CPSC-ESCL-1.0 o AGPL-3.0-only); licencia comercial propietaria disponible bajo solicitud |
+| Formato de pesos | no disponible (contenido en PDF y fuentes LaTeX) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. Este repositorio no contiene un modelo entrenado ni una arquitectura de red neuronal. Según la model card, el contenido se limita a documentos formales: un PDF sobre la descomposición NAND completa del mecanismo de atención, un quartic de GKN Boole E7, y una secuencia de teoremas (T1 a T4). No se proporcionan detalles sobre datos de entrenamiento, proceso de optimización o innovaciones técnicas en el sentido de modelos de IA. La única referencia técnica es la mención a Lean4, un asistente de demostración de teoremas, lo que sugiere que los papers podrían incluir verificaciones formales escritas en ese lenguaje.
+No aplica. El repositorio no contiene un modelo entrenado ni artefactos de pesos, sino documentacion cientifica. Los temas tecnicos que cubre son: descomposicion completa en compuertas NAND del mecanismo de atencion, el cuartico de Boole E7 en el marco GKN, una secuencia de teoremas centrales (theorem_t1 a theorem_t4) y compilacion que preserva la conservacion para un retículo 1+1D como sombra de la teoria φ⁴.
+
+No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, RLHF, DPO ni innovaciones de inferencia como decodificacion especulativa o atencion lineal, porque el objeto no es un modelo.
 
 ## Capacidades
 
-- No es un modelo de IA; no genera texto, código ni realiza inferencias.
-- El repositorio contiene documentación sobre descomposición NAND del mecanismo de atención, que podría ser útil para comprender implementaciones de bajo nivel de transformers.
-- Incluye teoremas formales (T1–T4) y un quartic de GKN Boole E7, posiblemente relacionados con álgebra booleana y lógica.
-- Los papers están en inglés y abordan matemáticas formales y demostración de teoremas con Lean4.
+- Almacenamiento y distribucion de articulos de matematicas formales en PDF y LaTeX.
+- Material de referencia sobre formalizacion y demostracion de teoremas en Lean 4.
+- Documentacion de una descomposicion NAND completa del mecanismo de atencion.
+- Documentacion del cuartico de Boole E7 (GKN) con fuente LaTeX.
+- Secuencia de teoremas centrales t1-t4 como base formal.
+- Paper sobre compilacion que preserva la conservacion en un retículo 1+1D para φ⁴, con DOI en Zenodo.
+- No soporta generacion de texto, tool calling, agentes, vision, audio ni capacidades multilingues.
 
 ## Casos de uso
 
-- Investigación en IA interpretable: los papers sobre descomposición NAND de la atención pueden servir como referencia para estudiar cómo reducir operaciones de atención a circuitos lógicos elementales, útil para hardware especializado o verificación formal.
-- Verificación formal de teoremas: los documentos que usan Lean4 pueden ser ejemplos de cómo formalizar resultados matemáticos en un asistente de pruebas, útil para la comunidad de demostración automática.
-- Estudio de arquitecturas alternativas: el quartic de GKN Boole E7 podría interesar a quienes exploran representaciones algebraicas de redes neuronales.
-- Auditoría de seguridad en IA: los papers sobre "Attention Exhaustion Attacks" (mencionados en el sitio web del colectivo) podrían informar sobre vulnerabilidades en sistemas de atención, aunque no están incluidos en este repositorio.
-- Documentación de referencia para desarrolladores de runtimes deterministas: el repositorio se enmarca en un ecosistema más amplio (SnapKitty OS) que incluye runtimes y agentes, por lo que los papers pueden contextualizar decisiones de diseño.
-- Educación avanzada en lógica y computación: los teoremas y descomposiciones pueden usarse como material didáctico en cursos de lógica matemática o arquitectura de computadores.
+- Revision bibliografica en matematicas formales: consultar los PDF para contrastar definiciones y lemas antes de formalizar en Lean 4, dado que el repositorio incluye fuentes LaTeX reutilizables.
+- Reproduccion de resultados: el paper de QFT enlaza a una pagina de release y a un DOI de Zenodo, lo que permite citar y verificar la version exacta del artefacto.
+- Auditoria de formalizaciones: usar theorem_t1 a theorem_t4 como secuencia de referencia para comprobar si una formalizacion propia respeta el orden logico declarado.
+- Investigacion sobre atencion booleana: la descomposicion NAND del mecanismo de atencion sirve como base teorica para disenos de hardware o circuitos logicos equivalentes a la atencion.
+- Docencia de posgrado: emplear los PDF y el LaTeX como material de seminario sobre teoria cuantica de campos en retículo y compilacion conservativa.
+- Integracion en pipelines de publicacion cientifica: al estar en LaTeX, los documentos pueden compilarse y versionarse en un repositorio propio, respetando AGPL-3.0 o solicitando la licencia comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Al no ser un modelo, no existen métricas de rendimiento como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No aplica: no hay inferencia ni entrenamiento asociado a este repositorio.
-- Para leer los PDFs y fuentes LaTeX solo se necesita un visor de PDF y un editor de texto.
-- Si se desea compilar los documentos LaTeX, se requiere una distribución de TeX (por ejemplo, TeX Live) y una CPU básica.
+- No aplica VRAM de inferencia: no hay pesos ni pipeline.
+- Almacenamiento: el repositorio declara 0.0 GB, por lo que cabe en cualquier disco local o en un clon de Git.
+- GPU: no se requiere GPU para consumir el contenido; solo para reproducir los experimentos descritos en los papers, cuyos requisitos no se detallan.
+- Opciones de despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI; el consumo es mediante descarga de PDF y compilacion LaTeX.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe una categoría de modelos comparable, ya que este repositorio no es un modelo de IA. Las alternativas serían otros repositorios de papers o documentación técnica, pero no son directamente comparables en términos de parámetros o rendimiento.
+| Repositorio | Tipo | Contenido | Licencia | Descargas |
+|---|---|---|---|---|
+| Snapkitty/snapkitty-papers | Dataset de investigacion | PDF y LaTeX de matematicas formales y QFT | AGPL-3.0 | 0 |
+| Snapkitty/cpsc-qft-paper | Dataset de investigacion | Paper especifico de QFT con DOI | no disponible | no disponible |
+| Snapkitty/sov-kernel-monster | Repositorio del mismo autor | no disponible | no disponible | no disponible |
+
+No se conocen alternativas comparables de terceros con el mismo contenido en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no puede ejecutarse, desplegarse ni utilizarse para tareas de generación o razonamiento.
-- La licencia sovereign-source-license-v2 es una licencia de código fuente soberano, que puede imponer restricciones específicas de uso, modificación y redistribución; se recomienda revisar sus términos antes de cualquier uso comercial.
-- El contenido está únicamente en inglés, lo que limita su accesibilidad para hispanohablantes.
-- El repositorio tiene 0 descargas y 0 likes, lo que sugiere que es un proyecto muy reciente o poco difundido; la calidad y validez de los papers no ha sido verificada por la comunidad.
-- No se proporcionan datos sobre sesgos, alucinaciones o riesgos de seguridad, ya que no es un modelo generativo.
-- La fecha de creación (2026-09-01) es futura en relación con la fecha actual, lo que podría indicar un error en los metadatos o un proyecto planificado.
+- No es un modelo: no puede usarse para inferencia, generacion ni evaluacion de capacidades.
+- Cero descargas y cero likes: no hay evidencia de validacion por parte de la comunidad.
+- Contenido unicamente en ingles; no hay version en castellano.
+- Riesgo de sesgo y alucinacion no aplica al repositorio, pero si a cualquier resumen automatico que se genere a partir de sus PDF.
+- La licencia AGPL-3.0 impone obligaciones de compartir el codigo y cubre el uso en red; el uso comercial propietario exige una licencia aparte de Snapkitty Collective LLC.
+- El paper de QFT tiene una licencia distinta (GPL-3.0-or-later) y una licencia de codigo propia (CPSC-ESCL-1.0 o AGPL-3.0-only), lo que complica la reutilizacion si se mezclan artefactos.
+- Las fechas declaradas (paper de octubre de 2026, creacion del repositorio en septiembre de 2026) son posteriores a la fecha habitual de consulta; conviene verificar su vigencia antes de citarlas.
+- No hay garantia de mantenimiento ni de versionado estable mas alla de los DOI indicados.
 
 ## Enlaces
 
-- [Repositorio Hugging Face](https://huggingface.co/Snapkitty/snapkitty-papers)
-- [Perfil de Snapkitty en Hugging Face](https://huggingface.co/Snapkitty)
-- [GitHub SNAPKITTYWEST](https://github.com/SNAPKITTYWEST)
-- [Página de investigación de SnapKitty OS](https://collectivekitty.com/papers)
-- [Dataset asociado en Hugging Face](https://huggingface.co/datasets/Snapkitty/papers)
+- Repositorio en Hugging Face: https://huggingface.co/Snapkitty/snapkitty-papers
+- Pagina de release del paper de QFT: https://huggingface.co/datasets/Snapkitty/cpsc-qft-paper
+- DOI del paper de QFT: https://doi.org/10.5281/zenodo.23287576
+- GitHub de SNAPKITTYWEST: https://github.com/SNAPKITTYWEST
+- Repositorio sov-kernel-monster: https://huggingface.co/Snapkitty/sov-kernel-monster
+- Contacto para licencia comercial: mailto:A.parr@belespritdaccord.uk

@@ -2,78 +2,100 @@
 
 ## Resumen
 
-Multi-WAM es un modelo de robótica basado en el marco RoboTwin2.0, desarrollado por el usuario Orangerl y publicado en Hugging Face. Se trata de un sistema de dos componentes: un world model (World-v12) que predice estados futuros del entorno y un action model (Action-v13) que genera comandos de control a partir de esas predicciones. El repositorio actúa como un "handoff" reproducible del experimento, incluyendo checkpoints, código de entrenamiento, métricas de evaluación y una caché de predicciones futuras de 307 GiB.
+Multi-WAM es un modelo de mundo (world model) orientado a robótica, desarrollado por el usuario Orangerl y publicado en Hugging Face bajo el identificador `Orangerl/multi-wam`. El modelo combina un componente de predicción de mundo visual ("World") con un componente de política de acción ("Action"), entrenados de forma conjunta sobre el simulador RoboTwin 2.0, con el objetivo de modelar la dinámica de escenas robóticas multi-vista y generar acciones de manipulación a partir de observaciones sincronizadas de tres cámaras.
 
-El modelo está diseñado para tareas de manipulación robótica con observaciones multi-vista, y su relevancia radica en que proporciona un punto de control completo y auditado mediante sumas de verificación (checksums) para continuar el entrenamiento o reproducir evaluaciones. El repositorio ocupa 691.1 GB e incluye múltiples versiones de checkpoints (World-v12, Action-v12, Action-v13) junto con scripts de migración y verificación. No se especifican parámetros totales, arquitectura interna ni detalles de entrenamiento más allá de los pasos de entrenamiento (25,066 para World-v12 y 23,016 para Action-v13 final).
+La arquitectura se apoya en un backbone Qwen3-VL-2B-Instruct congelado, junto con un códec de latentes visuales (también congelado) y dos módulos entrenables: World y Action. El entrenamiento se realizó sobre 50 tareas de RoboTwin 2.0, con 26.950 episodios de entrenamiento (limpios y aleatorizados), tres vistas sincronizadas, imágenes y acciones muestreadas a 20 Hz y latentes del códec a 10 Hz. El repositorio ocupa 831,3 GB, lo que refleja que contiene checkpoints completos, entornos empaquetados, vídeos de evaluación y artefactos de reproducción.
+
+El modelo es relevante en el contexto de la investigación en world models para robótica, donde se busca que un sistema aprenda simultáneamente a predecir la evolución del entorno y a actuar sobre él. No obstante, conviene subrayar que la model card es explícita sobre el estado del proyecto: se trata de un handoff de investigación reproducible, con resultados parciales, componentes incompletos (exportación v2, runtime, adaptador y equivalencia final con pesos reales de Qwen pendientes) y sin nuevos pesos, puntuaciones v2 ni ejecuciones en GPU reclamadas en la última entrega.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (basado en RoboTwin, con componentes world model y action model) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | World model híbrido: backbone Qwen3-VL-2B-Instruct congelado + códec de latentes visuales congelado + módulos World y Action entrenables |
+| Parametros totales | no disponible (no se detalla el recuento; el backbone base es Qwen3-VL-2B-Instruct) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (mixta: incluye componentes con Apache-2.0 y otros con licencias propias) |
-| Formato de pesos | checkpoints de PyTorch (formato no especificado, probablemente .pt o .ckpt) |
+| Idiomas soportados | no disponible (no se especifican; el backbone Qwen3-VL es multilingüe, pero el modelo está orientado a robótica) |
+| Licencia | other (licencia personalizada, sin detalle de términos en la información disponible) |
+| Formato de pesos | no disponible (checkpoints PyTorch; el repo incluye entornos empaquetados y artefactos de reproducción) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo. Se menciona que el entrenamiento se realizó en dos fases: un world model (World-v12) entrenado hasta el paso 25,066 y un action model (Action-v13) continuado hasta el paso 23,016. Existe un codec checkpoint (paso 125,000) que parece ser un componente necesario para el funcionamiento del sistema, posiblemente un codificador/decodificador de observaciones. El entrenamiento se realizó con un "large batch" para el world model y con una estrategia de "eval aligned" para el action model, lo que sugiere que se alinearon las evaluaciones con los datos de entrenamiento. No se mencionan técnicas como RLHF o DPO, ni el tamaño del dataset de entrenamiento. El repositorio incluye una caché de predicciones futuras de 329,522,409,844 bytes (307 GiB) que se utiliza como overlay para el action model.
+Multi-WAM se estructura como un sistema de dos cabezas entrenables sobre un backbone multimodal congelado. El backbone es Qwen3-VL-2B-Instruct, que aporta representaciones visión-lenguaje; el códec de latentes visuales (identificado como "codec step 125000") comprime las observaciones a latentes a 10 Hz. Sobre esta base se entrenan dos módulos: World, que modela la dinámica visual del entorno, y Action, que genera las acciones de manipulación. El entrenamiento conjunto se realizó sobre RoboTwin 2.0, con 50 tareas, 26.950 episodios (limpios y aleatorizados), tres vistas sincronizadas y acciones e imágenes muestreadas a 20 Hz.
+
+El entrenamiento se llevó a cabo en configuraciones de 4 y 8 GPUs. La continuación de octubre de 2026 usó 8 GPUs con batch 15 por GPU y batch global de 120. Los checkpoints históricos incluyen el paso 17.700 (8 rangos, con optimizador, scheduler, sampler y RNG), el paso 25.000 y el paso 30.181 (8 GPUs), y el checkpoint conjunto final de 4 GPUs en el paso 6.563. La evaluación oficial del paso 6.563 con entrada compatible con BGR alcanzó un 72,09 % sobre los 100 casos tarea/dominio. Un resultado anterior de bucle cerrado sobre el paso 12.531 midió 4.437/9.600 = 46,22 % sobre 96 de 100 grupos tarea-dominio completados, cifra que la propia model card advierte que no es un número completo comparable a C2C/C2R de artículo. No se documentan innovaciones como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Predicción de estados futuros del entorno (world model) a partir de observaciones multi-vista.
-- Generación de acciones de control robótico (action model) basadas en las predicciones del world model.
-- Soporte para tareas de manipulación robótica con evaluación en entornos RoboTwin.
-- Capacidad de continuar entrenamiento desde checkpoints intermedios (reanudación de entrenamiento).
-- Reproducibilidad mediante verificación de sumas de verificación (checksums) y scripts de migración.
-- No se especifican capacidades de lenguaje, visión general o tool calling.
+- Predicción de dinámica visual de escenas robóticas multi-vista (módulo World).
+- Generación de acciones de manipulación robótica a partir de observaciones sincronizadas de tres cámaras (módulo Action).
+- Modelado conjunto mundo-acción sobre el simulador RoboTwin 2.0.
+- Procesamiento de latentes visuales a 10 Hz y de imágenes/acciones a 20 Hz.
+- Aprovechamiento de las capacidades visión-lenguaje del backbone Qwen3-VL-2B-Instruct (congelado).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada del modelo.
+- Capacidades multilingües: no disponible (no se declaran).
+- Capacidades especiales (thinking mode, visión, audio): visión multi-cámara en el contexto robótico; no se declaran otras.
 
 ## Casos de uso
 
-- Investigación en world models para robótica: el modelo permite estudiar cómo los modelos del mundo pueden predecir dinámicas de entornos robóticos, útil para planificación y control basado en modelos.
-- Desarrollo de políticas de control robótico: el action model puede utilizarse para generar comandos de actuación en tareas de manipulación, como recoger y colocar objetos, en entornos simulados o reales.
-- Reproducción de experimentos científicos: al incluir checkpoints auditados y scripts de verificación, es adecuado para reproducir resultados de investigación en robótica con garantías de integridad.
-- Entrenamiento continuado: los checkpoints permiten reanudar el entrenamiento desde puntos concretos, lo que facilita experimentos de larga duración o ajustes finos sobre nuevas tareas.
-- Evaluación de modelos de mundo en entornos multi-vista: el sistema está diseñado para trabajar con observaciones desde múltiples cámaras, lo que lo hace útil para estudiar la fusión de información visual en robótica.
-- Benchmarking de arquitecturas de world models: al ser un sistema completo con métricas definidas, puede servir como referencia para comparar otras implementaciones de modelos de mundo.
+- Investigación en world models para robótica: el modelo permite estudiar cómo un sistema aprende conjuntamente a predecir la evolución visual del entorno y a generar acciones, usando RoboTwin 2.0 como banco de pruebas reproducible.
+- Manipulación robótica en simulación: sirve para entrenar y evaluar políticas de acción en 50 tareas de RoboTwin 2.0 con tres vistas sincronizadas, lo que resulta adecuado para experimentos de imitación y planificación.
+- Reproducción de experimentos: los artefactos de release (checkpoints, manifiestos, scripts de restauración, checksums y vídeos de evaluación) permiten reconstruir el pipeline y verificar resultados en un clúster con GPU NVIDIA y renderizador Vulkan.
+- Estudio de evaluación en bucle cerrado: los resultados reportados (72,09 % en el paso 6.563 y 46,22 % en el paso 12.531) permiten analizar la brecha entre evaluación parcial y benchmark completo.
+- Base para investigación en modelos multi-vista: la combinación de tres cámaras y latentes a 10 Hz es útil para estudiar representaciones espacio-temporales en robótica.
+- Docencia y formación en IA robótica: el handoff reproducible, con tests de CPU y guías de restauración, facilita que estudiantes reproduzcan un pipeline de entrenamiento conjunto mundo-acción.
+- Desarrollo de pipelines de evaluación: las herramientas de mini-eval retenidas y los scripts de verificación permiten construir flujos de evaluación controlados antes de lanzar entrenamientos completos.
 
 ## Benchmarks y rendimiento
 
-La model card reporta los siguientes resultados de evaluación:
+| Evaluación | Checkpoint | Resultado | Notas |
+|---|---|---|---|
+| Evaluación oficial completa (entrada BGR) | step 6563 (4 GPUs) | 72,09 % sobre 100 casos tarea/dominio | Resultado oficial del release 2026-11-05 |
+| Bucle cerrado | step 12531 | 4.437/9.600 = 46,22 % sobre 96/100 grupos tarea-dominio completados | La model card advierte que no es un número completo comparable a C2C/C2R |
+| Tests de CPU | release 2026-12-08 | 130 tests superados | Restauración independiente verificada |
 
-| Métrica | Resultado | Notas |
-|---|---|---|
-| 8 tareas clean/unseen | 29/64 = 45.31% | Evaluación completa sobre 8 tareas no vistas |
-| 50 tareas clean/seen (parcial) | 586/1,052 = 55.70% | Ejecución interrumpida tras 25 tareas y 1,052 episodios válidos; no es una puntuación formal |
-
-No se proporcionan comparaciones con otros modelos ni métricas estándar como MMLU o HumanEval, ya que no es un modelo de lenguaje.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card indica explícitamente que no se reclaman nuevos pesos, puntuación v2 ni ejecución en GPU en la última entrega.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 691.1 GB, lo que incluye checkpoints, cachés y código. Para inferencia o evaluación, se puede omitir la caché de acciones (307 GiB) si solo se necesita el modelo base.
-- No se especifican requisitos de VRAM ni GPUs recomendadas. Dado el tamaño de los checkpoints (el world model tiene un checkpoint de 80,000 pasos y el codec otro), se requiere hardware de alta gama, probablemente GPUs con 40 GB o más de memoria, como A100 o H100.
-- No se mencionan opciones de despliegue como vLLM u Ollama; el modelo está pensado para ejecutarse con scripts de Python y un entorno conda específico (mira-conda-env).
-- La latencia y el throughput no están documentados.
+- VRAM estimada para inferencia: no disponible de forma explícita; el backbone es Qwen3-VL-2B-Instruct, pero el sistema completo incluye códec y módulos World/Action, y el repo de 831,3 GB sugiere checkpoints y entornos empaquetados de gran tamaño.
+- GPU recomendadas: el entrenamiento documentado usó configuraciones de 4 y 8 GPUs; la evaluación single-GPU de RoboTwin se documentó en el bring-up del 2026-10-18. No se especifican modelos concretos (A100, H100, RTX 4090).
+- ¿Cabe en GPU consumer? no disponible.
+- Opciones de despliegue: el pipeline se basa en PyTorch y en un entorno conda empaquetado (`conda/envs/mira`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Requisitos adicionales: driver NVIDIA compatible y renderizador Vulkan para el entorno de evaluación.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la misma categoría (world models para robótica multi-vista). La comparativa no está disponible.
+No disponible. La información proporcionada no incluye comparaciones con otros world models para robótica ni con políticas de manipulación comparables, y no se detallan parámetros totales que permitan una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Los resultados de evaluación son parciales: la puntuación de 55.70% proviene de una ejecución interrumpida y no debe considerarse una métrica formal.
-- El repositorio no incluye los datos crudos de RoboTwin ni la caché de hidden states del world model (aproximadamente 3.1 TB), que permanecen externos. Esto limita la reproducibilidad completa fuera del entorno del autor.
-- La licencia es "other" y mixta: aunque algunos componentes (MIRA, LingBot-Vision) conservan licencias Apache-2.0, los modelos, checkpoints y datos derivados pueden tener restricciones adicionales. Es necesario revisar cada componente antes de un uso comercial.
-- No se especifican sesgos ni riesgos de alucinación, pero al ser un modelo de robótica, los errores de predicción pueden provocar comportamientos inseguros en entornos físicos.
-- El modelo no es un LLM y no tiene capacidades de lenguaje natural; su uso está restringido a tareas de robótica.
-- La documentación es escasa: no se detallan hiperparámetros, arquitectura de red, ni composición del dataset de entrenamiento.
+- Estado de investigación incompleto: la model card indica que la exportación/runtime/adaptador v2, la equivalencia final con pesos reales de Qwen y las salidas de datos limpiados siguen pendientes; no se reclaman nuevos pesos ni puntuación v2.
+- Resultados parciales: la cifra de 46,22 % corresponde a 96 de 100 grupos y a un checkpoint antiguo (step 12531); no debe tratarse como benchmark oficial completo.
+- Dependencia de datos externos: los datos crudos de RoboTwin no están empaquetados y deben descargarse por separado.
+- Compatibilidad de entrada: el checkpoint BGR del paso 6.563 no debe evaluarse con el modo de entrada RGB más reciente.
+- Licencia "other": no se detallan los términos; es imprescindible revisar las condiciones antes de cualquier uso comercial.
+- Idiomas: no se declaran capacidades multilingües; el modelo está orientado a robótica, no a texto general.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser un modelo de dinámica visual y acción, los errores se manifestarían como predicciones físicamente inconsistentes o acciones fallidas.
+- Reproducibilidad: requiere configuración de proxy y credenciales propias (SwanLab/HF); los helpers de descarga solo preservan el proxy permitido del workspace.
+- Tamaño del repo: 831,3 GB implica requisitos de almacenamiento y ancho de banda considerables para la restauración.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Orangerl/multi-wam
-- Archivos de documentación incluidos en el repositorio (sin URLs directas): `PROGRESS_20260902.md`, `EVALUATION_20260902.md`, `REPRODUCE_20260902.md`, `PACKAGE_MANIFEST.json`, `SHA256SUMS`.
-- Scripts de migración y verificación: `skills/multi-wam-migrate/scripts/restore_bundle.sh` y `verify_current_release.sh`.
+- Hugging Face: https://huggingface.co/Orangerl/multi-wam
+- Pipeline v2 (release 2026-12-08): `release-20261208/source/workspace_joint/docs/PIPELINE_V2_STATUS.md`
+- Trabajo pendiente v2: `release-20261208/source/workspace_joint/docs/V2_REMAINING_WORK.md`
+- Evidencia de decisiones (Claude): `release-20261208/source/workspace_joint/docs/CLAUDE_DECISIONS_20261208.md`
+- Instrucciones de restauración: `release-20261208/REPRODUCE.md`
+- Release histórico 2026-11-05: `release-20261105/README.md`
+- Bring-up de evaluación 2026-10-18: `PROGRESS_20261018.md`
+- Guía de progreso y reproducción 2026-10-14: `PROGRESS_20261014.md`
+- Skill de continuación: `skills/multi-wam-joint-continue/SKILL.md`
+- Manifiesto del release 2026-10-14: `release-20261014/RELEASE_MANIFEST.json`
+- Checksums: `release-20261014/SHA256SUMS`
+- Informe de progreso 2026-10-10: `PROGRESS_20261010.md`
+- Resumen histórico 2026-09-02: `PROGRESS_20260902.md`

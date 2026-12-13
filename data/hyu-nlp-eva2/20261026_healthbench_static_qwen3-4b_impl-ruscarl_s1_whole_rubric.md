@@ -2,102 +2,88 @@
 
 ## Resumen
 
-Este repositorio contiene una serie de checkpoints de un ajuste fino por aprendizaje por refuerzo (RL) sobre el modelo Qwen3-4B-Instruct-2507, orientado a la evaluación HealthBench. Lo publica el grupo HYU-NLP-EVA2 dentro de una colección de experimentos denominada "20261027-healthbench-qwen3-4b-whole-rubric-checkpoints", y el run se inició el 26 de octubre de 2026 con un objetivo declarado de 140 pasos de entrenamiento. No es un modelo listo para producción: es un artefacto de investigación que publica únicamente snapshots intermedios del entrenamiento.
+Este repositorio contiene una serie de checkpoints de un ajuste fino por aprendizaje por refuerzo (RL) sobre el modelo base Qwen/Qwen3-4B-Instruct-2507, desarrollado por el grupo HYU-NLP-EVA2. El objetivo declarado es el entrenamiento sobre HealthBench, un conjunto de evaluación de respuestas sanitarias basado en rúbricas, con una configuración de "rúbrica completa" (whole rubric) y una ejecución estática iniciada el 26 de octubre de 2026 con un objetivo de 140 pasos de entrenamiento.
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de aproximadamente 4.000 millones de parámetros con 262.144 tokens de contexto nativo y modo no-thinking, distribuido bajo licencia Apache 2.0. El prefijo "whole_rubric" y la etiqueta "healthbench" indican que la señal de recompensa del RL se construye a partir de rúbricas completas del benchmark HealthBench, un conjunto de conversaciones clínicas evaluadas con criterios escritos por médicos. El sufijo "impl-ruscarl" hace referencia a la implementación del algoritmo de RL utilizada, cuyo significado no está documentado en la model card.
+No se trata de un modelo nuevo con arquitectura propia, sino de una colección de instantáneas intermedias de un experimento de RL. Cada snapshot se publica de forma asíncrona durante el entrenamiento bajo la ruta `checkpoints/global_step_XXXXXX/` y contiene pesos en safetensors en BF16, configuración y ficheros de tokenizador. El repositorio publica únicamente checkpoints; los artefactos de entrenamiento y el estado de reanudación permanecen en el archivo local del experimento.
 
-Su relevancia es metodológica: permite inspeccionar la evolución de un modelo de 4B sometido a RL con recompensas basadas en rúbricas en el dominio sanitario, paso a paso y en BF16, algo poco habitual en publicaciones de este tipo. La información disponible es muy limitada: no hay resultados de evaluación, no se declara licencia, no se detallan idiomas ni composición del dataset de entrenamiento.
+Por tanto, la relevancia es acotada: sirve como material de estudio para investigar cómo evoluciona un modelo de 4B bajo RL orientado a rúbricas sanitarias, pero no está pensado como un modelo listo para producción. El tamaño del repositorio (2,51 TB) refleja la acumulación de múltiples checkpoints completos en BF16, no un único modelo desplegable.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, heredada del modelo base Qwen3-4B-Instruct-2507 (no verificada en la model card de este repositorio) |
-| Parámetros totales | ~4.000 millones (heredado del modelo base; no confirmado en este repositorio) |
-| Parámetros activos | no aplica (modelo denso, no es MoE) |
-| Longitud de contexto | 262.144 tokens en el modelo base; no confirmada para este fine-tune |
-| Tipos de cuantización | el repositorio publica únicamente BF16 safetensors; no hay GGUF, AWQ, GPTQ ni FP8 publicados |
-| Idiomas soportados | no disponible (el modelo base Qwen3 declara soporte de 119 idiomas) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B-Instruct-2507) |
+| Parametros totales | 4 mil millones (aprox., según modelo base) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (los checkpoints se publican en BF16) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (BF16) en subcarpetas `checkpoints/global_step_XXXXXX/` |
+| Formato de pesos | safetensors (BF16), con configuración y tokenizador |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-4B-Instruct-2507: un transformer denso con atención de grupos de consultas (GQA), 36 capas, dimensión oculta de 2.560 y 32 cabezas de atención con 8 cabezas KV, lo que da un coste de caché KV de aproximadamente 144 KiB por token en BF16 (2 × 36 capas × 8 cabezas × 128 dimensiones × 2 bytes). El modelo base está entrenado en modo no-thinking y cubre 262.144 tokens de contexto. El ajuste fino de este repositorio no modifica la arquitectura, solo los pesos.
+La arquitectura subyacente es la del modelo Qwen3-4B-Instruct-2507, un transformer decoder-only denso de aproximadamente 4 mil millones de parámetros. Sobre esa base, el experimento aplica un proceso de ajuste fino mediante aprendizaje por refuerzo orientado a HealthBench, un benchmark sanitario que evalúa respuestas mediante rúbricas ponderadas en lugar de una única respuesta de referencia. La variante "whole rubric" indica que la señal de recompensa se construye a partir de la rúbrica completa de cada ejemplo.
 
-El entrenamiento consiste en RL sobre HealthBench con recompensa derivada de la rúbrica completa ("whole rubric"). La model card no especifica el algoritmo exacto (el identificador `impl-ruscarl` no está documentado), ni el volumen de prompts, ni la composición del dataset, ni si hubo fases previas de SFT o DPO. Se desconoce también el hiperparámetro de KL, la tasa de aprendizaje y el tamaño de lote. El run se lanzó el 2026-10-26 con un objetivo de 140 pasos y los checkpoints se suben de forma asíncrona durante el entrenamiento, por lo que la colección puede contener snapshots parciales o incompletos. Los estados de reanudación y las salidas de entrenamiento no se publican.
+La información disponible no detalla el algoritmo de RL empleado, la composición del dataset de entrenamiento, el número de tokens procesados ni si hubo etapas previas de SFT o DPO. Tampoco se especifican innovaciones técnicas adicionales más allá del propio esquema de recompensa basado en rúbricas. El entrenamiento se describe como una ejecución estática con objetivo de 140 pasos, y los checkpoints se suben de forma asíncrona, lo que sugiere un seguimiento de la curva de aprendizaje paso a paso más que la publicación de un modelo final consolidado.
 
 ## Capacidades
 
-- Generación de texto conversacional en el dominio sanitario: respuestas a preguntas clínicas, explicaciones fisiopatológicas y planes de cuidado genéricos, condicionadas por el RL sobre rúbricas de HealthBench.
-- Razonamiento clínico estructurado: al entrenarse contra rúbricas que puntúan criterios explícitos, el modelo tiende a producir respuestas organizadas por puntos de evaluación.
-- Herencia de las capacidades del modelo base: generación de código, matemáticas, resumen y extracción de información, aunque el RL puede haber degradado parcialmente estas habilidades (no hay evaluación publicada).
-- Multilingüismo: potencialmente heredado de Qwen3 (119 idiomas declarados), pero sin verificación en este fine-tune; el entrenamiento con HealthBench es predominantemente en inglés.
-- Sin modo thinking: el modelo base es la variante Instruct-2507, que no genera cadenas de razonamiento explícitas antes de responder.
-- Soporte de tool calling y function calling: heredado del formato de plantilla de chat de Qwen3, no verificado tras el RL.
-- No se declaran capacidades de visión, audio ni otras modalidades.
+- Generación de texto: capacidad heredada del modelo base Qwen3-4B-Instruct-2507.
+- Razonamiento y respuesta a preguntas: el ajuste RL se orienta a mejorar la calidad de respuestas evaluadas por rúbrica en el dominio sanitario.
+- Seguimiento de criterios tipo rúbrica: el entrenamiento con "whole rubric" busca alinear las respuestas con múltiples criterios ponderados simultáneamente.
+- Tool calling / function calling: no disponible en la información proporcionada (aunque el modelo base podría soportarlo, no se confirma para estos checkpoints).
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Investigación en RL con recompensas basadas en rúbricas: comparar los checkpoints `global_step_000011`, `000022`, etc. para estudiar cómo evoluciona la puntuación HealthBench a lo largo del entrenamiento y detectar reward hacking o colapso de formato.
-- Reproducción de experimentos: el repositorio permite cargar un paso concreto con `subfolder=` y evaluar la curva de aprendizaje sin reentrenar, útil para trabajos de ablación sobre funciones de recompensa.
-- Prototipado de asistentes de educación médica: generar explicaciones para estudiantes de medicina y filtrar después con revisión humana, aprovechando el formato estructurado inducido por las rúbricas.
-- Evaluación comparativa de modelos pequeños en salud: usar este checkpoint como línea base de 4B frente a modelos mayores en tareas de triaje o anamnesis simulada, con contexto de hasta 262K tokens si se confirma.
-- Generación de resúmenes de notas clínicas sintéticas: el contexto largo del modelo base permite procesar historiales extensos en una sola pasada, siempre sobre datos anonimizados o ficticios.
-- Estudio de sesgos y seguridad en modelos sanitarios: analizar si el RL sobre rúbricas incrementa la verbosidad, la sumisión a premisas erróneas del usuario o la confianza excesiva en recomendaciones.
-- Fine-tuning posterior como punto de partida: al estar en BF16 y con la configuración y el tokenizer incluidos por checkpoint, sirve como inicialización para SFT específico de dominio.
+- Investigación en RL para dominios sanitarios: los checkpoints permiten analizar cómo evoluciona la calidad de las respuestas a lo largo de los pasos de entrenamiento, comparando snapshots intermedios frente al modelo base.
+- Evaluación de metodologías de recompensa por rúbrica: útil para estudiar el efecto de la señal "whole rubric" frente a esquemas de recompensa más simples en tareas de QA clínico.
+- Reproducibilidad de experimentos: al publicarse cada `global_step_XXXXXX` con configuración y tokenizador, se facilita la replicación y el análisis de trayectorias de entrenamiento.
+- Estudio de alineación en modelos pequeños: un modelo de 4B permite experimentar con RL en hardware asequible y comparar dinámicas con modelos de mayor escala.
+- Docencia y formación: sirve como ejemplo práctico de publicación de checkpoints intermedios y de flujos de trabajo con `transformers` y subcarpetas por paso.
+- Base para experimentos derivados: un investigador podría partir de un checkpoint intermedio concreto para continuar el ajuste en otra dirección, siempre que la licencia del modelo base lo permita.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-| Benchmark | Resultado |
-|---|---|
-| HealthBench (rúbrica completa) | no disponible |
-| MMLU | no disponible |
-| HumanEval | no disponible |
-| GSM8K | no disponible |
-
-La model card no incluye métricas del run, ni curvas de recompensa, ni comparación con el modelo base. Cualquier cifra atribuida a este repositorio sería especulativa.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente menciona que el entrenamiento se evalúa sobre HealthBench, pero no incluye métricas, puntuaciones ni comparaciones numéricas.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en BF16: aproximadamente 8 GB solo de pesos; en la práctica 10-12 GB con overhead de runtime y caché KV corta.
-- VRAM en 8 bits: en torno a 4-5 GB de pesos. En 4 bits (Q4_K_M): aproximadamente 2,5-3 GB, más caché KV.
-- Caché KV: ~144 KiB por token en BF16, es decir ~4,7 GB para 32.000 tokens y ~37 GB para 262.144 tokens. El contexto completo exige GPUs de 80 GB o atención con memoria eficiente.
-- GPU recomendadas: A100 40/80 GB o H100 para contexto largo y batched serving; RTX 4090 (24 GB) para BF16 con contextos de hasta ~32K-64K; RTX 3090 (24 GB) equivalente.
-- Consumer GPU: sí. RTX 4090/3090 en BF16 con contexto moderado; RTX 4060 Ti 16 GB, RTX 4070 Ti o RTX 3060 12 GB en cuantización de 8 o 4 bits.
-- Despliegue: `transformers` es la vía documentada por el autor (cargando el `subfolder` del checkpoint). También son viables vLLM, TGI o SGLang apuntando al snapshot; para llama.cpp u Ollama sería necesario convertir a GGUF, ya que el repositorio no publica cuantizaciones.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tokens por segundo.
-- Nota de descarga: al ser un repositorio multi-checkpoint, un `git clone` completo descarga todos los snapshots BF16; conviene usar `snapshot_download` con `allow_patterns` para traer solo el paso deseado.
+- VRAM estimada para inferencia en BF16: en torno a 8-9 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, unos 10-12 GB para contextos moderados.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 5-6 GB.
+- VRAM estimada en cuantización de 4 bits: aproximadamente 3-4 GB.
+- GPU recomendadas: A100, H100 o L40S para cargas concurrentes; RTX 4090, RTX 4080 o RTX 3090 para uso individual en BF16.
+- GPU de consumo: cabe en GPUs consumer con 12 GB o más en BF16; con cuantización de 4 bits puede ejecutarse en GPUs de 6-8 GB.
+- Opciones de despliegue: `transformers` (soporte nativo con subcarpeta por checkpoint), vLLM y TGI para servir checkpoints convertidos, llama.cpp u Ollama si se generan versiones GGUF (no publicadas en el repositorio).
+- Latencia y throughput: no disponibles; dependen del checkpoint, del hardware y del backend. El tamaño del repositorio (2,51 TB) implica descargas muy pesadas si se clona completo; conviene descargar solo la subcarpeta del paso deseado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Este modelo (HYU-NLP-EVA2) | ~4B | no confirmado (base: 262.144) | no disponible | RL sobre HealthBench con rúbrica completa; checkpoints de investigación |
-| Qwen3-4B-Instruct-2507 | ~4B | 262.144 | Apache 2.0 | Generalista, modo no-thinking, 119 idiomas |
-| Qwen3-4B-Thinking-2507 | ~4B | 262.144 | Apache 2.0 | Razonamiento con modo thinking explícito |
-| MedGemma-4B-IT | ~4B | 128.000 | Health AI Developer Foundations | Multimodal médico (texto e imagen) |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este repositorio (checkpoints RL sobre Qwen3-4B) | ~4B | no disponible | RL con rúbricas HealthBench | no disponible | Checkpoints intermedios en HF |
+| Qwen/Qwen3-4B-Instruct-2507 | ~4B | no disponible en esta ficha | Modelo instructivo generalista | según modelo base | Modelo consolidado en HF |
+| Otros modelos de ~4B orientados a dominio sanitario | no disponible | no disponible | Ajuste supervisado o RL | variable | variable |
 
-Frente al modelo base, este fine-tune cambia únicamente la distribución de comportamiento hacia respuestas puntuables por rúbricas HealthBench, con el coste potencial de perder generalidad y de arrastrar los sesgos de la función de recompensa. Frente a MedGemma-4B-IT, carece de modalidad de imagen y de validación clínica publicada, pero conserva un contexto cuatro veces mayor y una licencia base permisiva (aunque la licencia efectiva de este repositorio no está declarada).
+La comparación cuantitativa con alternativas no es posible con la información disponible, ya que no se publican métricas de rendimiento ni detalles de contexto para estos checkpoints.
 
 ## Limitaciones y advertencias
 
-- No es un producto sanitario: no hay validación clínica, ni regulación como dispositivo médico, ni evaluación de seguridad publicada. No debe usarse para decisiones diagnósticas o terapéuticas.
-- Licencia no declarada: la ausencia de campo de licencia impide determinar si el uso comercial es admisible. El modelo base es Apache 2.0, pero el autor no confirma que los pesos derivados hereden esa licencia.
-- Riesgo de reward hacking: el RL sobre rúbricas explícitas puede favorecer respuestas que "marcan casillas" (listas largas, jerga, cobertura superficial de cada criterio) sin mejorar la corrección factual.
-- Alucinación: en dominio sanitario el riesgo es crítico; el modelo base ya puede inventar dosis, interacciones o referencias, y el RL no introduce verificación factual.
-- Idiomas no declarados: es probable que el entrenamiento con HealthBench (inglés) degrade el rendimiento en castellano respecto al modelo base; no hay datos al respecto.
-- Checkpoints incompletos: la subida asíncrona implica que algunos pasos pueden faltar, estar truncados o no corresponder al estado final del run de 140 pasos.
-- Sin datos de entrenamiento: se desconocen el dataset, el algoritmo exacto y los hiperparámetros, lo que dificulta la reproducibilidad y la auditoría.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso externo ni de revisión por terceros.
-- Formato de chat: al ser un fine-tune de Qwen3-Instruct, requiere aplicar la plantilla de chat correspondiente; un uso en completion cruda degrada la calidad.
+- No es un modelo final: son checkpoints intermedios de un experimento en curso, sin garantía de calidad consolidada.
+- Licencia no especificada: la ficha no indica licencia, por lo que el uso comercial queda sujeto a verificar la licencia del modelo base Qwen3-4B-Instruct-2507 y a la ambigüedad de este repositorio.
+- Riesgo de alucinación: al tratarse de un modelo de 4B ajustado para QA sanitario, puede generar respuestas plausibles pero incorrectas; no debe usarse como fuente clínica sin supervisión experta.
+- Sesgos: no se documentan evaluaciones de sesgo; el dominio sanitario es sensible a sesgos demográficos y culturales.
+- Idiomas: no se especifican idiomas soportados; se desconoce el comportamiento multilingüe de estos checkpoints.
+- Contexto: la longitud de contexto no está confirmada en la información disponible.
+- Tamaño del repositorio: 2,51 TB dificulta la descarga completa; es necesario seleccionar subcarpetas concretas.
+- Ausencia de benchmarks: no hay evidencia numérica de mejora frente al modelo base.
+- Uso clínico: no apto para diagnóstico, tratamiento ni decisiones médicas sin validación adicional y supervisión profesional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HYU-NLP-EVA2/20261026_healthbench_static_qwen3-4b_impl-ruscarl_s1_whole_rubric
+- Repositorio en Hugging Face: https://huggingface.co/HYU-NLP-EVA2/20261026_healthbench_static_qwen3-4b_impl-ruscarl_s1_whole_rubric
 - Colección de checkpoints del experimento: https://huggingface.co/collections/HYU-NLP-EVA2/20261027-healthbench-qwen3-4b-whole-rubric-checkpoints-6adf7376f6a303d66d82d8a0
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-
-No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información disponible.

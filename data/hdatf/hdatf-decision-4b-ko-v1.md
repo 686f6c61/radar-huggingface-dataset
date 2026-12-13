@@ -2,124 +2,104 @@
 
 ## Resumen
 
-hdatf-Decision-4B-ko-v1 es un modelo de decisión de 4B parámetros desarrollado por Hdatf, especializado en tareas de juicio y clasificación en coreano. A diferencia de un modelo generativo convencional, no produce texto libre: recibe una situación descrita en texto (y hasta cuatro imágenes) junto con un conjunto de opciones, y devuelve una distribución de probabilidad sobre esas opciones. Está afinado a partir de Adjudex-4B v7 (que a su vez se construye sobre Qwen3.5-4B) mediante tres ejecuciones LoRA de rango 16 que se promedian y fusionan.
+hdatf-Decision-4B-ko-v1 es un modelo de decisión de 4B parámetros desarrollado por LabChin, el equipo de investigación de HDATF (Hyundai ATF), y publicado el 4 de diciembre de 2026. No es un modelo generativo al uso: en lugar de producir texto libre, recibe una situación (texto e imágenes, hasta cuatro por petición) junto con un conjunto de opciones y devuelve una distribución de probabilidad sobre ellas. Está afinado mediante LoRA sobre Adjudex-4B v7, que a su vez se construye sobre Qwen3.5-4B.
 
-El modelo cubre tres modalidades de decisión: elección múltiple (hasta 255 opciones), sí/no y puntuación en escalas de 2 a 10 niveles. Su relevancia práctica está en tareas de enrutamiento, triaje, moderación, evaluación automática (LLM-as-a-judge) y verificación de respuesta en RAG, donde se necesita una probabilidad calibrada en lugar de una generación abierta.
+Su relevancia reside en la especialización: cubre tres tipos de pregunta (elección múltiple con hasta 255 opciones, sí/no y puntuación en escalas de 2 a 10 niveles) y está optimizado para el idioma coreano, un nicho con pocos modelos dedicados. Con 4.539.265.536 parámetros y pesos BF16 de aproximadamente 9,1 GB, ocupa un segmento de tamaño contenido que permite desplegarlo en GPUs de gama alta para consumidores.
 
-Declara una puntuación de 72,02 sobre las 82.452 preguntas del Korean Jev Decision Index v0.2 con el `score.py` oficial, superando según el autor a diez modelos de decisión coreanos públicos comparados en las mismas condiciones. El modelo tiene 4.539.265.536 parámetros y se distribuye bajo licencia Apache 2.0.
+El modelo se posiciona como componente de evaluación y enrutamiento (llm-as-a-judge, clasificación zero-shot) más que como asistente conversacional. Su licencia Apache 2.0 y la conservación del NOTICE del modelo base facilitan su integración en producción, aunque el autor advierte de que no se han publicado mediciones de latencia, memoria de inferencia ni versiones cuantizadas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen3.5-4B, vía Adjudex-4B v7), con adaptadores LoRA fusionados |
-| Parámetros totales | 4.539.265.536 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | coreano (ko), inglés (en) |
+| Arquitectura | Transformer multimodal basada en Qwen3.5-4B (modelo base Adjudex-4B v7), con adaptador LoRA para coreano |
+| Parametros totales | 4.539.265.536 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens en la configuración; el servidor incluido acepta hasta 8.192 tokens por pregunta y rechaza entradas mayores sin truncar |
+| Tipos de cuantizacion | no disponible; solo se publican pesos BF16 (no hay GGUF, 4-bit ni 8-bit) |
+| Idiomas soportados | coreano (ko) e inglés (en) |
 | Licencia | Apache 2.0 (con NOTICE del modelo base) |
-| Formato de pesos | safetensors |
-| Pipeline | zero-shot-classification |
-| Modalidad de entrada | texto + hasta 4 imágenes (PNG, JPEG, WEBP) |
-| Salida | distribución de probabilidad sobre opciones (no genera texto) |
-| Tamaño del repositorio | 9,1 GB |
+| Formato de pesos | safetensors (BF16, ~9,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Adjudex-4B v7, un ajuste de Qwen3.5-4B, y se entrena con tres ejecuciones independientes de LoRA de rango 16 (semillas 21, 22 y 23) sobre datos de decisión en coreano; los adaptadores resultantes se promedian y se fusionan en los pesos base. La temperatura de probabilidad aplicada a la salida es de 2,5324. El modelo no genera texto: la cabeza de decisión produce una probabilidad por cada opción presentada.
+El modelo parte de Adjudex-4B v7, un modelo construido sobre Qwen3.5-4B, y añade un ajuste LoRA con datos de decisión en coreano. Mantiene intacto el codificador de imágenes del modelo base: según la model card, los hashes de los 297 tensores del codificador coinciden con los del original. La entrada admite texto e imágenes en formato PNG, JPEG o WEBP como data URLs, con límites de 8 MB y 16 millones de píxeles por imagen; el servidor reescala cada imagen a un recuento total de píxeles entre 256×256 y 2048×2048.
 
-Los datos de entrenamiento provienen de conjuntos coreanos como skt/kobest_v1, KorQuAD/squad_kor_v1, klue/klue, miracl/miracl y e9t/nsmc, según los metadatos de la model card. No se especifica el número de tokens de entrenamiento ni la composición exacta del dataset. El repositorio no incluye texto de entrenamiento, solo pesos y resultados de evaluación. La inferencia debe realizarse con el código original incluido en `source/src/autojev`.
+El entrenamiento en coreano utilizó secuencias de hasta 3.072 tokens y se apoyó en conjuntos de datos como skt/kobest_v1, KorQuAD/squad_kor_v1, klue/klue, miracl/miracl y e9t/nsmc. La innovación principal no está en la arquitectura sino en la interfaz de salida: el modelo no genera texto, sino una probabilidad por opción, lo que lo convierte en un clasificador de decisiones calibrado. La model card no detalla el volumen total de tokens de entrenamiento ni si se aplicaron fases de RLHF o DPO.
 
 ## Capacidades
 
-- Decisión de elección múltiple con hasta 255 opciones, devolviendo una probabilidad por opción.
-- Decisión binaria sí/no (`noul`).
-- Puntuación en escalas de 2 a 10 niveles (`score`).
-- Entrada multimodal: acepta hasta cuatro imágenes junto con el texto de la situación.
-- Juicio automático estilo LLM-as-a-judge sobre respuestas candidatas.
-- Clasificación zero-shot y reranking de candidatos.
-- Comprensión de coreano e inglés (el inglés se mantiene respecto al modelo base).
-- No soporta generación de texto libre, tool calling ni razonamiento multi-paso en el sentido de un modelo generativo; su función es exclusivamente emitir probabilidades sobre opciones dadas.
+- Decisión sobre opciones múltiples: hasta 255 alternativas por consulta, con una probabilidad asignada a cada una.
+- Preguntas de sí/no (tipo "noul") con salida probabilística.
+- Puntuación en escalas de 2 a 10 niveles (tipo "score").
+- Entrada multimodal: texto más hasta cuatro imágenes por petición.
+- Clasificación zero-shot mediante la pipeline declarada.
+- Evaluación como juez (llm-as-a-judge) y enrutamiento de decisiones.
+- Capacidades multilingües limitadas a coreano e inglés.
+- No genera texto libre: su salida es exclusivamente una distribución de probabilidad sobre las opciones.
 
 ## Casos de uso
 
-- Reranking de candidatos de búsqueda por embeddings: dado un conjunto de documentos recuperados y una consulta, el modelo asigna probabilidad a cada candidato y permite reordenarlos; el área de recuperación (MIRACL coreano) subió de 56,74 en el modelo base a 67,92. El repositorio incluye `examples/rerank.py`.
-- Verificación de respuesta en RAG: se presenta la pregunta y la respuesta generada como opciones sí/no para decidir si la respuesta es contestable con el contexto recuperado.
-- Triaje y enrutamiento de consultas: clasificar una consulta entrante entre un conjunto acotado de departamentos o intenciones devolviendo la opción más probable.
-- Moderación de contenido: evaluar textos o imágenes contra categorías predefinidas mediante decisión de elección múltiple o puntuación.
-- Evaluación automática de respuestas (LLM-as-a-judge): comparar varias respuestas candidatas y seleccionar la preferida mediante probabilidad sobre opciones.
-- Detección de duplicados en wikis o bases documentales: decidir si dos entradas son equivalentes mediante una pregunta sí/no.
-- Selección de relaciones en ontologías: elegir la relación correcta entre entidades a partir de un conjunto cerrado de opciones.
-- Clasificación de sentimiento y temas sobre reseñas coreanas (NSMC), con decisión de elección múltiple.
+- Moderación y clasificación de contenido en coreano: el modelo puede recibir un texto y un conjunto de etiquetas de política y devolver la probabilidad de cada una, lo que permite fijar umbrales de revisión humana de forma explícita.
+- Enrutamiento de consultas en atención al cliente: dada una pregunta y una lista de departamentos o intenciones, devuelve la distribución de probabilidad sobre cada categoría, integrable en un sistema de triaje previo a un modelo generativo.
+- Evaluación automática de respuestas (llm-as-a-judge): con la escala de 2 a 10 niveles, puede puntuar la calidad de salidas de otros modelos en pipelines de evaluación continua.
+- Verificación de imágenes con pregunta binaria: al aceptar hasta cuatro imágenes, sirve para tareas de sí/no sobre capturas, documentos escaneados o fotografías, siempre que la decisión se formule como elección entre opciones.
+- Análisis de encuestas y datos etiquetados: la salida probabilística y las métricas de calibración publicadas (ECE 0,0304 en Typed Decisions) lo hacen adecuado para agregar decisiones con incertidumbre cuantificada.
+- Filtrado previo en sistemas RAG: clasificar si un fragmento recuperado responde a la consulta (sí/no) antes de pasarlo a un generador, reduciendo coste y alucinaciones en la etapa final.
+- Investigación en decisión multimodal en coreano: su condición de modelo especializado y de licencia abierta permite reproducir y comparar experimentos sobre los índices Korean Jev Decision Index y Decision Index.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados de forma independiente):
+| Benchmark | Métrica | Valor | Notas |
+|---|---|---|---|
+| Korean Jev Decision Index v0.2 | score (score.py oficial) | 72,02 | 82.452 preguntas; verificado: no |
+| Decision Index 0.3 (suite pública) | score (kit oficial) | 67,63 | 140.178 preguntas; 30 rechazadas por superar 8.192 tokens y contadas como error; verificado: no |
+| Typed Decisions (test, 400 casos / 2.000 decisiones) | exactitud | 0,6905 | Puesto 33 de 50 modelos en la tabla zero-shot |
+| Typed Decisions | KL | 0,1993 | Menor es mejor |
+| Typed Decisions | Brier | 0,1053 | Menor es mejor |
+| Typed Decisions | ECE | 0,0304 | Menor es mejor |
 
-| Benchmark | Métrica | Resultado |
-|---|---|---|
-| Korean Jev Decision Index v0.2 (82.452 ítems) | score oficial `score.py` | 72,02 |
-| Korean Jev Decision Index v0.2 (muestra 2.102 ítems) | score | 72,53 |
-| Área conocimiento y razonamiento (muestra) | score | 57,81 |
-| Área comprensión del lenguaje (muestra) | score | 71,27 |
-| Área recuperación y clasificación (muestra) | score | 71,03 |
-| Área uso de herramientas (muestra) | score | 99,28 |
-| Área preferencia de respuesta (muestra) | score | 68,00 |
-| RTP-LX (toxicidad) | accuracy | 39,0 (base: 44,4) |
-| KMMLU | accuracy | 59,2 (base: 59,7) |
-| JevBench inglés (231 ítems) | aciertos | 192 vs 192 (igual que base) |
-
-Comparativa declarada en la model card (muestra de 2.102 ítems):
-
-| Modelo | Índice muestra | Índice completo | Conocimiento | Lenguaje | Recuperación | Herramientas | Preferencia |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Claude Fable 5.2 (thinking: high) | 82,68 | no medido | 97,59 | 78,04 | 55,63 | 100,00 | 78,67 |
-| Claude Opus 5.5 (thinking: high) | 82,38 | no medido | 97,05 | 75,75 | 53,34 | 99,74 | 88,00 |
-| GPT-6 Astra (reasoning: high) | 80,71 | no medido | 97,29 | 71,62 | 51,14 | 100,00 | 85,33 |
-| hdatf-Decision-4B-ko-v1 | 72,53 | 72,02 | 57,81 | 71,27 | 71,03 | 99,28 | 68,00 |
-| Jev 1.14 (API TypeSafe) | 68,02 | 67,75 | 60,28 | 66,29 | 45,06 | 100,00 | 80,00 |
-
-El autor indica que la comparación con modelos de propósito general no permite ordenarlos entre sí por el tamaño de la muestra (diferencias de 0,30 a 1,97 puntos, dentro del margen de la muestra). Los archivos de predicciones y los resultados del `score.py` oficial están en el directorio `eval/` del repositorio de GitHub para permitir la reproducción.
+El autor señala que en Decision Index 0.3 el modelo queda 0,38 puntos por debajo de su modelo base Adjudex-4B v7 (68,01), y que supera a diez modelos de decisión públicos coreanos comparados con las mismas preguntas, el mismo código de corrección y la misma GPU. No hay resultados publicados de benchmarks de visión.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 4,54B parámetros en safetensors, en FP16 requiere aproximadamente 9 GB de pesos, y en cuantización de 8 bits o 4 bits bajaría de forma proporcional (estimación orientativa, no declarada por el autor).
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU de consumo: probablemente en modelos con 12 GB o más en FP16 y en 8 GB con cuantización, aunque el dato no está confirmado por el autor.
-- Opciones de despliegue: el autor indica servir el modelo con el código original de `source/src/autojev`. No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI, dado que la salida no es texto generativo sino probabilidades.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no medida por el autor; los pesos BF16 ocupan 9.078.531.072 bytes (~9,1 GB), por lo que se necesita al menos esa cifra más el espacio de activaciones y del codificador de imágenes.
+- GPU recomendadas: el autor solo documenta el entorno de evaluación, una partición MIG 1g.45gb de una NVIDIA B200 en BF16. Las especificaciones mínimas no se han medido.
+- GPU de consumo: no confirmado; por tamaño de pesos, una GPU con 16 GB o más podría alojar los pesos BF16, pero no hay validación publicada.
+- Opciones de despliegue: el repositorio incluye un servidor HTTP propio (source/src/autojev). No se ha publicado integración con vLLM, llama.cpp, Ollama o TGI, ni versiones GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Índice Jev (completo) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hdatf-Decision-4B-ko-v1 | 4,54B | no disponible | 72,02 | Apache 2.0 | Hugging Face |
-| Adjudex-4B v7 (modelo base) | ~4B | no disponible | +4,39 puntos por debajo según bootstrap | no disponible | Hugging Face |
-| nari-decision-9b | 9B | no disponible | +6,71 puntos por debajo según bootstrap | no disponible | no disponible |
-| Jev 1.14 (TypeSafe) | no disponible | no disponible | 67,75 | propietaria (API) | API OpenRouter |
+| hdatf-Decision-4B-ko-v1 | 4,54B | 262.144 (servidor: 8.192) | Decisión probabilística multimodal, coreano | Apache 2.0 | Pesos safetensors en HF |
+| Adjudex-4B v7 (modelo base) | ~4B | no disponible | Decisión, multilingüe | no disponible | HF (newsbang/adjudex-4b-v7) |
+| Qwen3.5-4B (raíz) | ~4B | no disponible | Generación multimodal | no disponible | HF |
+| Modelos de decisión públicos coreanos (10 comparados) | no disponible | no disponible | Decisión | no disponible | no disponible |
 
-El autor declara superar a diez modelos de decisión coreanos públicos comparados con el mismo conjunto de ítems, el mismo `score.py` y la misma GPU. Los intervalos de confianza del bootstrap por conglomerados pareado indican +4,39 puntos sobre Adjudex-4B v7 (IC 95%: +3,40 a +5,44) y +6,71 sobre nari-decision-9b (IC 95%: +5,51 a +7,83) en la versión previa a la temperatura.
+La comparación cuantitativa disponible se limita al índice coreano: el modelo supera a los diez modelos públicos coreanos de decisión evaluados con el mismo protocolo, y queda 0,38 puntos por debajo de Adjudex-4B v7 en el índice global.
 
 ## Limitaciones y advertencias
 
-- No genera texto libre: solo emite probabilidades sobre opciones proporcionadas, lo que limita su uso a tareas de clasificación y decisión.
-- El rendimiento en juicio de toxicidad (RTP-LX) cae de 44,4 a 39,0 respecto al modelo base.
-- KMMLU baja ligeramente, de 59,7 a 59,2, respecto al modelo base.
-- El juicio sobre imágenes no se ha evaluado en ningún benchmark coreano, por lo que su calidad multimodal es incierta.
-- El benchmark no tiene leaderboard oficial y no hay resultados de rescoring por terceros; la puntuación de 72,02 está declarada por el autor y no verificada de forma independiente.
-- Los resultados en modelos de propósito general (Claude, GPT) proceden de una muestra de 2.102 ítems y no permiten establecer un ranking fiable frente a ellos.
-- El modelo está optimizado para coreano; el inglés se mantiene pero no se mejora, y otros idiomas no están soportados de forma declarada.
-- La licencia Apache 2.0 exige conservar el NOTICE del modelo base; deben revisarse las licencias de los datasets de entrenamiento para uso comercial.
-- La longitud de contexto no está documentada, lo que dificulta planificar entradas largas en producción.
-- El despliegue requiere el código propietario `autojev`; no se garantiza compatibilidad con los runners estándar de inferencia.
+- No genera texto libre; cualquier caso de uso que requiera respuestas redactadas necesita un modelo generativo adicional.
+- El contexto efectivo del servidor incluido es de 8.192 tokens, muy por debajo del límite de configuración de 262.144; las entradas más largas se rechazan y, en la evaluación global, se contabilizaron como errores.
+- El rendimiento en visión no está medido: no hay puntuación en Vision Decision Index ni en pruebas de imagen equivalentes.
+- Solo se publican pesos BF16; no hay cuantizaciones, por lo que el ahorro de memoria vía 4-bit u 8-bit no está validado y podría degradar la calibración.
+- Los resultados de benchmarks están marcados como no verificados (verified: false) y proceden del propio autor.
+- El soporte de idiomas se limita a coreano e inglés; el rendimiento fuera de esos idiomas no está documentado.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de calibración: las probabilidades pueden estar mal calibradas en dominios alejados de los datos de entrenamiento.
+- Sesgos: la model card no documenta análisis de sesgo; al entrenarse con corpus coreanos (KLUE, KorQuAD, NSMC, MIRACL), puede heredar sesgos de esas fuentes.
+- La licencia Apache 2.0 permite uso comercial, pero debe conservarse el NOTICE del modelo base; conviene revisar las condiciones de Adjudex-4B v7 y Qwen3.5-4B.
+- No hay inferencia alojada en Hugging Face: el despliegue exige descargar los pesos y ejecutar el servidor propio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Hdatf/hdatf-Decision-4B-ko-v1
-- Repositorio GitHub con predicciones y evaluación: https://github.com/hdatf-admin/hdatf-Decision-4B-ko-v1
-- Modelo base Adjudex-4B v7: https://huggingface.co/newsbang/adjudex-4b-v7
-- Benchmark Korean Jev Decision Index v0.2: https://huggingface.co/datasets/bzantium/korean-jev-decision-index
+- Modelo en Hugging Face: https://huggingface.co/Hdatf/hdatf-Decision-4B-ko-v1
+- Modelo base: https://huggingface.co/newsbang/adjudex-4b-v7
+- Resultados del Decision Index: https://huggingface.co/datasets/Hdatf/decision-index-results/tree/main/runs/hdatf-decision-4b-ko-v1
+- Korean Jev Decision Index: https://huggingface.co/datasets/bzantium/korean-jev-decision-index
+- Decision Index 0.3 (leaderboard): https://huggingface.co/datasets/multimodalart/decision-index-leaderboard
 - Dataset skt/kobest_v1: https://huggingface.co/datasets/skt/kobest_v1
 - Dataset KorQuAD/squad_kor_v1: https://huggingface.co/datasets/KorQuAD/squad_kor_v1
 - Dataset klue/klue: https://huggingface.co/datasets/klue/klue

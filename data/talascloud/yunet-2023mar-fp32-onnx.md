@@ -2,85 +2,88 @@
 
 ## Resumen
 
-YuNet-2023mar-FP32-ONNX es una conversión a formato ONNX en precisión FP32 del detector de rostros YuNet publicado en OpenCV Zoo, distribuida por el usuario TalasCloud. No se trata de un modelo de lenguaje ni de un modelo generativo: es un detector facial convolucional ligero pensado para integrarse en pipelines de procesamiento multimedia mediante OpenCV `FaceDetectorYN`. El repositorio no incluye información sobre la arquitectura interna, el número de parámetros ni el proceso de entrenamiento original.
+YuNet 2023mar FP32 ONNX es un detector de caras ligero, publicado originalmente en OpenCV Zoo y redistribuido en Hugging Face por el usuario TalasCloud como un único fichero ONNX en precisión FP32 sin modificar. No es un modelo de lenguaje ni un transformer generativo: es una red convolucional compacta especializada en detección facial que devuelve cajas delimitadoras y cinco puntos clave (ojos, nariz y comisuras de la boca) por cada rostro detectado.
 
-La relevancia de esta ficha es limitada: el modelo es una reexportación de pesos ya existentes en OpenCV Zoo, mantenidos "byte a byte" con su precisión original según la model card. El autor indica un sistema objetivo concreto (Windows, AMD Radeon RX 580 2048SP y Intel Xeon E5-2696 v3 con AVX2), lo que sugiere un uso orientado a un runtime multimedia propietario más que a un uso general.
+Su relevancia práctica radica en el tamaño: el fichero pesa 232.589 bytes (unos 233 kB), lo que permite ejecutarlo en CPU sin aceleración dedicada y en GPUs de gama antigua. La model card lo orienta explícitamente a un sistema Windows con AMD Radeon RX 580 2048SP (Polaris, 8 GB) e Intel Xeon E5-2696 v3 (Haswell, AVX2), y a su uso a través de la API `cv2.FaceDetectorYN` de OpenCV.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño declarado de 0.0 GB, lo que impide verificar el contenido real de los pesos. Toda la información técnica disponible proviene de la model card y del repositorio upstream de OpenCV Zoo.
+Este repositorio concreto es una copia byte a byte del ONNX original de OpenCV Zoo, con licencia MIT y un SHA-256 documentado para verificación de integridad. No incluye información sobre el proceso de entrenamiento, los datos utilizados ni métricas de evaluación; para esos detalles hay que remitirse al repositorio upstream de OpenCV Zoo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (detector facial convolucional de OpenCV Zoo; detalles internos no especificados) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantización | FP32 (única precisión publicada en este repo) |
-| Idiomas soportados | no disponible (no aplica; detector facial independiente del idioma) |
+| Arquitectura | Red convolucional ligera para deteccion facial (familia YuNet, OpenCV Zoo) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no secuencial) |
+| Tipos de cuantizacion | FP32 (unico formato publicado en este repo) |
+| Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (FP32) |
+| Formato de pesos | ONNX (`face_detection_yunet_2023mar.onnx`, 232.589 bytes) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo en la documentación proporcionada. La model card únicamente indica que se trata de YuNet, un detector de rostros del OpenCV Zoo, reexportado a ONNX en FP32 conservando los pesos originales "byte a byte" con su precisión original. No se especifican capas, mecanismos de atención, función de pérdida, resolución de entrada ni estrategia de anclajes.
+La informacion disponible no detalla la arquitectura interna del modelo. Por la denominacion y el origen (OpenCV Zoo, modelo `face_detection_yunet_2023mar`), se trata de YuNet, un detector de caras convolutional de proposito especifico disenado para inferencia en tiempo real en hardware modesto. La salida combina clasificacion de rostro, regresion de cajas y regresion de cinco landmarks faciales, consumida por la API `FaceDetectorYN` de OpenCV.
 
-Tampoco se documentan los datos de entrenamiento: número de imágenes, composición del dataset, técnicas de aumento de datos o si hubo ajuste fino posterior. Cualquier detalle sobre el entrenamiento original debe consultarse en el repositorio de OpenCV Zoo enlazado por el autor, no en esta model card.
+No se han publicado en la informacion proporcionada datos sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, el uso de RLHF/DPO (no aplica a un detector) ni innovaciones tecnicas especificas mas alla de su caracter ligero. El fichero redistribuido conserva los pesos originales byte a byte en FP32, sin cuantizacion ni reentrenamiento.
 
 ## Capacidades
 
-- Detección de rostros en imágenes y fotogramas de vídeo, según el uso previsto por OpenCV `FaceDetectorYN`.
-- Integración con el runtime multimedia del autor (koboldcpp-media-pipeline, release v2026.11.17-r5).
-- Ejecución en CPU con instrucciones AVX2 (Xeon E5-2696 v3) y en GPU AMD Polaris (RX 580 2048SP) según el sistema objetivo declarado.
-- No se documentan capacidades de reconocimiento facial, identificación de personas, estimación de pose, landmarks o atributos faciales.
-- No dispone de tool calling, razonamiento multi-paso, capacidades multilingües ni modo de pensamiento: no es un modelo de lenguaje.
+- Deteccion de caras en imagenes y fotogramas de video, devolviendo cajas delimitadoras por rostro.
+- Prediccion de cinco puntos clave faciales (ojos, nariz y comisuras de la boca) por cada deteccion.
+- Inferencia en CPU sin GPU dedicada, gracias a su tamano de ~233 kB.
+- Integracion directa con OpenCV mediante `cv2.FaceDetectorYN`.
+- Ejecucion en GPUs de gama antigua (la model card cita AMD Radeon RX 580 2048SP).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un detector visual.
+- No dispone de modo thinking, vision generativa, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Moderación de contenido en pipelines de vídeo: el detector puede localizar rostros en fotogramas para aplicar desenfoque o censura previa a la publicación, aprovechando su formato ONNX y su ejecución ligera en CPU con AVX2.
-- Anonimización de material audiovisual: integrado en un pipeline de postproducción, permite detectar caras en cada fotograma y aplicar máscaras antes de exportar el vídeo final.
-- Preprocesado para reconocimiento facial: como etapa de detección previa a un modelo de embeddings faciales, recortando las regiones de interés para el siguiente estadio del sistema.
-- Analítica de audiencia en retail: conteo de personas presentes en una escena a partir de las detecciones de rostro, con procesamiento en local sobre hardware modesto (RX 580 o CPU Xeon).
-- Automatización de recortes y encuadres: detección de rostros para generar thumbnails o reencuadres automáticos en herramientas de edición y publicación de vídeo.
-- Control de acceso o señalización en kioscos interactivos: detección de presencia de una persona frente a la cámara como disparador de la interfaz, sin identificación biométrica.
-- Integración en aplicaciones de escritorio Windows: el sistema objetivo declarado (Windows + RX 580 + Xeon con AVX2) encaja con herramientas de escritorio que necesiten detección facial sin depender de servicios en la nube.
+- Moderacion de contenido en pipelines de medios: detectar y localizar rostros en fotogramas antes de aplicar desenfoque o censura, aprovechando el bajo coste computacional por frame.
+- Preprocesado para reconocimiento facial: usar las cajas y los cinco landmarks como entrada de un modelo posterior de embeddings faciales o de alineacion.
+- Analitica de audiencia en video: contar rostros por fotograma en grabaciones o streams para estimar aforo o presencia, ejecutandolo en CPU junto al pipeline de decodificacion.
+- Automatizacion de recorte y encuadre: generar recortes centrados en el rostro para avatares o miniaturas a partir de los landmarks devueltos.
+- Sistemas de videovigilancia de bajo consumo: desplegar en equipos sin GPU (por ejemplo, el Xeon E5-2696 v3 citado) donde un detector mas pesado no seria viable.
+- Filtros y efectos en tiempo real: localizar rostros en aplicaciones de camara para aplicar mascaras o seguimiento, con latencia baja en hardware modesto.
+- Verificacion de integridad en despliegues: comprobar el SHA-256 del fichero antes de cargarlo en produccion para garantizar que los pesos no han sido alterados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El modelo es FP32 y el tamaño del repositorio figura como 0.0 GB, por lo que no se puede calcular una estimación fiable.
-- GPU recomendadas: el autor declara como objetivo una AMD Radeon RX 580 2048SP (Polaris, 8 GB). No se especifican otras GPU compatibles.
-- CPU: Intel Xeon E5-2696 v3 (Haswell) con AVX2, según la model card.
-- ¿Cabe en GPU de consumo? Sí, previsiblemente, dado que el autor lo ejecuta en una RX 580 de 8 GB; no se confirma compatibilidad con otras GPU de consumo.
-- Opciones de despliegue: OpenCV `FaceDetectorYN` (runtime declarado por el autor); al ser ONNX, es compatible en principio con runtimes ONNX estándar, aunque no se documenta soporte explícito de ONNX Runtime, TensorRT, OpenVINO ni otros.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: practicamente despreciable; el fichero ONNX ocupa ~233 kB y la red es de baja complejidad, por lo que cabe en cualquier GPU con unos pocos cientos de MB libres.
+- GPU recomendadas: la model card cita AMD Radeon RX 580 2048SP (Polaris, 8 GB); cualquier GPU moderna (RTX 4090, A100, H100) lo ejecutara sobradamente, aunque el modelo no aprovecha esa potencia.
+- CPU: funciona en CPU sin aceleracion; el sistema de referencia es un Intel Xeon E5-2696 v3 (Haswell, AVX2).
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo e incluso en CPU.
+- Opciones de despliegue: OpenCV (`cv2.FaceDetectorYN`), ONNX Runtime, y cualquier runtime compatible con ONNX.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Precisión | Licencia | Contexto / tarea | Disponibilidad |
+| Modelo | Tipo | Tamano | Landmarks | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YuNet-2023mar-FP32-ONNX (este repo) | ONNX | FP32 | MIT | Detección facial | Hugging Face, 0 descargas |
-| YuNet (OpenCV Zoo, upstream) | ONNX | FP32 (original) | MIT (según upstream) | Detección facial | GitHub OpenCV Zoo |
-| Alternativas de detección facial (p. ej. MTCNN, RetinaFace) | Varía | Varía | Varía | Detección facial | no disponible en la información proporcionada |
+| YuNet 2023mar FP32 ONNX (este repo) | Detector facial CNN | ~233 kB | 5 puntos | MIT | Hugging Face / OpenCV Zoo |
+| Otros detectores de OpenCV Zoo | Detector facial CNN | no disponible | no disponible | no disponible | OpenCV Zoo |
+| Detectores faciales basados en MTCNN | Detector facial CNN | no disponible | 5 puntos | no disponible | Multiples repositorios |
+| Detectores faciales basados en RetinaFace | Detector facial CNN | no disponible | 5 puntos | no disponible | Multiples repositorios |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas en la información proporcionada, por lo que la comparación cuantitativa no es posible.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer una comparacion cuantitativa con MTCNN o RetinaFace.
 
 ## Limitaciones y advertencias
 
-- Es una reexportación de pesos de OpenCV Zoo; no aporta mejoras técnicas respecto al original y no documenta cambios.
-- El repositorio muestra 0 descargas y 0 likes, y un tamaño de 0.0 GB, lo que impide verificar la integridad y el contenido real de los pesos más allá del SHA-256 declarado.
-- No se documentan sesgos demográficos, de iluminación, de pose ni de oclusión; los detectores faciales suelen degradarse en rostros de perfil, con baja luz o parcialmente ocultos.
-- Riesgo de falsos positivos y negativos no cuantificado: no hay métricas publicadas (precisión, recall, mAP) en la información disponible.
-- No debe usarse para identificación biométrica ni reconocimiento facial: el modelo solo detecta la presencia y ubicación de rostros.
-- La licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo upstream en OpenCV Zoo antes de redistribuirlo en producción.
-- El sistema objetivo declarado es muy específico (Windows, RX 580, Xeon con AVX2); el rendimiento en otros entornos no está documentado.
-- Al ser un modelo de visión, no procesa texto ni mantiene conversaciones: no es adecuado para tareas de lenguaje, razonamiento o generación.
+- Es un detector de caras, no un modelo generativo: no admite prompts, texto, tool calling ni razonamiento.
+- No se documentan sesgos demograficos, de iluminacion o de pose; los detectores faciales suelen degradarse en rostros pequenos, ocluidos o con angulos extremos.
+- No hay metricas publicadas en este repositorio (precision, recall, mAP) que permitan validar su comportamiento en dominios concretos.
+- El repositorio no incluye informacion sobre el dataset de entrenamiento ni sobre posibles sesgos de representacion.
+- La licencia MIT permite uso comercial, pero el usuario debe verificar la procedencia y las condiciones del modelo original en OpenCV Zoo.
+- El repositorio tiene 0 descargas y 0 likes: es una redistribucion reciente sin validacion comunitaria.
+- No se ofrecen versiones cuantizadas (INT8, FP16) en este repo; solo FP32.
+- El uso de deteccion facial puede estar sujeto a normativa de proteccion de datos (RGPD) en funcion del contexto de despliegue.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TalasCloud/YuNet-2023mar-FP32-ONNX
-- OpenCV Zoo YuNet (upstream): https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
-- Runtime multimedia del autor: https://github.com/aktalascloud/koboldcpp-media-pipeline/releases/tag/v2026.11.17-r5
+- Modelo original en OpenCV Zoo: https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
+- Runtime de medios del autor: https://github.com/aktalascloud/koboldcpp-media-pipeline/releases/tag/v2026.11.17-r5

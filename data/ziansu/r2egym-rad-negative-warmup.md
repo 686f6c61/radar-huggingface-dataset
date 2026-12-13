@@ -2,123 +2,104 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo "de producción", sino una trayectoria de entrenamiento: ocho checkpoints (`step5` a `step40`) de una única ejecución de aprendizaje por refuerzo (RAD, preset `lookahead-projected-ascent-signed-zero-negative-warmup`) sobre el subconjunto R2E-Gym, partiendo de Qwen/Qwen3.5-4B. El autor, ziansu, publica un checkpoint cada cinco actualizaciones para que la ejecución pueda estudiarse como proceso y no como resultado final, e indica que los intermedios se conservan en la máquina de entrenamiento y pueden publicarse bajo petición.
+`ziansu/r2egym-rad-negative-warmup` es un conjunto de checkpoints de un experimento de aprendizaje por refuerzo (RL) sobre el modelo base Qwen3.5-4B, orientado a tareas de ingenieria de software agéntica. Lo publica el usuario ziansu en Hugging Face bajo licencia Apache 2.0. No es un modelo generalista nuevo, sino una trayectoria de entrenamiento documentada: el autor publica el estado de la politica cada cinco actualizaciones (de `step5` a `step40`) mas `step50`, que es el mejor checkpoint de la ejecucion, para que el proceso pueda estudiarse como una secuencia y no solo como un resultado final.
 
-El modelo base es Qwen3.5-4B: 4,21 B parámetros en el modelo de lenguaje (`Qwen3_5ForCausalLM`) y 4,54 B en el modelo completo con torre de visión (`Qwen3_5ForConditionalGeneration`), con capas de atención lineal (`linear_attn`) y un contexto de rollout de 65.536 tokens durante el entrenamiento. El objetivo declarado es el entrenamiento de agentes de ingeniería de software que resuelven issues reales sobre entornos ejecutables, un área en la que R2E-Gym se presenta como el mayor entorno procedural curado con más de 8,1 K tareas.
+El problema que aborda es el ajuste fino con RL de un agente de codigo sobre el corpus R2E-Gym, usando el metodo RAD (preset `lookahead-projected-ascent-signed-zero-negative-warmup`) contra un profesor congelado Qwen3.6-27B. La innovacion metodologica es el "negative warmup": el limite inferior de la caja de pesos por token alcanza su valor negativo pleno en la actualizacion 20, lo que permite estudiar como evoluciona la politica durante el entrenamiento. El checkpoint `step50` alcanza 50,53 % de pass@1 en SWE-bench Verified frente al 39,07 % del modelo base sin entrenar.
 
-Su relevancia es metodológica y de reproducibilidad: documenta el efecto de un "negative warmup" con schedule coseno (el límite inferior del intervalo de pesos por token alcanza su valor negativo pleno en la actualización 20) y publica la curva de rendimiento en un holdout fijo de 71 tareas. La mejora medida es de 7 a 11 puntos sobre el modelo base (45,07 % a 56,34 % de pass@1), aunque con un error estándar binomial de unos 3,4 puntos, lo que convierte la meseta de la trayectoria en un resultado más relevante que el punto final.
+Es relevante ahora porque documenta con detalle un fenomeno habitual y poco publicado: la degradacion de la politica tras el punto optimo. Las actualizaciones 51-60 no se publican porque el modelo cae por debajo del base (34,33 % de pass@1 en la actualizacion 60), y el autor incluye esa fila como advertencia. El repositorio ocupa 121,2 GB e incluye pesos en safetensors en formato transformers.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Qwen3.5, con capas de atención lineal (`linear_attn.A_log`, `linear_attn.norm.weight` en 24 capas); incluye la torre de visión heredada del modelo base |
-| Parámetros totales | 4,21 B en el modelo de lenguaje (`Qwen3_5ForCausalLM`); 4,54 B en el modelo completo con torre de visión (`Qwen3_5ForConditionalGeneration`) |
-| Parámetros activos | No aplica: no se documenta una arquitectura de mezcla de expertos (MoE) |
-| Longitud de contexto | 65.536 tokens en el contexto de rollout del entrenamiento; longitud de contexto nativa del modelo base: no disponible |
-| Tipos de cuantización | No disponible; el repositorio publica pesos en bfloat16 (48 tensores que en el modelo base están en float32) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer decoder-only (Qwen3.5); el checkpoint incluye tambien la torre de vision del modelo base |
+| Parametros totales | 4,21 B (modelo de lenguaje, `Qwen3_5ForCausalLM`); 4,54 B con torre de vision (`Qwen3_5ForConditionalGeneration`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 65.536 tokens en rollout durante el entrenamiento; no se especifica el maximo arquitectonico |
+| Tipos de cuantizacion | no disponible (solo se documenta bfloat16) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers), convertidos desde dist-checkpoints de Megatron con `slime/tools/convert_torch_dist_to_hf.py` |
-
-Dato adicional: la raíz del repositorio no contiene pesos; es obligatorio indicar la subcarpeta (`subfolder="step40"`). El tamaño total del repositorio es de 111,9 GB, correspondiente a los ocho checkpoints publicados.
+| Formato de pesos | safetensors (formato transformers, compatible con `AutoModelForCausalLM` y `AutoModelForImageTextToText`) |
 
 ## Arquitectura y entrenamiento
 
-El punto de partida es Qwen3.5-4B, un transformer denso (no MoE) con capas de atención lineal, cuya torre de visión permanece byte a byte idéntica al modelo base: el entrenamiento solo actualizó el modelo de lenguaje. La ejecución se hizo con el método RAD, preset `lookahead-projected-ascent-signed-zero-negative-warmup`, contra un profesor congelado Qwen3.6-27B. El "negative warmup" sigue un schedule coseno controlado por `--lookahead-negative-warmup-end-step 20`, de modo que el límite inferior de la caja de pesos por token alcanza su valor negativo pleno en la actualización 20. Otros ajustes: tope de TIS de 2, escalado de longitud por media inversa y 2 microbatches JVP por pasada.
+El modelo parte de Qwen3.5-4B, un transformer decoder-only de 4,21 B parametros en su parte de lenguaje, con una torre de vision que eleva el total a 4,54 B. El ajuste se realiza con RAD, un metodo de RL con destilacion desde un profesor congelado Qwen3.6-27B, usando el preset `lookahead-projected-ascent-signed-zero-negative-warmup`. Los ajustes adicionales incluyen tope TIS de 2, escalado de longitud por media inversa y 2 microbatches JVP por pasada.
 
-El corpus es un subconjunto de R2E-Gym, con contexto de rollout de 65.536 tokens, learning rate de 1e-6, batch global de 256 y batch de rollout de 32 grupos de tareas por 8 muestras por actualización. La ejecución completa consumió 49,8 horas en 40 actualizaciones, en un único contenedor y sin reinicios. En la actualización 40 el peso medio por token es negativo (-0,0284), con un 16,1 % de tokens fijados en el límite inferior y un 13,8 % en el superior, lo que confirma que el schedule alcanzó su cota configurada.
-
-Un detalle técnico relevante para la reproducibilidad: 48 tensores se almacenan en bfloat16 donde el modelo base usa float32 (`linear_attn.A_log` y `linear_attn.norm.weight` en cada una de las 24 capas). Con learning rate de 1e-6, una sola actualización desplaza una matriz grande aproximadamente un ulp de bfloat16 en el 16-39 % de sus elementos, por lo que checkpoints separados por cinco actualizaciones resultan casi idénticos tensor a tensor, aunque corresponden a políticas distintas. La exportación se verificó comprobando el conjunto completo de 738 tensores del modelo base, las formas y al menos una matriz muestreada distinta del base.
+El entrenamiento usa el subconjunto R2E-Gym: un pool de 2.528 tareas, de las cuales se vieron 1.911 distintas en las actualizaciones 1-40. Cada actualizacion muestrea 64 tareas de dos samplers, con un lote global de 256 y un lote de rollout de 32 grupos de tareas por 8 muestras. La tasa de aprendizaje es 1e-6 y el contexto de rollout es de 65.536 tokens. Se commitieron 60 actualizaciones; las 1-40 se ejecutaron en un unico nodo de aprendizaje en 49,8 horas y las 41-60 en un segundo nodo tras un fallo de host. El negative warmup sigue una schedule coseno con `--lookahead-negative-warmup-end-step 20`: el limite inferior de la caja de pesos por token alcanza su valor negativo pleno en la actualizacion 20. En la actualizacion 40, el peso medio por token es negativo (-0,0284), con un 16,1 % de tokens fijados en el limite inferior y un 13,8 % en el superior. Los checkpoints `stepN` se convierten desde el dist-checkpoint de Megatron `iter_{N-1:07d}`.
 
 ## Capacidades
 
-- Generación de texto y de parches de código en el contexto de resolución de issues de repositorios reales (tareas tipo SWE-bench).
-- Comportamiento agéntico multi-turno dentro de un entorno ejecutable: la política se entrenó sobre episodios de rollout con 65.536 tokens de contexto, lo que permite mantener historiales largos de edición, ejecución y observación.
-- Razonamiento de varios pasos orientado a depuración: localización del fallo, edición y validación contra la suite de pruebas del repositorio.
-- Capacidad de razonamiento y matemáticas heredada del modelo base Qwen3.5-4B, no medida específicamente en esta publicación.
-- Arquitectura multimodal en el checkpoint (torre de visión presente en los pesos), aunque la evaluación agéntica de este proyecto utilizó únicamente el modelo de lenguaje.
-- Soporte de tool calling / function calling: no documentado explícitamente en la model card; el entrenamiento se realizó sobre interacción con entorno ejecutable, pero no se especifica el formato de llamada a herramientas.
-- Capacidades multilingües: no disponibles (el repositorio no declara idiomas soportados).
-- Modo "thinking" explícito: no documentado.
+- Generacion de texto y razonamiento orientado a tareas de ingenieria de software.
+- Resolucion de issues reales sobre repositorios: el modelo se entrena sobre el corpus R2E-Gym con rollouts de hasta 65.536 tokens y 75 turnos de herramientas.
+- Uso de herramientas (tool calling) dentro del scaffold de agente usado en entrenamiento y evaluacion.
+- Razonamiento multi-paso y ejecucion de episodios agénticos largos, con terminacion voluntaria tras un numero variable de llamadas a herramientas.
+- Capacidad de vision heredada del modelo base: `AutoModelForImageTextToText` carga la `Qwen3_5ForConditionalGeneration` completa, aunque la evaluacion agéntica del proyecto uso solo el modelo de lenguaje.
+- Capacidades multilingues: no documentadas en la informacion disponible.
+- Modo thinking: no documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Reparación automática de issues en repositorios de software: usar `step40` como política de un agente que recibe un issue y debe producir un parche verificado; el modelo alcanza un 56,34 % de pass@1 en el holdout de 71 tareas de R2E-Gym, frente al 45,07 % del modelo base.
-- Investigación en aprendizaje por refuerzo: los ocho checkpoints permiten estudiar la dinámica del negative warmup y comparar el efecto de la cota negativa antes y después de la actualización 20, con un protocolo de evaluación congelado.
-- Reproducibilidad de experimentos: el repositorio incluye subcarpetas por número de actualizaciones, lo que facilita repetir medidas intermedias en lugar de evaluar solo el punto final.
-- Inicialización para ajuste específico de dominio: `step40` es el punto más alto del holdout y sirve como punto de partida para un ajuste posterior sobre un dominio SWE concreto en lugar de partir del base.
-- Estudio de destilación: la ejecución se hizo contra un profesor congelado Qwen3.6-27B, por lo que los checkpoints intermedios son material útil para analizar la transferencia profesor-alumno en tareas de código.
-- Agente de mantenimiento en monorepos: con 65.536 tokens de contexto de rollout, puede sostener tareas que requieren leer varios ficheros, ejecutar pruebas y aplicar cambios sin perder el hilo de la conversación.
-- Docencia y evaluación de agentes SWE: el holdout de 71 tareas con tres semillas (42/43/44) y 213 episodios por punto es un banco de pruebas reproducible para comparar políticas.
-- Análisis de precisión numérica en RL: la conversión a bfloat16 de tensores concretos permite estudiar el impacto de la precisión en la estabilidad de políticas a learning rates muy bajos.
+- Reproduccion de experimentos de RL para agentes de codigo: el repositorio publica la trayectoria completa cada cinco actualizaciones, lo que permite estudiar la evolucion de la politica y comparar checkpoints intermedios con el mismo protocolo de evaluacion.
+- Agente de resolucion de issues en repositorios: `step50` esta entrenado especificamente para parchear bugs sobre el corpus R2E-Gym y alcanza 50,53 % de pass@1 en SWE-bench Verified con el scaffold de entrenamiento (contexto de 65.536 tokens, 75 turnos, temperatura 1.0).
+- Investigacion sobre degradacion de politicas RL: la fila de la actualizacion 60 (34,33 % de pass@1) documenta un colapso por terminacion prematura (98 % de episodios terminados voluntariamente tras 18 llamadas, frente a 51 en `step50`), util para calibrar criterios de parada temprana.
+- Estudio del negative warmup: el checkpoint `step20`, donde el warmup alcanza su limite pleno, permite analizar el efecto de la caja de pesos negativa sobre el rendimiento retenido.
+- Punto de partida para ajuste posterior: al ser un finetune de Qwen3.5-4B con licencia Apache 2.0, puede servir como inicializacion para RL adicional o SFT sobre dominios de codigo especificos.
+- Evaluacion comparativa de scaffolds: comparar `step50` (23,6 % de episodios truncados) con el base (85,3 % truncados) ayuda a medir cuanto del rendimiento depende de la eficiencia del agente frente a la calidad del parche.
 
 ## Benchmarks y rendimiento
 
-Holdout de 71 tareas de R2E-Gym, 213 episodios por punto (71 tareas × semillas 42/43/44), mismo manifiesto congelado y protocolo para todas las ejecuciones del proyecto:
+Evaluacion en SWE-bench Verified: 500 tareas, tres rollouts agrupados por tarea con semilla 42 (1.500 intentos), contexto de 65.536 tokens, 75 turnos de herramientas, temperatura 1.0.
 
-| Punto de control | pass@1 | Intentos resueltos |
-|---|---|---|
-| Base (Qwen3.5-4B) | 45,07 % | 96/213 |
-| step10 | 52,58 % | 112/213 |
-| step20 | 54,93 % | 117/213 |
-| step30 | 52,58 % | 112/213 |
-| step40 | 56,34 % | 120/213 |
+| Checkpoint | pass@1 | pass@3 | Episodios truncados |
+|---|---:|---:|---:|
+| `step40` | 48,67 % | 62,80 % | 47,1 % |
+| `step50` (mejor) | 50,53 % | 63,60 % | 23,6 % |
+| Actualizacion 60 (no publicada) | 34,33 % | 47,80 % | 2,1 % |
+| Qwen3.5-4B sin entrenar (referencia) | 39,07 % | 54,40 % | 85,3 % |
 
-Evaluación reducida de 32 tareas registrada durante el entrenamiento, cada diez actualizaciones:
+Evaluacion retenida R2E (71 tareas, 213 episodios por punto, semillas 42/43/44):
 
-| Actualización | pass@1 (32 tareas) |
-|---|---|
-| 10 | 0,531 |
-| 20 | 0,594 |
-| 30 | 0,594 |
-| 40 | 0,469 |
+| Tras actualizacion | Base | 10 | 20 | 30 | 40 |
+|---|---:|---:|---:|---:|---:|
+| pass@1 | 45,07 % | 52,58 % | 54,93 % | 52,58 % | 56,34 % |
+| Intentos resueltos | 96/213 | 112/213 | 117/213 | 112/213 | 120/213 |
 
-Advertencias sobre estas cifras, tal como las publica el autor: todos los checkpoints entrenados están entre 7 y 11 puntos por encima del base; el error estándar binomial a 213 episodios es de unos 3,4 puntos y los cuatro valores entrenados abarcan 3,8 puntos, por lo que están mutuamente dentro de un error estándar. La actualización 40 es la más alta, con una dispersión por semilla inusualmente amplia (57,7 / 47,9 / 63,4). En la evaluación de 32 tareas, una tarea equivale a 3,1 puntos y el error estándar ronda los 8,8 puntos, por lo que el valor de 0,469 en la actualización 40 no debe interpretarse como un colapso; el autor recomienda usar las cifras de 71 tareas. La recompensa de entrenamiento por actualización no contiene información de tendencia: cada actualización puntúa 32 grupos nuevos, con error estándar binomial de 0,088 que explica prácticamente toda la dispersión observada (desviación típica 0,087).
-
-No existe puntuación de SWE-bench Verified para ningún checkpoint de este repositorio. Una ejecución anterior de negative warmup (`nwf0917a`, 40 actualizaciones, publicada por separado) obtuvo 47,80 % de pass@1 con 98.304 tokens de contexto y 100 turnos.
+El error estandar binomial a 213 episodios es de unos 3,4 puntos y los cuatro valores entrenados abarcan 3,8 puntos, por lo que estan mutuamente dentro de aproximadamente un error estandar. La evaluacion interna de 32 tareas (0,531 / 0,594 / 0,594 / 0,469 en las actualizaciones 10/20/30/40) tiene un error estandar de unos 8,8 puntos y no debe interpretarse como colapso. La recompensa de entrenamiento por actualizacion no muestra tendencia: su desviacion tipica observada (0,087) queda practicamente explicada por el error estandar binomial de 0,088.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia del modelo de lenguaje: unos 8,5 GB solo para pesos en bfloat16 (4,21 B × 2 bytes); en torno a 9,1 GB para el modelo completo con torre de visión (4,54 B). Estas cifras son estimaciones a partir del número de parámetros, no datos publicados.
-- La caché KV con contextos de 65.536 tokens puede añadir varios gigabytes adicionales según la implementación y el número de secuencias concurrentes; no se publican medidas concretas.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, cabe en GPUs de consumo: RTX 4090 o RTX 3090 (24 GB) son suficientes en bfloat16. En tarjetas de 16 GB el margen es ajustado con contextos largos, y en 12 GB no es viable en bfloat16 sin cuantizar, dado que no se publican versiones cuantizadas.
-- Almacenamiento y ancho de banda: el repositorio ocupa 111,9 GB repartidos en ocho subcarpetas; conviene descargar solo el checkpoint deseado mediante `subfolder`.
-- Opciones de despliegue: al publicarse en safetensors para transformers, es compatible con servidores que cargan este formato (vLLM, TGI, SGLang). Para llama.cpp u Ollama habría que convertir los pesos a GGUF, conversión que no se proporciona. La inferencia se sirvió durante el entrenamiento y la evaluación con parámetros en bfloat16, detalle relevante para reproducir resultados.
-- Latencia y throughput de inferencia: no disponibles. El único dato temporal publicado es el coste de entrenamiento: 49,8 horas para 40 actualizaciones en un único contenedor.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 8,4 GB solo para los pesos del modelo de lenguaje (4,21 B) y unos 9,1 GB para la variante con torre de vision (4,54 B), sin contar cache KV.
+- Con contexto de 65.536 tokens, la cache KV incrementa sustancialmente el consumo; se recomienda planificar al menos 24-48 GB de VRAM para episodios agénticos largos, aunque la cifra exacta no esta documentada.
+- GPU recomendadas: A100 40/80 GB o H100 para reproducir el protocolo de evaluacion completo (contexto de 65.536 tokens, 75 turnos); RTX 4090 (24 GB) puede alojar los pesos en bfloat16, pero el contexto completo puede requerir cuantizacion o reduccion de ventana.
+- Cabe en GPU de consumo: si, para los pesos en bfloat16 en tarjetas de 16-24 GB; con contexto completo conviene cuantizar o limitar el numero de turnos.
+- Opciones de despliegue: transformers (formato nativo documentado, con carga por subcarpeta); vLLM, llama.cpp, Ollama y TGI no estan documentados en la informacion disponible, y al no haber pesos GGUF publicados requeririan conversion propia.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | SWE-bench Verified pass@1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-4B (base) | 4,21 B (LM); 4,54 B con visión | no disponible | 45,07 % pass@1 en holdout R2E de 71 tareas (96/213) | Apache 2.0 | Público en Hugging Face |
-| Este repositorio, step40 | 4,21 B (LM) | 65.536 tokens en rollout | 56,34 % pass@1 en el mismo holdout (120/213) | Apache 2.0 | Público en Hugging Face; 0 descargas |
-| Ejecución anterior `nwf0917a` (publicada aparte) | no disponible | 98.304 tokens en evaluación, 100 turnos | 47,80 % pass@1 en SWE-bench Verified | no disponible | Publicada por separado |
-| Agentes del proyecto R2E-Gym | no disponible | no disponible | 51 % en SWE-bench Verified (cifra del proyecto, no de este checkpoint) | no disponible | GitHub y Hugging Face |
+| `ziansu/r2egym-rad-negative-warmup` (`step50`) | 4,21 B (LM) / 4,54 B (con vision) | 65.536 en rollout | 50,53 % (scaffold de entrenamiento) | Apache 2.0 | Pesos en safetensors, 121,2 GB de repo |
+| Qwen3.5-4B sin entrenar | 4,21 B (LM) / 4,54 B (con vision) | no disponible | 39,07 % (mismo scaffold) | Apache 2.0 (segun modelo base) | Publico en Hugging Face |
+| Actualizacion 60 del mismo run | 4,21 B (LM) | 65.536 en rollout | 34,33 % | Apache 2.0 | No publicada deliberadamente |
 
-La comparación entre filas no es homogénea: las dos últimas usan SWE-bench Verified, mientras que los checkpoints de este repositorio se midieron en el holdout de 71 tareas de R2E-Gym. No se dispone de otros modelos comparables con datos verificables en la información proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No existe puntuación de SWE-bench Verified para ningún checkpoint de este repositorio; no se puede comparar directamente con los resultados publicados habitualmente en el ámbito SWE.
-- El holdout principal tiene solo 213 episodios, con un error estándar binomial de unos 3,4 puntos: las diferencias entre checkpoints entrenados no son estadísticamente significativas y la lectura correcta es una meseta, no una progresión.
-- La evaluación reducida de 32 tareas es ruidosa (error estándar de 8,8 puntos, 3,1 puntos por tarea) y su último valor no debe interpretarse como un colapso, según el propio autor.
-- La recompensa de entrenamiento no muestra tendencia: la dispersión entre actualizaciones queda explicada por el ruido binomial.
-- El autor presenta explícitamente este artefacto como una trayectoria de investigación, no como un modelo final listo para desplegar; el repositorio tiene 0 descargas y 0 valoraciones, sin validación externa conocida.
-- Precisión numérica: 48 tensores (`linear_attn.A_log` y `linear_attn.norm.weight` en 24 capas) se almacenan en bfloat16 donde el base usa float32. Reproducir los resultados exige servir en esa misma precisión, porque fue la empleada durante entrenamiento y evaluación.
-- A learning rate de 1e-6 las diferencias entre checkpoints son mínimas tensor a tensor; cualquier comparación que dependa de pesos idénticos puede ser engañosa.
-- La torre de visión es idéntica al modelo base: el entrenamiento solo actualizó el lenguaje, y la evaluación agéntica usó únicamente el modelo de lenguaje. No hay evidencia de rendimiento multimodal en esta ejecución.
-- Riesgo de alucinación en la generación de parches y de referencias a ficheros o APIs inexistentes, propio de los agentes de código; no se publican tasas de parches incorrectos sintácticamente válidos.
-- Sesgos conocidos: no documentados. El entrenamiento se hizo sobre un subconjunto de R2E-Gym y no se detalla la composición del dataset ni la distribución de lenguajes de programación.
-- Idiomas soportados: no declarados; el material de entrenamiento y evaluación está orientado a tareas de código, típicamente en inglés.
-- Licencia Apache 2.0, que permite uso comercial, pero se hereda cualquier restricción aplicable a Qwen/Qwen3.5-4B; conviene revisar los términos del modelo base antes de un despliegue en producción.
-- No se publican versiones cuantizadas (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware modesto.
+- La actualizacion 60 degrada la politica por debajo del modelo base (34,33 % frente a 39,07 % de pass@1); el autor no la publica y advierte explicitamente de no usarla.
+- La mejora sobre el base en la evaluacion retenida R2E (7-11 puntos) tiene un error estandar de unos 3,4 puntos y la trayectoria entre actualizaciones entrenadas es plana; no debe interpretarse como una tendencia monotona.
+- La evaluacion interna de 32 tareas es ruidosa (error estandar de unos 8,8 puntos) y no es fiable para seleccionar checkpoints.
+- El rendimiento en SWE-bench Verified se midio con el mismo scaffold y ajustes de muestreo del entrenamiento; extrapolar a otros scaffolds puede reducir el pass@1.
+- El 23,6 % de episodios truncados en `step50` indica que una parte de los rollouts agota el limite de 75 turnos o el contexto de 65.536 tokens.
+- La evaluacion agéntica del proyecto uso solo el modelo de lenguaje; las capacidades de vision del checkpoint no fueron evaluadas.
+- Idiomas soportados no documentados; el corpus R2E-Gym es de ingenieria de software y el comportamiento fuera de ese dominio no esta medido.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B debe cumplir su propia licencia; conviene verificar las condiciones del modelo base antes de desplegar en produccion.
+- El repositorio ocupa 121,2 GB y la raiz no contiene pesos: es obligatorio pasar `subfolder` en la carga (`step5` a `step50`).
 
 ## Enlaces
 
-- Repositorio del modelo en Hugging Face: https://huggingface.co/ziansu/r2egym-rad-negative-warmup
+- Modelo en Hugging Face: https://huggingface.co/ziansu/r2egym-rad-negative-warmup
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Repositorio oficial de R2E-Gym (COLM 2025): https://github.com/R2E-Gym/R2E-Gym
-- Repositorio de R2E-Gym en el proyecto agentica: https://github.com/agentica-project/R2E-Gym
-- Datasets de la organización R2E-Gym en Hugging Face: https://huggingface.co/R2E-Gym/datasets
-- Página del trabajo R2E-Gym en NeurIPS 2025: https://neurips.cc/virtual/2025/131676
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

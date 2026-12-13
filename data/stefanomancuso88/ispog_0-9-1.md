@@ -2,77 +2,120 @@
 
 ## Resumen
 
-ISPOG (Is it Playable On Guitar?) es una herramienta de software, no un modelo de inteligencia artificial, desarrollada por Stefano Mancuso para el análisis automático de la jugabilidad de partituras en guitarra clásica. Analiza archivos MusicXML y determina si cada pasaje es ejecutable, difícil o imposible de tocar, devolviendo una partitura coloreada (verde, naranja o rojo) según el grado de dificultad. La versión actual es 0.9.1-alpha y se distribuye como aplicación de escritorio para Windows y macOS, además de una versión online basada en Gradio.
+ISPOG (Is it Playable on Guitar?) es una herramienta de software, no un modelo de lenguaje, desarrollada por Stefano Mancuso y publicada en Hugging Face bajo el identificador `StefanoMancuso88/ISPOG_0.9.1`. Su función es analizar partituras en formato MusicXML y determinar si son interpretables en guitarra, asignando a cada nota una cuerda, un traste y un dedo de la mano izquierda, y coloreando las cabezas de nota según el resultado: verde para lo interpretable, naranja para lo difícil, rojo para lo imposible, púrpura para unísonos reatacados y negro para lo no analizado.
 
-La herramienta aborda un problema específico de la informática musical: la verificación de la viabilidad física de una composición para guitarra, considerando la digitación, los acordes simultáneos, las cejillas y la afinación. Su relevancia radica en que facilita el trabajo de compositores y arreglistas que no son guitarristas expertos, permitiéndoles validar sus obras antes de la interpretación. No se trata de un modelo entrenado con datos, sino de un sistema basado en reglas y análisis algorítmico de la notación musical.
+La herramienta está orientada a la informática musical, la musicología computacional y la composición asistida por ordenador. Lee archivos `.musicxml`, `.xml` y `.mxl` procedentes de cualquier programa de notación (MuseScore, Sibelius, Finale, Dorico, Guitar Pro), admite partituras multiparte y genera como salida la partitura coloreada junto con un informe de interpretabilidad en texto plano.
 
-## Especificaciones técnicas
+Es relevante en el contexto de la composición asistida porque resuelve un problema específico y costoso de automatizar: la digitación global de una parte guitarrística, eligiendo posiciones sobre el conjunto de la parte y no acorde a acorde, y gestionando notas simultáneas y notas mantenidas. La versión 0.9.1 es la primera alfa pública; la versión estable es la 1.0.0, con una beta 1.0.1 en pruebas, y desde la 1.0 existe un plugin para MuseScore Studio 4.6 o superior.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (herramienta de software basada en reglas) |
-| Parametros totales | No aplica |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | No disponible (interfaz en inglés, según la documentación) |
-| Licencia | ispog-research-only (uso exclusivo para investigación y educación; prohibida la redistribución comercial y la ingeniería inversa con fines de redistribución) |
-| Formato de pesos | No aplica (distribuido como binarios ejecutables: .zip para Windows, .app para macOS) |
-| Formato de entrada | .musicxml, .mxl (MusicXML comprimido) |
-| Formato de salida | MusicXML con colores de nota según jugabilidad |
+| Arquitectura | no disponible (herramienta de análisis musical determinista, no es una red neuronal) |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | no disponible (la interfaz y la documentación están en inglés) |
+| Licencia | GNU GPL v3.0 o posterior |
+| Formato de pesos | no disponible (se distribuyen ejecutables y código fuente, no pesos: `.exe` para Windows, `.zip` para macOS arm64 y x86_64, `.zip` para plugin de MuseScore) |
+
+Otras especificaciones relevantes:
+
+| Parametro | Valor |
+|---|---|
+| Entrada | MusicXML (`.musicxml`, `.xml`) y MusicXML comprimido (`.mxl`) |
+| Salida | MusicXML coloreado (partitura completa o un archivo por parte) e informe `<nombre>_report.txt` |
+| Afinaciones predefinidas | Standard, Drop D, Open G, From score (si el MusicXML aporta la afinación), Custom |
+| Configuración | Afinación por parte (cuerda 1 primero, p. ej. `E4 B3 G3 D3 A2 E2`) y número de trastes |
+| Plataformas | Windows 10/11; macOS Apple Silicon (M1 y posteriores); macOS Intel; plugin MuseScore Studio 4.6+ |
+| Tamaño del repositorio | 0,4 GB |
+| Requiere Python | No (ejecutables autocontenidos generados con PyInstaller) |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-ISPOG no es un modelo de aprendizaje automático ni un sistema basado en redes neuronales. Es una aplicación de escritorio programada en Python que implementa un análisis determinista de la partitura. Su lógica se basa en reglas musicológicas y físicas de la guitarra: evalúa la posición de los trastes, la extensión de la mano, la simultaneidad de notas, las digitaciones explícitas y la formación de cejillas. No existe un proceso de entrenamiento con datos; el comportamiento está definido por algoritmos heurísticos y conocimiento experto codificado.
+No se dispone de información sobre arquitectura de red neuronal ni sobre entrenamiento, porque ISPOG no es un modelo entrenado: es un analizador algorítmico de partituras. La model card no documenta数据集 de entrenamiento, número de tokens, ni fases de RLHF o DPO, y estos conceptos no son aplicables.
 
-La herramienta permite seleccionar la afinación (estándar, Drop D, Open G o personalizada) y el número de trastes, lo que influye en el análisis de viabilidad. El resultado es un archivo MusicXML en el que cada nota se colorea según su nivel de dificultad, permitiendo al usuario visualizar rápidamente los pasajes problemáticos.
+El núcleo funcional descrito consiste en un motor de búsqueda de posiciones de cuerda y traste para cada nota, que resuelve simultáneamente las notas que suenan a la vez y las notas mantenidas, y que optimiza la digitación sobre la parte completa en lugar de acorde por acorde. Asigna a cada nota cuerda, traste y dedo de la mano izquierda, y conserva la asignación de las notas mantenidas. Incorpora reglas musicológicas explícitas: los unísonos entre voces se interpretan como una sola nota escrita dos veces salvo que la partitura los marque como dos (números de cuerda distintos, grafía distinta como E4/F♭4, o digitaciones distintas en ambas voces); las notas ocultas se ignoran; las notas no analizables (armónicos, microtonos, notas de aviso) se marcan en negro. La clasificación de dificultad incluye casos como cejilla con meñique, extensiones amplias y dedos cruzados.
+
+La implementación se distribuye como aplicación de escritorio (Windows y macOS), versión web y plugin para MuseScore Studio. Los ejecutables se generan desde el repositorio de GitHub mediante su flujo de publicación y cada uno pasa `ISPOG --self-test` antes de publicarse. No hay innovaciones de decodificación especulativa, atención lineal ni técnicas de inferencia neuronal, al no tratarse de un modelo generativo.
 
 ## Capacidades
 
-- Análisis de jugabilidad de partituras para guitarra clásica, evaluando si cada nota o acorde es físicamente ejecutable.
-- Detección de acordes simultáneos y verificación de que todas las notas puedan pisarse sin solapamientos imposibles.
-- Consideración de digitaciones explícitas (indicadas en la partitura) y sugerencia implícita de posiciones en el mástil.
-- Detección de cejillas (barré) y evaluación de su dificultad según la extensión y el contexto.
-- Soporte de afinaciones alternativas (Drop D, Open G) y afinaciones personalizadas definidas por el usuario.
-- Generación de una partitura coloreada (verde = ejecutable, naranja = difícil, rojo = no ejecutable) como salida en MusicXML.
-- Interfaz gráfica de escritorio para Windows y macOS, y versión online accesible mediante navegador.
+- Análisis de interpretabilidad guitarrística de partituras MusicXML, con asignación de cuerda, traste y dedo a cada nota.
+- Coloreado de cabezas de nota según cinco categorías: interpretable (verde), difícil (naranja), imposible (rojo), interpretable solo como una nota por unísono reatacado mientras otra voz mantiene la nota (púrpura) y no analizado (negro).
+- Digitación global de la parte, no acorde a acorde, con conservación de la digitación de notas mantenidas.
+- Gestión de notas simultáneas y mantenidas, incluyendo la resolución de unísonos entre voces.
+- Soporte de partituras multiparte, con detección automática de las partes de guitarra y posibilidad de analizar otras partes con la afinación indicada.
+- Configuración de afinación por parte mediante presets (Standard, Drop D, Open G, From score, Custom) o afinación escrita manualmente, y ajuste del número de trastes.
+- Generación de informe de problemas en orden de partitura, con motivo y digitación más cercana para cada punto problemático.
+- Exportación de la partitura coloreada completa o separada por partes, con opción de añadir etiquetas a la partitura.
+- Integración con MuseScore Studio 4.6+ mediante plugin, con análisis de la partitura completa o de compases seleccionados, selección de las notas de un problema en la partitura, borrado de colores y deshacer.
+- Versión web sin instalación.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Composición asistida para guitarra: un compositor sin conocimientos profundos de guitarra puede escribir una partitura en un editor musical, exportarla a MusicXML y usar ISPOG para verificar si las ideas son físicamente tocables antes de enviarlas a un intérprete. Esto ahorra iteraciones y evita pasajes imposibles.
-- Arreglos y transcripciones: al adaptar obras de otros instrumentos (piano, orquesta) a la guitarra, ISPOG ayuda a identificar qué acordes o líneas melódicas deben simplificarse o redistribuirse para mantener la viabilidad técnica.
-- Educación musical: profesores de guitarra pueden utilizar ISPOG para generar ejemplos de partituras con distintos niveles de dificultad, mostrando a los estudiantes qué pasajes son más exigentes y por qué.
-- Análisis musicológico: investigadores en informática musical pueden emplear ISPOG para estudiar la evolución de la escritura para guitarra, comparando la dificultad técnica de obras de diferentes épocas o compositores.
-- Validación de obras encargadas: intérpretes o gestores de proyectos musicales pueden verificar rápidamente si una obra recién compuesta es realista antes de comprometer recursos para su estreno.
-- Autoedición y publicación: compositores que autopublican partituras pueden usar ISPOG como control de calidad, asegurando que las obras publicadas sean ejecutables y reduciendo reclamaciones de intérpretes.
+- Composición asistida para guitarra: un compositor escribe la parte en MuseScore o Dorico y ejecuta ISPOG para detectar pasajes imposibles o incómodos antes de entregar la partitura al intérprete, con la lista de problemas ordenada por compás y la digitación alternativa más cercana.
+- Revisión editorial de partituras: una editorial analiza lotes de archivos MusicXML de su catálogo para identificar digitaciones problemáticas o notas mal escritas, y adjunta el informe `_report.txt` como anexo técnico de revisión.
+- Investigación en musicología computacional: análisis sistemático de corpus de obras para guitarra con el fin de cuantificar la dificultad de digitación, comparar estilos o estudiar los límites históricos del instrumento, citando la versión concreta usada (la model card recomienda citar la 1.0.0 y conserva versiones anteriores en `archive/` para referencias).
+- Docencia de guitarra: el profesor analiza los ejercicios o transcripciones de sus alumnos y usa el coloreado y el informe para señalar qué pasajes requieren cambio de posición, extensión amplia o cejilla con meñique.
+- Transcripción y adaptación de obras: al trasladar una obra de otro instrumento a guitarra, se ajusta la afinación (Drop D, Open G, Custom) y el número de trastes para comprobar qué versión de la transcripción es viable, comparando resultados entre configuraciones.
+- Verificación en flujos de notación dentro de MuseScore: el plugin permite analizar la partitura abierta sin exportar, seleccionar los compases problemáticos y revisar el resultado con deshacer, lo que encaja en un flujo de trabajo iterativo de edición.
+- Preparación de materiales para intérpretes: generación de partituras coloreadas por parte (un archivo por parte) para ensayos, con etiquetas que indican la digitación propuesta.
+- Analítica de catálogo y herramientas de terceros: al estar bajo GPL v3.0, el código puede integrarse en pipelines propios de procesamiento de MusicXML para validación automática de bibliotecas de partituras.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Al ser una herramienta de análisis determinista, su rendimiento depende de la complejidad de la partitura y de la implementación algorítmica, pero no existen métricas estandarizadas comparables a las de modelos de IA.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas comparativas (precisión de digitación, tasa de falsos positivos de imposibilidad, tiempos de análisis) ni comparaciones cuantitativas con otras herramientas.
 
 ## Requisitos de hardware
 
-- Aplicación de escritorio ligera: no requiere GPU ni hardware especializado. Funciona en cualquier ordenador con Windows o macOS moderno.
-- La versión online (Gradio) se ejecuta en un servidor remoto; el usuario solo necesita un navegador web.
-- El tamaño del repositorio es de 0.1 GB, lo que indica un paquete de instalación reducido.
-- No se han publicado requisitos mínimos específicos de RAM o CPU, pero al ser una herramienta de análisis de archivos XML, es previsible que funcione con recursos modestos (2-4 GB de RAM son suficientes para partituras típicas).
-- No se dispone de datos de latencia o throughput, ya que no es un servicio de inferencia en tiempo real.
+- No requiere GPU: es una aplicación de escritorio y una herramienta web de análisis simbólico, no un modelo neuronal.
+- Windows 10/11: ejecutable `.exe` sin instalación; no requiere Python.
+- macOS Apple Silicon (M1 y posteriores): `ISPOG-<version>-macos-arm64.zip`, se descomprime y se mueve `ISPOG.app` a Aplicaciones.
+- macOS Intel: `ISPOG-<version>-macos-x86_64.zip`.
+- MuseScore Studio 4.6 o superior para el plugin; se descomprime en `Documents/MuseScore4/Plugins` y se activa desde Home → Plugins.
+- Versión web en `https://ispog.onrender.com`, sin descarga; en el servidor gratuito el primer análisis tras una pausa puede tardar hasta un minuto.
+- No se documentan latencia ni throughput de análisis. El plugin ofrece análisis de compases seleccionados como opción más rápida en partituras grandes.
+- Los ejecutables no están firmados digitalmente: Windows SmartScreen y macOS Gatekeeper exigen una confirmación adicional en el primer arranque.
+- El escáner de Hugging Face (Protect AI) puede marcar los `.zip` de macOS como no seguros; según la model card es un falso positivo por el empaquetado de PyInstaller, y se recomienda verificar el SHA-256 publicado en la página del archivo.
 
 ## Comparativa con modelos similares
 
-No disponible. ISPOG no es un modelo de IA y no existe una categoría directa de comparación con modelos de lenguaje o visión. En el ámbito de la informática musical, existen otras herramientas de análisis de partituras (como MuseScore con plugins, o software de notación con verificación de rango), pero ninguna ofrece exactamente la misma funcionalidad de evaluación de jugabilidad específica para guitarra clásica. No se han encontrado alternativas equivalentes en la información proporcionada.
+No se dispone de información sobre herramientas comparables en la documentación proporcionada, por lo que la comparación cuantitativa no está disponible. A modo de encuadre, se trata de una utilidad de dominio específico (análisis de digitación guitarrística sobre MusicXML) dentro del ecosistema de notación, no de un modelo de lenguaje; los criterios habituales de comparación (parámetros, contexto, benchmarks) no son aplicables.
+
+| Criterio | ISPOG 0.9.1 | Alternativas |
+|---|---|---|
+| Tipo | Analizador simbólico de MusicXML | No disponible en la información proporcionada |
+| Licencia | GPL v3.0 o posterior | No disponible |
+| Plataformas | Windows, macOS, web, plugin MuseScore | No disponible |
+| Entrada | MusicXML / MXL multiparte | No disponible |
+| Salida | MusicXML coloreado + informe de texto | No disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: el uso está limitado a fines de investigación y educación. Queda prohibida la redistribución comercial y la ingeniería inversa del código fuente con fines de redistribución. Para usos comerciales, es necesario contactar al autor.
-- Versión alfa: la versión 0.9.1 es una versión preliminar, no firmada digitalmente. En macOS, el sistema Gatekeeper puede bloquear la ejecución y el usuario debe autorizarla manualmente en Preferencias del Sistema → Seguridad y Privacidad.
-- Alcance limitado a guitarra clásica: la herramienta está diseñada específicamente para guitarra clásica con seis cuerdas. No cubre otras guitarras (eléctrica, de siete cuerdas, etc.) ni otros instrumentos de cuerda pulsada.
-- Dependencia de la calidad del MusicXML: el análisis se basa en la información contenida en el archivo MusicXML. Si la partitura carece de digitaciones explícitas o tiene notaciones ambiguas, el resultado puede ser menos preciso.
-- Sin soporte de idiomas documentado: la interfaz parece estar en inglés, aunque no se especifica en la documentación.
-- No es un modelo de IA: no ofrece capacidades de generación, razonamiento o aprendizaje. Es una herramienta de análisis determinista.
+- La versión 0.9.1 es la primera alfa pública; la model card recomienda usar la 1.0.0 estable para trabajo y citas. La 0.9.1 se moverá a `archive/0.9.1/` con la próxima versión estable.
+- No analiza armónicos, microtonos ni notas de aviso: se marcan en negro como no analizados.
+- El plugin de MuseScore no lee los números de cuerda ni las digitaciones escritas en las notas, ni el capo. Tampoco está claro que la aplicación de escritorio los use; la model card solo documenta la configuración de afinación y trastes.
+- La detección de unísonos entre voces depende de heurísticas (números de cuerda, grafía, digitaciones); partituras con notación ambigua pueden producir clasificaciones púrpura incorrectas.
+- Las notas ocultas se ignoran, lo que puede alterar el resultado en partituras con voces ocultas.
+- La interfaz y la documentación están en inglés; no se declaran idiomas soportados en los metadatos de Hugging Face.
+- Los ejecutables no están firmados digitalmente y el escáner de Hugging Face puede marcarlos como no seguros; conviene verificar el SHA-256 antes de ejecutarlos.
+- La licencia GPL v3.0 o posterior impone obligaciones de copyleft si se integra o redistribuye el software en productos derivados; es compatible con uso comercial, pero exige liberar el código derivado bajo los mismos términos.
+- La versión web se ejecuta en un servidor gratuito, con latencia inicial de hasta un minuto tras una pausa.
+- No se han publicado benchmarks ni métricas de precisión, por lo que no hay evidencia cuantitativa de fiabilidad más allá del `--self-test` incluido en los ejecutables.
+- El repositorio registra 0 descargas y 0 likes, sin comunidad ni validación externa documentada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/StefanoMancuso88/ISPOG_0.9.1
-- Versión online (Gradio): https://ispog.onrender.com/
-- Paper asociado: Crecchi, Niccolò, y Stefano Mancuso. "Dealing with a Guitar's Historical Limit through Computer-Assisted Composition." En *Sounding the Posthuman: Proceedings of the 25th Colloquium on Music Informatics*. L’Aquila, Italia, 13–16 de octubre de 2026. En prensa.
+- Hugging Face: https://huggingface.co/StefanoMancuso88/ISPOG_0.9.1
+- Repositorio GitHub (código fuente, changelog, bug tracker): https://github.com/StefanoMancuso/ISPOG
+- Changelog: https://github.com/StefanoMancuso/ISPOG/blob/main/CHANGELOG.md
+- README del plugin de MuseScore: https://github.com/StefanoMancuso/ISPOG/blob/main/musescore/README.md
+- Licencia: https://github.com/StefanoMancuso/ISPOG/blob/main/LICENSE
+- Avisos de terceros: https://github.com/StefanoMancuso/ISPOG/blob/main/THIRD_PARTY_NOTICES.md
+- Versión web: https://ispog.onrender.com
+- Cita: Crecchi, Niccolò, y Stefano Mancuso. "Dealing with a Guitar's Historical Limit through Computer-Assisted Composition." En *Sounding the Posthuman: Proceedings of the 25th Colloquium on Music Informatics*.

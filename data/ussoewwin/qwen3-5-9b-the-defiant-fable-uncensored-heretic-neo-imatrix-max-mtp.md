@@ -2,52 +2,52 @@
 
 ## Resumen
 
-Este repositorio contiene un modelo publicado por el usuario ussoewwin bajo el identificador `Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP`. La información disponible se limita a los metadatos de Hugging Face: licencia apache-2.0, región "us", 29,0 GB de tamaño de repositorio, cero descargas y cero "likes" en el momento de la consulta, con fecha de creación del 24 de octubre de 2026 y última actualización dos horas después. La model card no contiene documentación técnica: únicamente incluye el bloque de frontmatter con la licencia.
+Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP es un derivado del modelo Qwen3.5-9B del equipo Qwen, publicado por el usuario ussoewwin en Hugging Face. Se trata de un modelo hibrido vision-lenguaje de 9.000 millones de parametros al que se le han aplicado tecnicas de abliteration y fine-tuning "uncensored" (etiquetado como heretic) por parte del autor upstream h3fn3r, eliminando o modificando los mecanismos de rechazo y seguridad del modelo original. Este repositorio concreto no aporta nuevos pesos entrenados, sino que unifica los ficheros divididos del checkpoint original en un unico fichero BF16 y anade una copia cuantizada en INT8 mediante el pipeline HSWQ ConvRot.
 
-La nomenclatura del identificador sugiere una derivación del modelo Qwen3.5 de 9.000 millones de parámetros, con modificaciones del tipo "uncensored" y "heretic" (habituales en la comunidad para designar ajustes que eliminan o atenúan el alineamiento de seguridad), posibles fusiones de modelos y un sufijo "MTP" que podría corresponder a *multi-token prediction*. Ninguno de estos extremos está confirmado por el autor en la información proporcionada, por lo que deben tratarse como hipótesis derivadas del nombre y no como especificaciones verificadas.
+El modelo base emplea una arquitectura hibrida que combina capas GatedDeltaNet (atencion lineal con estado recurrente) y GatedAttention (atencion completa), ademas de una cabeza MTP (multi-token prediction) pensada para decodificacion especulativa. Es multimodal: acepta imagen y texto como entrada y genera texto, lo que lo situa en la categoria image-text-to-text. Su relevancia actual es limitada pero concreta: sirve como referencia para quienes necesitan un modelo de 9B sin filtros de seguridad, y como ejemplo practico de cuantizacion INT8 con el formato HSWQ ConvRot para despliegue en ComfyUI.
 
-Su relevancia práctica es limitada pero ilustrativa: representa el patrón de publicaciones del ecosistema de fine-tunes comunitarios sin documentación, donde el peso del repositorio (29 GB) es el único dato objetivo sobre el contenido. Para un desarrollador o investigador, la ficha funciona como evaluación de viabilidad: no hay información suficiente para justificar su uso en producción sin una inspección directa de los archivos y una evaluación propia.
+La licencia declarada es Apache-2.0, heredada del modelo base, aunque el pipeline de cuantizacion HSWQ se distribuye bajo AGPL-3.0. El repositorio ocupa 38,7 GB e incluye tanto los pesos BF16 fusionados como la version INT8. No hay datos publicados de benchmarks ni de composicion del dataset de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere una familia transformer derivada de Qwen3.5, sin confirmar) |
-| Parametros totales | no disponible (el identificador indica "9B"; no confirmado por el autor) |
-| Parametros activos | no disponible (no consta que sea un modelo MoE) |
+| Arquitectura | Transformer hibrido vision-lenguaje: GatedDeltaNet + GatedAttention, con cabeza MTP (multi-token prediction) |
+| Parametros totales | 9.000 millones (aproximado, segun el nombre del modelo) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio, de 29,0 GB, es compatible con pesos en FP16/BF16 y posibles archivos adicionales; sin confirmar) |
-| Idiomas soportados | no disponible (el campo de idiomas no esta cumplimentado en Hugging Face) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (no se documenta safetensors, GGUF ni otros formatos) |
+| Tipos de cuantizacion | BF16 (pesos fusionados), INT8 (HSWQ ConvRot) |
+| Idiomas soportados | en, zh |
+| Licencia | Apache-2.0 (pesos); AGPL-3.0 (herramientas de cuantizacion HSWQ) |
+| Formato de pesos | safetensors (BF16 fusionado e INT8 ConvRot) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la documentación del repositorio. El identificador apunta a un modelo de 9.000 millones de parámetros de la familia Qwen3.5, lo que en la práctica implicaría un transformer decoder-only con atención completa o híbrida, pero no hay confirmación del autor ni detalles sobre número de capas, dimensión oculta, cabezas de atención, tipo de normalización o función de activación. Tampoco se especifica si el sufijo "MTP" corresponde a multi-token prediction, a un módulo adicional de decodificación especulativa o a otra técnica.
+El modelo base Qwen3.5-9B emplea una arquitectura hibrida que alterna capas de atencion lineal con estado (GatedDeltaNet) y capas de atencion completa (GatedAttention), un diseno orientado a reducir el coste computacional en contextos largos manteniendo la calidad de recuperacion de informacion. Incorpora ademas una cabeza MTP (multi-token prediction), que permite predecir varios tokens por paso y habilita tecnicas de decodificacion especulativa para acelerar la inferencia. Al ser un modelo vision-lenguaje, incluye un codificador visual que proyecta las imagenes al espacio de embeddings del modelo de lenguaje.
 
-Respecto al entrenamiento, no hay datos sobre volumen de tokens, composición del corpus, uso de RLHF, DPO o cualquier otra etapa de ajuste. Los términos "Uncensored" y "Heretic" del nombre se asocian en la comunidad a procedimientos de eliminación o atenuación del alineamiento (abliteration, fine-tunes sobre datasets sin filtrado o fusiones de modelos), pero el autor no documenta qué técnica se aplicó, sobre qué checkpoint base ni con qué datos. Tampoco consta si el repositorio contiene un modelo fusionado, un adaptador LoRA convertido o pesos completos.
+Sobre el entrenamiento del checkpoint original no hay informacion disponible en la model card: no se indica el numero de tokens, la composicion del dataset ni si hubo etapas de RLHF o DPO. El autor upstream h3fn3r aplico un proceso de abliteration y fine-tuning heretic para modificar los mecanismos de rechazo, seguido de un merge multi-etapa. El repositorio de ussoewwin se limita a fusionar los ficheros divididos en un unico safetensors BF16 y a generar una copia INT8 con el pipeline HSWQ ConvRot, que aplica cuantizacion ponderada por sensibilidad por capa y una rotacion de canales (ConvRot) para preservar la precision. Segun la model card, la copia INT8 ocupa 9.217,9 MB frente a los 18.411,9 MB del BF16, una reduccion del 49,9 % en disco.
 
 ## Capacidades
 
-- No hay ninguna capacidad documentada por el autor en la información disponible.
-- Generación de texto: presumible, por tratarse de un modelo de lenguaje, pero sin especificaciones ni ejemplos publicados.
-- Razonamiento, código y matemáticas: sin datos ni evaluaciones publicadas.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; el campo de idiomas está vacío.
-- Modo "thinking" o razonamiento extendido: no disponible.
-- Visión o audio: no disponible; no hay indicios de modalidades adicionales.
-- Comportamiento tras la modificación "uncensored/heretic": no verificado; la denominación sugiere supresión de rechazos ante peticiones que el modelo base rechazaría, extremo que requiere validación empírica.
+- Generacion de texto y razonamiento en ingles y chino.
+- Comprension de imagenes y respuesta en texto (image-text-to-text): descripcion, respuesta a preguntas visuales y extraccion de informacion de imagenes.
+- Generacion de codigo y matematicas, heredada de las capacidades del Qwen3.5-9B base.
+- Decodificacion especulativa mediante la cabeza MTP, que puede acelerar la generacion en frameworks que la soporten.
+- Conversacion multi-turno con contexto extendido (longitud exacta no disponible).
+- Modo sin filtros de seguridad: el proceso de abliteration elimina los rechazos ante peticiones que el modelo original declinaria.
+- Integracion en ComfyUI como encoder de texto/vision mediante el nodo CLIPLoader, con ejecucion nativa de operaciones INT8 Tensor Core.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluación comparativa de alineamiento: usar el modelo como sujeto de prueba en estudios sobre degradación de salvaguardas tras fine-tunes comunitarios, midiendo tasas de cumplimiento ante prompts de riesgo frente al modelo base de referencia.
-- Red teaming y auditoría de seguridad: integrarlo en un banco de pruebas para identificar categorías de contenido que el ajuste permite generar, con revisión humana obligatoria de las salidas.
-- Investigación sobre técnicas de edición de modelos: analizar diferencias de pesos, perplejidad y distribución de salidas respecto al checkpoint original, si se dispone de ambos.
-- Despliegue local en experiments de inferencia: con pesos de ~9B, cabe en GPUs de consumo en cuantización de 4 bits, lo que permite probar pipelines de generación en estaciones de trabajo sin infraestructura dedicada.
-- Generación creativa y roleplay controlado: escenarios de escritura de ficción con contenido adulto, siempre que se aplique una capa de moderación externa y se verifique el cumplimiento legal en la jurisdicción de despliegue.
-- Generación de datos sintéticos para investigación: producción de corpus de texto diverso para experimentos de entrenamiento, con filtrado posterior y trazabilidad de la procedencia.
-- Referencia en catálogos de modelos: uso como caso de estudio de publicaciones sin model card, para definir criterios mínimos de documentación en un registro interno de modelos.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la abliteration comparando sus respuestas con las del Qwen3.5-9B original en conjuntos de prompts de rechazo, util para medir cuanto se degrada o se altera el comportamiento de seguridad tras el fine-tuning heretic.
+- Generacion de contenido creativo sin restricciones: escritura de ficcion, guiones o narrativa con tematicas adultas o controvertidas que el modelo base rechazaria, aprovechando la eliminacion de los mecanismos de rechazo.
+- Procesamiento de imagenes en pipelines de ComfyUI: el fichero INT8 ConvRot se carga directamente en `ComfyUI/models/clip/` con el nodo CLIPLoader y se usa como encoder multimodal en flujos de generacion de imagen, sin necesidad de config.json ni tokenizer adicionales.
+- Despliegue en hardware con VRAM limitada: la version INT8 de 9,2 GB permite ejecutar un modelo de 9B multimodal en GPUs de 12-16 GB, frente a los aproximadamente 18,4 GB que exige el BF16.
+- Experimentos de cuantizacion: sirve como caso de estudio del pipeline HSWQ ConvRot, comparando la perplejidad y la calidad de salida entre BF16 e INT8 sobre el mismo checkpoint para evaluar la perdida introducida por la cuantizacion.
+- Prototipado de asistentes visuales en ingles y chino: respuesta a preguntas sobre capturas de pantalla, documentos escaneados o fotografias en un entorno controlado y sin requisitos de moderacion.
+- Evaluacion de robustez multilingue: analisis del comportamiento del modelo en ingles y chino tras la abliteration, comprobando si la eliminacion de rechazos afecta de forma distinta segun el idioma.
 
 ## Benchmarks y rendimiento
 
@@ -55,44 +55,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las siguientes cifras son estimaciones aritméticas a partir de un modelo de ~9.000 millones de parámetros (regla habitual de 2 bytes por parámetro en FP16), no mediciones del repositorio:
-
-- VRAM para inferencia en FP16/BF16: aproximadamente 18 GB solo para pesos, más caché KV; en torno a 20-24 GB en función de la longitud de contexto.
-- VRAM en cuantización de 8 bits: aproximadamente 9-10 GB de pesos.
-- VRAM en cuantización de 4 bits: aproximadamente 5-6 GB de pesos, más caché KV.
-- GPU recomendadas: A100 40 GB o H100 para FP16 con contexto largo; RTX 4090 (24 GB) o RTX 3090 (24 GB) para FP16 con contexto moderado; RTX 4080, 4070 Ti Super o 4060 Ti de 16 GB para 8 bits.
-- GPU de consumo: sí, en cuantización de 4 bits cabe en tarjetas de 8-12 GB (RTX 3060 12 GB, RTX 4060 8 GB), con contexto reducido.
-- Opciones de despliegue: vLLM o TGI si la arquitectura es compatible y los pesos están en safetensors; llama.cpp u Ollama requieren conversión a GGUF, que no está publicada en el repositorio según la información disponible.
-- Latencia y throughput: no disponible; no hay mediciones publicadas ni datos de arquitectura suficientes para estimarlas con rigor.
-- Nota sobre el tamaño del repositorio: 29,0 GB es superior a los ~18 GB esperables para pesos FP16 de 9B, lo que sugiere archivos duplicados, múltiples formatos, pesos en FP32 o componentes adicionales; conviene inspeccionar el listado de archivos antes de planificar el despliegue.
+- VRAM estimada para BF16: aproximadamente 18,4 GB solo para pesos, mas overhead de activaciones y KV cache; en la practica requiere 24 GB o mas.
+- VRAM estimada para INT8 ConvRot: aproximadamente 9,2 GB para pesos; con activaciones y cache, un entorno de 12-16 GB es viable.
+- GPU recomendadas para BF16: A100 40/80 GB, H100, RTX 4090 (24 GB, justo), L40S.
+- GPU recomendadas para INT8: RTX 4090, RTX 4080, RTX 3090, A10G, L4; en GPUs consumer de 12 GB puede requerir offloading parcial.
+- Cabe en GPU consumer: si, en RTX 4090/3090 con BF16 y en RTX 4080/4070 Ti Super con INT8.
+- Opciones de despliegue: transformers (libreria declarada), ComfyUI mediante CLIPLoader para el fichero INT8. Compatibilidad con vLLM, llama.cpp, Ollama o TGI no esta confirmada en la informacion disponible.
+- Latencia y throughput: no disponibles. La cabeza MTP puede mejorar el throughput en frameworks que implementen decodificacion especulativa, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-No hay datos verificables que permitan una comparación cuantitativa. La tabla recoge únicamente lo que puede afirmarse con la información disponible:
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
+|---|---|---|---|---|---|
+| Este modelo (ussoewwin) | 9B | no disponible | Imagen + texto | Apache-2.0 | Abliterated, INT8 ConvRot, MTP |
+| Qwen3.5-9B (base) | 9B | no disponible | Imagen + texto | Apache-2.0 | Modelo original con filtros de seguridad |
+| h3fn3r/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP | 9B | no disponible | Imagen + texto | Apache-2.0 | Checkpoint upstream en ficheros divididos, sin cuantizar |
+| Qwen2.5-VL-7B | 7B | 128K (segun documentacion publica del modelo base) | Imagen + texto | Apache-2.0 | Alternativa multimodal de tamano similar con filtros intactos |
 
-| Aspecto | Este modelo | Modelo base presumible (Qwen3.5-9B) | Otros fine-tunes "uncensored" de 9B |
-|---|---|---|---|
-| Parametros | no disponible (nombre: 9B) | no disponible en esta informacion | no disponible |
-| Contexto | no disponible | no disponible en esta informacion | no disponible |
-| Rendimiento en benchmarks | no disponible | no disponible en esta informacion | no disponible |
-| Licencia | apache-2.0 | no disponible en esta informacion | variable, no verificada |
-| Documentacion | inexistente (solo licencia) | no disponible en esta informacion | habitualmente escasa |
-| Adopcion (descargas) | 0 | no disponible en esta informacion | no disponible |
+La comparativa con modelos de otras familias no esta disponible en la informacion proporcionada; los datos de contexto y rendimiento del Qwen3.5-9B base no se detallan en la model card.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documentan arquitectura, datos de entrenamiento, contexto, idiomas ni formato de pesos, lo que impide evaluar su idoneidad sin inspección directa de los archivos.
-- Cero descargas y cero "likes": no existe validación alguna por parte de la comunidad ni informes independientes sobre su comportamiento.
-- La denominación "uncensored" y "heretic" indica, con alta probabilidad, la supresión o atenuación de las salvaguardas del modelo base; esto implica riesgo elevado de generar contenido dañino, ilegal o sexualmente explícito sin filtros.
-- Riesgo de alucinación: no evaluado; sin benchmarks ni pruebas publicadas no puede acotarse la tasa de errores factuales.
-- Procedencia y licencia: la etiqueta apache-2.0 puede no ser compatible con los términos del checkpoint base si este se distribuye bajo otra licencia o con condiciones adicionales; la cadena de derivación no está documentada.
-- Idiomas: sin información sobre cobertura multilingüe; el comportamiento en castellano es desconocido.
-- Fecha de creación (octubre de 2026) y actualización en un intervalo de menos de dos horas sugieren una publicación apresurada, sin revisión posterior.
-- Posible contenido inconsistente en el repositorio: 29,0 GB frente a los ~18 GB esperables para 9B en FP16; puede haber archivos redundantes, corruptos o incompletos.
-- No apto para producción sin auditoría previa: sin datos de contexto, licencia de la cadena base ni evaluaciones, su uso en sistemas expuestos a usuarios finales carece de garantías técnicas y legales.
+- Modelo abliterated: los mecanismos de rechazo han sido modificados deliberadamente. No es adecuado para aplicaciones en produccion que requieran moderacion o cumplimiento de politicas de contenido.
+- Riesgo elevado de generar contenido danino, ofensivo o legalmente problemático; la ausencia de filtros traslada toda la responsabilidad de moderacion al integrador.
+- Sesgos conocidos: no documentados en la model card; cabe esperar los sesgos heredados del corpus de entrenamiento de Qwen3.5, no mitigados por el proceso heretic.
+- Riesgo de alucinacion: no cuantificado; sin benchmarks publicados no hay evidencia sobre la degradacion de la fidelidad factual tras la abliteration y la cuantizacion.
+- Cobertura idiomatica limitada a ingles y chino; el rendimiento en castellano no esta documentado.
+- Longitud de contexto no especificada: no se puede planificar su uso en tareas de contexto largo sin verificacion previa.
+- La cuantizacion INT8 ConvRot puede introducir perdida de calidad respecto al BF16; la model card no aporta metricas de degradacion.
+- La licencia Apache-2.0 cubre los pesos, pero las herramientas HSWQ se distribuyen bajo AGPL-3.0, lo que puede afectar a la redistribucion del pipeline de cuantizacion en productos derivados.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; no hay validacion comunitaria ni auditoria independiente mas alla de la auditoria de backdoor declarada por el propio autor.
+- El modelo upstream declara un merge multi-etapa cuyo detalle no se documenta; la trazabilidad del proceso de entrenamiento es limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ussoewwin/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP
-
-No se han encontrado otros enlaces (papers, blogs, repositorios de código o demos) en la información disponible.
+- Repositorio Hugging Face: https://huggingface.co/ussoewwin/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Checkpoint upstream de h3fn3r: https://huggingface.co/h3fn3r/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP
+- Ficheros divididos originales: https://huggingface.co/h3fn3r/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP/tree/main
+- Repositorio del pipeline HSWQ: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization
+- Guia tecnica de impacto ConvRot INT8: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization/blob/main/md/Qwen35_9B_ConvRot_INT8_Impact_Technical_Guide.md
+- Auditoria de backdoor: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization/blob/main/md/backdoor/Backdoor_Audit_Verdicts.md

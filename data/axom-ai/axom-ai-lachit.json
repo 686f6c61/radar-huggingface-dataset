@@ -42,7 +42,7 @@
   "base_model": "Qwen/Qwen2.5-7B-Instruct",
   "formats": [],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

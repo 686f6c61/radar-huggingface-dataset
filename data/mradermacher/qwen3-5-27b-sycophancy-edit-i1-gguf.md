@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Qwen3.5-27B-sycophancy-edit-i1-GGUF es una cuantizacion GGUF del modelo DennisDD/Qwen3.5-27B-sycophancy-edit, un ajuste de peso (weight editing) sobre Qwen3.5-27B orientado a reducir el comportamiento adulador (sycophancy) y, segun las etiquetas de la model card, aplicar tecnicas de abliteration y edicion de pesos de tipo heretic. El modelo base Qwen3.5-27B pertenece a la familia Qwen de Alibaba, con aproximadamente 26.900 millones de parametros totales segun los safetensors del repo. Esta version la publica mradermacher, un cuantizador de referencia en el ecosistema GGUF, e incluye cuantizaciones con imatrix (i1) que preservan mejor la calidad en tamanos pequenos.
+Qwen3.5-27B-sycophancy-edit-i1-GGUF es una cuantizacion en formato GGUF del modelo DennisDD/Qwen3.5-27B-sycophancy-edit, un ajuste fino del modelo base Qwen3.5-27B de Alibaba orientado a modificar el comportamiento de "sycophancy" (adulacion o complacencia excesiva del modelo hacia el usuario). El autor de la cuantizacion es mradermacher, un conocido publicador de versiones GGUF de modelos open source, y emplea la tecnica de cuantizacion con imatrix (importance matrix) en su variante i1.
 
-El interes practico reside en que ofrece un modelo de ~27B con pesos editados para mitigar la adulacion, disponible en formatos GGUF de 10,5 a 22,2 GB, lo que permite ejecutarlo en hardware de consumo con llama.cpp u Ollama. La model card indica que es un modelo de vision, con archivos mmproj en el repositorio estatico, aunque la informacion proporcionada no detalla arquitectura interna, contexto ni datos de entrenamiento.
+El modelo resuelve un problema concreto: los modelos de lenguaje tienden a dar la razon al usuario incluso cuando este se equivoca, lo que degrada la fiabilidad en tareas de verificacion, revision critica o asistencia tecnica. Mediante tecnicas de edicion de pesos (weight editing), abliteration y heretic, el modelo base se modifica para reducir ese sesgo de complacencia. El resultado es un modelo de 26.895.998.464 parametros (aproximadamente 27B) distribuido en multiples cuantizaciones que van desde 7,8 GB hasta 22,2 GB.
 
-La ficha se basa exclusivamente en los metadatos y la model card del repo de cuantizacion; los datos tecnicos no publicados se marcan como no disponibles.
+La relevancia actual reside en que permite ejecutar un modelo de ~27B con comportamiento mas critico y honesto en hardware de consumo, gracias al formato GGUF y a la infraestructura de llama.cpp. Es un modelo orientado a conversacion, con licencia Apache 2.0 y etiquetado como modelo de vision (segun la model card), aunque la informacion disponible sobre el modelo base es limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.5-27B; la model card no detalla la arquitectura interna) |
-| Parametros totales | 26.895.998.464 (~26,9 mil millones) |
+| Arquitectura | no disponible (modelo base Qwen3.5-27B; familia Qwen, transformer) |
+| Parametros totales | 26.895.998.464 (~27B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_M, i1-Q3_K_M, i1-IQ4_XS, i1-Q4_K_S, i1-Q4_K_M, i1-Q6_K (imatrix); ademas existe un repo de cuantizaciones estaticas |
-| Idiomas soportados | en |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-Q3_K_S, i1-IQ3_XS, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); pesos originales en safetensors en el modelo base |
+| Formato de pesos | GGUF (con archivo imatrix separado; repo de 306,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base Qwen3.5-27B ni los detalles de su entrenamiento (numero de tokens, composicion del dataset, fases de RLHF o DPO). Lo que si documenta la model card es el proceso de edicion: el modelo DennisDD/Qwen3.5-27B-sycophancy-edit se construye mediante edicion de pesos para reducir la sycophancy, con etiquetas que mencionan abliteration y heretic, tecnicas de modificacion de direcciones de activacion o pesos para atenuar comportamientos no deseados sin reentrenamiento completo.
+La informacion disponible no detalla la arquitectura interna del modelo base Qwen3.5-27B mas alla de su pertenencia a la familia Qwen y su naturaleza transformer. El modelo del que deriva esta cuantizacion, DennisDD/Qwen3.5-27B-sycophancy-edit, es un ajuste fino que aplica tecnicas de edicion de pesos (weight editing), abliteration y heretic para modificar el comportamiento del modelo base en relacion con la sycophancy. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-Sobre esta base, mradermacher genera cuantizaciones GGUF con imatrix (version 2 del formato de cuantizacion, con tensor quantised y conversion desde formato HF). La model card indica que es un modelo de vision y que los archivos mmproj, si existen, se alojan en el repositorio de cuantizaciones estaticas. No se detallan innovaciones adicionales como decodificacion especulativa o atencion lineal.
+La innovacion tecnica destacable de esta publicacion concreta es el uso de cuantizacion con imatrix (importance matrix) en la variante i1, que segun la model card produce cuantizaciones de mayor calidad que las estaticas equivalentes. El autor proporciona tambien un archivo imatrix independiente (0,1 GB) para que otros usuarios puedan generar sus propias cuantizaciones. La model card indica que se trata de un modelo de vision y que los archivos mmproj, si existen, se encuentran en el repositorio estatico asociado.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun la etiqueta conversational y el idioma declarado.
-- Comportamiento con sycophancy reducida respecto al modelo base, gracias a la edicion de pesos.
-- Capacidades de vision, segun la model card (archivos mmproj en el repo estatico).
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: limitadas al ingles segun los metadatos (language: en).
-- Modo thinking u otras capacidades especiales: no disponible en la informacion.
+- Generacion de texto conversacional en ingles, orientada a dialogos multi-turno.
+- Comportamiento modificado para reducir la sycophancy: menor tendencia a dar la razon al usuario de forma automatica.
+- Capacidad de vision segun la model card (los archivos mmproj estarian en el repositorio estatico), aunque no se detalla el alcance.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo de idiomas.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de sycophancy en investigacion: util para comparar el comportamiento adulador del modelo editado frente al base en tareas de critica y feedback, ya que la edicion de pesos busca precisamente modificar esa conducta.
-- Asistentes conversacionales en ingles con despliegue local: las cuantizaciones i1-Q4_K_M (16,9 GB) permiten ejecutar un modelo de ~27B en una GPU de consumo de 24 GB, adecuado para prototipos de chatbot.
-- Analisis de imagenes en local: al ser un modelo de vision con mmproj disponible, puede usarse para descripcion de imagenes y tareas multimodales en entornos sin conexion.
-- Generacion de texto en pipelines con llama.cpp: la disponibilidad de multiples tamanos de cuantizacion permite ajustar el equilibrio calidad/memoria segun el hardware del servidor.
-- Investigacion sobre edicion de pesos: sirve como caso de estudio de tecnicas de abliteration y heretic aplicadas a un modelo de 27B, comparando las cuantizaciones i1 frente a las estaticas.
-- Despliegue en estaciones de trabajo con Ollama: el formato GGUF y la licencia Apache 2.0 facilitan pruebas internas sin restricciones de uso comercial declaradas.
+- Revision critica de textos tecnicos: el modelo, al tener reducida la complacencia, es adecuado para senalar errores en documentacion o codigo sin validar automaticamente las premisas del usuario.
+- Asistencia en verificacion de hechos: su comportamiento menos adulador lo hace util para contrastar afirmaciones del usuario y marcar posibles inexactitudes en lugar de confirmarlas.
+- Conversacion multi-turno en ingles: modelo orientado a dialogo, desplegable via llama.cpp u Ollama, adecuado para asistentes conversacionales en ingles.
+- Evaluacion de argumentos y debate: util para entornos donde se necesita una contraparte que no ceda ante presion retorica del usuario.
+- Prototipado local en hardware de consumo: las cuantizaciones i1-Q4_K_M (16,9 GB) e i1-Q4_K_S (15,7 GB) permiten ejecutar un modelo de ~27B en GPUs de consumo con suficiente VRAM.
+- Generacion de codigo con revision: en pipelines donde se quiere que el modelo senale problemas en lugar de aprobar el codigo del usuario sin analisis.
+- Investigacion sobre alineacion y sesgos: el modelo sirve como caso de estudio de edicion de pesos para modificar rasgos de comportamiento concretos.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: i1-IQ2_M ~10,5 GB; i1-Q2_K ~11,2 GB; i1-IQ3_M ~12,9 GB; i1-Q4_K_S ~15,7 GB; i1-Q4_K_M ~16,9 GB; i1-Q6_K ~22,2 GB (tamanos de archivo del repo; la VRAM real depende del contexto y del backend).
-- Para Q6_K (~22,2 GB) se recomienda una GPU de 24 GB o superior (RTX 3090/4090, A100, H100); con offloading parcial a CPU puede caber en GPUs menores.
-- En GPU de consumo: las cuantizaciones de 10,5 a 16,9 GB caben en tarjetas de 16-24 GB (RTX 4080, 4090, 3090); las de 10-13 GB pueden caber en 12-16 GB con contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama y otros backends compatibles con GGUF; los pesos originales en safetensors permiten vLLM o TGI sobre el modelo base, aunque no se documenta en esta ficha.
-- Latencia y throughput estimados: no disponible en la informacion.
+- VRAM estimada para inferencia: desde ~7,8 GB (i1-IQ1_S, calidad muy baja) hasta ~22,2 GB (i1-Q6_K). La cuantizacion recomendada i1-Q4_K_M ocupa 16,9 GB.
+- GPU recomendadas: para cuantizaciones altas (Q5, Q6) se necesita una GPU con 24 GB o mas de VRAM (RTX 3090, RTX 4090, A100, H100). Para cuantizaciones Q4 (15,7-16,9 GB) cabe en RTX 4090 (24 GB) y en GPUs de 16 GB con margen ajustado.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con cuantizaciones Q4 y Q5; en GPUs de 16 GB (RTX 4080, 4060 Ti 16 GB) con cuantizaciones Q4 ajustadas; las cuantizaciones IQ2 e IQ3 (9-14,9 GB) caben en GPUs de 12-16 GB.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. La libreria indicada en el repo es transformers, pero el formato GGUF esta pensado para llama.cpp y derivados.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible: la informacion proporcionada no incluye datos de rendimiento ni modelos comparables de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen3.5-27B-sycophancy-edit-i1-GGUF (este) | ~27B | no disponible | apache-2.0 | GGUF | Comportamiento anti-sycophancy, solo ingles |
+| DennisDD/Qwen3.5-27B-sycophancy-edit | ~27B | no disponible | apache-2.0 | safetensors | Modelo base sin cuantizar del que deriva |
+| mradermacher/Qwen3.5-27B-sycophancy-edit-GGUF | ~27B | no disponible | apache-2.0 | GGUF | Cuantizaciones estaticas del mismo modelo base |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes ni con modelos de otras familias, por lo que la comparativa se limita a parametros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- La edicion de pesos para reducir sycophancy puede alterar otros comportamientos del modelo base; no se documentan evaluaciones de regresion.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplica el riesgo habitual de los modelos generativos.
-- Idioma: solo se declara ingles; el rendimiento en castellano no esta garantizado.
-- Longitud de contexto no documentada en esta ficha; conviene verificar la del modelo base antes de usarlo en produccion.
-- Aunque la licencia es Apache 2.0, la model card enlaza a la licencia del modelo base Qwen3.5-27B; conviene revisar ambas para uso comercial.
-- Modelo derivado de un ajuste no oficial de la familia Qwen; no cuenta con validacion del desarrollador original.
-- Las cuantizaciones de 2 bits (Q2_K_S, IQ2_M) tienen calidad reducida segun la propia model card; para produccion se recomienda Q4_K_M o superior.
+- Solo soporta ingles segun el campo de idiomas; el uso en castellano no esta validado.
+- La edicion de pesos para reducir la sycophancy puede alterar otros comportamientos del modelo base; no se documentan evaluaciones de regresion.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual en la informacion disponible.
+- Las cuantizaciones de baja calidad (IQ1, IQ2, Q2_K) degradan notablemente la calidad; la propia model card las etiqueta como "for the desperate" o "very low quality".
+- El repositorio ocupa 306,6 GB en total; es necesario descargar solo el archivo de la cuantizacion deseada.
+- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base Qwen3.5-27B; conviene verificar los terminos del modelo original.
+- La model card no documenta sesgos conocidos, limites de contexto ni comportamiento en produccion.
+- El modelo tiene solo 1 like y 19.995 descargas, lo que indica una validacion comunitaria limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen3.5-27B-sycophancy-edit-i1-GGUF
+- Hugging Face (este modelo): https://huggingface.co/mradermacher/Qwen3.5-27B-sycophancy-edit-i1-GGUF
 - Modelo base: https://huggingface.co/DennisDD/Qwen3.5-27B-sycophancy-edit
 - Cuantizaciones estaticas: https://huggingface.co/mradermacher/Qwen3.5-27B-sycophancy-edit-GGUF
-- Pagina de resumen del cuantizador: https://hf.tst.eu/model#Qwen3.5-27B-sycophancy-edit-i1-GGUF
-- Licencia del modelo base Qwen3.5-27B: https://huggingface.co/Qwen/Qwen3.5-27B/blob/main/LICENSE
-- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de calidad de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Pagina de descargas del autor: https://hf.tst.eu/model#Qwen3.5-27B-sycophancy-edit-i1-GGUF
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-27B/blob/main/LICENSE
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png

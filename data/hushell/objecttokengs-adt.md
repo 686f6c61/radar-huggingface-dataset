@@ -2,75 +2,77 @@
 
 ## Resumen
 
-ObjectTokenGS-ADT es un repositorio de pesos alojado en Hugging Face por el usuario `hushell`, etiquetado con los términos `gaussian-splatting`, `novel-view-synthesis`, `tokengs` y `aria-digital-twin`. Por estas etiquetas se deduce que se trata de un modelo de reconstrucción y síntesis de vistas noveles basado en Gaussian Splatting, probablemente orientado a la creación de gemelos digitales (digital twins) de objetos o escenas, y con alguna variante de tokenización de gaussianas (TokenGS). No es un modelo de lenguaje: es un artefacto de visión por computador y representación 3D.
+ObjectTokenGS-ADT es un modelo de reconstruccion y sintesis de vistas novedosas (novel-view synthesis) basado en gaussian splatting, publicado por el usuario hushell en Hugging Face. No se trata de un modelo de lenguaje ni de un transformer generativo de texto, sino de una representacion de escena 3D orientada a la renderizacion fotorealista en tiempo real. El nombre sugiere una variante de TokenGS (representaciones de escena basadas en tokens) aplicada a un gemelo digital ("aria digital twin", ADT).
 
-El repositorio tiene un tamaño de 87,3 GB, lo que sugiere que contiene pesos de gran volumen, posiblemente múltiples checkpoints, datos auxiliares o representaciones de gaussianas preentrenadas. La licencia figura como "other" y el acceso está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los archivos. No se dispone de información pública sobre la arquitectura exacta, el número de parámetros, el contexto de entrenamiento ni los idiomas soportados, ya que la ficha de Hugging Face no incluye pipeline, idiomas ni documentación técnica detallada.
+El repositorio ocupa 129,3 GB, un tamano coherente con un conjunto de pesos de gaussian splatting de alta densidad o con un checkpoint de un modelo neuronal que predice atributos gaussianos a partir de imagenes. El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que sugiere un uso bajo terminos especificos no estandarizados (licencia "other").
 
-La relevancia de este repositorio radica en su posible uso para investigación en reconstrucción 3D y renderizado en tiempo real mediante Gaussian Splatting, una técnica que está ganando adopción frente a NeRF por su eficiencia. Sin embargo, la ausencia de métricas, papers asociados y documentación limita su evaluación rigurosa en este momento.
+La relevancia de este tipo de modelos radica en su aplicacion a reconstruccion 3D a partir de imagenes, gemelos digitales de entornos reales y renderizado en tiempo real para simulacion, videojuegos o inspeccion industrial. La informacion publica disponible es muy limitada: no hay model card detallada, pipeline declarado ni benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (etiquetas: gaussian-splatting, tokengs) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | gaussian splatting (TokenGS) para sintesis de vistas novedosas; no disponible el detalle exacto |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de contexto textual) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | other (acceso restringido, requiere aceptar condiciones) |
-| Formato de pesos | No disponible (tamaño del repo: 87,3 GB) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información técnica sobre la arquitectura en la ficha de Hugging Face. Las etiquetas `gaussian-splatting` y `tokengs` apuntan a un enfoque de representación de escenas mediante gaussianas 3D, posiblemente con una etapa de tokenización o agrupación de gaussianas para compresión o manipulación. El término `aria-digital-twin` sugiere que el modelo está orientado a la creación de gemelos digitales, quizá para entornos de realidad aumentada o simulación.
+La informacion disponible indica unicamente que el modelo pertenece a la familia de tecnicas de gaussian splatting (3D Gaussian Splatting) orientadas a novel-view synthesis, con la etiqueta "tokengs", que apunta a una representacion de escena estructurada en tokens. No se especifican el numero de gaussianas, la resolucion de entrenamiento, el numero de imagenes de entrada ni la composicion del dataset.
 
-No hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). Tampoco se dispone de información sobre el proceso de entrenamiento ni sobre posibles variantes del modelo.
+Tampoco hay datos sobre si se empleo supervision con poses conocidas (SfM/MVS), regularizacion, destilacion o entrenamiento con perdidas fotometricas estandar. La etiqueta "aria-digital-twin" sugiere una aplicacion a gemelos digitales, pero no se documenta el proceso de captura ni el pipeline de reconstruccion. Toda la informacion sobre entrenamiento debe considerarse no disponible.
 
 ## Capacidades
 
-- Reconstrucción 3D y síntesis de vistas noveles (novel view synthesis) a partir de imágenes, según las etiquetas del repositorio.
-- Representación de escenas mediante Gaussian Splatting, lo que permite renderizado en tiempo real en comparación con métodos volumétricos más costosos.
-- Posible soporte para tokenización de gaussianas (TokenGS), aunque no se detalla su funcionamiento.
-- Orientación a gemelos digitales (digital twins), lo que podría implicar capacidades de captura y representación de objetos o entornos.
-- No se dispone de información sobre tool calling, agentes, razonamiento multi-paso, capacidades multilingües ni modos especiales (thinking, visión, audio).
+- Reconstruccion y renderizado de escenas 3D mediante gaussian splatting.
+- Sintesis de vistas novedosas (novel-view synthesis) a partir de una escena reconstruida.
+- Representacion de escena basada en tokens (TokenGS), segun las etiquetas del repositorio.
+- Orientacion a gemelos digitales (aria digital twin) de entornos reales.
+- Renderizado potencialmente en tiempo real, inherente a la tecnica de gaussian splatting.
+- No se documentan capacidades de generacion de texto, codigo, vision por comprension, tool calling ni agentes.
 
 ## Casos de uso
 
-- Reconstrucción de objetos para gemelos digitales: el modelo podría generar representaciones 3D densas de objetos físicos a partir de capturas multi-vista, útiles en inventario industrial o patrimonio cultural. La naturaleza gated del repositorio obliga a aceptar condiciones de uso.
-- Síntesis de vistas noveles para realidad aumentada: a partir de un conjunto de imágenes, se podrían renderizar vistas intermedias para insertar objetos virtuales en escenas reales con coherencia geométrica.
-- Prototipado en investigación de Gaussian Splatting: el repositorio puede servir como checkpoint preentrenado para experimentos académicos sobre tokenización de gaussianas o compresión de escenas.
-- Generación de activos 3D para videojuegos o simulación: aunque no se especifica el formato de salida, la representación gaussiana puede exportarse a mallas o usarse directamente en motores de renderizado.
-- Telepresencia y captura volumétrica: el modelo podría emplearse para reconstruir escenas dinámicas o estáticas en entornos de colaboración remota, siempre que se cumplan las condiciones de la licencia.
-- Análisis de escenas en robótica: la representación 3D podría alimentar algoritmos de navegación o manipulación, aunque se requiere validación adicional por falta de documentación.
+- Reconstruccion 3D de entornos reales: a partir de un conjunto de imagenes capturadas con dron o camara, generar una representacion gaussiana navegable del espacio para inspeccion remota.
+- Gemelos digitales de instalaciones industriales: modelar plantas o almacenes para planificacion de mantenimiento y simulacion de recorridos, aprovechando la etiqueta "aria-digital-twin".
+- Renderizado en tiempo real para videojuegos y experiencias interactivas: la naturaleza de gaussian splatting permite visualizacion fluida de escenas capturadas sin malla poligonal explicita.
+- Visualizacion arquitectonica e inmobiliaria: recorridos virtuales fotorealistas de edificios escaneados, con menor coste de autoria que un modelado manual.
+- Simulacion y entrenamiento en robotica: generar entornos sinteticos fotorealistas para entrenar politicas de navegacion o perception-in-the-loop.
+- Postproduccion audiovisual y VFX: integrar escenas capturadas como capas 3D para composicion y efectos, reduciendo el trabajo de reconstruccion manual.
+- Inspeccion y monitorizacion de infraestructuras: comparar reconstrucciones temporales de una misma escena para detectar cambios estructurales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (87,3 GB) sugiere que los pesos completos pueden requerir más de 80 GB de VRAM si se cargan en precisión completa, pero se desconoce si hay checkpoints más pequeños.
-- GPU recomendadas: no disponible. Por el volumen, probablemente se necesiten GPUs de clase A100 (80 GB) o H100 para cargar todos los pesos, aunque podría haber variantes cuantizadas no documentadas.
-- ¿Cabe en consumer GPU? No se puede confirmar. Con 87,3 GB de repo, es improbable que quepa en una RTX 4090 (24 GB) sin cuantización o carga parcial, pero no hay datos oficiales.
-- Opciones de despliegue: no disponible. Al no ser un modelo de lenguaje, no aplican vLLM, llama.cpp, Ollama o TGI. El despliegue requeriría el código específico del proyecto (no enlazado en la ficha).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio (129,3 GB) sugiere que la carga completa requiere memoria muy superior a la de una GPU de consumo.
+- GPU recomendadas: no disponible; por el volumen de pesos, se anticipan GPUs de centro de datos (A100 80 GB, H100) o configuraciones multi-GPU.
+- Cabe en GPU de consumo: no confirmado; probablemente no en su forma completa, salvo con tecnicas de carga parcial o conversion a formatos comprimidos no documentados.
+- Opciones de despliegue: no disponibles; los visores de gaussian splatting habituales (por ejemplo, renderizadores WebGL o frameworks especificos de 3DGS) podrian ser aplicables, pero no se documenta compatibilidad.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (Gaussian Splatting con tokenización) con parámetros, contexto o licencia conocidos. Se recomienda consultar repositorios como `graphdeco-inria/gaussian-splatting` o variantes de TokenGS si se necesita una comparación, pero no se dispone de datos verificados en esta ficha.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma familia con datos verificables de parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated, por lo que es necesario aceptar condiciones en Hugging Face antes de descargar cualquier archivo. Esto puede limitar su uso en entornos automatizados o comerciales.
-- Licencia "other": no se especifican los términos exactos. Es imprescindible revisar el archivo de licencia o la documentación adjunta antes de cualquier uso comercial o redistribución.
-- Falta de documentación: no hay información sobre arquitectura, entrenamiento, sesgos o limitaciones técnicas. Esto impide evaluar su robustez o generalización.
-- Riesgo de sobreajuste o artefactos: al ser un modelo de reconstrucción 3D, puede producir artefactos geométricos o texturas inconsistentes en vistas no entrenadas, pero no hay datos para confirmarlo.
-- Sin información sobre sesgos: no se dispone de análisis de sesgos demográficos, geográficos o de otro tipo.
-- Tamaño elevado: 87,3 GB dificulta su descarga y almacenamiento, y puede requerir infraestructura específica.
-- Sin soporte multilingüe ni de texto: no es un modelo de lenguaje, por lo que no aplican capacidades de generación de texto, código o razonamiento.
+- Acceso restringido: es necesario aceptar condiciones en Hugging Face; la licencia "other" puede imponer restricciones de uso comercial no explicitadas en la informacion disponible.
+- Ausencia de model card detallada: no hay documentacion sobre entrenamiento, datos, metricas ni limitaciones conocidas.
+- Riesgo de sesgo en la reconstruccion: las escenas capturadas pueden heredar sesgos de iluminacion, oclusiones o cobertura incompleta de las imagenes de entrada.
+- No es un modelo de lenguaje: no debe evaluarse con criterios de MMLU, HumanEval o similares; su ambito es la representacion y renderizado 3D.
+- Posibles artefactos de renderizado (flotantes, ruido en regiones poco observadas) inherentes a gaussian splatting, aunque no se documentan en la informacion disponible.
+- Requisitos de almacenamiento y memoria elevados (129,3 GB de repositorio) que limitan su despliegue en entornos con recursos modestos.
+- Sin garantias de mantenimiento ni soporte: 0 descargas y 0 likes en el momento de la consulta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hushell/ObjectTokenGS-ADT
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/hushell/ObjectTokenGS-ADT
+- No se han encontrado en la informacion proporcionada papers, blogs, repositorios de codigo ni demos adicionales.

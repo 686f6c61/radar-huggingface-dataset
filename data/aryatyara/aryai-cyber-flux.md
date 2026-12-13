@@ -2,49 +2,50 @@
 
 ## Resumen
 
-aryai-cyber-flux es un modelo de lenguaje publicado en Hugging Face por el usuario aryatyara, derivado de la familia Qwen3 según los tags del repositorio. Con 4.022.468.096 parámetros totales (aproximadamente 4 mil millones), se sitúa en el rango de modelos compactos que pueden ejecutarse en hardware de consumo con cuantización adecuada. El repositorio incluye pesos en safetensors y GGUF, lo que facilita su despliegue tanto en entornos de investigación como en inferencia local.
+aryai-cyber-flux es un adaptador LoRA (PEFT) publicado por el usuario aryatyara sobre el modelo base xtools-at/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic. Se distribuye como un ajuste fino supervisado (SFT) entrenado con TRL y Unsloth, orientado a generación de texto conversacional. El repositorio combina pesos en safetensors y conversiones GGUF, y declara compatibilidad con endpoints de inferencia. Aunque el nombre del modelo base sugiere una familia Qwen 3.5, los pesos reales del adaptador suman 9.653.104.368 parámetros según el recuento de safetensors, un dato que no encaja con la etiqueta "4B" del nombre del base y que conviene verificar antes de desplegarlo.
 
-La información pública disponible es muy limitada: no se especifican la licencia, los idiomas soportados ni los detalles del entrenamiento. El modelo se presenta con tags que indican compatibilidad con endpoints y uso conversacional, lo que sugiere que está pensado para integración en aplicaciones de chat y asistentes. El nombre "cyber-flux" podría indicar un ajuste orientado a dominios técnicos o de ciberseguridad, aunque no hay documentación que lo confirme.
+La relevancia de esta ficha es limitada pero ilustrativa: se trata de un ajuste comunitario de bajo perfil (1 like, 1496 descargas) cuya model card es prácticamente una plantilla sin rellenar. No hay información sobre datos de entrenamiento, hiperparámetros, evaluación ni licencia. El modelo se presenta como "uncensored" en el nombre del base, lo que anticipa un ajuste deliberado para reducir rechazos, con las implicaciones éticas y de seguridad que ello conlleva.
 
-Dado que el repositorio tiene cero descargas y un solo like en el momento de la consulta, se trata de un modelo reciente y de muy baja adopción, por lo que cualquier evaluación de calidad debe tomarse con cautela. Esta ficha recoge únicamente los datos verificables del repositorio y marca explícitamente como "no disponible" todo aquello que no se ha publicado.
+La ficha siguiente se ha redactado exclusivamente con los metadatos disponibles en Hugging Face y la model card proporcionada. Cualquier dato ausente se marca como "no disponible" en lugar de inferirse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3, según tags) |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (familia Qwen 3.5 según el nombre del modelo base; no confirmado en la model card) |
+| Parametros totales | 9.653.104.368 (recuento safetensors del adaptador) |
+| Parametros activos | no disponible (no se declara como MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF disponible; niveles concretos no disponibles |
+| Tipos de cuantizacion | GGUF incluido en el repo; niveles concretos no disponibles |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors (PEFT/LoRA) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen3, tal como reflejan los tags del repositorio. Qwen3 es una familia de transformers decoder-only desarrollada por Alibaba, pero no se ha publicado información específica sobre la configuración exacta de esta variante: número de capas, dimensión oculta, número de cabezas de atención ni tipo de atención (full o lineal). Tampoco se documenta si incorpora mecanismos de mezcla de expertos, aunque el número de parámetros y la ausencia de mención a parámetros activos sugieren un transformer denso.
+El artefacto es un adaptador LoRA sobre el modelo base xtools-at/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic. La librería declarada es PEFT 0.22.0 y las herramientas de entrenamiento citadas son TRL y Unsloth, lo que sugiere un SFT con las optimizaciones de Unsloth para reducir memoria. No se especifican rango del adaptador, alpha, módulos objetivo ni número de pasos.
 
-No hay información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o SFT. Se desconoce igualmente si el modelo ha sido sometido a ajuste fino sobre el checkpoint base de Qwen3 o si es un entrenamiento desde cero. La única pista sobre su propósito es el tag "conversational", que indica un uso orientado a diálogo, y "endpoints_compatible", que sugiere compatibilidad con infraestructura de inferencia estándar.
+No hay información sobre el dataset de entrenamiento, su composición, número de tokens, ni sobre si se aplicó RLHF, DPO u otra fase de alineamiento posterior al SFT. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. El nombre del base incluye el término "heretic", habitual en la comunidad para designar ajustes que eliminan comportamientos de rechazo, pero no se aporta ninguna descripción técnica de cómo se logró.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag "conversational" indica que el modelo está ajustado para mantener diálogos multi-turno, aunque no se detallan sus capacidades específicas.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que puede desplegarse en servicios de inferencia que consumen APIs compatibles con el formato estándar de Hugging Face.
-- Soporte de tool calling: no disponible.
+- Generación de texto conversacional en formato multi-turno, según el pipeline declarado (text-generation).
+- Ajuste SFT orientado a conversación; no se documentan capacidades específicas de código, matemáticas o razonamiento.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; no se especifican idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Generación de código y matemáticas: no disponible; no hay benchmarks ni documentación que lo confirmen.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible; aunque la etiqueta image-text-to-text aparece en los tags, la model card no describe ninguna capacidad multimodal.
+- Al ser un ajuste "uncensored" del base, se espera menor tasa de rechazos, pero esto no está verificado ni documentado.
 
 ## Casos de uso
 
-- Asistentes conversacionales locales: con 4 mil millones de parámetros y pesos GGUF, el modelo puede ejecutarse en un portátil o estación de trabajo con GPU de consumo, lo que permite desplegar un chatbot privado sin depender de servicios en la nube.
-- Prototipado rápido de aplicaciones de chat: la disponibilidad de safetensors y GGUF facilita la integración en frameworks como llama.cpp u Ollama para validar flujos conversacionales antes de escalar a modelos mayores.
-- Experimentación académica con modelos compactos: investigadores que necesiten un checkpoint de ~4B parámetros para estudiar comportamiento conversacional o realizar ajustes finos posteriores pueden usar este modelo como base, siempre que la licencia lo permita (actualmente no disponible).
-- Despliegue en entornos con recursos limitados: al caber en GPUs de consumo con cuantización, es adecuado para demos en ferias, entornos educativos o dispositivos edge donde no se dispone de clústeres de inferencia.
-- Integración en pipelines de endpoints compatibles: el tag correspondiente indica que puede conectarse a infraestructuras que esperan el formato de API de Hugging Face, útil para pruebas de integración en sistemas existentes.
-- Evaluación comparativa de modelos derivados de Qwen3: sirve como punto de referencia en estudios que comparen variantes comunitarias de la familia Qwen3 en tareas conversacionales, aunque la falta de benchmarks publicados limita la comparación rigurosa.
+- Prototipado conversacional: cargar el adaptador con PEFT sobre el base para experimentar con respuestas menos restrictivas en entornos de investigación controlados, verificando antes el recuento real de parámetros.
+- Evaluación de ajustes comunitarios: usar el modelo como caso de estudio de cómo un LoRA SFT cambia el comportamiento del base, comparando respuestas antes y después del adaptador.
+- Generación de texto creativo: el ajuste conversacional permite redactar borradores de ficción o diálogos donde los rechazos del base resultan limitantes, siempre con revisión humana.
+- Despliegue local con GGUF: los pesos GGUF del repo permiten probar el modelo en llama.cpp u Ollama en hardware de consumo, aunque el tamaño real (9,65 mil millones de parámetros) exige cuantización agresiva.
+- Investigación sobre seguridad y alineamiento: analizar qué tipo de contenido genera un modelo "uncensored" para diseñar filtros o políticas de moderación posteriores.
+- Integración en pipelines de generación por lotes: mediante la API de transformers y PEFT, para tareas de síntesis de texto a pequeña escala donde la licencia no sea un impedimento (a confirmar).
+- Base para nuevos ajustes: al ser un adaptador LoRA, puede servir como punto de partida para fine-tunings adicionales con TRL.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +53,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 8 GB solo para los pesos (4.022 millones de parámetros × 2 bytes), más overhead de KV cache y activaciones, lo que sitúa el requisito práctico en torno a 10-12 GB.
-- VRAM estimada en cuantización de 8 bits: alrededor de 4-5 GB para los pesos, con un total práctico de 6-8 GB.
-- VRAM estimada en cuantización de 4 bits (GGUF Q4): aproximadamente 2,5-3 GB para los pesos, con un total práctico de 4-6 GB.
-- GPU recomendadas: para FP16, una RTX 4090 (24 GB), A100 (40/80 GB) o H100; para cuantizaciones de 8 y 4 bits, una RTX 3060 de 12 GB o RTX 4070 en adelante son suficientes.
-- Cabe en GPU de consumo: sí, especialmente en cuantizaciones GGUF de 4 y 8 bits; en FP16 requiere GPUs de gama alta con al menos 12 GB.
-- Opciones de despliegue: llama.cpp y Ollama para GGUF; vLLM o TGI para safetensors en FP16/BF16; también puede servirse mediante endpoints compatibles con la API de Hugging Face.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: con 9,65 mil millones de parámetros, en fp16 se necesitan aproximadamente 19-20 GB solo para pesos; en cuantización de 8 bits, unos 10 GB; en 4 bits, unos 5-6 GB, más overhead de contexto y KV cache.
+- GPU recomendadas: A100 40/80 GB o H100 para fp16 sin cuantizar; RTX 4090 (24 GB) para fp16 ajustado o 8 bits; RTX 3090/4080 (16-24 GB) para cuantizaciones de 8 bits.
+- Cabe en GPU de consumo: sí, en cuantizaciones GGUF de 4-5 bits en tarjetas de 8-12 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB), con contexto reducido.
+- Opciones de despliegue: transformers + PEFT para el adaptador; llama.cpp u Ollama para los GGUF; vLLM y TGI requerirían fusionar el adaptador con el base y convertirlo, lo que no está documentado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| aryai-cyber-flux | 4,02B | no disponible | no disponible | Hugging Face (safetensors, GGUF) |
-| Qwen3-4B (modelo base de referencia) | ~4B | no disponible en esta ficha | Apache 2.0 (según la familia Qwen3) | Hugging Face |
-| Llama 3.2 3B | 3,2B | 128K | Llama 3.2 Community License | Hugging Face, Ollama |
-| Phi-3.5-mini | 3,8B | 128K | MIT | Hugging Face, Azure AI |
+| aryai-cyber-flux | 9,65 B (adaptador) | no disponible | no disponible | LoRA SFT sobre base "uncensored"; sin benchmarks |
+| Modelo base (xtools-at/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic) | no disponible | no disponible | no disponible | Referencia directa del ajuste |
+| Qwen 2.5 7B Instruct (referencia de familia) | 7,6 B | 128K (según versión) | Apache 2.0 (según versión) | Alternativa consolidada con evaluación pública |
+| Llama 3.1 8B Instruct | 8 B | 128K | Llama 3.1 Community License | Amplia documentación y benchmarks |
 
-La comparación con Qwen3-4B es la más directa por el origen declarado en los tags, pero no se dispone de datos de rendimiento de aryai-cyber-flux que permitan establecer diferencias cuantitativas. Frente a Llama 3.2 3B y Phi-3.5-mini, el modelo de aryatyara carece de documentación sobre contexto, licencia e idiomas, lo que dificulta una comparación rigurosa más allá del tamaño.
+La comparativa es aproximada: no hay datos de rendimiento del modelo evaluado ni del base, por lo que la elección frente a alternativas consolidadas debe basarse en pruebas propias.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede determinar si el uso comercial está permitido; es un riesgo crítico para cualquier despliegue en producción.
-- Idiomas no declarados: se desconoce si el modelo funciona correctamente en castellano u otros idiomas distintos del inglés.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en tareas de razonamiento, código o matemáticas.
-- Adopción prácticamente nula: cero descargas y un solo like en el momento de la consulta, lo que implica ausencia de validación por parte de la comunidad.
-- Riesgo de alucinación: inherente a los modelos de 4B parámetros sin documentación de alineación; no se ha publicado información sobre RLHF o DPO.
-- Contexto desconocido: no se puede planificar su uso en tareas que requieran ventanas largas sin antes verificar la configuración real del modelo.
-- Posible ajuste fino no documentado: el nombre "cyber-flux" sugiere una especialización (posiblemente en ciberseguridad) que, de existir, podría degradar el rendimiento en dominios generales; no hay información que lo confirme ni que lo descarte.
-- Sin garantías de mantenimiento: al ser un repositorio de un autor individual sin documentación, no hay compromiso de actualizaciones o corrección de errores.
+- Model card prácticamente vacía: sin información de entrenamiento, evaluación, licencia ni idiomas, lo que impide auditar el modelo.
+- Discrepancia de parámetros: el nombre del base indica "4B" pero el recuento safetensors da 9,65 B; verificar el artefacto real antes de desplegar.
+- Riesgo de alucinación: sin benchmarks ni evaluación, no hay evidencia de fiabilidad; un ajuste "uncensored" puede aumentar la generación de contenido no verificado.
+- Sesgos conocidos: no documentados; al no haber información del dataset, no puede evaluarse su sesgo.
+- Restricciones de licencia: la licencia no está disponible, por lo que el uso comercial es incierto y debe consultarse con el autor.
+- Contenido sensible: el calificativo "uncensored" del base sugiere menor filtrado; no apto para producción orientada al usuario sin moderación adicional.
+- Idiomas: no se declaran; el soporte multilingüe es desconocido.
+- Contexto: longitud no documentada; no asumir ventanas largas.
+- Repositorio de 84,1 GB: incluye múltiples formatos y posibles duplicados; revisar antes de descargar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aryatyara/aryai-cyber-flux
-- Repositorio de la familia Qwen3 (referencia de arquitectura): https://huggingface.co/Qwen
-- Documentación de llama.cpp para despliegue GGUF: https://github.com/ggerganov/llama.cpp
-- Ollama (despliegue local): https://ollama.com
+- Modelo base: https://huggingface.co/xtools-at/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic
+- PEFT: https://github.com/huggingface/peft
+- TRL: https://github.com/huggingface/trl
+- Unsloth: https://github.com/unslothai/unsloth
+- Calculadora de impacto (citada en la model card): https://mlco2.github.io/impact
+- Paper de Lacoste et al. (citado en la model card): https://arxiv.org/abs/1910.09700

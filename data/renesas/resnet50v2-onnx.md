@@ -2,114 +2,101 @@
 
 ## Resumen
 
-ResNet50V2-ONNX es un modelo de clasificacion de imagenes publicado por Renesas en Hugging Face, consistente en una implementacion ONNX de ResNet50 V2 (variante de red residual con preactivacion) orientada a la inferencia sobre la plataforma Renesas R-Car X5H y su NPU NPX6. El modelo deriva del modelo base onnxmodelzoo/resnet50-v2-7 del ONNX Model Zoo y cuenta con 25,6 millones de parametros, una cifra que no cambia respecto a la variante v1 pese al cambio de bloque residual.
+ResNet50V2-ONNX es un modelo de clasificación de imágenes ResNet50 V2 exportado a formato ONNX y publicado por Renesas para su ejecución sobre la plataforma R-Car X5H con acelerador NPU NPX6. Se trata de una adaptación de despliegue del conocido `resnet50-v2-7` del ONNX Model Zoo, no de un modelo entrenado desde cero: los pesos corresponden a la variante pre-activation de ResNet50, con 25,6 millones de parámetros.
 
-El repositorio no distribuye pesos INT8: unicamente se proporciona el grafo ONNX en FP32, que la cadena de herramientas MWMX (Middleware MX) convierte automaticamente a INT8 en tiempo de carga o compilacion. El interes practico del artefacto reside en que Renesas publica, junto al modelo, mediciones de latencia reales sobre silicio (hardware-in-the-loop) y estimaciones software mediante su herramienta PPA Estimator, lo que permite evaluar el rendimiento esperado en un NPU embebido antes de disponer fisicamente de la placa.
+El interés del repositorio no reside en la arquitectura (una ResNet50 V2 convencional) sino en el flujo de despliegue que documenta: el ONNX en FP32 se convierte automáticamente a INT8 en tiempo de carga o compilación mediante el toolchain MWMX de Renesas, sin necesidad de un paso separado de cuantización. El repositorio incluye además mediciones reales de latencia sobre silicio (hardware-in-the-loop) y estimaciones software del PPA Estimator, algo poco habitual en esta familia de repositorios.
 
-Se trata, por tanto, de un artefacto de despliegue para vision por computador en el borde (edge), no de un modelo de lenguaje: no tiene ventana de contexto, no soporta tool calling ni generacion de texto. Su relevancia es la de servir como referencia funcional y de rendimiento para pipelines de clasificacion de imagenes sobre hardware Renesas R-Car X5H.
+Es relevante para desarrolladores de sistemas embebidos y visión artificial que necesiten ejecutar clasificación de imágenes en el hardware automotriz de Renesas, y como referencia de latencias alcanzables (del orden de 4 ms en un solo núcleo NPU) en un modelo de clasificación estándar. No está pensado para inferencia en GPU de propósito general ni para uso fuera del ecosistema X5H.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ResNet50 V2, red residual con preactivacion (bloques residuales pre-activation) |
-| Parametros totales | 25,6 M |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no es un modelo de lenguaje) |
-| Tipos de cuantizacion | FP32 en el artefacto distribuido; INT8 aplicado automaticamente por la cadena MWMX o por el PPA Estimator en tiempo de compilacion/carga. No se distribuye ningun fichero INT8 |
-| Idiomas soportados | no disponible (no aplica: clasificacion de imagenes) |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (fp32/resnet50_v2_sim.onnx) |
-
-Datos adicionales: tamano del repositorio 0,1 GB; pipeline declarado image-classification; modelo base onnxmodelzoo/resnet50-v2-7; fecha de creacion 2026-09-22; fecha de actualizacion 2026-09-22.
+| Arquitectura | ResNet50 V2 (red residual con pre-activation, CNN) |
+| Parámetros totales | 25,6 M |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantización | FP32 en origen; INT8 automática en el toolchain MWMX / PPA Estimator |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (FP32, `fp32/resnet50_v2_sim.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es ResNet50 V2, una red neuronal convolucional residual de 50 capas en su variante de preactivacion: la normalizacion por lotes y la activacion se aplican antes de cada convolucion dentro del bloque residual, en lugar de despues de la suma, lo que estabiliza el entrenamiento de redes profundas. El recuento de parametros se mantiene en 25,6 M, identico al de ResNet50 v1. No se ha publicado en la informacion disponible ningun detalle sobre el dataset de entrenamiento (se asume ImageNet de forma inferida, ya que la propia model card indica que el dataset no se declara explicitamente en los datos de origen), el numero de tokens o imagenes vistas, ni si hubo tecnicas de ajuste adicionales como RLHF o DPO, que en cualquier caso no aplican a un clasificador de imagenes.
+ResNet50 V2 es una red neuronal convolucional residual de 50 capas que introduce la variante pre-activation: las operaciones de normalización por lotes y activación ReLU se aplican antes de las convoluciones dentro de cada bloque residual, lo que facilita el entrenamiento de redes profundas. La variante V2 no modifica el número total de parámetros respecto a V1 (25,6 M). El modelo realiza clasificación de imágenes sobre ImageNet; la model card indica que la tarea es clasificación de imágenes ImageNet, aunque señala que el dataset no se declara explícitamente en los datos de origen.
 
-La innovacion relevante de este repositorio no esta en la arquitectura, sino en el flujo de despliegue: el grafo ONNX FP32 se convierte a INT8 de forma automatica durante el proceso de carga o compilacion, sin un paso separado de cuantizacion a cargo del usuario. El modelo se ejecuta sobre la NPU NPX6-48K integrada en el SoC Renesas R-Car X5H. Se documentan dos rutas de evaluacion independientes: el runtime MWMX, con ejecucion hardware-in-the-loop sobre silicio fisico, y el PPA Estimator, que ofrece una estimacion software de la latencia empleando un reloj de NPU distinto (1066 MHz frente a 850 MHz del entorno medido).
+No se documentan en la información disponible los detalles del entrenamiento original (número de tokens o imágenes, composición del dataset, uso de RLHF/DPO u otras técnicas de ajuste). El modelo base es `onnxmodelzoo/resnet50-v2-7`, procedente del ONNX Model Zoo. La innovación destacable del repositorio es operativa: la conversión automática de FP32 a INT8 en el momento de la compilación por el toolchain MWMX, lo que elimina la necesidad de generar y distribuir un artefacto INT8 separado.
 
 ## Capacidades
 
-- Clasificacion de imagenes: tarea principal del modelo (pipeline image-classification), orientada a inferencia sobre la NPU NPX6 de la plataforma R-Car X5H.
-- Vision por computador en el borde: ejecucion en un NPU embebido de bajo consumo, con cast automatico de FP32 a INT8 en tiempo de compilacion.
-- Extraccion de caracteristicas visuales: al ser una ResNet50 V2, el modelo puede emplearse como backbone convolucional congelado para tareas posteriores de vision, aunque esto no se declara explicitamente en la model card.
-- Soporte de tool calling / function calling: no aplica (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingues: no aplica.
-- Capacidades especiales: no dispone de modo de razonamiento, vision generativa, audio ni procesamiento de texto. Unicamente se documenta la ejecucion del grafo en la NPU del SoC.
-- Preprocesado y postprocesado: la model card no especifica la resolucion de entrada empleada en los benchmarks (figura como "no disponible / TBD" en los datos de origen), por lo que la capa de preprocesado debe fijarla el integrador.
+- Clasificación de imágenes (ImageNet, inferido) sobre la NPU NPX6 del SoC R-Car X5H.
+- Inferencia en precisión INT8 con conversión automática desde el ONNX FP32 de origen.
+- Ejecución en un solo núcleo NPU o escalado a 12 núcleos del mismo NPU.
+- Soporte de dos vías de evaluación: runtime MWMX (medición sobre hardware real) y PPA Estimator (estimación software).
+- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, capacidades de agente ni multimodalidad más allá de la visión.
+- No dispone de capacidades multilingües.
 
 ## Casos de uso
 
-- Inspeccion industrial automatizada en linea de produccion: el modelo clasifica imagenes de piezas capturadas por camaras industriales directamente en la NPU del R-Car X5H, con una latencia medida de 4,14 ms a 12 nucleos, lo que permite integrarlo en cadenas de fabricacion con requisitos de tiempo real estricto.
-- Deteccion de defectos visuales en el borde: al no requerir GPU dedicada ni conectividad a la nube, la clasificacion se realiza localmente, evitando el envio de imagenes de producto a infraestructura externa y reduciendo el coste de red.
-- Vision embebida en automocion: la plataforma R-Car X5H esta orientada al sector de la automocion; el modelo puede cubrir tareas auxiliares de clasificacion visual dentro del vehiculo (reconocimiento de escenas, clasificacion de senalizacion, monitorizacion de ocupantes) compartiendo el SoC con otras cargas.
-- Analitica de camaras de vigilancia y ciudades inteligentes: clasificacion de fotogramas para conteo, categorizacion de escenas o filtrado previo de eventos, ejecutada en el propio dispositivo y con una sola NPU.
-- Robotica movil y AGV: clasificacion visual de objetos o zonas para la toma de decisiones de navegacion, aprovechando la latencia sub-5 ms y el bajo consumo del NPU frente a una GPU.
-- Validacion y analisis de rendimiento antes de disponer de hardware: gracias a las cifras del PPA Estimator, un equipo puede dimensionar el numero de nucleos de NPU necesarios (1 frente a 12) y estimar la latencia objetivo antes de adquirir la placa R-Car X5H.
-- Prototipado rapido de pipelines de vision sobre ONNX: al ser un modelo ONNX estandar procedente del ONNX Model Zoo, sirve como punto de partida para validar toolchains de compilacion hacia la NPX6 y comparar precisiones FP32 frente a INT8.
+- Clasificación de imágenes en sistemas de automoción embebidos: el modelo se ejecuta sobre la NPU del R-Car X5H con latencias de ~4,6 ms por inferencia en un núcleo, adecuado para tareas de percepción de bajo nivel en cabina o entorno vehicular.
+- Preprocesado y filtrado en pipelines de visión: usar la clasificación como etapa previa (por ejemplo, descartar fotogramas sin objetos de interés) antes de modelos más costosos, aprovechando el bajo coste computacional de una ResNet50.
+- Prototipado y validación de toolchains: sirve como modelo de referencia para verificar que el flujo MWMX (ONNX FP32 → INT8 → NPX6) funciona correctamente antes de desplegar modelos propios.
+- Estimación de rendimiento en fase de diseño: el PPA Estimator permite anticipar latencias y ocupación de la NPU sin disponer de la placa física, útil para dimensionar presupuestos de cómputo.
+- Clasificación de imágenes en dispositivos de borde con requisitos de eficiencia energética: al ejecutarse en NPU INT8 en lugar de CPU/GPU, reduce el consumo frente a alternativas de propósito general.
+- Benchmarking comparativo de hardware: las mediciones HIL publicadas permiten comparar el rendimiento del X5H frente a otras plataformas en una carga de trabajo estándar y bien conocida como ResNet50.
+- Integración en flujos de CI para hardware embebido: el repositorio y sus scripts de descarga (`hf download`) facilitan la incorporación del modelo en pipelines de validación automatizada del runtime.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. Configuracion de referencia: 1 NPU, tamano de lote 1, resolucion de entrada no disponible en los datos de origen.
+Mediciones publicadas en la model card sobre Renesas R-Car X5H (NPX6 NPU, batch 1; resolución de entrada no disponible):
 
-| Runtime | Precision | Dispositivo | Latencia (ms) | Tipo |
+| Runtime | Precisión | Dispositivo | Latencia (ms) | Tipo |
 |---|---|---|---|---|
-| MWMX Runtime | INT8 (auto) | X5H · 1× NPU · 1 nucleo · 850 MHz | 4,605038 | Medida |
-| MWMX Runtime | INT8 (auto) | X5H · 1× NPU · 12 nucleos · 850 MHz | 4,140341 | Medida |
-| PPA Estimator | INT8 | X5H · 1× NPU · 1 nucleo · 1066 MHz | 2,041042 | Estimada |
-| PPA Estimator | INT8 | X5H · 1× NPU · 12 nucleos · 1066 MHz | 0,559915 | Estimada |
+| MWMX Runtime | INT8 (auto) | X5H · 1 NPU · 1 núcleo · 850 MHz | 4,605038 | Medida |
+| MWMX Runtime | INT8 (auto) | X5H · 1 NPU · 12 núcleos · 850 MHz | 4,140341 | Medida |
+| PPA Estimator | INT8 | X5H · 1 NPU · 1 núcleo · 1066 MHz | 2,041042 | Estimada (ratio APM vs. HW = 44,32 %) |
+| PPA Estimator | INT8 | X5H · 1 NPU · 12 núcleos · 1066 MHz | 0,559915 | Estimada (ratio APM vs. HW = 13,52 %) |
 
-Tasas APM reportadas (relacion entre la latencia estimada por software y la latencia medida en hardware para cada configuracion): 44,32 % para 1 nucleo y 13,52 % para 12 nucleos, segun los datos de CI de origen.
-
-Precision del modelo (accuracy) sobre ImageNet u otro conjunto: no disponible. La model card la marca explicitamente como TBD, sin medir ni publicar. No se han publicado resultados de benchmarks de exactitud (top-1, top-5, MMLU, HumanEval, GSM8K u otros) en la informacion disponible, dado que se trata de un clasificador de imagenes y no de un modelo de lenguaje.
+No se han publicado resultados de precisión (accuracy) para este repositorio: la model card indica "TBD". Tampoco hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) por tratarse de un modelo de visión.
 
 ## Requisitos de hardware
 
-- Hardware objetivo declarado: placa Renesas R-Car X5H con NPU NPX6-48K. No es un modelo pensado para GPU de escritorio ni para aceleradores genericos.
-- Software obligatorio: Renesas MWMX Runtime (inferencia real hardware-in-the-loop) o la herramienta Renesas PPA Estimator (estimacion software), junto con la CLI de Hugging Face para la descarga.
-- VRAM estimada para inferencia: no disponible como dato publicado. Como referencia calculada, un grafo FP32 de 25,6 M de parametros ocupa aproximadamente 102 MB solo en pesos, a los que hay que sumar activaciones; el repositorio completo ocupa 0,1 GB.
-- GPU recomendadas: no aplica. La model card no documenta ejecucion en A100, H100, RTX 4090 ni ninguna otra GPU; el destino es la NPU del SoC R-Car X5H.
-- Compatibilidad con GPU de consumo: no documentada en la informacion disponible. El artefacto esta preparado para la toolchain MWMX, no para despliegues estandar en GPU.
-- Opciones de despliegue: MWMX Runtime, PPA Estimator. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia medida: entre 4,14 ms y 4,61 ms en hardware real segun configuracion de nucleos; entre 0,56 ms y 2,04 ms en estimacion software. Throughput no publicado (las cifras corresponden a lote 1).
-- Consumo y enfriamiento: no disponible.
+- Hardware de destino: placa Renesas R-Car X5H con NPU NPX6-48K; no se ejecuta en GPU de propósito general ni en CPU convencional como destino principal.
+- Runtime necesario: Renesas MWMX Runtime (ejecución real) o Renesas PPA Estimator (estimación software).
+- VRAM estimada: no aplica; el modelo se ejecuta en la NPU del SoC, no en memoria de GPU discreta.
+- GPU recomendadas: no aplica para el flujo documentado.
+- ¿Cabe en GPU de consumo? No es el caso de uso; el artefacto es un ONNX para NPU embebida.
+- Opciones de despliegue: MWMX Runtime, PPA Estimator y descarga vía Hugging Face CLI (`hf download Renesas/ResNet50V2-ONNX --repo-type=model --include "fp32/*"`). No se documentan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este modelo.
+- Latencia y throughput: ~4,6 ms por inferencia en 1 núcleo y ~4,14 ms en 12 núcleos (medido, 850 MHz); estimaciones de 2,04 ms y 0,56 ms respectivamente a 1066 MHz. El throughput no se publica explícitamente, pero a partir de la latencia medida se sitúa en torno a 217 imágenes/s en 1 núcleo y 242 imágenes/s en 12 núcleos (cálculo derivado, no publicado).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Destino | Latencia publicada |
-|---|---|---|---|---|---|---|
-| Renesas/ResNet50V2-ONNX | 25,6 M | no aplica | ONNX FP32 (INT8 en ejecucion) | apache-2.0 | NPU NPX6 en R-Car X5H | 4,605 ms (1 nucleo) / 4,140 ms (12 nucleos), medidas |
-| onnxmodelzoo/resnet50-v2-7 (modelo base) | 25,6 M (misma arquitectura) | no aplica | ONNX | no disponible en la informacion proporcionada | no especificado | no disponible |
-| ResNet50 v1 | 25,6 M segun la propia model card (la variante v2 no altera el recuento) | no aplica | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Tarea | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Renesas/ResNet50V2-ONNX | 25,6 M | Clasificación de imágenes | no aplica | Apache 2.0 | ONNX para NPU X5H |
+| onnxmodelzoo/resnet50-v2-7 | 25,6 M | Clasificación de imágenes | no aplica | no disponible en la información | ONNX Model Zoo (modelo base) |
+| ResNet50 V1 (referencia) | 25,6 M | Clasificación de imágenes | no aplica | no disponible en la información | Amplia disponibilidad en distintos formatos |
 
-No se dispone de datos de benchmarks de precision ni de latencia de los modelos alternativos en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa de rendimiento. La diferencia funcional verificable entre este repositorio y el modelo base del ONNX Model Zoo es el empaquetado especifico para la plataforma Renesas, la conversion automatica a INT8 y la publicacion de cifras de latencia sobre hardware R-Car X5H.
+No se dispone de datos de rendimiento comparables de otros modelos sobre el mismo hardware en la información proporcionada, por lo que la comparación se limita a parámetros y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Precision no verificada: la exactitud del modelo no esta medida ni publicada (TBD en la model card), por lo que no se puede garantizar su idoneidad para una tarea de clasificacion concreta sin una evaluacion propia previa.
-- Dependencia de hardware propietario: la inferencia en condiciones reales requiere una placa Renesas R-Car X5H con NPU NPX6 y el runtime MWMX. Sin ese hardware, solo se dispone de estimaciones software.
-- Dataset de entrenamiento no declarado: la propia model card indica que el dataset no se especifica en los datos de origen; se infiere ImageNet, pero no esta confirmado. Esto impide conocer la distribucion de clases y los sesgos asociados.
-- Resolucion de entrada no documentada: el parametro de resolucion utilizado en los benchmarks figura como no disponible, lo que complica la reproduccion exacta de las cifras de latencia.
-- Cuantizacion no reversible por el usuario: el paso a INT8 lo realiza la toolchain de forma automatica; no se distribuye una version INT8 separada ni se documentan los detalles del calibrado, lo que limita el ajuste fino de la cuantizacion.
-- Riesgo de alucinacion: no aplica en el sentido habitual de los modelos generativos, pero si existe riesgo de clasificacion erronea con alta confianza, especialmente en dominio distinto al de entrenamiento.
-- Alcance muy acotado: es un clasificador de imagenes; no genera texto, no ejecuta razonamiento multi-paso, no soporta tool calling ni procesamiento multilingue.
-- Sesgos: no documentados. No hay informacion sobre sesgos demograficos, etnicos o de otro tipo en la model card.
-- Uso comercial: la licencia es apache-2.0, que permite uso comercial, pero la ejecucion practica queda condicionada por los terminos de las herramientas y el hardware de Renesas, no cubiertos por la licencia del modelo.
-- Metricas de latencia con alcance limitado: todas las cifras corresponden a lote 1 y a una sola NPU; no se publican mediciones con lotes mayores ni en configuraciones multi-NPU.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
+- Modelo de visión sin capacidades de lenguaje, razonamiento ni generación de texto; no debe evaluarse con benchmarks de LLM.
+- La precisión (accuracy) sobre ImageNet no está publicada ("TBD"), por lo que no se puede verificar la calidad de la conversión INT8 frente al FP32 original.
+- La resolución de entrada empleada en los benchmarks no está disponible, lo que dificulta reproducir las mediciones.
+- Dependencia total del ecosistema Renesas: requiere placa R-Car X5H, NPU NPX6 y el runtime MWMX o el PPA Estimator; no es portable a GPU convencionales sin reexportación.
+- Las cifras del PPA Estimator son estimaciones software a 1066 MHz, no medidas reales; los ratios APM vs. HW publicados (44,32 % y 13,52 %) indican divergencias notables entre estimación y medición.
+- El modelo base es un artefacto del ONNX Model Zoo; los sesgos y limitaciones del entrenamiento original (ImageNet) se heredan y no se documentan aquí.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y de las dependencias del toolchain de Renesas, que pueden tener licencias propias.
+- Riesgo de alucinación no aplica; el riesgo relevante es de clasificación errónea en dominios alejados de ImageNet.
 
 ## Enlaces
 
-- Pagina del modelo en Hugging Face: https://huggingface.co/Renesas/ResNet50V2-ONNX
+- Repositorio Hugging Face: https://huggingface.co/Renesas/ResNet50V2-ONNX
 - Modelo base: https://huggingface.co/onnxmodelzoo/resnet50-v2-7
-- Repositorio ONNX Model Zoo (origen del modelo resnet50-v2-7): https://github.com/onnx/models
-- Descarga directa de los pesos ONNX FP32: `hf download Renesas/ResNet50V2-ONNX --repo-type=model --include "fp32/*"`
-- Web corporativa de Renesas: https://www.renesas.com/
-- Catalogo de productos de Renesas: https://www.renesas.com/en/products
-- Renesas Electronics en Wikipedia (ingles): https://en.wikipedia.org/wiki/Renesas_Electronics
-- Renesas Electronics en Wikipedia (aleman): https://de.wikipedia.org/wiki/Renesas_Electronics
-- Renesas Electronics en Wikipedia (frances): https://fr.wikipedia.org/wiki/Renesas_Electronics
-
-No se han encontrado en la busqueda web enlaces a papers, blogs tecnicos, demos ni repositorios especificos de este modelo mas alla de los anteriores.
+- ONNX Model Zoo: https://github.com/onnx/models
+- Renesas (sitio corporativo): https://www.renesas.com/en
+- Renesas, productos: https://www.renesas.com/en/products
+- Renesas, acerca de: https://www.renesas.com/en/about
+- Wikipedia (EN): https://en.wikipedia.org/wiki/Renesas_Electronics
+- Wikipedia (FR): https://fr.wikipedia.org/wiki/Renesas_Electronics

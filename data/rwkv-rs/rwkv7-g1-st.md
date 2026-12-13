@@ -2,83 +2,87 @@
 
 ## Resumen
 
-El repositorio `rwkv-rs/rwkv7-g1-st` contiene los checkpoints canónicos de RWKV-7 G1i y G1j convertidos al formato nativo de Transformers (Safetensors). El modelo original, desarrollado por BlinkDL, es una arquitectura recurrente de la familia RWKV, que combina ideas de redes neuronales recurrentes (RNN) y transformadores mediante atención lineal. Esta conversión, realizada por el equipo de rwkv-rs, elimina la dependencia de código remoto y proporciona un tokenizer propio, configuración y plantilla de chat en cada subcarpeta.
+RWKV-7 G1 ST es un repositorio de conversiones nativas a Safetensors y Transformers de los checkpoints canónicos de la familia RWKV-7 G1, publicados originalmente por BlinkDL y convertidos por el proyecto rwkv-rs. RWKV-7 es una arquitectura recurrente con formulación de atención lineal (una evolución de las RNN lineales con estado matricial), lo que la sitúa como alternativa a los transformers clásicos con coste de inferencia constante respecto a la longitud de contexto. El repositorio cubre cuatro escalas (1,5B, 2,9B, 7,2B y 13,3B parámetros) y varias generaciones de checkpoints (G1i, G1j, G1k, G1l, G1m) con ventanas de contexto que van de 16.384 a 65.536 tokens.
 
-El modelo está disponible en ocho variantes: cuatro de la subfamilia G1i y cuatro de G1j, con tamaños de 1.5B, 2.9B, 7.2B y 13.3B parámetros. Todas comparten una longitud de contexto de 16 384 tokens y pesos en bfloat16. La licencia es Apache-2.0 y los idiomas soportados son inglés y chino.
+La relevancia de este repositorio es de infraestructura: elimina la dependencia de código remoto, empaqueta cada checkpoint con su tokenizer nativo RWKV World y su plantilla de chat, y permite cargar los pesos con `AutoModelForCausalLM` estándar. El cálculo del producto de la arquitectura RWKV-7 se delega al paquete de operadores FlashRWKV2, sin fallback local en PyTorch, FLA o CUDA, lo que exige hardware compatible. No se han publicado checkpoints instruct: todos los artefactos disponibles son modelos base.
 
-La relevancia de este repositorio radica en que facilita la integración de RWKV-7 en proyectos que usan el ecosistema Transformers sin necesidad de cargar código externo, y ofrece una alternativa recurrente a los transformadores densos para tareas de generación de texto con requisitos de memoria potencialmente menores.
+El repositorio ocupa 399,1 GB e incluye tanto checkpoints de release como previews de entrenamiento. La licencia es Apache-2.0 para los pesos convertidos, mientras que FlashRWKV2 se distribuye bajo MIT como paquete independiente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | RWKV-7 (recurrente, con atencion lineal) |
-| Parametros totales | 1.5B, 2.9B, 7.2B y 13.3B (segun checkpoint) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 16 384 tokens |
-| Tipos de cuantizacion | no disponible (los pesos se publican en bfloat16) |
-| Idiomas soportados | ingles, chino |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (bfloat16) |
-
-Los checkpoints individuales se listan a continuacion:
-
-| Checkpoint | Parametros | Contexto | Subcarpeta |
-| --- | ---: | ---: | --- |
-| RWKV-7 G1i 1.5B | 1 527 668 736 | 16 384 | `rwkv7-g1i-1.5b-20260805-ctx16384` |
-| RWKV-7 G1i 2.9B | 2 948 065 280 | 16 384 | `rwkv7-g1i-2.9b-20260805-ctx16384` |
-| RWKV-7 G1i 7.2B | 7 199 932 416 | 16 384 | `rwkv7-g1i-7.2b-20260805-ctx16384` |
-| RWKV-7 G1i 13.3B | 13 270 298 624 | 16 384 | `rwkv7-g1i-13.3b-20260805-ctx16384` |
-| RWKV-7 G1j 1.5B | 1 527 404 544 | 16 384 | `rwkv7-g1j-1.5b-20260831-ctx16384` |
-| RWKV-7 G1j 2.9B | 2 947 735 040 | 16 384 | `rwkv7-g1j-2.9b-20260831-ctx16384` |
-| RWKV-7 G1j 7.2B | 7 199 141 888 | 16 384 | `rwkv7-g1j-7.2b-20260831-ctx16384` |
-| RWKV-7 G1j 13.3B | 13 269 245 952 | 16 384 | `rwkv7-g1j-13.3b-20260831-ctx16384` |
+| Arquitectura | RWKV-7 (recurrente, atención lineal, `model_type="rwkv"`, `RwkvForCausalLM`) |
+| Parámetros totales | 1.527.404.544 (1,5B) / 2.947.735.040 (2,9B) / 7.199.141.888 (7,2B) / 13.269.245.952 (13,3B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 16.384 (G1i, G1j) / 25.600 (G1k) / 34.304 (G1l release) / 32.768 (G1l preview) / 65.536 (G1m) |
+| Tipos de cuantización | No disponible (pesos publicados en bfloat16) |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | Apache-2.0 (pesos); FlashRWKV2 bajo MIT |
+| Formato de pesos | Safetensors (bfloat16), con `config.json`, tres configuraciones de generación, tokenizer y `chat_template.jinja` por subcarpeta |
 
 ## Arquitectura y entrenamiento
 
-RWKV-7 es una arquitectura recurrente que combina mecanismos de atención lineal con estados ocultos recurrentes, lo que permite un coste de inferencia constante en el tiempo y un uso de memoria independiente de la longitud de la secuencia. No se dispone de informacion detallada sobre el proceso de entrenamiento (numero de tokens, composicion del dataset o tecnicas de alineacion como RLHF o DPO) en la documentacion proporcionada.
+RWKV-7 es una arquitectura recurrente con atención lineal que mantiene un estado comprimido en lugar de una caché KV que crece con el contexto. La identidad pública del modelo es `model_type="rwkv"` con `architecture_version="rwkv7"`, vocabulario de modelo de 65.536 entradas y vocabulario de tokenizer con IDs de 0 a 65.529. BOS y EOS comparten el ID 0; PAD y UNK no están definidos intencionadamente. El producto matricial característico de RWKV-7 se ejecuta mediante el paquete FlashRWKV2, y si el hardware no está soportado o falta el operador nativo, la carga falla de forma cerrada (fail closed) sin alternativa local.
 
-La conversion a Transformers se realiza mediante el operador FlashRWKV2, que gestiona la parte de computacion producta del modelo. Este operador es un paquete separado con licencia MIT y no existe un fallback local en PyTorch, FLA o CUDA-kernel si el hardware no es compatible.
+El repositorio no documenta el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esa información corresponde a los checkpoints originales de BlinkDL y no se detalla en la model card de esta conversión. Los checkpoints están organizados por generación (`base/<generación>/<checkpoint>`), con sufijos que indican fecha y longitud de contexto, por ejemplo `rwkv7-g1m-13.3b-20261130-ctx65536`. La carpeta raíz no contiene un checkpoint por defecto: es obligatorio seleccionar una subcarpeta explícitamente.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (causal-LM) en ingles y chino.
-- Soporte de conversacion multi-turno mediante la plantilla de chat incluida en cada subcarpeta.
-- Modelo recurrente con atencion lineal, lo que permite procesar secuencias de hasta 16 384 tokens con un coste de memoria constante.
-- No se mencionan capacidades de tool calling, agentes, vision, audio ni thinking mode.
-- Vocabulario de 65 536 entradas, con tokens BOS y EOS compartidos (ID 0).
+- Generación de texto autoregresiva y modelado causal de lenguaje, en modo base (sin alineamiento instruct publicado).
+- Conversación multi-turno mediante la plantilla `chat_template.jinja` incluida, que actúa como interfaz de prompt y no implica alineamiento de seguridad.
+- Procesamiento de contextos largos de hasta 65.536 tokens en los checkpoints G1m, con coste de inferencia constante gracias al estado recurrente.
+- Capacidades multilingües limitadas a inglés y chino según los metadatos del modelo.
+- Compatibilidad con la API estándar de Transformers (`AutoModelForCausalLM`, `AutoTokenizer`) sin `trust_remote_code`.
+- Soporte de tool calling, function calling y razonamiento agéntico multi-paso: no disponible (no documentado y sin checkpoint instruct).
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Generacion de contenido bilingue (ingles/chino): el modelo puede redactar articulos, resumenes o textos creativos en ambos idiomas gracias a su tokenizer nativo y su entrenamiento en dichas lenguas.
-- Chatbots y asistentes conversacionales: la plantilla de chat incluida permite construir interfaces de dialogo multi-turno, aprovechando la ventana de contexto de 16 384 tokens para mantener historiales largos.
-- Procesamiento de documentos largos: con 16k de contexto, puede analizar o resumir informes, actas o articulos extensos sin necesidad de truncamiento agresivo.
-- Aplicaciones con restricciones de memoria: al ser recurrente, el uso de memoria es constante durante la generacion, lo que lo hace adecuado para despliegue en entornos con VRAM limitada en comparacion con transformadores densos de similar tamano.
-- Experimentacion academica: al estar disponible en formato Transformers nativo, facilita la integracion en pipelines de investigacion que ya usan esa libreria.
-- Sistemas de generacion de codigo o texto tecnico en ingles y chino, si bien no se especifican capacidades especificas de programacion en la documentacion.
+- Evaluación de arquitecturas recurrentes frente a transformers: el repositorio permite cargar las cuatro escalas con la API estándar de Transformers y comparar latencia y memoria frente a modelos de atención cuadrática en la misma tarea.
+- Procesamiento de documentos largos en inglés o chino: los checkpoints G1m admiten 65.536 tokens, útiles para resumen o extracción sobre contratos, informes o expedientes sin troceado agresivo.
+- Generación de texto en streaming con memoria acotada: al mantener un estado recurrente en lugar de una caché KV creciente, el consumo de memoria no escala con la longitud de la secuencia, lo que facilita servir sesiones largas en hardware limitado.
+- Base para fine-tuning específico de dominio: al ser checkpoints base con licencia Apache-2.0, se pueden adaptar con SFT o LoRA a tareas concretas (soporte, clasificación, redacción técnica) antes de desplegar.
+- Investigación sobre eficiencia de inferencia: la integración con FlashRWKV2 y la ausencia de fallback permiten medir el rendimiento real del operador nativo en distintas GPU.
+- Prototipado de asistentes conversacionales en inglés y chino: usando la plantilla de chat incluida se puede montar un pipeline multi-turno, asumiendo que la calidad conversacional requerirá ajuste posterior al no existir versión instruct.
+- Despliegue en entornos con restricciones de memoria: la escala de 1,5B en bfloat16 permite ejecutar inferencia en GPU de gama media para pruebas y validaciones de pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-No se dispone de informacion oficial sobre requisitos de hardware para inferencia. Como referencia orientativa, los pesos en bfloat16 ocupan aproximadamente 2 bytes por parametro (por ejemplo, el modelo de 2.9B ocuparia unos 5.9 GB solo de pesos), pero no se puede afirmar la VRAM total necesaria sin datos adicionales sobre el operador FlashRWKV2 y su uso de memoria durante la inferencia. Se recomienda probar en GPUs con al menos 12 GB de VRAM para los modelos mas pequenos y 24 GB o mas para los de 7.2B y 13.3B, aunque esto es una estimacion no verificada. Las opciones de despliegue son las que ofrece el ecosistema Transformers (por ejemplo, vLLM o TGI), pero no se confirma su compatibilidad con este modelo concreto.
+- VRAM estimada para inferencia en bfloat16 (solo pesos): aproximadamente 3 GB (1,5B), 6 GB (2,9B), 14,4 GB (7,2B) y 26,5 GB (13,3B). Añadir margen para estados recurrentes, activaciones y overhead del runtime.
+- GPU recomendadas: A100 o H100 para las escalas 7,2B y 13,3B; RTX 4090 (24 GB) para 7,2B en bfloat16 y para 13,3B solo con cuantización o técnicas de reducción de memoria.
+- Cabe en GPU de consumo: 1,5B y 2,9B en tarjetas de 8-12 GB; 7,2B en RTX 4090 o similares de 24 GB.
+- El repositorio no publica archivos GGUF ni cuantizaciones listas; el soporte en llama.cpp, Ollama o vLLM no está documentado en la información disponible.
+- Despliegue: la vía documentada es Transformers con `AutoModelForCausalLM` y el operador FlashRWKV2. Hardware no soportado o ausencia del operador provoca fallo de carga, sin fallback en PyTorch, FLA o kernels CUDA locales.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se proporcionan datos de otros modelos comparables en la informacion consultada.
+| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RWKV-7 G1 ST (este repo) | RWKV-7 recurrente | 1,5B / 2,9B / 7,2B / 13,3B | 16.384 a 65.536 | Apache-2.0 | Hugging Face, formato Safetensors |
+| BlinkDL/rwkv7-g1 | RWKV-7 recurrente | Mismas escalas (checkpoints originales) | Según checkpoint | No disponible en la información | Hugging Face |
+| Transformers con atención completa (p. ej. familias Llama o Qwen de tamaño equivalente) | Transformer denso | Escalas comparables | Variable, típicamente 8K-128K | Variable según familia | Amplia, con GGUF y cuantizaciones |
+
+La comparación cuantitativa de rendimiento frente a transformers densos de tamaño similar no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los checkpoints base no estan alineados para seguridad, segun se indica en la model card. No se debe usar en entornos de produccion sin un sistema de moderacion adicional.
-- Solo soporta ingles y chino. No se garantiza un buen rendimiento en otros idiomas.
-- La computacion depende del operador FlashRWKV2. Si el hardware no es compatible o el operador no esta instalado, el modelo falla sin un fallback alternativo.
-- El contexto esta fijado en 16 384 tokens; no se menciona soporte para extension dinamica.
-- No se proporcionan cuantizaciones oficiales; los pesos se distribuyen en bfloat16, lo que puede limitar su uso en GPUs sin soporte para ese formato.
-- El repositorio no incluye un checkpoint por defecto en la raiz; es necesario seleccionar explicitamente la subcarpeta deseada.
+- No existen checkpoints instruct publicados: los modelos son base y requieren fine-tuning para seguir instrucciones con fiabilidad.
+- La plantilla de chat incluida es solo una interfaz de prompt; no implica alineamiento de seguridad ni filtrado de contenido.
+- Riesgo de alucinación y de salidas incoherentes en modo base, especialmente fuera de los idiomas inglés y chino.
+- Idiomas soportados limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- Dependencia estricta de FlashRWKV2: sin operador nativo o en hardware no soportado, la carga falla sin alternativa, lo que complica el despliegue en entornos heterogéneos.
+- El repositorio ocupa 399,1 GB y no incluye un checkpoint por defecto; es necesario descargar subcarpetas concretas y gestionar el almacenamiento.
+- Licencia Apache-2.0 para los pesos, con la salvedad de que FlashRWKV2 se distribuye aparte bajo MIT; conviene revisar ambas licencias antes de uso comercial.
+- Sin datos publicados de benchmarks, cuantizaciones ni soporte en runtimes de inferencia alternativos, la evaluación en producción debe hacerse con pruebas propias.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/rwkv-rs/rwkv7-g1-st
-- Modelo base de BlinkDL: https://huggingface.co/BlinkDL/rwkv7-g1
+- Repositorio Hugging Face: https://huggingface.co/rwkv-rs/rwkv7-g1-st
+- Modelo base: https://huggingface.co/BlinkDL/rwkv7-g1
+- Checkpoints de entrenamiento de referencia: https://huggingface.co/BlinkDL/temp-latest-training-models

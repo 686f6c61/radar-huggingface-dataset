@@ -2,51 +2,48 @@
 
 ## Resumen
 
-`realnewbiexvwu/pvz-agent-artifacts` no es un modelo fundacional ni un modelo de lenguaje: es un repositorio de artefactos de un proyecto de agente para Plants vs. Zombies. Segun su propia model card, funciona como area de transferencia entre maquinas para el codigo alojado en GitHub: contiene pesos (por ejemplo `transfer/value_v5.pt`) y registros numericos de estado y accion del juego (trazas de demostraciones humanas), y los ficheros se eliminan una vez consumidos. De ahi su tamano de 80,2 GB con 0 descargas y 0 likes.
+pvz-agent-artifacts es un repositorio de artefactos publicado por el usuario realnewbiexvwu en Hugging Face, asociado a un proyecto de agente para el videojuego Plants vs. Zombies cuyo codigo reside en GitHub. No se trata de un modelo de lenguaje ni de un modelo fundacional: la model card lo describe explicitamente como un area de transferencia que aloja pesos de modelos y registros numericos de estado y accion del juego (por ejemplo, `transfer/value_v5.pt` y trazas de demostraciones humanas), con borrado de ficheros una vez consumidos.
 
-El pipeline declarado es `reinforcement-learning` y las etiquetas son `reinforcement-learning` e `imitation-learning`, lo que situa el proyecto en el cruce entre RL y aprendizaje por imitacion sobre un entorno de videojuego. No hay model card tecnica: no se documenta arquitectura de red, numero de parametros, contexto ni regimen de entrenamiento, por lo que la mayor parte de las especificaciones habituales no estan disponibles.
+El proyecto combina aprendizaje por refuerzo y aprendizaje por imitacion para construir un agente capaz de jugar a Plants vs. Zombies. El repositorio tiene un tamano de 82,8 GB y la etiqueta de pipeline es `reinforcement-learning`. No se publican parametros, arquitectura, longitud de contexto ni idiomas, porque el contenido no es un modelo de texto.
 
-Su relevancia es acotada y de tipo practico: sirve como ejemplo del patron de repositorio de artefactos efimeros en proyectos de RL y como punto de descarga para quien reproduzca ese agente concreto. No es utilizable como modelo generativo, no expone API de inferencia y no incluye recursos del juego (PopCap/EA), que el usuario debe aportar con una copia legal propia.
+Su relevancia es limitada y muy especifica: sirve como almacenamiento intermedio para quien colabora en ese proyecto concreto. No es un modelo evaluable para tareas de generacion de texto, codigo o vision general, y su uso requiere una copia legal de los recursos del juego, que el autor prohibe subir al repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (no documentada; el unico artefacto identificado por nombre es `transfer/value_v5.pt`, un checkpoint de funcion de valor) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible / no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible (formato nativo PyTorch `.pt`; no se ofrecen variantes cuantizadas) |
-| Idiomas soportados | No disponible (el repositorio no declara idiomas; el contenido es codigo, pesos y registros numericos) |
+| Arquitectura | no disponible (artefactos de RL e imitacion para un agente de juego; no se especifica la red) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | LGPL-3.0 |
-| Formato de pesos | `.pt` (PyTorch) y registros numericos de estado/accion; no hay safetensors ni GGUF |
+| Formato de pesos | no disponible (la model card menciona `transfer/value_v5.pt`, formato PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-No se publica informacion sobre la arquitectura de la red. Las etiquetas del repositorio indican reinforcement learning e imitation learning, y la presencia de trazas de demostraciones humanas junto a un checkpoint denominado `value_v5.pt` sugiere un esquema con una funcion de valor aprendida (empleada para seleccion de acciones o busqueda) combinada con datos de demostracion. El algoritmo concreto (PPO, DQN, behavioural cloning, etc.), el tamano del dataset, el numero de pasos de entorno y la composicion de las trazas no estan disponibles.
+La informacion disponible no describe la arquitectura de red del agente. La model card solo indica que el repositorio contiene pesos de modelos y registros numericos de estado y accion del juego, y que el proyecto emplea aprendizaje por refuerzo y aprendizaje por imitacion a partir de trazas de demostraciones humanas. No se detallan el numero de tokens, la composicion del dataset, ni si hubo etapas de ajuste fino supervisado, RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
-Tampoco se documentan innovaciones tecnicas: ni decodificacion especulativa, ni attention linear, ni mecanismos de memoria. El repositorio no incluye model card con curvas de entrenamiento, semillas ni configuraciones de hiperparametros; el autor remite al codigo del proyecto en GitHub, cuyo enlace no aparece en la informacion proporcionada.
+El contenido es, por tanto, material auxiliar de entrenamiento y transferencia, no un modelo entrenado con una arquitectura publicada. Cualquier detalle sobre la red (posiblemente una politica o una funcion de valor, dado el nombre `value_v5.pt`) requeriria consultar el repositorio de codigo en GitHub, que no se enlaza en la informacion proporcionada.
 
 ## Capacidades
 
-- No es un modelo de generacion de texto: no hay tokenizador, vocabulario ni pipeline de `text-generation`.
-- Entrenamiento y evaluacion de agentes en un entorno de videojuego (Plants vs. Zombies) mediante RL e imitation learning, segun las etiquetas declaradas.
-- Almacenamiento de checkpoints de funcion de valor en formato PyTorch (`.pt`) para su transporte entre maquinas.
-- Almacenamiento de registros numericos de estado y accion del juego, incluidos trazos de demostracion humana, aptos para aprendizaje supervisado o evaluacion offline.
-- No soporta tool calling ni function calling.
-- No soporta agentes multi-paso en el sentido de LLM (planificacion con herramientas); el bucle de decision pertenece al codigo del proyecto, no a este repositorio.
-- Capacidades multilingues: no disponibles / no aplica.
-- No incluye vision, audio ni modo "thinking"; el repositorio no contiene imagenes, sonidos, `main.pak`, ejecutables ni capturas.
+- No es un modelo de lenguaje: no genera texto, codigo, matematicas ni respuestas conversacionales.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes multi-paso en el sentido de LLM; el agente es un agente de juego.
+- No se documentan capacidades multilingues.
+- El contenido son pesos y registros de estado/accion orientados a un agente de Plants vs. Zombies.
+- No incluye recursos del juego (imagenes, sonidos, `main.pak`, ejecutables ni capturas), por prohibicion expresa del autor.
 
 ## Casos de uso
 
-- Reproduccion de experimentos: descargar `transfer/value_v5.pt` para reanudar la evaluacion del agente con el codigo del proyecto, ya que el checkpoint se conserva hasta que se consume.
-- Reentrenamiento de la funcion de valor: las trazas de demostracion humana permiten ajustar o validar un estimador de valor con aprendizaje supervisado antes de pasarlo a RL.
-- Evaluacion offline de politicas: los registros de estado/accion hacen posible calcular estimaciones off-policy sin ejecutar el juego, util cuando no se dispone de la copia legal del entorno en la maquina de analisis.
-- Transporte entre maquinas de entrenamiento: el repositorio actua como buffer intermedio para mover pesos y trazas entre un nodo con GPU y una estacion de trabajo, con borrado posterior para no acumular datos.
-- Auditoria de datos de demostracion: revisar la distribucion de estados y acciones registrados para detectar sesgos de recoleccion (por ejemplo, sobre-representacion de niveles iniciales) antes de reutilizarlos.
-- Docencia y prototipado en RL sobre juegos: usar el par (checkpoint, trazas) como material de partida en un curso o taller, asumiendo que cada alumno aporta su propia copia de los recursos del juego.
-- Integracion con entornos tipo Gymnasium: los registros numericos de estado/accion encajan con el formato de entornos con pasos de simulacion controlables, como el que ofrece la reimplementacion PvZ-Portable-agent citada en los resultados de busqueda.
+- Transferencia de pesos entre maquinas: el repositorio se usa como area temporal para mover `transfer/value_v5.pt` y ficheros similares entre entornos de entrenamiento, eliminando los ficheros una vez consumidos.
+- Reproduccion de experimentos de RL: un colaborador del proyecto puede descargar los pesos de la funcion de valor para reanudar o auditar un entrenamiento concreto.
+- Analisis de trazas de demostraciones humanas: los registros numericos de estado y accion permiten estudiar el comportamiento humano en el juego como datos de imitacion.
+- Investigacion en aprendizaje por imitacion: las trazas sirven para entrenar o validar politicas que imiten al jugador humano, siempre con la copia legal del juego.
+- Desarrollo de agentes para videojuegos: el material puede alimentar pipelines de investigacion sobre planificacion y control en entornos de juego con estado discreto.
+- Archivo temporal de artefactos de un proyecto abierto: util para quien contribuya al proyecto en GitHub y necesite intercambiar ficheros de gran tamano sin infraestructura propia.
 
 ## Benchmarks y rendimiento
 
@@ -54,41 +51,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamano real de `value_v5.pt`, que no se documenta ni se desglosa en la informacion proporcionada.
-- GPU recomendadas: no disponible. Al tratarse presuntamente de una funcion de valor para un juego 2D, es plausible que quepa en GPU de consumo, pero no hay dato que lo confirme.
-- Cabe en GPU de consumo: no confirmado; no se indica el tamano del checkpoint ni el de las trazas.
-- Almacenamiento: 80,2 GB de repositorio, por lo que se necesita espacio en disco suficiente para la descarga completa o descarga selectiva de ficheros.
-- Opciones de despliegue: carga con PyTorch (`torch.load`) desde el codigo del proyecto; no aplica vLLM, llama.cpp, Ollama ni TGI, al no existir pesos en formato GGUF ni un modelo de lenguaje.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible; depende de la red concreta contenida en los artefactos, que no se describe.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no aplica como modelo de inferencia; el consumo previsto es la descarga de ficheros y su uso dentro del codigo del proyecto en GitHub.
+- Latencia y throughput: no disponible.
+- Espacio en disco: el repositorio ocupa 82,8 GB, por lo que se necesita al menos esa capacidad libre para clonarlo completo.
 
 ## Comparativa con modelos similares
 
-No se ha identificado un modelo comparable en la informacion disponible: este repositorio no es un modelo con parametros y contexto evaluables, sino un contenedor de artefactos. Los proyectos relacionados encontrados en la busqueda no son equivalentes:
-
-| Proyecto | Tipo | Contenido declarado | Licencia | Relacion |
-|---|---|---|---|---|
-| `realnewbiexvwu/pvz-agent-artifacts` | Repositorio de artefactos (RL/imitation learning) | Checkpoints `.pt` y trazas de estado/accion de PvZ | LGPL-3.0 | Objeto de esta ficha |
-| `mindorigin150/PvZ-Portable-agent` | Reimplementacion del juego para agentes (GitHub) | Entornos batched, pasos de simulacion controlables, integracion Gymnasium | No disponible | Entorno compatible con agentes de PvZ; puede servir de simulador para estos artefactos |
-| PZ AI agent (PZwiki) | Agente para Project Zomboid | Agente local sin APIs ni nube que percibe, decide y actua en tiempo real | No disponible | Distinto juego y distinto enfoque; solo comparte la categoria de agente sobre videojuego |
+No disponible. No se conocen modelos comparables en la informacion proporcionada; el repositorio no es un modelo fundacional y no admite una comparacion por parametros, contexto o rendimiento con LLM.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable directamente: no hay API de inferencia, tokenizador ni pipeline estandar; sin el codigo del proyecto los pesos carecen de contexto de uso.
-- Repositorio efimero por diseno: el autor indica que los ficheros se eliminan una vez consumidos, por lo que los artefactos pueden desaparecer sin aviso y las rutas citadas pueden dejar de existir.
-- Ausencia total de documentacion tecnica: sin arquitectura, hiperparametros, metricas ni semillas, la reproducibilidad queda condicionada al codigo externo.
-- Validacion nula por la comunidad: 0 descargas y 0 likes en el momento de la consulta.
-- Metadatos atipicos: las fechas de creacion y actualizacion (octubre de 2026) no encajan con un historial de publicacion convencional; conviene verificar la procedencia antes de confiar en los artefactos.
-- Riesgo legal: el repositorio no incluye recursos del juego y prohibe subirlos; ejecutar el agente exige una copia legal propia de Plants vs. Zombies (PopCap/EA). No se deben subir imagenes, sonidos, `main.pak`, ejecutables ni capturas.
-- Licencia LGPL-3.0: es copyleft debil; si se distribuye una version modificada de la obra derivada, deben mantenerse las obligaciones de la licencia (acceso al codigo fuente correspondiente y avisos). Conviene revisar compatibilidad antes de integrarlo en productos propietarios.
-- Riesgo de alucinacion y sesgos: no aplica en el sentido de un LLM; en cambio, los sesgos de las demostraciones humanas (cobertura de niveles, estilo de juego) pueden trasladarse a la politica entrenada.
-- Limitaciones de contexto e idioma: no aplica; no hay ventana de contexto ni soporte linguistico declarado.
+- No es un modelo de lenguaje: no debe evaluarse ni desplegarse como tal.
+- La model card advierte de que no contiene recursos del juego y prohibe subirlos; su uso requiere una copia legal de Plants vs. Zombies.
+- Plants vs. Zombies es propiedad de PopCap Games / Electronic Arts; el contenido del repositorio no otorga derechos sobre los recursos del juego.
+- Licencia LGPL-3.0: permite uso comercial bajo las condiciones de esa licencia, pero conviene revisar las obligaciones de distribucion del codigo derivado.
+- Los ficheros se eliminan una vez consumidos, por lo que la disponibilidad del contenido puede no ser estable ni permanente.
+- No hay informacion sobre sesgos, alucinacion ni limitaciones de contexto o idioma porque no aplican a este tipo de artefactos.
+- El repositorio tiene 0 descargas y 0 likes, sin senales de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/realnewbiexvwu/pvz-agent-artifacts
-- Codigo del proyecto en GitHub: mencionado en la model card, enlace no disponible en la informacion proporcionada
-- PvZ-Portable-agent (entorno/reimplementacion para agentes): https://github.com/mindorigin150/PvZ-Portable-agent
-- PZ AI agent (PZwiki, proyecto distinto): https://pzwiki.net/wiki/PZ_AI_agent
-- Guia sobre artefactos de agentes de IA: https://fast.io/resources/ai-agent-artifacts/
-- Articulo sobre skills y artefactos como bloques de agentes: https://thefocus.ai/reports/aiecode-2025-11/article/agents-building-artifacts.md/
-- Hilo de la comunidad sobre IA en PvZ (contexto, no oficial): https://plantsvszombies.fandom.com/f/p/4400000000000165221
+- Hugging Face: https://huggingface.co/realnewbiexvwu/pvz-agent-artifacts
+- Repositorio de codigo en GitHub: no disponible en la informacion proporcionada
+- Paper, blog o demo: no disponible

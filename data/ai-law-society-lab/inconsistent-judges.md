@@ -2,82 +2,89 @@
 
 ## Resumen
 
-Inconsistent judges es un conjunto de dos adaptadores LoRA entrenados con GRPO (Group Relative Policy Optimization) para inducir consistencia lógica en modelos que actúan como "jueces" de reglas. El problema que aborda es la incoherencia entre el juicio global sobre un conjunto de reglas y los juicios individuales regla por regla: un modelo puede evaluar cada regla de forma coherente y, sin embargo, emitir una conclusión global contradictoria. Los adaptadores se publican para dos modelos base: Gemma-4-31B-it (checkpoint 600) y Qwen3-8B (checkpoint 300).
+Inconsistent judges es un conjunto de dos adaptadores LoRA publicados por el laboratorio POLARIS (Princeton University) junto con MATS, asociados al paper "Aligning Judge Models to Be Logically Consistent Multi-Rule Interpreters". El problema que abordan es concreto: un modelo juez que evalua un conjunto completo de reglas puede emitir un veredicto global incoherente con los veredictos que da cuando evalua cada regla por separado. Los adaptadores se entrenan con GRPO para reducir esa inconsistencia entre el juicio sobre el ruleset completo y los juicios individuales regla a regla.
 
-El trabajo procede de un paper titulado *Aligning Judge Models to Be Logically Consistent Multi-Rule Interpreters*, firmado por Michel Liao, Nimra Nadeem, Luxi He y Peter Henderson, con afiliación a MATS y al POLARIS Lab de la Universidad de Princeton. El repositorio de código está en GitHub (princeton-polaris-lab/inconsistent-judges) y el conjunto de datos en un repositorio de dataset bajo el mismo identificador `ai-law-society-lab/inconsistent-judges`.
+Se distribuyen dos adaptadores: uno para google/gemma-4-31b-it (checkpoint 600) y otro para Qwen/Qwen3-8B (checkpoint 300). El entrenamiento emplea LoRA de rango 32 y una variante de prompt forzado para GRPO descrita en el paper. No son modelos completos sino deltas PEFT que deben cargarse sobre el modelo base correspondiente, lo que condiciona tanto el despliegue como los requisitos de hardware.
 
-Es relevante porque aborda un fallo específico y medible en el uso de LLM como evaluadores automáticos de normativa, un patrón cada vez más común en pipelines de cumplimiento, moderación y evaluación automática. Los adaptadores son de investigación: no están ajustados para seguridad y su uso está sujeto a los términos de Gemma cuando se aplican sobre ese modelo base.
+La relevancia es de nicho pero clara para investigacion en alineamiento y evaluacion automatica: ofrece un artefacto reproducible para estudiar consistencia logica en modelos juez, con codigo asociado (ruleforge) y dataset publicado. No es un modelo de proposito general ni un modelo afinado para seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 32) sobre modelos base transformer: Gemma-4-31B-it y Qwen3-8B |
-| Parametros totales | No disponible (adaptadores LoRA; el tamaño del repo es 1,3 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base; no especificada en la informacion) |
-| Tipos de cuantizacion | No disponible (el paper evalua los adaptadores fusionados en fp32) |
-| Idiomas soportados | No disponible |
-| Licencia | Adaptador CC-BY-4.0; uso con Gemma regido por Gemma Terms of Use y Prohibited Use Policy; base Qwen3-8B Apache-2.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors`), con `adapter_config.json` y `trainer_state.json`; libreria PEFT |
+| Arquitectura | LoRA (PEFT) sobre transformers causales: Gemma-4-31B-it y Qwen3-8B |
+| Parametros totales | no disponible (adaptadores LoRA rango 32; el modelo base Qwen3-8B tiene 8B y Gemma-4-31B-it 31B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (la hereda del modelo base; no se especifica en la model card) |
+| Tipos de cuantizacion | no disponible (el paper evalua los adaptadores fusionados en fp32) |
+| Idiomas soportados | no disponible |
+| Licencia | adapter CC-BY-4.0 para Qwen3-8B (base Apache-2.0); para Gemma-4-31B-it, CC-BY-4.0 donde lo permitan los Gemma Terms of Use, con uso regido por dichos terminos y la Prohibited Use Policy |
+| Formato de pesos | safetensors (adapter_model.safetensors), con adapter_config.json y trainer_state.json por subcarpeta |
 
 ## Arquitectura y entrenamiento
 
-Se trata de dos adaptadores LoRA de rango 32, no de modelos completos. Se entrenan con GRPO usando la denominada "Forced Prompt" (Tabla 4; Apendice E del paper) para alinear el juicio global sobre un conjunto de reglas con los juicios individuales regla por regla. El checkpoint publicado en cada caso es el que la herramienta `ruleforge grpo report saves` selecciona en su ejecución: el guardado con la menor inconsistencia de desarrollo (`m1`) sobre un conjunto de desarrollo de 300 escenarios (Apendice F.4).
+El artefacto no es un modelo base sino dos adaptadores LoRA de rango 32 entrenados mediante GRPO (Group Relative Policy Optimization) sobre los modelos Gemma-4-31B-it y Qwen3-8B. La innovacion metodologica del paper es el "Forced Prompt for GRPO" (Tabla 4, Apendice E), un esquema de prompting que estructura la recompensa en torno a la coherencia entre el juicio global sobre un ruleset y los juicios individuales por regla. El objetivo de entrenamiento penaliza la inconsistencia multi-regla, no la calidad per se de los veredictos.
 
-Los adaptadores se evaluaron fusionados en sus modelos base en fp32. El repositorio de código documenta el proceso de fusión y evaluación en `docs/training.md`. La fusión con `ruleforge grpo merge` toma el último segmento del id del modelo base como `--expect-base-model` (`Qwen3-8B`, `gemma-4-31b-it`), y en el caso de Gemma-4-31B-it requiere además `--expect-scope model.language_model.`. La fusión mediante la API de Python (`ruleforge.grpo.merge`) no registra nombre de ejecución de entrenamiento salvo que se pase `training_run`.
+Los checkpoints publicados son los que la herramienta `ruleforge grpo report saves` selecciona en su ejecucion: aquel con la menor inconsistencia de desarrollo (`m1`) sobre un conjunto de desarrollo de 300 escenarios (Apendice F.4). Para Gemma-4-31B-it es el step 600; para Qwen3-8B, el step 300. La evaluacion del paper se realizo fusionando los adaptadores en sus bases en fp32. El repositorio de codigo documenta el proceso de merge y evaluacion en `docs/training.md`.
 
 ## Capacidades
 
-- Evaluación de consistencia de juicios sobre conjuntos de reglas: el adaptador está entrenado específicamente para que el juicio global coincida con los juicios regla por regla.
-- Razonamiento multi-regla: manejo de escenarios con múltiples reglas que deben evaluarse de forma conjunta y coherente.
-- Investigación sobre seguimiento de reglas: útil para estudiar cómo el ajuste con GRPO altera la distribución de respuestas del juez.
-- Compatibilidad con dos bases distintas (Gemma-4-31B-it y Qwen3-8B), lo que permite comparar el efecto del ajuste entre arquitecturas y escalas.
-- Carga mediante PEFT y Hugging Face Transformers, con el tokenizador y la plantilla de chat del modelo base.
-- No dispone de tool calling, capacidades de agente, visión, audio ni modo de razonamiento extendido documentados en la información disponible.
+- Evaluacion de reglas y rulesets: el adaptador esta disenado para que un modelo juez emita juicios sobre un conjunto de reglas coherentes con sus juicios regla a regla.
+- Razonamiento multi-regla: el entrenamiento con GRPO incide directamente en la consistencia entre evaluaciones agregadas y desagregadas.
+- Juicio estructurado sobre escenarios legales o normativos (el dataset y el nombre del laboratorio apuntan a este dominio).
+- Hereda las capacidades del modelo base: generacion de texto, razonamiento e instrucciones en el caso de Qwen3-8B y Gemma-4-31B-it.
+- Soporte de tool calling / function calling: no disponible (no se menciona en la model card; depende del base).
+- Soporte de agentes y multi-step reasoning: no disponible de forma especifica.
+- Capacidades multilingues: no disponibles (no se documentan).
+- Capacidades especiales: no se documenta modo thinking, vision ni audio; el adaptador modifica el comportamiento de juicio, no anade modalidades.
 
 ## Casos de uso
 
-- Investigación académica sobre consistencia lógica: permite reproducir y extender los experimentos del paper comparando el comportamiento del juez antes y después del ajuste con GRPO sobre los mismos 300 escenarios de desarrollo.
-- Evaluación de pipelines de moderación normativa: un juez que evalúa listas de políticas puede usarse para detectar cuándo la decisión agregada contradice la evaluación individual de cada política, y el adaptador reduce esa discrepancia.
-- Auditoría de sistemas de cumplimiento automatizado: en entornos donde un LLM decide si un contenido cumple un conjunto de reglas, el adaptador sirve para estudiar la coherencia interna del evaluador antes de desplegarlo.
-- Análisis de calibración de jueces LLM: el adaptador permite medir cómo cambia la frecuencia de cada veredicto tras el entrenamiento (el paper cuenta estas frecuencias en las Figuras 5c y 12c) y detectar sesgos sistemáticos hacia una respuesta.
-- Comparación entre bases de distinta escala: al existir adaptadores para Qwen3-8B y Gemma-4-31B-it, se puede estudiar si el ajuste por consistencia se comporta igual en un modelo de 8B que en uno de 31B.
-- Docencia y formación en alineación: el par de adaptadores y el código asociado sirven como ejemplo práctico de entrenamiento con GRPO y LoRA sobre una tarea de verificación estructurada.
-- Prototipado de evaluación de normativa interna: para equipos que construyen evaluadores de políticas de empresa, el adaptador de Qwen3-8B ofrece un punto de partida ligero y con licencia permisiva en el base.
+- Investigacion en consistencia de modelos juez: cargar el adaptador sobre Qwen3-8B o Gemma-4-31B-it y medir la tasa de incoherencia entre juicio global y juicios por regla antes y despues del entrenamiento, replicando las Figuras 5c y 12c del paper.
+- Evaluacion de cumplimiento normativo automatico: usar el modelo como juez que verifica si una respuesta cumple un conjunto de politicas y comprobar que el veredicto agregado coincide con el analisis regla a regla, reduciendo veredictos contradictorios en auditorias.
+- Benchmarking de pipelines de evaluacion LLM-as-a-judge: integrar el adaptador como juez de referencia en un harness de evaluacion para detectar inconsistencias sistematicas en otros modelos.
+- Estudio de metodos de alineamiento con RL: emplear los adaptadores y el codigo ruleforge como linea base reproducible para comparar GRPO con otras tecnicas (DPO, RLHF) en tareas de consistencia logica.
+- Analisis de sensibilidad de veredictos: cuantificar como cambia la distribucion de respuestas (si/no) de un juez tras el entrenamiento, usando los conteos de las Figuras 5c y 12c como referencia metodologica.
+- Docencia e investigacion en IA y derecho: usar el par adaptador + dataset para experimentos controlados sobre interpretacion multi-regla en entornos academicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo referencia la métrica interna de inconsistencia (`m1`) sobre un conjunto de desarrollo de 300 escenarios y las figuras del paper sobre frecuencia de veredictos, sin cifras concretas en el texto proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a las Figuras 5c y 12c y al Apendice F del paper para los conteos de juicios y a la metrica de inconsistencia de desarrollo (`m1`) sobre 300 escenarios, pero no se incluyen cifras numericas en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada. Depende enteramente del modelo base elegido: Qwen3-8B requiere bastante menos memoria que Gemma-4-31B-it.
-- El adaptador LoRA en sí ocupa una fracción del repo de 1,3 GB; el coste real lo determina el modelo base.
-- GPU recomendadas: no especificadas. Para Qwen3-8B, una GPU consumer de gama alta con cuantización es plausible; para Gemma-4-31B-it se requiere hardware de mayor capacidad. No hay datos concretos en la información disponible.
-- Opciones de despliegue: carga mediante `peft.PeftModel` y `transformers.AutoModelForCausalLM`; el paper evaluó con los adaptadores fusionados en fp32. No se documentan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- VRAM estimada: no disponible de forma explicita. Como referencia, el adaptador Qwen3-8B requiere cargar el base de 8B (en fp16, del orden de 16 GB de pesos) mas el delta LoRA; el adaptador Gemma-4-31B-it requiere el base de 31B (en fp16, del orden de 62 GB). La evaluacion del paper se hizo en fp32, lo que duplica esas cifras.
+- GPU recomendadas: para Qwen3-8B, una RTX 4090 (24 GB) o A100 40 GB en fp16; para Gemma-4-31B-it, A100 80 GB o H100 en fp16, y multiples GPU en fp32.
+- Cabe en consumer GPU: el adaptador Qwen3-8B si, en GPUs de 24 GB o mas en fp16; el de Gemma-4-31B-it no de forma holgada en consumer.
+- Opciones de despliegue: transformers + peft (carga indicada en la model card); fusion con `ruleforge grpo merge` para servir el modelo resultante con vLLM, TGI o llama.cpp (la compatibilidad con GGUF no se documenta).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada adaptadores o modelos comparables de la misma categoría (ajuste por consistencia multi-regla de jueces LLM) con los que establecer una comparación de parámetros, contexto, rendimiento y licencia.
+| Modelo | Parametros base | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inconsistent judges (Qwen3-8B) | 8B | no disponible | LoRA GRPO para consistencia multi-regla | CC-BY-4.0 (base Apache-2.0) | Hugging Face |
+| Inconsistent judges (Gemma-4-31B-it) | 31B | no disponible | LoRA GRPO para consistencia multi-regla | CC-BY-4.0 + Gemma Terms | Hugging Face |
+| Qwen3-8B (base) | 8B | no disponible | LLM generalista | Apache-2.0 | Hugging Face |
+| Gemma-4-31B-it (base) | 31B | no disponible | LLM generalista | Gemma Terms | Hugging Face |
+
+No se dispone de datos de rendimiento comparado con otros adaptadores de consistencia de jueces en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los adaptadores no son modelos ajustados para seguridad; no deben desplegarse como filtros de seguridad sin evaluación adicional.
-- El entrenamiento altera la frecuencia con la que se emite cada veredicto (Figuras 5c y 12c del paper). En particular, tras el entrenamiento Qwen3-8B rara vez responde "no" a un conjunto completo de reglas (Apendice F.3), lo que introduce un sesgo hacia la aceptación que debe tenerse en cuenta en producción.
-- El objetivo del ajuste es la consistencia interna, no la corrección factual ni la calidad del juicio: un juez puede ser consistente y estar equivocado.
-- Licencia del adaptador de Gemma-4-31B-it: CC-BY-4.0 solo donde los Gemma Terms of Use lo permitan; el uso con Gemma se rige por dichos términos y por la Prohibited Use Policy. Verificar antes de cualquier uso comercial.
-- El adaptador de Qwen3-8B es CC-BY-4.0 con base Apache-2.0, lo que facilita su uso, pero sigue siendo un artefacto de investigación sin garantías de robustez.
-- No hay información sobre idiomas soportados ni sobre el comportamiento del adaptador fuera del dominio de reglas del conjunto de entrenamiento.
-- Los checkpoints publicados son seleccionados por una única métrica de desarrollo (`m1`); no hay evidencia en la información disponible sobre su generalización a otros conjuntos de reglas.
-- Riesgo de alucinación: no cuantificado en la información disponible; aplican los riesgos propios de los modelos base.
+- No son modelos de proposito general ni estan afinados para seguridad: la model card indica explicitamente que no son modelos safety-tuned.
+- El entrenamiento altera la frecuencia con la que se emite cada juicio; tras el entrenamiento, Qwen3-8B rara vez responde "no" a un ruleset completo (Apendice F.3), lo que puede sesgar los veredictos hacia la afirmacion.
+- Uso previsto limitado a investigacion sobre consistencia en seguimiento de reglas; no se documenta su validez fuera de ese dominio.
+- Licencia dual y restrictiva en el caso de Gemma: el uso esta sujeto a los Gemma Terms of Use y la Prohibited Use Policy, lo que condiciona el uso comercial.
+- No hay informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico del adaptador; estos dependen del modelo base.
+- Requiere cargar el modelo base por separado; el adaptador por si solo no es desplegable.
+- No se documentan resultados de benchmarks ni cifras de latencia, lo que dificulta estimar su rendimiento en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ai-law-society-lab/inconsistent-judges
-- Repositorio de código: https://github.com/princeton-polaris-lab/inconsistent-judges
-- Dataset (mismo identificador): `ai-law-society-lab/inconsistent-judges`
-- Términos de Gemma: https://ai.google.dev/gemma/terms
-- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
-- Modelo base Gemma-4-31B-it: https://huggingface.co/google/gemma-4-31b-it
+- Hugging Face: https://huggingface.co/ai-law-society-lab/inconsistent-judges
+- Dataset: https://huggingface.co/datasets/ai-law-society-lab/inconsistent-judges
+- Paper (arXiv): https://arxiv.org/abs/2611.29975
+- Web del proyecto: https://www.polarislab.org/inconsistent-judges/
+- Codigo: https://github.com/princeton-polaris-lab/inconsistent-judges
+- Terminos de Gemma: https://ai.google.dev/gemma/terms

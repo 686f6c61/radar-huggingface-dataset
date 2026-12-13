@@ -1,89 +1,86 @@
 # Zhangdanyang/Qwen3-Coder-30B-A3B-SFT-TH-2epoch
 
 ## Resumen
-Zhangdanyang/Qwen3-Coder-30B-A3B-SFT-TH-2epoch es un ajuste fino supervisado (SFT) del modelo Qwen3-Coder-30B-A3B, publicado por el usuario Zhangdanyang en Hugging Face bajo licencia Apache 2.0 y con acceso restringido (gated). Se trata de un modelo de generación de texto de arquitectura Mixture-of-Experts (MoE) etiquetado como qwen3_moe, con 30.532.122.624 parámetros totales y un peso de repositorio de 61,1 GB en safetensors. El sufijo del nombre ("SFT-TH-2epoch") sugiere un entrenamiento supervisado de 2 épocas, pero la model card no detalla el dataset ni el significado de "TH".
 
-El modelo parte de la familia Qwen3-Coder, la variante orientada a código de Qwen3, que destaca por sus capacidades de codificación agéntica, soporte de function calling y contexto extendido de hasta 1M tokens en la arquitectura base. Al ser un fine-tune, hereda esta base arquitectónica (MoE con 3,3B parámetros activos por token), aunque los detalles concretos del ajuste no están publicados.
+Qwen3-Coder-30B-A3B-SFT-TH-2epoch es un ajuste fino supervisado (SFT) del modelo Qwen3-Coder-30B-A3B, publicado por el usuario Zhangdanyang en Hugging Face. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 30.532.122.624 parametros totales y aproximadamente 3.000 millones de parametros activos por token, disenado principalmente para generacion de texto y conversacion, con enfasis en tareas de codigo. El sufijo "TH-2epoch" sugiere un entrenamiento de dos epocas sobre un conjunto de datos no documentado en la model card.
 
-Su relevancia es limitada por el momento: cuenta con 0 descargas y 0 likes, no dispone de resultados de benchmarks publicados y el acceso está restringido, por lo que su evaluación práctica requiere aceptar las condiciones en Hugging Face. Es un modelo a considerar únicamente como experimento de fine-tuning sobre una base sólida, no como un artefacto listo para producción sin validación previa.
+El modelo hereda la base tecnica de la familia Qwen3, referenciada mediante el paper arXiv:2505.09388, y se distribuye bajo licencia Apache 2.0. Es relevante porque ofrece una variante afinada de un modelo de codigo MoE con pesos en safetensors y compatibilidad con transformers y endpoints, lo que facilita su integracion en pipelines existentes. Sin embargo, la informacion publica es muy limitada: no hay model card detallada, no se documentan los datos de entrenamiento ni los resultados de evaluacion, y el repositorio esta restringido (gated), por lo que requiere aceptar condiciones en Hugging Face antes de descargarlo.
+
+El tamano del repositorio (243,2 GB) es considerable para un modelo de 30.500 millones de parametros, lo que apunta a pesos almacenados en precision alta (probablemente bf16 o fp8 con multiples artefactos). La etiqueta fp8 indica soporte o presencia de cuantizacion en 8 bits, aunque no se especifica el esquema exacto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con Mixture-of-Experts (qwen3_moe) |
-| Parametros totales | 30.532.122.624 (30,5B) |
-| Parametros activos | 3,3B por token (heredado de la arquitectura base Qwen3-Coder-30B-A3B) |
-| Longitud de contexto | No disponible en la model card del fine-tune; la arquitectura base Qwen3-Coder-30B-A3B soporta hasta 1M tokens |
-| Tipos de cuantizacion | No se listan cuantizaciones en la model card; el repositorio contiene pesos safetensors (61,1 GB, compatible con bf16) |
+| Arquitectura | Transformer MoE (qwen3_moe) |
+| Parametros totales | 30.532.122.624 |
+| Parametros activos | Aproximadamente 3.000 millones (segun nomenclatura A3B; no confirmado en la model card) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | fp8 (etiqueta del repo); no se documentan otros esquemas |
 | Idiomas soportados | No disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
-El modelo emplea una arquitectura de transformer decoder-only con capas Mixture-of-Experts, identificada por la etiqueta qwen3_moe y por su librería de referencia (transformers). La arquitectura base Qwen3-Coder-30B-A3B, según la documentación de vLLM, consta de 48 capas, 30,5B parámetros totales y 3,3B parámetros activados por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso equivalente. Está construida sobre la arquitectura base de Qwen3 y añade optimizaciones específicas para codificación agéntica, contexto extendido de hasta 1M tokens y function calling versátil.
 
-En cuanto al entrenamiento, el nombre del modelo indica un ajuste fino supervisado (SFT) de 2 épocas sobre la base Qwen3-Coder-30B-A3B, pero la model card no especifica la composición del dataset, el número de tokens de entrenamiento, ni si se aplicaron etapas adicionales de RLHF o DPO. El significado del sufijo "TH" (posiblemente un idioma o una tarea concreta) no se documenta en la información disponible. No se han publicado detalles sobre innovaciones técnicas adicionales introducidas por este fine-tune.
+La arquitectura es un transformer con capas Mixture-of-Experts, identificada por la etiqueta qwen3_moe y compatible con la implementacion de transformers para la familia Qwen3. El modelo parte de Qwen3-Coder-30B-A3B y ha sido sometido a un ajuste fino supervisado (SFT) de dos epocas, segun indica el nombre del checkpoint. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas adicionales como decodificacion especulativa o mecanismos de atencion alternativos.
+
+El paper de referencia (arXiv:2505.09388) corresponde a la familia Qwen3 y describe las bases arquitectonicas, pero la model card de este checkpoint concreto no aporta detalles sobre el proceso de ajuste ni sobre posibles modificaciones respecto al modelo base. Tampoco se documenta si el entrenamiento TH (posiblemente "tool use" o un dataset interno) incluye datos de function calling, agentes o razonamiento multi-paso.
 
 ## Capacidades
-No hay información específica publicada sobre las capacidades de este fine-tune más allá de lo que hereda de la arquitectura base. A partir de las características documentadas de Qwen3-Coder-30B-A3B, se pueden inferir las siguientes capacidades potenciales, sujetas a validación empírica:
 
-- Generación de texto y código, incluyendo tareas de codificación agéntica.
-- Soporte de function calling / tool calling con un formato de llamada diseñado específicamente.
-- Integración con plataformas de codificación agéntica como Qwen Code y CLINE.
-- Capacidad de razonamiento multi-paso orientada a agentes.
-- Contexto extendido de hasta 1M tokens en la arquitectura base, adecuado para repositorios de código grandes.
-- Capacidades multilingües: no disponibles para este fine-tune concreto.
-- Modo "thinking" u otras capacidades especiales: no disponibles.
+- Generacion de texto y conversacion multi-turno, segun la pipeline text-generation y la etiqueta conversational.
+- Enfasis en tareas de codigo, heredado del modelo base Qwen3-Coder-30B-A3B.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible), lo que facilita el despliegue como API.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponibles; no se documentan idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles. Si la model card del modelo base menciona etiquetas think, este checkpoint no las documenta explicitamente.
+- Cuantizacion fp8 disponible como opcion de despliegue.
 
 ## Casos de uso
-Dado que se trata de un fine-tune con documentación mínima y acceso restringido, los casos de uso son potenciales y requieren validación previa:
 
-- Asistencia a la programación en IDE: el modelo puede integrarse en entornos como CLINE o Qwen Code para autocompletado, refactorización y generación de código, apoyándose en su soporte de function calling y en el contexto extendido de la arquitectura base.
-- Agentes autónomos de modificación de repositorios: con hasta 1M tokens de contexto potencial, podría procesar bases de código extensas y ejecutar tareas multi-paso (leer ficheros, editar, ejecutar tests) mediante tool calling.
-- Automatización de revisiones de código en CI/CD: integrado en pipelines, podría generar sugerencias de parches o detectar errores a partir de diffs y contexto del repositorio.
-- Generación de tests unitarios: el modelo puede producir pruebas a partir de fragmentos de código o especificaciones, tarea habitual en flujos de integración continua.
-- Documentación técnica automatizada: generación de docstrings, README y comentarios a partir del código fuente.
-- Experimentación académica en fine-tuning: sirve como caso de estudio de SFT sobre un MoE de 30B para investigadores interesados en adaptación de modelos de código.
-- Traducción o adaptación de código entre lenguajes: si el dataset de ajuste lo soporta (no confirmado), podría abordar migraciones de código.
+- Asistencia a desarrolladores en entornos IDE: el modelo puede generar y completar codigo en editores integrados, aprovechando su base Qwen3-Coder y su ventana de contexto (no documentada) para mantener el contexto de varios ficheros abiertos.
+- Generacion de codigo en produccion: al ser compatible con endpoints y transformers, puede integrarse en pipelines de CI/CD para generar tests, parches o documentacion tecnica de forma automatizada.
+- Chat de soporte tecnico especializado: su naturaleza conversacional permite gestionar interacciones multi-turno sobre APIs, errores de compilacion o configuracion de infraestructura.
+- Refactorizacion y revision de codigo: el modelo puede analizar fragmentos de codigo y proponer mejoras estructurales o detectar patrones problematicos, aunque sin garantias de evaluacion publica.
+- Prototipado rapido de agentes de codigo: la variante SFT puede servir como base para experimentos de tool calling y orquestacion de agentes, siempre que se valide su comportamiento en function calling.
+- Despliegue en infraestructura con GPU de alta capacidad: al ser un MoE de 30.500 millones de parametros totales con aproximadamente 3.000 millones activos, permite servir cargas concurrentes con un coste computacional por token inferior al de un modelo denso equivalente, si se dispone del hardware adecuado.
+- Fine-tuning adicional: al estar bajo Apache 2.0 y en safetensors, puede servir como punto de partida para ajustes especificos de dominio.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM en bf16/fp16: los pesos ocupan aproximadamente 61 GB (30,5B parámetros × 2 bytes), por lo que se requiere al menos una GPU de 80 GB (H100, A100 80GB) con margen muy justo, o bien 2 GPUs de 80 GB para soportar contexto largo y KV cache.
-- VRAM en int8 (8-bit): alrededor de 31 GB, viable en una A100 40GB o en 2× RTX 4090 de 24 GB.
-- VRAM en 4-bit: aproximadamente 16-17 GB, cabe en una RTX 4090 (24 GB), RTX 3090 (24 GB) o L40S (48 GB).
-- GPU recomendadas: H100 80GB o A100 80GB para precisión completa; RTX 4090, RTX 3090 o L40S para cuantización de 4 bits en entornos consumer o prosumer.
-- Compatibilidad con GPU de consumo: sí, en cuantizaciones de 4 bits con GPUs de 24 GB o superiores.
-- Opciones de despliegue: vLLM (existe documentación específica para Qwen3-Coder-30B-A3B en vLLM Ascend), TGI y SGLang para pesos safetensors. llama.cpp y Ollama requieren un fichero GGUF que no se distribuye en este repositorio, por lo que habría que convertirlo manualmente.
+
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un MoE de 30.500 millones de parametros en bf16 requiere aproximadamente 61 GB solo para pesos, mas overhead de activaciones y cache KV; en fp8 se reduce a unos 30-31 GB, y en cuantizaciones de 4 bits a unos 15-16 GB, aunque estos calculos no estan confirmados para este checkpoint.
+- GPU recomendadas: para bf16, GPU con 80 GB (A100, H100) o multiples GPU; para fp8, A100/H100 o L40S con 48 GB; para consumer, RTX 4090 (24 GB) solo con cuantizacion agresiva y posible offload.
+- Cabe en consumer GPU: probablemente solo con cuantizacion de 4 bits y offload parcial; no confirmado.
+- Opciones de despliegue: transformers (soporte nativo qwen3_moe), endpoints compatibles; vLLM, llama.cpp, Ollama o TGI no estan confirmados para este checkpoint concreto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Zhangdanyang/Qwen3-Coder-30B-A3B-SFT-TH-2epoch | 30,5B / 3,3B | No disponible (base: hasta 1M) | apache-2.0 | Gated en Hugging Face, 0 descargas |
-| Qwen/Qwen3-Coder-30B-A3B-Instruct | 30,5B / 3,3B | 1M tokens (arquitectura base) | apache-2.0 | Público en Hugging Face |
-| Qwen3-30B-A3B (arquitectura base) | 30,5B / 3,3B | No disponible | apache-2.0 | Público en Hugging Face |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-Coder-30B-A3B-SFT-TH-2epoch | 30.532.122.624 | ~3.000 millones (A3B) | No disponible | Apache 2.0 | Gated en Hugging Face |
+| Qwen3-Coder-30B-A3B (base) | ~30.500 millones | ~3.000 millones | No disponible en esta ficha | Apache 2.0 | Publico en Hugging Face |
+| Modelos densos de ~30B para codigo | ~30.000 millones | 30.000 millones | Variable | Variable | Variable |
 
-No se dispone de datos de rendimiento comparados entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento comparativo para este checkpoint. La comparativa se limita a parametros y licencia; no se han verificado benchmarks frente a alternativas.
 
 ## Limitaciones y advertencias
-- Ausencia total de benchmarks publicados: no hay evidencia empírica de que el fine-tune mejore o degrade la base.
-- Model card prácticamente vacía: se desconoce el dataset de SFT, el significado de "TH", el número de tokens de entrenamiento y si hubo RLHF o DPO.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar, lo que limita la reproducibilidad inmediata.
-- Sin descargas ni likes: no existe validación comunitaria ni retroalimentación de uso real.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no hay evaluación específica para este fine-tune.
-- Sesgos: no documentados; al derivar de Qwen3, hereda los sesgos presentes en los datos de preentrenamiento de la base.
-- Limitaciones de idioma: no se especifican los idiomas soportados; el comportamiento multilingüe es incierto.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un derivado conviene verificar las condiciones de la base Qwen3-Coder-30B-A3B y del acceso gated.
-- Uso en producción desaconsejado sin una evaluación previa exhaustiva, dado el nivel de documentación disponible.
+
+- Ausencia de model card detallada: no se documentan datos de entrenamiento, evaluaciones ni limitaciones conocidas, lo que dificulta la evaluacion rigurosa antes de usarlo en produccion.
+- Riesgo de alucinacion: inherente a los modelos generativos; no hay evaluaciones publicadas que cuantifiquen su tasa de error en codigo o texto.
+- Sesgos conocidos: no documentados; al no especificarse la composicion del dataset de SFT, no puede evaluarse el sesgo introducido.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan disponibles, por lo que no debe asumirse un comportamiento multilingue o de contexto largo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face; conviene revisar los terminos del modelo base Qwen3-Coder.
+- Caveat de produccion: el checkpoint tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validacion por la comunidad; se recomienda evaluacion propia exhaustiva antes de desplegarlo.
+- Compatibilidad de despliegue no confirmada con vLLM, llama.cpp u Ollama; solo transformers y endpoints estan etiquetados.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Zhangdanyang/Qwen3-Coder-30B-A3B-SFT-TH-2epoch
-- Modelo base en Hugging Face: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
-- Repositorio GitHub de Qwen3-Coder: https://github.com/QwenLM/Qwen3-Coder
-- Documentación de vLLM Ascend para Qwen3-Coder-30B-A3B: https://docs.vllm.ai/projects/ascend/en/latest/tutorials/models/Qwen3-Coder-30B-A3B.html
-- Imagen Docker de Qwen3-Coder: https://hub.docker.com/r/ai/qwen3-coder
-- Paper de referencia (arXiv:2505.09388): https://arxiv.org/abs/2505.09388
+
+- Hugging Face: https://huggingface.co/Zhangdanyang/Qwen3-Coder-30B-A3B-SFT-TH-2epoch
+- Paper de referencia de la familia Qwen3: https://arxiv.org/abs/2505.09388

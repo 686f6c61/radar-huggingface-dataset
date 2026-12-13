@@ -2,97 +2,98 @@
 
 ## Resumen
 
-SZL-MiniEmbed-0.8B es un adaptador QLoRA (rsLoRA con rango 8 y alpha 16) construido sobre el modelo base unsloth/Qwen3.5-0.8B, un transformer decoder-only de aproximadamente 0,8 mil millones de parametros de la familia Qwen. Lo desarrolla SZL Holdings dentro de su campana interna de "resurreccion de estado" (W28T9) y esta orientado a un caso de uso acotado y propietario, no a proposito general. El repositorio contiene unicamente los pesos del adaptador en formato PEFT/safetensors, no el modelo completo.
+SZL-MiniEmbed-0.8B es un adaptador QLoRA publicado por SZL Holdings sobre el modelo base unsloth/Qwen3.5-0.8B. Se trata de un ajuste fino ligero (PEFT) orientado a un caso de uso interno de la organizacion, etiquetado como "estate resurrection lane" dentro de la campana W28T9, y no de un modelo de proposito general. A pesar del nombre "Embed", la model card lo declara explicitamente como un adaptador de generacion de texto (`pipeline_tag: text-generation`), no como un modelo de embeddings.
 
-La relevancia de esta ficha es limitada desde el punto de vista tecnico: el autor declara explicitamente que se trata de un fine-tune para un "estate use case" concreto, con un dataset de solo 161 filas y 120 pasos de entrenamiento. La model card es inusualmente transparente en cuanto a trazabilidad (incluye recibos de entrenamiento con hashes sha256, GPU utilizada y funcion de perdida), lo que permite evaluar el modelo con datos verificables en lugar de afirmaciones de marketing.
+El entrenamiento se realizo con QLoRA y rsLoRA (r=8, alpha=16) sobre las proyecciones q/k/v/o y gate/up/down, con 120 pasos, learning rate 1e-4, batch 2x4 y longitud maxima de secuencia de 1536 tokens, sobre un dataset propio de 161 filas (SZLHOLDINGS/verticals-sft-v1). Todo el entrenamiento se ejecuto en una unica NVIDIA RTX A6000 en Massed Compute, con un runtime de 194,3 segundos y una perdida final de entrenamiento de 1,2905.
 
-El modelo no aporta innovaciones arquitectonicas: hereda la arquitectura de Qwen3.5-0.8B y anade una capa de adaptacion de bajo rango. Su interes practico es acotado y debe evaluarse como lo que es: un adaptador pequeno, medido y no desplegado, con resultados de evaluacion de 3 aciertos sobre 6 en una bateria interna de honestidad.
+Su relevancia es limitada fuera del ecosistema del autor: el propio repositorio se describe como "no desplegado" y la evaluacion publicada es una bateria de 6 sondas (3 respondibles y 3 no respondibles) con un resultado de 3/6. La documentacion hace enfasis en la trazabilidad ("receipts-first") mediante ficheros de recibos de entrenamiento y evaluacion, pero no aporta benchmarks estandar ni datos de capacidades generales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5) con adaptador LoRA/rsLoRA |
-| Parametros totales | 0,8 mil millones (modelo base); adaptador de bajo rango (r=8) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada; el entrenamiento uso max_seq 1536 |
-| Tipos de cuantizacion | carga en 4 bits del modelo base durante el entrenamiento; no se documentan otras cuantizaciones |
+| Arquitectura | Adaptador PEFT (QLoRA + rsLoRA) sobre transformer decoder-only Qwen3.5-0.8B |
+| Parametros totales | no disponible (modelo base de 0,8B; el adaptador anade un numero no especificado de parametros) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (max_seq de entrenamiento: 1536 tokens) |
+| Tipos de cuantizacion | no disponible (entrenado con carga en 4 bits del modelo base; no se publican pesos cuantizados) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
-
-Otros datos tecnicos relevantes: rango LoRA r=8, alpha=16, modulos objetivo q/k/v/o y gate/up/down, semilla 20260721, learning rate 1e-4, batch 2x4, 120 pasos, 5,74 epocas sobre 161 filas, perdida de entrenamiento final 1,2905, tiempo de ejecucion 194,25 s en una NVIDIA RTX A6000 (49 GB).
+| Formato de pesos | safetensors (adaptador PEFT, libreria `peft`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de la familia Qwen3.5 con aproximadamente 0,8 mil millones de parametros. Sobre el se aplica un adaptador rsLoRA (variante de LoRA con escalado de rango) de rango 8 y alpha 16, inyectado en las proyecciones de atencion (q, k, v, o) y en las proyecciones del feed-forward (gate, up, down). El entrenamiento se realizo con QLoRA, es decir, cargando el modelo base en 4 bits y entrenando solo los pesos del adaptador.
+El modelo es un adaptador de bajo rango sobre Qwen3.5-0.8B, un transformer decoder-only de 0,8 mil millones de parametros. El adaptador usa rsLoRA con rango 8 y alpha 16, aplicado a las proyecciones de atencion (q, k, v, o) y a las proyecciones del MLP (gate, up, down). El modelo base se carga en 4 bits durante el entrenamiento (QLoRA), lo que permite ejecutar el ajuste en una sola GPU de 48 GB. La semilla de entrenamiento es 20260721.
 
-El dataset de entrenamiento es SZLHOLDINGS/verticals-sft-v1 (fichero train.jsonl, sha256 78212631b3c072b3...), con 161 filas y un esquema de instrucciones conversacionales. Se ejecutaron 120 pasos con learning rate 1e-4, batch efectivo 2x4 y longitud maxima de secuencia 1536, completando 5,74 epocas. No se documenta el uso de RLHF, DPO ni ninguna fase de alineacion adicional. La innovacion tecnica destacable no esta en la arquitectura sino en el proceso: el autor publica recibos de entrenamiento verificables con hashes, GPU y estado "MEASURED", lo que constituye una practica de trazabilidad poco habitual en adaptadores de este tamano.
+El dataset de ajuste (SZLHOLDINGS/verticals-sft-v1) contiene 161 filas y se recorrio durante 5,74 epocas en 120 pasos, con una perdida final de 1,2905. No se documenta composicion del dataset, numero de tokens, ni si hubo etapas de RLHF o DPO. No se mencionan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.) mas alla del uso de rsLoRA y la carga cuantizada del modelo base. El repositorio incluye recibos de entrenamiento (`training_receipt.json`, `training_receipt.unsloth.json`) y una firma (`model.sig`) como mecanismo de trazabilidad.
 
 ## Capacidades
 
-- Generacion de texto conversacional en el dominio del dataset de ajuste (estate use case definido por el autor).
-- Razonamiento basico y respuesta a instrucciones heredado del modelo base Qwen3.5-0.8B.
-- Capacidad multilingue: no documentada; depende del modelo base, pero no se confirma en la informacion disponible.
-- Soporte de tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades especiales (vision, audio, thinking mode): no documentadas.
-- El autor declara explicitamente que no es un asistente de proposito general.
+- Generacion de texto conversacional, heredada del modelo base Qwen3.5-0.8B.
+- Ajuste especifico para el caso de uso "estate" definido por el autor; no se detalla en que consiste.
+- Evaluacion de honestidad limitada: la bateria de 6 sondas mide respuestas a preguntas respondibles y no respondibles (3 aciertos de 6; las 3 no respondibles fallaron).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponibles.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think).
+- No se documenta capacidad de embeddings pese al nombre del modelo.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes de dominio acotado: el adaptador puede cargarse con PEFT sobre Qwen3.5-0.8B para experimentar con respuestas ajustadas a un vertical concreto, con un coste de inferencia muy bajo.
-- Evaluacion de pipelines de fine-tuning con QLoRA: sirve como ejemplo reproducible de entrenamiento de un adaptador rsLoRA con recibos verificables, util para equipos que quieran auditar su propio proceso.
-- Pruebas de integracion en entornos con recursos limitados: al ser un adaptador sobre un modelo de 0,8B, cabe en GPUs de consumo y permite validar flujos de despliegue antes de escalar a modelos mayores.
-- Investigacion sobre honestidad y calibracion: la bateria de 6 sondas (3 respondibles, 3 no respondibles) puede reutilizarse como plantilla para medir la tendencia del modelo a admitir ignorancia.
-- Educacion y demostraciones tecnicas: util para ilustrar la diferencia entre modelo base, adaptador y modelo fusionado en formaciones sobre Hugging Face y PEFT.
-- Base para experimentos de fusion de adaptadores: al tener un rango bajo y modulos bien definidos, puede combinarse con otros adaptadores del mismo modelo base para estudiar interferencia entre tareas.
+- Experimentacion con adaptadores PEFT: el modelo sirve como ejemplo reproducible de un flujo QLoRA + rsLoRA completo, con recibos de entrenamiento y evaluacion incluidos, para quien quiera replicar la metodologia en una sola GPU.
+- Investigacion sobre honestidad y abstenccion: la bateria de 6 sondas (3 respondibles, 3 no respondibles) puede reutilizarse como plantilla para medir si un modelo pequeno reconoce sus propios limites; el resultado 3/6 documenta el comportamiento del adaptador en ese eje.
+- Prototipado interno del ecosistema SZL Holdings: el adaptador esta pensado para el caso de uso "estate" del autor, por lo que encaja en pipelines internos de esa organizacion antes que en productos de terceros.
+- Base para ajustes posteriores: al ser un adaptador ligero sobre un modelo de 0,8B, puede combinarse o reentrenarse con otros datasets sin requerir hardware de gran escala.
+- Docencia y demostraciones de trazabilidad: los ficheros de recibos (`training_receipt.json`, `estate-battery-6probe.json`) permiten ilustrar practicas de auditoria de entrenamiento y evaluacion en un repositorio pequeno.
+- Pruebas de integracion con la libreria `peft`: el quickstart con `AutoPeftModelForCausalLM` permite validar cargas de adaptadores en entornos de desarrollo con recursos limitados.
 
 ## Benchmarks y rendimiento
 
 | Conjunto de evaluacion | Metrica | Resultado | Filas | Runtime |
 |---|---|---|---|---|
-| Estate battery (3 respondibles + 3 no respondibles) | Aciertos | 3/6 (a1=PASS, a2=PASS, a3=PASS, u1=FAIL, u2=FAIL, u3=FAIL) | 161 | 194,3 s |
-| Entrenamiento | Perdida final | 1,2905391216278077 | 161 | 194,25 s |
+| Estate battery (3 respondibles + 3 no respondibles) | Aciertos | 3/6 | 161 | 194,3 s |
+| Entrenamiento | Perdida final | 1,2905 | 161 | 194,3 s |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos medidos son la bateria interna de 6 sondas y la perdida de entrenamiento, ambos con recibos verificables en el repositorio.
+Desglose por sonda: a1=PASS, a2=PASS, a3=PASS, u1=FAIL, u2=FAIL, u3=FAIL. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, y la model card declara explicitamente que no se reclaman otras evaluaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 0,8B en fp16 ocupa aproximadamente 1,6 GB; en 4 bits, alrededor de 0,5-0,7 GB. El adaptador anade unos pocos MB. En la practica, menos de 2 GB de VRAM en fp16 y menos de 1 GB en 4 bits.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; el entrenamiento se realizo en una NVIDIA RTX A6000 (49 GB), pero el modelo es muy inferior a esa capacidad.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: PEFT con transformers (`AutoPeftModelForCausalLM`), fusion del adaptador y exportacion a GGUF para llama.cpp u Ollama, y vLLM o TGI tras fusionar el adaptador con el modelo base.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma oficial; al tratarse de un adaptador sobre un modelo de 0,8B, la huella es pequena y cabe con holgura en GPUs de consumo (por ejemplo, RTX 3060 de 12 GB o superiores), aunque no se publican cifras medidas.
+- GPU de entrenamiento documentada: NVIDIA RTX A6000 (49140 MiB) en Massed Compute, nodo 0a63cb475677.
+- GPU recomendadas para inferencia: cualquier GPU consumer con al menos 8 GB de VRAM deberia bastar para el modelo base en 4 bits; no se aportan mediciones.
+- Cabe en GPU consumer: si, segun el tamano del modelo base, aunque sin datos oficiales de latencia ni throughput.
+- Opciones de despliegue: carga mediante `peft` + `transformers` (`AutoPeftModelForCausalLM.from_pretrained` con `device_map="auto"`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; al ser un adaptador PEFT, seria necesario fusionarlo con el modelo base para usarlo en segun que runtimes.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| SZL-MiniEmbed-0.8B | 0,8B (base) + adaptador r=8 | no disponible (entreno a 1536) | Apache 2.0 | safetensors (PEFT) | Adaptador de dominio, no desplegado, evaluacion interna 3/6 |
-| Qwen3.5-0.8B (base) | 0,8B | no disponible | Apache 2.0 | safetensors, GGUF | Modelo base sin ajuste; capacidad general |
-| Adaptadores LoRA pequenos sobre Qwen (genericos) | 0,8B | segun base | Apache 2.0 | safetensors (PEFT) | Comparables en tamano y enfoque, sin recibos auditables |
+| SZL-MiniEmbed-0.8B | 0,8B (base) + adaptador | no disponible (entrenado a 1536) | Apache 2.0 | Hugging Face, 115 descargas | Adaptador QLoRA de nicho, evaluacion de 6 sondas, no desplegado |
+| unsloth/Qwen3.5-0.8B (modelo base) | 0,8B | no disponible | no disponible en esta ficha | Hugging Face | Modelo generalista sobre el que se aplica el adaptador; capacidades mas amplias y sin ajuste de nicho |
+| Qwen2.5-0.5B / Qwen2.5-1.5B (familia Qwen) | 0,5B / 1,5B | 32k en variantes Qwen2.5 | Apache 2.0 en la mayoria de variantes | Hugging Face | Alternativas generalistas de tamano comparable con benchmarks publicados; no equivalentes en el ajuste especifico |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada; la comparativa se limita a parametros, licencia y formato.
+La comparacion con modelos de embeddings no procede porque, pese al nombre, la model card declara el pipeline como generacion de texto. No se dispone de datos de benchmarks comparables para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Alcance restringido: el autor declara que no es un asistente de proposito general y que esta ajustado a un caso de uso de "estate" concreto.
-- Tamano reducido: con 0,8B de parametros y solo 161 filas de entrenamiento, cabe esperar alucinaciones, errores de seguimiento de instrucciones y capacidad de razonamiento limitada.
-- Evaluacion muy limitada: la unica metrica publica es 3/6 en una bateria interna de 6 sondas; no hay benchmarks estandar ni comparacion con alternativas.
-- Fallos en sondas de no respuesta: las tres sondas no respondibles fallaron (u1, u2, u3 = FAIL), lo que sugiere dificultad para admitir ignorancia o abstenerse.
-- Idiomas no documentados: no se confirma soporte multilingue ni calidad en castellano.
-- Estado "MEASURED, not deployed": el autor advierte que la finalizacion del entrenamiento no equivale a aprobacion de despliegue.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.5-0.8B debe verificarse por separado para confirmar compatibilidad.
-- Contenido de la model card: incluye elementos promocionales y referencias internas (campanas, recibos, imagenes) que no aportan informacion tecnica verificable sobre capacidades.
+- Ambito restringido: la model card indica que es un ajuste para el caso de uso "estate" del autor y no un asistente de proposito general.
+- Tamano reducido: con 0,8B de parametros base, cabe esperar limitaciones proporcionales de capacidad, incluida la alucinacion, tal como reconoce la propia model card.
+- Estado no desplegado: el autor declara explicitamente que el modelo no esta desplegado y que completar el entrenamiento no equivale a aprobacion para produccion.
+- Evaluacion minima: la unica metrica publicada es una bateria de 6 sondas con 3 aciertos; las 3 preguntas no respondibles fallaron, lo que sugiere dificultad para abstenerse ante informacion ausente.
+- Dataset opaco: no se documenta la composicion de SZLHOLDINGS/verticals-sft-v1 (161 filas), por lo que se desconocen sesgos y cobertura.
+- Idiomas no declarados: no hay informacion sobre el soporte multilingue del adaptador.
+- Nombre potencialmente enganoso: se llama "MiniEmbed" pero es un modelo de generacion de texto, no de embeddings; conviene verificar antes de usarlo en pipelines de recuperacion.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; la responsabilidad de validacion recae en el integrador.
+- Sin benchmarks estandar: no hay datos de MMLU, HumanEval ni similares que permitan situar el modelo frente a alternativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-MiniEmbed-0.8B
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-0.8B
-- Dataset de entrenamiento: https://huggingface.co/datasets/SZLHOLDINGS/verticals-sft-v1
+- Dataset de ajuste: https://huggingface.co/datasets/SZLHOLDINGS/verticals-sft-v1
 - Recibos de campana (wave-logs): https://huggingface.co/datasets/SZLHOLDINGS/wave-logs
-- Organizacion en Hugging Face: https://huggingface.co/SZLHOLDINGS
-- Repositorio GitHub del autor: https://github.com/szl-holdings
 - Recibo de evaluacion: https://huggingface.co/SZLHOLDINGS/SZL-MiniEmbed-0.8B/blob/79d42d982dec6803272ee6a3cfd0a9c271fb9511/evaluations/estate-battery-6probe.json
 - Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/SZL-MiniEmbed-0.8B/blob/79d42d982dec6803272ee6a3cfd0a9c271fb9511/training_receipt.json
+- Organizacion en GitHub: https://github.com/szl-holdings
+- Organizacion en Hugging Face: https://huggingface.co/SZLHOLDINGS

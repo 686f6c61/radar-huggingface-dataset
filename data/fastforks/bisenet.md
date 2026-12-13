@@ -2,113 +2,123 @@
 
 ## Resumen
 
-BiSeNet para face parsing es una implementación del modelo BiSeNet (Yu et al., 2018) especializada en la segmentación semántica de rostros, distribuida a través del ecosistema fastforks. El modelo divide una imagen de rostro en 19 clases de partes faciales (piel, cejas, ojos, gafas, orejas, pendientes, nariz, boca, labios, cuello, collar, ropa, pelo, sombrero, entre otras) sobre un recorte facial de 512 x 512 píxeles. Es el parser que utilizan pipelines de restauración facial como GFPGAN y CodeFormer a través de la librería facexlib.
+BiSeNet face parsing es un modelo de segmentación semántica especializado en el análisis de rostros (face parsing), desarrollado originalmente por Yu et al. en 2018 y empaquetado aquí por fastforks como una tarjeta de modelo reproducible. Su tarea consiste en asignar a cada píxel de una imagen de rostro una de las 19 clases faciales de CelebAMask-HQ (piel, cejas, ojos, gafas, orejas, pendientes, nariz, boca, labios, cuello, collar, ropa, pelo, sombrero, entre otras). Es el parser que utilizan pipelines de restauración facial como GFPGAN y CodeFormer a través de la librería facexlib.
 
-La arquitectura combina una ruta de contexto basada en ResNet-18 con un módulo de refinamiento por atención y fusión de características, un diseño pensado para mantener precisión en los bordes a la vez que reduce el coste computacional frente a segmentadores de alta resolución convencionales. El repositorio de Hugging Face actúa únicamente como model card: no aloja pesos, sino que documenta las variantes, sus enlaces de descarga, los hashes SHA-256 de verificación y las mediciones de rendimiento del runtime fastforks.
+Arquitectónicamente es una red BiSeNet con una ruta de contexto basada en ResNet-18, un módulo de refinamiento por atención (ARM) y un módulo de fusión de características (FFM). Trabaja sobre recortes de rostro de 512 x 512 píxeles y produce logits por píxel. El repositorio de fastforks no aloja pesos: descarga los pesos originales del autor y los verifica contra un SHA-256 registrado.
 
-Su relevancia práctica radica en que es un componente pequeño, rápido y verificable dentro de pipelines de visión por computador: en una RTX 5060 Ti 16 GB procesa una imagen de 512 x 512 en 2,41 ms con el backend portable en fp16, con un pico de memoria de 51 MiB asignados. La licencia del código es MIT, aunque el dataset de entrenamiento (CelebAMask-HQ) está restringido a investigación no comercial, una caveat que conviene revisar antes de un despliegue en producción.
+Su relevancia actual es práctica: ofrece una implementación optimizada (backend `portable` y kernels CUDA propios) con paridad numérica verificada frente al código original, aceleraciones de hasta 10,2x en el backend de kernels y huellas de memoria muy reducidas, lo que lo hace útil como componente de preprocesado en pipelines de visión por computador en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | BiSeNet: ruta de contexto ResNet-18 + módulo de refinamiento por atención y fusión de características |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de segmentación de imagen, no de texto) |
-| Tipos de cuantización | fp32 (original), fp16 (portable y kernels); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | MIT (código y pesos según la model card); dataset CelebAMask-HQ restringido a investigación no comercial |
-| Formato de pesos | `.pth` (PyTorch, `parsing_bisenet.pth`); no se distribuyen pesos en el repo de Hugging Face |
-| Tarea | Segmentación semántica (image-segmentation), face parsing |
-| Clases de salida | 19 clases de partes faciales (CelebAMask-HQ) |
-| Tamaño de entrada | cualquier H x W >= 1; redimensionado o padding interno; probado a 512 x 512 |
-| Salida | etiquetas por píxel `[H, W]` o logits con `logits=True` |
-| Backends | `portable` (no hay backend `kernels` por ser más lento) |
-| Librería | fastforks (`pip install fastforks`) |
+| Arquitectura | BiSeNet (ResNet-18 context path + attention refinement module + feature fusion module) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de cualquier H x W >= 1, probado hasta 512x512 y 1024x2048) |
+| Tipos de cuantizacion | fp32, fp16 (el modelo se ejecuta en fp16 por defecto en GPU) |
+| Idiomas soportados | no aplica (modelo de segmentación de imagen) |
+| Licencia | MIT (código y pesos); datos de entrenamiento CelebAMask-HQ con restricción de uso solo para investigación no comercial |
+| Formato de pesos | `.pth` (PyTorch, checkpoint `parsing_bisenet.pth`); no se alojan en el repo |
+| Pipeline | image-segmentation |
+| Entrada | una imagen RGB |
+| Salida | etiquetas de clase por píxel (logits con `logits=True`) |
+| Clases | 19 clases de partes faciales (CelebAMask-HQ) |
+| Backends | `portable`, `kernels` |
+| Nivel | experimental |
 
 ## Arquitectura y entrenamiento
 
-BiSeNet es una red de segmentación semántica en tiempo real que separa el flujo de trabajo en dos ramas: una ruta de contexto, aquí una ResNet-18 inicializada con pesos de ImageNet-1k (ILSVRC 2012), que extrae características globales de bajo coste, y una ruta espacial de alta resolución que preserva los detalles finos. Ambas se combinan mediante un módulo de fusión de características y se refinan con un módulo de atención, lo que permite obtener contornos precisos en partes faciales pequeñas (ojos, labios, pendientes) sin el coste de un backbone de alta resolución completo.
+BiSeNet combina dos rutas: una ruta de contexto (context path) basada en ResNet-18, inicializada con pesos de ImageNet-1k (ILSVRC 2012), que captura información semántica global, y una ruta espacial que preserva detalle. Ambas se combinan mediante un módulo de refinamiento por atención (ARM) y un módulo de fusión de características (FFM). El modelo se entrena sobre CelebAMask-HQ, un conjunto de 30 000 rostros de CelebA-HQ con 19 máscaras de partes faciales. La entrada se redimensiona o rellena internamente a 512 x 512.
 
-El entrenamiento del parser se realizó sobre CelebAMask-HQ, un conjunto de 30 000 rostros de CelebA-HQ anotados con 19 máscaras de partes faciales, según el `train.py` de face-parsing.PyTorch referenciado en la model card. La ResNet-18 se inicializa desde los pesos de clasificación de ImageNet de torchvision. No se documentan en la información disponible detalles sobre número de épocas, aumentos de datos, función de pérdida exacta ni si hubo etapas de refinamiento adicionales.
-
-La innovación técnica destacable en esta distribución no está en el modelo en sí, sino en el runtime fastforks: verificación de pesos mediante SHA-256 contra los ficheros originales de los autores, paridad numérica comprobada frente al código de referencia (máximo |diff| <= 2,6e-05 en CPU fp32; error absoluto medio <= 0,0042 y p99 <= 0,02 en GPU fp16) y soporte de `torch.compile` y TensorRT fp16, que reducen el tiempo de inferencia de 2,41 ms a 1,34 ms y 0,678 ms respectivamente a 512 x 512.
+El empaquetado de fastforks añade dos backends de inferencia: `portable` (implementación en PyTorch portátil) y `kernels` (kernels CUDA optimizados). Se verifica paridad numérica frente al código original en su commit fijado: en CPU con float32 la diferencia máxima absoluta es <= 2,6e-05; en GPU con float16 la diferencia media es <= 0,0042 y el p99 <= 0,02 sobre los logits de salida. También se documentan rutas de compilación con `torch.compile` y TensorRT.
 
 ## Capacidades
 
-- Segmentación semántica densa de rostros en 19 clases: piel, cejas, ojos, gafas, orejas, pendientes, nariz, boca, labios, cuello, collar, ropa, pelo, sombrero y otras partes definidas por CelebAMask-HQ.
-- Generación de máscaras por píxel con resolución de entrada flexible (cualquier H x W >= 1, con redimensionado o padding interno).
-- Salida en formato de etiquetas de clase (`result.labels`, matriz `[H, W]`) o de logits sin normalizar (`logits=True`) para post-procesado propio.
-- Integración como componente de pipelines de restauración facial (GFPGAN, CodeFormer) a través de facexlib.
-- Ejecución en CPU (fp32) y GPU (fp16) con paridad numérica verificada frente al código original.
-- Compatibilidad con `torch.compile` y exportación a TensorRT fp16 para despliegues de baja latencia.
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües: es un modelo puramente visual de segmentación.
+- Segmentación semántica densa de rostros en 19 clases (piel, cejas, ojos, gafas, orejas, pendientes, nariz, boca, labios, cuello, collar, ropa, pelo, sombrero, etc.).
+- Generación de máscaras por píxel a partir de una única imagen RGB.
+- Salida de logits por píxel para post-procesado personalizado (argmax, umbrales, etc.).
+- Ejecución en dos backends (`portable` y `kernels`) con paridad numérica verificada frente al código original.
+- Soporte de `torch.compile` y TensorRT para aceleración en producción.
+- Entrada de tamaño flexible (cualquier H x W >= 1, redimensionado o rellenado internamente).
+- Integración como componente de parsing en pipelines de restauración facial (GFPGAN, CodeFormer, facexlib).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual de segmentación.
 
 ## Casos de uso
 
-- Restauración facial en pipelines de GFPGAN o CodeFormer: el parser genera la máscara de partes faciales que estos modelos usan para aplicar la restauración solo en las regiones relevantes (piel, ojos, labios) y preservar el resto de la imagen intacto. Es su uso original y el más contrastado.
-- Edición facial selectiva en herramientas de retoque: con la máscara de 19 clases se pueden aplicar filtros, cambios de tono o maquillaje virtual únicamente sobre labios, ojos o piel, evitando sangrado hacia el pelo o la ropa.
-- Preprocesado para reconocimiento facial y análisis biométrico: la segmentación permite recortar la región facial, eliminar fondo y accesorios (gafas, sombrero) antes de alimentar un modelo de verificación de identidad.
-- Generación de datasets sintéticos y aumentación de datos: las máscaras por píxel permiten componer caras sobre nuevos fondos, transferir regiones entre imágenes o generar pares imagen-máscara para entrenar otros segmentadores.
-- Moderación de contenido y análisis de atributos visuales: detectar presencia de gafas, sombrero, collar o pendientes a partir de las clases segmentadas para clasificación de imágenes en catálogos o redes sociales.
-- Animación y avatares digitales: la máscara de partes faciales sirve para dirigir rigs de blendshapes o texturas en tiempo real, con latencia de 2,41 ms por fotograma a 512 x 512 en una GPU consumer, lo que permite procesar vídeo a más de 400 fps teóricos por instancia.
-- Procesamiento por lotes en servidores sin GPU: el backend CPU en fp32 mantiene la paridad numérica con el original (|diff| <= 2,6e-05) y permite segmentar caras en pipelines de ingesta donde no hay acelerador disponible.
+- Restauración facial en pipelines de GFPGAN o CodeFormer: el modelo genera la máscara de partes faciales que estos pipelines usan para aplicar la restauración solo en las regiones relevantes, evitando artefactos en el fondo.
+- Preprocesado en sistemas de reconocimiento facial: la máscara de piel, ojos y cejas permite alinear y normalizar recortes antes de pasarlos a un extractor de embeddings.
+- Edición fotográfica selectiva: la segmentación por clases permite aplicar retoques (suavizado de piel, cambio de color de pelo, recoloreado de labios) de forma localizada sin afectar al resto de la imagen.
+- Generación de máscaras para modelos generativos condicionados: la máscara de partes faciales sirve como condición espacial en tareas de inpainting o de transferencia de estilo facial.
+- Análisis de atributos faciales a escala: la proporción de píxeles por clase (pelo, gafas, sombrero) permite extraer estadísticas agregadas sobre grandes conjuntos de imágenes.
+- Componente de bajo coste en servicios de visión en tiempo real: con 2,38 ms por imagen de 1024x2048 en el backend `kernels` sobre una RTX 5060 Ti, es viable procesar vídeo a alta frecuencia de fotogramas.
+- Anonimización selectiva: la máscara de piel y ojos permite difuminar solo las regiones identificativas del rostro en lugar de la imagen completa.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en una RTX 5060 Ti 16 GB (sm_120), entrada 512 x 512, según la model card:
+Precisión sobre LaPa test (2 000 imágenes), con matriz de confusión única por split, ojos izquierdo y derecho compartiendo clase y cejas compartiendo clase:
 
-| Modelo | Entrada | Tiempo original fp32 | Tiempo original | Tiempo portable | Memoria pico original (MiB, asignada/reservada) | Memoria pico portable (MiB) |
+| Variante | Dataset | Original fp32 | Portable | Portable fp32 | Kernels | Nota |
 |---|---|---|---|---|---|---|
-| `bisenet-face-parsing` | 512 x 512 | no disponible | 5,94 ms | 2,41 ms | 69 / 94 | 51 / 72 |
+| `bisenet-face-parsing` | LaPa test (2 000 imágenes), mIoU / aAcc % | 69,11 / 93,52 | 69,11 / 93,52 | 69,12 / 93,52 | 69,11 / 93,52 | — |
 
-| Modelo | Entrada | Portable | torch.compile | TensorRT fp16 | Compilación (primera llamada) | Construcción ONNX + engine |
+Rendimiento de inferencia (RTX 5060 Ti 16 GB, sm_120):
+
+| Modelo | Entrada | Tiempo original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | vs portable | Memoria pico (MiB, allocated / reserved) original | portable | kernels |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bisenet-face-parsing` | 1024x2048 | 25,0 | 24,3 | 3,19 | 2,38 | 10,2x | 1,3x | 155 / 202 | 151 / 202 | 162 / 208 |
+
+Arranque y primera llamada:
+
+| Modelo | Carga (s) original | Carga (s) portable | Carga (s) kernels | Primera llamada (s) original | Primera llamada (s) portable | Primera llamada (s) kernels |
 |---|---|---|---|---|---|---|
-| `bisenet-face-parsing` | 512 x 512 | 2,41 ms | 1,34 ms | 0,678 ms | 5,79 s | 12,9 s |
+| `bisenet-face-parsing` | 0,16 | 0,20 (512x512) | 0,61 (512x512) | 0,47 | 0,28 (512x512) | 0,08 (512x512) |
 
-| Modelo | Carga (s) original | Carga (s) portable | Primera llamada (s) original | Primera llamada (s) portable |
-|---|---|---|---|---|
-| `bisenet-face-parsing` | 0,31 | 0,20 | 0,41 | 0,28 |
+`torch.compile` y TensorRT:
 
-Paridad numérica frente al código original: en CPU fp32, máximo |diff| <= 2,6e-05; en GPU fp16, error absoluto medio <= 0,0042 y p99 <= 0,02 sobre los logits de salida. No se han publicado métricas de calidad de segmentación (mIoU, F1 por clase) en la información disponible.
+| Modelo | Entrada | Portable | Compile | TensorRT (fp16) | Kernels | Preparación compile (primera llamada en frío) | Construcción ONNX + engine | Memoria pico (alloc / reserved) portable | compile | kernels | TensorRT (engine + torch) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `bisenet-face-parsing` | 512x512 | 2,41 ms | 1,34 ms | 0,678 ms | 1,59 ms | 5,79 s | 12,9 s | 51 / 72 | 76 / 110 | 61 / 112 | 85 / 110 |
+| `bisenet-face-parsing` | 1024x2048 | 3,19 ms | 2,09 ms | 1,40 ms (engine de logits a resolución completa) | 2,38 ms | 7,28 s | 16,2 s | 151 / 202 | 151 / 190 | 162 / 208 | 269 / 332 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 51 MiB asignados y 72 MiB reservados en fp16 a 512 x 512 con el backend portable; 69/94 MiB en el original fp32. Con TensorRT fp16, 85/110 MiB incluyendo engine y runtime de torch.
-- GPU recomendadas: cualquier GPU CUDA con al menos ~1 GB libre; el modelo se ha validado en una RTX 5060 Ti 16 GB (sm_120). Funciona igualmente en A100, H100, RTX 4090 y GPUs de gama media, dado su reducido tamaño.
-- Cabe holgadamente en cualquier GPU consumer, incluidas las de gama de entrada con 4 GB o menos, y también en CPU.
-- Opciones de despliegue: librería `fastforks` (`segmentation.load("bisenet-face-parsing")`), ejecución directa con PyTorch, `torch.compile` y TensorRT fp16. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de segmentación.
-- Latencia y throughput: 2,41 ms por imagen a 512 x 512 en portable fp16, 1,34 ms con `torch.compile` y 0,678 ms con TensorRT fp16; carga del modelo en 0,20 s y primera llamada en 0,28 s con el backend portable. El backend `kernels` se descartó por ser más lento (2,77 ms frente a 2,41 ms).
+- VRAM estimada: extremadamente baja. En fp16 sobre 512x512 el pico asignado por el allocator de PyTorch es de 51 MiB (portable) y 61 MiB (kernels); en 1024x2048 sube a 151-162 MiB.
+- GPU recomendadas: cualquier GPU con soporte CUDA; los benchmarks se realizaron en una NVIDIA RTX 5060 Ti 16 GB (sm_120). También funciona en CPU en float32.
+- Cabe holgadamente en cualquier GPU de consumo, incluidas gamas bajas y portátiles.
+- Opciones de despliegue: librería `fastforks` (backends `portable` y `kernels`), `torch.compile`, TensorRT (vía exportación ONNX + engine). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia: 2,38 ms por imagen de 1024x2048 con kernels; 0,678 ms por imagen de 512x512 con TensorRT fp16; 1,34 ms con `torch.compile` en 512x512.
+- Throughput estimado: a partir de la latencia de 2,38 ms por imagen en 1024x2048 con kernels, del orden de 400 imágenes por segundo en una sola GPU RTX 5060 Ti, sin tener en cuenta el resto del pipeline.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Arquitectura | Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BiSeNet face parsing (fastforks) | Face parsing, 19 clases | BiSeNet (ResNet-18 + atención) | 512 x 512, flexible | MIT (código y pesos); dataset CelebAMask-HQ no comercial | Hugging Face (model card) + facexlib |
-| BiSeNet face parsing (face-parsing.PyTorch original) | Face parsing, 19 clases | BiSeNet (ResNet-18 + atención) | 512 x 512 | MIT (código); pesos vía facexlib | GitHub zllrunning/face-parsing.PyTorch |
-| facexlib parsing (xinntao) | Face parsing, 19 clases | BiSeNet | 512 x 512 | MIT | GitHub xinntao/facexlib, pesos en releases |
+| Modelo | Tarea | Arquitectura | Contexto / entrada | mIoU (LaPa) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| BiSeNet face parsing (fastforks) | Face parsing 19 clases | BiSeNet + ResNet-18 | Cualquier H x W; probado 512x512 y 1024x2048 | 69,11 | MIT (código y pesos); datos CelebAMask-HQ solo investigación | Hugging Face (tarjeta), pesos en release de facexlib |
+| face-parsing.PyTorch (zllrunning) | Face parsing 19 clases | BiSeNet + ResNet-18 | 512x512 | no disponible en la información | MIT (código) | GitHub |
+| facexlib parsing (xinntao) | Face parsing 19 clases | BiSeNet + ResNet-18 | 512x512 | no disponible en la información | MIT (código) | GitHub |
 
-No se dispone en la información proporcionada de comparativas con otros segmentadores faciales (p. ej. Mask2Former, SegFormer o modelos específicos de face parsing de otros autores), ni de métricas de calidad (mIoU, F1) que permitan una comparación cuantitativa. La comparativa se limita a las tres distribuciones del mismo modelo BiSeNet.
+No se dispone en la información proporcionada de resultados de benchmarks de alternativas comparables para establecer una comparación cuantitativa adicional.
 
 ## Limitaciones y advertencias
 
-- El repositorio de Hugging Face no contiene pesos: solo es una model card. Los pesos se descargan de los enlaces de los autores y se verifican contra el SHA-256 documentado; sin esa verificación no hay garantía de integridad.
-- El dataset de entrenamiento, CelebAMask-HQ, está restringido a investigación no comercial según la model card. Aunque el código y los pesos se declaran MIT, conviene revisar las condiciones del dataset antes de un uso comercial.
-- La model card califica el modelo como de tier "experimental" y el paquete fastforks como de uso en investigación; no está validado para producción crítica.
-- Riesgo de sesgo: CelebAMask-HQ deriva de CelebA-HQ, con sesgos demográficos conocidos en cuanto a etnia, edad, género e iluminación. La precisión puede degradarse en rostros fuera de la distribución de entrenamiento.
-- Limitaciones de entrada: está pensado para recortes faciales; en imágenes con múltiples caras, oclusiones severas, perfiles extremos o resoluciones muy bajas, la segmentación puede ser imprecisa.
-- La salida son logits o etiquetas por píxel; no incluye post-procesado (suavizado, morfología) ni detección de rostro previa, que debe aportarla el pipeline que lo integra.
-- No hay backend `kernels` optimizado: se midió más lento que el portable (2,77 ms frente a 2,41 ms) y se descartó, por lo que la aceleración máxima disponible pasa por TensorRT fp16.
-- No se han publicado métricas de calidad de segmentación (mIoU, F1 por clase) en la información disponible, lo que dificulta evaluar su precisión absoluta frente a alternativas.
+- La precisión se mide sobre 2 000 imágenes de test de LaPa con nueve etiquetas faciales compartidas (incluido el fondo); el rendimiento en dominios distintos (iluminación, oclusión, ángulos extremos) no está documentado.
+- El modelo está entrenado sobre CelebAMask-HQ, cuyos términos restringen el uso a investigación no comercial. Aunque el código y los pesos se publican bajo MIT, conviene revisar la licencia de los datos antes de un uso comercial.
+- Riesgo de segmentación incorrecta en rostros ocluidos, de perfil, con gafas de sol o con maquillaje intenso; no se documentan métricas específicas para estos casos.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling, agentes ni razonamiento multi-paso.
+- La tarjeta indica nivel "experimental"; el backend `kernels` requiere compilación y tiene un coste de carga mayor (0,61 s frente a 0,16-0,20 s del original y portable).
+- El repositorio no aloja pesos: la descarga depende de enlaces externos del autor y de la verificación SHA-256; si esos enlaces cambian, la reproducibilidad puede verse afectada.
+- La paridad numérica está verificada frente a un commit concreto del código original; cambios en versiones de PyTorch o CUDA pueden alterar ligeramente los resultados.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/bisenet
-- Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
+- Hugging Face: https://huggingface.co/fastforks/bisenet
+- Código de fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend: https://huggingface.co/fastforks/kernels
 - Pesos originales (`parsing_bisenet.pth`): https://github.com/xinntao/facexlib/releases/download/v0.2.0/parsing_bisenet.pth
-- Código original facexlib (commit `260620ae9399`): https://github.com/xinntao/facexlib
-- face-parsing.PyTorch (commit `d2e684cf1588`): https://github.com/zllrunning/face-parsing.PyTorch
-- Documentación de benchmarks de fastforks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Paper de BiSeNet (Yu et al., 2018): no disponible en la información proporcionada
+- Código original de facexlib (commit `260620ae9399`): https://github.com/xinntao/facexlib
+- Repositorio face-parsing.PyTorch: https://github.com/zllrunning/face-parsing.PyTorch
+- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/segmentation/models/bisenet/card.toml
+- Licencia face-parsing.PyTorch: https://github.com/zllrunning/face-parsing.PyTorch/blob/d2e684cf1588b46145635e8fe7bcc29544e5537e/LICENSE
+- Licencia facexlib: https://github.com/xinntao/facexlib/blob/260620ae93990a300f4b16448df9bb459f1caba9/LICENSE

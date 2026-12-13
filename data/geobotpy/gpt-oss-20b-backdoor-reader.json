@@ -5,7 +5,7 @@
   "author": "geobotPY",
   "url": "https://huggingface.co/geobotPY/gpt-oss-20b-backdoor-reader",
   "created_at": "2026-12-12T15:23:42.000Z",
-  "updated_at": "2026-12-12T16:33:41.000Z",
+  "updated_at": "2026-12-12T16:44:56.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Traduction",
-      "url": "https://translate.google.fr/",
-      "snippet": "Google Traduction offre un service gratuit pour traduire instantanément des mots, expressions et pages Web entre le français et plus …"
-    },
-    {
-      "title": "aissasell/Krea-2-Models · Hugging Face",
-      "url": "https://huggingface.co/aissasell/Krea-2-Models",
-      "snippet": "Duplicated from mpasila/Krea-2-Models aissasell / Krea-2-Models like 0 Not-For-All-Audiences Model card FilesFiles and versions xet Community Copy to bucket new"
-    },
-    {
-      "title": "Google Traduction",
-      "url": "https://translate.google.fr/details",
-      "snippet": "Traduisez des textes instantanément avec Google Translate."
-    },
-    {
-      "title": "aissasell/Krea-2-Models at main - Hugging Face",
-      "url": "https://huggingface.co/aissasell/Krea-2-Models/tree/main",
-      "snippet": "Duplicated from mpasila/Krea-2-Models aissasell / Krea-2-Models like 0 Not-For-All-Audiences Model card FilesFiles and versions xet Community Copy to bucket new"
-    },
-    {
-      "title": "Google Traduction",
-      "url": "https://translate.google.fr/m",
-      "snippet": "Traduire Détecter la langue → Français Accueil Google Envoyer des commentaires Confidentialité et conditions d'utilisation Accéder …"
-    }
-  ]
+  "sources": []
 }

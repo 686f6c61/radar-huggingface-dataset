@@ -2,94 +2,88 @@
 
 ## Resumen
 
-Slayer1B-Poetry es un adaptador LoRA de tipo causal-LM desarrollado por SlayerLab que especializa el modelo base Slayer1B-1.09 en la continuacion de poesia en ingles. No se trata de un modelo independiente, sino de un adaptador nativo que se carga sobre el checkpoint update-45.000 del modelo padre, congelado durante el entrenamiento. El objetivo es desplazar el estilo generativo del modelo base desde la prosa descriptiva de tipo enciclopedico hacia un registro lirico con saltos de linea, imagenes y voz poetica.
+Slayer1B-Poetry es un adaptador LoRA de generacion de poesia en ingles construido sobre el modelo base SlayerLab/Slayer1B-1.09, un modelo causal de aproximadamente 1.000 millones de parametros desarrollado por SlayerLab. El adaptador se entreno mediante preentrenamiento continuado (continued pretraining, CPT) sobre texto en verso sin procesar, con el objetivo de desplazar el estilo generativo del modelo padre desde la prosa descriptiva y enciclopedica hacia la poesia lineada con imagenes y registro lirico.
 
-El modelo resuelve un problema concreto de adaptacion de dominio: como especializar un modelo pequeno de 1.070 millones de parametros en un registro estilistico especifico sin reentrenar los pesos completos. Para ello emplea continued pretraining sobre poemas en bruto, sin instrucciones ni optimizacion de preferencias, lo que limita el modelo a la continuacion de aperturas poeticas y no al seguimiento de consignas tematicas.
+El modelo resuelve un problema concreto de adaptacion de dominio: el modelo base, ante aperturas breves como "The night" o "On the shore", tiende a continuar con pasajes explicativos de tipo enciclopedico. El adaptador LoRA modifica esa distribucion para producir versos con saltos de linea, aliteraciones y motivos emocionales, manteniendo intactos los pesos del modelo padre. Es relevante como caso de estudio reproducible de CPT con LoRA, ya que el autor publica cuadernos Jupyter que documentan el entrenamiento, la evaluacion y las tecnicas de SFT y RL sobre el mismo modelo base.
 
-Es relevante ahora porque demuestra un flujo de trabajo reproducible de adaptacion estilistica de bajo coste sobre modelos de ~1B, con artefactos de evaluacion completos (muestras antes/despues, receta, procedencia). El adaptador anade 22.283.520 parametros entrenables sobre un padre de 1.073.912.851 parametros, con licencia Apache 2.0 y un tamano de repositorio de 0,2 GB.
+La informacion disponible es limitada: el repositorio ocupa 0,2 GB (coherente con un adaptador LoRA, no con un modelo completo), no tiene descargas ni likes registrados, y la model card no publica especificaciones tecnicas detalladas como numero de tokens de entrenamiento, longitud de contexto o resultados de benchmarks. El autor es explicito al senalar que las muestras demuestran adaptacion de dominio, no una mejora medida en calidad literaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal-LM (modelo base Slayer1B-1.09) con adaptador LoRA nativo |
-| Parametros totales | 1.073.912.851 (padre congelado) + 22.283.520 (adaptador LoRA entrenable) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, pytorch; incluye codigo de inferencia ejecutable y tokenizer |
-| Modelo base | SlayerLab/Slayer1B-1.09 (checkpoint update-45.000) |
-| Relacion con el base | adapter |
-| Fecha de entrenamiento | 17 de noviembre de 2026 |
-| Tamano del repositorio | 0,2 GB |
+| Arquitectura | Transformer causal (modelo base Slayer1B-1.09); adaptador LoRA |
+| Parametros totales | No disponible (modelo base de aproximadamente 1B; el adaptador LoRA no declara su numero de parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (libreria pytorch) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Slayer1B-1.09, un transformer causal-LM de 1.073.912.851 parametros que permanece congelado. La especializacion se realiza mediante un LoRA nativo de 22.283.520 parametros entrenables, lo que supone aproximadamente un 2,07 % del total del padre. El entrenamiento consistio en continued pretraining sobre poemas en bruto, sin instrucciones de seguimiento tematico ni optimizacion de preferencias (no hay RLHF ni DPO documentados). El repositorio incluye la receta de entrenamiento, la procedencia y los artefactos de evaluacion.
+El adaptador se aplica sobre SlayerLab/Slayer1B-1.09, un modelo de lenguaje causal de aproximadamente 1.000 millones de parametros. La adaptacion se realizo mediante LoRA (Low-Rank Adaptation) con preentrenamiento continuado sobre texto en verso sin procesar. Segun la model card, los pesos de poesia publicados se entrenaron exclusivamente con CPT; las lecciones de SFT y RL incluidas en los cuadernos son experimentos didacticos nuevos y no forman parte del adaptador liberado.
 
-La innovacion tecnica no reside en la arquitectura, sino en el enfoque de adaptacion: un adaptador de bajo rango que modifica el estilo sin tocar los pesos base, con un conjunto de muestras diagnosticas antes/despues generadas bajo parametros controlados (temperatura 1.0, top-k 50, penalizacion de repeticion 1.1, semilla 1234, maximo de 96 tokens nuevos y supresion de EOS durante los primeros 16 tokens nuevos). No se documentan tecnicas como decodificacion especulativa o atencion lineal.
+El autor documenta el proceso en una serie de cuadernos Jupyter: comparacion de generaciones (00), preentrenamiento continuado sobre verso (01), ajuste supervisado con perdida solo en la respuesta (02), RL basado en recompensa con REINFORCE y penalizacion KL contra el modelo padre congelado (03), y promediado de checkpoints (04). La model card advierte que la recompensa del RL de juguete mide forma, no calidad literaria. No se especifican el numero de tokens de entrenamiento, la composicion del corpus de poesia ni detalles de la implementacion LoRA (rango, alpha, modulos objetivo).
 
 ## Capacidades
 
-- Generacion de texto causal en ingles, orientada a la continuacion de aperturas poeticas.
-- Cambio de registro estilistico: produce verso con saltos de linea, imagenes y voz lirica frente a la prosa descriptiva del padre.
-- Patrones sonoros: aliteracion y motivos liricos observados en las muestras (por ejemplo, "Foamed and frothed").
-- Cierre de estrofas cortas: en una de las muestras genera una estanza de cuatro lineas con motivos de canto y pena.
-- No soporta tool calling ni function calling (no documentado).
-- No soporta agentes ni razonamiento multi-paso (no documentado).
-- No dispone de modo thinking, vision ni audio.
-- Multilingue: solo ingles.
-- No sigue instrucciones tematicas: entrenado sobre poemas en bruto sin instruction tuning.
+- Generacion de texto causal en ingles con continuacion de aperturas breves.
+- Adaptacion de estilo hacia verso lineado, imagenes y voz lirica (frente a la prosa descriptiva del modelo padre).
+- Generacion de poesia corta: estrofas de pocas lineas con motivos como la soledad, el canto o el dolor.
+- Uso de recursos retoricos basicos: saltos de linea, aliteracion ("Foamed and frothed") y registro emocional.
+- Capacidad de servir como caso de estudio de CPT con LoRA sobre un modelo base reproducible.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Continuacion de aperturas poeticas: el modelo recibe el inicio de un poema (por ejemplo, "The night") y genera lineas de verso con imagenes y voz lirica. Es adecuado porque el adaptador fue entrenado especificamente sobre poemas en bruto y no sobre consignas conversacionales.
-- Generacion de borradores de estrofas para escritura creativa: un poeta puede usar el adaptador para explorar variaciones estilisticas a partir de un primer verso, aceptando que la fluidez es irregular y requiere revision humana.
-- Prototipado de herramientas de escritura asistida: integrable en un editor de texto que ofrezca continuaciones poeticas en ingles, con la advertencia de que puede producir palabras malformadas y poemas muy cortos.
-- Investigacion sobre adaptacion de dominio: sirve como caso de estudio reproducible de continued pretraining con LoRA sobre un modelo de ~1B, con muestras antes/despues y receta incluidas en el repositorio.
-- Experimentos de estilo en entornos academicos: util para comparar el desplazamiento de registro entre el padre y el adaptador bajo parametros de decodificacion fijos (temperatura, top-k, semilla).
-- Generacion de material lirico breve para demos y pruebas de concepto: adecuado por su bajo coste computacional (adaptador de 0,2 GB) y su licencia Apache 2.0, siempre que no se exija calidad literaria pulida.
+- Generacion de poesia para prototipos creativos: el adaptador transforma aperturas breves en estrofas lineadas, util para demos de escritura asistida donde se busca un registro lirico en lugar de prosa explicativa.
+- Estudio de adaptacion de dominio con LoRA: sirve como ejemplo reproducible de como un adaptador de bajo rango desplaza el estilo de un modelo base de 1B sin reentrenarlo por completo, usando los cuadernos publicados como guia.
+- Docencia de preentrenamiento continuado: el cuaderno 01 permite inspeccionar objetivos de siguiente token y comparar salidas antes y despues del CPT en un entorno sin GPU para la leccion 00.
+- Generacion de variaciones estilisticas controladas: con temperatura 1.0, top-k 50 y penalizacion de repeticion 1.1 (configuracion documentada por el autor) se pueden producir multiples continuaciones poeticas de una misma apertura para exploracion creativa.
+- Base para experimentos de SFT y RL: los cuadernos 02 y 03 permiten entrenar pares peticion/poema y aplicar REINFORCE con penalizacion KL, usando el adaptador de poesia como punto de partida.
+- Evaluacion comparativa de estilo: las tres parejas antes/despues documentadas sirven para construir protocolos de evaluacion de estilo (verso frente a prosa) en proyectos de investigacion sobre control de generacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La evaluacion documentada consiste en tres pares de muestras antes/despues con parametros de decodificacion fijos, sin evaluacion ciega, sin medicion de metrica, rima, adherencia tematica, originalidad, memorizacion ni preferencia humana.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente incluye tres comparaciones cualitativas antes/despues con las mismas condiciones de muestreo (temperatura 1.0, top-k 50, penalizacion de repeticion 1.1, semilla 1234, maximo de 96 tokens nuevos, supresion de EOS durante los primeros 16 tokens). El propio autor advierte que no constituyen una evaluacion amplia ni ciega.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el padre tiene 1.073.912.851 parametros y el repositorio ocupa 0,2 GB, lo que sugiere que el adaptador es ligero, pero no se documentan requisitos de VRAM.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Al tratarse de un adaptador LoRA sobre un modelo base de aproximadamente 1B, los requisitos vendrian determinados por el modelo padre Slayer1B-1.09, cuyas especificaciones de VRAM no se detallan.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el tamano del padre (~1B parametros) es compatible en principio con GPU de consumo, pero no se confirma en la informacion proporcionada.
-- Opciones de despliegue: el repositorio incluye codigo de inferencia ejecutable en PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; un modelo de aproximadamente 1B suele caber en GPU de consumo, pero no hay datos confirmados para este caso concreto.
+- Opciones de despliegue: la model card no especifica soporte para vLLM, llama.cpp, Ollama o TGI. La libreria declarada es pytorch y el repositorio incluye codigo personalizado (tag custom-code), por lo que la carga requiere la implementacion del autor.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Slayer1B-Poetry | 1.073.912.851 (padre) + 22.283.520 (LoRA) | no disponible | Adaptador LoRA para poesia en ingles | apache-2.0 | Hugging Face (SlayerLab) |
-| Slayer1B-1.09 | 1.073.912.851 | no disponible | Modelo base de proposito general | no disponible en la informacion | Hugging Face (SlayerLab) |
-| Alternativas de poesia de ~1B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones detalladas de modelos alternativos de poesia o de adaptadores LoRA comparables, por lo que no es posible establecer una comparativa cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Fluidez irregular: las muestras documentadas incluyen transiciones narrativas poco claras, repeticion y una palabra malformada ("tirpe'r").
-- Poemas incompletos: dos de las tres salidas adaptadas se detienen antes del limite de tokens y la mas larga termina a mitad de frase; no hay evidencia de generacion fiable de poemas completos.
-- Sin instruction tuning: no sigue consignas tematicas; debe recibir una apertura de poema, no una instruccion de chat.
-- Sin optimizacion de preferencias: no se ha medido la preferencia humana ni la calidad literaria frente al padre.
-- Metricas no evaluadas: metrica, rima, adherencia tematica, originalidad y memorizacion no se han evaluado sistematicamente.
-- Solo ingles: no soporta otros idiomas.
-- Riesgo de alucinacion: el padre genera afirmaciones de aspecto factual no verificadas; el adaptador puede heredar este comportamiento en contextos descriptivos.
-- Sesgos: no se documentan sesgos conocidos, pero no se ha realizado una evaluacion de sesgos.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y el adaptador deben verificarse por separado en cuanto a sus terminos.
-- Contexto: la longitud de contexto no esta documentada, lo que limita la planificacion de despliegues en produccion.
+- Calidad literaria limitada: el autor reconoce que el adaptador puede producir frases torpes, palabras malformadas (por ejemplo, "tirpe'r") y poemas muy cortos; las muestras demuestran adaptacion de dominio, no una victoria medida en preferencia humana.
+- Alucinacion y fluidez: las tres muestras documentadas incluyen escenas dificiles de seguir, repeticiones ("island") y finales truncados por el limite de tokens.
+- Evaluacion no ciega: las comparaciones antes/despues proceden de indicaciones diagnosticas existentes del proyecto, no de una evaluacion amplia ni ciega; la semilla compartida no iguala las trayectorias de muestreo.
+- Cobertura idiomatica: solo se declara ingles; no hay soporte multilingue documentado.
+- Contexto: no se publica la longitud de contexto del modelo base ni del adaptador.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Slayer1B-1.09, ya que el adaptador hereda sus dependencias.
+- Produccion: el repositorio incluye codigo personalizado y no declara integracion con frameworks de despliegue estandar; la adopcion en produccion requeriria validacion adicional.
+- Madurez del proyecto: cero descargas y cero likes en el momento de la consulta, con una unica actualizacion registrada, lo que indica un proyecto reciente y sin validacion externa.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/SlayerLab/Slayer1B-Poetry
+- Modelo en Hugging Face: https://huggingface.co/SlayerLab/Slayer1B-Poetry
 - Modelo base: https://huggingface.co/SlayerLab/Slayer1B-1.09
-- Muestras del padre: baseline-samples.json (referenciado en la model card)
-- Muestras del adaptador: samples.json (referenciado en la model card)
+- Cuaderno 00, comparacion de generaciones: tutorials/00_generation_comparison.ipynb (referenciado en la model card)
+- Cuaderno 01, preentrenamiento continuado: tutorials/01_cpt.ipynb (referenciado en la model card)
+- Cuaderno 02, ajuste supervisado: tutorials/02_sft.ipynb (referenciado en la model card)
+- Cuaderno 03, RL basado en recompensa: tutorials/03_rl.ipynb (referenciado en la model card)
+- Cuaderno 04, promediado de checkpoints: tutorials/04_checkpoint_averaging.ipynb (referenciado en la model card)
+- Guia de configuracion y ensenanza: tutorials/README.md (referenciado en la model card)
+- Codigo del bucle de entrenamiento: tutorials/slayer_training.py (referenciado en la model card)
+- Evidencia de validacion: tutorials/VALIDATION.md (referenciado en la model card)

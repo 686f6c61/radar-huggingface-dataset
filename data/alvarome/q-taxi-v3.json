@@ -42,7 +42,7 @@
       "task": "reinforcement-learning",
       "dataset": "Taxi-v3",
       "metric": "mean_reward",
-      "value": 7.56
+      "value": 7.46
     }
   ],
   "sources": []

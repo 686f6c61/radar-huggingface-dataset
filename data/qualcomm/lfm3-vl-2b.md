@@ -2,98 +2,103 @@
 
 ## Resumen
 
-LFM3-VL-2B es un modelo de visión-lenguaje (VLM) desarrollado por Liquid AI y distribuido por Qualcomm en un repositorio optimizado para dispositivos con chipsets Snapdragon. El modelo original entiende texto e imágenes, lo que le permite resolver tareas como respuesta a preguntas visuales (VQA), generación de descripciones de imágenes y reconocimiento óptico de caracteres (OCR). Este repositorio de Qualcomm no contiene los pesos originales en formato estándar, sino artefactos pre-exportados y compilados para su despliegue en dispositivos móviles y de cómputo de Qualcomm mediante el runtime GenieX.
+LFM3-VL-2B es un modelo de vision-lenguaje (VLM) desarrollado originalmente por Liquid AI y distribuido en este repositorio por Qualcomm en una version pre-exportada y optimizada para su despliegue en dispositivos con hardware Qualcomm (Snapdragon y Dragonwing). El modelo procesa texto e imagenes para tareas como respuesta visual a preguntas (VQA), generacion de descripciones de imagenes y reconocimiento optico de caracteres (OCR), y esta pensado para inferencia en el propio dispositivo (on-device) con requisitos de latencia bajos.
 
-La relevancia de esta ficha radica en su enfoque de despliegue en el borde (edge): el modelo se distribuye en cuantización q4_0 dentro de un GGUF específico para el runtime GENIEX_LLAMACPP, con métricas de rendimiento publicadas por Qualcomm para distintos chipsets (Snapdragon 8 Elite, 8 Elite Gen 5, X Elite y X2 Elite). Con 2.000 millones de parámetros, está pensado para inferencia local en hardware de gama alta sin depender de la nube.
+El repositorio no contiene los pesos en formato estandar de entrenamiento, sino artefactos compilados y perfilados mediante Qualcomm AI Hub Workbench, con el objetivo de ejecutarse a traves del runtime GenieX y llama.cpp. El unico artefacto pre-exportado disponible en la model card es una cuantizacion q4_0 en formato GGUF, lo que limita las opciones de despliegue a ese pipeline concreto.
 
-No se dispone de información detallada sobre la arquitectura interna, la composición del dataset de entrenamiento ni los idiomas soportados en la documentación proporcionada; la model card se centra en el proceso de exportación y despliegue más que en las características del modelo base.
+La relevancia de esta ficha radica en que documenta una via de despliegue edge para un VLM de 2B parametros, con metricas de throughput publicadas para varias plataformas Snapdragon y Dragonwing. No obstante, la informacion disponible sobre arquitectura interna, datos de entrenamiento, licencia exacta e idiomas es muy limitada, y se indica como no disponible cuando corresponde.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de visión-lenguaje; implementación base en LiquidAI/LFM3-VL-2B) |
-| Parámetros totales | 2.000 millones (según el nombre del modelo; cifra exacta no disponible) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 512 y 4096 tokens evaluados en las métricas de rendimiento; máximo no confirmado |
-| Tipos de cuantización | q4_0 (única precisión publicada en los assets pre-exportados) |
+| Arquitectura | no disponible (VLM basado en transformer, segun la model card) |
+| Parametros totales | 2B (segun el nombre del modelo; no se detalla desglose) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | hasta 4096 tokens en las pruebas de rendimiento publicadas |
+| Tipos de cuantizacion | q4_0 (unico artefacto pre-exportado); exportacion personalizada via AI Hub Models |
 | Idiomas soportados | no disponible |
-| Licencia | other (licencia personalizada; consultar términos del autor) |
-| Formato de pesos | GGUF (LFM3-VL-2B-QAD-Q4_0.gguf); exportación personalizada vía Qualcomm AI Hub Models |
+| Licencia | other (no se especifican terminos) |
+| Formato de pesos | GGUF (LFM3-VL-2B-QAD-Q4_0.gguf); artefactos compilados para GenieX |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no detalla la arquitectura interna del modelo (tipo de transformer, mecanismo de atención, encoder visual, etc.). Se sabe que es un modelo de visión-lenguaje de 2.000 millones de parámetros desarrollado por Liquid AI, y que el repositorio de Qualcomm contiene una implementación derivada de la versión original publicada en LiquidAI/LFM3-VL-2B. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO.
+La model card describe LFM3-VL como un modelo de vision-lenguaje de Liquid AI disenado para despliegue on-device rapido y de alta calidad. No se proporcionan detalles sobre la arquitectura interna (tipo de transformer, mecanismo de atencion, encoder visual, etc.), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Toda esta informacion se considera no disponible en el material proporcionado.
 
-La innovación destacable de este repositorio no está en el entrenamiento, sino en el pipeline de despliegue: Qualcomm AI Hub Models permite compilar y exportar el modelo con configuraciones personalizadas (pesos ajustados, formas de entrada, dispositivo y runtime objetivo), y el runtime GenieX ejecuta el modelo cuantizado en q4_0 sobre chipsets Snapdragon. El asset publicado emplea el runtime GENIEX_LLAMACPP con cuantización q4_0 y chipset "Universal".
+La innovacion tecnica destacable de este repositorio no reside en el modelo en si, sino en el pipeline de exportacion y optimizacion: Qualcomm AI Hub Models permite compilar el modelo con pesos personalizados, formas de entrada personalizadas y configuraciones especificas de dispositivo y runtime. El despliegue se realiza mediante GenieX y el runtime GENIEX_LLAMACPP, lo que sugiere un grafo de ejecucion optimizado para las NPU/CPU de los chipsets Qualcomm.
 
 ## Capacidades
 
-- Comprensión conjunta de texto e imágenes (modelo de visión-lenguaje).
-- Respuesta a preguntas visuales (visual question answering).
-- Generación de descripciones de imágenes (image captioning).
-- Reconocimiento óptico de caracteres (OCR).
-- Generación de texto condicionada por entrada multimodal.
-- Despliegue en dispositivo con el runtime GenieX sobre chipsets Snapdragon.
-- Soporte de exportación con configuraciones personalizadas mediante la librería Qualcomm AI Hub Models.
-- No se dispone de información sobre tool calling, function calling, razonamiento multi-paso, modo thinking ni soporte multilingüe detallado.
+- Comprension de texto e imagenes de forma conjunta (vision-lenguaje).
+- Respuesta visual a preguntas (VQA): responder preguntas sobre el contenido de una imagen.
+- Generacion de descripciones de imagenes (image captioning).
+- Reconocimiento optico de caracteres (OCR) sobre imagenes.
+- Generacion de texto condicionada por imagen.
+- Despliegue on-device en hardware Qualcomm mediante GenieX y llama.cpp.
+- Soporte de contexto de hasta 4096 tokens en las configuraciones evaluadas.
+- No se documentan capacidades de tool calling, function calling, agentes, modo thinking, audio ni multilingueismo explicito.
 
 ## Casos de uso
 
-- Respuesta a preguntas visuales en movilidad: el modelo puede procesar una imagen capturada por la cámara del dispositivo y responder preguntas sobre su contenido, aprovechando la inferencia local en Snapdragon para evitar el envío de imágenes a la nube.
-- Reconocimiento óptico de caracteres en el dispositivo: digitalización de documentos, tickets o carteles directamente en el terminal, con latencia de primera token publicada entre 0,04 y 19,3 segundos según chipset y longitud de contexto.
-- Descripción automática de imágenes para accesibilidad: generación de texto alternativo para fotos en aplicaciones móviles, ejecutando el modelo cuantizado en q4_0 sobre el propio dispositivo.
-- Asistentes de cámara en tiempo real: análisis de la escena capturada y generación de respuestas en lenguaje natural, con tasas de generación de hasta 87,3 tokens por segundo en Snapdragon X2 Elite con contexto de 512 tokens.
-- Procesamiento de documentos en portátiles con Snapdragon X Elite: extracción y descripción de contenido visual en flujos de trabajo de oficina, con contexto de hasta 4096 tokens y tasas de 31 a 55 tokens por segundo.
-- Prototipado y evaluación en hardware Qualcomm: uso del repositorio y de Qualcomm AI Hub Workbench para compilar, perfilar y evaluar el modelo en dispositivos alojados antes de integrarlo en un producto.
-- Integración en aplicaciones Android: el tag `android` y el runtime GenieX permiten desplegar el modelo en aplicaciones móviles nativas con pesos pre-exportados.
+- Asistencia visual en movil: integracion en aplicaciones Android para responder preguntas del usuario sobre fotos capturadas con la camara, aprovechando el runtime GenieX y la cuantizacion q4_0 para mantener la inferencia en el dispositivo.
+- Digitalizacion de documentos en campo: uso de OCR sobre imagenes de tickets, formularios o etiquetas en dispositivos Dragonwing (por ejemplo, IQ-8275 o IQ-9075) sin conexion a la nube, con throughput de 7 a 28 tokens por segundo segun configuracion.
+- Accesibilidad: descripcion automatica de imagenes para personas con discapacidad visual en tiempo real, con latencias compatibles con uso interactivo en Snapdragon X2 Elite (hasta 85 tokens por segundo a contexto 512).
+- Inspeccion visual en industria: analisis de imagenes de producto o equipos en dispositivos edge con Snapdragon X Elite, generando informes textuales breves sin enviar datos a servidores externos.
+- Moderacion de contenido visual en el dispositivo: clasificacion y descripcion de imagenes subidas por usuarios antes de su publicacion, reduciendo costes de backend y preservando la privacidad.
+- Prototipado rapido de aplicaciones VLM: exportacion con configuraciones personalizadas mediante la libreria AI Hub Models para adaptar formas de entrada y pesos afinados a un dispositivo concreto.
+- Traduccion asistida por imagen (si el modelo soporta los idiomas requeridos): lectura de texto en imagenes y generacion de descripcion, aunque la cobertura linguistica no esta documentada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card únicamente incluye métricas de rendimiento de inferencia (tokens por segundo y tiempo hasta el primer token) por chipset y longitud de contexto:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card unicamente incluye metricas de throughput (tokens por segundo) por plataforma y longitud de contexto, con cuantizacion q4_0 y runtime GENIEX_LLAMACPP:
 
-| Chipset | Contexto | Tasa de respuesta (tokens/s) | TTFT (s) |
-|---|---|---|---|
-| Snapdragon 8 Elite Gen 5 for Galaxy | 512 | 50,72 | 0,30 - 1,19 |
-| Snapdragon 8 Elite Gen 5 for Galaxy | 4096 | 40,38 | 0,60 - 19,34 |
-| Snapdragon 8 Elite for Galaxy | 512 | 51,52 | 0,32 - 1,30 |
-| Snapdragon 8 Elite for Galaxy | 4096 | 36,67 | 0,58 - 18,48 |
-| Snapdragon X2 Elite | 512 | 87,34 | 0,09 - 0,36 |
-| Snapdragon X2 Elite | 4096 | 70,60 | 0,14 - 4,41 |
-| Snapdragon X Elite | 512 | 57,00 | 0,31 - 1,25 |
-| Snapdragon X Elite | 4096 | 54,74 | 0,38 - 12,32 |
+| Chipset | Contexto | Throughput (tokens/s) |
+|---|---|---|
+| Snapdragon 8 Elite Gen 5 for Galaxy | 512 | 44,3 - 51,1 |
+| Snapdragon 8 Elite Gen 5 for Galaxy | 4096 | 40,4 - 44,9 |
+| Snapdragon 8 Elite for Galaxy | 512 | 41,6 - 53,5 |
+| Snapdragon 8 Elite for Galaxy | 4096 | 31,7 - 37,4 |
+| Snapdragon X2 Elite | 512 | 58,4 - 85,5 |
+| Snapdragon X2 Elite | 4096 | 56,3 - 73,9 |
+| Snapdragon X Elite | 512 | 35,4 - 67,9 |
+| Snapdragon X Elite | 4096 | 33,3 - 56,8 |
+| Dragonwing IQ-8275 | 512 | 7,7 - 28,5 |
+| Dragonwing IQ-8275 | 4096 | 7,1 - 25,4 |
+| Dragonwing IQ-9075 | 512 | 18,4 - 45,0 |
+| Dragonwing IQ-X7181 | 512 | 45,4 - 67,9 |
 
-Los rangos de TTFT corresponden a distintas longitudes de prompt dentro de cada configuración de contexto.
+Los rangos reflejan la variabilidad entre ejecuciones reportadas en la model card. No se dispone de datos de latencia (time-to-first-token) ni de consumo energetico.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; al tratarse de un modelo de 2.000 millones de parámetros en q4_0, la huella de pesos ronda los 1,2-1,5 GB, aunque la memoria total depende del runtime y del contexto.
-- GPU recomendadas: no aplica en el sentido tradicional; el modelo está optimizado para NPU/CPU de chipsets Qualcomm Snapdragon (8 Elite, 8 Elite Gen 5, X Elite, X2 Elite).
-- Cabe en hardware de consumo: sí, en dispositivos con los chipsets Snapdragon indicados; no se documenta soporte para GPU NVIDIA o AMD en este repositorio.
-- Opciones de despliegue: runtime GenieX (GENIEX_LLAMACPP) con el asset GGUF pre-exportado; exportación personalizada mediante la librería Qualcomm AI Hub Models y Qualcomm AI Hub Workbench.
-- Latencia y throughput: ver tabla de benchmarks; el throughput varía entre aproximadamente 31 y 87 tokens por segundo según chipset y contexto, con TTFT desde 0,04 s hasta 19,3 s en los casos de contexto largo.
+- VRAM estimada: no disponible de forma explicita; al tratarse de un modelo de 2B parametros en q4_0, la huella de pesos ronda los 1,2-1,5 GB, aunque no se confirma en la documentacion.
+- GPU recomendadas: el modelo esta optimizado exclusivamente para hardware Qualcomm (Snapdragon 8 Elite, Snapdragon X Elite, Snapdragon X2 Elite, Dragonwing IQ-8275, IQ-9075, IQ-X7181). No se documenta soporte para A100, H100 ni RTX 4090.
+- Cabe en consumer GPU: no aplica; el objetivo es inferencia en SoC moviles y de portatil con NPU Qualcomm.
+- Opciones de despliegue: GenieX (runtime GENIEX_LLAMACPP) y llama.cpp a traves del artefacto GGUF; exportacion personalizada con la libreria Qualcomm AI Hub Models.
+- Latencia y throughput: ver tabla de benchmarks; el throughput varia entre aproximadamente 7 y 85 tokens por segundo segun chipset y longitud de contexto.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada, ni de datos de rendimiento de calidad que permitan una comparación rigurosa. Se indica "no disponible".
+No se dispone de informacion sobre modelos comparables en el material proporcionado (ni de parametros, contexto, rendimiento o licencia de alternativas como otros VLM de 2B). Se indica como no disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, riesgo de alucinación ni limitaciones idiomáticas específicas; se recomienda evaluar el modelo en el dominio objetivo antes de producción.
-- El repositorio contiene artefactos optimizados exclusivamente para hardware Qualcomm; no se garantiza su funcionamiento en otras plataformas.
-- Solo se publica una precisión (q4_0); la pérdida de calidad frente a los pesos originales en mayor precisión no está cuantificada.
-- La licencia es "other", con términos personalizados; es imprescindible revisar las condiciones del autor antes de un uso comercial.
-- El contexto máximo confirmado en las métricas es de 4096 tokens; no se documenta una ventana mayor.
-- El TTFT en contexto de 4096 tokens puede alcanzar valores altos (hasta 19,3 s en Snapdragon 8 Elite Gen 5), lo que condiciona la experiencia en aplicaciones interactivas.
-- No se dispone de información sobre el soporte multilingüe ni sobre capacidades de tool calling o agentes.
+- La licencia es "other" y no se detallan los terminos; es imprescindible contactar con el autor o revisar la licencia del modelo original (LiquidAI/LFM3-VL-2B) antes de un uso comercial.
+- No se documentan los idiomas soportados, por lo que no se puede garantizar un rendimiento adecuado en castellano ni en otros idiomas.
+- No se han publicado benchmarks de calidad, por lo que no es posible evaluar la precision del modelo en VQA, OCR o generacion de texto frente a alternativas.
+- Al ser un modelo de 2B parametros y cuantizado a q4_0, es previsible una mayor tasa de alucinacion y menor fidelidad en tareas complejas que modelos de mayor tamano; no se cuantifica en la documentacion.
+- El repositorio contiene unicamente artefactos optimizados para hardware Qualcomm; no es un checkpoint generico reutilizable en otras plataformas sin pasar por el pipeline de exportacion.
+- El contexto maximo evaluado es de 4096 tokens; no se documenta soporte para ventanas mayores.
+- No se documentan capacidades de tool calling, agentes ni modo thinking, lo que limita su uso en pipelines agenticos.
+- Las metricas de rendimiento publicadas corresponden a ejecuciones concretas y pueden no reproducirse en todos los dispositivos o versiones de SDK.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/qualcomm/LFM3-VL-2B
-- Modelo base original: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Pesos GGUF: https://huggingface.co/LiquidAI/LFM3-VL-2B-GGUF/resolve/main/LFM3-VL-2B-QAD-Q4_0.gguf
-- Qualcomm AI Hub Models (GitHub): https://github.com/qualcomm/ai-hub-models/blob/v0.66.0/src/qai_hub_models/models/lfm3_vl_2b
-- Página del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/lfm3_vl_2b
+- Modelo original de Liquid AI: https://huggingface.co/LiquidAI/LFM3-VL-2B
+- Pesos GGUF: https://huggingface.co/LiquidAI/LFM3-VL-2B-GGUF
+- Pagina del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/lfm3_vl_2b
+- Repositorio AI Hub Models (GitHub): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/lfm3_vl_2b
+- Quickstart de GenieX: https://geniex.aihub.qualcomm.com/en/get-started/quickstart
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Guía de inicio de GenieX: https://geniex.aihub.qualcomm.com/en/get-started/quickstart
-- Registro en Qualcomm: https://myaccount.qualcomm.com/signup
+- Web corporativa de Qualcomm: https://www.qualcomm.com/

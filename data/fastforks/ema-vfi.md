@@ -2,123 +2,121 @@
 
 ## Resumen
 
-EMA-VFI es un modelo de interpolación de fotogramas de vídeo (video frame interpolation, VFI) presentado por Zhang et al. en CVPR 2023. Dado un par de fotogramas RGB consecutivos, genera el fotograma intermedio (o el correspondiente a un instante arbitrario `t` en [0, 1]) combinando atención inter-fotograma con un refinamiento posterior. El repositorio `fastforks/ema-vfi` es una model card de distribución: no aloja pesos, sino que documenta cómo el runtime [fastforks](https://github.com/kleinicke/fastforks) descarga los pesos originales de los autores, verifica su SHA-256 y los ejecuta en los backends `portable` y `kernels`.
+EMA-VFI es un modelo de interpolación de fotogramas de vídeo (video frame interpolation, VFI) presentado por Zhang et al. en CVPR 2023 y empaquetado para su uso práctico por el proyecto fastforks. Dado un par de imágenes RGB consecutivas, el modelo sintetiza el fotograma intermedio correspondiente a un instante `timestep` arbitrario en el intervalo [0, 1]. Resuelve el problema clásico de aumentar la tasa de fotogramas (por ejemplo, convertir 30 fps en 60 o 120 fps) sin depender de captura de alta velocidad, algo relevante para postproducción, restauración de metraje antiguo y generación de vídeo con IA.
 
-La relevancia actual del modelo radica en su eficiencia: con un backbone híbrido CNN-Transformer, procesa un par de fotogramas 1080x1920 en 207 ms (backend `kernels`, fp16, RTX 5060 Ti) y 124 ms con TensorRT fp16, con un pico de memoria de 1,7 GiB en TensorRT. Existen cuatro variantes: `ema-vfi` y `ema-vfi-small` (entrenadas para el fotograma central) y `ema-vfi-t` y `ema-vfi-small-t` (entrenadas para cualquier instante en [0, 1]).
+La arquitectura es híbrida CNN-Transformer: dos etapas de atención por ventanas (a 1/16 y 1/32 de la resolución) hacen que cada fotograma atienda al otro, y el mapa de atención proporciona simultáneamente rasgos de apariencia y de movimiento (desplazamientos de píxel ponderados por atención). Dos cabezas estiman el flujo hacia cada fotograma y una máscara de fusión, y una U-Net refina la mezcla de ambos fotogramas deformados. El repositorio de Hugging Face es únicamente una model card: no aloja pesos, sino que fastforks descarga los pesos originales de los autores y los verifica mediante SHA-256.
 
-El modelo está pensado para pipelines de postproducción, conversión de tasa de fotogramas y generación de cámara lenta, no para generación de texto ni tareas lingüísticas. La licencia del código y de los pesos es Apache-2.0 según la model card, aunque esta advierte de que el paquete original de investigación contiene cadenas de licencia que deben revisarse antes de otros usos.
+El proyecto ofrece cuatro variantes: `ema-vfi` y `ema-vfi-small` entrenadas para el fotograma central (timestep fijo 0,5) y `ema-vfi-t` y `ema-vfi-small-t` para cualquier instante en [0, 1]. Está marcado como "experimental" y su utilidad actual es la de un componente de bajo nivel dentro de pipelines de vídeo, no la de un modelo generativo de propósito general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida CNN + Transformer con atención inter-fotograma en dos etapas (ventanas a 1/16 y 1/32 de la imagen), cabezas de flujo óptico y máscara de fusión, y refinador U-Net |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada: dos imágenes RGB; tamaño H x W >= 32, múltiplo de 32) |
-| Tipos de cuantización | fp16 (probado); no se documentan otras precisiones |
-| Idiomas soportados | no aplica (modelo de imagen/vídeo) |
-| Licencia | Apache-2.0 (código y pesos según la model card; revisar cadenas de licencia del paquete original) |
-| Formato de pesos | `.pkl` (checkpoints originales de los autores, no alojados en el repo) |
+| Arquitectura | Híbrida CNN + Transformer con atención inter-fotograma por ventanas (1/16 y 1/32), cabezas de flujo bidireccional, máscara de fusión y refiner U-Net |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada de dos imágenes; cualquier H x W >= 32, rellenado a múltiplo de 32) |
+| Tipos de cuantizacion | fp16 (probado); no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible (modelo de imagen, sin componente lingüístico) |
+| Licencia | Apache-2.0 (código y pesos de las cuatro variantes; uso comercial permitido) |
+| Formato de pesos | `.pkl` (checkpoints PyTorch originales de los autores, no alojados en el repo) |
 | Variantes | `ema-vfi`, `ema-vfi-small`, `ema-vfi-t`, `ema-vfi-small-t` |
-| Backends | `portable`, `kernels` (kernels CUDA en huggingface.co/fastforks/kernels) |
-| Salida | Fotograma RGB en [0, 1] en el instante `timestep` (0.5 por defecto; 0 = primero, 1 = segundo) |
+| Backends | `portable`, `kernels` (kernels CUDA propios) |
+| Salida | Fotograma RGB en [0, 1] en el instante `timestep` (0,5 por defecto) |
+| Hardware de referencia | RTX 5060 Ti 16 GB |
 
 ## Arquitectura y entrenamiento
 
-EMA-VFI emplea un backbone híbrido CNN-Transformer. En dos etapas de window attention (a 1/16 y 1/32 de la resolución de la imagen), cada fotograma atiende al otro, y el mapa de atención proporciona simultáneamente características de apariencia y de movimiento (los desplazamientos de píxel ponderados por atención). A continuación, dos cabezas estiman el flujo hacia cada fotograma y una máscara de fusión, y una U-Net refina la mezcla de ambos fotogramas deformados (warped). Las variantes sin sufijo `-t` están entrenadas para el fotograma central; las `-t` para un instante arbitrario en [0, 1].
+EMA-VFI combina un backbone convolucional con dos etapas de atención Transformer por ventanas a resoluciones reducidas (1/16 y 1/32 de la imagen de entrada). En cada etapa, un fotograma atiende al otro y el mapa de atención resultante se reutiliza para dos fines: extraer rasgos de apariencia y derivar rasgos de movimiento en forma de desplazamientos de píxel ponderados por atención. A partir de ahí, dos cabezas estiman el flujo óptico hacia el primer y el segundo fotograma, junto con una máscara de fusión; una U-Net refina después la combinación de ambos fotogramas deformados para producir el fotograma interpolado.
 
-Los datos de entrenamiento son Vimeo-90K: las variantes de tiempo fijo usan triplets (según `train.py` del repositorio original) y el paper indica septuplets para las variantes de tiempo arbitrario, aunque la model card señala que el conjunto de entrenamiento de las `_t` no se declara explícitamente. No se documentan fases de RLHF/DPO ni datos adicionales. La innovación técnica principal es el uso de la propia atención inter-fotograma como fuente de movimiento, lo que evita módulos de estimación de flujo separados y reduce el coste computacional frente a alternativas basadas en optical flow explícito.
+En cuanto a datos, las variantes de tiempo fijo (`ema-vfi`, `ema-vfi-small`) se entrenan con tripletes de Vimeo-90K según el `train.py` del repositorio original. Para las variantes de tiempo arbitrario (`_t`), la model card indica que se evalúan en benchmarks 4x/8x pero no explicita sus datos de entrenamiento; el paper menciona séptuplos de Vimeo-90K. No se documentan en la información disponible fases de RLHF, DPO ni preferencias humanas, algo esperable en un modelo de regresión de píxeles. La innovación técnica central es precisamente el uso compartido del mapa de atención inter-fotograma para apariencia y movimiento, que evita módulos separados de estimación de flujo.
 
 ## Capacidades
 
 - Interpolación de fotogramas de vídeo a partir de dos imágenes RGB consecutivas.
-- Interpolación en instante arbitrario `t` en [0, 1] con las variantes `-t` (cámara lenta no uniforme, retiming).
-- Interpolación del fotograma central con las variantes no `-t` (duplicación de tasa de fotogramas 2x).
-- Entrada de resolución arbitraria con H x W >= 32, con padding automático a múltiplo de 32.
-- Ejecución en fp16 en los backends `portable` y `kernels`, con kernels CUDA optimizados.
-- Compatibilidad con `torch.compile` y exportación a ONNX + TensorRT fp16.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades lingüísticas: es un modelo puramente visual.
+- Interpolación en tiempo arbitrario en [0, 1] con las variantes `_t` (0 = primer fotograma, 1 = segundo).
+- Interpolación de fotograma central fijo (0,5) con las variantes no `_t`.
+- Entrada de resolución variable: cualquier H x W >= 32, rellenada a múltiplo de 32.
+- Ejecución en fp16 con dos backends: `portable` (PyTorch) y `kernels` (kernels CUDA optimizados).
+- Compatibilidad con `torch.compile` y exportación a ONNX/TensorRT (según las tablas de rendimiento).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni texto: es un modelo puramente image-to-image.
+- No dispone de modo thinking, visión de alto nivel, audio ni capacidades multilingües.
 
 ## Casos de uso
 
-- **Conversión de tasa de fotogramas (24 a 48/60 fps)**: usar `ema-vfi` o `ema-vfi-small` para generar el fotograma central entre cada par consecutivo. Con 84,5-207 ms por par en 1080x1920, un clip de 1 minuto a 24 fps requiere unos 1.440 pares, procesables en pocos minutos en una GPU consumer.
-- **Cámara lenta y retiming no uniforme**: las variantes `-t` permiten generar fotogramas en cualquier instante de [0, 1], útil para rampas de velocidad y curvas de retiming en postproducción sin duplicar fotogramas.
-- **Restauración de material de archivo con bajo fps**: interpolar fotogramas intermedios para suavizar secuencias antiguas grabadas a 12-15 fps antes de un reescalado o remasterización.
-- **Generación de vídeo a partir de pares clave**: en pipelines de animación o difusión de vídeo, usar el modelo como interpolador entre fotogramas clave generados por otro modelo para aumentar la densidad temporal.
-- **Previsualización en tiempo real de vídeo 4K**: con `ema-vfi-small` procesando 3000x4000 con 8,9 GiB de pico en fp16, es viable en GPUs de 16 GiB para previews de alta resolución; para 1080x1920 el pico baja a 1,6 GiB.
-- **Integración en pipelines de edición con TensorRT**: exportar a ONNX + TensorRT fp16 reduce el tiempo por par a 43,7 ms (`ema-vfi-small`) y 124 ms (`ema-vfi`), adecuado para procesamiento por lotes en servidores con GPU.
-- **Aumento de datos para entrenamiento de modelos de vídeo**: generar fotogramas intermedios sintéticos para aumentar la densidad temporal de datasets de entrenamiento.
+- **Aumento de tasa de fotogramas en postproducción**: convertir material rodado a 24/30 fps en 60/120 fps insertando fotogramas intermedios; las variantes `_t` permiten además posiciones no centrales para ritmos irregulares.
+- **Cámara lenta de calidad**: generar fotogramas intermedios para secuencias de slow-motion sin recurrir a interpolación óptica clásica, usando `ema-vfi` para el punto medio y `_t` para múltiples subdivisiones.
+- **Restauración de metraje antiguo**: recuperar fluidez en vídeo de archivo de baja tasa de fotogramas antes de un reescalado o remasterización, aprovechando la entrada de resolución arbitraria.
+- **Generación de vídeo con IA**: como módulo de post-proceso que suaviza la salida de modelos texto-a-vídeo o imagen-a-vídeo que producen pocos fotogramas por segundo.
+- **Pipelines de visión por computador**: aumentar la densidad temporal de datasets de vídeo para tareas de detección o seguimiento, generando fotogramas sintéticos entre muestras etiquetadas.
+- **Prototipado en investigación**: evaluar interpolación con atención inter-fotograma frente a métodos de flujo óptico, gracias a los backends `portable` y `kernels` y a la verificación SHA-256 de pesos.
+- **Despliegue en GPU de consumo**: procesar vídeo 1080x1920 en una RTX 5060 Ti 16 GB con latencias de 84-233 ms por fotograma según variante y backend.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en RTX 5060 Ti 16 GB (sm_120), fp16, interpolación sintética a 1080x1920:
+Rendimiento medido en interpolación sintética a 1080x1920 sobre RTX 5060 Ti 16 GB (fp16):
 
-| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Pico memoria portable (MiB alloc/reserved) | Pico memoria kernels (MiB alloc/reserved) |
-|---|---|---|---|---|---|---|
-| `ema-vfi` | 296 | 234 | 207 | 1,4x | 2827 / 3204 | 3129 / 4152 |
-| `ema-vfi-small` | 121 | 89,5 | 84,5 | 1,4x | 1614 / 1792 | 1660 / 2178 |
-| `ema-vfi-small-t` | 114 | 89,4 | 84,5 | 1,3x | 1614 / 1792 | 1660 / 2178 |
-| `ema-vfi-t` | 287 | 233 | 207 | 1,4x | 2827 / 3184 | 3129 / 4152 |
-
-Rendimiento con `torch.compile` y TensorRT fp16 a 1080x1920:
-
-| Modelo | Portable (ms) | Compile (ms) | TensorRT fp16 (ms) | Kernels (ms) | Pico TensorRT (MiB alloc/reserved) |
+| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB alloc/reserved) |
 |---|---|---|---|---|---|
-| `ema-vfi` | 234 | 165 | 124 | 207 | 1719 / 1786 |
-| `ema-vfi-small` | 89,5 | 59,6 | 43,7 | 84,5 | 1018 / 1110 |
-| `ema-vfi-small-t` | 89,4 | 59,8 | 43,4 | 84,5 | 1018 / 1110 |
-| `ema-vfi-t` | 233 | 165 | 125 | 207 | 1719 / 1766 |
+| `ema-vfi` | 296 | 233 | 185 | 1,6x | 1659 / 2082 |
+| `ema-vfi-small` | 121 | 89,4 | 84,4 | 1,4x | 1614 / 1792 |
+| `ema-vfi-small-t` | 114 | 89,4 | 84,3 | 1,4x | 1614 / 1792 |
+| `ema-vfi-t` | 287 | 233 | 207 | 1,4x | 2827 / 3184 |
 
-Tiempos de carga y primera llamada (1080x1920 salvo indicación):
+Con `torch.compile` y TensorRT se obtienen mejoras adicionales a 1080x1920:
 
-| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
-|---|---|---|---|---|---|---|
-| `ema-vfi` | 2,69 | 0,73 | 0,74 | 0,50 | 0,23 | 0,21 |
-| `ema-vfi-small` | 0,36 | 0,27 | 0,58 | 0,18 | 0,09 | 0,09 |
-| `ema-vfi-small-t` | 1,05 | 0,28 (480x854) | 0,56 (480x854) | 0,17 | 0,43 (480x854) | 0,35 (480x854) |
-| `ema-vfi-t` | 2,77 | 0,90 (480x854) | 0,74 (480x854) | 0,49 | 0,68 (480x854) | 0,39 (480x854) |
+| Modelo | Portable (ms) | Compile (ms) | TensorRT fp16 (ms) | Kernels (ms) |
+|---|---|---|---|---|
+| `ema-vfi` | 233 | 165 | 124 | 185 |
+| `ema-vfi-small` | 89,4 | 59,6 | 43,7 | 84,4 |
+| `ema-vfi-small-t` | 89,4 | 59,8 | 43,4 | 84,3 |
+| `ema-vfi-t` | 233 | 165 | 125 | 207 |
 
-No se han publicado resultados de benchmarks de calidad (PSNR, SSIM, LPIPS) en la información disponible.
+Resoluciones máximas probadas (portable, fp16): `ema-vfi` y `ema-vfi-t` hasta 1988x2880 (7,4 GiB pico asignado); `ema-vfi-small` y `ema-vfi-small-t` hasta 3000x4000 (8,9 GiB pico asignado). No se han publicado resultados de benchmarks de calidad (PSNR, SSIM, VFIM) en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada (inferencia, fp16)**: 1,6-2,8 GiB para 1080x1920 en `ema-vfi-small` y `ema-vfi` respectivamente (backend portable); 1,7 GiB con TensorRT fp16 en `ema-vfi`. Para 3000x4000, `ema-vfi-small` alcanza 8,9 GiB asignados (11,4 GiB reservados). Para 1988x2880, `ema-vfi` alcanza 7,4 GiB asignados (9,1 GiB reservados).
-- **GPU recomendadas**: RTX 5060 Ti 16 GB es la GPU de referencia de los benchmarks. Cualquier GPU con >= 8 GiB permite 1080x1920 en fp16; >= 16 GiB permite resoluciones 4K con `ema-vfi-small`.
-- **Cabe en GPU consumer**: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, RTX 5060 Ti 16 GB y similares, para resoluciones 1080p. Para 4K se recomienda >= 16 GiB.
-- **Opciones de despliegue**: runtime `fastforks` (backends `portable` y `kernels`), `torch.compile`, exportación a ONNX + TensorRT fp16. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo visual de este tipo).
-- **Latencia y throughput**: 84,5-207 ms por par a 1080x1920 según variante y backend; 43,4-125 ms con TensorRT fp16. La preparación de `torch.compile` tarda 77,9-90,6 s (primera llamada en frío) y la construcción de ONNX + engine TensorRT 67,6-91,5 s.
+- VRAM estimada: ~1,6-2,8 GiB asignados en 1080x1920 según variante en backend portable; hasta ~7,4-8,9 GiB en resoluciones 4K/6K.
+- GPU recomendadas: RTX 5060 Ti 16 GB es el hardware de referencia documentado; por consumo de memoria, cualquier GPU con 8 GB o más debería ejecutar las variantes en 1080p, y 16 GB permiten resoluciones altas.
+- Cabe en GPU de consumo: sí, incluidas RTX 3060/4060/5060 y superiores con al menos 8 GB para 1080p.
+- Opciones de despliegue: backends `portable` (PyTorch) y `kernels` (kernels CUDA propios); soporte de `torch.compile` y exportación a ONNX + TensorRT. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de imagen).
+- Latencia y throughput: 84-233 ms por fotograma a 1080x1920 en portable/kernels; 43-125 ms con TensorRT fp16. El tiempo de compilación en frío es de ~67-91 s (compile o build de engine ONNX/TensorRT).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de calidad ni de especificaciones de modelos alternativos en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable con otros modelos de interpolación de fotogramas (por ejemplo, RIFE, FILM o IFRNet). Los datos de latencia y memoria de esta ficha corresponden exclusivamente a EMA-VFI en la RTX 5060 Ti y no son directamente comparables con mediciones de terceros en otro hardware.
+| Modelo | Tipo | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EMA-VFI (este) | Híbrido CNN-Transformer, VFI | no disponible | Dos imágenes H x W >= 32 | Apache-2.0 | Pesos en Google Drive de los autores, verificación SHA-256 vía fastforks |
+| RIFE | CNN, VFI | no disponible | Dos imágenes | MIT (según proyecto original) | Pesos públicos en GitHub |
+| FILM | CNN, VFI | no disponible | Dos imágenes | Apache-2.0 (según proyecto original) | Pesos públicos en GitHub |
+| IFRNet | CNN, VFI | no disponible | Dos imágenes | no disponible | Pesos públicos |
 
-| Criterio | EMA-VFI | Alternativas |
-|---|---|---|
-| Parámetros | no disponible | no disponible |
-| Contexto / entrada | dos imágenes RGB, H x W >= 32 | no disponible |
-| Licencia | Apache-2.0 | no disponible |
-| Disponibilidad | pesos en Google Drive de los autores, runtime fastforks | no disponible |
+La comparación cuantitativa de calidad (PSNR/SSIM) no está disponible en la información proporcionada; los datos de rendimiento anteriores solo permiten comparar latencias entre variantes de EMA-VFI, no frente a RIFE, FILM o IFRNet.
 
 ## Limitaciones y advertencias
 
-- El repositorio no aloja pesos: la descarga depende de enlaces de Google Drive de los autores, lo que puede fallar o cambiar; el runtime verifica SHA-256 pero la disponibilidad no está garantizada.
-- La model card advierte de que el paquete original de investigación contiene cadenas de licencia que deben revisarse antes de cualquier uso distinto de la investigación, pese a que la licencia declarada sea Apache-2.0.
-- No hay información sobre sesgos, pero al ser un modelo entrenado en Vimeo-90K puede degradarse en dominios visuales alejados de ese dataset (animación, imágenes médicas, visión nocturna).
-- Riesgo de artefactos en oclusiones, movimientos rápidos o cambios de iluminación bruscos, propios de la interpolación basada en flujo y atención.
-- Las variantes `-t` no declaran explícitamente su conjunto de entrenamiento en la model card, lo que dificulta evaluar su generalización.
-- El modelo no procesa texto ni audio y no soporta tool calling ni agentes; no debe evaluarse con métricas lingüísticas.
-- En producción, la primera llamada incluye compilación (hasta 90 s con `torch.compile` o TensorRT), lo que exige planificar el arranque en frío.
-- El rendimiento medido corresponde a una única GPU (RTX 5060 Ti, sm_120); en otras arquitecturas los tiempos pueden variar.
+- Modelo marcado como "experimental" por el propio proyecto: no se garantiza estabilidad de API ni de resultados en producción.
+- Solo interpola entre dos fotogramas; no genera secuencias completas ni acepta condicionamiento textual.
+- Las variantes sin sufijo `_t` solo producen el fotograma central (0,5); para tiempos arbitrarios hay que usar las variantes `_t`.
+- No se documentan sesgos, pero al ser un modelo de regresión de píxeles puede fallar en oclusiones, movimientos rápidos, desenfoque de movimiento y cambios de iluminación, produciendo artefactos o ghosting.
+- Riesgo de alucinación visual: puede inventar contenido en regiones ocluidas o con poco detalle.
+- La licencia Apache-2.0 permite uso comercial, pero la model card advierte de que el paquete original es de "research-use" y recomienda revisar las cadenas de licencia antes de otros usos.
+- Los pesos no se alojan en Hugging Face: dependen de enlaces de Google Drive de los autores, lo que introduce un punto de fallo externo.
+- El repositorio de Hugging Face no contiene pesos, solo la model card y los hashes SHA-256.
+- No hay información sobre idiomas ni capacidades multilingües porque el modelo no procesa texto.
 
 ## Enlaces
 
 - Model card en Hugging Face: https://huggingface.co/fastforks/ema-vfi
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Repositorio del runtime fastforks: https://github.com/kleinicke/fastforks
-- Benchmarks del runtime: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Fichero de definición de variantes: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/interpolation/models/ema_vfi/card.toml
-- Código original de EMA-VFI: https://github.com/MCG-NJU/EMA-VFI (commit `75b6f6a889e6`)
+- Repositorio fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernels
+- Código original EMA-VFI (MCG-NJU): https://github.com/MCG-NJU/EMA-VFI
+- Commit de referencia del código original: https://github.com/MCG-NJU/EMA-VFI/tree/75b6f6a889e6
+- Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
 - Licencia del código original: https://github.com/MCG-NJU/EMA-VFI/blob/75b6f6a889e695df875e103374040d47a4cfac7c/LICENSE
-- README del código original: https://github.com/MCG-NJU/EMA-VFI/blob/75b6f6a889e695df875e103374040d47a4cfac7c/README.md
-- Checkpoints de los autores (Google Drive): https://drive.google.com/drive/folders/16jUa3HkQ85Z5lb5gce1yoaWkP-rdCd0o
+- README original con checkpoints: https://github.com/MCG-NJU/EMA-VFI/blob/75b6f6a889e695df875e103374040d47a4cfac7c/README.md
+- Carpeta de checkpoints de los autores: https://drive.google.com/drive/folders/16jUa3HkQ85Z5lb5gce1yoaWkP-rdCd0o
+- Pesos `ema-vfi`: https://drive.usercontent.google.com/download?id=1XCNoyhA1RX3m8W-XJK8H8inH47l36kxP&export=download&confirm=t
+- Pesos `ema-vfi-small`: https://drive.usercontent.google.com/download?id=1xam35ckjkepfIK0o8BwqX5-NgwPoR-Dx&export=download&confirm=t
+- Pesos `ema-vfi-small-t`: https://drive.usercontent.google.com/download?id=1mVC3gZVHibbwvDsw2Z1yuBkMjmDCZyG6&export=download&confirm=t
+- Pesos `ema-vfi-t`: https://drive.usercontent.google.com/download?id=1mL4ht5DYFMA1CYiGDFbej-ufh5QoqfwN&export=download&confirm=t

@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "What are somatic and germline genetic testing? - Prostate Cancer …",
-      "url": "https://www.pcf.org/somatic-and-germline-genetic-testing-guide/what-are-somatic-and-germline-genetic-testing/",
-      "snippet": "Fortunately, specific genetic tests are available that can help you and your doctor choose the right treatment for you. Two main …"
-    },
-    {
-      "title": "Somatic and Germline Genetic Testing for Patients with Advanced ...",
-      "url": "https://www.pcf.org/wp-content/uploads/2025/11/PatientGuide-Testing-web.pdf",
-      "snippet": "your doctor will refer you to a genetic counselor to discuss your test results. Talking to a genetic counselor can make your germline …"
-    },
-    {
-      "title": "Prostate Cancer Review: Genetics, Diagnosis, Treatment Options, …",
-      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9457814/",
-      "snippet": "According to the most recent guidelines, any man at risk of prostate cancer should have an MRI of the prostate performed before …"
-    },
-    {
-      "title": "Germline and somatic mutations in prostate cancer: Implications for ...",
-      "url": "https://www.sciencedirect.com/science/article/pii/S0147027224000424",
-      "snippet": "Jun 1, 2024 · There are now several Food & Drug Administration (FDA) approved therapeutics available for patients with prostate …"
-    },
-    {
-      "title": "Guidelines for genetic testing in prostate cancer: a scoping review",
-      "url": "https://www.nature.com/articles/s41391-023-00676-0",
-      "snippet": "May 18, 2023 · There are various guidelines and consensus statements for genetic testing in prostate cancer. Our aim is to review …"
-    }
-  ]
+  "sources": []
 }

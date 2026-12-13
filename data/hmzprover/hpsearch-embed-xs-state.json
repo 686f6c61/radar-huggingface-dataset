@@ -18,8 +18,8 @@
     "retrieval",
     "premise-selection",
     "sentence-similarity",
-    "base_model:hmzprover/hpsearch-embed-xs-agent",
-    "base_model:quantized:hmzprover/hpsearch-embed-xs-agent",
+    "base_model:humanize-prover/hpsearch-embed-xs-agent",
+    "base_model:quantized:humanize-prover/hpsearch-embed-xs-agent",
     "license:apache-2.0",
     "region:us"
   ],
@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "humanize-prover/hpsearch-embed-xs-state",
+  "renamed_at": "2026-12-13T10:14:45.899Z",
   "benchmarks": [],
   "sources": [
     {

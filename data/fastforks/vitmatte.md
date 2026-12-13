@@ -2,114 +2,106 @@
 
 ## Resumen
 
-ViTMatte es un modelo de *matting* de imagen natural (extracción de canal alfa) desarrollado originalmente por el grupo HUST (Yao et al., Information Fusion 2024). Resuelve el problema de separar el primer plano del fondo con precisión de píxel, incluyendo zonas semitransparentes como pelo, cristal o humo, algo que la segmentación binaria convencional no puede resolver. La entrada es una imagen RGB junto con un *trimap* (máscara de tres valores: 0 fondo, 128 desconocido, 255 primer plano) y la salida es una matte alfa en [0, 1] a la resolución de entrada.
+ViTMatte es un modelo de *matting* de imagen natural (extracción del canal alfa) desarrollado originalmente por Yao et al. en la Universidad HUST y publicado en Information Fusion (2024). Resuelve el problema de separar el primer plano del fondo con precisión de píxel, produciendo una máscara alfa continua en lugar de una segmentación binaria. A diferencia de los modelos de segmentación saliente, ViTMatte está guiado por *trimap*: recibe la imagen RGB junto con un mapa de tres valores (0 fondo, 128 desconocido, 255 primer plano) y refina la zona desconocida.
 
-La arquitectura es un ViT plano con atención ventaneada y posiciones relativas (ViTDet), complementado por cuatro bloques globales con residuales convolucionales y un decodificador convolucional ligero que fusiona características ViT con un flujo convolucional a resolución completa. El repositorio `fastforks/vitmatte` no aloja pesos: es una *model card* que documenta la integración de los pesos originales de HUST en la librería `fastforks`, con verificación SHA-256 y dos backends de inferencia (`portable` y `kernels`).
+El repositorio `fastforks/vitmatte` no aloja pesos: es una *model card* que actúa como manifiesto de descarga y verificación. La librería fastforks descarga los pesos originales de los repositorios del autor (hustvl) y los valida contra hashes SHA-256 registrados en `card.toml`. Ofrece dos variantes, `vitmatte-b` (base) y `vitmatte-s` (small), ambas entrenadas sobre Composition-1k de Adobe Deep Image Matting y con licencia de pesos Apache-2.0.
 
-Este *fork* resulta relevante para desarrolladores que necesitan un pipeline de *background removal* de calidad profesional con licencia Apache-2.0 sobre los pesos, y con métricas de latencia y memoria publicadas en hardware consumer (RTX 5060 Ti 16 GB), incluyendo comparativas frente al código original, `torch.compile` y TensorRT.
+La relevancia actual reside en su rendimiento en GPU de consumo: la variante base procesa una imagen de 1080x1920 en 146 ms con el backend de kernels y un pico de memoria de 747 MiB, lo que la hace viable para pipelines de eliminación de fondo en producción sobre hardware asequible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ViT plano (ViTDet: atención ventaneada con posiciones relativas + 4 bloques globales con residuales convolucionales) + decodificador convolucional de detalle |
-| Parámetros totales | no disponible (variantes `base` y `small`; cifra exacta no publicada) |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | ViT tipo ViTDet (atención ventaneada con posiciones relativas y cuatro bloques globales con convoluciones residuales) más decodificador convolucional de captura de detalle a resolución completa |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de visión; entrada H x W >= 32, múltiplo de 32) |
-| Tipos de cuantización | fp16 (fp32 en operaciones donde fp16 no es finito o no soportado); TensorRT fp16; no se documentan GGUF/INT8 |
-| Idiomas soportados | no aplica (modelo de imagen, sin componente lingüístico) |
-| Licencia | Apache-2.0 (pesos y código) |
+| Tipos de cuantizacion | fp16 y fp32 en los benchmarks; no se documentan cuantizaciones de 8 o 4 bits |
+| Idiomas soportados | no disponible (modelo de imagen, no lingüístico) |
+| Licencia | Apache-2.0 (pesos y código); datos de entrenamiento Composition-1k con restricciones de investigación |
 | Formato de pesos | `.bin` (PyTorch) para `vitmatte-b`; `.safetensors` para `vitmatte-s` |
 
 ## Arquitectura y entrenamiento
 
-ViTMatte emplea un ViT plano como *backbone* siguiendo el diseño ViTDet: atención ventaneada con sesgos posicionales relativos en la mayoría de bloques, más cuatro bloques globales que incorporan residuales convolucionales para recuperar contexto de imagen completa. La imagen RGB y el *trimap* se concatenan como entrada de 4 canales a un único ViT. Un decodificador convolucional ligero fusiona las características del ViT con un flujo convolucional a resolución completa para producir el alfa final. El modelo requiere *trimap* (0 fondo, 128 desconocido, 255 primer plano) y está pensado para *matting* guiado, no para segmentación automática sin guía.
+ViTMatte emplea un Vision Transformer plano con el diseño ViTDet: atención ventaneada con codificaciones posicionales relativas y cuatro bloques globales que incorporan convoluciones residuales. La imagen RGB y el trimap se concatenan como una entrada de cuatro canales, de modo que el modelo ve simultáneamente la escena y la guía de incertidumbre. Un decodificador convolucional ligero fusiona las características del ViT con un flujo convolucional a resolución completa para producir el alfa final en el tamaño de entrada.
 
-El entrenamiento se realizó sobre Composition-1k (Adobe Deep Image Matting), según indican las *cards* originales de HUST. No se detalla en la información proporcionada el número de tokens/píxeles de entrenamiento, la composición exacta del dataset más allá de Composition-1k, ni si hubo etapas de RLHF/DPO (no aplicables en un modelo de visión). La innovación técnica destacable es la combinación de ViTDet con un decodificador de captura de detalle a resolución completa para preservar bordes finos.
+El entrenamiento se realizó sobre Composition-1k (Adobe Deep Image Matting), un conjunto compuesto de objetos recortados sobre fondos sintéticos. La model card no detalla el número de tokens ni si hubo etapas de RLHF o DPO, algo esperable en un modelo de visión. La innovación principal es la fusión trimap-ViT en una sola entrada de cuatro canales, que evita arquitecturas de dos ramas y simplifica el despliegue.
 
 ## Capacidades
 
-- *Matting* de imagen natural guiado por *trimap*: produce un canal alfa `[H, W]` en [0, 1] a la resolución de entrada.
-- *Background removal* y segmentación dicotómica / de objeto saliente a partir del alfa generado.
-- Manejo de estructuras finas y semitransparentes (pelo, cristal, humo) gracias al decodificador de detalle a resolución completa.
-- Entrada de tamaño arbitrario H x W >= 32, con *padding* a múltiplo de 32; probado hasta 3000x4000.
-- Dos backends de inferencia: `portable` y `kernels` (kernels optimizados publicados en `fastforks/kernels`).
-- Compatibilidad con `torch.compile` y exportación a ONNX + TensorRT fp16.
-- Verificación de integridad de pesos mediante SHA-256.
-- No soporta *tool calling*, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- Extracción de canal alfa (matting) guiada por trimap, con salida `[H, W]` en rango [0, 1].
+- Eliminación de fondo y segmentación dicotómica de objetos salientes.
+- Procesamiento de imágenes de cualquier tamaño H x W >= 32, con relleno a múltiplo de 32; probado hasta 3000x4000.
+- Ejecución en dos backends: `portable` (PyTorch puro) y `kernels` (kernels optimizados de fastforks).
+- Compatibilidad con `torch.compile` y exportación a ONNX/TensorRT.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- *Background removal* en producción para e-commerce: dado un *trimap* generado automáticamente (por ejemplo, erosionando un alfa previo o mediante un segmentador), ViTMatte produce un alfa de alta calidad para recortar productos con bordes finos (pelo, tejidos, transparencias) a resoluciones de hasta 3000x4000.
-- Postproducción de vídeo e imagen: generación de mattes por fotograma con latencia de 84-148 ms a 1080x1920 en RTX 5060 Ti, adecuada para pipelines semiautomáticos donde un artista revisa y refina el *trimap*.
-- Composición y VFX: extracción de alfa para integrar sujetos en nuevos fondos, aprovechando la preservación de detalles en zonas desconocidas del *trimap*.
-- Segmentación de objeto saliente: usando un *trimap* generado a partir de un alfa aproximado, el modelo refina la máscara y produce un alfa continuo útil para recorte preciso.
-- Automatización de *datasets* de visión: generación de mattes de referencia para entrenar o evaluar otros modelos de segmentación/matting, con verificación SHA-256 de pesos para reproducibilidad.
-- Despliegue en *edge* o workstation con GPU consumer: con 1,3-1,5 GiB de memoria pico en el backend `kernels` a 1080x1920, cabe en GPUs de 8-16 GB; con TensorRT fp16 baja a 54,6 ms (small) y 108 ms (base).
-- Integración en pipelines CI/CD de procesamiento de imagen: exportación a ONNX + TensorRT con tiempos de build de 48,8-51,3 s permite empaquetar el modelo en contenedores para procesamiento por lotes.
+- Eliminación de fondo en fotografía de producto: se genera un trimap aproximado (por ejemplo con un segmentador saliente) y ViTMatte refina el alfa para obtener bordes limpios en pelo, cristal o tejidos; la variante base a 1080x1920 en 146 ms permite lotes grandes en una sola GPU de consumo.
+- Edición de vídeo y composición: el bajo pico de memoria (747 MiB en `vitmatte-b` con kernels) permite procesar fotogramas secuenciales en una RTX 5060 Ti sin agotar VRAM, integrable en pipelines de postproducción.
+- Recorte automático para e-commerce: dado un catálogo de imágenes con fondo uniforme, un trimap trivial (borde erosionado como desconocido) basta para producir alfa de calidad comercial.
+- Preprocesado para modelos generativos: máscaras alfa precisas para inpainting, outpainting o sustitución de fondo en flujos de difusión.
+- Segmentación de objetos salientes en investigación: la salida alfa continua sirve como *ground truth* blando para evaluar otros segmentadores.
+- Despliegue en edge o servidores modestos: la variante small a 1080x1920 consume 1305 MiB con kernels y 84 ms, adecuada para servicios con GPUs de 8 GB.
+- Verificación de integridad en MLOps: el manifiesto SHA-256 del repositorio permite auditar que los pesos descargados coinciden con los publicados por el autor.
 
 ## Benchmarks y rendimiento
 
-Datos de velocidad y memoria publicados en la *model card* (RTX 5060 Ti 16 GB, sm_120), *matting* sintético a 1080x1920:
+Rendimiento en matting sintético a 1080x1920 sobre RTX 5060 Ti 16 GB (sm_120):
 
-| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB alloc/reserved) | Memoria pico kernels (MiB alloc/reserved) |
-|---|---|---|---|---|---|---|
-| `vitmatte-b` | 257 | 182 | 148 | 1,7x | 1548 / 1692 | 1452 / 1552 |
-| `vitmatte-s` | 140 | 102 | 84,1 | 1,7x | 1401 / 1524 | 1305 / 1404 |
-
-*Torch.compile* y TensorRT (1080x1920):
-
-| Modelo | Portable (ms) | Compile (ms) | TensorRT fp16 (ms) | Kernels (ms) | Build ONNX+engine (s) |
+| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico kernels (MiB) |
 |---|---|---|---|---|---|
-| `vitmatte-b` | 182 | 157 | 108 | 148 | 48,8 |
-| `vitmatte-s` | 102 | 81,9 | 54,6 | 84,1 | 51,3 |
+| `vitmatte-b` | 257 | 180 | 146 | 1.8x | 747 / 832 |
+| `vitmatte-s` | 140 | 102 | 84.1 | 1.7x | 1305 / 1404 |
 
-Precisión en AIM-500 (SAD / MSE x 1000 en región desconocida, *trimaps* generados):
+Precisión en AIM-500 con trimaps generados (SAD / MSE x 1000 en región desconocida):
 
-| Variante | Dataset | Original fp32 | Original fp16 | Portable | Kernels |
-|---|---|---|---|---|---|
-| `vitmatte-s` | AIM-500, cada 5ª imagen (100) | 13,86 / 11,727 | 13,85 / 11,727 | 13,85 / 11,726 | 13,85 / 11,723 |
-| `vitmatte-b` | AIM-500, 500 imágenes | no disponible | no disponible | no disponible | no disponible (dato truncado en la información) |
+| Variante | Original fp32 | Portable | Kernels |
+|---|---|---|---|
+| `vitmatte-s` (100 imágenes) | 13.86 / 11.727 | 13.85 / 11.726 | 13.85 / 11.723 |
+| `vitmatte-b` (500 imágenes) | no disponible en el extracto | no disponible | no disponible |
 
-No se han publicado en la información disponible resultados de benchmarks estándar tipo MMLU, HumanEval o GSM8K (no aplicables a un modelo de *matting*).
+Con `torch.compile` y TensorRT se obtienen tiempos de 157 ms y 108 ms respectivamente para `vitmatte-b` a 1080x1920, con costes de preparación de 32.6 s y 48.8 s.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1,3-1,5 GiB pico (backend `kernels`) y 1,4-1,7 GiB (portable) a 1080x1920; hasta ~8 GiB pico asignados a 3000x4000 (fp16).
-- GPUs recomendadas: RTX 5060 Ti 16 GB (hardware de referencia de los benchmarks); cualquier GPU consumer con >= 8 GB para resoluciones altas; A100/H100 no son necesarias para este modelo.
-- Cabe en GPU consumer: sí, en GPUs de 8-16 GB para resoluciones típicas; para 3000x4000 se recomienda >= 16 GB.
-- Opciones de despliegue: librería `fastforks` (backends `portable` y `kernels`), `torch.compile`, exportación ONNX + TensorRT fp16; el código original de HUST también está disponible.
-- Latencia y throughput: 84,1-148 ms por imagen a 1080x1920 según variante y backend; 54,6-108 ms con TensorRT fp16; primera llamada 0,20-0,41 s (portable/kernels).
+- VRAM estimada: `vitmatte-b` con kernels, 747 MiB asignados y 832 MiB reservados a 1080x1920; `vitmatte-s`, 1305 MiB asignados y 1404 MiB reservados. A 3000x4000, pico de 8.0 GiB (`vitmatte-b`) y 7.8 GiB (`vitmatte-s`) en fp16.
+- GPU recomendadas: RTX 5060 Ti 16 GB (hardware de referencia de los benchmarks); cualquier GPU con >= 8 GB para resoluciones 1080p; A100/H100 para lotes grandes o resoluciones 4K.
+- Cabe en GPU de consumo: sí, incluso en tarjetas de 8 GB a 1080p con la variante small.
+- Opciones de despliegue: librería fastforks con backends `portable` y `kernels`; exportación a ONNX y TensorRT; `torch.compile`.
+- Latencia: 84-146 ms por imagen 1080x1920 según variante y backend; 108 ms con TensorRT para la base.
+- Arranque: carga de pesos entre 0.16 s y 2.85 s según variante y backend; primera llamada entre 0.20 s y 0.72 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto/entrada | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| `fastforks/vitmatte` (este) | Matting guiado por trimap | base y small (cifra no disponible) | H x W >= 32, múltiplo de 32; probado 3000x4000 | Apache-2.0 (pesos) | HF (card) + pesos en HUST | Backends portable/kernels, SHA-256 |
-| `hustvl/vitmatte-base-composition-1k` | Matting guiado por trimap | base | igual | Apache-2.0 | HF | Pesos originales, código de referencia |
-| `hustvl/vitmatte-small-composition-1k` | Matting guiado por trimap | small | igual | Apache-2.0 | HF | Pesos originales, código de referencia |
-| Segmentadores binarios (p. ej. SAM) | Segmentación | no disponible | no disponible | no disponible | no disponible | No producen alfa continuo; no comparables directamente en matting |
+| Modelo | Tipo | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ViTMatte (este repo) | Matting guiado por trimap | no disponible | H x W >= 32, probado a 3000x4000 | Apache-2.0 (pesos) | Hugging Face (hustvl) |
+| ViTMatte original (hustvl) | Matting guiado por trimap | no disponible | Igual | Apache-2.0 | Hugging Face y GitHub |
+| Modelos de segmentación saliente (p. ej. U2-Net, SAM) | Segmentación binaria o de instancias | no disponible | Variable | Variable | Amplia |
 
-No se dispone en la información proporcionada de comparativas con otros modelos de *matting* (p. ej. IndexNet, GCA, FBA) en términos de parámetros o benchmarks.
+La comparación con segmentadores salientes es cualitativa: ViTMatte produce alfa continuo y requiere trimap, mientras que SAM o U2-Net generan máscaras binarias sin guía. No se dispone de datos comparativos cuantitativos con esos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere un *trimap* de entrada; no realiza *matting* automático sin guía. La calidad depende críticamente de la calidad del *trimap*.
-- Riesgo de artefactos en regiones desconocidas mal delimitadas; el alfa puede fallar en estructuras muy finas si el *trimap* no las cubre.
-- Entrenado sobre Composition-1k (Adobe Deep Image Matting), cuyo dataset se distribuye para investigación no comercial bajo solicitud; solo la licencia de los pesos (Apache-2.0) cuenta para el uso comercial según la *card*, pero conviene revisar las cadenas de licencia del código original antes de otros usos.
-- La *card* advierte que el paquete es de uso de investigación y que las cadenas de licencia del código original deben comprobarse.
-- Sin capacidades lingüísticas, de razonamiento, *tool calling* ni agentes; no aplica a tareas de texto.
-- El repositorio no aloja pesos: depende de enlaces externos a HUST y de la verificación SHA-256; si esos enlaces cambian, la reproducibilidad puede verse afectada.
-- Los benchmarks de precisión para `vitmatte-b` en AIM-500 aparecen truncados en la información disponible; no deben citarse cifras no publicadas.
-- El rendimiento medido corresponde a una única GPU (RTX 5060 Ti, sm_120); en otras arquitecturas los tiempos pueden diferir.
+- Requiere un trimap de entrada; sin él no puede operar. La calidad depende de la precisión del trimap.
+- Los datos de entrenamiento (Composition-1k, Adobe Deep Image Matting) se distribuyen solo para investigación no comercial bajo solicitud; aunque la licencia de los pesos es Apache-2.0, conviene revisar las implicaciones para uso comercial.
+- La model card califica el modelo como "tier: experimental".
+- No se documentan sesgos específicos, pero al entrenarse con objetos compuestos puede degradarse en escenas naturales complejas, transparencias o movimientos.
+- Riesgo de artefactos en bordes finos (pelo, cristal) fuera de la distribución de entrenamiento.
+- No es un modelo lingüístico: no soporta idiomas, tool calling ni agentes.
+- El repositorio no aloja pesos; depende de la disponibilidad de los enlaces de hustvl y de la verificación SHA-256.
+- La información sobre parámetros totales y cuantizaciones de baja precisión no está disponible.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/vitmatte
-- Pesos originales `vitmatte-base-composition-1k`: https://huggingface.co/hustvl/vitmatte-base-composition-1k
-- Pesos originales `vitmatte-small-composition-1k`: https://huggingface.co/hustvl/vitmatte-small-composition-1k
-- Código de la librería `fastforks`: https://github.com/kleinicke/fastforks
-- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernels
-- Código original de ViTMatte (HUST): https://github.com/hustvl/ViTMatte
-- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- `card.toml` con hashes SHA-256 completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/matting/models/vitmatte/card.toml
+- Repositorio Hugging Face: https://huggingface.co/fastforks/vitmatte
+- Pesos base: https://huggingface.co/hustvl/vitmatte-base-composition-1k
+- Pesos small: https://huggingface.co/hustvl/vitmatte-small-composition-1k
+- Código fastforks: https://github.com/kleinicke/fastforks
+- Kernels fastforks: https://huggingface.co/fastforks/kernels
+- Código original ViTMatte: https://github.com/hustvl/ViTMatte
+- Benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Manifiesto de hashes: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/matting/models/vitmatte/card.toml
+- Licencia original: https://github.com/hustvl/ViTMatte/blob/8cd7ef068380977c3962c4cb733cb1fe7f2241a5/LICENSE

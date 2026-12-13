@@ -5,7 +5,7 @@
   "author": "mesutfelat",
   "url": "https://huggingface.co/mesutfelat/mesutfelat-Bilge-9B-base-MLX-bf16",
   "created_at": "2026-12-12T20:08:24.000Z",
-  "updated_at": "2026-12-12T20:08:45.000Z",
+  "updated_at": "2026-12-12T20:21:48.000Z",
   "license": "bilge-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 131,
   "trending_score": 0,
   "parameters": 9031693312,
   "parameters_human": "9.03B",

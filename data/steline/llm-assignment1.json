@@ -5,13 +5,16 @@
   "author": "Steline",
   "url": "https://huggingface.co/Steline/llm-assignment1",
   "created_at": "2026-12-12T17:29:31.000Z",
-  "updated_at": "2026-12-12T17:29:48.000Z",
+  "updated_at": "2026-12-13T06:14:58.000Z",
   "license": null,
   "license_family": "unknown",
-  "pipeline_tag": null,
+  "pipeline_tag": "text-generation",
   "library": null,
   "languages": [],
   "tags": [
+    "text-generation",
+    "pytorch",
+    "en",
     "region:us"
   ],
   "likes": 0,

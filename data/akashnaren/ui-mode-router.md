@@ -2,81 +2,102 @@
 
 ## Resumen
 
-`ui-mode-router` es un clasificador de texto extremadamente pequeño desarrollado por Akash Premkumar que asigna una petición de usuario a una de cuatro interfaces de agente: `cli`, `structured_api`, `dom_click` o `form`. Está implementado como una regresión logística de scikit-learn, entrenada sobre un conjunto sintético de 100 ejemplos procedentes del dataset `akashnaren/agent-ui-sft`. El autor lo presenta explícitamente como un "juguete de laboratorio" y no como un modelo de producción, con una precisión del 100% en 20 ejemplos de validación fuera de la muestra.
+`ui-mode-router` es un clasificador de texto de cuatro clases construido con scikit-learn y serializado con joblib. No es un modelo de lenguaje: es un pipeline de regresión logística (con el preprocesado de texto que corresponda dentro del pipeline) que asigna una petición breve del usuario a una de cuatro etiquetas de interfaz de agente: `cli`, `structured_api`, `dom_click` o `form`. Lo publica Akash Premkumar (usuario `akashnaren` de Hugging Face) bajo licencia Apache-2.0.
 
-El modelo responde a la idea de enrutar la petición de un agente hacia la interfaz más barata y adecuada antes de invocar herramientas, un concepto inspirado en sistemas como Kimi de Moonshot, aunque sin relación con los pesos de ese modelo. Su relevancia es principalmente didáctica y de prototipado rápido: demuestra cómo un clasificador minimalista puede resolver una tarea de enrutamiento de agentes sin necesidad de un LLM grande. Está liberado bajo licencia Apache-2.0 y es compatible únicamente con el idioma inglés.
+El problema que aborda es el enrutamiento de intenciones en sistemas de agentes: dado un enunciado corto en inglés, decidir qué modalidad de interacción conviene emplear para ejecutar la tarea (una orden de shell, una llamada a API estructurada, un clic en el DOM o el relleno de un formulario). Es un artefacto de laboratorio de tamaño mínimo, entrenado sobre 80 filas y evaluado sobre 20, ambas procedentes de trazas SFT sintéticas del dataset `akashnaren/agent-ui-sft`.
+
+Su relevancia es acotada y el propio autor la delimita: se trata de una demostración de concepto para el patrón «elige una interfaz de herramienta barata y luego llama a la herramienta», no de un componente listo para producción. No guarda relación con los pesos de modelos como Kimi; solo comparte la idea de producto. El repositorio ocupa 0,0 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion logistica (scikit-learn) con vectorizacion de texto |
-| Parametros totales | No disponible (modelo de tamano reducido, del orden de miles de pesos) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (no es un modelo generativo) |
-| Tipos de cuantizacion | No aplica (formato joblib nativo, sin cuantizacion) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Pipeline de scikit-learn con regresión logística (clasificador lineal); preprocesado de texto no detallado en la model card |
+| Parametros totales | no disponible (modelo lineal; el número de coeficientes depende del vocabulario y no se publica) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible; el modelo procesa cadenas cortas de petición de usuario, sin ventana documentada |
+| Tipos de cuantizacion | no aplica; artefacto `model.joblib` en precisión nativa de scikit-learn |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | joblib (fichero `model.joblib`) |
+| Formato de pesos | `model.joblib` (joblib/pickle); el Space estático exporta los pesos a JSON para la demo en navegador |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un pipeline de scikit-learn compuesto por una vectorizacion de texto (probablemente TF-IDF o CountVectorizer, aunque no se especifica en la documentacion) seguida de una regresion logistica multiclase. Se entrena sobre el dataset `akashnaren/agent-ui-sft`, que contiene 100 filas sinteticas de peticiones de usuario etiquetadas con una de las cuatro clases de interfaz. El autor reporta una precision del 100% sobre 20 ejemplos de validacion retenidos, lo que sugiere un posible sobreajuste dado el escaso volumen de datos. No se menciona ningun proceso de RLHF, DPO ni ajuste fino de un modelo preentrenado; es un clasificador clasico de aprendizaje automatico, no un LLM.
+El modelo es un pipeline clásico de scikit-learn cuyo estimador final es una regresión logística multinomial de cuatro clases. La model card no detalla el vectorizador ni los hiperparámetros concretos del pipeline; solo indica que se serializa como `model.joblib` y que se carga con `joblib.load`. No hay transformer, ni atención, ni capa neuronal: es un clasificador lineal sobre representación de texto.
+
+El entrenamiento usa 80 filas del split de entrenamiento del dataset `akashnaren/agent-ui-sft`, con etiquetas tomadas del campo `ui_mode` de trazas SFT **sintéticas**. La evaluación se realiza sobre 20 filas reservadas del mismo dataset. No se documenta número de tokens, composición del corpus, ni fases de RLHF o DPO (no aplican a este tipo de modelo). El autor advierte explícitamente de que no se ha realizado ningún estudio de calibración ni evaluación fuera de dominio.
 
 ## Capacidades
 
-- Clasificacion de peticiones de usuario en cuatro clases discretas: `cli`, `structured_api`, `dom_click` y `form`.
-- Enrutamiento de agentes: dado un texto de entrada, devuelve la interfaz mas adecuada para ejecutar la accion solicitada.
-- Inferencia rapida y ligera: al ser una regresion logistica, la prediccion es inmediata y no requiere GPU.
-- Integracion sencilla en Python mediante la carga del pipeline con `joblib`.
-- Multilingue: no, solo entiende ingles.
-- Capacidades generativas: ninguna, no produce texto.
+- Clasificación de texto en cuatro clases cerradas: `cli`, `structured_api`, `dom_click` y `form`.
+- Salida de probabilidades por clase mediante `predict_proba`, útil para umbrales o desempates en un enrutador.
+- Enrutamiento de peticiones breves en inglés hacia la modalidad de interfaz de agente más adecuada.
+- Integración trivial en Python: carga con joblib o descarga desde el Hub con `hf_hub_download`, y helper de línea de comandos `infer.py`.
+- No soporta tool calling, generación de texto, razonamiento multi-paso, visión, audio ni modo de pensamiento; es exclusivamente un clasificador.
+- Capacidad multilingüe: únicamente inglés.
 
 ## Casos de uso
 
-- Prototipo educativo para demostrar conceptos de enrutamiento en sistemas de agentes: el modelo sirve como ejemplo minimo de como un clasificador puede decidir entre distintas interfaces de herramienta antes de ejecutar una accion.
-- Prueba de concepto para pipelines de agentes: se puede integrar en un sistema de agente sencillo para comprobar la viabilidad de un enrutador basado en reglas estadisticas en lugar de un LLM.
-- Experimentacion con datasets sinteticos: util para estudiar el efecto del tamaño del dataset y el sobreajuste en tareas de clasificacion de texto pequenas.
-- Benchmark local de velocidad: al ser un modelo de menos de 1 MB, permite medir latencias de inferencia en CPU para comparar con alternativas basadas en redes neuronales.
-- Ejemplo de publicacion en Hugging Face: sirve como plantilla para aprender a subir modelos de scikit-learn al Hub, dado que la mayoria de ejemplos usan PyTorch o TensorFlow.
-- Integracion en un sistema de agente no critico donde la tasa de error sea aceptable y el volumen de peticiones muy bajo: aunque el autor desaconseja produccion, un despliegue interno de prueba podria validar la idea antes de invertir en un modelo mayor.
+- Enrutador de intenciones en un agente de operaciones: dado un enunciado como «list failed workflow runs», el clasificador decide si despachar a una orden CLI o a una llamada de API estructurada antes de invocar la herramienta real, reduciendo el coste frente a consultar un LLM para esa decisión.
+- Selección de modalidad en asistentes de navegador: peticiones como «open the Metrics tab on the lab dashboard I already have loaded» se clasifican como `dom_click`, lo que permite al agente elegir la estrategia de interacción con la página sin un modelo generativo.
+- Automatización de relleno de formularios: peticiones del tipo «create a public dataset titled X with license Apache 2.0» se enrutan a `form`, activando la ruta de completado de campos estructurados.
+- Componente de bajo coste en pipelines de agentes: al ser un modelo lineal con inferencia en CPU y milisegundos, sirve como primera etapa de un sistema en cascada que solo escale a un LLM cuando la confianza sea baja.
+- Filtrado y etiquetado de trazas: clasificar logs de interacción agente-usuario para analizar qué modalidades de interfaz se solicitan con más frecuencia en un conjunto de datos propio.
+- Prototipado y docencia: ejemplo mínimo y reproducible de enrutamiento de intenciones con scikit-learn, útil para demostrar el patrón «interfaz barata primero, herramienta después» en un curso o taller.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) porque el modelo no es un LLM. El unico dato disponible es la precision de validacion reportada en la model card:
+Los únicos datos publicados están en `metrics.json` del repositorio:
 
-| Metrica | Valor |
-|---|---|
-| Precision en 20 ejemplos hold-out | 1.000 (100%) |
-| Dataset de entrenamiento | 100 filas sinteticas |
+| Metrica | Valor | Ambito |
+|---|---|---|
+| `n_train` | 80 | Filas de entrenamiento del split SFT |
+| `n_test` | 20 | Filas reservadas del split SFT |
+| `test_accuracy` | 1,0 | Accuracy sobre las 20 filas reservadas |
 
-No existen comparaciones con otros modelos de la misma categoria en la informacion proporcionada.
+El autor califica este resultado de frágil y advierte de que no debe citarse como benchmark público: se obtiene sobre 20 filas sintéticas del mismo dataset y distribución. No hay resultados de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación estándar, ni comparación con alternativas.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: cualquier maquina con Python y scikit-learn puede ejecutar el modelo sin problemas; no requiere GPU.
-- Memoria: el repositorio ocupa 0.0 GB (el fichero `model.joblib` es de pocos kilobytes). Consumo de RAM despreciable.
-- GPU recomendada: ninguna.
-- Compatible con hardware de consumo: si, incluso en Raspberry Pi o entornos embebidos con Python.
-- Opciones de despliegue: se puede servir como una funcion Python dentro de un script, una API REST con Flask/FastAPI, o integrarse en un flujo de agentes. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia: del orden de microsegundos por prediccion en CPU moderna, aunque no se proporcionan mediciones oficiales.
+- VRAM: 0 GB; la inferencia se ejecuta en CPU.
+- GPU: no necesaria; funciona en cualquier máquina capaz de ejecutar Python y scikit-learn.
+- Cabe en cualquier equipo de consumo, incluidos portátiles de gama baja y entornos serverless gratuitos.
+- Despliegue: carga directa con `joblib` en un script Python, helper `infer.py` por línea de comandos, o exportación a JSON para demos estáticas en navegador (como el Space del autor). No aplican vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo neuronal de pesos.
+- Latencia y throughput: no disponibles de forma medida; por la naturaleza del estimador (regresión logística sobre cadenas cortas) la inferencia es del orden de milisegundos en CPU, aunque el autor no publica cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado modelos comparables en la informacion proporcionada, ni el autor ofrece referencias a otros clasificadores de enrutamiento de agentes. Dado que es un modelo toy sin pretensiones de produccion, carece de sentido compararlo con alternativas comerciales o academicas.
+No se dispone de modelos comparables documentados en la información proporcionada. Como referencia cualitativa, un enrutador de intenciones basado en un LLM pequeño (por ejemplo, un modelo de menos de 1 000 millones de parámetros ejecutado en CPU o GPU) ofrecería mayor robustez fuera de dominio y capacidad multilingüe, a cambio de mayor latencia y coste; un clasificador de intenciones entrenado con más datos y validación cruzada sería la alternativa natural en producción. No se dispone de parámetros, contexto ni rendimiento de esas alternativas en esta ficha, por lo que la comparación cuantitativa figura como no disponible.
+
+| Criterio | ui-mode-router | Alternativa con LLM pequeño | Clasificador entrenado con datos reales |
+|---|---|---|---|
+| Parametros | Lineal, no publicado | Cientos de millones | Depende del vectorizador |
+| Contexto | Cadenas cortas | Miles de tokens | Cadenas cortas |
+| Rendimiento | 1,0 en 20 filas sintéticas | No disponible | No disponible |
+| Licencia | Apache-2.0 | Variable | Variable |
+| Coste de inferencia | CPU, milisegundos | CPU/GPU, mayor | CPU, milisegundos |
 
 ## Limitaciones y advertencias
 
-- Entrenado con solo 100 ejemplos sinteticos: la generalizacion a peticiones reales es muy limitada y probablemente presente sobreajuste severo.
-- No apto para produccion: el propio autor lo declara como "lab toy, not production".
-- Solo ingles: cualquier peticion en otro idioma producira resultados impredecibles.
-- Sin capacidad generativa: no puede redactar respuestas ni mantener conversaciones.
-- Riesgo de alucinacion: no aplica, al ser un clasificador deterministico; sin embargo, puede asignar clases erroneas con alta confianza si la entrada difiere del dominio de entrenamiento.
-- Licencia Apache-2.0: permite uso comercial y modificacion, pero sin garantias y bajo responsabilidad del usuario.
-- El formato joblib es especifico de Python y requiere la misma version de scikit-learn para cargar el modelo correctamente.
+- Modelo de juguete: cuatro clases entrenadas con 100 cadenas sintéticas en inglés; la accuracy de 1,0 sobre 20 filas reservadas es esperablemente frágil fuera de esa distribución.
+- Sin evaluación fuera de dominio ni estudio de calibración; las probabilidades de `predict_proba` no están calibradas para umbrales de producción.
+- Solo inglés; no se ha evaluado su comportamiento en castellano ni en otros idiomas.
+- Riesgo de clasificación errónea ante peticiones ambiguas, largas o con jerga no representada en el corpus sintético.
+- No es un modelo generativo: no puede explicar su decisión ni razonar; solo emite una etiqueta y probabilidades.
+- Licencia Apache-2.0, que permite uso comercial y modificación con atribución; aun así, el autor desaconseja implícitamente su uso en producción sin reentrenamiento y validación propios.
+- El Space asociado es estático y exporta los pesos a JSON; no se emplean Gradio Spaces en esa cuenta de nivel gratuito, según el README del Space.
+- Las etiquetas provienen de trazas sintéticas, no del conjunto de preferencias humanas `agent-ui-human`, que es un artefacto separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/akashnaren/ui-mode-router
 - Dataset de entrenamiento: https://huggingface.co/datasets/akashnaren/agent-ui-sft
-- Autor (Akash Premkumar): https://huggingface.co/akashnaren
+- Preferencias humanas (tema relacionado, datos distintos): https://huggingface.co/datasets/akashnaren/agent-ui-human
+- Puntuaciones de eficiencia: https://huggingface.co/datasets/akashnaren/agent-ui-efficiency-scores
+- Pares de modos (preferencias por pares): https://huggingface.co/datasets/akashnaren/agent-ui-mode-pairs
+- Space de demostración: https://huggingface.co/spaces/akashnaren/agent-ui-router
+- Colección del laboratorio: https://huggingface.co/collections/akashnaren/agent-ui-lab-6a9a8e06fec692165b0b3c07
+- Métricas: https://huggingface.co/akashnaren/ui-mode-router/raw/main/metrics.json
+- Sitio personal del autor: https://akashnaren.github.io/
+- ORCID: https://orcid.org/0009-0001-8877-9527
+- Perfil en Cursor: https://cursor.com/@akashpn

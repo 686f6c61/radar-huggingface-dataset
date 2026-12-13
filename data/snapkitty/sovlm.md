@@ -2,78 +2,95 @@
 
 ## Resumen
 
-Sovlm (Sovereign Statistical Language Model) es un modelo de lenguaje estadístico desarrollado por Ahmad Ali Parr dentro del SnapKitty Collective, un ecosistema de herramientas de IA "soberana" que prioriza el control total del usuario sobre el vocabulario y los datos. A diferencia de los modelos neuronales convencionales, sovlm no se entrena mediante retropropagación ni requiere GPU: construye un índice estadístico sobre un corpus local usando n-gramas, suavizado Kneser-Ney, recuperación BM25 y muestreo con generador de números aleatorios cuántico (QRNG).
+sovlm (Sovereign Statistical Language Model) es un generador de texto basado en estadística clásica de n-gramas, publicado por el autor Snapkitty (Ahmad Ali Parr) bajo el paraguas de la SnapKitty Collective. No se trata de una red neuronal: el sistema construye índices de n-gramas con suavizado Kneser-Ney, añade recuperación léxica mediante BM25 sobre un índice invertido y combina ambos componentes con un módulo de arbitraje ("Blender") antes de muestrear el siguiente token. Su propuesta explícita es "sin entrenamiento, sin retropropagación y sin GPU", orientada a escenarios donde se quiere control total sobre el corpus y sobre el vocabulario.
 
-El modelo resuelve el problema de generar texto coherente a partir de un corpus propio sin depender de pesos preentrenados ni de infraestructura de entrenamiento. Su relevancia actual radica en su enfoque de "soberanía" sobre los tokens y la arquitectura, en un momento donde la transparencia y el control de datos son demandas crecientes. Está diseñado para integrarse con otros componentes del stack SnapKitty, como abjad-machine (espacio de direcciones SUBLEQ) o the-49th-call (verificación Lean 4), lo que sugiere un uso orientado a sistemas verificables y entornos con restricciones de recursos.
+El modelo se distribuye como paquete Python (requiere Python 3.11 o superior) con interfaz de línea de comandos y API HTTP, y se construye a partir de un corpus propio que el usuario aporta (pruebas en Lean 4, programas Prolog, documentación en Markdown, etc.). Esto lo aleja de los LLM convencionales: no hay pesos preentrenados, no hay ventana de contexto en el sentido habitual y el "modelo" es el resultado de indexar un corpus concreto con un orden de n-gramas configurable (por defecto 4).
 
-## Especificaciones técnicas
+Su relevancia actual es acotada y muy específica: sirve como alternativa determinista y auditable para generación asistida en dominios muy estructurados (demostraciones formales, reglas lógicas, documentación técnica repetitiva) y como componente de un stack más amplio de la SnapKitty Collective que incluye abjad-machine, sovereign-transformer, the-49th-call y bob-orchestrator. La información pública disponible no incluye métricas de calidad, tamaño de parámetros ni idiomas soportados.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | N-gramas (orden configurable) + Kneser-Ney + SkipGram + BM25 + FuzzyPrefix (LSH) + Blender + QRNG |
-| Parametros totales | No disponible (no es un modelo de redes neuronales; almacena índices estadísticos) |
-| Parametros activos | No aplica |
-| Longitud de contexto | Depende del orden de n-gramas y de la ventana de recuperación; no especificada |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | No disponible (depende del corpus suministrado) |
-| Licencia | SOVEREIGN (según el autor); en Hugging Face figura como "no disponible" |
-| Formato de pesos | No aplica (se genera un índice a partir del corpus; no hay pesos serializados) |
+| Arquitectura | Estadística: n-gramas con suavizado Kneser-Ney, índice SkipGram, índice de prefijos difusos (LSH), índice invertido con BM25 y módulo de arbitraje (Blender) |
+| Parametros totales | no disponible (no es un modelo con pesos neuronales; el "tamaño" depende del corpus indexado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (depende del orden de n-gramas y del contexto recuperado por BM25; sin ventana fija documentada) |
+| Tipos de cuantizacion | no disponible (no aplica: no hay pesos que cuantizar) |
+| Idiomas soportados | no disponible (determinado por el corpus que aporte el usuario) |
+| Licencia | SnapKitty Tri-License (AGPL-3.0 para uso open source; licencia comercial propietaria disponible) |
+| Formato de pesos | no disponible (no hay pesos; se construyen índices a partir del corpus) |
 
 ## Arquitectura y entrenamiento
 
-Sovlm no sigue una arquitectura transformer ni de estado sólido. Es un sistema híbrido de modelado estadístico compuesto por varios módulos: un `Dictionary` que define el vocabulario de forma soberana, un `NGramIndex` que captura coherencia local (qué token sigue a qué), un suavizado `KneserNey` para manejar contextos no vistos, un `SkipGramIndex` para patrones estructurales a distancia, un `FuzzyPrefixIndex` basado en LSH para degradación suave ante prefijos cercanos, y un `InvertedIndex` con BM25 para recuperación de fragmentos relevantes del corpus. Un `Blender` arbitra entre las señales de Markov y de recuperación, y un `Sampler` con soporte QRNG selecciona el siguiente token con entropía cuántica.
+sovlm no entrena parámetros. La construcción (`sovlm build`) recorre los ficheros del corpus y genera varios índices: un diccionario de vocabulario controlado por el usuario, un índice de n-gramas para coherencia local, un modelo Kneser-Ney para suavizar contextos no vistos, un índice SkipGram para patrones a distancia, un índice de prefijos difusos basado en hashing sensible a la localidad (LSH) para degradación elegante ante contextos desconocidos, y un índice invertido con puntuación BM25 para recuperación léxica. En generación, el componente Blender arbitra entre la predicción Markoviana y el material recuperado del corpus, y un Sampler con fuente QRNG (generador cuántico de números aleatorios) decide el token final.
 
-No hay entrenamiento en el sentido clásico: el modelo se construye a partir de un corpus mediante el comando `sovlm build`. Tampoco hay retropropagación ni ajuste por RLHF/DPO. La "innovación" reside en la combinación de técnicas clásicas de PLN (n-gramas, BM25, Kneser-Ney) con un muestreo basado en números aleatorios cuánticos, lo que pretende eliminar sesgos de muestreo pseudoaleatorio.
+No hay datos de entrenamiento en el sentido habitual: el corpus lo define el usuario y el orden de n-gramas es un hiperparámetro de construcción (el ejemplo de la model card usa `--order 4`). Tampoco hay RLHF, DPO ni ajuste por preferencias. La innovación técnica declarada es la combinación de recuperación BM25 con n-gramas y un mecanismo de muestreo con semilla cuántica, además de la integración prevista con otros componentes del stack SnapKitty (abjad-machine para espacio de direcciones SUBLEQ, sovereign-transformer con "plasma gate", the-49th-call verificado en Lean 4 y bob-orchestrator como consejo bizantino). No se documentan detalles sobre el tamaño típico del corpus, el coste de indexación ni la calidad de las continuaciones.
 
 ## Capacidades
 
-- Generación de texto basada en n-gramas y recuperación BM25, con coherencia local limitada al orden configurado (por ejemplo, `--order 4`).
-- Soporte para construcción de modelos desde corpus variados: pruebas Lean, código Prolog, documentación Markdown, etc.
-- Muestreo con QRNG para selección de tokens sin sesgo estadístico conocido.
-- API HTTP integrada (`sovlm serve`) para servir el modelo como servicio.
-- API Python (`Generator`, `build_from_paths`) para integración programática.
-- Sin capacidades de razonamiento, tool calling, agentes o visión. No es un modelo multimodal ni conversacional.
-- Capacidades multilingües dependen enteramente del corpus de construcción; no hay garantía de generalización.
+- Generación de texto por continuación de prefijo a partir de un corpus propio, con control explícito del vocabulario.
+- Generación en streaming (`--stream`) para respuestas incrementales.
+- Muestreo con QRNG opcional (`--qrng`) para selección de tokens con semilla cuántica.
+- Recuperación léxica sobre el corpus mediante índice invertido y BM25.
+- Manejo de contextos no vistos mediante suavizado Kneser-Ney y prefijos difusos.
+- Servicio HTTP (`sovlm serve --port 8080`) para integración como API.
+- API Python (`Generator`, `build_from_paths`) para uso programático.
+- Orientación declarada a corpus estructurados: pruebas en Lean 4, programas Prolog y documentación Markdown.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (depende del corpus).
+- Modo de razonamiento, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Generación de pruebas Lean 4: el modelo puede construir secuencias de texto que sigan patrones sintácticos de Lean, útil para explorar espacios de demostración o generar esqueletos de pruebas a partir de un corpus de teoremas.
-- Autocompletado de código Prolog: dado un corpus de programas Prolog, sovlm puede sugerir cláusulas o predicados basándose en patrones estadísticos, sin necesidad de un modelo neuronal pesado.
-- Documentación técnica interna: para equipos que quieran generar texto coherente a partir de sus propias guías o manuales, con control absoluto sobre el vocabulario y sin enviar datos a servicios externos.
-- Búsqueda y generación aumentada por recuperación (RAG) local: el componente BM25 permite extraer fragmentos relevantes del corpus para enriquecer la generación, útil en dominios especializados.
-- Sistemas de generación con requisitos de soberanía de datos: organizaciones que necesitan un generador de texto que opere sin conexión y sin depender de pesos preentrenados de terceros.
-- Prototipado rápido de modelos de lenguaje estadísticos: investigadores pueden comparar el comportamiento de n-gramas clásicos con QRNG frente a enfoques neuronales en tareas de generación restringida.
-- Integración en pipelines de verificación formal: al conectarse con `the-49th-call` (Lean 4 verificado), puede alimentar herramientas de generación asistida de pruebas.
+- Autocompletado de pruebas formales en Lean 4: indexando un repositorio de teoremas y lemas, el modelo puede sugerir continuaciones para prefijos como `theorem main : `, útil en entornos de demostración interactiva donde se prioriza la coherencia con el corpus existente sobre la creatividad.
+- Asistencia en programación lógica Prolog: con un corpus de cláusulas y hechos, el sistema propone terminaciones de reglas coherentes con los patrones sintácticos y semánticos presentes en el código indexado.
+- Generación de documentación técnica repetitiva: a partir de manuales y ficheros Markdown, puede producir borradores de secciones con estructura y terminología consistentes con la documentación previa.
+- Búsqueda aumentada sobre un corpus cerrado: el índice BM25 permite recuperar fragmentos relevantes y el Blender los combina con la predicción local, lo que sirve para responder consultas en dominios con vocabulario acotado.
+- Prototipado sin GPU: al no requerir acelerador, puede desplegarse en entornos con CPU únicamente, lo que facilita pruebas en máquinas de desarrollo modestas o en infraestructura restringida.
+- Componente de un pipeline soberano de IA: se integra con abjad-machine, sovereign-transformer, the-49th-call y bob-orchestrator para construir flujos donde el control del corpus y la auditabilidad son requisitos.
+- Generación con trazabilidad: al no haber pesos opacos, cada token se puede justificar por la frecuencia en el corpus o por la recuperación BM25, lo que resulta útil en entornos con requisitos de explicabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de MMLU, HumanEval, GSM8K ni otras métricas estándar. Al ser un modelo estadístico no neuronal, su rendimiento en tareas de razonamiento general es previsiblemente bajo, pero no se dispone de evaluaciones cuantitativas.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de perplejidad, MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros sistemas.
 
 ## Requisitos de hardware
 
-- No requiere GPU: el modelo se ejecuta en CPU, como indican los badges "Zero GPU" y "Zero Training".
-- Consumo de memoria proporcional al tamaño del corpus y al orden de n-gramas; no hay cifras exactas disponibles.
-- Adecuado para entornos embebidos, servidores ligeros o máquinas sin aceleradores.
-- Despliegue mediante la API HTTP integrada (`sovlm serve`) o como biblioteca Python.
-- La latencia depende del tamaño del índice y de la complejidad de la consulta BM25; no se proporcionan estimaciones.
+- VRAM: no requiere GPU; la model card indica explícitamente "Zero GPU".
+- CPU: cualquier CPU moderna con Python 3.11 o superior; el coste depende del tamaño del corpus y del orden de n-gramas.
+- GPU recomendadas: no aplica.
+- Compatibilidad con GPU de consumo: no aplica (no usa GPU).
+- Despliegue: paquete Python instalable con `pip install -e ".[dev]"` o `uv pip install -e ".[dev]"`; servidor HTTP integrado con `sovlm serve`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no hay pesos que cargar en esos motores.
+- Latencia y throughput: no disponibles. Dependen del tamaño del corpus, del orden de n-gramas y del uso de recuperación BM25.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la misma categoría. Sovlm se asemeja conceptualmente a modelos clásicos de n-gramas como KenLM o IRSTLM, pero con componentes adicionales de recuperación y muestreo cuántico. No hay datos públicos que permitan una comparación cuantitativa.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| sovlm | Estadístico (n-gramas + BM25) | no aplica | no disponible | SnapKitty Tri-License (AGPL-3.0 / comercial) | Hugging Face y GitHub |
+| KenLM | Estadístico (n-gramas) | no aplica | no aplica | LGPL | Código abierto |
+| Modelos transformer pequeños (p. ej. GPT-2) | Neuronal | 124M–1.5B | 1.024 tokens | MIT / otras | Hugging Face |
+| Recuperación BM25 pura (p. ej. Lucene) | Recuperación léxica | no aplica | no aplica | Apache 2.0 | Código abierto |
+
+La comparación es aproximada: sovlm no es directamente comparable con LLM neuronales porque no tiene parámetros ni ventana de contexto fija. Frente a KenLM, añade recuperación BM25, índice SkipGram y prefijos difusos; frente a un sistema de recuperación puro, añade generación secuencial. No se dispone de datos de rendimiento para establecer comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
 
-- La coherencia del texto generado está limitada por el orden de n-gramas; no es capaz de mantener un discurso de largo alcance ni de razonar sobre el mundo.
-- Genera texto basado exclusivamente en patrones estadísticos del corpus; si el corpus contiene sesgos, estos se reflejarán en la salida.
-- Riesgo de alucinación en el sentido de producir secuencias que no aparecen en el corpus, especialmente con órdenes bajos de n-gramas.
-- Sin soporte para tool calling, agentes, ni integración con APIs externas más allá de su propio servidor HTTP.
-- La licencia SOVEREIGN no es una licencia estándar reconocida; su compatibilidad con uso comercial no está clara y debe consultarse con el autor.
-- No hay garantía de soporte multilingüe: el modelo solo "habla" los idiomas presentes en el corpus de construcción.
-- El uso de QRNG puede requerir hardware o servicios específicos no detallados en la documentación.
-- No es adecuado para tareas de generación creativa extensa, diálogo conversacional o razonamiento complejo.
+- No es un LLM: no hay razonamiento semántico profundo ni generalización más allá de los patrones del corpus; la calidad depende enteramente de la cobertura y limpieza de dicho corpus.
+- Sin datos públicos de evaluación: no hay benchmarks, por lo que no se puede estimar su calidad frente a alternativas.
+- Idiomas no documentados: el soporte lingüístico depende del corpus aportado; no hay garantías multilingües.
+- Contexto limitado por el orden de n-gramas y la recuperación: la coherencia a larga distancia no está garantizada.
+- Riesgo de reproducción literal del corpus: al basarse en frecuencias y recuperación, puede copiar fragmentos sensibles o con derechos de autor presentes en los datos indexados.
+- Licencia: AGPL-3.0 para uso open source, con obligaciones de compartir código y de red; el uso comercial propietario requiere una licencia comercial de SnapKitty Collective LLC.
+- Madurez del proyecto: 0 descargas y 0 likes en Hugging Face en el momento de la consulta; el ecosistema (stack SnapKitty) se presenta como experimental.
+- Dependencia de Python 3.11+: no funciona en versiones anteriores sin adaptación.
+- El muestreo con QRNG depende de disponibilidad de una fuente cuántica; su comportamiento sin ella no está documentado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Snapkitty/sovlm
-- Repositorio y documentación del stack SnapKitty: no disponible en la información proporcionada.
-- Componentes mencionados (abjad-machine, sovereign-transformer, the-49th-call, bob-orchestrator): sin enlaces directos disponibles.
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/sovlm
+- Licencia: https://huggingface.co/Snapkitty/sovlm/blob/main/LICENSE.tri
+- Contacto para licencia comercial: mailto:A.parr@belespritdaccord.uk

@@ -5,7 +5,7 @@
   "author": "cloud0day3",
   "url": "https://huggingface.co/cloud0day3/tts-contamination-detector",
   "created_at": "2026-10-11T15:47:42.000Z",
-  "updated_at": "2026-10-11T15:47:44.000Z",
+  "updated_at": "2026-12-12T17:27:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "audio-classification",
@@ -27,6 +27,7 @@
     "dataset:espnet/yodas2",
     "dataset:MLCommons/peoples_speech",
     "dataset:mythicinfinity/libritts_r",
+    "arxiv:2612.08475",
     "base_model:facebook/hubert-large-ll60k",
     "base_model:finetune:facebook/hubert-large-ll60k",
     "license:apache-2.0",
@@ -61,11 +62,5 @@
       "value": 20.05
     }
   ],
-  "sources": [
-    {
-      "title": "Hub Stats - a Hugging Face Space by cfahlgren1",
-      "url": "https://huggingface.co/spaces/cfahlgren1/hub-stats",
-      "snippet": "malcolmrey's Various AI Model, Architecture & Research Repository Welcome to ... cloud0day3/alania-domain-text-tr. cloud0day3. {\"language\": [\"tr ..."
-    }
-  ]
+  "sources": []
 }

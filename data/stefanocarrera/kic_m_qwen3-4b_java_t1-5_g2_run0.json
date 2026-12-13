@@ -50,29 +50,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "kic_M_Qwen3-4B_java_t0.5_g2_run0 - Hugging Face",
-      "url": "https://huggingface.co/stefanocarrera/kic_M_Qwen3-4B_java_t0.5_g2_run0",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "ChatGPT",
-      "url": "https://chatgpt.com/",
-      "snippet": "We couldn&#x27;t load your remembered accounts. You can still log in below"
-    },
-    {
-      "title": "Qwen3-4B - Qualcomm AI Hub",
-      "url": "https://aihub.qualcomm.com/models/qwen3_4b",
-      "snippet": "Qwen3-4B State‑of‑the‑art large language model useful on a variety of language understanding and generation tasks. The Qwen3‑4B is a state‑of‑the‑art multilingual base language model with 4 billion parameters, excelling in language understanding, generation, coding, and mathematics."
-    },
-    {
-      "title": "GitHub - jaredpalmer/kev: Jev-like family of decision models built on ...",
-      "url": "https://github.com/jaredpalmer/kev",
-      "snippet": "Jev-like family of decision models built on top of Qwen3.5/3.8 you can train and run on your own - jaredpalmer/kev"
-    },
-    {
-      "title": "stefanocarrera/sqlautophagycode_M_Qwen3-8B_t1.25_g2_run0 - Hugging Face",
-      "url": "https://huggingface.co/stefanocarrera/sqlautophagycode_M_Qwen3-8B_t1.25_g2_run0",
-      "snippet": "Instructions to use stefanocarrera/sqlautophagycode_M_Qwen3-8B_t1.25_g2_run0 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
+      "title": "如何将整个wikipedia导出成一个纯文本文件?",
+      "url": "https://www.zhihu.com/question/21425170",
+      "snippet": "jwpl - Java-based Wikipedia Library -- An application programming interface for Wikipedia ，提供了API，可以直接由给定的词条名导 …Read more"
     }
   ]
 }

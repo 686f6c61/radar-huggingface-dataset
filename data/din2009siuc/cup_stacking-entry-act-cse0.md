@@ -2,77 +2,83 @@
 
 ## Resumen
 
-`cup_stacking-entry-act-cse0` es una política de robótica entrenada con el algoritmo ACT (Action Chunking Transformer) sobre el conjunto de datos `luluboy/cs-e0-default`, orientada a la tarea de apilar vasos. El modelo lo publica el usuario `din2009siuc` en Hugging Face bajo el ecosistema LeRobot, la librería de aprendizaje de robótica de Hugging Face, y se distribuye como checkpoint de pesos en formato safetensors.
+cup_stacking-entry-act-cse0 es una política de robótica entrenada con el algoritmo ACT (Action Chunking Transformer) y empaquetada con la librería LeRobot de Hugging Face. La desarrolla el usuario din2009siuc y está especializada en una única tarea de manipulación: apilar vasos (cup stacking) en un entorno de laboratorio denominado "Entry". No es un modelo de lenguaje: es un modelo de control motor que mapea observaciones visuales y de estado del robot a secuencias de acciones.
 
-El checkpoint corresponde al paso 100.000 de entrenamiento (tag `100k`) de un experimento denominado "Entry", con batch size 8, semilla 1000 y aumento de imagen activado. El autor reporta una pérdida final de entrenamiento de 0,027. No se trata de un modelo de lenguaje generativo, sino de un modelo de imitación que mapea observaciones visuales y de estado a secuencias de acciones motoras, por lo que sus capacidades y métricas se miden en tareas de manipulación robótica y no en benchmarks de texto.
+El modelo cuenta con 51.673.736 parámetros (aproximadamente 51,7 millones) y se distribuye en formato safetensors con un tamaño de repositorio de 0,2 GB. Se entrenó sobre el dataset luluboy/cs-e0-default durante 100.000 pasos con un tamaño de lote de 8 y una pérdida final de entrenamiento de 0,027, lo que indica un ajuste muy estrecho a la distribución de demostraciones del dataset.
 
-Con 51.673.736 parámetros totales y un tamaño de repositorio de 0,2 GB, es un modelo compacto pensado para ejecutarse en hardware de robótica de sobremesa. La información pública disponible es escasa: no se declaran licencia, idiomas ni resultados de benchmarks, y no hay descargas ni likes registrados en el momento de redactar esta ficha.
+Su relevancia es acotada pero clara: sirve como referencia reproducible de un pipeline completo de imitación robótica con LeRobot, útil para investigadores que quieran replicar el entrenamiento, comparar hiperparámetros o evaluar la generalización de ACT en tareas de ensamblaje simple. No está pensado para uso general ni para despliegue fuera de su dominio de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking Transformer), política de imitación para robótica |
+| Arquitectura | ACT (Action Chunking Transformer), política de imitación visomotora |
 | Parametros totales | 51.673.736 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos safetensors; el ecosistema LeRobot permite exportación, pero no se documenta) |
-| Idiomas soportados | no disponible (modelo de acciones, no de lenguaje) |
+| Longitud de contexto | no disponible (no aplica; horizonte de acción definido por la configuración de ACT) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea ACT, un transformer de troceado de acciones (action chunking) que predice bloques de posiciones articulares a partir de observaciones (imágenes de cámara y estado del robot). Esta arquitectura, popularizada por el trabajo ALOHA, combina un codificador visual con un transformer que genera secuencias de acciones de forma conjunta, lo que reduce el error de acumulación típico de las políticas paso a paso.
+ACT es un transformer diseñado para imitación visomotora que predice "chunks" de acciones (secuencias de varios pasos de control) a partir de observaciones compuestas por imágenes de cámara y el estado de las articulaciones del robot. La arquitectura combina un codificador visual (típicamente ResNet preentrenado), un codificador de estado y un decodificador transformer con consultas aprendidas que emiten el chunk de acciones. El modelo aquí publicado tiene 51,7 millones de parámetros, coherente con una configuración ACT de tamaño medio.
 
-El entrenamiento se realizó sobre el dataset `luluboy/cs-e0-default` (revisión `82e64648fd`), con 100.000 pasos, batch size 8, semilla 1000 y aumento de imagen activado. El código de entrenamiento está en la rama `training` (commit `a31efcd`) y la configuración completa en `train_config.json` y `training/runs/entry-act-cse0.yaml`. No se documenta el número de tokens ni la composición del dataset, ni si hubo etapas de RLHF o DPO (no aplicables en este tipo de políticas). La pérdida final de entrenamiento reportada es de 0,027.
+El entrenamiento se realizó sobre el dataset luluboy/cs-e0-default (revisión 82e64648fd) durante 100.000 pasos, con batch size 8, semilla 1000 y aumento de imagen desactivado. La pérdida final de entrenamiento fue de 0,027. El código de entrenamiento corresponde a la rama `training`, commit a31efcd, con el fichero de configuración `training/runs/cup_stacking-entry-act-cse0.yaml` y los ajustes completos en `train_config.json`. No se documenta en la información disponible el número de episodios del dataset, la composición exacta de las demostraciones ni si se aplicaron técnicas de regularización adicionales más allá de la desactivación del aumento de imagen.
 
 ## Capacidades
 
-- Ejecución de políticas de imitación para manipulación robótica: genera secuencias de acciones (action chunks) a partir de observaciones visuales y de estado.
-- Tarea específica de apilado de vasos (cup stacking) según el dataset de entrenamiento.
-- Integración con el ecosistema LeRobot mediante `scripts/rollout.py` y el tipo de política `lerobot-act`.
-- Soporte de inferencia con checkpoints descargables por revisión (`--revision 100k`).
-- No dispone de generación de texto, razonamiento simbólico, código, matemáticas ni visión general; su ámbito es exclusivamente el control motor.
-- No se documenta soporte de tool calling, agentes, multilingüismo ni modo de razonamiento.
+- Control robótico de manipulación para la tarea específica de apilar vasos en el entorno "Entry".
+- Predicción de chunks de acciones a partir de observaciones visuales y de estado del robot.
+- Imitación de políticas a partir de demostraciones teleoperadas (behavior cloning).
+- Integración nativa con el ecosistema LeRobot: carga mediante `hf download` y ejecución con `scripts/rollout.py` usando `--policy_type=lerobot-act`.
+- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de los modelos de lenguaje.
+- No tiene capacidades multilingües ni de generación de texto.
+- No dispone de modo thinking, visión general, audio ni otras capacidades fuera del control motor.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por imitación: servir como checkpoint de referencia para comparar variantes de ACT sobre la misma tarea y dataset.
-- Reproducción de experimentos: el autor publica la configuración de entrenamiento y el commit del código, lo que permite replicar el entrenamiento y contrastar la pérdida reportada.
-- Prototipado de pipelines de robótica con LeRobot: usar el modelo como política base para validar la integración de `rollout.py` en un entorno real o simulado.
-- Evaluación de aumento de imagen en políticas de manipulación: al estar activado el image augmentation, permite estudiar su efecto en la robustez visual frente a cambios de iluminación o punto de vista.
-- Benchmark interno de tareas de apilado: útil como línea base para medir la mejora de nuevas políticas sobre la misma tarea.
-- Docencia y demostraciones de ACT: modelo pequeño (51,7 M de parámetros, repo de 0,2 GB) que se puede cargar y ejecutar en entornos de laboratorio sin infraestructura pesada.
+- Replicación de experimentos de imitación robótica: sirve como checkpoint de referencia (step 100k) para comparar curvas de pérdida y comportamiento frente a otros entrenamientos ACT con distintos hiperparámetros sobre el mismo dataset.
+- Evaluación de generalización en apilamiento de vasos: permite medir hasta qué punto una política ACT entrenada con aumento de imagen desactivado generaliza a posiciones, iluminaciones o fondos no vistos durante el entrenamiento.
+- Base para fine-tuning en tareas de ensamblaje similares: al estar en formato LeRobot y con configuración de entrenamiento publicada, se puede reentrenar sobre datasets propios de manipulación con objetos cilíndricos.
+- Docencia y formación en robótica de imitación: el pipeline completo (descarga, rollout, configuración) es reproducible y de tamaño reducido (0,2 GB), lo que facilita su uso en cursos y talleres.
+- Benchmark interno de infraestructura de inferencia robótica: con 51,7 millones de parámetros, es adecuado para medir latencia de política en bucles de control a alta frecuencia en GPUs de gama media.
+- Estudio de sensibilidad a la configuración de entrenamiento: la publicación de `train_config.json` y del fichero YAML permite analizar el efecto de la semilla, el batch size y el aumento de imagen en el rendimiento final.
+- Prototipado de sistemas de pick-and-place en laboratorio: como punto de partida para pipelines de manipulación con una sola tarea antes de escalar a políticas más generales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento es la pérdida final de entrenamiento (0,027), que no equivale a una métrica de éxito en la tarea ni es comparable con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento proporcionado es la pérdida final de entrenamiento (0,027) tras 100.000 pasos, que no constituye una métrica de evaluación sobre conjuntos de validación o de generalización.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 51,7 M de parámetros y pesos safetensors, la huella es reducida (del orden de cientos de MB en precisión completa), pero no se documenta.
-- GPU recomendadas: no disponibles; por tamaño, cabría esperar ejecución en GPU de consumo, aunque no se confirma en la model card.
-- Cabe en GPU de consumo: probable por el tamaño del modelo, pero no verificado en la documentación.
-- Opciones de despliegue: LeRobot (`scripts/rollout.py` con `--policy_type=lerobot-act`), descarga vía `hf download` con revisión `100k`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 51,7 millones de parámetros (unos 207 MB solo en pesos), más el coste del codificador visual y de los buffers de inferencia; en la práctica, menos de 2 GB en total.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; se puede ejecutar en RTX 3060, RTX 4060, RTX 4090, A100 o H100 sin problema.
+- Cabe holgadamente en GPU de consumo, incluidas las de gama de entrada con 4-6 GB.
+- Opciones de despliegue: LeRobot con `scripts/rollout.py` y `--policy_type=lerobot-act`; también es posible cargar los pesos safetensors directamente con PyTorch.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerá de la GPU, del codificador visual y de la frecuencia de control del robot.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros checkpoints comparables de ACT sobre la misma tarea ni métricas que permitan una comparación rigurosa.
+No disponible. La información proporcionada no incluye otros checkpoints ACT comparables ni datos de rendimiento que permitan establecer una comparación rigurosa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Modelo específico para una única tarea (apilado de vasos) y un único dataset; no generaliza a otras tareas de manipulación sin reentrenamiento.
-- No se declara licencia, lo que impide confirmar si el uso comercial está permitido; conviene contactar con el autor antes de usarlo en producción.
-- No hay benchmarks de éxito en la tarea, solo pérdida de entrenamiento; el rendimiento real en el robot es desconocido.
-- Sin descargas ni likes: no hay evidencia de validación por parte de la comunidad.
-- Riesgo de sobreajuste al entorno de captura del dataset (posición de cámaras, iluminación, tipo de vasos); el aumento de imagen mitiga parcialmente este riesgo, pero no lo elimina.
-- No aplica el riesgo de alucinación en el sentido de modelos de lenguaje, pero sí el de acciones erróneas o inseguras en el robot; se recomienda supervisión y límites de seguridad en el hardware.
-- No se documentan sesgos, idiomas ni limitaciones de contexto porque el modelo no procesa lenguaje.
+- El modelo está especializado en una única tarea (apilar vasos en el entorno "Entry"); no se espera que funcione en otras tareas de manipulación sin reentrenamiento.
+- La licencia no está especificada, lo que impide confirmar si se permite el uso comercial; debe consultarse con el autor antes de cualquier despliegue productivo.
+- El aumento de imagen está desactivado durante el entrenamiento, lo que puede reducir la robustez frente a cambios de iluminación, fondo o posición de cámara en el entorno real.
+- La pérdida de entrenamiento muy baja (0,027) puede indicar sobreajuste a las demostraciones del dataset; no se aportan métricas de validación que lo descarten.
+- No se documenta el número de episodios del dataset ni la diversidad de las demostraciones, por lo que se desconoce el grado de cobertura de situaciones.
+- Riesgo de alucinación no aplica en el sentido de los modelos de lenguaje, pero sí existe riesgo de acciones erráticas fuera de la distribución de entrenamiento.
+- No hay información sobre sesgos, ya que no es un modelo de lenguaje ni de visión general.
+- El repositorio tiene un tamaño de 0,2 GB y solo 31 descargas, lo que sugiere un uso muy limitado y poca validación por parte de la comunidad.
+- La fecha de creación indicada (2026-12-10) es posterior a la fecha actual en muchos contextos; conviene verificar la integridad y procedencia del repositorio antes de usarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/din2009siuc/cup_stacking-entry-act-cse0
 - Dataset de entrenamiento: https://huggingface.co/datasets/luluboy/cs-e0-default
 - LeRobot (librería): https://github.com/huggingface/lerobot
+- Paper de ACT (Action Chunking Transformer): no disponible en la información proporcionada
+- Blog o demo del autor: no disponible en la información proporcionada

@@ -2,72 +2,91 @@
 
 ## Resumen
 
-PGPO (Pseudocode-style Planning Guided Preference Optimization) es un método de optimización de preferencias diseñado para mejorar las capacidades de razonamiento de agentes basados en modelos de lenguaje de gran tamaño (LLM). Lo desarrolla Shengxiang Lin, estudiante de doctorado en la Universidad de Zhejiang, junto con su equipo, y se presentó en el congreso ACL 2025 como *Findings*.
+PGPO es un adaptador LoRA publicado por Shengxiang-Lin que implementa el método descrito en el artículo "PGPO: Prototype-Guided Progressive Obfuscation for Privacy-Preserving LLM-Enhanced Recommendation". No se trata de un modelo de propósito general, sino de un componente especializado que aprende ofuscaciones basadas en palabras prototipo, conscientes de la topología del grafo de ítems, para permitir recomendaciones asistidas por LLM sin exponer los identificadores originales de los ítems. El adaptador se entrena sobre Qwen3-4B-Base, un transformer denso de 4.000 millones de parámetros desarrollado por el equipo Qwen de Alibaba.
 
-El problema que aborda es la ineficiencia de los planes en lenguaje natural que generan los agentes LLM para guiar su razonamiento: son verbosos, específicos de cada tarea y limitan la generalización entre tareas similares. PGPO propone planes en estilo pseudocódigo (P-code), más compactos y reutilizables, y aplica una optimización de preferencias sobre estos planes para potenciar el razonamiento del agente.
+La relevancia del proyecto reside en el problema que aborda: los sistemas de recomendación que envían historiales de interacción a un LLM externo filtran información sensible sobre preferencias del usuario. PGPO propone sustituir los ítems por prototipos ofuscados que preservan las relaciones semánticas entre ellos, de modo que el LLM pueda seguir razonando sobre el historial sin recibir los identificadores reales. El adaptador se entrena con GRPO (Group Relative Policy Optimization) usando TRL y Unsloth, lo que lo sitúa en la familia de métodos de aprendizaje por refuerzo aplicados a la generación de texto.
 
-La relevancia actual radica en que los agentes LLM requieren métodos de entrenamiento que mejoren su capacidad de planificación y ejecución en entornos interactivos complejos. PGPO consigue resultados de vanguardia en benchmarks representativos de agentes, especialmente en tareas complejas, sin necesidad de rediseñar la arquitectura subyacente. No se trata de un modelo base, sino de un método de entrenamiento aplicable sobre modelos LLM existentes.
+El repositorio tiene un tamaño de 2,2 GB, coherente con un adaptador LoRA en safetensors sobre una base de 4B. La licencia es MIT y la librería declarada es PEFT. No se declaran idiomas soportados ni se han publicado resultados de benchmarks en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (método de optimización sobre LLM base) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | LoRA (PEFT) sobre transformer denso Qwen3-4B-Base |
+| Parametros totales | 4.000 millones (modelo base); rango y tamaño del adaptador no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen3-4B-Base; no confirmada en la informacion) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del base) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | No disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-PGPO es un método de optimización de preferencias, no un modelo con arquitectura propia. Se aplica sobre modelos LLM existentes que actúan como agentes. El entrenamiento se basa en generar planes en estilo pseudocódigo (P-code) y optimizar las preferencias del modelo para que produzca estos planes en lugar de planes en lenguaje natural. La innovación principal reside en la representación intermedia del plan: el pseudocódigo es más estructurado, compacto y transferible entre tareas, lo que permite una mejor generalización.
+El adaptador se aplica sobre Qwen3-4B-Base, un transformer decoder-only denso de 4.000 millones de parámetros. PGPO no modifica la arquitectura del base: añade módulos LoRA entrenados mediante PEFT. El entrenamiento utiliza GRPO, un algoritmo de optimización por política relativa a grupos que se emplea habitualmente para ajustar modelos generativos con recompensas basadas en reglas o verificadores, en lugar de con pares de preferencia etiquetados. La implementación se apoya en TRL para el bucle de RL y en Unsloth para acelerar y reducir el consumo de memoria del ajuste.
 
-No se dispone de detalles sobre el dataset de entrenamiento, el número de tokens o si se emplearon técnicas adicionales como RLHF o DPO más allá de la optimización de preferencias descrita en el paper. La información disponible no especifica sobre qué modelos base se ha aplicado PGPO ni las condiciones de entrenamiento.
+El objetivo del entrenamiento es que el modelo genere sustituciones de ítems por palabras prototipo que mantengan la estructura topológica del grafo de interacciones. Es decir, dos ítems relacionados deben mapearse a prototipos semánticamente próximos, de forma que el LLM pueda razonar sobre el historial ofuscado sin perder señal útil para la recomendación. El artículo describe el proceso como "ofuscación progresiva", lo que sugiere un esquema por etapas, aunque el detalle de las etapas, el volumen de datos de entrenamiento y la composición del dataset no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Razonamiento de agentes en tareas interactivas complejas, mejorando la toma de decisiones paso a paso.
-- Generación de planes en estilo pseudocódigo, que son más compactos y generalizables que los planes en lenguaje natural.
-- Mejora del rendimiento en benchmarks de agentes, con especial eficacia en tareas de mayor complejidad.
-- No se han documentado capacidades específicas de tool calling, visión, audio o multilingüismo en la información disponible.
+- Generación de texto condicionada a la tarea de ofuscación de ítems para recomendación.
+- Producción de palabras prototipo que preservan relaciones semánticas y topológicas entre ítems.
+- Razonamiento sobre historiales de interacción ofuscados, orientado a mejorar la recomendación asistida por LLM.
+- Entrenamiento con GRPO, lo que implica capacidad de seguir recompensas definidas por el investigador en la generación.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- **Automatización de tareas multi-paso en entornos virtuales**: un agente entrenado con PGPO puede descomponer un objetivo complejo (por ejemplo, gestionar un calendario o interactuar con una API) en pasos lógicos representados como pseudocódigo, lo que facilita la ejecución y depuración del flujo.
-- **Agentes de navegación web**: la planificación en pseudocódigo permite al agente abstraer acciones recurrentes (como rellenar formularios o extraer datos) y reutilizarlas en distintos sitios, mejorando la generalización entre tareas similares.
-- **Razonamiento multi-hop en bases de conocimiento**: el agente puede generar un plan en pseudocódigo que combine consultas y razonamiento lógico, reduciendo la verbosidad y mejorando la precisión en tareas de pregunta-respuesta complejas.
-- **Optimización de pipelines de automatización**: en sistemas RPA (automatización robótica de procesos), el método puede adaptar planes de acción a partir de ejemplos previos, reduciendo el coste de mantenimiento de flujos de trabajo.
-- **Entrenamiento de agentes para juegos y simulaciones**: la capacidad de generar planes estructurados permite al agente aprender estrategias reutilizables en entornos con reglas similares, acelerando la convergencia.
-- **Integración en frameworks de agentes**: PGPO puede aplicarse como una capa de optimización sobre agentes existentes (por ejemplo, basados en ReAct o Toolformer) para mejorar su capacidad de planificación sin cambiar el modelo base.
+- Recomendación con privacidad reforzada en producción: el adaptador transforma el historial de ítems de un usuario en prototipos ofuscados antes de enviarlo a un LLM, de modo que el proveedor del modelo no recibe identificadores reales de producto ni preferencias explícitas.
+- Investigación en privacidad diferencial aplicada a sistemas de recomendación: sirve como referencia reproducible para comparar esquemas de ofuscación basados en prototipos frente a seudonimización simple o eliminación de atributos.
+- Despliegue de recomendadores sobre LLM de terceros: al reducir la información sensible del prompt, facilita cumplir requisitos internos de minimización de datos cuando el LLM se consume como API externa.
+- Experimentación con GRPO sobre modelos pequeños: el adaptador y el código asociado permiten estudiar cómo se comporta el ajuste por refuerzo en una base de 4B para tareas de generación estructurada.
+- Integración en pipelines de e-commerce con catálogos grandes: la preservación de relaciones entre ítems permite que el LLM distinga categorías y afinidades aunque los nombres reales estén sustituidos, manteniendo la calidad de la recomendación.
+- Evaluación académica de compromisos privacidad-utilidad: útil para medir la pérdida de precisión de recomendación a medida que aumenta el grado de ofuscación aplicado al historial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El paper menciona que PGPO alcanza un rendimiento de nivel de vanguardia (state-of-the-art) en benchmarks representativos de agentes, especialmente en tareas complejas, pero no se incluyen cifras concretas en los datos facilitados. No se pueden comparar con modelos similares sin esos números.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No disponible. Al ser un método de optimización, los requisitos dependen del modelo base sobre el que se aplique. No se indica qué modelo se utilizó en los experimentos ni las especificaciones de hardware empleadas.
-- No se dispone de información sobre VRAM, GPUs recomendadas, opciones de despliegue (vLLM, llama.cpp, Ollama, etc.) ni latencia esperada.
+- El adaptador LoRA en sí ocupa 2,2 GB en el repositorio; requiere cargar además el modelo base Qwen3-4B-Base.
+- VRAM estimada para inferencia en FP16/BF16: en torno a 8-9 GB para el base de 4B más overhead de activaciones y del adaptador.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 5-6 GB; en 4 bits, aproximadamente 3-4 GB.
+- GPU recomendadas: A100 o H100 para lotes grandes y despliegue concurrente; RTX 4090, RTX 3090 o L40S para inferencia y ajuste con Unsloth.
+- Cabe en GPU de consumo: sí, en RTX 3060 de 12 GB o superiores con cuantización; en 4 bits también en GPUs de 8 GB.
+- Opciones de despliegue: PEFT + Transformers, vLLM con soporte de adaptadores LoRA, TGI con adaptadores, llama.cpp/Ollama tras fusionar el adaptador con el base y convertir a GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se proporcionan datos de comparación con otros métodos de optimización de preferencia para agentes (como DPO, KTO u otras variantes) en la información facilitada.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PGPO (este) | 4B base + LoRA | no disponible | Ofuscación de ítems para recomendación con privacidad | MIT | Hugging Face, 0 descargas |
+| Qwen3-4B-Base | 4B | no disponible en la informacion | Modelo base generalista | Apache 2.0 (según el base) | Hugging Face, ampliamente usado |
+| Adaptadores LoRA de recomendación con LLM | variable | variable | Ajuste supervisado o RL para ranking | variable | Repositorios de investigación |
+| Esquemas de seudonimización clásicos | no aplica | no aplica | Sustitución de identificadores sin modelo | no aplica | Bibliotecas de privacidad |
+
+La comparación directa con otros adaptadores de privacidad en recomendación no está disponible en la información proporcionada, ya que no se han publicado métricas ni se identifican alternativas equivalentes en la model card.
 
 ## Limitaciones y advertencias
 
-- Es un método de entrenamiento, no un modelo desplegable directamente; requiere un LLM base y un pipeline de entrenamiento adicional.
-- La información disponible no detalla los sesgos o riesgos de alucinación inherentes al método, ya que estos dependen del modelo base y los datos de entrenamiento.
-- No se documenta la compatibilidad con idiomas distintos del inglés, ni la robustez en contextos multilingües.
-- La licencia MIT permite uso comercial y modificación, pero la implementación de referencia (repo GitHub) debe revisarse para confirmar dependencias o restricciones adicionales.
-- Para producción, es necesario validar el comportamiento del agente en el dominio específico, ya que la generación de pseudocódigo puede requerir adaptación a los formatos de las APIs o entornos utilizados.
+- Es un adaptador LoRA, no un modelo autónomo: sin el base Qwen3-4B-Base no funciona.
+- No se declaran idiomas soportados; el comportamiento multilingüe es incierto.
+- No hay benchmarks publicados, por lo que no puede verificarse la calidad de la ofuscación ni la preservación de utilidad en recomendación.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- Riesgo de alucinación inherente al modelo base: los prototipos generados pueden no corresponder a relaciones semánticas reales del catálogo.
+- La privacidad no está garantizada formalmente: la ofuscación por prototipos no equivale a privacidad diferencial con garantías matemáticas, y podría ser vulnerable a ataques de inferencia sobre el historial.
+- Licencia MIT: permite uso comercial, pero conviene revisar también la licencia del modelo base Qwen3-4B-Base, que puede imponer condiciones adicionales.
+- El tamaño del adaptador (2,2 GB) sugiere un rango LoRA relativamente alto; el consumo de memoria en inferencia puede ser mayor de lo habitual para un adaptador.
+- No hay información sobre el dataset de entrenamiento, lo que dificulta evaluar sesgos y cobertura de dominio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Shengxiang-Lin/PGPO
-- Paper (arXiv): https://arxiv.org/abs/2506.01475
-- PDF del paper: https://arxiv.org/pdf/2506.01475
-- Repositorio oficial (GitHub): https://github.com/zouyingcao/PGPO
-- Página personal del autor: https://shengxiang-lin.github.io/
+- Repositorio Hugging Face: https://huggingface.co/Shengxiang-Lin/PGPO
+- Artículo: https://huggingface.co/papers/2611.23236
+- Código: https://github.com/Shengxiang-Lin/PGPO
+- Modelo base: https://huggingface.co/unsloth/Qwen3-4B-Base

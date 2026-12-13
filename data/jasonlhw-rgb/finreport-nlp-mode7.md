@@ -2,74 +2,95 @@
 
 ## Resumen
 
-FinReport-NLP mode7 es un modelo de reconocimiento de entidades nombradas (NER) desarrollado por jasonlhw-rgb para extraer secciones objetivo de informes financieros en chino, como la sección de análisis y discusión de la gestión (MD&A). Se trata del modelo final de una iteración que va de mode1 a mode7, y ha sido aplicado en producción a un corpus de aproximadamente 22.800 informes de texto plano. El modelo está construido sobre el framework spaCy, partiendo de un pipeline en blanco para chino (`spacy.blank("zh")`) y añadiendo un componente de NER con la etiqueta `TARGET_SECTION`. No se dispone de información sobre el número total de parámetros ni la longitud de contexto, ya que no es un modelo de lenguaje generativo sino un clasificador de token para NER.
+FinReport-NLP mode7 es un modelo de reconocimiento de entidades nombradas (NER) para chino, empaquetado como pipeline de spaCy y orientado a la extraccion de secciones objetivo en informes financieros. Lo desarrolla el usuario jasonlhw-rgb como parte del proyecto FinReport-NLP, y su funcion concreta es localizar y delimitar fragmentos como la seccion de gestion y analisis de la direccion (管理层讨论与分析, MD&A) dentro de documentos financieros en texto plano.
+
+No es un modelo generativo ni un LLM: se trata de un componente de extraccion de informacion construido sobre `spacy.blank("zh")` con un componente `ner` entrenado para una unica etiqueta, `TARGET_SECTION`. El modelo representa la iteracion final de una secuencia de desarrollo que va de mode1 a mode7 y, segun el autor, se ha aplicado a aproximadamente 22.800 informes en texto plano en produccion.
+
+Su relevancia es practica y acotada: resuelve el problema de segmentar informes financieros chinos largos y heterogeneos para aislar las secciones de interes antes de un analisis posterior. Es un modelo pequeno, de licencia MIT, con un unico idioma soportado (chino) y un unico tipo de entidad, lo que lo hace adecuado como paso de preprocesado en pipelines de document AI financiero mas que como solucion general de NLP.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline spaCy de NER (`spacy.blank("zh")` + `ner`) |
+| Arquitectura | Pipeline de spaCy (`spacy.blank("zh")`) con componente `ner` de token classification |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible (depende del procesamiento por documento de spaCy) |
+| Tipos de cuantizacion | no disponible (no se distribuye en formatos cuantizados) |
 | Idiomas soportados | chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | Formato nativo de spaCy (no safetensors/GGUF) |
+| Formato de pesos | directorio de modelo spaCy (cargable con `spacy.load`); tamano del repo 0.0 GB |
+| Etiquetas NER | `TARGET_SECTION` (unica etiqueta) |
+| Version de framework | spaCy `>=3.8.3,<3.9.0` |
+| Iteracion | modelo final tras mode1 a mode7 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en un pipeline de spaCy creado desde cero con `spacy.blank("zh")` y un componente de NER. La arquitectura interna del componente no está especificada en la documentación. El entrenamiento se realizó sobre un corpus de ~22.800 informes financieros en texto plano procedentes de caiwushi.net, con conjuntos de entrenamiento y prueba disponibles en Google Drive. No se especifica el número de tokens ni la composición detallada del dataset. Al ser un modelo discriminativo, no se aplicaron técnicas de RLHF ni DPO.
+El modelo no emplea una arquitectura de transformer generativo, sino la configuracion estandar de spaCy para chino: un pipeline `blank("zh")` al que se anade un componente `ner` de clasificacion de tokens. La tarea es de etiquetado BIO sobre secuencias de tokens chinos, con una sola clase objetivo (`TARGET_SECTION`), lo que simplifica enormemente el espacio de etiquetas frente a un NER generico de multiples tipos de entidad.
+
+La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de aumento de datos o ajuste fino adicional. El autor indica que el modelo es el resultado de siete iteraciones (mode1 a mode7) y que se ha desplegado sobre aproximadamente 22.800 informes en texto plano, lo que sugiere un ciclo de entrenamiento y validacion sobre un corpus real de informes financieros chinos. No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento, ya que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Extracción de entidades de tipo `TARGET_SECTION` en texto chino de informes financieros.
-- Identificación de secciones de análisis y discusión de la gestión (MD&A) en informes anuales.
-- Token-classification mediante el framework spaCy, con la etiqueta única `TARGET_SECTION`.
-- Procesamiento de documentos largos en formato de texto plano.
-- No soporta generación de texto, tool calling, razonamiento multi-paso ni capacidades multimodales.
-- Integración con pipelines de spaCy para preprocesamiento y extracción de información.
+- Extraccion de secciones objetivo en informes financieros chinos mediante la etiqueta `TARGET_SECTION`, por ejemplo la seccion de gestion y analisis de la direccion (MD&A).
+- Clasificacion de tokens y reconocimiento de entidades sobre texto plano en chino.
+- Segmentacion de documentos largos para aislar fragmentos relevantes antes de un analisis posterior.
+- Integracion en pipelines de spaCy y en scripts de procesamiento por lotes (el repositorio incluye `scripts/extract_sections.py`).
+- Procesamiento de corpus a escala: el autor reporta su aplicacion a unos 22.800 informes.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No dispone de capacidades multilingues: solo chino.
+- No dispone de vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Extracción automática de secciones MD&A en informes anuales chinos: el modelo se carga con spaCy y procesa el texto del informe para localizar y extraer la sección objetivo, ahorrando tiempo en la revisión manual.
-- Análisis de informes financieros para auditoría: permite segmentar documentos y extraer las secciones relevantes para su revisión posterior por parte de auditores.
-- Alimentación de pipelines de document AI: el modelo puede integrarse en flujos de procesamiento documental para clasificar y extraer contenido de informes financieros.
-- Búsqueda y recuperación de información en corpus de informes: al extraer las secciones objetivo, facilita indexar y buscar contenido específico dentro de grandes colecciones de informes.
-- Monitoreo regulatorio: ayuda a identificar automáticamente las secciones de gestión y análisis en presentaciones regulatorias, lo que puede agilizar el cumplimiento normativo.
-- Preprocesamiento para análisis de sentimiento o riesgo: al extraer la sección MD&A, se puede aplicar análisis posterior sobre ese fragmento para evaluar el tono o el riesgo de la empresa.
-- Automatización de lectura de informes para inversores: simplifica la extracción de información clave de los informes financieros, permitiendo un análisis más rápido.
+- Extraccion de la seccion MD&A en informes anuales: el modelo localiza el fragmento de gestion y analisis de la direccion dentro de un informe en texto plano, de modo que los analistas pueden revisar solo esa parte sin recorrer el documento completo.
+- Preprocesado para analisis financiero automatizado: se usa como primer paso de un pipeline que despues aplica analisis de sentimiento, extraccion de cifras o resumen sobre la seccion aislada.
+- Procesamiento por lotes de corpus regulatorios: con el script del repositorio se pueden recorrer directorios completos de informes y volcar las secciones extraidas a una carpeta de salida, lo que encaja en flujos de cumplimiento y auditoria documental.
+- Construccion de datasets etiquetados: al aplicar el modelo a un corpus amplio se obtienen segmentos candidatos que pueden revisarse y reutilizarse para entrenar o evaluar otros modelos financieros.
+- Indexacion y busqueda documental: las secciones extraidas se pueden indexar por separado, lo que mejora la recuperacion de informacion en sistemas de busqueda sobre informes financieros.
+- Monitorizacion de cambios en informes periodicos: al extraer siempre la misma seccion de informes trimestrales o anuales, se pueden comparar versiones y detectar variaciones en el contenido reportado.
+- Integracion en herramientas de document AI: el modelo actua como componente de segmentacion dentro de plataformas que necesitan aislar secciones antes de aplicar OCR, resumen o extraccion de tablas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se dispone de métricas de evaluación como precisión, recall o F1 para este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se han publicado requisitos específicos de hardware para este modelo.
-- Al ser un modelo de NER basado en spaCy, se espera que sea ligero y ejecutable en CPU, pero no hay datos oficiales.
-- No se dispone de información sobre VRAM, GPU recomendadas, latencia o throughput.
-- El despliegue se realiza mediante spaCy, que puede ejecutarse en Python sin necesidad de infraestructura especializada.
+- VRAM estimada para inferencia: no disponible; al ser un pipeline de spaCy de tipo `blank("zh")` con un componente NER, el consumo es muy bajo y cabe en CPU.
+- GPU recomendadas: no es necesario GPU; puede ejecutarse en CPU para procesamiento por lotes.
+- Cabe en GPU consumer: si, aunque no es el escenario tipico; el modelo esta pensado para ejecucion en CPU.
+- Opciones de despliegue: `spacy.load` sobre el directorio del modelo, scripts de procesamiento por lotes del repositorio FinReport-NLP y cualquier servicio que envuelva spaCy.
+- Latencia y throughput estimados: no disponibles; dependen del tamano de los documentos y del hardware, y el autor no publica cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas publicadas con otros modelos. Este modelo es un caso especializado de NER para secciones de informes financieros chinos, por lo que no es directamente comparable con modelos de lenguaje generativos. Podría compararse con otros pipelines de NER de spaCy para chino, pero no hay datos de rendimiento en la información disponible.
+| Modelo | Tipo | Idiomas | Etiquetas | Licencia | Contexto | Disponibilidad |
+|---|---|---|---|---|---|---|
+| FinReport-NLP mode7 | NER spaCy especializado | zh | 1 (`TARGET_SECTION`) | MIT | no disponible | Hugging Face + GitHub |
+| spaCy `zh_core_web_trf` | NER generico spaCy | zh | multiple (PERSON, ORG, etc.) | MIT | no disponible | Paquete oficial spaCy |
+| Modelos NER financieros chinos genericos | token classification | zh | multiple | variable | no disponible | variable |
+
+La comparativa cuantitativa con alternativas no esta disponible: el autor no publica metricas que permitan contrastar el rendimiento frente a `zh_core_web_trf` u otros modelos NER chinos. La diferencia principal es de especializacion: este modelo solo detecta una seccion objetivo, mientras que los NER genericos cubren multiples tipos de entidad pero no estan disenados para delimitar secciones de informes.
 
 ## Limitaciones y advertencias
 
-- Limitado al idioma chino (zh); no funciona con otros idiomas.
-- Solo reconoce la etiqueta `TARGET_SECTION`; no extrae otras entidades como personas, organizaciones o fechas.
-- No es un modelo generativo; no puede generar texto ni responder preguntas.
-- Depende de la calidad del texto de entrada; los informes deben estar en formato de texto plano.
-- No se han publicado métricas de evaluación, por lo que se desconoce su precisión en producción.
-- La licencia MIT permite uso comercial, pero no hay garantías de rendimiento ni soporte.
-- El repositorio en Hugging Face tiene un tamaño de 0.0 GB, lo que indica que probablemente solo contiene los pesos del modelo, no los datos de entrenamiento.
+- Modelo de un unico idioma (chino) y de una unica etiqueta (`TARGET_SECTION`); no sirve como NER generico.
+- No es un modelo generativo: no produce texto, no razona y no soporta agentes ni tool calling.
+- No se publican metricas de precision, recall o F1, por lo que el rendimiento real en dominios distintos al corpus de entrenamiento es desconocido.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y negativos en la delimitacion de secciones, especialmente en informes con formatos atipicos.
+- Dependencia estricta de la version de spaCy (`>=3.8.3,<3.9.0`); versiones fuera de ese rango pueden no cargar el modelo correctamente.
+- El corpus de referencia y los conjuntos de entrenamiento se distribuyen en enlaces externos (caiwushi.net y Google Drive), cuya disponibilidad y condiciones de uso no estan garantizadas por la model card.
+- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones de los datos de entrenamiento y del corpus de origen antes de un despliegue en produccion.
+- El modelo se ha validado sobre informes financieros chinos; su comportamiento en otros generos documentales no esta documentado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jasonlhw-rgb/finreport-nlp-mode7
-- GitHub: https://github.com/jasonlhw-rgb/FinReport-NLP
-- Release zip: https://github.com/jasonlhw-rgb/FinReport-NLP/releases
-- Datasets (caiwushi.net): https://caiwushi.net/
-- Conjuntos de entrenamiento/prueba (Google Drive): https://drive.google.com/drive/folders/19Qco5VdHnL1niEejzCE-LQr3aiEFF6E-?usp=drive_link
+- Modelo en Hugging Face: https://huggingface.co/jasonlhw-rgb/finreport-nlp-mode7
+- Repositorio GitHub: https://github.com/jasonlhw-rgb/FinReport-NLP
+- README en chino: https://github.com/jasonlhw-rgb/FinReport-NLP/blob/main/README_ZH.md
+- Releases: https://github.com/jasonlhw-rgb/FinReport-NLP/releases
+- Corpus completo en texto plano: https://caiwushi.net/
+- Conjuntos de entrenamiento y test (Google Drive): https://drive.google.com/drive/folders/19Qco5VdHnL1niEejzCE-LQr3aiEFF6E-?usp=drive_link
 - Contacto: jason.lhw2025@gmail.com
